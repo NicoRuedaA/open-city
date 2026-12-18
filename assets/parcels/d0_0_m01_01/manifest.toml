@@ -1,0 +1,131 @@
+# Edificio piloto de la Fase 1 (documento 06 §1). Parcela 32x32 m, esquina NO de la manzana 0,0.
+# Valores de max_hp aprobados por el usuario el 2026-12-18 (docs/DECISIONES_FASE1.md §4).
+# Origen local: centro de la huella a cota base; fachada en −Z local (documento 04 §2).
+district = [0, 0]
+module = [1, 1]
+size = "32x32"
+facing = "North"
+authors = ["Proyecto Open City"]
+license = "CC0-1.0"
+provenance = "Original del proyecto; modelado manual del edificio piloto"
+
+[source]
+kind = "handcrafted"
+
+[[node]]
+id = 1
+max_hp = 5000.0
+is_load_bearing = true
+is_ground_anchor = true
+supports = [10, 11, 12, 13, 20]
+
+[[node]]
+id = 10
+max_hp = 800.0
+is_load_bearing = true
+supports = [100]
+
+[[node]]
+id = 11
+max_hp = 800.0
+is_load_bearing = true
+supports = [100]
+
+[[node]]
+id = 12
+max_hp = 800.0
+is_load_bearing = true
+supports = [100]
+
+[[node]]
+id = 13
+max_hp = 800.0
+is_load_bearing = true
+supports = [100]
+
+[[node]]
+id = 20
+max_hp = 300.0
+is_load_bearing = false
+
+[[node]]
+id = 100
+max_hp = 1500.0
+is_load_bearing = true
+supports = [110, 111, 112, 113, 120]
+
+[[node]]
+id = 110
+max_hp = 800.0
+is_load_bearing = true
+supports = [200]
+
+[[node]]
+id = 111
+max_hp = 800.0
+is_load_bearing = true
+supports = [200]
+
+[[node]]
+id = 112
+max_hp = 800.0
+is_load_bearing = true
+supports = [200]
+
+[[node]]
+id = 113
+max_hp = 800.0
+is_load_bearing = true
+supports = [200]
+
+[[node]]
+id = 120
+max_hp = 300.0
+is_load_bearing = false
+
+[[node]]
+id = 200
+max_hp = 1500.0
+is_load_bearing = true
+supports = [210, 211, 212, 213, 220]
+
+[[node]]
+id = 210
+max_hp = 800.0
+is_load_bearing = true
+supports = [300]
+
+[[node]]
+id = 211
+max_hp = 800.0
+is_load_bearing = true
+supports = [300]
+
+[[node]]
+id = 212
+max_hp = 800.0
+is_load_bearing = true
+supports = [300]
+
+[[node]]
+id = 213
+max_hp = 800.0
+is_load_bearing = true
+supports = [300]
+
+[[node]]
+id = 220
+max_hp = 300.0
+is_load_bearing = false
+
+[[node]]
+id = 300
+max_hp = 1500.0
+is_load_bearing = true
+
+[[portal]]
+uid = 1
+local_pos = [0.0, 0.0, -16.0]
+# Acceso de calle: rooms[0] ausente = exterior (acera); rooms[1] = vestíbulo PB.
+rooms = [1]
+is_open = false

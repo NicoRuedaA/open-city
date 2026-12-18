@@ -1,0 +1,57 @@
+# Decisiones técnicas de la Fase 1
+
+## Índice
+1. Dependencias
+2. Convenciones de datos
+3. Arquitectura de sincronización
+4. Valores del edificio piloto
+5. Estado de la Fase 1
+
+## 1. Dependencias
+| # | Decisión | Motivo | Fuente |
+| :--- | :--- | :--- | :--- |
+| 1.1 | `bincode` fijado en 2.0.1 (no 3.0.0) | La 3.0.0 (2025-12-16) solo contiene `compile_error!`; verificado compilándola el 2026-12-18 | crates.io, `bincode` 3.0.0, `src/lib.rs` |
+| 1.2 | `xxhash-rust` 0.8.21 (característica `xxh64`) | Documento 03 §2; vectores contrastados con una implementación independiente en Python según la especificación de xxHash | https://github.com/Cyan4973/xxHash/blob/dev/doc/xxhash_spec.md |
+| 1.3 | `city_types` serializa con `serde` tras la característica opcional `serde` | `city_types` no depende de `serde` por defecto (documento 02 §3, regla 1) | — |
+
+## 2. Convenciones de datos
+| # | Decisión |
+| :--- | :--- |
+| 2.1 | Origen local de parcela: centro de la huella, a la cota base. La fachada (−Z local) queda en `z = −lado/2`. |
+| 2.2 | `ChunkDeltaLog` en disco: cabecera `OCDL` + versión de formato `u16` LE (1) + bincode 2 estándar. Se rechazan bytes sobrantes y `seq` no creciente. |
+| 2.3 | `ChunkDeltaLog::revision` se incrementa en cada guardado. |
+| 2.4 | `Collapsed` es terminal: un `NodeDamaged` posterior no lo revierte. |
+| 2.5 | Al reproducir se descartan también los registros sin huella guardada (`MissingHash`) y los de parcelas no cargadas (`NotLoaded`). |
+| 2.6 | `manifest.toml`: `rooms` es una lista (TOML no tiene nulo): 1 elemento = exterior ↔ habitación; 2 = habitación ↔ habitación; 0 = inválido. |
+| 2.7 | `budgets.toml`: una clave ausente significa «pendiente»; no hay valores por defecto. |
+
+## 3. Arquitectura de sincronización
+`city_stream` calcula `StructActive` (nodo no `Collapsed`) y `LayerShown` (LOD/interior seleccionado). `city_render` aplica `Visibility` y `city_physics` aplica `ColliderDisabled` de Avian3D. Así se respetan las reglas 5–7 del documento 02 §3.
+
+## 4. Valores del edificio piloto
+Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituyen por los del modelo de Blender cuando exista.
+
+| Valor | Dónde | Uso |
+| :--- | :--- | :--- |
+| `max_hp` de los nodos del piloto (5000/1500/800/300) | `assets/parcels/d0_0_m01_01/manifest.toml` | Pruebas |
+| Altura de planta 3,5 m; huella 24 × 24 m | `crates/city_app/src/pilot.rs` | Geometría provisional hasta disponer de los `.glb` |
+| Altura visual de acera 0,15 m | `crates/city_render/src/roads.rs` | Geometría provisional |
+
+## 5. Estado de la Fase 1 (2026-12-18)
+| Tarea (doc. 06 §1) | Estado |
+| :--- | :--- |
+| Workspace (7 crates, Bevy 0.20.1, Avian3D 0.8.0) | Hecho |
+| `ParcelId`, vectores, coordenadas, viales | Hecho |
+| Streaming 4 × 4 chunks con LOD0/1/2 | Parcial: lógica de LOD y rejilla; falta la carga asíncrona de `.glb` |
+| Controlador 3.ª persona y vehículo | Pendiente |
+| Plantilla mínima de Blender | Pendiente (requiere Blender) |
+| Edificio piloto 3 plantas | Parcial: grafo de 19 nodos y geometría provisional; faltan el modelo, el interior y la oclusión Etapa 1 |
+| Selección de backend NavMesh | Pendiente (requiere el interior del piloto) |
+| `ChunkDeltaLog` serialización/recarga/cascadas | Hecho |
+
+| Criterio F1 (doc. 06 §5) | Estado |
+| :--- | :--- |
+| Destruir, guardar y recargar → `Collapsed`, malla LOD0/LOD1 oculta y colisionador desactivado | Superado: `crates/city_app/tests/f1_ecs_collapse.rs`, `crates/city_sim/tests/f1_delta_log.rs` |
+| Huella no coincidente → no se aplica | Superado: `crates/city_sim/tests/f1_delta_log.rs` |
+| `ParcelId` = vectores en todas las plataformas del CI | Superado en macOS/aarch64; falta CI multiplataforma (Fase 2) |
+| Interior sin pantalla de carga, p99 ≤ 16,7 ms, máx. ≤ 33,3 ms | Pendiente: requiere el interior y la medición en RTX 3060 |

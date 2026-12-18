@@ -1,0 +1,183 @@
+//! `manifest.toml` de parcela (documentos 03 §3 y 04 §3).
+
+use city_types::*;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParcelManifest {
+    pub district: [i32; 2],
+    pub module: [u8; 2],
+    pub size: ManifestSize,
+    pub facing: Facing,
+    pub authors: Vec<String>,
+    /// Identificador SPDX: `CC0-1.0` o `CC-BY-4.0` (README, licencia de assets).
+    pub license: String,
+    pub provenance: String,
+    pub source: ManifestSource,
+    #[serde(default, rename = "node")]
+    pub nodes: Vec<ManifestNode>,
+    #[serde(default, rename = "portal")]
+    pub portals: Vec<ManifestPortal>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ManifestSize {
+    #[serde(rename = "16x16")]
+    S16,
+    #[serde(rename = "32x32")]
+    S32,
+    #[serde(rename = "64x64")]
+    S64,
+}
+
+impl From<ManifestSize> for ParcelSize {
+    fn from(s: ManifestSize) -> Self {
+        match s {
+            ManifestSize::S16 => ParcelSize::S16,
+            ManifestSize::S32 => ParcelSize::S32,
+            ManifestSize::S64 => ParcelSize::S64,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ManifestSource {
+    Handcrafted,
+    /// `city_procgen` (Fase 2). El catálogo de arquetipos aún no está definido.
+    Procedural { archetype: String, seed: u64, generator_version: u32 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestNode {
+    pub id: u32,
+    pub max_hp: f32,
+    pub is_load_bearing: bool,
+    #[serde(default)]
+    pub is_ground_anchor: bool,
+    #[serde(default)]
+    pub supports: Vec<u32>,
+    pub mesh: Option<String>,
+    pub collider: Option<String>,
+    pub fracture_prefab: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestPortal {
+    pub uid: u32,
+    pub local_pos: [f32; 3],
+    /// Habitaciones conectadas (TOML no tiene nulo): 1 elemento = exterior (acera) ↔ habitación;
+    /// 2 elementos = habitación ↔ habitación; 0 elementos = inválido (`[None, None]`).
+    #[serde(default)]
+    pub rooms: Vec<u32>,
+    #[serde(default)]
+    pub is_open: bool,
+    pub nav_offmesh_link: Option<[[f32; 3]; 2]>,
+}
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum ManifestError {
+    #[error("TOML: {0}")]
+    Toml(String),
+    #[error("coordenadas de módulo fuera de rango")]
+    BadModule,
+    #[error("la carpeta «{folder}» no coincide con las coordenadas declaradas («{expected}»)")]
+    FolderMismatch { folder: String, expected: String },
+    #[error("colocación inválida: {0:?}")]
+    Placement(PlacementError),
+    #[error("portal {0} con connects_rooms == [None, None]")]
+    PortalWithoutRooms(u32),
+    #[error("no hay portal de acceso desde el exterior en el lado de fachada")]
+    NoStreetPortal,
+    #[error("licencia no admitida: {0}")]
+    License(String),
+    #[error("nombre glTF del nodo {0} no corresponde a su id")]
+    NodeName(u32),
+}
+
+impl ManifestPortal {
+    /// `PortalDef::connects_rooms` (documento 03 §3). `None` si hay más de 2 habitaciones.
+    pub fn connects_rooms(&self) -> Option<[Option<u32>; 2]> {
+        match self.rooms.as_slice() {
+            [] => Some([None, None]),
+            [r] => Some([None, Some(*r)]),
+            [a, b] => Some([Some(*a), Some(*b)]),
+            _ => None,
+        }
+    }
+}
+
+impl ParcelManifest {
+    pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
+        toml::from_str(s).map_err(|e| ManifestError::Toml(e.to_string()))
+    }
+
+    pub fn placement(&self) -> Result<ParcelPlacement, ManifestError> {
+        Ok(ParcelPlacement {
+            district: DistrictCoord::new(self.district[0], self.district[1]),
+            module: ModuleCoord::new(self.module[0], self.module[1]).ok_or(ManifestError::BadModule)?,
+            size: self.size.into(),
+            facing: self.facing,
+        })
+    }
+
+    /// Nodos estructurales con hp = max_hp y estado `Intact`.
+    pub fn structural_nodes(&self) -> Result<Vec<StructuralNode>, ManifestError> {
+        self.nodes
+            .iter()
+            .map(|n| {
+                let mesh = n.mesh.clone().unwrap_or_else(|| format!("struct_{}_mesh", n.id));
+                let col = n.collider.clone().unwrap_or_else(|| format!("struct_{}_col", n.id));
+                let ok = parse_struct_node_name(&mesh) == Some((StructuralNodeId(n.id), StructPart::Mesh))
+                    && parse_struct_node_name(&col) == Some((StructuralNodeId(n.id), StructPart::Col));
+                if !ok {
+                    return Err(ManifestError::NodeName(n.id));
+                }
+                Ok(StructuralNode {
+                    id: StructuralNodeId(n.id),
+                    gltf_mesh_node: mesh,
+                    gltf_collider_node: col,
+                    hp: n.max_hp,
+                    max_hp: n.max_hp,
+                    is_load_bearing: n.is_load_bearing,
+                    is_ground_anchor: n.is_ground_anchor,
+                    supports: n.supports.iter().map(|&s| StructuralNodeId(s)).collect(),
+                    state: NodeState::Intact,
+                    fracture_prefab: n.fracture_prefab.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Validación del manifiesto (documentos 03 §2–§3 y 04 §2). La validación del grafo está en `city_sim`.
+    pub fn validate(&self, folder_name: &str) -> Result<ParcelPlacement, ManifestError> {
+        let p = self.placement()?;
+        let expected = parcel_folder_name(p.district, p.module);
+        if expected != folder_name {
+            return Err(ManifestError::FolderMismatch { folder: folder_name.into(), expected });
+        }
+        p.validate().map_err(ManifestError::Placement)?;
+        if !matches!(self.license.as_str(), "CC0-1.0" | "CC-BY-4.0") {
+            return Err(ManifestError::License(self.license.clone()));
+        }
+        for portal in &self.portals {
+            if portal.connects_rooms().is_none_or(|r| r == [None, None]) {
+                return Err(ManifestError::PortalWithoutRooms(portal.uid));
+            }
+        }
+        // Acceso de calle: portal que conecta con el exterior, umbral en Y = 0,0 y en la mitad −Z local.
+        // Convención de origen local de parcela: centro de la huella, a la cota base (ver docs/DECISIONES_FASE1.md).
+        let street = self
+            .portals
+            .iter()
+            .any(|pt| pt.rooms.len() == 1 && pt.local_pos[1] == 0.0 && pt.local_pos[2] < 0.0);
+        if !street {
+            return Err(ManifestError::NoStreetPortal);
+        }
+        self.structural_nodes()?;
+        Ok(p)
+    }
+}

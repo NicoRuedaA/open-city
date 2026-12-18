@@ -1,0 +1,14 @@
+[package]
+name = "city_render"
+description = "Render: visibilidad de nodos estructurales por LOD, viales y materiales. Observa sin mutar el estado autoritativo."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+city_types.workspace = true
+city_proto.workspace = true
+city_sim.workspace = true
+city_stream.workspace = true
+bevy.workspace = true

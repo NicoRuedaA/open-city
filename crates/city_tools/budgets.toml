@@ -1,0 +1,13 @@
+# Presupuestos y parámetros de simulación (documentos 04 §2.2 y 06 §6.2).
+# Una clave ausente = valor pendiente de aprobación. city_tools rechaza la parcela si falta el límite aplicable.
+
+[simulation]
+damaged_hp_ratio = 0.5          # Aprobado 2026-12-18 (documento 03 §5.3)
+# max_collapses_per_tick =      # Pendiente (documento 03 §5.3)
+
+[parcel]
+# max_structural_nodes =        # Pendiente (documento 04 §2.2)
+# interior_max_triangles =      # Pendiente
+# interior_max_bytes =          # Pendiente
+# collision_max_triangles =     # Pendiente
+# collision_max_bytes =         # Pendiente
