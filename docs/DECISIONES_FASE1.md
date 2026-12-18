@@ -49,16 +49,17 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Altura de planta 3,5 m; huella 24 × 24 m | `crates/city_app/src/pilot.rs` | Geometría provisional hasta disponer de los `.glb` |
 | Altura visual de acera 0,15 m | `crates/city_render/src/roads.rs` | Geometría provisional |
 
-## 5. Estado de la Fase 1 (2026-12-18)
+## 5. Estado de la Fase 1 (2026-12-18, tras la prueba del usuario)
 | Tarea (doc. 06 §1) | Estado |
 | :--- | :--- |
 | Workspace (7 crates, Bevy 0.20.1, Avian3D 0.8.0) | Hecho |
 | `ParcelId`, vectores, coordenadas, viales | Hecho |
-| Streaming 4 × 4 chunks con LOD0/1/2 | Parcial: lógica de LOD y rejilla; falta la carga asíncrona de `.glb` |
-| Controlador 3.ª persona y vehículo | Pendiente |
-| Plantilla mínima de Blender | Pendiente (requiere Blender) |
-| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego con etiquetado del contrato, LOD por capa, colisionadores Avian desde `collision.glb` y puerta (tecla O). Falta la oclusión Etapa 1 |
-| Selección de backend NavMesh | Pendiente (requiere el interior del piloto) |
+| Streaming 4 × 4 chunks con LOD0/1/2 | Parcial: carga asíncrona de los `.glb` y LOD por capa (una parcela); falta cargar/descargar parcelas por chunk al moverse |
+| Controlador 3.ª persona y vehículo | Controlador hecho y probado por el usuario (escaleras, puerta); vehículo pendiente |
+| Escombros físicos (añadido a la Fase 1) | Hecho y probado por el usuario |
+| Plantilla mínima de Blender | Pendiente. Base disponible: convenciones de `tools/blender/pilot_build.py` |
+| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Falta la oclusión Etapa 1 |
+| Selección de backend NavMesh | Pendiente (el interior del piloto ya está disponible) |
 | `ChunkDeltaLog` serialización/recarga/cascadas | Hecho |
 
 | Criterio F1 (doc. 06 §5) | Estado |
@@ -66,4 +67,4 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Destruir, guardar y recargar → `Collapsed`, malla LOD0/LOD1 oculta y colisionador desactivado | Superado: `crates/city_app/tests/f1_ecs_collapse.rs`, `crates/city_sim/tests/f1_delta_log.rs` |
 | Huella no coincidente → no se aplica | Superado: `crates/city_sim/tests/f1_delta_log.rs` |
 | `ParcelId` = vectores en todas las plataformas del CI | Superado en macOS/aarch64; falta CI multiplataforma (Fase 2) |
-| Interior sin pantalla de carga, p99 ≤ 16,7 ms, máx. ≤ 33,3 ms | Pendiente: requiere el interior y la medición en RTX 3060 |
+| Interior sin pantalla de carga, p99 ≤ 16,7 ms, máx. ≤ 33,3 ms | Pendiente: requiere la oclusión Etapa 1 y la medición en la plataforma de referencia |
