@@ -2438,6 +2438,7 @@ dependencies = [
  "city_types",
  "glam 0.33.12",
  "polyanya",
+ "rand_chacha",
  "rerecast",
  "thiserror 2.0.21",
  "xxhash-rust",

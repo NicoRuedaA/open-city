@@ -4,3 +4,4 @@ pub mod bench;
 pub mod parcel;
 pub mod pedestrian;
 pub mod player;
+pub mod traffic;

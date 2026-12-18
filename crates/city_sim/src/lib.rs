@@ -5,6 +5,7 @@ pub mod pednav;
 pub mod parcel;
 pub mod replay;
 pub mod structure;
+pub mod traffic;
 
 pub use parcel::*;
 pub use replay::*;
