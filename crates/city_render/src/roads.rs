@@ -27,14 +27,15 @@ pub fn spawn_district_roads(
     let w = SIDEWALK_WIDTH_M;
     let h = SIDEWALK_VISUAL_HEIGHT_M;
     let mut piece = |cx: f32, cz: f32, sx: f32, sz: f32, y: f32, mat: &Handle<StandardMaterial>| {
+        let (bottom, top) = piece_span(y);
         if y > 0.0 {
             raised.push((Vec3::new(cx, y / 2.0, cz), Vec3::new(sx, y, sz)));
         }
         commands.spawn((
             RoadPiece,
-            Mesh3d(meshes.add(Cuboid::new(sx, y.max(0.02), sz))),
+            Mesh3d(meshes.add(Cuboid::new(sx, top - bottom, sz))),
             MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(cx, y.max(0.02) / 2.0 - 0.02, cz),
+            Transform::from_xyz(cx, (top + bottom) / 2.0, cz),
         ));
     };
     for r in district_road_modules() {
@@ -66,4 +67,31 @@ pub fn spawn_district_roads(
         piece(cx, cz, size, size, 0.0, &block_mat);
     }
     raised
+}
+
+/// Cara superior de las piezas planas (calzada y manzanas), m. Queda por debajo de la cota 0 para
+/// no coincidir con la cara superior de la losa de planta baja de las parcelas (cota 0), que
+/// provocaba parpadeo por coincidencia de profundidad (*z-fighting*), informado por el usuario
+/// el 2026-12-18. Con 3 cm, el error de profundidad (Z inversa, plano cercano 0,1 m) se mantiene
+/// por debajo de la separación hasta unos 150 m, distancia a la que la parcela pasa a LOD2.
+pub const FLAT_TOP_M: f32 = -0.03;
+const FLAT_THICKNESS_M: f32 = 0.02;
+
+/// Cotas inferior y superior de una pieza: plana (`height == 0`) bajo [`FLAT_TOP_M`]; elevada
+/// (aceras) de 0 a `height`, igual que su colisionador.
+pub fn piece_span(height: f32) -> (f32, f32) {
+    if height > 0.0 { (0.0, height) } else { (FLAT_TOP_M - FLAT_THICKNESS_M, FLAT_TOP_M) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flat_pieces_stay_below_parcel_ground_slab() {
+        // Losa de planta baja del piloto: cara superior a cota 0 (exterior_lod0.glb, struct_1_mesh).
+        let (_, top) = piece_span(0.0);
+        assert!(top <= -0.02, "separación con la losa: {top}");
+        assert_eq!(piece_span(SIDEWALK_VISUAL_HEIGHT_M), (0.0, SIDEWALK_VISUAL_HEIGHT_M), "acera = colisionador");
+    }
 }
