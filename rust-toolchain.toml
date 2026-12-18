@@ -1,0 +1,4 @@
+# Misma versión de Rust en macOS (M1 Pro), Windows 11 y Omarchy (Arch Linux).
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
