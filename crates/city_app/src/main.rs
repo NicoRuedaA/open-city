@@ -81,7 +81,13 @@ fn setup(
     for (c, size) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c)));
     }
-    spawn_player(&mut commands, &mut char_configs, PLAYER_START);
+    let player = spawn_player(&mut commands, &mut char_configs, PLAYER_START);
+    // Representación provisional: cápsula de las mismas dimensiones que el colisionador.
+    use city_physics::character::{CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M};
+    commands.entity(player).insert((
+        Mesh3d(meshes.add(Capsule3d::new(CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M))),
+        MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.1, 0.55, 0.6), ..default() })),
+    ));
     let pilot = load_pilot();
     let root = spawn_parcel(&mut commands, &assets, &pilot, PILOT_HEIGHT_M);
     let log = ChunkDeltaLog::new(pilot.placement.owner_chunk());
