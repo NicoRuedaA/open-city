@@ -5,7 +5,7 @@ Juego de mundo abierto urbano de estilo sandbox (*Open City*) en el que **todo e
 
 ## 2. Pilares Fundamentales
 1. **Realismo visual y sistémico:** Iluminación PBR coherente, proporciones arquitectónicas reales (`1 unidad = 1 metro`), físicas creíbles de vehículos y tráfico, y colapso estructural según el modelo de apoyos de la sección 4.
-2. **Interiores visitables sin tiempos de carga:** Transición fluida desde la calle hacia cualquier edificio mediante streaming por chunks y oclusión interior en dos etapas (volúmenes AABB por habitación/planta en la Etapa 1 y recorte geométrico fino por portales en la Etapa 2). El criterio medible (60 FPS en la plataforma de referencia: RTX 3060, 6 núcleos, 16 GB, 1080p) se fija en el documento 06 §6.1.
+2. **Interiores visitables sin tiempos de carga:** Transición fluida desde la calle hacia cualquier edificio mediante streaming por chunks y oclusión interior en dos etapas (volúmenes AABB por habitación/planta en la Etapa 1 y recorte geométrico fino por portales en la Etapa 2). El criterio medible (60 FPS en la plataforma de referencia: RTX 4060, 1080p) se fija en el documento 06 §6.1.
 3. **Destrucción con rendimiento controlado:** No se simulan millones de partículas en tiempo real. Se combina un grafo dirigido acíclico (DAG) de apoyos con estados de daño, desactivación sincronizada de colisionadores, presupuesto de colapsos por *tick* y fragmentos que entran en reposo (`sleep`).
 4. **Cobertura universal:** Los edificios manuales y los procedurales cumplen el mismo contrato de datos, de modo que todos son visitables y destruibles.
 5. **Arquitectura abierta a múltiples perfiles:**

@@ -57,13 +57,15 @@ Cada fase se cierra cuando se cumplen todos sus criterios.
 | Elemento | Valor |
 | :--- | :--- |
 | Objetivo de rendimiento | 60 FPS (presupuesto de 16,7 ms por fotograma) |
-| GPU | NVIDIA GeForce RTX 3060 (12 GB) |
+| GPU | NVIDIA GeForce RTX 4060 (8 GB) |
 | CPU | 6 núcleos / 12 hilos |
 | RAM | 16 GB |
 | Resolución | 1920 × 1080 |
 | Criterio «sin pantalla de carga» | En los 5 s de la transición calle → interior: percentil 99 ≤ 16,7 ms y máximo ≤ 33,3 ms (2 × presupuesto) |
 
-Referencia de mercado: la RTX 3060 es la 2.ª GPU más usada en la encuesta de hardware de Steam de noviembre de 2026 (3,74 %; 1.ª, RTX 5070, con 3,91 %). Fuente: Valve, Steam Hardware & Software Survey (https://store.steampowered.com/hwsurvey), según la recopilación de HotHardware del 2 de diciembre de 2026.
+Cambio aprobado el 2026-12-18: la GPU de referencia pasa de RTX 3060 (12 GB) a RTX 4060 (8 GB), el equipo de desarrollo disponible para medir. CPU y RAM de la tabla están pendientes de confirmar con ese equipo.
+
+Dato histórico (justificación de la RTX 3060 original): la RTX 3060 es la 2.ª GPU más usada en la encuesta de hardware de Steam de noviembre de 2026 (3,74 %; 1.ª, RTX 5070, con 3,91 %). Fuente: Valve, Steam Hardware & Software Survey (https://store.steampowered.com/hwsurvey), según la recopilación de HotHardware del 2 de diciembre de 2026.
 
 ### 6.2 Parámetros
 Deben fijarse antes de cerrar el criterio que los usa. Los de presupuesto y simulación se registran en `crates/city_tools/budgets.toml`.

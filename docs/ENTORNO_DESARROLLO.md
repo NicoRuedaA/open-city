@@ -16,7 +16,7 @@
 | PC | Windows 11 | NVIDIA RTX 4060 (8 GB) | Vulkan / DX12 |
 | PC | Omarchy (Arch Linux, Wayland) | NVIDIA RTX 4060 (8 GB) | Vulkan |
 
-La plataforma de referencia de rendimiento es la RTX 3060 (documento 06 §6.1).
+La plataforma de referencia de rendimiento es la RTX 4060 de este PC (documento 06 §6.1; cambio aprobado el 2026-12-18).
 
 ## 2. Común a todos los equipos
 | Herramienta | Versión | Motivo |
