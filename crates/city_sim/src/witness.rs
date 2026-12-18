@@ -88,6 +88,20 @@ impl PoliceAlert {
         new
     }
 
+    /// Un agente ve al sospechoso en `pos`: última posición conocida y cuenta atrás reiniciada,
+    /// sin subir el nivel (decisión 2.36).
+    pub fn sighting(&mut self, pos: [f32; 3]) {
+        if self.level > 0 {
+            self.last_position = Some(pos);
+            self.quiet_s = 0.0;
+        }
+    }
+
+    /// Detención: la alerta vuelve a 0 (decisión 2.36).
+    pub fn clear(&mut self) {
+        *self = PoliceAlert { reported: std::mem::take(&mut self.reported), ..Default::default() };
+    }
+
     /// Avanza `dt` s. Devuelve `true` si el nivel ha bajado.
     pub fn update(&mut self, dt: f32) -> bool {
         if self.level == 0 {
@@ -113,6 +127,21 @@ mod tests {
     use city_types::{ParcelId, StructuralNodeId};
 
     const R: PerceptionRadii = PerceptionRadii { sight_m: 60.0, hearing_m: 150.0 };
+
+    #[test]
+    fn sighting_keeps_alert_and_clear_resets() {
+        let mut a = PoliceAlert::default();
+        a.sighting([1.0, 0.0, 0.0]);
+        assert_eq!(a.last_position, None, "sin alerta, un avistamiento no hace nada");
+        a.report(1, [0.0; 3]);
+        a.update(ALERT_COOLDOWN_S - 1.0);
+        a.sighting([5.0, 0.0, 5.0]);
+        assert!(!a.update(ALERT_COOLDOWN_S - 1.0), "el avistamiento reinicia la cuenta atrás");
+        assert_eq!((a.level, a.last_position), (1, Some([5.0, 0.0, 5.0])));
+        a.clear();
+        assert_eq!((a.level, a.last_position, a.reports), (0, None, 0));
+        assert!(!a.report(1, [0.0; 3]), "un evento ya denunciado no vuelve a subir la alerta");
+    }
 
     #[test]
     fn perception_by_distance_and_loudness() {

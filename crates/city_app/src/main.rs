@@ -127,6 +127,7 @@ fn setup(
         }
     }
     let player = spawn_player(&mut commands, &mut char_configs, PLAYER_START);
+    commands.insert_resource(city_app::police::RespawnPoint(PLAYER_START));
     // Representación provisional: cápsula de las mismas dimensiones que el colisionador.
     use city_physics::character::{CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M};
     commands.entity(player).insert((

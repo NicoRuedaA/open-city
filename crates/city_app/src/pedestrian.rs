@@ -51,12 +51,20 @@ pub enum NavRequest {
     Search { ped: Entity, from: Option<[f32; 3]>, center: [f32; 3], radius_m: f32, first: bool, seed: u64 },
     /// Ruta a una acera al azar (retirada).
     ToStreet { ped: Entity, from: [f32; 3], seed: u64 },
+    /// Qué agentes ven al jugador (`crate::police`): a `sight_m` o menos y con línea de visión.
+    SeePlayer { target: [f32; 3], sight_m: f32, eyes: Vec<(Entity, [f32; 3])> },
     Collapse { parcel: ParcelId, node: u32 },
     /// Estado de la parcela reiniciado (recarga): se rehace su navegación.
     Reset { parcel: ParcelId },
     /// Evento que pueden presenciar testigos (decisión 2.34): posición del nodo (o centro de la
     /// parcela), percepción de cada posible testigo y línea de visión.
     Disturbance { event: u64, parcel: ParcelId, node: Option<u32>, loud: bool, radii: PerceptionRadii, eyes: Vec<(Entity, [f32; 3])> },
+}
+
+/// Agentes que ven al jugador en `target`.
+pub struct PlayerSeen {
+    pub target: [f32; 3],
+    pub seen: Vec<Entity>,
 }
 
 /// Testigos de un evento.
@@ -77,6 +85,7 @@ pub struct NavService {
     pub tx: Sender<NavRequest>,
     rx: Mutex<Receiver<NavReply>>,
     pub sight_rx: Mutex<Receiver<Sighting>>,
+    pub seen_rx: Mutex<Receiver<PlayerSeen>>,
 }
 
 /// Fuente de navegación de una parcela: colocación, piezas y enlaces (para rehacerla).
@@ -135,6 +144,7 @@ pub fn run_worker(
     rx: Receiver<NavRequest>,
     tx: Sender<NavReply>,
     sight_tx: Sender<Sighting>,
+    seen_tx: Sender<PlayerSeen>,
 ) {
     let mut nav = DistrictNav::new(district, RecastPolyanya { agent: AGENT, cell_size_fraction: 1.0 });
     for (p, pieces, links) in sources.values() {
@@ -189,12 +199,25 @@ pub fn run_worker(
                         }
                     };
                     let (Some(start), Some(to)) = (start, to) else { continue };
+                    // Ya está en el destino: se queda (una ruta vacía haría que reapareciera lejos).
+                    let d = ((start[0] - to[0]).powi(2) + (start[1] - to[1]).powi(2) + (start[2] - to[2]).powi(2)).sqrt();
+                    if d < 0.5 {
+                        route = Some(DistrictRoute { points: vec![start, start], length: 0.0, parcels: Vec::new(), links: Vec::new(), doors: Vec::new() });
+                        break;
+                    }
                     if let Some(r) = nav.route(start, to).filter(|r| r.points.len() > 1) {
                         route = Some(r);
                         break;
                     }
                 }
                 if tx.send(NavReply { ped, route }).is_err() {
+                    return;
+                }
+            }
+            NavRequest::SeePlayer { target, sight_m, eyes } => {
+                let d = |a: [f32; 3]| ((a[0] - target[0]).powi(2) + (a[1] - target[1]).powi(2) + (a[2] - target[2]).powi(2)).sqrt();
+                let seen = eyes.into_iter().filter(|(_, eye)| d(*eye) <= sight_m && nav.line_of_sight(*eye, target, None)).map(|(e, _)| e).collect();
+                if seen_tx.send(PlayerSeen { target, seen }).is_err() {
                     return;
                 }
             }
@@ -353,11 +376,12 @@ fn start_service(mut commands: Commands, root: Res<crate::parcel::AssetsRoot>, c
     let (req_tx, req_rx) = channel();
     let (rep_tx, rep_rx) = channel();
     let (sight_tx, sight_rx) = channel();
+    let (seen_tx, seen_rx) = channel();
     std::thread::Builder::new()
         .name("pednav".into())
-        .spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx))
+        .spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx, seen_tx))
         .expect("hilo de navegación");
-    commands.insert_resource(NavService { tx: req_tx, rx: Mutex::new(rep_rx), sight_rx: Mutex::new(sight_rx) });
+    commands.insert_resource(NavService { tx: req_tx, rx: Mutex::new(rep_rx), sight_rx: Mutex::new(sight_rx), seen_rx: Mutex::new(seen_rx) });
 }
 
 fn spawn_pedestrians(
@@ -436,7 +460,7 @@ pub fn foot(t: &Transform) -> [f32; 3] {
 }
 
 /// Suelta la puerta que sujeta el peatón, si sujeta alguna.
-fn release_door(p: &mut Pedestrian, holds: &mut DoorHolds) {
+pub fn release_door(p: &mut Pedestrian, holds: &mut DoorHolds) {
     if let Some((parcel, uid, _)) = p.holding.take() {
         holds.release(parcel, uid);
     }
@@ -566,10 +590,11 @@ mod tests {
         let (tx, _rx_req) = channel();
         let (_tx_rep, rx) = channel();
         let (_tx_sight, sight_rx) = channel();
+        let (_tx_seen, seen_rx) = channel();
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
-            .insert_resource(NavService { tx, rx: Mutex::new(rx), sight_rx: Mutex::new(sight_rx) })
+            .insert_resource(NavService { tx, rx: Mutex::new(rx), sight_rx: Mutex::new(sight_rx), seen_rx: Mutex::new(seen_rx) })
             .init_resource::<DoorHolds>()
             .init_resource::<LoadedParcels>()
             .add_systems(Update, walk);
@@ -615,7 +640,8 @@ mod tests {
         let (req_tx, req_rx) = channel();
         let (rep_tx, rep_rx) = channel();
         let (sight_tx, _sight_rx) = channel();
-        std::thread::spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx));
+        let (seen_tx, _seen_rx) = channel();
+        std::thread::spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx, seen_tx));
         let mut world = World::new();
         let ents: Vec<Entity> = (0..8).map(|_| world.spawn_empty().id()).collect();
         for (i, e) in ents.iter().enumerate() {
