@@ -19,7 +19,7 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 - [ ] Configurar GitHub Actions con descarga selectiva de Git LFS, comprobación DCO y builds jugables automáticas.
 - [ ] Implementar `city_procgen` conforme al documento 03 §4 (edificio completo, determinista y versionado con `generator_version`).
 - [ ] Publicar la **plantilla oficial completa de Blender**: jerarquía de colecciones, materiales PBR base y exportador con validación previa.
-- [ ] Publicar `CODEOWNERS`, la plantilla de PR, el código de conducta y la plantilla de RFC (documento 05 §6).
+- [ ] Publicar `CODEOWNERS`, la plantilla de PR, el código de conducta y la plantilla de RFC (documento 05 §6). *(Publicados el 2026-12-18; falta el medio de contacto del código de conducta.)*
 
 ## 3. Fase 3: Vida Urbana y Tráfico Sistémico
 **Objetivo:** dar densidad y realismo a la ciudad.

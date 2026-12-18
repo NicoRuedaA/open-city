@@ -1,0 +1,26 @@
+# Mantenedores por área (documento 05 §6). Cada PR necesita la aprobación de al menos 1 mantenedor
+# del área afectada. Por ahora hay un único mantenedor para todas las áreas (2026-12-18).
+# La última regla que coincide es la que se aplica (documentación de GitHub, «About code owners»).
+
+# Por defecto.
+*                           @NicoRuedaA
+
+# Núcleo (simulación, datos, streaming, física, herramientas). Comité técnico: cambios de contrato.
+/crates/city_types/         @NicoRuedaA
+/crates/city_proto/         @NicoRuedaA
+/crates/city_sim/           @NicoRuedaA
+/crates/city_stream/        @NicoRuedaA
+/crates/city_physics/       @NicoRuedaA
+/crates/city_tools/         @NicoRuedaA
+/crates/city_app/           @NicoRuedaA
+
+# Render.
+/crates/city_render/        @NicoRuedaA
+
+# Contenido (parcelas, registros de distrito, herramientas de Blender).
+/assets/                    @NicoRuedaA
+/tools/blender/             @NicoRuedaA
+
+# Documentación y RFC.
+/docs/                      @NicoRuedaA
+/docs/rfcs/                 @NicoRuedaA
