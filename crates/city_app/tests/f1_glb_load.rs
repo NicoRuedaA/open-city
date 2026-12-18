@@ -86,3 +86,38 @@ fn pilot_glb_far_shows_only_lod2() {
     run_until_tagged(&mut app);
     assert_eq!(shown_layers(&mut app), vec![ParcelLayer::Lod2]);
 }
+
+/// Oclusión Etapa 1 (documento 04 §1): desde la acera con la puerta cerrada no se dibuja el
+/// interior; al abrirla, el vestíbulo y, por la escalera, las plantas 1 y 2.
+#[test]
+fn stage1_occlusion_by_rooms_and_door_state() {
+    let mut app = app_at([32.0, 1.7, 14.0]); // acera, a 6 m de la fachada: interior cargado
+    run_until_tagged(&mut app);
+    for _ in 0..5 {
+        app.update();
+    }
+    let rooms = |app: &mut App| app.world().resource::<VisibleRooms>().0.values().next().cloned().unwrap_or_default();
+    let stairs_visible = |app: &mut App| {
+        let w = app.world_mut();
+        w.query::<(&StructMesh, &InheritedVisibility)>()
+            .iter(w)
+            .filter(|(m, iv)| m.layer == MeshLayer::Interior && iv.get())
+            .count()
+    };
+    assert!(shown_layers(&mut app).contains(&ParcelLayer::Interior), "interior cargado (< 30 m)");
+    assert_eq!(rooms(&mut app), Default::default(), "puerta cerrada: ninguna habitación visible");
+    assert_eq!(stairs_visible(&mut app), 0);
+    let w = app.world_mut();
+    assert_eq!(w.query::<&InRoom>().iter(w).count(), 2, "los 2 tramos de escalera asignados a su habitación");
+
+    {
+        let mut parcels = app.world_mut().resource_mut::<LoadedParcels>();
+        let p = parcels.0.values_mut().next().unwrap();
+        p.apply(&city_types::WorldDelta::DoorStateChanged { parcel_id: p.id, portal_uid: 1, is_open: true }, 0.5).unwrap();
+    }
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(rooms(&mut app), [1, 2, 3].into(), "puerta abierta: vestíbulo y plantas por la escalera");
+    assert_eq!(stairs_visible(&mut app), 2);
+}

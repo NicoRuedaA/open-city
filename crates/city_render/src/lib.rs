@@ -3,12 +3,17 @@
 pub mod roads;
 
 use bevy::prelude::*;
-use city_stream::{LayerShown, ParcelLayerRoot, PortalPart, PortalPartKind, RoomVolume, StructActive, StructMesh, StructSyncSet};
+use bevy::camera::primitives::Aabb;
+use city_stream::{
+    LayerShown, NavLinkEnd, ParcelLayerRoot, ParcelOf, PortalPart, PortalPartKind, RoomVisible, RoomVolume, StructActive,
+    StructMesh, StructSyncSet, WorldAabb, WorldPoint,
+};
 
 pub struct CityRenderPlugin;
 
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
+        app.add_systems(Update, compute_world_bounds);
         app.add_systems(
             PostUpdate,
             (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes, add_debris_visuals, door_materials)
@@ -20,9 +25,17 @@ impl Plugin for CityRenderPlugin {
 
 /// Un nodo `Collapsed` queda oculto en todas las capas (LOD0, LOD1, interior). El LOD lo decide la
 /// visibilidad de la raíz de capa ([`apply_layer_visibility`]).
-pub fn apply_struct_mesh_visibility(mut q: Query<(&StructActive, &mut Visibility), (With<StructMesh>, Changed<StructActive>)>) {
-    for (active, mut vis) in &mut q {
-        let want = if active.0 { Visibility::Inherited } else { Visibility::Hidden };
+/// Visible = nodo no colapsado (si es estructural) y habitación visible (si es contenido interior,
+/// oclusión Etapa 1).
+pub fn apply_struct_mesh_visibility(
+    mut q: Query<
+        (Option<&StructActive>, Option<&RoomVisible>, &mut Visibility),
+        (Or<(With<StructMesh>, With<RoomVisible>)>, Or<(Changed<StructActive>, Changed<RoomVisible>)>),
+    >,
+) {
+    for (active, room, mut vis) in &mut q {
+        let show = active.is_none_or(|a| a.0) && room.is_none_or(|r| r.0);
+        let want = if show { Visibility::Inherited } else { Visibility::Hidden };
         if *vis != want {
             *vis = want;
         }
@@ -88,5 +101,34 @@ pub fn door_materials(
         for c in children.iter().filter(|c| prims.contains(*c)) {
             commands.entity(c).insert(MeshMaterial3d(mat.clone()));
         }
+    }
+}
+
+/// Cajas y puntos en coordenadas de mundo para la oclusión de Etapa 1 (`city_stream::occlusion`).
+/// Usa el `Aabb` de las primitivas (lo calcula Bevy al cargar la malla) y su `GlobalTransform`.
+pub fn compute_world_bounds(
+    mut commands: Commands,
+    boxes: Query<(Entity, &Children), (Or<(With<RoomVolume>, With<ParcelOf>)>, Without<WorldAabb>)>,
+    points: Query<(Entity, &GlobalTransform), (With<NavLinkEnd>, Changed<GlobalTransform>)>,
+    prims: Query<(&Aabb, &GlobalTransform)>,
+) {
+    for (e, children) in &boxes {
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = Vec3::splat(f32::NEG_INFINITY);
+        for (aabb, gt) in children.iter().filter_map(|c| prims.get(c).ok()) {
+            let (c, h) = (Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
+            for i in 0..8 {
+                let corner = c + h * Vec3::new([-1., 1.][i & 1], [-1., 1.][(i >> 1) & 1], [-1., 1.][(i >> 2) & 1]);
+                let w = gt.transform_point(corner);
+                min = min.min(w);
+                max = max.max(w);
+            }
+        }
+        if min.x.is_finite() {
+            commands.entity(e).insert(WorldAabb { min: min.to_array(), max: max.to_array() });
+        }
+    }
+    for (e, gt) in &points {
+        commands.entity(e).insert(WorldPoint(gt.translation().to_array()));
     }
 }

@@ -13,6 +13,8 @@ pub struct ParcelSim {
     pub structural_hash: u64,
     /// Estado de puertas por `portal_uid`.
     pub doors: BTreeMap<u32, bool>,
+    /// Habitaciones que une cada portal (`PortalDef::connects_rooms`; `None` = exterior).
+    pub portal_rooms: BTreeMap<u32, [Option<u32>; 2]>,
     pub destroyed_props: BTreeSet<u64>,
 }
 
@@ -44,6 +46,8 @@ impl ParcelSim {
             structural_hash: graph.structural_hash(),
             graph,
             doors: m.portals.iter().map(|p| (p.uid, p.is_open)).collect(),
+            // `validate` ya ha rechazado los portales sin habitaciones válidas.
+            portal_rooms: m.portals.iter().filter_map(|p| Some((p.uid, p.connects_rooms()?))).collect(),
             destroyed_props: BTreeSet::new(),
         })
     }

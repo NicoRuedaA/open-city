@@ -31,6 +31,8 @@
 | 2.13 | Escombros: solo en un colapso en vivo y con la capa visible en LOD0 o interior; en la recarga no se generan (el nodo ya llega colapsado). Fragmentos = caja del nodo dividida en piezas de ~1,5 m (máx. 4 por eje). |
 | 2.14 | Suelo físico: plano a cota 0; calzada y manzanas a cota 0 (coinciden con la planta baja de las parcelas); aceras elevadas 0,15 m con colisionador. |
 | 2.15 | Entrada y cámara en `city_app` (`player.rs`); el personaje en `city_physics::character` recibe solo `MoveIntent`. El componente `Debris` está en `city_stream` para respetar la regla 7 del documento 02 §3. |
+| 2.16 | En `room_vol_<planta>_<id>`, `<id>` es único dentro de la parcela y es el identificador que usa `PortalDef::connects_rooms`. Piloto: `room_vol_00_01`, `room_vol_01_02`, `room_vol_02_03`. |
+| 2.17 | Oclusión Etapa 1: visibles las habitaciones alcanzables desde la del observador (o desde el exterior si está fuera) por portales abiertos y por los pares `nav_link_<id>_a/_b`, que se tratan como huecos siempre abiertos (escaleras). El contenido de `interior.glb` se asigna a la habitación que contiene el centro de su caja. |
 | 2.11 | `nav_offmesh_link` del acceso: del borde de la parcela (z = −16) al interior (z = −11). |
 
 ## 3. Arquitectura de sincronización
@@ -58,7 +60,7 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Controlador 3.ª persona y vehículo | Controlador hecho y probado por el usuario (escaleras, puerta); vehículo pendiente |
 | Escombros físicos (añadido a la Fase 1) | Hecho y probado por el usuario |
 | Plantilla mínima de Blender | Pendiente. Base disponible: convenciones de `tools/blender/pilot_build.py` |
-| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Falta la oclusión Etapa 1 |
+| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Oclusión Etapa 1 hecha (`city_stream::occlusion`, test `stage1_occlusion_by_rooms_and_door_state`) |
 | Selección de backend NavMesh | Pendiente (el interior del piloto ya está disponible) |
 | `ChunkDeltaLog` serialización/recarga/cascadas | Hecho |
 

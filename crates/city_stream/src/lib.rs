@@ -4,6 +4,7 @@
 
 pub mod contract;
 pub mod lod;
+pub mod occlusion;
 
 use bevy_app::{App, Plugin, PostUpdate};
 use bevy_ecs::prelude::*;
@@ -13,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub use contract::*;
 pub use lod::*;
+pub use occlusion::*;
 
 /// Capa de malla que puede contener un `struct_<id>_mesh`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -82,11 +84,13 @@ impl Plugin for CityStreamPlugin {
         app.init_resource::<LoadedParcels>()
             .init_resource::<ActiveChunks>()
             .init_resource::<ViewerPos>()
+            .init_resource::<VisibleRooms>()
             .add_systems(
                 PostUpdate,
                 (
                     tag_ready_layers,
-                    (select_parcel_layers, sync_struct_active_meshes, sync_struct_active_colliders),
+                    tag_interior_content,
+                    (select_parcel_layers, sync_struct_active_meshes, sync_struct_active_colliders, update_room_visibility),
                 )
                     .chain()
                     .in_set(StructSyncSet),

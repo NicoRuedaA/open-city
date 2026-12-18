@@ -166,7 +166,7 @@ for lvl in range(3):
         element("IfcStairFlight", f"struct_{base + 30}", stair_rep(), M(STAIR_X0, STAIR_Y0, z0), storeys[lvl])
         opening_in(top, STAIRWELL_X0, STAIR_Y0 - 0.1, (lvl + 1) * H - SLAB_T - 0.05, STAIR_X0 + RUN - STAIRWELL_X0, STAIR_W + 0.2, SLAB_T + 0.1, f"hueco_escalera_{lvl}")
     inner = F - 2 * COL
-    sp = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name=f"room_vol_{lvl:02d}_01")
+    sp = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name=f"room_vol_{lvl:02d}_{lvl + 1:02d}")  # <id> único en la parcela (DECISIONES_FASE1 §2.16)
     ifcopenshell.api.geometry.edit_object_placement(f, product=sp, matrix=M(-inner / 2, -inner / 2, z0))
     ifcopenshell.api.geometry.assign_representation(f, product=sp, representation=box_rep(inner, inner, H - SLAB_T))
     ifcopenshell.api.aggregate.assign_object(f, products=[sp], relating_object=storeys[lvl])
