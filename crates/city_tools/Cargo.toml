@@ -1,0 +1,18 @@
+[package]
+name = "city_tools"
+description = "Validación de parcelas y créditos (documento 05 §2 y §3)"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+city_types.workspace = true
+city_proto.workspace = true
+gltf = { version = "1.4.1", default-features = false, features = ["names", "utils"] }
+clap = { version = "4.6.10", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# Solo para comprobar que el structural_hash coincide con el del juego (no cuenta en la regla de capas).
+city_sim.workspace = true

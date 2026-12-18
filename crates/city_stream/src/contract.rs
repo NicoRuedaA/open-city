@@ -6,7 +6,8 @@
 
 use crate::{MeshLayer, StructCollider, StructMesh};
 use bevy_ecs::prelude::*;
-use city_types::{parse_struct_node_name, ParcelId, StructPart, StructuralNodeId};
+pub use city_types::{classify_node_name, ContractNode, PortalPartKind};
+use city_types::ParcelId;
 
 /// Archivo `.glb` de la parcela (documento 04 §3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -57,13 +58,7 @@ pub struct LayerReady;
 #[derive(Component, Debug, Default)]
 pub struct LayerTagged;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PortalPartKind {
-    Frame,
-    Leaf,
-    Col,
-}
-
+/// Parte de portal en la escena (documento 04 §5).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PortalPart {
     pub parcel: ParcelId,
@@ -85,65 +80,6 @@ pub struct NavLinkEnd {
     pub parcel: ParcelId,
     pub id: u32,
     pub is_b: bool,
-}
-
-/// Interpretación de un nombre de nodo glTF.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ContractNode {
-    StructMesh(StructuralNodeId),
-    StructCol(StructuralNodeId),
-    /// `struct_<id>_col_part<n>` (pieza convexa; docs/DECISIONES_FASE1.md §2.8).
-    StructColPart(StructuralNodeId),
-    Portal(u32, PortalPartKind),
-    Room { floor: u32, id: u32 },
-    NavLink { id: u32, is_b: bool },
-    StaticCol(u32),
-    Lod2Proxy,
-}
-
-fn num(s: &str) -> Option<u32> {
-    (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok()).flatten()
-}
-
-pub fn classify_node_name(name: &str) -> Option<ContractNode> {
-    if let Some((id, part)) = parse_struct_node_name(name) {
-        return Some(match part {
-            StructPart::Mesh => ContractNode::StructMesh(id),
-            StructPart::Col => ContractNode::StructCol(id),
-        });
-    }
-    if let Some(rest) = name.strip_prefix("struct_") {
-        let (id, part) = rest.split_once("_col_part")?;
-        num(part)?;
-        return Some(ContractNode::StructColPart(StructuralNodeId(num(id)?)));
-    }
-    if let Some(rest) = name.strip_prefix("portal_") {
-        let (uid, kind) = rest.split_once('_')?;
-        let kind = match kind {
-            "frame" => PortalPartKind::Frame,
-            "leaf" => PortalPartKind::Leaf,
-            "col" => PortalPartKind::Col,
-            _ => return None,
-        };
-        return Some(ContractNode::Portal(num(uid)?, kind));
-    }
-    if let Some(rest) = name.strip_prefix("room_vol_") {
-        let (floor, id) = rest.split_once('_')?;
-        return Some(ContractNode::Room { floor: num(floor)?, id: num(id)? });
-    }
-    if let Some(rest) = name.strip_prefix("nav_link_") {
-        let (id, end) = rest.rsplit_once('_')?;
-        let is_b = match end {
-            "a" => false,
-            "b" => true,
-            _ => return None,
-        };
-        return Some(ContractNode::NavLink { id: num(id)?, is_b });
-    }
-    if let Some(n) = name.strip_prefix("static_col_") {
-        return Some(ContractNode::StaticCol(num(n)?));
-    }
-    (name == "lod2_proxy").then_some(ContractNode::Lod2Proxy)
 }
 
 /// Etiqueta las capas marcadas con [`LayerReady`].
@@ -194,6 +130,7 @@ pub fn tag_ready_layers(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use city_types::StructuralNodeId;
 
     #[test]
     fn classify_names() {

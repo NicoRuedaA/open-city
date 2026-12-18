@@ -1,0 +1,176 @@
+//! `city_tools`: validación de parcelas (documento 05 §2) y generación de créditos (§3).
+//!
+//! `cargo run -p city_tools -- validate [--root <dir>] [carpetas de parcela…]`
+//! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
+
+mod glb;
+mod layers;
+mod parcel;
+
+use clap::{Parser, Subcommand};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+#[derive(Parser)]
+#[command(name = "city_tools", about = "Validación de parcelas y créditos de Open City")]
+struct Cli {
+    /// Raíz del repositorio.
+    #[arg(long, default_value = ".", global = true)]
+    root: PathBuf,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Comprobaciones 1–7 del documento 05 §2. Sin carpetas: todas las de assets/parcels.
+    Validate { parcels: Vec<PathBuf> },
+    /// Genera CREDITS.md desde los manifest.toml (documento 05 §3).
+    Credits {
+        #[arg(long, default_value = "CREDITS.md")]
+        out: PathBuf,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Error,
+    Pending,
+    NotApplicable,
+}
+
+#[derive(Default)]
+pub struct Report {
+    rows: Vec<(String, u8, Status, String)>,
+}
+
+impl Report {
+    pub fn add(&mut self, scope: &str, check: u8, status: Status, msg: String) {
+        self.rows.push((scope.to_string(), check, status, msg));
+    }
+    pub fn errors(&self) -> usize {
+        self.rows.iter().filter(|r| r.2 == Status::Error).count()
+    }
+    fn print(&self) {
+        let mut rows = self.rows.clone();
+        rows.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+        let mut last = String::new();
+        for (scope, check, status, msg) in rows {
+            if scope != last {
+                println!("\n[{scope}]");
+                last = scope.clone();
+            }
+            let tag = match status {
+                Status::Ok => "OK       ",
+                Status::Error => "ERROR    ",
+                Status::Pending => "PENDIENTE",
+                Status::NotApplicable => "NO APLICA",
+            };
+            println!("  {check}. {tag} {msg}");
+        }
+    }
+}
+
+fn parcel_dirs(root: &Path, given: &[PathBuf]) -> Vec<PathBuf> {
+    if !given.is_empty() {
+        return given.to_vec();
+    }
+    let mut v: Vec<PathBuf> = std::fs::read_dir(root.join("assets/parcels"))
+        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
+    let mut r = Report::default();
+    match layers::check(root) {
+        Ok(errs) if errs.is_empty() => r.add("workspace", 1, Status::Ok, "dependencias entre crates conformes al documento 02 §3".into()),
+        Ok(errs) => errs.into_iter().for_each(|e| r.add("workspace", 1, Status::Error, e)),
+        Err(e) => r.add("workspace", 1, Status::Error, e),
+    }
+    let budgets = match std::fs::read_to_string(root.join("crates/city_tools/budgets.toml")).map_err(|e| e.to_string()).and_then(|t| city_proto::Budgets::from_toml(&t).map_err(|e| e.to_string())) {
+        Ok(b) => b,
+        Err(e) => {
+            r.add("workspace", 4, Status::Error, format!("budgets.toml: {e}"));
+            r.print();
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut loaded = Vec::new();
+    for dir in parcel_dirs(root, given) {
+        if let Some(mut p) = parcel::load_manifest(&dir, &mut r) {
+            parcel::check(&dir, &mut p, &budgets, &mut r);
+            loaded.push(p);
+        }
+    }
+    // 2. Solapes entre parcelas del mismo distrito.
+    let mut by_district: BTreeMap<(i32, i32), Vec<(String, city_types::ParcelPlacement)>> = BTreeMap::new();
+    for p in &loaded {
+        if let Some(pl) = p.placement {
+            by_district.entry((pl.district.x, pl.district.z)).or_default().push((p.folder.clone(), pl));
+        }
+    }
+    for list in by_district.values() {
+        let placements: Vec<_> = list.iter().map(|(_, pl)| *pl).collect();
+        if let Err((i, e)) = city_types::validate_layout(&placements) {
+            let other = match e {
+                city_types::PlacementError::Overlap { other } => format!(" con {}", list[other].0),
+                _ => String::new(),
+            };
+            r.add(&list[i].0, 2, Status::Error, format!("{e:?}{other}"));
+        }
+    }
+    r.print();
+    let n = r.errors();
+    println!("\n{} parcelas; {n} errores", loaded.len());
+    if n == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn credits(root: &Path, out: &Path) -> ExitCode {
+    let mut entries = Vec::new();
+    for dir in parcel_dirs(root, &[]) {
+        let folder = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match std::fs::read_to_string(dir.join("manifest.toml")).map_err(|e| e.to_string()).and_then(|t| city_proto::ParcelManifest::from_toml(&t).map_err(|e| e.to_string())) {
+            Ok(m) => entries.push((folder, m)),
+            Err(e) => {
+                eprintln!("{folder}: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let mut s = String::from(
+        "# Créditos de los assets de Open City\n\n\
+         Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manifest.toml` (documento 05 §3). No editar a mano.\n\n\
+         ## Índice\n1. Licencias\n2. Parcelas\n\n\
+         ## 1. Licencias\n\
+         - CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode\n\
+         - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))\n\n\
+         ## 2. Parcelas\n\
+         | Parcela | Autores | Licencia | Procedencia |\n| :--- | :--- | :--- | :--- |\n",
+    );
+    for (folder, m) in &entries {
+        let esc = |x: &str| x.replace('|', "\\|");
+        s.push_str(&format!("| `{folder}` | {} | {} | {} |\n", esc(&m.authors.join(", ")), m.license, esc(&m.provenance)));
+    }
+    match std::fs::write(root.join(out), s) {
+        Ok(()) => {
+            println!("{}: {} parcelas", root.join(out).display(), entries.len());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{}: {e}", out.display());
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match &cli.cmd {
+        Cmd::Validate { parcels } => validate(&cli.root, parcels),
+        Cmd::Credits { out } => credits(&cli.root, out),
+    }
+}

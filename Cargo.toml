@@ -8,6 +8,7 @@ members = [
     "crates/city_physics",
     "crates/city_render",
     "crates/city_app",
+    "crates/city_tools",
 ]
 
 [workspace.package]
