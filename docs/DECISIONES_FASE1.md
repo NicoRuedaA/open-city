@@ -37,6 +37,7 @@
 | 2.19 | Medición F1: modo `OC_BENCH=1`, sin sincronía vertical, recorrido fijo de 10 s, p99 por rango más cercano (docs/MEDICION_F1.md). |
 | 2.20 | Persistencia de escombros (aprobada por el usuario el 2026-12-18, opción A; sustituye a la RFC del documento 05 §6 mientras no exista el proceso). Archivo de guardado del chunk `saves/chunk_<x>_<z>.ocsv`: cabecera `OCSV` + versión `u16` LE (1) + bincode 2 de `ChunkSave { log: ChunkDeltaLog, debris: Vec<DebrisRecord> }`; `DebrisRecord` = parcela, nodo, posición, rotación (cuaternión) y tamaño. El formato `OCDL` (2.2) no cambia y se sigue leyendo (sin escombros). Al recargar, los escombros se recrean en su posición y se duermen con `SleepBody` (desplazamiento máximo medido: 1 mm). Al descargar una parcela, sus escombros pasan a `DebrisCache` y vuelven al cargarla. Los escombros son estado local: no van en `ChunkDeltaLog` ni por red. |
 | 2.21 | Calzada y manzanas (piezas planas provisionales) con la cara superior a −0,03 m, bajo la losa de planta baja de las parcelas (cota 0); antes coincidían y el suelo parpadeaba (*z-fighting*). Las aceras visuales ocupan de 0 a 0,15 m, igual que su colisionador. |
+| 2.22 | CI (GitHub Actions, `.github/workflows/tests.yml`): `cargo test --workspace --locked` en Ubuntu, Windows y macOS, **solo con ejecución manual** (`workflow_dispatch`), sin disparo automático por push o PR y sin despliegue (decisión del usuario, 2026-12-18). Difiere del documento 05 §2 y §6 (CI en cada PR); se revisará al abrir contribuciones externas (Fase 2). |
 | 2.11 | `nav_offmesh_link` del acceso: del borde de la parcela (z = −16) al interior (z = −11). |
 
 ## 3. Arquitectura de sincronización
@@ -76,5 +77,5 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | :--- | :--- |
 | Destruir, guardar y recargar → `Collapsed`, malla LOD0/LOD1 oculta y colisionador desactivado | Superado: `crates/city_app/tests/f1_ecs_collapse.rs`, `crates/city_sim/tests/f1_delta_log.rs` |
 | Huella no coincidente → no se aplica | Superado: `crates/city_sim/tests/f1_delta_log.rs` |
-| `ParcelId` = vectores en todas las plataformas del CI | Superado en macOS/aarch64; falta CI multiplataforma (Fase 2) |
+| `ParcelId` = vectores en todas las plataformas del CI | Superado en macOS/aarch64. CI de 3 plataformas configurada (2.22); pendiente de su primera ejecución manual |
 | Interior sin pantalla de carga, p99 ≤ 16,7 ms, máx. ≤ 33,3 ms | Pendiente de ejecutar en la RTX 4060: modo de medición listo (docs/MEDICION_F1.md) |

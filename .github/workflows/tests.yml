@@ -1,0 +1,41 @@
+# Tests del workspace en macOS, Windows y Linux (documento 06 §5: ParcelId en todas las
+# plataformas del CI). Ejecución SOLO MANUAL (decisión del usuario, 2026-12-18): pestaña
+# Actions → «Tests multiplataforma» → «Run workflow», o `gh workflow run tests.yml`.
+# Sin ejecución automática al subir código ni en Pull Requests, y sin despliegue.
+name: Tests multiplataforma
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: cargo test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Los tests leen los .glb del piloto (Git LFS, ≈ 1 MB).
+          lfs: true
+      - name: Dependencias de Bevy en Linux (docs/linux_dependencies.md de Bevy 0.20.1)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ pkg-config libx11-dev libasound2-dev libudev-dev libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev
+      # La versión de Rust la fija rust-toolchain.toml (rustup la instala al invocar cargo).
+      - name: Versión de Rust
+        run: rustc --version
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --workspace --locked
