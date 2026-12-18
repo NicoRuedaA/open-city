@@ -39,6 +39,8 @@
 `city_stream` calcula `StructActive` (nodo no `Collapsed`) y `LayerShown` (LOD/interior seleccionado). `city_render` aplica `Visibility` y `city_physics` aplica `ColliderDisabled` de Avian3D. Así se respetan las reglas 5–7 del documento 02 §3.
 
 ## 4. Valores del edificio piloto
+Valores provisionales del vehículo (`city_physics::vehicle`): chasis 1,8 × 0,6 × 4,2 m, 1.200 kg, ruedas r 0,35 m, suspensión de 0,30 m con compresión estática 0,10 m (k = 29.430 N/m, ζ = 0,5), tracción 3 m/s², frenada 7 m/s², velocidad máxima 13,9 m/s (50 km/h, límite genérico en vía urbana, RD 1428/2003 art. 50), giro máximo 0,55 rad, μ = 0,9; cámara a 7 m; alcance para subir 3 m.
+
 Valores provisionales del personaje y los escombros (no aprobados; ajustables): cápsula r 0,30 m y altura 1,70 m; flotación 1,0 m; andar 1,5 m/s; correr 5,0 m/s; salto 0,8 m; alcance de interacción 2,0 m; cámara a 4,0 m; fragmento objetivo 1,5 m, máximo 4 por eje.
 
 Uso: residencial vivienda (decidido 2026-12-18 por delegación del usuario). Escalera según CTE DB-SUA 1 §4.2: huella 0,28 m, contrahuella 0,175 m, ancho 1,00 m (tabla 4.1); altura libre ≥ 2,20 m (CTE DB-SUA 2 §1.1). Puerta: paso libre 0,90 m (≥ 0,80 m, CTE DB-SUA Anejo A).
@@ -57,7 +59,7 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Workspace (7 crates, Bevy 0.20.1, Avian3D 0.8.0) | Hecho |
 | `ParcelId`, vectores, coordenadas, viales | Hecho |
 | Streaming 4 × 4 chunks con LOD0/1/2 | Parcial: carga asíncrona de los `.glb` y LOD por capa (una parcela); falta cargar/descargar parcelas por chunk al moverse |
-| Controlador 3.ª persona y vehículo | Controlador hecho y probado por el usuario (escaleras, puerta); vehículo pendiente |
+| Controlador 3.ª persona y vehículo | Hecho. Controlador probado por el usuario; vehículo propio por rayos con test (`f1_vehicle.rs`), pendiente de prueba del usuario |
 | Escombros físicos (añadido a la Fase 1) | Hecho y probado por el usuario |
 | Plantilla mínima de Blender | Pendiente. Base disponible: convenciones de `tools/blender/pilot_build.py` |
 | Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Oclusión Etapa 1 hecha (`city_stream::occlusion`, test `stage1_occlusion_by_rooms_and_door_state`) |

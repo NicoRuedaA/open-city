@@ -1,6 +1,6 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
 //! Controles: clic captura el ratón (Esc lo libera); WASD andar, Mayús correr, Espacio saltar,
-//! E abrir/cerrar puerta cercana, ratón orbitar la cámara. V alterna la cámara libre de depuración
+//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar. V alterna la cámara libre de depuración
 //! (WASD, Q/E bajar/subir). B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
 
 use avian3d::prelude::*;
@@ -44,7 +44,7 @@ fn main() {
         .add_systems(Update, (report_contract, auto_screenshot))
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-        .add_plugins((CharacterPlugin, PlayerPlugin))
+        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin))
         .add_systems(Startup, setup)
         .add_systems(Update, (debug_actions, apply_door_requests))
         .add_systems(FixedUpdate, sim_tick)
@@ -80,6 +80,27 @@ fn setup(
     commands.spawn((Name::new("ground"), RigidBody::Static, Collider::half_space(Vec3::Y), Transform::default()));
     for (c, size) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c)));
+    }
+    // Vehículo en la calzada de la calle norte (z 3..13), orientado hacia +X, junto a la acera.
+    let car = city_physics::vehicle::spawn_vehicle(
+        &mut commands,
+        Transform::from_xyz(26.0, 1.0, 11.0).with_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)),
+    );
+    {
+        use city_physics::vehicle::{CHASSIS_SIZE_M, WHEEL_ANCHORS, WHEEL_RADIUS_M};
+        let body = materials.add(StandardMaterial { base_color: Color::srgb(0.7, 0.12, 0.1), ..default() });
+        let tyre = materials.add(StandardMaterial { base_color: Color::srgb(0.05, 0.05, 0.05), ..default() });
+        let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS_M, 0.25));
+        commands.entity(car).insert((Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))), MeshMaterial3d(body)));
+        for a in WHEEL_ANCHORS {
+            // Rueda dibujada en su posición de reposo (compresión estática 0,1 m); sin animación.
+            commands.spawn((
+                Mesh3d(wheel.clone()),
+                MeshMaterial3d(tyre.clone()),
+                Transform::from_translation(a + Vec3::new(0.0, -0.2, 0.0)).with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+                ChildOf(car),
+            ));
+        }
     }
     let player = spawn_player(&mut commands, &mut char_configs, PLAYER_START);
     // Representación provisional: cápsula de las mismas dimensiones que el colisionador.

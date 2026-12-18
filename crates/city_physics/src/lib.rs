@@ -2,6 +2,7 @@
 
 pub mod character;
 pub mod debris;
+pub mod vehicle;
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
