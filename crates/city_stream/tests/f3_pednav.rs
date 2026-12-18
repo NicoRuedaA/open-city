@@ -20,7 +20,7 @@ fn pilot() -> ParcelNav<RecastPolyanya> {
     let col = std::fs::read(format!("{dir}/collision.glb")).unwrap();
     let int = std::fs::read(format!("{dir}/interior.glb")).unwrap();
     let (pieces, links) = parcel_nav_source(&col, &int, &portals(&m), 16.0).unwrap();
-    ParcelNav::new(RecastPolyanya { agent: AGENT }, pieces, links)
+    ParcelNav::new(RecastPolyanya::new(AGENT), pieces, links)
 }
 
 #[test]
@@ -79,7 +79,7 @@ fn procedural_building_route_to_top_floor() {
     let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
     let (full, g) = city_procgen::expand_manifest(&m).unwrap().unwrap();
     let (pieces, links) = parcel_nav_source(&g.files[4], &g.files[3], &portals(&full), 16.0).unwrap();
-    let mut nav = ParcelNav::new(RecastPolyanya { agent: AGENT }, pieces, links);
+    let mut nav = ParcelNav::new(RecastPolyanya::new(AGENT), pieces, links);
     assert_eq!(nav.floors().len() as u32, g.floors);
     let top = (g.floors - 1) as f32 * 3.5;
     let r = nav.route([0.0, 0.0, -18.0], [3.0, top, -3.0]).expect("ruta a la última planta");
@@ -88,4 +88,60 @@ fn procedural_building_route_to_top_floor() {
         assert!(r.uses(LinkKind::Stair(k)), "escalera {k}");
     }
     println!("{} plantas: {:.2} m", g.floors, r.length);
+}
+
+/// Navegación de un edificio cualquiera del distrito (manual o procedural).
+fn parcel_nav(folder: &str) -> (city_types::ParcelPlacement, ParcelNav<RecastPolyanya>) {
+    let dir = format!("{ASSETS}/parcels/{folder}");
+    let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
+    let (full, col, int) = match city_procgen::expand_manifest(&m).unwrap() {
+        Some((full, g)) => (full, g.files[4].clone(), g.files[3].clone()),
+        None => (m.clone(), std::fs::read(format!("{dir}/collision.glb")).unwrap(), std::fs::read(format!("{dir}/interior.glb")).unwrap()),
+    };
+    let placement = full.validate(folder).unwrap();
+    let (pieces, links) = parcel_nav_source(&col, &int, &portals(&full), placement.size.meters() / 2.0).unwrap();
+    (placement, ParcelNav::new(RecastPolyanya::new(AGENT), pieces, links))
+}
+
+fn district() -> city_sim::pednav::DistrictNav<RecastPolyanya> {
+    let mut d = city_sim::pednav::DistrictNav::new(city_types::DistrictCoord::new(0, 0), RecastPolyanya { agent: AGENT, cell_size_fraction: 1.0 });
+    let mut folders: Vec<String> = std::fs::read_dir(format!("{ASSETS}/parcels")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    folders.sort();
+    for f in folders {
+        let (pl, nav) = parcel_nav(&f);
+        d.add_parcel(&pl, nav);
+    }
+    d
+}
+
+#[test]
+fn district_routes_between_buildings_over_sidewalks_and_crossings() {
+    use city_types::ParcelId;
+    let mut d = district();
+    let id = |f: &str| {
+        let (dc, mc) = city_types::parse_parcel_folder_name(f).unwrap();
+        ParcelId::from_coords(dc, mc)
+    };
+    let (pilot, next, far) = (id("d0_0_m01_01"), id("d0_0_m03_01"), id("d0_0_m09_09"));
+    // Planta 2 del piloto → planta 1 del edificio vecino (misma acera).
+    let from = d.frame(pilot).unwrap().to_world([4.0, 7.0, 0.0]);
+    let to = d.frame(next).unwrap().to_world([3.0, 3.5, -3.0]);
+    let t = std::time::Instant::now();
+    let r = d.route(from, to).expect("piloto → vecino");
+    println!("vecino: {:.1} m, {} puntos, {:?} (incluye generar la red de aceras)", r.length, r.points.len(), t.elapsed());
+    assert_eq!(r.parcels, vec![pilot, next]);
+    assert!(r.links.contains(&(pilot, city_sim::pednav::LinkKind::Portal(1))) && r.links.contains(&(next, city_sim::pednav::LinkKind::Portal(1))));
+    // Ningún punto de la calle pisa la calzada fuera de los pasos: todos sobre acera (y ≥ 0) o en parcelas.
+    assert!(r.points.iter().all(|p| p[1] > -0.2));
+    // Al otro lado de dos calles: cruza la calle por un paso de peatones (cota de calzada, y ≈ 0, fuera de parcelas).
+    let to_far = d.frame(far).unwrap().to_world([0.0, 0.0, 0.0]);
+    let t = std::time::Instant::now();
+    let r = d.route(from, to_far).expect("piloto → otra manzana");
+    println!("otra manzana: {:.1} m, {:?}", r.length, t.elapsed());
+    assert_eq!(r.parcels, vec![pilot, far]);
+    let on_crossing = r.points.iter().any(|p| d.locate(*p).is_none() && p[1].abs() < 0.05);
+    assert!(on_crossing, "pasa por un paso de peatones");
+    // Desde la acera a un interior y viceversa.
+    let sidewalk = d.street_point(next).unwrap();
+    assert!(d.route(sidewalk, from).is_some() && d.route(from, sidewalk).is_some());
 }

@@ -40,6 +40,16 @@ pub trait NavMeshBackend {
 #[derive(Debug, Clone, Copy)]
 pub struct RecastPolyanya {
     pub agent: NavAgent,
+    /// Celdas por radio del agente en planta (`ConfigBuilder::cell_size_fraction`): 3 en interiores
+    /// (celda de 0,1 m con r = 0,3 m, valor por defecto de rerecast); 1 en la red de aceras.
+    pub cell_size_fraction: f32,
+}
+
+impl RecastPolyanya {
+    /// Resolución por defecto de rerecast (celda = r / 3).
+    pub const fn new(agent: NavAgent) -> Self {
+        Self { agent, cell_size_fraction: 3.0 }
+    }
 }
 
 impl NavMeshBackend for RecastPolyanya {
@@ -59,6 +69,7 @@ impl NavMeshBackend for RecastPolyanya {
             agent_radius: self.agent.radius,
             agent_height: self.agent.height,
             walkable_climb: self.agent.max_climb,
+            cell_size_fraction: self.cell_size_fraction,
             aabb,
             ..Default::default()
         }
@@ -110,7 +121,7 @@ mod tests {
         quad(&mut input, [-10.0, -0.2, -10.0], [10.0, 0.0, 10.0]);
         quad(&mut input, [-10.0, 0.0, -0.1], [4.0, 3.0, 0.1]);
         quad(&mut input, [5.2, 0.0, -0.1], [10.0, 3.0, 0.1]);
-        let nav = RecastPolyanya { agent: NavAgent { radius: 0.3, height: 1.7, max_climb: 0.2 } };
+        let nav = RecastPolyanya::new(NavAgent { radius: 0.3, height: 1.7, max_climb: 0.2 });
         let mesh = nav.build_region(&input, 0.0).unwrap();
         let from = [-5.0, 0.0, -5.0];
         let to = [-5.0, 0.0, 5.0];

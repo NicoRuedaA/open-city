@@ -288,3 +288,269 @@ impl<B: NavMeshBackend> ParcelNav<B> {
         self.backend.find_path(mesh, from, to)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Red del distrito: aceras + parcelas (Nivel 1 entre parcelas).
+// ---------------------------------------------------------------------------------------------
+
+use city_types::{district_road_modules, DistrictCoord, ParcelId, ParcelPlacement, RoadKind, MODULE_SIZE_M, SIDEWALK_WIDTH_M};
+use std::collections::BTreeMap;
+
+/// Cota de la cara superior de la acera (m): la de su colisionador (city_render::roads).
+pub const SIDEWALK_TOP_M: f32 = 0.15;
+/// Distancia del punto de conexión parcela ↔ acera al borde de la parcela: centro de la acera.
+pub const SIDEWALK_CENTER_OFFSET_M: f32 = SIDEWALK_WIDTH_M / 2.0;
+
+fn push_box(out: &mut NavInput, min: [f32; 3], max: [f32; 3]) {
+    let b = out.vertices.len() as u32;
+    for i in 0..8u32 {
+        out.vertices.push([
+            if i & 1 == 0 { min[0] } else { max[0] },
+            if i & 2 == 0 { min[1] } else { max[1] },
+            if i & 4 == 0 { min[2] } else { max[2] },
+        ]);
+    }
+    for t in [[0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4], [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5]] {
+        out.indices.push([b + t[0], b + t[1], b + t[2]]);
+    }
+}
+
+/// Geometría peatonal de las calles del distrito, en coordenadas de mundo: aceras (cara superior a
+/// 0,15 m, documento 03 §1.2: 3 m a cada lado de la calzada) y pasos de peatones en los cruces, de
+/// esquina a esquina sobre la calzada (cota 0).
+pub fn street_input(district: DistrictCoord) -> NavInput {
+    let mut out = NavInput::default();
+    let o = district.min_chunk().origin_m();
+    let (m, w, h) = (MODULE_SIZE_M, SIDEWALK_WIDTH_M, SIDEWALK_TOP_M);
+    for r in district_road_modules() {
+        let x0 = o[0] as f32 + r.module.mx as f32 * m;
+        let z0 = o[1] as f32 + r.module.mz as f32 * m;
+        let mut walk = |a: [f32; 2], b: [f32; 2]| push_box(&mut out, [x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], h, z0 + b[1]]);
+        match r.kind {
+            RoadKind::NorthSouth => {
+                walk([0.0, 0.0], [w, m]);
+                walk([m - w, 0.0], [m, m]);
+            }
+            RoadKind::EastWest => {
+                walk([0.0, 0.0], [m, w]);
+                walk([0.0, m - w], [m, m]);
+            }
+            RoadKind::Intersection => {
+                for (dx, dz) in [(0.0, 0.0), (m - w, 0.0), (0.0, m - w), (m - w, m - w)] {
+                    walk([dx, dz], [dx + w, dz + w]);
+                }
+                let mut cross = |a: [f32; 2], b: [f32; 2]| push_box(&mut out, [x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], 0.0, z0 + b[1]]);
+                cross([w, 0.0], [m - w, w]);
+                cross([w, m - w], [m - w, m]);
+                cross([0.0, w], [w, m - w]);
+                cross([m - w, w], [m, m - w]);
+            }
+        }
+    }
+    out
+}
+
+/// Marco de una parcela: centro de la huella, giro según `facing` y semilado (documento 03 §1.3).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ParcelFrame {
+    pub center: [f32; 2],
+    /// Giro alrededor de Y (rad), el mismo que aplica el juego a la raíz de la parcela.
+    pub yaw: f32,
+    pub half: f32,
+}
+
+impl ParcelFrame {
+    pub fn of(p: &ParcelPlacement) -> Self {
+        let c = p.center_m();
+        Self { center: [c[0] as f32, c[1] as f32], yaw: p.facing.yaw_degrees().to_radians(), half: p.size.meters() / 2.0 }
+    }
+
+    /// Local → mundo: rotación Y (`Quat::from_rotation_y`) y traslación.
+    pub fn to_world(&self, p: [f32; 3]) -> [f32; 3] {
+        let (s, c) = self.yaw.sin_cos();
+        [self.center[0] + p[0] * c + p[2] * s, p[1], self.center[1] - p[0] * s + p[2] * c]
+    }
+
+    pub fn to_local(&self, p: [f32; 3]) -> [f32; 3] {
+        let (s, c) = self.yaw.sin_cos();
+        let (x, z) = (p[0] - self.center[0], p[2] - self.center[1]);
+        [x * c - z * s, p[1], x * s + z * c]
+    }
+
+    /// El punto (mundo) está sobre la huella de la parcela.
+    pub fn contains(&self, p: [f32; 3]) -> bool {
+        let l = self.to_local(p);
+        l[0].abs() <= self.half && l[2].abs() <= self.half
+    }
+}
+
+struct DistrictParcel<B: NavMeshBackend> {
+    frame: ParcelFrame,
+    nav: ParcelNav<B>,
+    /// Punto de conexión en coordenadas locales (suelo exterior, frente a la puerta) y su
+    /// equivalente en mundo sobre la acera.
+    door_local: [f32; 3],
+    street: [f32; 3],
+}
+
+/// Ruta en coordenadas de mundo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DistrictRoute {
+    pub points: Vec<[f32; 3]>,
+    pub length: f32,
+    /// Parcelas recorridas, en orden.
+    pub parcels: Vec<ParcelId>,
+    /// Enlaces usados (portales y escaleras), en orden.
+    pub links: Vec<(ParcelId, LinkKind)>,
+}
+
+pub struct DistrictNav<B: NavMeshBackend> {
+    street_backend: B,
+    street_input: NavInput,
+    street: Option<B::Mesh>,
+    parcels: BTreeMap<ParcelId, DistrictParcel<B>>,
+}
+
+impl<B: NavMeshBackend> DistrictNav<B> {
+    pub fn new(district: DistrictCoord, street_backend: B) -> Self {
+        Self { street_backend, street_input: street_input(district), street: None, parcels: BTreeMap::new() }
+    }
+
+    /// Añade una parcela. Su punto de conexión con la acera está frente al primer portal de acceso.
+    pub fn add_parcel(&mut self, placement: &ParcelPlacement, nav: ParcelNav<B>) {
+        let frame = ParcelFrame::of(placement);
+        let access = nav.links.iter().find(|l| matches!(l.kind, LinkKind::Portal(_))).map(|l| l.a).unwrap_or([0.0, 0.0, -frame.half]);
+        let door_local = [access[0], 0.0, access[2] - SIDEWALK_CENTER_OFFSET_M];
+        let mut street = frame.to_world(door_local);
+        street[1] = SIDEWALK_TOP_M;
+        self.parcels.insert(placement.id(), DistrictParcel { frame, nav, door_local, street });
+    }
+
+    pub fn parcel_ids(&self) -> impl Iterator<Item = ParcelId> + '_ {
+        self.parcels.keys().copied()
+    }
+
+    pub fn frame(&self, id: ParcelId) -> Option<ParcelFrame> {
+        self.parcels.get(&id).map(|p| p.frame)
+    }
+
+    /// Punto de la acera frente a la puerta de la parcela.
+    pub fn street_point(&self, id: ParcelId) -> Option<[f32; 3]> {
+        self.parcels.get(&id).map(|p| p.street)
+    }
+
+    /// Cotas de las plantas de la parcela.
+    pub fn floors(&self, id: ParcelId) -> Option<&[f32]> {
+        self.parcels.get(&id).map(|p| p.nav.floors())
+    }
+
+    pub fn collapse(&mut self, id: ParcelId, node: u32) {
+        if let Some(p) = self.parcels.get_mut(&id) {
+            p.nav.collapse(node);
+        }
+    }
+
+    pub fn set_door(&mut self, id: ParcelId, uid: u32, open: bool) {
+        if let Some(p) = self.parcels.get_mut(&id) {
+            p.nav.set_door(uid, open);
+        }
+    }
+
+    /// Sustituye la navegación de una parcela (p. ej., al recargar su estado).
+    pub fn replace_parcel(&mut self, placement: &ParcelPlacement, nav: ParcelNav<B>) {
+        self.add_parcel(placement, nav);
+    }
+
+    /// Parcela cuya huella contiene el punto (mundo).
+    pub fn locate(&self, p: [f32; 3]) -> Option<ParcelId> {
+        self.parcels.iter().find(|(_, e)| e.frame.contains(p)).map(|(id, _)| *id)
+    }
+
+    fn street_path(&mut self, from: [f32; 3], to: [f32; 3]) -> Option<Vec<[f32; 3]>> {
+        if self.street.is_none() {
+            self.street = Some(self.street_backend.build_region(&self.street_input, 0.0).ok()?);
+        }
+        self.street_backend.find_path(self.street.as_ref()?, from, to)
+    }
+
+    /// Ruta entre dos puntos de mundo: aceras, o el interior de una parcela (por su puerta).
+    pub fn route(&mut self, from: [f32; 3], to: [f32; 3]) -> Option<DistrictRoute> {
+        let (pa, pb) = (self.locate(from), self.locate(to));
+        let mut out = DistrictRoute { points: vec![from], length: 0.0, parcels: Vec::new(), links: Vec::new() };
+        let mut cur = from;
+        let push = |out: &mut DistrictRoute, cur: &mut [f32; 3], pts: &[[f32; 3]]| {
+            for p in pts {
+                if *p != *cur {
+                    out.length += dist(*cur, *p);
+                    out.points.push(*p);
+                    *cur = *p;
+                }
+            }
+        };
+        if let (Some(a), Some(b)) = (pa, pb) {
+            if a == b {
+                let e = self.parcels.get_mut(&a)?;
+                let r = e.nav.route(e.frame.to_local(from), e.frame.to_local(to))?;
+                let pts: Vec<[f32; 3]> = r.points().into_iter().map(|p| e.frame.to_world(p)).collect();
+                out.parcels.push(a);
+                out.links.extend(r.legs.iter().filter_map(|l| if let Leg::Link { kind, .. } = l { Some((a, *kind)) } else { None }));
+                push(&mut out, &mut cur, &pts);
+                return Some(out);
+            }
+        }
+        // Tramo de salida: del interior de A a su acera.
+        let start_street = match pa {
+            Some(a) => {
+                let e = self.parcels.get_mut(&a)?;
+                let r = e.nav.route(e.frame.to_local(from), e.door_local)?;
+                let pts: Vec<[f32; 3]> = r.points().into_iter().map(|p| e.frame.to_world(p)).collect();
+                out.parcels.push(a);
+                out.links.extend(r.legs.iter().filter_map(|l| if let Leg::Link { kind, .. } = l { Some((a, *kind)) } else { None }));
+                push(&mut out, &mut cur, &pts);
+                e.street
+            }
+            None => from,
+        };
+        let (end_street, tail) = match pb {
+            Some(b) => {
+                let e = self.parcels.get_mut(&b)?;
+                let r = e.nav.route(e.door_local, e.frame.to_local(to))?;
+                let pts: Vec<[f32; 3]> = r.points().into_iter().map(|p| e.frame.to_world(p)).collect();
+                let links: Vec<(ParcelId, LinkKind)> = r.legs.iter().filter_map(|l| if let Leg::Link { kind, .. } = l { Some((b, *kind)) } else { None }).collect();
+                (e.street, Some((b, pts, links)))
+            }
+            None => (to, None),
+        };
+        let mid = self.street_path(start_street, end_street)?;
+        push(&mut out, &mut cur, &[start_street]);
+        push(&mut out, &mut cur, &mid);
+        if let Some((b, pts, links)) = tail {
+            out.parcels.push(b);
+            out.links.extend(links);
+            push(&mut out, &mut cur, &pts);
+        }
+        Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use city_types::{Facing, ModuleCoord, ParcelSize};
+
+    /// La fachada local (−Z) mira hacia `Facing::world_dir` en mundo, y `to_local` invierte `to_world`.
+    #[test]
+    fn frame_facade_points_to_facing() {
+        for facing in [Facing::North, Facing::East, Facing::South, Facing::West] {
+            let p = ParcelPlacement { district: DistrictCoord::new(0, 0), module: ModuleCoord::new(3, 3).unwrap(), size: ParcelSize::S32, facing };
+            let f = ParcelFrame::of(&p);
+            let front = f.to_world([0.0, 0.0, -f.half]);
+            let d = facing.world_dir();
+            assert!((front[0] - f.center[0] - d[0] as f32 * f.half).abs() < 1e-4, "{facing:?} x");
+            assert!((front[2] - f.center[1] - d[1] as f32 * f.half).abs() < 1e-4, "{facing:?} z");
+            let q = [1.5, 2.0, -7.0];
+            let back = f.to_local(f.to_world(q));
+            assert!((0..3).all(|i| (back[i] - q[i]).abs() < 1e-4));
+        }
+    }
+}
