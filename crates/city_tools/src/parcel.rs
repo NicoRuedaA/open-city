@@ -102,10 +102,7 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
         Err(e) if lic_ok => r.add(&f, 2, Status::Error, format!("manifest: {e}")),
         Err(_) => {}
     }
-    r.add(&f, 2, Status::Pending, "reserva en el registro de distrito: assets/districts/d<x>_<z>.toml no existe; su esquema TOML (campos) está por definir (documento 05 §5)".into());
-
-    // 3. Cotas: terreno plano en las Fases 1 y 2 (documento 03 §1.4).
-    r.add(&f, 3, Status::Ok, "terreno plano (todas las cotas 0,0 en las Fases 1 y 2, documento 03 §1.4)".into());
+    // Reserva (2) y cotas (3): en main, con los registros de distrito (crate::district).
 
     // 6. Parcelas procedurales.
     if let ManifestSource::Procedural { .. } = m.source {

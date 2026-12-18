@@ -2,10 +2,12 @@
 
 pub mod budgets;
 pub mod delta_io;
+pub mod district;
 pub mod manifest;
 pub mod save_io;
 
 pub use budgets::*;
 pub use delta_io::*;
+pub use district::*;
 pub use manifest::*;
 pub use save_io::*;

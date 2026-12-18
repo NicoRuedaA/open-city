@@ -1,0 +1,268 @@
+# Registro del distrito (0, 0) (documento 05 §5; esquema: docs/DECISIONES_FASE1.md, decisión 2.24).
+# Parcelas: disposición de referencia del documento 03 §1.2 (city_types::reference_layout).
+# Estados: free (libre), claimed (reservada: titular y caducidad AAAA-MM-DD), merged (incorporada).
+
+district = [0, 0]
+
+# Cotas (m) en las esquinas de los módulos, heights[mz][mx], 17 × 17. Fases 1 y 2: todas 0,0
+# (documento 03 §1.4).
+heights = [
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+]
+
+[[parcel]]
+module = [1, 1]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # edificio piloto d0_0_m01_01
+
+[[parcel]]
+module = [3, 1]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [5, 1]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [6, 1]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 1]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [11, 1]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [13, 1]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [14, 1]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [1, 3]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [6, 3]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 3]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [14, 3]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [1, 4]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 4]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [7, 5]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [15, 5]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [1, 6]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [4, 6]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [6, 6]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 6]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [12, 6]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [14, 6]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [3, 7]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [11, 7]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [1, 9]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [3, 9]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [5, 9]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [6, 9]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 9]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [11, 9]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [13, 9]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [14, 9]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [1, 11]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [6, 11]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 11]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [14, 11]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [1, 12]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 12]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [7, 13]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [15, 13]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [1, 14]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [4, 14]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [6, 14]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [9, 14]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [12, 14]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [14, 14]
+size = "32x32"
+status = "free"
+
+[[parcel]]
+module = [3, 15]
+size = "16x16"
+status = "free"
+
+[[parcel]]
+module = [11, 15]
+size = "16x16"
+status = "free"

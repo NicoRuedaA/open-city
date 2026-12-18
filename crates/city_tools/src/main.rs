@@ -3,6 +3,7 @@
 //! `cargo run -p city_tools -- validate [--root <dir>] [carpetas de parcela…]`
 //! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
 
+mod district;
 mod glb;
 mod layers;
 mod parcel;
@@ -37,7 +38,6 @@ enum Cmd {
 pub enum Status {
     Ok,
     Error,
-    Pending,
     NotApplicable,
 }
 
@@ -65,7 +65,6 @@ impl Report {
             let tag = match status {
                 Status::Ok => "OK       ",
                 Status::Error => "ERROR    ",
-                Status::Pending => "PENDIENTE",
                 Status::NotApplicable => "NO APLICA",
             };
             println!("  {check}. {tag} {msg}");
@@ -99,10 +98,14 @@ fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let registries = district::load_all(root, &mut r);
     let mut loaded = Vec::new();
     for dir in parcel_dirs(root, given) {
         if let Some(mut p) = parcel::load_manifest(&dir, &mut r) {
             parcel::check(&dir, &mut p, &budgets, &mut r);
+            if let Some(pl) = p.placement {
+                district::check_parcel(&p.folder, &pl, &registries, &mut r);
+            }
             loaded.push(p);
         }
     }
