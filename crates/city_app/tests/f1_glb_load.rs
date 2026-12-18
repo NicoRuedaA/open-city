@@ -213,9 +213,9 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     .add_observer(on_world_instance_ready)
     .insert_resource(AssetsRoot(ASSETS.into()))
     .insert_resource({
-        // El catálogo completo tiene el piloto y 3 parcelas procedurales; este test usa el piloto.
+        // El catálogo completo tiene el piloto y 47 parcelas procedurales; este test usa el piloto.
         let mut cat = build_catalog(std::path::Path::new(ASSETS));
-        assert_eq!(cat.0.len(), 4, "catálogo: piloto y 3 procedurales");
+        assert_eq!(cat.0.len(), 48, "catálogo: el distrito completo (piloto y 47 procedurales)");
         cat.0.retain(|_, e| e.folder == "d0_0_m01_01");
         cat
     })
@@ -364,4 +364,61 @@ fn reload_with_saved_collapses_spawns_no_debris() {
 fn load_pilot() -> ParcelSim {
     let m = std::fs::read_to_string(format!("{ASSETS}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
     ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap()
+}
+
+/// Distrito completo (48 parcelas: piloto y 47 procedurales) cargado por streaming como en el
+/// juego: todas las capas etiquetadas y un colisionador por nodo estructural.
+#[test]
+fn full_district_loads_through_streaming() {
+    use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, ParcelRoots};
+    let t0 = std::time::Instant::now();
+    let cat = build_catalog(std::path::Path::new(ASSETS));
+    let t_catalog = t0.elapsed();
+    assert_eq!(cat.0.len(), 48);
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin { file_path: ASSETS.into(), ..default() },
+        TransformPlugin,
+        bevy::mesh::MeshPlugin,
+        bevy::image::ImagePlugin::default(),
+        bevy::camera::visibility::VisibilityPlugin,
+        bevy::world_serialization::WorldSerializationPlugin,
+        bevy::gltf::GltfPlugin::default(),
+        PhysicsPlugins::default(),
+    ))
+    .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
+    .add_observer(on_world_instance_ready)
+    .insert_resource(AssetsRoot(ASSETS.into()))
+    .insert_resource(cat)
+    .init_resource::<ParcelRoots>()
+    .add_systems(Update, (apply_streaming, city_app::parcel::despawn_retired))
+    .insert_resource(ViewerPos([136.0, 1.7, 136.0])); // centro del distrito
+    app.finish();
+    app.cleanup();
+    let t1 = std::time::Instant::now();
+    let expected = 48 * ParcelLayer::ALL.len();
+    let mut tagged = 0;
+    for _ in 0..20_000 {
+        app.update();
+        let w = app.world_mut();
+        tagged = w.query_filtered::<(), With<LayerTagged>>().iter(w).count();
+        if tagged == expected {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert_eq!(tagged, expected, "capas etiquetadas");
+    for _ in 0..3 {
+        app.update();
+    }
+    let loaded = app.world().resource::<LoadedParcels>();
+    assert_eq!(loaded.0.len(), 48);
+    let n_nodes: usize = loaded.0.values().map(|p| p.graph.nodes().len()).sum();
+    let w = app.world_mut();
+    let mut with_col: Vec<(city_types::ParcelId, u32)> = w.query::<&StructCollider>().iter(w).map(|c| (c.parcel, c.node.0)).collect();
+    with_col.sort();
+    with_col.dedup();
+    assert_eq!(with_col.len(), n_nodes, "un colisionador por nodo");
+    println!("catálogo {:?}; carga {:?}; {n_nodes} nodos", t_catalog, t1.elapsed());
 }
