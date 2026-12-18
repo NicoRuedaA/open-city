@@ -60,7 +60,7 @@ Cada fase se cierra cuando se cumplen todos sus criterios.
 | GPU | NVIDIA GeForce RTX 4060 (8 GB) |
 | CPU | 6 núcleos / 12 hilos |
 | RAM | 16 GB |
-| Resolución | 1920 × 1080 |
+| Resolución | 1920 × 1080 (criterio). Medición adicional a 2560 × 1440, solo informativa (aprobado 2026-12-18; pantalla del PC de referencia: 2560 × 1440) |
 | Criterio «sin pantalla de carga» | En los 5 s de la transición calle → interior: percentil 99 ≤ 16,7 ms y máximo ≤ 33,3 ms (2 × presupuesto) |
 
 Cambio aprobado el 2026-12-18: la GPU de referencia pasa de RTX 3060 (12 GB) a RTX 4060 (8 GB), el equipo de desarrollo disponible para medir. CPU y RAM de la tabla están pendientes de confirmar con ese equipo.
