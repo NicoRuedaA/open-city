@@ -70,6 +70,7 @@ pub fn reachable_rooms(start: Option<u32>, open_edges: &[RoomEdge]) -> BTreeSet<
 pub fn update_room_visibility(
     viewer: Res<ViewerPos>,
     parcels: Res<LoadedParcels>,
+    holds: Option<Res<crate::DoorHolds>>,
     mut visible: ResMut<VisibleRooms>,
     mut commands: Commands,
     rooms: Query<(&RoomVolume, &WorldAabb)>,
@@ -93,7 +94,7 @@ pub fn update_room_visibility(
         let mut edges: Vec<RoomEdge> = sim
             .portal_rooms
             .iter()
-            .filter(|(uid, _)| sim.doors.get(uid).copied().unwrap_or(false))
+            .filter(|(uid, _)| crate::door_open(sim, holds.as_deref(), **uid))
             .map(|(_, r)| (r[0], r[1]))
             .collect();
         let mut ends: BTreeMap<u32, [Option<u32>; 2]> = BTreeMap::new();

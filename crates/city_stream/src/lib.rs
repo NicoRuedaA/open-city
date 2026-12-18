@@ -19,6 +19,36 @@ pub use lod::*;
 pub use occlusion::*;
 pub use streaming::*;
 
+/// Puertas que los peatones mantienen abiertas mientras las cruzan: número de peatones por
+/// `(parcela, portal_uid)`. Es estado de presentación: no genera `DoorStateChanged`, no entra en el
+/// `ChunkDeltaLog` ni en la caché de parcelas descargadas.
+#[derive(Resource, Debug, Default, Clone)]
+pub struct DoorHolds(pub BTreeMap<(ParcelId, u32), u32>);
+
+impl DoorHolds {
+    pub fn held(&self, parcel: ParcelId, uid: u32) -> bool {
+        self.0.get(&(parcel, uid)).is_some_and(|&n| n > 0)
+    }
+
+    pub fn hold(&mut self, parcel: ParcelId, uid: u32) {
+        *self.0.entry((parcel, uid)).or_default() += 1;
+    }
+
+    pub fn release(&mut self, parcel: ParcelId, uid: u32) {
+        if let Some(n) = self.0.get_mut(&(parcel, uid)) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                self.0.remove(&(parcel, uid));
+            }
+        }
+    }
+}
+
+/// Estado efectivo de una puerta: abierta en el estado guardado o sujeta por algún peatón.
+pub fn door_open(sim: &ParcelSim, holds: Option<&DoorHolds>, uid: u32) -> bool {
+    sim.doors.get(&uid).copied().unwrap_or(false) || holds.is_some_and(|h| h.held(sim.id, uid))
+}
+
 /// Capa de malla que puede contener un `struct_<id>_mesh`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum MeshLayer {
@@ -151,6 +181,7 @@ pub fn sync_struct_active_colliders(
 pub fn select_parcel_layers(
     viewer: Res<ViewerPos>,
     parcels: Res<LoadedParcels>,
+    holds: Option<Res<DoorHolds>>,
     bounds: Query<&ParcelBounds>,
     mut commands: Commands,
     roots: Query<(Entity, &ParcelLayerRoot, Option<&LayerShown>)>,
@@ -161,7 +192,7 @@ pub fn select_parcel_layers(
         let d = distance_to_parcel(&p.placement, viewer.0, b.height_m as f64);
         // Excepción de LOD2 → LOD1 si hay algún nodo colapsado (documento 04 §1).
         let exterior_collapsed = p.graph.nodes().iter().any(|n| n.state == NodeState::Collapsed);
-        let portal_open = p.doors.values().any(|&o| o);
+        let portal_open = p.doors.keys().any(|&uid| door_open(p, holds.as_deref(), uid));
         states.insert(b.parcel, parcel_stream_state(d, false, portal_open, exterior_collapsed));
     }
     for (e, r, cur) in &roots {

@@ -6,7 +6,7 @@ pub mod vehicle;
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use city_stream::{LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
+use city_stream::{door_open, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
 /// Desactiva en Avian3D el colisionador de los nodos `Collapsed` (documento 03 §5.3).
 pub struct CityPhysicsPlugin;
@@ -47,14 +47,15 @@ pub fn collision_layer_components() -> impl Bundle {
 pub const DOOR_OPEN_ANGLE: f32 = std::f32::consts::FRAC_PI_2;
 
 /// Puerta: la hoja gira sobre su pivote (bisagra) y el colisionador `portal_<uid>_col` se desactiva
-/// cuando `is_open` (documento 04 §5, `DoorStateChanged`).
+/// cuando `is_open` (documento 04 §5, `DoorStateChanged`) o mientras un peatón la cruza ([`DoorHolds`]).
 pub fn apply_door_state(
     parcels: Res<LoadedParcels>,
+    holds: Option<Res<DoorHolds>>,
     mut commands: Commands,
     mut q: Query<(Entity, &PortalPart, Option<&mut Transform>, Has<ColliderDisabled>)>,
 ) {
     for (e, part, tf, disabled) in &mut q {
-        let Some(open) = parcels.0.get(&part.parcel).and_then(|p| p.doors.get(&part.uid)).copied() else { continue };
+        let Some(open) = parcels.0.get(&part.parcel).filter(|p| p.doors.contains_key(&part.uid)).map(|p| door_open(p, holds.as_deref(), part.uid)) else { continue };
         match part.kind {
             PortalPartKind::Leaf => {
                 if let Some(mut tf) = tf {

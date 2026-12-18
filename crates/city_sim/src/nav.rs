@@ -34,6 +34,9 @@ pub trait NavMeshBackend {
     fn build_region(&self, input: &NavInput, floor_y: f32) -> Result<Self::Mesh, NavError>;
     /// Ruta dentro de una región; no incluye `from`. `None` si no hay ruta.
     fn find_path(&self, mesh: &Self::Mesh, from: [f32; 3], to: [f32; 3]) -> Option<Vec<[f32; 3]>>;
+    /// Punto de la superficie navegable con distribución uniforme por área; `u` ∈ [0, 1)³.
+    /// `None` si la NavMesh está vacía.
+    fn sample_point(&self, mesh: &Self::Mesh, u: [f32; 3]) -> Option<[f32; 3]>;
 }
 
 /// `rerecast` 0.5.1 + `polyanya` 0.18.0.
@@ -92,6 +95,41 @@ impl NavMeshBackend for RecastPolyanya {
 
     fn find_path(&self, mesh: &Self::Mesh, from: [f32; 3], to: [f32; 3]) -> Option<Vec<[f32; 3]>> {
         mesh.path_3d(Vec3::from_array(from), Vec3::from_array(to)).map(|p| p.into_iter().map(|v| v.to_array()).collect())
+    }
+
+    fn sample_point(&self, mesh: &Self::Mesh, u: [f32; 3]) -> Option<[f32; 3]> {
+        // Triángulos en abanico de cada polígono (convexo), ponderados por área.
+        let mut tris: Vec<(usize, [usize; 3], f32)> = Vec::new();
+        for (li, layer) in mesh.layers.iter().enumerate() {
+            for poly in &layer.polygons {
+                let v = &poly.vertices;
+                for k in 1..v.len().saturating_sub(1) {
+                    let idx = [v[0] as usize, v[k] as usize, v[k + 1] as usize];
+                    if idx.iter().any(|&i| i >= layer.vertices.len()) {
+                        continue;
+                    }
+                    let [a, b, c] = idx.map(|i| layer.vertices[i].coords);
+                    let area = (b - a).perp_dot(c - a).abs() / 2.0;
+                    if area > 0.0 {
+                        tris.push((li, idx, area));
+                    }
+                }
+            }
+        }
+        let total: f32 = tris.iter().map(|t| t.2).sum();
+        let mut pick = u[0].clamp(0.0, 1.0) * total;
+        let &(li, idx, _) = tris.iter().find(|t| {
+            pick -= t.2;
+            pick <= 0.0
+        }).or(tris.last())?;
+        let layer = &mesh.layers[li];
+        // Punto uniforme en el triángulo (Osada et al., 2002): s = √r₁.
+        let s = u[1].clamp(0.0, 1.0).sqrt();
+        let w = [1.0 - s, s * (1.0 - u[2].clamp(0.0, 1.0)), s * u[2].clamp(0.0, 1.0)];
+        let p = idx.iter().zip(w).fold(glam::Vec2::ZERO, |acc, (&i, wi)| acc + layer.vertices[i].coords * wi) + layer.offset;
+        let h = layer.heights()?;
+        let y: f32 = idx.iter().zip(w).map(|(&i, wi)| h[i] * wi).sum();
+        Some([p.x, y, p.y])
     }
 }
 

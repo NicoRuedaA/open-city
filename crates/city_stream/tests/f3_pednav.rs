@@ -145,3 +145,105 @@ fn district_routes_between_buildings_over_sidewalks_and_crossings() {
     let sidewalk = d.street_point(next).unwrap();
     assert!(d.route(sidewalk, from).is_some() && d.route(from, sidewalk).is_some());
 }
+
+/// Hundimiento máximo (m) de una polilínea bajo la superficie de colisión, muestreada cada 5 cm.
+fn max_sink(pts: &[[f32; 3]], tris: &[[[f32; 3]; 3]]) -> f32 {
+    let mut worst = 0.0f32;
+    for w in pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let flat = ((b[0] - a[0]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+        let n = (flat / 0.05).ceil().max(1.0) as usize;
+        for i in 0..=n {
+            let t = i as f32 / n as f32;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+            if let Some(y) = city_sim::pednav::surface_y(tris.iter().copied(), p[0], p[2], p[1]) {
+                worst = worst.max(y - p[1]);
+            }
+        }
+    }
+    worst
+}
+
+/// Escaleras: la ruta sigue la superficie de colisión (sin hundirse en los peldaños) y marca el
+/// cruce de la puerta en el tramo exacto del enlace del portal.
+#[test]
+fn route_points_follow_stairs_and_mark_the_door() {
+    let dir = format!("{ASSETS}/parcels/d0_0_m03_01");
+    let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
+    let (full, g) = city_procgen::expand_manifest(&m).unwrap().unwrap();
+    let portal = portals(&full);
+    let (pieces, links) = parcel_nav_source(&g.files[4], &g.files[3], &portal, 16.0).unwrap();
+    let tris: Vec<[[f32; 3]; 3]> = pieces.iter().flat_map(|p| p.indices.iter().map(|t| t.map(|i| p.vertices[i as usize]))).collect();
+    let mut nav = ParcelNav::new(RecastPolyanya::new(AGENT), pieces, links);
+    let top = (g.floors - 1) as f32 * 3.5;
+    let r = nav.route([0.0, 0.0, -18.0], [3.0, top, -3.0]).expect("ruta a la última planta");
+    let straight = r.points();
+    let (pts, doors) = nav.route_points(&r);
+    let (before, after) = (max_sink(&straight, &tris), max_sink(&pts, &tris));
+    println!("hundimiento máximo: recta {before:.3} m → ajustada {after:.3} m; {} → {} puntos", straight.len(), pts.len());
+    assert!(after <= 0.05, "hundimiento {after:.3} m");
+    assert_eq!(doors.len(), 1, "un cruce de puerta");
+    let (i, uid) = doors[0];
+    let [a, b] = portal.iter().find(|(u, _)| *u == uid).unwrap().1;
+    assert_eq!((pts[i], pts[i + 1]), (a, b), "el cruce es el enlace del portal");
+}
+
+/// Destinos al azar sobre la superficie navegable. Todas las rutas entre parcelas con acceso
+/// peatonal tienen éxito; las únicas que fallan son las de parcelas con fachada al borde del
+/// distrito, cuya calle no existe en d0_0 (limitación de la decisión 2.30).
+#[test]
+fn random_walkable_targets_are_reachable() {
+    // SplitMix64 (Steele, Lea y Flood, 2014), sin dependencias.
+    struct Rng(u64);
+    impl Rng {
+        fn next_u32(&mut self) -> u32 {
+            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) >> 32) as u32
+        }
+    }
+    let mut d = district();
+    let ids: Vec<_> = d.parcel_ids().collect();
+    // Sin acceso: punto de conexión con la acera fuera del distrito (0–256 m).
+    let no_access = |d: &city_sim::pednav::DistrictNav<RecastPolyanya>, id| {
+        let p = d.street_point(id).unwrap();
+        !(0.0..=256.0).contains(&p[0]) || !(0.0..=256.0).contains(&p[2])
+    };
+    let border = ids.iter().filter(|id| no_access(&d, **id)).count();
+    let mut rng = Rng(7);
+    let (mut tried, mut ok, mut upper_ok, mut upper_stairs) = (0, 0, 0, 0);
+    let (mut border_tried, mut border_ok, mut outside) = (0, 0, 0);
+    for _ in 0..300 {
+        let id = ids[(rng.next_u32() as usize) % ids.len()];
+        let region = (rng.next_u32() as usize) % d.floors(id).unwrap().len();
+        let mut u = || (rng.next_u32() >> 8) as f32 / (1u32 << 24) as f32;
+        let u = [u(), u(), u()];
+        let Some(to) = d.random_point(id, region, u) else {
+            outside += 1;
+            continue;
+        };
+        let start = ids[(rng.next_u32() as usize) % ids.len()];
+        let from = d.street_point(start).unwrap();
+        let r = d.route(from, to);
+        if no_access(&d, id) || no_access(&d, start) {
+            border_tried += 1;
+            border_ok += r.is_some() as u32;
+            continue;
+        }
+        tried += 1;
+        if let Some(r) = r {
+            ok += 1;
+            if region > 0 {
+                upper_ok += 1;
+                upper_stairs += r.links.iter().any(|(_, l)| matches!(l, LinkKind::Stair(_))) as u32;
+            }
+        }
+    }
+    println!("parcelas sin acceso peatonal: {border} de {}; muestras fuera de la huella (descartadas): {outside} de 300", ids.len());
+    println!("con acceso: {ok} de {tried} con ruta ({upper_ok} a plantas superiores, {upper_stairs} por escalera); con alguna parcela sin acceso: {border_ok} de {border_tried}");
+    assert_eq!(border, 12);
+    assert_eq!(ok, tried, "rutas entre parcelas con acceso");
+    assert_eq!(upper_ok, upper_stairs, "toda ruta a planta superior sube por escalera");
+}

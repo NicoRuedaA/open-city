@@ -2,12 +2,17 @@
 //! (aceras, portales, escaleras). Las rutas se calculan en un hilo propio, que posee la
 //! [`DistrictNav`] y genera las NavMesh sin bloquear el fotograma (docs/PRUEBA_NAVMESH.md, obs. 6).
 //!
-//! Limitaciones de esta versión: los peatones no tienen colisión física y atraviesan las puertas
-//! cerradas (no las abren en el `ChunkDeltaLog`); no hay evasión entre peatones.
+//! Puertas: al llegar a un portal, el peatón lo abre, espera [`DOOR_OPEN_WAIT_S`] si estaba
+//! cerrado, lo cruza y lo suelta al llegar al otro lado ([`DoorHolds`]). Estas aperturas no se
+//! registran en el `ChunkDeltaLog`.
+//!
+//! Limitaciones de esta versión: los peatones no tienen colisión física; no hay evasión entre
+//! peatones.
 
 use bevy::prelude::*;
 use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{DistrictNav, DistrictRoute, NavLink, NavPiece, ParcelNav};
+use city_stream::{door_open, DoorHolds, LoadedParcels};
 use city_types::{DistrictCoord, ParcelId, ParcelPlacement};
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
@@ -19,6 +24,8 @@ use std::sync::Mutex;
 pub const AGENT: NavAgent = NavAgent { radius: 0.3, height: 1.7, max_climb: 0.2 };
 /// Velocidad de paseo (m/s). Valor provisional.
 pub const WALK_SPEED: f32 = 1.3;
+/// Espera ante una puerta cerrada mientras se abre (s). Valor provisional de presentación.
+pub const DOOR_OPEN_WAIT_S: f32 = 0.5;
 
 #[derive(Resource, Clone, Copy)]
 pub struct PedestrianConfig {
@@ -38,7 +45,6 @@ pub enum NavRequest {
     /// Ruta desde `from` (o desde una acera al azar) hasta un destino al azar.
     Wander { ped: Entity, from: Option<[f32; 3]>, seed: u64 },
     Collapse { parcel: ParcelId, node: u32 },
-    Door { parcel: ParcelId, uid: u32, open: bool },
     /// Estado de la parcela reiniciado (recarga): se rehace su navegación.
     Reset { parcel: ParcelId },
 }
@@ -90,15 +96,15 @@ fn parcel_nav(pieces: &[NavPiece], links: &[NavLink]) -> ParcelNav<RecastPolyany
     ParcelNav::new(RecastPolyanya::new(AGENT), pieces.to_vec(), links.to_vec())
 }
 
-/// Elige un destino al azar: 60 % interior de un edificio (planta al azar), 40 % acera.
-fn random_target(nav: &DistrictNav<RecastPolyanya>, ids: &[ParcelId], rng: &mut ChaCha8Rng) -> Option<[f32; 3]> {
+/// Elige un destino al azar: 60 % un punto navegable de una planta al azar de un edificio, 40 % acera.
+pub fn random_target(nav: &mut DistrictNav<RecastPolyanya>, ids: &[ParcelId], rng: &mut ChaCha8Rng) -> Option<[f32; 3]> {
     let id = ids[(rng.next_u32() as usize) % ids.len()];
     if rng.next_u32() % 10 < 6 {
-        let floors = nav.floors(id)?;
-        let y = floors[(rng.next_u32() as usize) % floors.len()];
-        let f = nav.frame(id)?;
-        let u = |r: &mut ChaCha8Rng| (r.next_u32() as f32 / u32::MAX as f32 - 0.5) * f.half;
-        Some(f.to_world([u(rng), y, u(rng)]))
+        let n = nav.floors(id)?.len();
+        let region = (rng.next_u32() as usize) % n;
+        let mut u = || (rng.next_u32() >> 8) as f32 / (1u32 << 24) as f32;
+        let u = [u(), u(), u()];
+        nav.random_point(id, region, u)
     } else {
         nav.street_point(id)
     }
@@ -122,7 +128,7 @@ pub fn run_worker(sources: BTreeMap<ParcelId, NavSource>, district: DistrictCoor
                         Some(p) => Some(p),
                         None => nav.street_point(ids[(rng.next_u32() as usize) % ids.len()]),
                     };
-                    let (Some(start), Some(to)) = (start, random_target(&nav, &ids, &mut rng)) else { continue };
+                    let (Some(start), Some(to)) = (start, random_target(&mut nav, &ids, &mut rng)) else { continue };
                     if let Some(r) = nav.route(start, to).filter(|r| r.points.len() > 1) {
                         route = Some(r);
                         break;
@@ -136,7 +142,6 @@ pub fn run_worker(sources: BTreeMap<ParcelId, NavSource>, district: DistrictCoor
                 collapsed.entry(parcel).or_default().insert(node);
                 nav.collapse(parcel, node);
             }
-            NavRequest::Door { parcel, uid, open } => nav.set_door(parcel, uid, open),
             NavRequest::Reset { parcel } => {
                 collapsed.remove(&parcel);
                 if let Some((p, pieces, links)) = sources.get(&parcel) {
@@ -151,6 +156,12 @@ pub fn run_worker(sources: BTreeMap<ParcelId, NavSource>, district: DistrictCoor
 pub struct Pedestrian {
     pub route: Vec<[f32; 3]>,
     pub parcels: Vec<ParcelId>,
+    /// Cruces de puerta de la ruta (`DistrictRoute::doors`).
+    pub doors: Vec<(usize, ParcelId, u32)>,
+    /// Puerta que sujeta abierta y punto de la ruta en el que la suelta.
+    pub holding: Option<(ParcelId, u32, usize)>,
+    /// Espera ante una puerta que se está abriendo (s).
+    pub door_wait_s: f32,
     pub next: usize,
     /// Esperando ruta del hilo de navegación.
     pub pending: bool,
@@ -176,6 +187,7 @@ pub struct PedestrianPlugin;
 impl Plugin for PedestrianPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PedestrianConfig>()
+            .init_resource::<DoorHolds>()
             .add_systems(Startup, start_service)
             .add_systems(PostStartup, spawn_pedestrians)
             .add_systems(Update, (sync_world_state, receive_routes, walk).chain());
@@ -210,7 +222,7 @@ fn spawn_pedestrians(
         _ => None,
     };
     for i in 0..cfg.count {
-        let mut ped = Pedestrian { route: Vec::new(), parcels: Vec::new(), next: 0, pending: true, placed: false, rest_s: 0.0, seed: cfg.seed ^ (i as u64) << 20 };
+        let mut ped = Pedestrian { route: Vec::new(), parcels: Vec::new(), doors: Vec::new(), holding: None, door_wait_s: 0.0, next: 0, pending: true, placed: false, rest_s: 0.0, seed: cfg.seed ^ (i as u64) << 20 };
         let seed = ped.next_seed();
         let mut e = commands.spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden));
         if let Some((mesh, mats)) = &visual {
@@ -221,12 +233,13 @@ fn spawn_pedestrians(
     }
 }
 
-/// Envía al hilo de navegación los colapsos y puertas de las parcelas cargadas; los peatones cuya
-/// ruta cruza una parcela con colapsos nuevos piden ruta otra vez.
+/// Envía al hilo de navegación los colapsos de las parcelas cargadas; los peatones cuya ruta cruza
+/// una parcela con colapsos nuevos piden ruta otra vez. Las puertas no afectan a la NavMesh
+/// (`city_sim::pednav`, «Puertas»).
 fn sync_world_state(
     service: Res<NavService>,
-    loaded: Option<Res<city_stream::LoadedParcels>>,
-    mut sent: Local<BTreeMap<ParcelId, (BTreeSet<u32>, BTreeMap<u32, bool>)>>,
+    loaded: Option<Res<LoadedParcels>>,
+    mut sent: Local<BTreeMap<ParcelId, BTreeSet<u32>>>,
     mut peds: Query<(Entity, &mut Pedestrian, &Transform)>,
 ) {
     let Some(loaded) = loaded else { return };
@@ -234,24 +247,17 @@ fn sync_world_state(
     for (id, sim) in &loaded.0 {
         let now: BTreeSet<u32> = sim.collapsed().iter().map(|n| n.0).collect();
         let entry = sent.entry(*id).or_default();
-        if !entry.0.is_subset(&now) {
+        if !entry.is_subset(&now) {
             // Nodos que vuelven a estar en pie (recarga): se rehace la parcela.
             let _ = service.tx.send(NavRequest::Reset { parcel: *id });
-            entry.0.clear();
-            entry.1.clear();
+            entry.clear();
             changed.insert(*id);
         }
-        for n in now.difference(&entry.0) {
+        for n in now.difference(entry) {
             let _ = service.tx.send(NavRequest::Collapse { parcel: *id, node: *n });
             changed.insert(*id);
         }
-        entry.0 = now;
-        for (uid, open) in &sim.doors {
-            if entry.1.get(uid) != Some(open) {
-                let _ = service.tx.send(NavRequest::Door { parcel: *id, uid: *uid, open: *open });
-                entry.1.insert(*uid, *open);
-            }
-        }
+        *entry = now;
     }
     if changed.is_empty() {
         return;
@@ -271,11 +277,20 @@ fn foot(t: &Transform) -> [f32; 3] {
     [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z]
 }
 
-fn receive_routes(service: Res<NavService>, mut peds: Query<(&mut Pedestrian, &mut Transform, &mut Visibility)>) {
+/// Suelta la puerta que sujeta el peatón, si sujeta alguna.
+fn release_door(p: &mut Pedestrian, holds: &mut DoorHolds) {
+    if let Some((parcel, uid, _)) = p.holding.take() {
+        holds.release(parcel, uid);
+    }
+    p.door_wait_s = 0.0;
+}
+
+fn receive_routes(service: Res<NavService>, mut holds: ResMut<DoorHolds>, mut peds: Query<(&mut Pedestrian, &mut Transform, &mut Visibility)>) {
     let Ok(rx) = service.rx.lock() else { return };
     while let Ok(reply) = rx.try_recv() {
         let Ok((mut p, mut t, mut vis)) = peds.get_mut(reply.ped) else { continue };
         p.pending = false;
+        release_door(&mut p, &mut holds);
         match reply.route {
             Some(r) => {
                 if !p.placed {
@@ -286,12 +301,14 @@ fn receive_routes(service: Res<NavService>, mut peds: Query<(&mut Pedestrian, &m
                 }
                 p.route = r.points;
                 p.parcels = r.parcels;
+                p.doors = r.doors;
                 p.next = 1;
             }
             None => {
                 // Sin ruta (p. ej., su planta se ha derrumbado): reaparece en una acera.
                 p.placed = false;
                 p.route.clear();
+                p.doors.clear();
                 p.rest_s = 1.0;
                 *vis = Visibility::Hidden;
             }
@@ -299,10 +316,20 @@ fn receive_routes(service: Res<NavService>, mut peds: Query<(&mut Pedestrian, &m
     }
 }
 
-fn walk(time: Res<Time>, service: Res<NavService>, mut peds: Query<(Entity, &mut Pedestrian, &mut Transform)>) {
+fn walk(
+    time: Res<Time>,
+    service: Res<NavService>,
+    loaded: Option<Res<LoadedParcels>>,
+    mut holds: ResMut<DoorHolds>,
+    mut peds: Query<(Entity, &mut Pedestrian, &mut Transform)>,
+) {
     let dt = time.delta_secs();
     for (e, mut p, mut t) in &mut peds {
         if p.pending {
+            continue;
+        }
+        if p.door_wait_s > 0.0 {
+            p.door_wait_s -= dt;
             continue;
         }
         if p.next >= p.route.len() {
@@ -318,6 +345,20 @@ fn walk(time: Res<Time>, service: Res<NavService>, mut peds: Query<(Entity, &mut
         }
         let mut budget = WALK_SPEED * dt;
         while budget > 0.0 && p.next < p.route.len() {
+            // Inicio de un cruce de puerta: la abre (y espera si estaba cerrada).
+            if p.holding.is_none() && p.next > 0 {
+                let from = p.next - 1;
+                if let Some(&(_, parcel, uid)) = p.doors.iter().find(|d| d.0 == from) {
+                    // Parcela no cargada: no hay hoja ni colisionador que mover, y no se espera.
+                    let was_open = loaded.as_ref().and_then(|l| l.0.get(&parcel)).is_none_or(|sim| door_open(sim, Some(&holds), uid));
+                    holds.hold(parcel, uid);
+                    p.holding = Some((parcel, uid, p.next));
+                    if !was_open {
+                        p.door_wait_s = DOOR_OPEN_WAIT_S;
+                        break;
+                    }
+                }
+            }
             let target = p.route[p.next];
             let goal = Vec3::new(target[0], target[1] + HALF_HEIGHT, target[2]);
             let d = goal - t.translation;
@@ -325,6 +366,10 @@ fn walk(time: Res<Time>, service: Res<NavService>, mut peds: Query<(Entity, &mut
             if len <= budget {
                 t.translation = goal;
                 budget -= len;
+                // Al otro lado de la puerta: la suelta.
+                if p.holding.is_some_and(|h| h.2 == p.next) {
+                    release_door(&mut p, &mut holds);
+                }
                 p.next += 1;
             } else {
                 t.translation += d / len * budget;
@@ -341,6 +386,56 @@ fn walk(time: Res<Time>, service: Res<NavService>, mut peds: Query<(Entity, &mut
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Cruce de puerta: el peatón la abre sin tocar el estado guardado, espera mientras se abre,
+    /// la cruza y la suelta al llegar al otro lado.
+    #[test]
+    fn pedestrian_opens_holds_and_releases_door() {
+        use bevy::time::TimeUpdateStrategy;
+        let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+        let pilot = crate::parcel::load_parcel_sim(&root, "d0_0_m01_01").unwrap();
+        let pid = pilot.id;
+        assert_eq!(pilot.doors.get(&1), Some(&false), "puerta cerrada al empezar");
+        let (tx, _rx_req) = channel();
+        let (_tx_rep, rx) = channel();
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
+            .insert_resource(NavService { tx, rx: Mutex::new(rx) })
+            .init_resource::<DoorHolds>()
+            .init_resource::<LoadedParcels>()
+            .add_systems(Update, walk);
+        app.world_mut().resource_mut::<LoadedParcels>().0.insert(pid, pilot);
+        // Ruta recta de 3 m; el tramo 1 → 2 cruza el portal 1.
+        let route = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]];
+        let ped = Pedestrian { route, parcels: vec![pid], doors: vec![(1, pid, 1)], holding: None, door_wait_s: 0.0, next: 1, pending: false, placed: true, rest_s: 10.0, seed: 1 };
+        let e = app.world_mut().spawn((ped, Transform::from_xyz(0.0, HALF_HEIGHT, 0.0))).id();
+        let x = |app: &App| app.world().get::<Transform>(e).unwrap().translation.x;
+        let held = |app: &App| app.world().resource::<DoorHolds>().held(pid, 1);
+        app.update(); // primer fotograma: dt = 0
+        // 1 m a 1,3 m/s: llega a la puerta en < 1 s.
+        for _ in 0..8 {
+            app.update();
+        }
+        assert!(held(&app), "abre la puerta al llegar");
+        let at_door = x(&app);
+        assert!((at_door - 1.0).abs() < 1e-4, "espera ante la puerta: x = {at_door}");
+        app.update();
+        assert!((x(&app) - 1.0).abs() < 1e-4, "sigue esperando mientras se abre");
+        {
+            let loaded = app.world().resource::<LoadedParcels>();
+            let sim = &loaded.0[&pid];
+            assert_eq!(sim.doors.get(&1), Some(&false), "estado guardado sin cambios");
+            assert!(door_open(sim, Some(app.world().resource::<DoorHolds>()), 1), "abierta mientras la cruza");
+        }
+        // Resto de la espera (≤ 0,5 s) y 1 m más a 1,3 m/s: < 1,4 s.
+        for _ in 0..20 {
+            app.update();
+        }
+        assert!(x(&app) > 2.0, "ha cruzado: x = {}", x(&app));
+        assert!(!held(&app), "la suelta al otro lado");
+        assert!(app.world().get::<Pedestrian>(e).unwrap().holding.is_none());
+    }
 
     /// El hilo de navegación responde a `Wander` con rutas válidas del distrito.
     #[test]
