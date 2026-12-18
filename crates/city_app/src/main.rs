@@ -1,15 +1,17 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
-//! Controles provisionales: WASD/QE mover cámara, flechas girar, Mayús acelerar,
-//! B romper forjado P1 del piloto, O abrir/cerrar la puerta de acceso, F5 guardar ChunkDeltaLog,
-//! F9 recargar parcela y reproducir log.
+//! Controles: clic captura el ratón (Esc lo libera); WASD andar, Mayús correr, Espacio saltar,
+//! E abrir/cerrar puerta cercana, ratón orbitar la cámara. V alterna la cámara libre de depuración
+//! (WASD, Q/E bajar/subir). B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
 use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
+use city_app::player::{CameraMode, MainCamera, PlayerPlugin, ToggleDoor};
+use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
 use city_proto::{decode_delta_log, encode_delta_log, Budgets, ParcelManifest};
 use city_sim::{replay_chunk_log, ParcelSim};
-use city_stream::{CityStreamPlugin, LoadedParcels, ViewerPos};
+use city_stream::{CityStreamPlugin, LoadedParcels};
 use city_types::*;
 use std::path::PathBuf;
 
@@ -28,8 +30,8 @@ struct PilotState {
     tick: u64,
 }
 
-#[derive(Component)]
-struct FlyCam;
+/// Pies del jugador al empezar: acera frente a la puerta del piloto (portal 1 en z = 20).
+const PLAYER_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 
 fn main() {
     App::new()
@@ -42,8 +44,9 @@ fn main() {
         .add_systems(Update, (report_contract, auto_screenshot))
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
+        .add_plugins((CharacterPlugin, PlayerPlugin))
         .add_systems(Startup, setup)
-        .add_systems(Update, (fly_cam, debug_actions))
+        .add_systems(Update, (debug_actions, apply_door_requests))
         .add_systems(FixedUpdate, sim_tick)
         .run();
 }
@@ -65,13 +68,20 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut parcels: ResMut<LoadedParcels>,
+    mut char_configs: ResMut<Assets<CharacterSchemeConfig>>,
 ) {
     let budgets = Budgets::from_toml(include_str!("../../city_tools/budgets.toml")).expect("budgets.toml");
     commands.insert_resource(SimConfig {
         damaged_hp_ratio: budgets.simulation.damaged_hp_ratio,
         max_collapses_per_tick: budgets.simulation.max_collapses_per_tick,
     });
-    city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(0, 0));
+    let raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(0, 0));
+    // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
+    commands.spawn((Name::new("ground"), RigidBody::Static, Collider::half_space(Vec3::Y), Transform::default()));
+    for (c, size) in raised {
+        commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c)));
+    }
+    spawn_player(&mut commands, &mut char_configs, PLAYER_START);
     let pilot = load_pilot();
     let root = spawn_parcel(&mut commands, &assets, &pilot, PILOT_HEIGHT_M);
     let log = ChunkDeltaLog::new(pilot.placement.owner_chunk());
@@ -81,43 +91,33 @@ fn setup(
         DirectionalLight { illuminance: 10_000.0, shadow_maps_enabled: true, ..default() },
         Transform::from_xyz(50.0, 120.0, 80.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
-    commands.spawn((FlyCam, Camera3d::default(), Transform::from_xyz(32.0, 8.0, -40.0).looking_at(Vec3::new(32.0, 4.0, 32.0), Vec3::Y)));
-}
-
-fn fly_cam(
-    time: Res<Time>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mut viewer: ResMut<ViewerPos>,
-    mut q: Query<&mut Transform, With<FlyCam>>,
-) {
-    let Ok(mut t) = q.single_mut() else { return };
-    let dt = time.delta_secs();
-    let speed = if keys.pressed(KeyCode::ShiftLeft) { 40.0 } else { 10.0 };
-    let mut yaw = 0.0;
-    let mut pitch = 0.0;
-    if keys.pressed(KeyCode::ArrowLeft) { yaw += 1.5 * dt; }
-    if keys.pressed(KeyCode::ArrowRight) { yaw -= 1.5 * dt; }
-    if keys.pressed(KeyCode::ArrowUp) { pitch += 1.0 * dt; }
-    if keys.pressed(KeyCode::ArrowDown) { pitch -= 1.0 * dt; }
-    t.rotate_y(yaw);
-    t.rotate_local_x(pitch);
-    let fwd = t.forward().as_vec3();
-    let right = t.right().as_vec3();
-    let mut v = Vec3::ZERO;
-    if keys.pressed(KeyCode::KeyW) { v += fwd; }
-    if keys.pressed(KeyCode::KeyS) { v -= fwd; }
-    if keys.pressed(KeyCode::KeyD) { v += right; }
-    if keys.pressed(KeyCode::KeyA) { v -= right; }
-    if keys.pressed(KeyCode::KeyE) { v += Vec3::Y; }
-    if keys.pressed(KeyCode::KeyQ) { v -= Vec3::Y; }
-    t.translation += v.normalize_or_zero() * speed * dt;
-    viewer.0 = [t.translation.x as f64, t.translation.y as f64, t.translation.z as f64];
+    // yaw = π: la cámara mira hacia +Z (la fachada del piloto).
+    commands.spawn((MainCamera { yaw: std::f32::consts::PI, pitch: -0.2 }, Camera3d::default(), Transform::default()));
 }
 
 fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>, mut st: ResMut<PilotState>) {
     st.tick += 1;
     for p in parcels.0.values_mut() {
         p.graph.resolve_cascades(cfg.max_collapses_per_tick);
+    }
+}
+
+/// `ToggleDoor` (tecla E) → `WorldDelta::DoorStateChanged` registrado en el `ChunkDeltaLog`.
+fn apply_door_requests(
+    mut reqs: MessageReader<ToggleDoor>,
+    cfg: Res<SimConfig>,
+    mut parcels: ResMut<LoadedParcels>,
+    mut st: ResMut<PilotState>,
+) {
+    for r in reqs.read() {
+        let Some(p) = parcels.0.get_mut(&r.parcel) else { continue };
+        let open = !p.doors.get(&r.uid).copied().unwrap_or(false);
+        let delta = WorldDelta::DoorStateChanged { parcel_id: p.id, portal_uid: r.uid, is_open: open };
+        if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
+            let (tick, hash) = (st.tick, p.structural_hash);
+            st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
+            info!("DoorStateChanged portal {} → {}", r.uid, if open { "abierta" } else { "cerrada" });
+        }
     }
 }
 
@@ -140,16 +140,6 @@ fn debug_actions(
             let (tick, hash) = (st.tick, p.structural_hash);
             st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
             info!("WallBreached nodo 100 registrado (tick {tick})");
-        }
-    }
-    if keys.just_pressed(KeyCode::KeyO) {
-        let Some(p) = parcels.0.values_mut().next() else { return };
-        let open = !p.doors.get(&1).copied().unwrap_or(false);
-        let delta = WorldDelta::DoorStateChanged { parcel_id: p.id, portal_uid: 1, is_open: open };
-        if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
-            let (tick, hash) = (st.tick, p.structural_hash);
-            st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
-            info!("DoorStateChanged portal 1 → {}", if open { "abierta" } else { "cerrada" });
         }
     }
     if keys.just_pressed(KeyCode::F5) {
@@ -210,7 +200,8 @@ fn report_contract(
 fn auto_screenshot(
     mut frame: Local<u32>,
     mut commands: Commands,
-    mut cam: Query<&mut Transform, With<FlyCam>>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    mut mode: ResMut<CameraMode>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let Ok(path) = std::env::var("OC_SCREENSHOT") else { return };
@@ -223,8 +214,11 @@ fn auto_screenshot(
             let n: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
             (n.len() == 3).then(|| Vec3::new(n[0], n[1], n[2]))
         };
-        if let (Some(p), Some(t), Ok(mut tf)) = (v(p), v(t), cam.single_mut()) {
+        if let (Some(p), Some(t), Ok((mut c, mut tf))) = (v(p), v(t), cam.single_mut()) {
+            *mode = CameraMode::Fly;
             *tf = Transform::from_translation(p).looking_at(t, Vec3::Y);
+            let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
+            (c.yaw, c.pitch) = (yaw, pitch);
         }
     }
     if *frame == 240 {

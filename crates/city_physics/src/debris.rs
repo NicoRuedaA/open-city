@@ -1,0 +1,88 @@
+//! Escombros físicos al colapsar un nodo (documento 03 §5.3): cuerpos dinámicos que Avian3D
+//! pone en reposo (`Sleeping`) al detenerse.
+//!
+//! Solo se generan en un colapso en vivo (paso de `StructActive(true)` a `false`) y si la capa
+//! del nodo está visible con detalle (LOD0 o interior). En la recarga de una partida los nodos
+//! ya llegan colapsados y no se generan escombros (docs/DECISIONES_FASE1.md §2.13).
+
+use avian3d::prelude::*;
+use bevy::camera::primitives::Aabb;
+use bevy::prelude::*;
+use city_stream::{Debris, LayerShown, MeshLayer, ParcelLayerRoot, StructActive, StructMesh};
+
+/// Tamaño objetivo de un fragmento (m). Provisional.
+pub const DEBRIS_TARGET_SIZE_M: f32 = 1.5;
+/// Fragmentos máximos por eje y nodo (máximo 64 por nodo). Provisional.
+pub const DEBRIS_MAX_PER_AXIS: u32 = 4;
+/// Reducción de cada fragmento para que no se solapen al nacer.
+const SHRINK: f32 = 0.92;
+
+/// Divide una caja de tamaño `size` en fragmentos. Devuelve (centro local, tamaño) de cada uno.
+pub fn split_box(size: Vec3) -> Vec<(Vec3, Vec3)> {
+    let n = |s: f32| ((s / DEBRIS_TARGET_SIZE_M).ceil() as u32).clamp(1, DEBRIS_MAX_PER_AXIS);
+    let (nx, ny, nz) = (n(size.x), n(size.y), n(size.z));
+    let piece = size / Vec3::new(nx as f32, ny as f32, nz as f32);
+    let mut out = Vec::with_capacity((nx * ny * nz) as usize);
+    for i in 0..nx {
+        for j in 0..ny {
+            for k in 0..nz {
+                let c = -size / 2.0 + piece * (Vec3::new(i as f32, j as f32, k as f32) + 0.5);
+                out.push((c, piece * SHRINK));
+            }
+        }
+    }
+    out
+}
+
+pub fn spawn_debris_on_collapse(
+    mut commands: Commands,
+    nodes: Query<(Ref<StructActive>, &StructMesh, &Children)>,
+    prims: Query<(&Aabb, &GlobalTransform)>,
+    parents: Query<&ChildOf>,
+    roots: Query<&LayerShown, With<ParcelLayerRoot>>,
+) {
+    for (active, mesh, children) in &nodes {
+        if !active.is_changed() || active.is_added() || active.0 {
+            continue;
+        }
+        if !matches!(mesh.layer, MeshLayer::ExteriorLod0 | MeshLayer::Interior) {
+            continue;
+        }
+        let Some(&child) = children.first() else { continue };
+        let shown = parents.iter_ancestors(child).find_map(|a| roots.get(a).ok()).is_some_and(|s| s.0);
+        if !shown {
+            continue;
+        }
+        for &prim in children {
+            let Ok((aabb, gt)) = prims.get(prim) else { continue };
+            let (scale, rot, _) = gt.to_scale_rotation_translation();
+            let size = Vec3::from(aabb.half_extents) * 2.0 * scale;
+            for (local, piece) in split_box(size) {
+                let pos = gt.transform_point(Vec3::from(aabb.center)) + rot * local;
+                commands.spawn((
+                    Name::new("debris"),
+                    Debris { size: piece.to_array() },
+                    Transform::from_translation(pos).with_rotation(rot),
+                    Visibility::default(),
+                    RigidBody::Dynamic,
+                    Collider::cuboid(piece.x, piece.y, piece.z),
+                ));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_box_covers_and_caps() {
+        let p = split_box(Vec3::new(24.0, 0.3, 24.0));
+        assert_eq!(p.len(), 16);
+        let p = split_box(Vec3::new(0.6, 3.2, 0.6));
+        assert_eq!(p.len(), 3);
+        let vol: f32 = split_box(Vec3::new(3.0, 3.0, 3.0)).iter().map(|(_, s)| s.x * s.y * s.z).sum();
+        assert!((vol - 27.0 * SHRINK.powi(3)).abs() < 1e-3);
+    }
+}

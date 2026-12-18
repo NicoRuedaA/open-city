@@ -45,6 +45,13 @@ pub struct StructActive(pub bool);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LayerShown(pub bool);
 
+/// Fragmento de escombro: lo crea `city_physics` y lo dibuja `city_render` (documento 03 §5.3).
+/// `size`: aristas de la caja (m).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Debris {
+    pub size: [f32; 3],
+}
+
 /// Posición global del observador (cámara), en metros. La fija la aplicación.
 #[derive(Resource, Default, Debug, Clone, Copy)]
 pub struct ViewerPos(pub [f64; 3]);

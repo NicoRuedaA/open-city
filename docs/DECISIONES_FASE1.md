@@ -28,12 +28,17 @@
 | 2.9 | Las escaleras son mallas de `interior.glb` (no de LOD0/LOD1). LOD2 es una caja proxy única (`lod2_proxy`). |
 | 2.10 | Pivote de `portal_<uid>_leaf` en la bisagra (lado −X del hueco), a cota 0. |
 | 2.12 | La selección de LOD actúa sobre la raíz de cada `.glb` (`ParcelLayerRoot`); el colapso oculta la malla del nodo en todas las capas. |
+| 2.13 | Escombros: solo en un colapso en vivo y con la capa visible en LOD0 o interior; en la recarga no se generan (el nodo ya llega colapsado). Fragmentos = caja del nodo dividida en piezas de ~1,5 m (máx. 4 por eje). |
+| 2.14 | Suelo físico: plano a cota 0; calzada y manzanas a cota 0 (coinciden con la planta baja de las parcelas); aceras elevadas 0,15 m con colisionador. |
+| 2.15 | Entrada y cámara en `city_app` (`player.rs`); el personaje en `city_physics::character` recibe solo `MoveIntent`. El componente `Debris` está en `city_stream` para respetar la regla 7 del documento 02 §3. |
 | 2.11 | `nav_offmesh_link` del acceso: del borde de la parcela (z = −16) al interior (z = −11). |
 
 ## 3. Arquitectura de sincronización
 `city_stream` calcula `StructActive` (nodo no `Collapsed`) y `LayerShown` (LOD/interior seleccionado). `city_render` aplica `Visibility` y `city_physics` aplica `ColliderDisabled` de Avian3D. Así se respetan las reglas 5–7 del documento 02 §3.
 
 ## 4. Valores del edificio piloto
+Valores provisionales del personaje y los escombros (no aprobados; ajustables): cápsula r 0,30 m y altura 1,70 m; flotación 1,0 m; andar 1,5 m/s; correr 5,0 m/s; salto 0,8 m; alcance de interacción 2,0 m; cámara a 4,0 m; fragmento objetivo 1,5 m, máximo 4 por eje.
+
 Uso: residencial vivienda (decidido 2026-12-18 por delegación del usuario). Escalera según CTE DB-SUA 1 §4.2: huella 0,28 m, contrahuella 0,175 m, ancho 1,00 m (tabla 4.1); altura libre ≥ 2,20 m (CTE DB-SUA 2 §1.1). Puerta: paso libre 0,90 m (≥ 0,80 m, CTE DB-SUA Anejo A).
 
 Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituyen por los del modelo de Blender cuando exista.

@@ -1,5 +1,8 @@
 //! Integración con Avian3D 0.8.0 (documento 02 §4).
 
+pub mod character;
+pub mod debris;
+
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_stream::{LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
@@ -9,7 +12,10 @@ pub struct CityPhysicsPlugin;
 
 impl Plugin for CityPhysicsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, (apply_struct_collider_state, apply_door_state).after(StructSyncSet));
+        app.add_systems(
+            PostUpdate,
+            (apply_struct_collider_state, apply_door_state, debris::spawn_debris_on_collapse).after(StructSyncSet),
+        );
     }
 }
 

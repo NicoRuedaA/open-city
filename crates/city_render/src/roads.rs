@@ -1,5 +1,6 @@
 //! Geometría provisional de viales y manzanas a partir de la rejilla de módulos (documento 03 §1.2).
 //! Sección: acera 3 m + calzada 10 m + acera 3 m. Sin modelos de arte: cajas planas.
+//! Calzada y manzanas a cota 0 (planta baja de las parcelas a cota 0); aceras elevadas.
 
 use bevy::prelude::*;
 use city_types::*;
@@ -10,12 +11,14 @@ pub const SIDEWALK_VISUAL_HEIGHT_M: f32 = 0.15;
 #[derive(Component)]
 pub struct RoadPiece;
 
+/// Crea la geometría y devuelve las cajas elevadas (aceras) como (centro, tamaño) para la física.
 pub fn spawn_district_roads(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     district: DistrictCoord,
-) {
+) -> Vec<(Vec3, Vec3)> {
+    let mut raised = Vec::new();
     let road_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.18, 0.18, 0.2), perceptual_roughness: 0.9, ..default() });
     let walk_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.6, 0.6, 0.58), perceptual_roughness: 0.95, ..default() });
     let block_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.32, 0.42, 0.28), perceptual_roughness: 1.0, ..default() });
@@ -24,6 +27,9 @@ pub fn spawn_district_roads(
     let w = SIDEWALK_WIDTH_M;
     let h = SIDEWALK_VISUAL_HEIGHT_M;
     let mut piece = |cx: f32, cz: f32, sx: f32, sz: f32, y: f32, mat: &Handle<StandardMaterial>| {
+        if y > 0.0 {
+            raised.push((Vec3::new(cx, y / 2.0, cz), Vec3::new(sx, y, sz)));
+        }
         commands.spawn((
             RoadPiece,
             Mesh3d(meshes.add(Cuboid::new(sx, y.max(0.02), sz))),
@@ -57,6 +63,7 @@ pub fn spawn_district_roads(
         let size = BLOCK_SIZE_MODULES as f32 * m;
         let cx = o[0] as f32 + mm.mx as f32 * m + size / 2.0;
         let cz = o[1] as f32 + mm.mz as f32 * m + size / 2.0;
-        piece(cx, cz, size, size, h, &block_mat);
+        piece(cx, cz, size, size, 0.0, &block_mat);
     }
+    raised
 }

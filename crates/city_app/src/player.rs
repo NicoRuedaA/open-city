@@ -1,0 +1,190 @@
+//! Entrada del jugador y cámara en tercera persona (documento 06 §1: caminar, correr, interactuar
+//! con puertas). El movimiento físico lo resuelve `city_physics::character`.
+
+use avian3d::prelude::*;
+use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::prelude::*;
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use city_physics::character::{MoveIntent, PlayerCharacter};
+use city_stream::{PortalPart, PortalPartKind, ViewerPos};
+
+/// Distancia máxima para interactuar con una puerta (m). Provisional.
+pub const INTERACT_RANGE_M: f32 = 2.0;
+/// Distancia de la cámara al personaje (m) y altura del punto de mira sobre su centro.
+pub const CAM_DISTANCE_M: f32 = 4.0;
+pub const CAM_TARGET_OFFSET_M: f32 = 0.6;
+const MOUSE_SENSITIVITY: f32 = 0.003;
+
+#[derive(Component, Debug)]
+pub struct MainCamera {
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+/// Modo de cámara: tercera persona (por defecto) o cámara libre de depuración (tecla V).
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum CameraMode {
+    #[default]
+    ThirdPerson,
+    Fly,
+}
+
+/// Petición de abrir/cerrar un portal, que `city_app` convierte en `WorldDelta::DoorStateChanged`.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct ToggleDoor {
+    pub parcel: city_types::ParcelId,
+    pub uid: u32,
+}
+
+pub struct PlayerPlugin;
+
+impl Plugin for PlayerPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<CameraMode>().add_message::<ToggleDoor>().add_systems(
+            Update,
+            (cursor_grab, toggle_camera_mode, player_input, interact, (third_person_camera, fly_camera), update_viewer)
+                .chain(),
+        );
+    }
+}
+
+fn cursor_grab(
+    mouse: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
+) {
+    let Ok(mut c) = cursor.single_mut() else { return };
+    if mouse.just_pressed(MouseButton::Left) {
+        c.grab_mode = CursorGrabMode::Locked;
+        c.visible = false;
+    }
+    if keys.just_pressed(KeyCode::Escape) {
+        c.grab_mode = CursorGrabMode::None;
+        c.visible = true;
+    }
+}
+
+fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMode>) {
+    if keys.just_pressed(KeyCode::KeyV) {
+        *mode = match *mode {
+            CameraMode::ThirdPerson => CameraMode::Fly,
+            CameraMode::Fly => CameraMode::ThirdPerson,
+        };
+        info!("cámara: {:?}", *mode);
+    }
+}
+
+/// WASD relativo a la orientación de la cámara; Mayús izquierda corre; Espacio salta.
+fn player_input(
+    keys: Res<ButtonInput<KeyCode>>,
+    mode: Res<CameraMode>,
+    cam: Query<&MainCamera>,
+    mut player: Query<&mut MoveIntent, With<PlayerCharacter>>,
+) {
+    let Ok(mut intent) = player.single_mut() else { return };
+    let Ok(cam) = cam.single() else { return };
+    if *mode != CameraMode::ThirdPerson {
+        *intent = MoveIntent::default();
+        return;
+    }
+    let fwd = Vec3::new(-cam.yaw.sin(), 0.0, -cam.yaw.cos());
+    let right = Vec3::new(cam.yaw.cos(), 0.0, -cam.yaw.sin());
+    let mut d = Vec3::ZERO;
+    if keys.pressed(KeyCode::KeyW) { d += fwd; }
+    if keys.pressed(KeyCode::KeyS) { d -= fwd; }
+    if keys.pressed(KeyCode::KeyD) { d += right; }
+    if keys.pressed(KeyCode::KeyA) { d -= right; }
+    *intent = MoveIntent {
+        direction: d,
+        run: keys.pressed(KeyCode::ShiftLeft),
+        jump: keys.pressed(KeyCode::Space),
+    };
+}
+
+/// E: abre o cierra la puerta más cercana (marco `portal_<uid>_frame`) dentro de [`INTERACT_RANGE_M`].
+fn interact(
+    keys: Res<ButtonInput<KeyCode>>,
+    mode: Res<CameraMode>,
+    player: Query<&GlobalTransform, With<PlayerCharacter>>,
+    frames: Query<(&PortalPart, &GlobalTransform)>,
+    mut out: MessageWriter<ToggleDoor>,
+) {
+    if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyE) {
+        return;
+    }
+    let Ok(p) = player.single() else { return };
+    let feet = p.translation();
+    let nearest = frames
+        .iter()
+        .filter(|(part, _)| part.kind == PortalPartKind::Frame)
+        .map(|(part, gt)| (part, gt.translation().with_y(0.0).distance(feet.with_y(0.0))))
+        .filter(|(_, d)| *d <= INTERACT_RANGE_M)
+        .min_by(|a, b| a.1.total_cmp(&b.1));
+    if let Some((part, _)) = nearest {
+        out.write(ToggleDoor { parcel: part.parcel, uid: part.uid });
+    }
+}
+
+/// Órbita con el ratón alrededor del personaje. La cámara se acerca si una pared se interpone
+/// (consulta de rayo de Avian).
+fn third_person_camera(
+    mode: Res<CameraMode>,
+    motion: Res<AccumulatedMouseMotion>,
+    cursor: Query<&CursorOptions, With<PrimaryWindow>>,
+    spatial: SpatialQuery,
+    player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+) {
+    if *mode != CameraMode::ThirdPerson {
+        return;
+    }
+    let Ok((pe, pt)) = player.single() else { return };
+    let Ok((mut c, mut t)) = cam.single_mut() else { return };
+    if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
+        c.yaw -= motion.delta.x * MOUSE_SENSITIVITY;
+        c.pitch = (c.pitch - motion.delta.y * MOUSE_SENSITIVITY).clamp(-1.2, 0.9);
+    }
+    let target = pt.translation + Vec3::Y * CAM_TARGET_OFFSET_M;
+    let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
+    let back = rot * Vec3::Z;
+    let filter = SpatialQueryFilter::from_excluded_entities([pe]);
+    let dist = Dir3::new(back)
+        .ok()
+        .and_then(|dir| spatial.cast_ray(target, dir, CAM_DISTANCE_M, true, &filter))
+        .map_or(CAM_DISTANCE_M, |hit| (hit.distance - 0.2).max(0.3));
+    *t = Transform::from_translation(target + back * dist).with_rotation(rot);
+}
+
+/// Cámara libre de depuración: WASD, Q/E bajar/subir, ratón para mirar, Mayús acelera.
+fn fly_camera(
+    mode: Res<CameraMode>,
+    time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
+    motion: Res<AccumulatedMouseMotion>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+) {
+    if *mode != CameraMode::Fly {
+        return;
+    }
+    let Ok((mut c, mut t)) = cam.single_mut() else { return };
+    c.yaw -= motion.delta.x * MOUSE_SENSITIVITY;
+    c.pitch = (c.pitch - motion.delta.y * MOUSE_SENSITIVITY).clamp(-1.5, 1.5);
+    t.rotation = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
+    let speed = if keys.pressed(KeyCode::ShiftLeft) { 40.0 } else { 10.0 };
+    let (fwd, right) = (t.forward().as_vec3(), t.right().as_vec3());
+    let mut v = Vec3::ZERO;
+    if keys.pressed(KeyCode::KeyW) { v += fwd; }
+    if keys.pressed(KeyCode::KeyS) { v -= fwd; }
+    if keys.pressed(KeyCode::KeyD) { v += right; }
+    if keys.pressed(KeyCode::KeyA) { v -= right; }
+    if keys.pressed(KeyCode::KeyE) { v += Vec3::Y; }
+    if keys.pressed(KeyCode::KeyQ) { v -= Vec3::Y; }
+    t.translation += v.normalize_or_zero() * speed * time.delta_secs();
+}
+
+/// El observador para LOD/streaming es la cámara (documento 04 §1).
+fn update_viewer(cam: Query<&Transform, With<MainCamera>>, mut viewer: ResMut<ViewerPos>) {
+    if let Ok(t) = cam.single() {
+        viewer.0 = [t.translation.x as f64, t.translation.y as f64, t.translation.z as f64];
+    }
+}

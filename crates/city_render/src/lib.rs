@@ -11,7 +11,7 @@ impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes)
+            (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes, add_debris_visuals)
                 .after(StructSyncSet)
                 .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
         );
@@ -45,5 +45,24 @@ pub fn apply_layer_visibility(
 pub fn hide_room_volumes(mut q: Query<&mut Visibility, Added<RoomVolume>>) {
     for mut vis in &mut q {
         *vis = Visibility::Hidden;
+    }
+}
+
+/// Malla y material de los escombros que crea `city_physics::debris`.
+pub fn add_debris_visuals(
+    mut commands: Commands,
+    mut material: Local<Option<Handle<StandardMaterial>>>,
+    mut meshes: Option<ResMut<Assets<Mesh>>>,
+    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
+    q: Query<(Entity, &city_stream::Debris), Added<city_stream::Debris>>,
+) {
+    let (Some(meshes), Some(materials)) = (meshes.as_deref_mut(), materials.as_deref_mut()) else { return };
+    let mat = material
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial { base_color: Color::srgb(0.55, 0.53, 0.5), perceptual_roughness: 1.0, ..default() })
+        })
+        .clone();
+    for (e, d) in &q {
+        commands.entity(e).insert((Mesh3d(meshes.add(Cuboid::from_size(Vec3::from_array(d.size)))), MeshMaterial3d(mat.clone())));
     }
 }
