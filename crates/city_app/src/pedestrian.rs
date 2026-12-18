@@ -45,6 +45,12 @@ impl Default for PedestrianConfig {
 pub enum NavRequest {
     /// Ruta desde `from` (o desde una acera al azar) hasta un destino al azar.
     Wander { ped: Entity, from: Option<[f32; 3]>, seed: u64 },
+    /// Búsqueda alrededor de `center` (policía, `crate::police`): sin `from`, aparece en una de las 3
+    /// aceras más cercanas a `center` que estén a `radius_m` o más (fuera de la vista); con `first`, va a la acera de la parcela de `center`; si no, a
+    /// una acera o planta baja de una parcela cuyo centro está a `radius_m` o menos.
+    Search { ped: Entity, from: Option<[f32; 3]>, center: [f32; 3], radius_m: f32, first: bool, seed: u64 },
+    /// Ruta a una acera al azar (retirada).
+    ToStreet { ped: Entity, from: [f32; 3], seed: u64 },
     Collapse { parcel: ParcelId, node: u32 },
     /// Estado de la parcela reiniciado (recarga): se rehace su navegación.
     Reset { parcel: ParcelId },
@@ -156,6 +162,56 @@ pub fn run_worker(
                     return;
                 }
             }
+            NavRequest::Search { ped, from, center, radius_m, first, seed } => {
+                let mut rng = ChaCha8Rng::seed_from_u64(seed);
+                let flat = |p: [f32; 3]| ((p[0] - center[0]).powi(2) + (p[2] - center[2]).powi(2)).sqrt();
+                let mut far: Vec<[f32; 3]> = ids.iter().filter_map(|id| nav.street_point(*id)).filter(|p| flat(*p) >= radius_m).collect();
+                far.sort_by(|a, b| flat(*a).total_cmp(&flat(*b)));
+                far.truncate(3);
+                let near: Vec<ParcelId> = ids.iter().copied().filter(|id| nav.frame(*id).is_some_and(|f| flat([f.center[0], 0.0, f.center[1]]) <= radius_m)).collect();
+                let mut route = None;
+                for _ in 0..6 {
+                    let start = match from {
+                        Some(p) => Some(p),
+                        None if !far.is_empty() => Some(far[(rng.next_u32() as usize) % far.len()]),
+                        None => None,
+                    };
+                    let to = if first || near.is_empty() {
+                        nav.locate(center).and_then(|id| nav.street_point(id)).or(Some(center))
+                    } else {
+                        let id = near[(rng.next_u32() as usize) % near.len()];
+                        if rng.next_u32() % 10 < 6 {
+                            nav.street_point(id)
+                        } else {
+                            let mut u = || (rng.next_u32() >> 8) as f32 / (1u32 << 24) as f32;
+                            let u = [u(), u(), u()];
+                            nav.random_point(id, 0, u)
+                        }
+                    };
+                    let (Some(start), Some(to)) = (start, to) else { continue };
+                    if let Some(r) = nav.route(start, to).filter(|r| r.points.len() > 1) {
+                        route = Some(r);
+                        break;
+                    }
+                }
+                if tx.send(NavReply { ped, route }).is_err() {
+                    return;
+                }
+            }
+            NavRequest::ToStreet { ped, from, seed } => {
+                let mut rng = ChaCha8Rng::seed_from_u64(seed);
+                let mut route = None;
+                for _ in 0..6 {
+                    let Some(to) = nav.street_point(ids[(rng.next_u32() as usize) % ids.len()]) else { continue };
+                    if let Some(r) = nav.route(from, to).filter(|r| r.points.len() > 1) {
+                        route = Some(r);
+                        break;
+                    }
+                }
+                if tx.send(NavReply { ped, route }).is_err() {
+                    return;
+                }
+            }
             NavRequest::Collapse { parcel, node } => {
                 collapsed.entry(parcel).or_default().insert(node);
                 nav.collapse(parcel, node);
@@ -194,6 +250,17 @@ pub struct Witnessing {
     pub report_in_s: f32,
 }
 
+/// Qué hace el agente al terminar cada ruta.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Task {
+    /// Pasea: destino al azar (peatones).
+    Wander,
+    /// Busca alrededor de `center` (policía). `first`: la próxima ruta va directa a la zona.
+    Search { center: [f32; 3], radius_m: f32, first: bool },
+    /// Se retira a una acera (una sola ruta); al llegar queda inactivo (`done`) para que lo retiren.
+    Leave { sent: bool },
+}
+
 #[derive(Component, Debug)]
 pub struct Pedestrian {
     pub route: Vec<[f32; 3]>,
@@ -206,6 +273,11 @@ pub struct Pedestrian {
     pub door_wait_s: f32,
     /// Testigo de un evento: parado mirándolo hasta que avisa (`crate::witness`).
     pub witness: Option<Witnessing>,
+    pub task: Task,
+    /// Velocidad (m/s).
+    pub speed: f32,
+    /// Retirada terminada (`Task::Leave`).
+    pub done: bool,
     pub next: usize,
     /// Esperando ruta del hilo de navegación.
     pub pending: bool,
@@ -216,6 +288,44 @@ pub struct Pedestrian {
 }
 
 impl Pedestrian {
+    /// Agente sin colocar, a la espera de su primera ruta.
+    pub fn new(seed: u64, task: Task, speed: f32) -> Self {
+        Self {
+            route: Vec::new(),
+            parcels: Vec::new(),
+            doors: Vec::new(),
+            holding: None,
+            door_wait_s: 0.0,
+            witness: None,
+            task,
+            speed,
+            done: false,
+            next: 0,
+            pending: true,
+            placed: false,
+            rest_s: 0.0,
+            seed,
+        }
+    }
+
+    /// Petición de ruta según la tarea, desde `from` (o sin colocar). `None`: retirada terminada.
+    pub fn request(&mut self, ped: Entity, from: Option<[f32; 3]>) -> Option<NavRequest> {
+        let seed = self.next_seed();
+        match &mut self.task {
+            Task::Wander => Some(NavRequest::Wander { ped, from, seed }),
+            Task::Search { center, radius_m, first } => {
+                let r = NavRequest::Search { ped, from, center: *center, radius_m: *radius_m, first: *first, seed };
+                *first = false;
+                Some(r)
+            }
+            Task::Leave { sent: true } => None,
+            Task::Leave { sent } => {
+                *sent = true;
+                from.map(|from| NavRequest::ToStreet { ped, from, seed })
+            }
+        }
+    }
+
     fn next_seed(&mut self) -> u64 {
         // SplitMix64 (Steele, Lea y Flood, 2014): semillas distintas por petición.
         self.seed = self.seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -267,14 +377,16 @@ fn spawn_pedestrians(
         _ => None,
     };
     for i in 0..cfg.count {
-        let mut ped = Pedestrian { route: Vec::new(), parcels: Vec::new(), doors: Vec::new(), holding: None, door_wait_s: 0.0, witness: None, next: 0, pending: true, placed: false, rest_s: 0.0, seed: cfg.seed ^ (i as u64) << 20 };
-        let seed = ped.next_seed();
+        let mut ped = Pedestrian::new(cfg.seed ^ (i as u64) << 20, Task::Wander, WALK_SPEED);
         let mut e = commands.spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden));
         if let Some((mesh, mats)) = &visual {
             e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mats[i % mats.len()].clone())));
         }
-        let id = e.insert(ped).id();
-        let _ = service.tx.send(NavRequest::Wander { ped: id, from: None, seed });
+        let id = e.id();
+        if let Some(req) = ped.request(id, None) {
+            let _ = service.tx.send(req);
+        }
+        e.insert(ped);
     }
 }
 
@@ -309,16 +421,17 @@ fn sync_world_state(
     }
     for (e, mut p, t) in &mut peds {
         if p.placed && !p.pending && p.next < p.route.len() && p.parcels.iter().any(|id| changed.contains(id)) {
-            p.pending = true;
-            let seed = p.next_seed();
-            let _ = service.tx.send(NavRequest::Wander { ped: e, from: Some(foot(t)), seed });
+            if let Some(req) = p.request(e, Some(foot(t))) {
+                p.pending = true;
+                let _ = service.tx.send(req);
+            }
         }
     }
 }
 
 pub const HALF_HEIGHT: f32 = 0.85;
 
-fn foot(t: &Transform) -> [f32; 3] {
+pub fn foot(t: &Transform) -> [f32; 3] {
     [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z]
 }
 
@@ -378,17 +491,26 @@ fn walk(
             continue;
         }
         if p.next >= p.route.len() {
+            // Ruta terminada: ninguna puerta queda sujeta (seguridad ante cortes de ruta).
+            release_door(&mut p, &mut holds);
+            if p.done {
+                continue;
+            }
             p.rest_s -= dt;
             if p.rest_s <= 0.0 {
-                p.pending = true;
                 p.rest_s = 2.0 + (p.next_seed() % 4000) as f32 / 1000.0;
-                let seed = p.next_seed();
                 let from = if p.placed { Some(foot(&t)) } else { None };
-                let _ = service.tx.send(NavRequest::Wander { ped: e, from, seed });
+                match p.request(e, from) {
+                    Some(req) => {
+                        p.pending = true;
+                        let _ = service.tx.send(req);
+                    }
+                    None => p.done = true,
+                }
             }
             continue;
         }
-        let mut budget = WALK_SPEED * dt;
+        let mut budget = p.speed * dt;
         while budget > 0.0 && p.next < p.route.len() {
             // Inicio de un cruce de puerta: la abre (y espera si estaba cerrada).
             if p.holding.is_none() && p.next > 0 {
@@ -454,7 +576,7 @@ mod tests {
         app.world_mut().resource_mut::<LoadedParcels>().0.insert(pid, pilot);
         // Ruta recta de 3 m; el tramo 1 → 2 cruza el portal 1.
         let route = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]];
-        let ped = Pedestrian { route, parcels: vec![pid], doors: vec![(1, pid, 1)], holding: None, door_wait_s: 0.0, witness: None, next: 1, pending: false, placed: true, rest_s: 10.0, seed: 1 };
+        let ped = Pedestrian { route, doors: vec![(1, pid, 1)], next: 1, pending: false, placed: true, rest_s: 10.0, ..Pedestrian::new(1, Task::Wander, WALK_SPEED) };
         let e = app.world_mut().spawn((ped, Transform::from_xyz(0.0, HALF_HEIGHT, 0.0))).id();
         let x = |app: &App| app.world().get::<Transform>(e).unwrap().translation.x;
         let held = |app: &App| app.world().resource::<DoorHolds>().held(pid, 1);

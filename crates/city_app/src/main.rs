@@ -67,7 +67,7 @@ fn main() {
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::traffic::TrafficPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin));
     }
     app.run();
 }

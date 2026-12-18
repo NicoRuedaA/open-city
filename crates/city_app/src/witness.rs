@@ -5,6 +5,7 @@
 //! con el tiempo (`city_sim::witness`).
 
 use crate::pedestrian::{NavRequest, NavService, Pedestrian, Witnessing};
+use crate::police::Police;
 use crate::player::Notice;
 use bevy::prelude::*;
 use city_sim::witness::{disturbance, PerceptionRadii, PoliceAlert, EYE_HEIGHT_M, MAX_ALERT_LEVEL, REPORT_DELAY_S};
@@ -21,6 +22,11 @@ pub struct WitnessConfig(pub PerceptionRadii);
 #[derive(Resource, Debug, Default)]
 pub struct Alert(pub PoliceAlert);
 
+/// Mientras sea `true`, la alerta no baja: la policía va de camino y aún no ha llegado ningún
+/// agente (lo mantiene `crate::police`). Decisión 2.35.
+#[derive(Resource, Debug, Default)]
+pub struct CooldownHold(pub bool);
+
 pub struct WitnessPlugin;
 
 impl Plugin for WitnessPlugin {
@@ -28,6 +34,7 @@ impl Plugin for WitnessPlugin {
         app.add_message::<DeltaEvent>()
             .add_message::<Notice>()
             .init_resource::<Alert>()
+            .init_resource::<CooldownHold>()
             .add_systems(Update, (send_disturbances, receive_sightings, report, cool_down).chain());
     }
 }
@@ -37,7 +44,7 @@ fn send_disturbances(
     cfg: Option<Res<WitnessConfig>>,
     service: Res<NavService>,
     mut next_id: Local<u64>,
-    peds: Query<(Entity, &Pedestrian, &Transform)>,
+    peds: Query<(Entity, &Pedestrian, &Transform), Without<Police>>,
 ) {
     let Some(cfg) = cfg else {
         events.clear();
@@ -92,8 +99,8 @@ fn report(time: Res<Time>, mut alert: ResMut<Alert>, mut notice: MessageWriter<N
     }
 }
 
-fn cool_down(time: Res<Time>, mut alert: ResMut<Alert>, mut notice: MessageWriter<Notice>) {
-    if alert.0.update(time.delta_secs()) {
+fn cool_down(time: Res<Time>, hold: Res<CooldownHold>, mut alert: ResMut<Alert>, mut notice: MessageWriter<Notice>) {
+    if !hold.0 && alert.0.update(time.delta_secs()) {
         let text = match alert.0.level {
             0 => "Alerta policial terminada".to_string(),
             l => format!("La alerta baja: {l}/{MAX_ALERT_LEVEL}"),
