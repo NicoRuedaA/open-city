@@ -135,3 +135,22 @@ fn live_collapse_spawns_debris_that_falls_asleep() {
     assert_eq!(below, 0, "ningún escombro atraviesa el suelo");
     assert!(asleep * 10 >= total * 9, "≥ 90 % en reposo tras 15 s: {asleep}/{total}");
 }
+
+#[test]
+fn interact_finds_door_only_within_range() {
+    use bevy::camera::primitives::Aabb;
+    use bevy::ecs::system::RunSystemOnce;
+    let mut app = app_with_player(Vec3::new(32.0, 0.15, 14.0));
+    walk(&mut app, Vec3::ZERO, 0.2);
+    let find = |app: &mut App, pos: Vec3| {
+        app.world_mut()
+            .run_system_once(move |f: Query<(&PortalPart, &Children)>, p: Query<(&Aabb, &GlobalTransform)>| {
+                city_app::player::nearest_door(pos, &f, &p).map(|d| d.uid)
+            })
+            .unwrap()
+    };
+    // Puerta en mundo (32, 0, 20): portal 1, local (0, 0, −12) con la parcela centrada en (32, 32).
+    assert_eq!(find(&mut app, Vec3::new(32.0, 1.0, 19.0)), Some(1));
+    assert_eq!(find(&mut app, Vec3::new(32.0, 1.0, 21.0)), Some(1), "también desde dentro");
+    assert_eq!(find(&mut app, Vec3::new(32.0, 1.0, 14.0)), None, "a 6 m no alcanza");
+}

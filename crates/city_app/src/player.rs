@@ -2,6 +2,7 @@
 //! con puertas). El movimiento físico lo resuelve `city_physics::character`.
 
 use avian3d::prelude::*;
+use bevy::camera::primitives::Aabb;
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
@@ -40,11 +41,16 @@ pub struct PlayerPlugin;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<CameraMode>().add_message::<ToggleDoor>().add_systems(
-            Update,
-            (cursor_grab, toggle_camera_mode, player_input, interact, (third_person_camera, fly_camera), update_viewer)
-                .chain(),
-        );
+        app.init_resource::<CameraMode>()
+            .add_message::<ToggleDoor>()
+            .add_message::<Notice>()
+            .add_systems(Startup, spawn_notice_text)
+            .add_systems(
+                Update,
+                (cursor_grab, toggle_camera_mode, player_input, interact, (third_person_camera, fly_camera), update_viewer)
+                    .chain(),
+            )
+            .add_systems(PostUpdate, show_notices);
     }
 }
 
@@ -64,13 +70,13 @@ fn cursor_grab(
     }
 }
 
-fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMode>) {
+fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMode>, mut notice: MessageWriter<Notice>) {
     if keys.just_pressed(KeyCode::KeyV) {
         *mode = match *mode {
             CameraMode::ThirdPerson => CameraMode::Fly,
             CameraMode::Fly => CameraMode::ThirdPerson,
         };
-        info!("cámara: {:?}", *mode);
+        notice.write(Notice(format!("Cámara: {}", if *mode == CameraMode::Fly { "libre (V para volver)" } else { "tercera persona" })));
     }
 }
 
@@ -106,22 +112,73 @@ fn interact(
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<CameraMode>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
-    frames: Query<(&PortalPart, &GlobalTransform)>,
+    frames: Query<(&PortalPart, &Children)>,
+    prims: Query<(&Aabb, &GlobalTransform)>,
     mut out: MessageWriter<ToggleDoor>,
+    mut notice: MessageWriter<Notice>,
 ) {
     if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyE) {
         return;
     }
     let Ok(p) = player.single() else { return };
-    let feet = p.translation();
-    let nearest = frames
+    match nearest_door(p.translation(), &frames, &prims) {
+        Some(part) => {
+            out.write(ToggleDoor { parcel: part.parcel, uid: part.uid });
+        }
+        None => {
+            notice.write(Notice(format!("No hay ninguna puerta a menos de {INTERACT_RANGE_M} m")));
+        }
+    }
+}
+
+/// Puerta (marco `portal_<uid>_frame`) más cercana en planta dentro de [`INTERACT_RANGE_M`].
+/// El origen del nodo glTF no tiene por qué estar en la puerta: se usa el centro de su geometría.
+pub fn nearest_door(
+    pos: Vec3,
+    frames: &Query<(&PortalPart, &Children)>,
+    prims: &Query<(&Aabb, &GlobalTransform)>,
+) -> Option<PortalPart> {
+    frames
         .iter()
         .filter(|(part, _)| part.kind == PortalPartKind::Frame)
-        .map(|(part, gt)| (part, gt.translation().with_y(0.0).distance(feet.with_y(0.0))))
+        .filter_map(|(part, children)| {
+            let (aabb, gt) = children.iter().find_map(|c| prims.get(c).ok())?;
+            let center = gt.transform_point(Vec3::from(aabb.center));
+            Some((*part, center.with_y(0.0).distance(pos.with_y(0.0))))
+        })
         .filter(|(_, d)| *d <= INTERACT_RANGE_M)
-        .min_by(|a, b| a.1.total_cmp(&b.1));
-    if let Some((part, _)) = nearest {
-        out.write(ToggleDoor { parcel: part.parcel, uid: part.uid });
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(p, _)| p)
+}
+
+/// Aviso breve en pantalla (acciones del jugador y de depuración).
+#[derive(Message, Debug, Clone)]
+pub struct Notice(pub String);
+
+#[derive(Component)]
+struct NoticeText {
+    until: f32,
+}
+
+fn spawn_notice_text(mut commands: Commands) {
+    commands.spawn((
+        NoticeText { until: 0.0 },
+        Text::new(""),
+        TextFont { font_size: bevy::text::FontSize::Px(20.0), ..default() },
+        Node { position_type: PositionType::Absolute, left: Val::Px(16.0), bottom: Val::Px(16.0), ..default() },
+    ));
+}
+
+fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query<(&mut Text, &mut NoticeText)>) {
+    let Ok((mut text, mut n)) = q.single_mut() else { return };
+    let now = time.elapsed_secs();
+    if let Some(Notice(msg)) = reader.read().last() {
+        info!("{msg}");
+        text.0 = msg.clone();
+        n.until = now + 3.0;
+    } else if n.until > 0.0 && now > n.until {
+        text.0.clear();
+        n.until = 0.0;
     }
 }
 

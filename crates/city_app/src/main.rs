@@ -7,7 +7,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
 use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
-use city_app::player::{CameraMode, MainCamera, PlayerPlugin, ToggleDoor};
+use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
 use city_proto::{decode_delta_log, encode_delta_log, Budgets, ParcelManifest};
 use city_sim::{replay_chunk_log, ParcelSim};
@@ -114,6 +114,7 @@ fn apply_door_requests(
     cfg: Res<SimConfig>,
     mut parcels: ResMut<LoadedParcels>,
     mut st: ResMut<PilotState>,
+    mut notice: MessageWriter<Notice>,
 ) {
     for r in reqs.read() {
         let Some(p) = parcels.0.get_mut(&r.parcel) else { continue };
@@ -122,7 +123,7 @@ fn apply_door_requests(
         if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
             let (tick, hash) = (st.tick, p.structural_hash);
             st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
-            info!("DoorStateChanged portal {} → {}", r.uid, if open { "abierta" } else { "cerrada" });
+            notice.write(Notice(format!("Puerta {} {}", r.uid, if open { "abierta" } else { "cerrada" })));
         }
     }
 }
@@ -138,6 +139,7 @@ fn debug_actions(
     assets: Res<AssetServer>,
     mut parcels: ResMut<LoadedParcels>,
     mut st: ResMut<PilotState>,
+    mut notice: MessageWriter<Notice>,
 ) {
     if keys.just_pressed(KeyCode::KeyB) {
         let Some(p) = parcels.0.values_mut().next() else { return };
@@ -145,7 +147,7 @@ fn debug_actions(
         if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
             let (tick, hash) = (st.tick, p.structural_hash);
             st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
-            info!("WallBreached nodo 100 registrado (tick {tick})");
+            notice.write(Notice(format!("Forjado de la planta 1 roto (tick {tick})")));
         }
     }
     if keys.just_pressed(KeyCode::F5) {
@@ -153,15 +155,22 @@ fn debug_actions(
         let path = save_path(st.log.chunk);
         std::fs::create_dir_all(path.parent().unwrap()).ok();
         match encode_delta_log(&st.log).map(|b| std::fs::write(&path, b)) {
-            Ok(Ok(())) => info!("ChunkDeltaLog guardado en {}", path.display()),
-            e => error!("no se pudo guardar {}: {e:?}", path.display()),
+            Ok(Ok(())) => {
+                notice.write(Notice(format!("Partida guardada: {} cambios en {}", st.log.records.len(), path.display())));
+            }
+            e => {
+                notice.write(Notice(format!("No se pudo guardar {}: {e:?}", path.display())));
+            }
         }
     }
     if keys.just_pressed(KeyCode::F9) {
         let path = save_path(st.log.chunk);
         let log = match std::fs::read(&path).map(|b| decode_delta_log(&b)) {
             Ok(Ok(l)) => l,
-            e => return error!("no se pudo cargar {}: {e:?}", path.display()),
+            e => {
+                notice.write(Notice(format!("No se pudo cargar {}: {e:?}", path.display())));
+                return;
+            }
         };
         commands.entity(st.root).despawn();
         let fresh = load_pilot();
@@ -171,7 +180,11 @@ fn debug_actions(
         for (p, reason, n) in &report.discarded {
             warn!("ChunkDeltaLog: {n} registros descartados de la parcela {p:?}: {reason:?}");
         }
-        info!("recarga: {} deltas aplicados, {} colapsos en cascada", report.applied, report.cascade_collapses.len());
+        notice.write(Notice(format!(
+            "Partida cargada: {} cambios aplicados, {} colapsos en cascada",
+            report.applied,
+            report.cascade_collapses.len()
+        )));
         let p = parcels.0.values().next().unwrap();
         st.root = spawn_parcel(&mut commands, &assets, p, PILOT_HEIGHT_M);
         st.log = log;

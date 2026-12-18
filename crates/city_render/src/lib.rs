@@ -3,7 +3,7 @@
 pub mod roads;
 
 use bevy::prelude::*;
-use city_stream::{LayerShown, ParcelLayerRoot, RoomVolume, StructActive, StructMesh, StructSyncSet};
+use city_stream::{LayerShown, ParcelLayerRoot, PortalPart, PortalPartKind, RoomVolume, StructActive, StructMesh, StructSyncSet};
 
 pub struct CityRenderPlugin;
 
@@ -11,7 +11,7 @@ impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes, add_debris_visuals)
+            (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes, add_debris_visuals, door_materials)
                 .after(StructSyncSet)
                 .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
         );
@@ -64,5 +64,29 @@ pub fn add_debris_visuals(
         .clone();
     for (e, d) in &q {
         commands.entity(e).insert((Mesh3d(meshes.add(Cuboid::from_size(Vec3::from_array(d.size)))), MeshMaterial3d(mat.clone())));
+    }
+}
+
+/// Material provisional de puerta (hoja y marco) para distinguirla de los muros.
+pub fn door_materials(
+    mut commands: Commands,
+    mut material: Local<Option<Handle<StandardMaterial>>>,
+    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
+    parts: Query<(&PortalPart, &Children), Added<PortalPart>>,
+    prims: Query<(), With<Mesh3d>>,
+) {
+    let Some(materials) = materials.as_deref_mut() else { return };
+    for (part, children) in &parts {
+        if !matches!(part.kind, PortalPartKind::Leaf | PortalPartKind::Frame) {
+            continue;
+        }
+        let mat = material
+            .get_or_insert_with(|| {
+                materials.add(StandardMaterial { base_color: Color::srgb(0.45, 0.28, 0.14), perceptual_roughness: 0.8, ..default() })
+            })
+            .clone();
+        for c in children.iter().filter(|c| prims.contains(*c)) {
+            commands.entity(c).insert(MeshMaterial3d(mat.clone()));
+        }
     }
 }
