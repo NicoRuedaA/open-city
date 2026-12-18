@@ -104,10 +104,23 @@ pub fn apply_streaming(
     mut roots: ResMut<ParcelRoots>,
     mut to_load: MessageReader<city_stream::LoadParcel>,
     mut to_unload: MessageReader<city_stream::UnloadParcel>,
+    debris: Query<(Entity, &city_stream::Debris, &Transform)>,
+    mut debris_cache: ResMut<city_stream::DebrisCache>,
 ) {
     for city_stream::UnloadParcel(id) in to_unload.read() {
         if let Some(sim) = loaded.0.remove(id) {
             cache.0.insert(*id, sim);
+        }
+        // Escombros de la parcela: a la caché, con su posición (decisión 2.20).
+        let mut kept = Vec::new();
+        for (e, d, t) in &debris {
+            if d.parcel == *id {
+                kept.push(city_physics::debris::debris_record(d, t));
+                commands.entity(e).despawn();
+            }
+        }
+        if !kept.is_empty() {
+            debris_cache.0.entry(*id).or_default().extend(kept);
         }
         if let Some(e) = roots.0.remove(id) {
             retire_parcel(&mut commands, e);
@@ -131,6 +144,9 @@ pub fn apply_streaming(
         };
         roots.0.insert(*id, spawn_parcel(&mut commands, &assets, &sim, PILOT_HEIGHT_M));
         loaded.0.insert(*id, sim);
+        for r in debris_cache.0.remove(id).unwrap_or_default() {
+            city_physics::debris::spawn_saved_debris(&mut commands, &r);
+        }
         info!("parcela cargada: {}", entry.folder);
     }
 }

@@ -158,6 +158,17 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     assert_eq!(app.world().resource::<LoadedParcels>().0.len(), 1, "cerca: cargada");
     assert_eq!(roots(&mut app), ParcelLayer::ALL.len());
 
+    // Esperar a que el edificio esté cargado y sincronizado antes de romperlo.
+    for _ in 0..2000 {
+        app.update();
+        let w = app.world_mut();
+        if w.query_filtered::<(), With<LayerTagged>>().iter(w).count() == ParcelLayer::ALL.len()
+            && w.query_filtered::<(), (With<StructMesh>, With<StructActive>)>().iter(w).count() > 0
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     // Romper el forjado 100 y resolver la cascada.
     {
         let mut parcels = app.world_mut().resource_mut::<LoadedParcels>();
@@ -166,6 +177,15 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
         p.graph.resolve_cascades(None);
         assert_eq!(p.collapsed().len(), 14);
     }
+    for _ in 0..30 {
+        app.update();
+    }
+    let debris_count = |app: &mut App| {
+        let w = app.world_mut();
+        w.query::<&Debris>().iter(w).count()
+    };
+    let n_debris = debris_count(&mut app);
+    assert!(n_debris > 0, "el derrumbe en vivo genera escombros");
     // A 400 m del chunk: descargada (sin entidades) y en caché.
     app.world_mut().resource_mut::<ViewerPos>().0 = [32.0, 1.7, -400.0];
     for _ in 0..2000 {
@@ -178,6 +198,8 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     assert!(app.world().resource::<LoadedParcels>().0.is_empty(), "lejos: descargada");
     assert_eq!(roots(&mut app), 0, "sin entidades de la parcela");
     assert_eq!(app.world().resource::<ParcelStateCache>().0.len(), 1);
+    assert_eq!(debris_count(&mut app), 0, "escombros descargados con la parcela");
+    assert_eq!(app.world().resource::<DebrisCache>().0.values().map(Vec::len).sum::<usize>(), n_debris);
     // A 270 m (entre los radios de carga y descarga): sigue descargada (histéresis).
     app.world_mut().resource_mut::<ViewerPos>().0 = [32.0, 1.7, -270.0];
     app.update();
@@ -188,6 +210,7 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     app.update();
     let loaded = app.world().resource::<LoadedParcels>();
     assert_eq!(loaded.0.values().next().map(|p| p.collapsed().len()), Some(14), "estado conservado");
+    assert_eq!(debris_count(&mut app), n_debris, "escombros recuperados");
     assert_eq!(roots(&mut app), ParcelLayer::ALL.len());
 }
 

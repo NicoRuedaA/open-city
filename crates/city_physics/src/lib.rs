@@ -15,7 +15,7 @@ impl Plugin for CityPhysicsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            (apply_struct_collider_state, apply_door_state, debris::spawn_debris_on_collapse).after(StructSyncSet),
+            (apply_struct_collider_state, apply_door_state, debris::spawn_debris_on_collapse, debris::sleep_restored_debris).after(StructSyncSet),
         );
     }
 }

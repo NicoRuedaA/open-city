@@ -28,13 +28,14 @@
 | 2.9 | Las escaleras son mallas de `interior.glb` (no de LOD0/LOD1). LOD2 es una caja proxy única (`lod2_proxy`). |
 | 2.10 | Pivote de `portal_<uid>_leaf` en la bisagra (lado −X del hueco), a cota 0. |
 | 2.12 | La selección de LOD actúa sobre la raíz de cada `.glb` (`ParcelLayerRoot`); el colapso oculta la malla del nodo en todas las capas. |
-| 2.13 | Escombros: solo en un colapso en vivo y con la capa visible en LOD0 o interior; en la recarga no se generan (el nodo ya llega colapsado). Fragmentos = caja del nodo dividida en piezas de ~1,5 m (máx. 4 por eje). |
+| 2.13 | Escombros: se generan solo en un colapso en vivo y con la capa visible en LOD0 o interior; en la recarga no se regeneran (el nodo ya llega colapsado): se restauran los guardados (2.20). Fragmentos = caja del nodo dividida en piezas de ~1,5 m (máx. 4 por eje). |
 | 2.14 | Suelo físico: plano a cota 0; calzada y manzanas a cota 0 (coinciden con la planta baja de las parcelas); aceras elevadas 0,15 m con colisionador. |
 | 2.15 | Entrada y cámara en `city_app` (`player.rs`); el personaje en `city_physics::character` recibe solo `MoveIntent`. El componente `Debris` está en `city_stream` para respetar la regla 7 del documento 02 §3. |
 | 2.16 | En `room_vol_<planta>_<id>`, `<id>` es único dentro de la parcela y es el identificador que usa `PortalDef::connects_rooms`. Piloto: `room_vol_00_01`, `room_vol_01_02`, `room_vol_02_03`. |
 | 2.17 | Oclusión Etapa 1: visibles las habitaciones alcanzables desde la del observador (o desde el exterior si está fuera) por portales abiertos y por los pares `nav_link_<id>_a/_b`, que se tratan como huecos siempre abiertos (escaleras). El contenido de `interior.glb` se asigna a la habitación que contiene el centro de su caja. |
 | 2.18 | Streaming por chunk: un chunk se activa si la distancia en planta del observador a su cuadrado es ≤ 256 m (un distrito) y se desactiva a > 288 m (histéresis de 32 m). Una parcela descargada conserva su estado en `ParcelStateCache` y lo recupera al volver. La entidad se oculta al instante y se elimina cuando Avian termina de construir sus colisionadores. |
 | 2.19 | Medición F1: modo `OC_BENCH=1`, sin sincronía vertical, recorrido fijo de 10 s, p99 por rango más cercano (docs/MEDICION_F1.md). |
+| 2.20 | Persistencia de escombros (aprobada por el usuario el 2026-12-18, opción A; sustituye a la RFC del documento 05 §6 mientras no exista el proceso). Archivo de guardado del chunk `saves/chunk_<x>_<z>.ocsv`: cabecera `OCSV` + versión `u16` LE (1) + bincode 2 de `ChunkSave { log: ChunkDeltaLog, debris: Vec<DebrisRecord> }`; `DebrisRecord` = parcela, nodo, posición, rotación (cuaternión) y tamaño. El formato `OCDL` (2.2) no cambia y se sigue leyendo (sin escombros). Al recargar, los escombros se recrean en su posición y se duermen con `SleepBody` (desplazamiento máximo medido: 1 mm). Al descargar una parcela, sus escombros pasan a `DebrisCache` y vuelven al cargarla. Los escombros son estado local: no van en `ChunkDeltaLog` ni por red. |
 | 2.11 | `nav_offmesh_link` del acceso: del borde de la parcela (z = −16) al interior (z = −11). |
 
 ## 3. Arquitectura de sincronización

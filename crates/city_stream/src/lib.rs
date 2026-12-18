@@ -50,11 +50,17 @@ pub struct StructActive(pub bool);
 pub struct LayerShown(pub bool);
 
 /// Fragmento de escombro: lo crea `city_physics` y lo dibuja `city_render` (documento 03 §5.3).
-/// `size`: aristas de la caja (m).
+/// `size`: aristas de la caja (m); `parcel`/`node`: nodo cuyo colapso lo generó.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Debris {
     pub size: [f32; 3],
+    pub parcel: ParcelId,
+    pub node: StructuralNodeId,
 }
+
+/// Escombros de las parcelas descargadas por el streaming (decisión 2.20).
+#[derive(Resource, Debug, Default, Clone)]
+pub struct DebrisCache(pub std::collections::BTreeMap<ParcelId, Vec<city_types::DebrisRecord>>);
 
 /// Posición global del observador (cámara), en metros. La fija la aplicación.
 #[derive(Resource, Default, Debug, Clone, Copy)]
@@ -89,6 +95,7 @@ impl Plugin for CityStreamPlugin {
             .init_resource::<VisibleRooms>()
             .init_resource::<ParcelCatalog>()
             .init_resource::<ParcelStateCache>()
+            .init_resource::<DebrisCache>()
             .add_message::<LoadParcel>()
             .add_message::<UnloadParcel>()
             .add_systems(PreUpdate, update_streaming)

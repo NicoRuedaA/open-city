@@ -170,6 +170,8 @@ pub struct StructuralNode {
 XXH64 (semilla 0) sobre la serialización canónica del grafo: nodos ordenados por `id` y, por cada nodo, en little-endian, `id: u32`, `max_hp: f32`, `is_load_bearing: u8`, `is_ground_anchor: u8`, `supports.len(): u32` y los `supports` ordenados (`u32`). La calcula `city_tools` (CI) y `city_stream` (carga), tanto para parcelas manuales como procedurales.
 
 ## 6. Persistencia y Red mediante Deltas (`ChunkDeltaLog`)
+
+> **Escombros (docs/DECISIONES_FASE1.md, decisión 2.20):** el archivo de guardado del chunk (`OCSV`) contiene el `ChunkDeltaLog` y, aparte, la posición de los escombros en reposo. Los escombros son estado local: no forman parte del `ChunkDeltaLog` ni se sincronizan por red.
 El estado modificado del mundo nunca sobrescribe los assets base. Se registra como un flujo de eventos agrupado por chunk propietario (sección 1.3):
 
 ```rust

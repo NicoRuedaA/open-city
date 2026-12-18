@@ -96,3 +96,18 @@ pub struct StructuralHashConflict {
     pub stored: u64,
     pub current: u64,
 }
+
+/// Fragmento de escombro en el momento de guardar (decisión 2.20, docs/DECISIONES_FASE1.md).
+/// Estado físico y visual local: no forma parte de `ChunkDeltaLog` ni se sincroniza por red.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct DebrisRecord {
+    pub parcel_id: ParcelId,
+    pub node_id: StructuralNodeId,
+    /// Posición global (m).
+    pub pos: [f32; 3],
+    /// Rotación global (cuaternión x, y, z, w).
+    pub rot: [f32; 4],
+    /// Aristas de la caja (m).
+    pub size: [f32; 3],
+}

@@ -9,7 +9,7 @@ use bevy::asset::AssetPlugin;
 use city_app::parcel::{apply_streaming, build_catalog, load_parcel_sim, on_world_instance_ready, spawn_parcel, AssetsRoot, ParcelRoots, PILOT_HEIGHT_M};
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
-use city_proto::{decode_delta_log, encode_delta_log, Budgets};
+use city_proto::{decode_chunk_save, encode_chunk_save, Budgets, ChunkSave};
 use city_sim::replay_chunk_log;
 use city_stream::{CityStreamPlugin, LoadedParcels};
 use city_types::*;
@@ -166,7 +166,7 @@ fn apply_door_requests(
 }
 
 fn save_path(chunk: ChunkCoord) -> PathBuf {
-    PathBuf::from("saves").join(format!("chunk_{}_{}.ocdl", chunk.x, chunk.z))
+    PathBuf::from("saves").join(format!("chunk_{}_{}.ocsv", chunk.x, chunk.z))
 }
 
 fn debug_actions(
@@ -181,6 +181,8 @@ fn debug_actions(
     mut cache: ResMut<city_stream::ParcelStateCache>,
     mut roots: ResMut<ParcelRoots>,
     root_dir: Res<AssetsRoot>,
+    debris: Query<(Entity, &city_stream::Debris, &Transform)>,
+    mut debris_cache: ResMut<city_stream::DebrisCache>,
 ) {
     if keys.just_pressed(KeyCode::KeyB) {
         let Some(p) = parcels.0.values_mut().next() else { return };
@@ -195,9 +197,19 @@ fn debug_actions(
         st.log.revision += 1;
         let path = save_path(st.log.chunk);
         std::fs::create_dir_all(path.parent().unwrap()).ok();
-        match encode_delta_log(&st.log).map(|b| std::fs::write(&path, b)) {
+        // Escombros del chunk: los instanciados y los de parcelas descargadas (decisión 2.20).
+        let in_chunk = |id: &ParcelId| catalog.0.get(id).is_some_and(|e| e.placement.owner_chunk() == st.log.chunk);
+        let mut saved: Vec<city_types::DebrisRecord> =
+            debris.iter().filter(|(_, d, _)| in_chunk(&d.parcel)).map(|(_, d, t)| city_physics::debris::debris_record(d, t)).collect();
+        saved.extend(debris_cache.0.iter().filter(|(id, _)| in_chunk(id)).flat_map(|(_, v)| v.iter().copied()));
+        let n_debris = saved.len();
+        match encode_chunk_save(&ChunkSave { log: st.log.clone(), debris: saved }).map(|b| std::fs::write(&path, b)) {
             Ok(Ok(())) => {
-                notice.write(Notice(format!("Partida guardada: {} cambios en {}", st.log.records.len(), path.display())));
+                notice.write(Notice(format!(
+                    "Partida guardada: {} cambios y {n_debris} escombros en {}",
+                    st.log.records.len(),
+                    path.display()
+                )));
             }
             e => {
                 notice.write(Notice(format!("No se pudo guardar {}: {e:?}", path.display())));
@@ -206,8 +218,8 @@ fn debug_actions(
     }
     if keys.just_pressed(KeyCode::F9) {
         let path = save_path(st.log.chunk);
-        let log = match std::fs::read(&path).map(|b| decode_delta_log(&b)) {
-            Ok(Ok(l)) => l,
+        let ChunkSave { log, debris: saved_debris } = match std::fs::read(&path).map(|b| decode_chunk_save(&b)) {
+            Ok(Ok(s)) => s,
             e => {
                 notice.write(Notice(format!("No se pudo cargar {}: {e:?}", path.display())));
                 return;
@@ -235,14 +247,27 @@ fn debug_actions(
             warn!("ChunkDeltaLog: {n} registros descartados de la parcela {p:?}: {reason:?}");
         }
         notice.write(Notice(format!(
-            "Partida cargada: {} cambios aplicados, {} colapsos en cascada",
+            "Partida cargada: {} cambios aplicados, {} colapsos en cascada, {} escombros",
             report.applied,
-            report.cascade_collapses.len()
+            report.cascade_collapses.len(),
+            saved_debris.len()
         )));
         for id in &ids {
             if let Some(p) = parcels.0.get(id) {
                 roots.0.insert(*id, spawn_parcel(&mut commands, &assets, p, PILOT_HEIGHT_M));
             }
+        }
+        // Escombros: se sustituyen los actuales del chunk por los guardados, en reposo.
+        for (e, d, _) in &debris {
+            if ids.contains(&d.parcel) {
+                commands.entity(e).despawn();
+            }
+        }
+        for id in &ids {
+            debris_cache.0.remove(id);
+        }
+        for r in saved_debris.iter().filter(|r| ids.contains(&r.parcel_id)) {
+            city_physics::debris::spawn_saved_debris(&mut commands, r);
         }
         st.log = log;
     }

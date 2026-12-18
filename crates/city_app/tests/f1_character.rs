@@ -154,3 +154,51 @@ fn interact_finds_door_only_within_range() {
     assert_eq!(find(&mut app, Vec3::new(32.0, 1.0, 21.0)), Some(1), "también desde dentro");
     assert_eq!(find(&mut app, Vec3::new(32.0, 1.0, 14.0)), None, "a 6 m no alcanza");
 }
+
+/// Decisión 2.20: los escombros en reposo se guardan (archivo OCSV) y al recargar vuelven a su
+/// sitio, en reposo y sin volver a caer.
+#[test]
+fn resting_debris_survives_save_and_reload() {
+    use city_proto::{decode_chunk_save, encode_chunk_save, ChunkSave};
+    let mut app = app_with_player(Vec3::new(32.0, 0.15, 14.0));
+    {
+        let mut parcels = app.world_mut().resource_mut::<LoadedParcels>();
+        let p = parcels.0.values_mut().next().unwrap();
+        let d = WorldDelta::WallBreached { parcel_id: p.id, node_id: city_types::StructuralNodeId(100), impulse: [0.0; 3] };
+        p.apply(&d, 0.5).unwrap();
+    }
+    walk(&mut app, Vec3::ZERO, 15.0);
+    // Guardar.
+    let (records, entities): (Vec<_>, Vec<_>) = {
+        let w = app.world_mut();
+        w.query::<(Entity, &Debris, &Transform)>().iter(w).map(|(e, d, t)| (city_physics::debris::debris_record(d, t), e)).unzip()
+    };
+    assert_eq!(records.len(), 16);
+    let chunk = city_types::ChunkCoord::new(0, 0);
+    let bytes = encode_chunk_save(&ChunkSave { log: city_types::ChunkDeltaLog::new(chunk), debris: records.clone() }).unwrap();
+    // Recargar: se eliminan los actuales y se crean los guardados.
+    for e in entities {
+        app.world_mut().despawn(e);
+    }
+    let saved = decode_chunk_save(&bytes).unwrap().debris;
+    {
+        let w = app.world_mut();
+        let mut c = w.commands();
+        for r in &saved {
+            city_physics::debris::spawn_saved_debris(&mut c, r);
+        }
+    }
+    app.world_mut().flush();
+    walk(&mut app, Vec3::ZERO, 3.0);
+    let w = app.world_mut();
+    let now: Vec<(Vec3, bool)> = w.query::<(&Transform, Has<Sleeping>, &Debris)>().iter(w).map(|(t, s, _)| (t.translation, s)).collect();
+    assert_eq!(now.len(), 16, "mismos escombros");
+    let max_shift = saved
+        .iter()
+        .map(|r| now.iter().map(|(p, _)| p.distance(Vec3::from_array(r.pos))).fold(f32::MAX, f32::min))
+        .fold(0.0_f32, f32::max);
+    let asleep = now.iter().filter(|(_, s)| *s).count();
+    eprintln!("desplazamiento máximo tras recargar: {max_shift:.4} m; en reposo: {asleep}/16");
+    assert!(max_shift < 0.05, "vuelven a su sitio: {max_shift} m");
+    assert!(asleep >= 15, "en reposo: {asleep}/16");
+}
