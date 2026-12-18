@@ -12,3 +12,7 @@ city_proto.workspace = true
 city_sim.workspace = true
 bevy_ecs.workspace = true
 bevy_app.workspace = true
+gltf = { version = "1.4.1", default-features = false, features = ["names", "utils"] }
+
+[dev-dependencies]
+city_procgen.workspace = true

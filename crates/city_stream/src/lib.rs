@@ -4,6 +4,7 @@
 
 pub mod contract;
 pub mod lod;
+pub mod navsource;
 pub mod occlusion;
 pub mod streaming;
 
