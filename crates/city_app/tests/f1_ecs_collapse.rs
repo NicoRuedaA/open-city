@@ -30,7 +30,7 @@ fn collapsed_nodes_hidden_in_lod0_lod1_and_colliders_disabled_after_reload() {
     let mut parcels = BTreeMap::from([(live.id, load())]);
     replay_chunk_log(&decode_delta_log(&bytes).unwrap(), &mut parcels, 0.5);
     let collapsed: BTreeSet<StructuralNodeId> = parcels[&live.id].collapsed().into_iter().collect();
-    assert_eq!(collapsed.len(), 13);
+    assert_eq!(collapsed.len(), 14);
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
@@ -59,12 +59,12 @@ fn collapsed_nodes_hidden_in_lod0_lod1_and_colliders_disabled_after_reload() {
             assert_eq!(*vis, Visibility::Inherited, "malla intacta {:?} en LOD1", m.node);
         }
     }
-    assert_eq!(seen, 13 * 2, "LOD0 y LOD1");
+    assert_eq!(seen, 14 * 2, "LOD0 y LOD1");
     let mut q = world.query::<(&StructCollider, Has<ColliderDisabled>)>();
     let mut n = 0;
     for (c, disabled) in q.iter(world) {
         assert_eq!(disabled, collapsed.contains(&c.node), "colisionador {:?}", c.node);
         n += 1;
     }
-    assert_eq!(n, 19);
+    assert_eq!(n, 21);
 }

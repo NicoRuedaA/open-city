@@ -20,13 +20,13 @@ fn id(n: u32) -> StructuralNodeId {
 
 /// Nodos que deben colapsar al romper el forjado de P1 (100): todo lo que apoya, directa o indirectamente, solo en él.
 fn expected_cascade() -> Vec<StructuralNodeId> {
-    [110, 111, 112, 113, 120, 200, 210, 211, 212, 213, 220, 300].map(id).to_vec()
+    [110, 111, 112, 113, 120, 130, 200, 210, 211, 212, 213, 220, 300].map(id).to_vec()
 }
 
 #[test]
 fn pilot_manifest_is_valid() {
     let p = load_pilot();
-    assert_eq!(p.graph.nodes().len(), 1 + 3 * 6);
+    assert_eq!(p.graph.nodes().len(), 1 + 3 * 6 + 2); // + 2 tramos de escalera
     assert_eq!(p.placement.owner_chunk(), ChunkCoord::new(0, 0));
 }
 

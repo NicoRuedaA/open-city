@@ -36,6 +36,8 @@ pub fn node_box(id: StructuralNodeId) -> (Vec3, Vec3) {
         }
         // Muro de fachada (−Z local) con hueco del portal en PB: se modela como dos paños.
         20 => (Vec3::new(0.0, y0 + (h - slab_t) / 2.0, -f / 2.0 + 0.1), Vec3::new(f - 1.2, h - slab_t, 0.2)),
+        // Tramo de escalera (caja envolvente provisional; geometría real en tools/blender/pilot_build.py).
+        30 => (Vec3::new(-5.34, y0 + h / 2.0, 5.5), Vec3::new(5.32, h, 1.0)),
         _ => (Vec3::ZERO, Vec3::splat(0.5)),
     }
 }
