@@ -33,6 +33,8 @@
 | 2.15 | Entrada y cámara en `city_app` (`player.rs`); el personaje en `city_physics::character` recibe solo `MoveIntent`. El componente `Debris` está en `city_stream` para respetar la regla 7 del documento 02 §3. |
 | 2.16 | En `room_vol_<planta>_<id>`, `<id>` es único dentro de la parcela y es el identificador que usa `PortalDef::connects_rooms`. Piloto: `room_vol_00_01`, `room_vol_01_02`, `room_vol_02_03`. |
 | 2.17 | Oclusión Etapa 1: visibles las habitaciones alcanzables desde la del observador (o desde el exterior si está fuera) por portales abiertos y por los pares `nav_link_<id>_a/_b`, que se tratan como huecos siempre abiertos (escaleras). El contenido de `interior.glb` se asigna a la habitación que contiene el centro de su caja. |
+| 2.18 | Streaming por chunk: un chunk se activa si la distancia en planta del observador a su cuadrado es ≤ 256 m (un distrito) y se desactiva a > 288 m (histéresis de 32 m). Una parcela descargada conserva su estado en `ParcelStateCache` y lo recupera al volver. La entidad se oculta al instante y se elimina cuando Avian termina de construir sus colisionadores. |
+| 2.19 | Medición F1: modo `OC_BENCH=1`, sin sincronía vertical, recorrido fijo de 10 s, p99 por rango más cercano (docs/MEDICION_F1.md). |
 | 2.11 | `nav_offmesh_link` del acceso: del borde de la parcela (z = −16) al interior (z = −11). |
 
 ## 3. Arquitectura de sincronización
@@ -40,6 +42,8 @@
 
 ## 4. Valores del edificio piloto
 Valores provisionales del vehículo (`city_physics::vehicle`): chasis 1,8 × 0,6 × 4,2 m, 1.200 kg, ruedas r 0,35 m, suspensión de 0,30 m con compresión estática 0,10 m (k = 29.430 N/m, ζ = 0,5), tracción 3 m/s², frenada 7 m/s², velocidad máxima 13,9 m/s (50 km/h, límite genérico en vía urbana, RD 1428/2003 art. 50), giro máximo 0,55 rad, μ = 0,9; cámara a 7 m; alcance para subir 3 m.
+
+Valores provisionales del streaming: radio de carga 256 m, de descarga 288 m.
 
 Valores provisionales del personaje y los escombros (no aprobados; ajustables): cápsula r 0,30 m y altura 1,70 m; flotación 1,0 m; andar 1,5 m/s; correr 5,0 m/s; salto 0,8 m; alcance de interacción 2,0 m; cámara a 4,0 m; fragmento objetivo 1,5 m, máximo 4 por eje.
 
@@ -53,15 +57,15 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Altura de planta 3,5 m; huella 24 × 24 m | `crates/city_app/src/pilot.rs` | Geometría provisional hasta disponer de los `.glb` |
 | Altura visual de acera 0,15 m | `crates/city_render/src/roads.rs` | Geometría provisional |
 
-## 5. Estado de la Fase 1 (2026-12-18, tras la prueba del usuario)
+## 5. Estado de la Fase 1 (2026-12-18)
 | Tarea (doc. 06 §1) | Estado |
 | :--- | :--- |
 | Workspace (7 crates, Bevy 0.20.1, Avian3D 0.8.0) | Hecho |
 | `ParcelId`, vectores, coordenadas, viales | Hecho |
-| Streaming 4 × 4 chunks con LOD0/1/2 | Parcial: carga asíncrona de los `.glb` y LOD por capa (una parcela); falta cargar/descargar parcelas por chunk al moverse |
+| Streaming 4 × 4 chunks con LOD0/1/2 | Hecho: catálogo desde `assets/parcels/*/manifest.toml`, carga y descarga por chunk con histéresis y estado conservado (test `chunk_streaming_unloads_far_and_restores_state_on_return`). Con una sola parcela en el catálogo, solo el chunk del piloto tiene contenido |
 | Controlador 3.ª persona y vehículo | Hecho. Controlador probado por el usuario; vehículo propio por rayos con test (`f1_vehicle.rs`), pendiente de prueba del usuario |
 | Escombros físicos (añadido a la Fase 1) | Hecho y probado por el usuario |
-| Plantilla mínima de Blender | Pendiente. Base disponible: convenciones de `tools/blender/pilot_build.py` |
+| Plantilla mínima de Blender | Hecho: `tools/blender/plantilla_minima.py` (crear / validar y exportar), probado sin interfaz en Blender 5.3.0 |
 | Edificio piloto 3 plantas | Hecho: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Oclusión Etapa 1 hecha (`city_stream::occlusion`, test `stage1_occlusion_by_rooms_and_door_state`) |
 | Selección de backend NavMesh | Hecho: `rerecast` + `polyanya` (docs/PRUEBA_NAVMESH.md), `city_sim::nav::RecastPolyanya` |
 | `ChunkDeltaLog` serialización/recarga/cascadas | Hecho |
@@ -71,4 +75,4 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Destruir, guardar y recargar → `Collapsed`, malla LOD0/LOD1 oculta y colisionador desactivado | Superado: `crates/city_app/tests/f1_ecs_collapse.rs`, `crates/city_sim/tests/f1_delta_log.rs` |
 | Huella no coincidente → no se aplica | Superado: `crates/city_sim/tests/f1_delta_log.rs` |
 | `ParcelId` = vectores en todas las plataformas del CI | Superado en macOS/aarch64; falta CI multiplataforma (Fase 2) |
-| Interior sin pantalla de carga, p99 ≤ 16,7 ms, máx. ≤ 33,3 ms | Pendiente: requiere la oclusión Etapa 1 y la medición en la plataforma de referencia |
+| Interior sin pantalla de carga, p99 ≤ 16,7 ms, máx. ≤ 33,3 ms | Pendiente de ejecutar en la RTX 4060: modo de medición listo (docs/MEDICION_F1.md) |

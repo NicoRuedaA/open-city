@@ -3,11 +3,11 @@
 ## 1. Fase 1: Vertical Slice — 1 Distrito (`256x256m`, 4 manzanas)
 **Objetivo:** demostrar que la arquitectura soporta interiores visitables y destrucción estructural antes de escalar el mapa.
 - [x] Configurar el Cargo Workspace (`city_types`, `city_proto`, `city_sim`, `city_stream`, `city_physics`, `city_render`, `city_app`) con Bevy 0.20.1 y Avian3D 0.8.0 (documento 02).
-- [ ] Implementar `ParcelId` con XXH64 y su test de vectores, coordenadas (`ChunkCoord`, `ModuleCoord`, `WorldPos`), viales generados desde la rejilla de módulos y streaming de una cuadrícula de 4x4 chunks con `LOD0`/`LOD1`/`LOD2`.
+- [x] Implementar `ParcelId` con XXH64 y su test de vectores, coordenadas (`ChunkCoord`, `ModuleCoord`, `WorldPos`), viales generados desde la rejilla de módulos y streaming de una cuadrícula de 4x4 chunks con `LOD0`/`LOD1`/`LOD2`. *(Streaming por chunk: `city_stream::streaming`.)*
 - [x] Crear 1 controlador en tercera persona (caminar, correr, interactuar con puertas) y 1 vehículo básico.
 - [x] Generar escombros físicos con reposo (`sleep`) al colapsar un nodo (documento 03 §5.3). *(Añadido a la Fase 1 el 2026-12-18.)*
-- [ ] Publicar una **plantilla mínima de Blender**: escala 1 m, conversión de orientación y nomenclatura `struct_*`, `portal_*`, `room_vol_*`, `nav_link_*`.
-- [ ] Construir 1 edificio piloto manual de 3 plantas con interior accesible sin pantallas de carga, oclusión Etapa 1 y al menos 1 muro destructible (`struct_<id>_mesh` + `struct_<id>_col`) visible también en `LOD1`.
+- [x] Publicar una **plantilla mínima de Blender**: escala 1 m, conversión de orientación y nomenclatura `struct_*`, `portal_*`, `room_vol_*`, `nav_link_*`. *(`tools/blender/plantilla_minima.py`.)*
+- [x] Construir 1 edificio piloto manual de 3 plantas con interior accesible sin pantallas de carga, oclusión Etapa 1 y al menos 1 muro destructible (`struct_<id>_mesh` + `struct_<id>_col`) visible también en `LOD1`.
 - [x] Seleccionar el *backend* de *NavMesh* (`vleue_navigator`, `bevy_rerecast` o `bevy_landmass`) por prueba comparativa sobre el edificio piloto (documento 02 §4). *(Elegido `rerecast` + `polyanya`: docs/PRUEBA_NAVMESH.md.)*
 - [x] Implementar la serialización y recarga de `ChunkDeltaLog` (`seq`, `tick`, `origin`, `structural_hashes`) con recálculo de cascadas.
 

@@ -121,3 +121,72 @@ fn stage1_occlusion_by_rooms_and_door_state() {
     assert_eq!(rooms(&mut app), [1, 2, 3].into(), "puerta abierta: vestíbulo y plantas por la escalera");
     assert_eq!(stairs_visible(&mut app), 2);
 }
+
+/// Streaming por chunks (documento 06 §1): lejos, la parcela se descarga; al volver, se carga
+/// de nuevo conservando los colapsos (caché de estado).
+#[test]
+fn chunk_streaming_unloads_far_and_restores_state_on_return() {
+    use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, ParcelRoots};
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin { file_path: ASSETS.into(), ..default() },
+        TransformPlugin,
+        bevy::mesh::MeshPlugin,
+        bevy::image::ImagePlugin::default(),
+        bevy::camera::visibility::VisibilityPlugin,
+        bevy::world_serialization::WorldSerializationPlugin,
+        bevy::gltf::GltfPlugin::default(),
+        PhysicsPlugins::default(),
+    ))
+    .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
+    .add_observer(on_world_instance_ready)
+    .insert_resource(AssetsRoot(ASSETS.into()))
+    .insert_resource(build_catalog(std::path::Path::new(ASSETS)))
+    .init_resource::<ParcelRoots>()
+    .add_systems(Update, (apply_streaming, city_app::parcel::despawn_retired))
+    .insert_resource(ViewerPos([32.0, 1.7, 10.0]));
+    app.finish();
+    app.cleanup();
+    assert_eq!(app.world().resource::<ParcelCatalog>().0.len(), 1, "catálogo: el piloto");
+    let roots = |app: &mut App| {
+        let w = app.world_mut();
+        w.query::<&ParcelLayerRoot>().iter(w).count()
+    };
+    app.update();
+    app.update();
+    assert_eq!(app.world().resource::<LoadedParcels>().0.len(), 1, "cerca: cargada");
+    assert_eq!(roots(&mut app), ParcelLayer::ALL.len());
+
+    // Romper el forjado 100 y resolver la cascada.
+    {
+        let mut parcels = app.world_mut().resource_mut::<LoadedParcels>();
+        let p = parcels.0.values_mut().next().unwrap();
+        p.apply(&city_types::WorldDelta::WallBreached { parcel_id: p.id, node_id: city_types::StructuralNodeId(100), impulse: [0.0; 3] }, 0.5).unwrap();
+        p.graph.resolve_cascades(None);
+        assert_eq!(p.collapsed().len(), 14);
+    }
+    // A 400 m del chunk: descargada (sin entidades) y en caché.
+    app.world_mut().resource_mut::<ViewerPos>().0 = [32.0, 1.7, -400.0];
+    for _ in 0..2000 {
+        app.update();
+        if roots(&mut app) == 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(app.world().resource::<LoadedParcels>().0.is_empty(), "lejos: descargada");
+    assert_eq!(roots(&mut app), 0, "sin entidades de la parcela");
+    assert_eq!(app.world().resource::<ParcelStateCache>().0.len(), 1);
+    // A 270 m (entre los radios de carga y descarga): sigue descargada (histéresis).
+    app.world_mut().resource_mut::<ViewerPos>().0 = [32.0, 1.7, -270.0];
+    app.update();
+    assert!(app.world().resource::<LoadedParcels>().0.is_empty(), "histéresis: no recarga a 270 m");
+    // De vuelta: se recarga con los 14 nodos colapsados.
+    app.world_mut().resource_mut::<ViewerPos>().0 = [32.0, 1.7, 10.0];
+    app.update();
+    app.update();
+    let loaded = app.world().resource::<LoadedParcels>();
+    assert_eq!(loaded.0.values().next().map(|p| p.collapsed().len()), Some(14), "estado conservado");
+    assert_eq!(roots(&mut app), ParcelLayer::ALL.len());
+}

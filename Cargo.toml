@@ -45,6 +45,9 @@ glam = "0.33"
 
 [profile.dev]
 opt-level = 1
+# Solo tablas de líneas: reduce el tamaño de target/ (llegó a 31 GB con depuración completa).
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
+debug = false

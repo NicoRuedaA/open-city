@@ -6,16 +6,15 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
-use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
+use city_app::parcel::{apply_streaming, build_catalog, load_parcel_sim, on_world_instance_ready, spawn_parcel, AssetsRoot, ParcelRoots, PILOT_HEIGHT_M};
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
-use city_proto::{decode_delta_log, encode_delta_log, Budgets, ParcelManifest};
-use city_sim::{replay_chunk_log, ParcelSim};
+use city_proto::{decode_delta_log, encode_delta_log, Budgets};
+use city_sim::replay_chunk_log;
 use city_stream::{CityStreamPlugin, LoadedParcels};
 use city_types::*;
 use std::path::PathBuf;
 
-const PILOT_FOLDER: &str = "d0_0_m01_01";
 
 #[derive(Resource)]
 struct SimConfig {
@@ -25,7 +24,6 @@ struct SimConfig {
 
 #[derive(Resource)]
 struct PilotState {
-    root: Entity,
     log: ChunkDeltaLog,
     tick: u64,
 }
@@ -34,10 +32,24 @@ struct PilotState {
 const PLAYER_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 
 fn main() {
-    App::new()
+    let bench = city_app::bench::bench_enabled();
+    let window = if bench {
+        let (w, h) = city_app::bench::bench_resolution();
+        Window {
+            title: format!("Open City — medición {w} × {h}"),
+            resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
+            resizable: false,
+            present_mode: bevy::window::PresentMode::AutoNoVsync,
+            ..default()
+        }
+    } else {
+        Window { title: "Open City".into(), ..default() }
+    };
+    let mut app = App::new();
+    app
         .add_plugins(
             DefaultPlugins
-                .set(WindowPlugin { primary_window: Some(Window { title: "Open City".into(), ..default() }), ..default() })
+                .set(WindowPlugin { primary_window: Some(window), ..default() })
                 .set(AssetPlugin { file_path: assets_dir().to_string_lossy().into_owned(), ..default() }),
         )
         .add_observer(on_world_instance_ready)
@@ -46,28 +58,26 @@ fn main() {
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin))
         .add_systems(Startup, setup)
-        .add_systems(Update, (debug_actions, apply_door_requests))
-        .add_systems(FixedUpdate, sim_tick)
-        .run();
+        .insert_resource(AssetsRoot(assets_dir()))
+        .insert_resource(build_catalog(&assets_dir()))
+        .init_resource::<ParcelRoots>()
+        .add_systems(Update, (debug_actions, apply_door_requests, apply_streaming, city_app::parcel::despawn_retired))
+        .add_systems(FixedUpdate, sim_tick);
+    if bench {
+        app.add_plugins(city_app::bench::BenchPlugin);
+    }
+    app.run();
 }
 
 fn assets_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
-fn load_pilot() -> ParcelSim {
-    let path = assets_dir().join("parcels").join(PILOT_FOLDER).join("manifest.toml");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let m = ParcelManifest::from_toml(&text).expect("manifest.toml");
-    ParcelSim::from_manifest(&m, PILOT_FOLDER).expect("edificio piloto válido")
-}
 
 fn setup(
     mut commands: Commands,
-    assets: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut parcels: ResMut<LoadedParcels>,
     mut char_configs: ResMut<Assets<CharacterSchemeConfig>>,
 ) {
     let budgets = Budgets::from_toml(include_str!("../../city_tools/budgets.toml")).expect("budgets.toml");
@@ -109,11 +119,10 @@ fn setup(
         Mesh3d(meshes.add(Capsule3d::new(CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.1, 0.55, 0.6), ..default() })),
     ));
-    let pilot = load_pilot();
-    let root = spawn_parcel(&mut commands, &assets, &pilot, PILOT_HEIGHT_M);
-    let log = ChunkDeltaLog::new(pilot.placement.owner_chunk());
-    parcels.0.insert(pilot.id, pilot);
-    commands.insert_resource(PilotState { root, log, tick: 0 });
+    // Las parcelas las carga el streaming por chunks (city_stream::streaming). El ChunkDeltaLog de
+    // esta vertical slice es el del chunk del piloto.
+    let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
+    commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
     commands.spawn((
         DirectionalLight { illuminance: 10_000.0, shadow_maps_enabled: true, ..default() },
         Transform::from_xyz(50.0, 120.0, 80.0).looking_at(Vec3::ZERO, Vec3::Y),
@@ -161,6 +170,10 @@ fn debug_actions(
     mut parcels: ResMut<LoadedParcels>,
     mut st: ResMut<PilotState>,
     mut notice: MessageWriter<Notice>,
+    catalog: Res<city_stream::ParcelCatalog>,
+    mut cache: ResMut<city_stream::ParcelStateCache>,
+    mut roots: ResMut<ParcelRoots>,
+    root_dir: Res<AssetsRoot>,
 ) {
     if keys.just_pressed(KeyCode::KeyB) {
         let Some(p) = parcels.0.values_mut().next() else { return };
@@ -193,10 +206,23 @@ fn debug_actions(
                 return;
             }
         };
-        commands.entity(st.root).despawn();
-        let fresh = load_pilot();
-        parcels.0.clear();
-        parcels.0.insert(fresh.id, fresh);
+        // Recarga: se descartan las parcelas del chunk del log (cargadas y en caché) y se rehacen
+        // desde su manifiesto aplicando el log.
+        let ids: Vec<ParcelId> =
+            catalog.0.iter().filter(|(_, e)| e.placement.owner_chunk() == log.chunk).map(|(id, _)| *id).collect();
+        for id in &ids {
+            if let Some(e) = roots.0.remove(id) {
+                city_app::parcel::retire_parcel(&mut commands, e);
+            }
+            parcels.0.remove(id);
+            cache.0.remove(id);
+            match load_parcel_sim(&root_dir.0, &catalog.0[id].folder) {
+                Ok(s) => {
+                    parcels.0.insert(*id, s);
+                }
+                Err(e) => error!("{e}"),
+            }
+        }
         let report = replay_chunk_log(&log, &mut parcels.0, cfg.damaged_hp_ratio);
         for (p, reason, n) in &report.discarded {
             warn!("ChunkDeltaLog: {n} registros descartados de la parcela {p:?}: {reason:?}");
@@ -206,8 +232,11 @@ fn debug_actions(
             report.applied,
             report.cascade_collapses.len()
         )));
-        let p = parcels.0.values().next().unwrap();
-        st.root = spawn_parcel(&mut commands, &assets, p, PILOT_HEIGHT_M);
+        for id in &ids {
+            if let Some(p) = parcels.0.get(id) {
+                roots.0.insert(*id, spawn_parcel(&mut commands, &assets, p, PILOT_HEIGHT_M));
+            }
+        }
         st.log = log;
     }
 }
