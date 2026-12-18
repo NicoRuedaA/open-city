@@ -59,6 +59,40 @@ pub fn district_road_modules() -> Vec<RoadModule> {
     v
 }
 
+/// Índice de la columna y la fila de linde Este y Sur (x o z ∈ [256, 272] m). Ese vial es el vial 0
+/// del distrito vecino (+X o +Z); mientras el vecino no exista, lo genera este distrito para dar
+/// acceso a las parcelas con fachada a esos lindes (decisión 2.33).
+pub const EDGE_ROAD_INDEX: u8 = DISTRICT_SIZE_MODULES;
+
+/// Celda de vial en módulos del distrito, `mx, mz ∈ 0..=16` (16 = vial de linde Este o Sur).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RoadCell {
+    pub mx: u8,
+    pub mz: u8,
+    pub kind: RoadKind,
+}
+
+/// Viales del distrito ([`district_road_modules`]) más los de linde Este y Sur: 60 + 33 = 93 celdas.
+pub fn district_street_cells() -> Vec<RoadCell> {
+    let mut v: Vec<RoadCell> = district_road_modules().into_iter().map(|r| RoadCell { mx: r.module.mx, mz: r.module.mz, kind: r.kind }).collect();
+    let road = |i: u8| is_road_index(i) || i == EDGE_ROAD_INDEX;
+    for mz in 0..=EDGE_ROAD_INDEX {
+        for mx in 0..=EDGE_ROAD_INDEX {
+            if mx < EDGE_ROAD_INDEX && mz < EDGE_ROAD_INDEX {
+                continue;
+            }
+            let kind = match (road(mx), road(mz)) {
+                (true, true) => RoadKind::Intersection,
+                (true, false) => RoadKind::NorthSouth,
+                (false, true) => RoadKind::EastWest,
+                (false, false) => continue,
+            };
+            v.push(RoadCell { mx, mz, kind });
+        }
+    }
+    v
+}
+
 /// Una de las 4 manzanas del distrito: módulos 1–7 o 9–15 de cada eje.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BlockIndex {
@@ -280,6 +314,20 @@ mod tests {
         assert_eq!(roads.len(), 60);
         assert_eq!(roads.iter().filter(|r| r.kind == RoadKind::Intersection).count(), 4);
         assert!(roads.iter().all(|r| is_road_module(r.module)));
+    }
+
+    /// Viales de linde: columna 16 (17 celdas) y fila 16 (16 celdas más), sin repetir; cruces donde
+    /// llegan los viales 0 y 8 y en la esquina (16, 16).
+    #[test]
+    fn edge_streets() {
+        let cells = district_street_cells();
+        assert_eq!(cells.len(), 93);
+        let set: std::collections::BTreeSet<(u8, u8)> = cells.iter().map(|c| (c.mx, c.mz)).collect();
+        assert_eq!(set.len(), 93, "sin celdas repetidas");
+        let edge: Vec<&RoadCell> = cells.iter().filter(|c| c.mx == EDGE_ROAD_INDEX || c.mz == EDGE_ROAD_INDEX).collect();
+        assert_eq!(edge.len(), 33);
+        let crossings: std::collections::BTreeSet<(u8, u8)> = edge.iter().filter(|c| c.kind == RoadKind::Intersection).map(|c| (c.mx, c.mz)).collect();
+        assert_eq!(crossings, [(0, 16), (8, 16), (16, 0), (16, 8), (16, 16)].into_iter().collect());
     }
 
     #[test]

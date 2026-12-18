@@ -36,6 +36,7 @@ pub struct WorldPos {
 ### 1.2 Viales y manzanas
 - Son módulos de vial los que cumplen `mx ∈ {0, 8}` o `mz ∈ {0, 8}`.
 - Cada linde entre distritos tiene exactamente un vial de 16 m: el de la columna/fila 0 del distrito situado al Este/Sur. El vial interior (índice 8) divide el distrito en **4 manzanas**.
+- **Viales de linde Este y Sur:** mientras no exista el distrito vecino al Este o al Sur, el distrito genera su vial de linde (columna/fila 16 de su rejilla, `EDGE_ROAD_INDEX`) para dar acceso a las parcelas con fachada a ese linde: 60 + 33 = 93 celdas de vial (`district_street_cells`). Cuando el vecino exista, ese vial es su columna/fila 0 y no se duplica.
 - **Manzana:** módulos 1–7 o 9–15 de cada eje = 7 módulos = **112 m × 112 m** (12.544 m²). Separación entre ejes de viales: 128 m.
 - **Sección tipo del vial (16 m):** acera 3 m + calzada 10 m + acera 3 m. Cada acera cumple el ancho libre mínimo de 1,80 m del itinerario peatonal accesible (Orden TMA/851/2021, art. 5).
 - El grafo de carriles y la red de aceras se generan a partir de los módulos de vial (sección 7).

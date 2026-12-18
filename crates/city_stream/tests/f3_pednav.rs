@@ -188,9 +188,8 @@ fn route_points_follow_stairs_and_mark_the_door() {
     assert_eq!((pts[i], pts[i + 1]), (a, b), "el cruce es el enlace del portal");
 }
 
-/// Destinos al azar sobre la superficie navegable. Todas las rutas entre parcelas con acceso
-/// peatonal tienen éxito; las únicas que fallan son las de parcelas con fachada al borde del
-/// distrito, cuya calle no existe en d0_0 (limitación de la decisión 2.30).
+/// Destinos al azar sobre la superficie navegable: todas las rutas desde la acera tienen éxito,
+/// también las de parcelas con fachada a los lindes Este y Sur (viales de linde, decisión 2.33).
 #[test]
 fn random_walkable_targets_are_reachable() {
     // SplitMix64 (Steele, Lea y Flood, 2014), sin dependencias.
@@ -206,15 +205,15 @@ fn random_walkable_targets_are_reachable() {
     }
     let mut d = district();
     let ids: Vec<_> = d.parcel_ids().collect();
-    // Sin acceso: punto de conexión con la acera fuera del distrito (0–256 m).
-    let no_access = |d: &city_sim::pednav::DistrictNav<RecastPolyanya>, id| {
+    // Parcelas con fachada a un linde: su punto de acera está fuera del distrito (0–256 m).
+    let edge = |d: &city_sim::pednav::DistrictNav<RecastPolyanya>, id| {
         let p = d.street_point(id).unwrap();
         !(0.0..=256.0).contains(&p[0]) || !(0.0..=256.0).contains(&p[2])
     };
-    let border = ids.iter().filter(|id| no_access(&d, **id)).count();
+    assert_eq!(ids.iter().filter(|id| edge(&d, **id)).count(), 12);
     let mut rng = Rng(7);
-    let (mut tried, mut ok, mut upper_ok, mut upper_stairs) = (0, 0, 0, 0);
-    let (mut border_tried, mut border_ok, mut outside) = (0, 0, 0);
+    let (mut tried, mut ok, mut upper_ok, mut upper_stairs, mut outside) = (0, 0, 0, 0, 0);
+    let (mut edge_tried, mut edge_ok) = (0, 0);
     for _ in 0..300 {
         let id = ids[(rng.next_u32() as usize) % ids.len()];
         let region = (rng.next_u32() as usize) % d.floors(id).unwrap().len();
@@ -225,14 +224,12 @@ fn random_walkable_targets_are_reachable() {
             continue;
         };
         let start = ids[(rng.next_u32() as usize) % ids.len()];
-        let from = d.street_point(start).unwrap();
-        let r = d.route(from, to);
-        if no_access(&d, id) || no_access(&d, start) {
-            border_tried += 1;
-            border_ok += r.is_some() as u32;
-            continue;
-        }
+        let r = d.route(d.street_point(start).unwrap(), to);
         tried += 1;
+        if edge(&d, id) || edge(&d, start) {
+            edge_tried += 1;
+            edge_ok += r.is_some() as u32;
+        }
         if let Some(r) = r {
             ok += 1;
             if region > 0 {
@@ -241,9 +238,9 @@ fn random_walkable_targets_are_reachable() {
             }
         }
     }
-    println!("parcelas sin acceso peatonal: {border} de {}; muestras fuera de la huella (descartadas): {outside} de 300", ids.len());
-    println!("con acceso: {ok} de {tried} con ruta ({upper_ok} a plantas superiores, {upper_stairs} por escalera); con alguna parcela sin acceso: {border_ok} de {border_tried}");
-    assert_eq!(border, 12);
-    assert_eq!(ok, tried, "rutas entre parcelas con acceso");
+    println!("muestras fuera de la huella (descartadas): {outside} de 300");
+    println!("con ruta: {ok} de {tried} ({upper_ok} a plantas superiores, {upper_stairs} por escalera); con alguna parcela de linde: {edge_ok} de {edge_tried}");
+    assert!(edge_tried > 0);
+    assert_eq!(ok, tried, "todas las rutas");
     assert_eq!(upper_ok, upper_stairs, "toda ruta a planta superior sube por escalera");
 }

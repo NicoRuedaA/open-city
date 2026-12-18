@@ -38,9 +38,10 @@ pub fn spawn_district_roads(
             Transform::from_xyz(cx, (top + bottom) / 2.0, cz),
         ));
     };
-    for r in district_road_modules() {
-        let x0 = o[0] as f32 + r.module.mx as f32 * m;
-        let z0 = o[1] as f32 + r.module.mz as f32 * m;
+    // Incluye los viales de linde Este y Sur (decisión 2.33).
+    for r in district_street_cells() {
+        let x0 = o[0] as f32 + r.mx as f32 * m;
+        let z0 = o[1] as f32 + r.mz as f32 * m;
         let (cx, cz) = (x0 + m / 2.0, z0 + m / 2.0);
         piece(cx, cz, m, m, 0.0, &road_mat);
         match r.kind {

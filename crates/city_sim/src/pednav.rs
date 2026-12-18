@@ -390,7 +390,7 @@ impl<B: NavMeshBackend> ParcelNav<B> {
 // Red del distrito: aceras + parcelas (Nivel 1 entre parcelas).
 // ---------------------------------------------------------------------------------------------
 
-use city_types::{district_road_modules, DistrictCoord, ParcelId, ParcelPlacement, RoadKind, MODULE_SIZE_M, SIDEWALK_WIDTH_M};
+use city_types::{district_street_cells, DistrictCoord, ParcelId, ParcelPlacement, RoadKind, MODULE_SIZE_M, SIDEWALK_WIDTH_M};
 use std::collections::BTreeMap;
 
 /// Cota de la cara superior de la acera (m): la de su colisionador (city_render::roads).
@@ -419,9 +419,10 @@ pub fn street_input(district: DistrictCoord) -> NavInput {
     let mut out = NavInput::default();
     let o = district.min_chunk().origin_m();
     let (m, w, h) = (MODULE_SIZE_M, SIDEWALK_WIDTH_M, SIDEWALK_TOP_M);
-    for r in district_road_modules() {
-        let x0 = o[0] as f32 + r.module.mx as f32 * m;
-        let z0 = o[1] as f32 + r.module.mz as f32 * m;
+    // Incluye los viales de linde Este y Sur (decisión 2.33).
+    for r in district_street_cells() {
+        let x0 = o[0] as f32 + r.mx as f32 * m;
+        let z0 = o[1] as f32 + r.mz as f32 * m;
         let mut walk = |a: [f32; 2], b: [f32; 2]| push_box(&mut out, [x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], h, z0 + b[1]]);
         match r.kind {
             RoadKind::NorthSouth => {
