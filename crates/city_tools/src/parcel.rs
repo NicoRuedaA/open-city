@@ -70,6 +70,35 @@ pub fn to_nodes(m: &ParcelManifest) -> Vec<StructuralNode> {
 /// Comprobaciones 2 (salvo solapes, que se hacen por distrito), 3, 4, 5, 6 y 7.
 pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
     let f = p.folder.clone();
+    // 6. Parcelas procedurales: se regenera el edificio y se valida su salida con las mismas
+    // comprobaciones que una parcela manual (documento 05 §2).
+    let mut generated: Option<city_procgen::Generated> = None;
+    if let ManifestSource::Procedural { archetype, seed, generator_version } = &p.manifest.source {
+        if !p.manifest.nodes.is_empty() || !p.manifest.portals.is_empty() {
+            r.add(&f, 6, Status::Error, "parcela procedural con [[node]] o [[portal]]: los genera city_procgen".into());
+        }
+        let stray: Vec<&str> = FILES.iter().copied().filter(|x| dir.join(x).exists()).collect();
+        if !stray.is_empty() {
+            r.add(&f, 6, Status::Error, format!("parcela procedural con archivos propios ({}): los genera city_procgen", stray.join(", ")));
+        }
+        match city_procgen::expand_manifest(&p.manifest) {
+            Ok(Some((full, g))) => {
+                r.add(
+                    &f,
+                    6,
+                    Status::Ok,
+                    format!("{archetype} seed={seed} generator_version={generator_version}: {} plantas, {} nodos", g.floors, g.nodes.len()),
+                );
+                p.manifest = full;
+                generated = Some(g);
+            }
+            Ok(None) => unreachable!(),
+            Err(e) => {
+                r.add(&f, 6, Status::Error, e.to_string());
+                return;
+            }
+        }
+    }
     let m = &p.manifest;
 
     // 7. Licencia (se informa antes porque manifest.validate la incluye).
@@ -104,17 +133,18 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
     }
     // Reserva (2) y cotas (3): en main, con los registros de distrito (crate::district).
 
-    // 6. Parcelas procedurales.
-    if let ManifestSource::Procedural { .. } = m.source {
-        r.add(&f, 6, Status::Error, "parcela procedural: city_procgen aún no existe (Fase 2)".into());
-        return;
+    if generated.is_none() {
+        r.add(&f, 6, Status::NotApplicable, "parcela manual".into());
     }
-    r.add(&f, 6, Status::NotApplicable, "parcela manual".into());
 
-    // Lectura de los .glb.
+    // Lectura de los .glb (de la carpeta, o generados).
     let mut glbs: BTreeMap<&str, GlbInfo> = BTreeMap::new();
-    for file in FILES {
-        match glb::read(&dir.join(file)) {
+    for (i, file) in FILES.into_iter().enumerate() {
+        let read = match &generated {
+            Some(g) => glb::read_bytes(&g.files[i]),
+            None => glb::read(&dir.join(file)),
+        };
+        match read {
             Ok(g) => {
                 glbs.insert(file, g);
             }
@@ -317,6 +347,33 @@ mod tests {
 
     fn errors(r: &Report) -> Vec<String> {
         r.rows.iter().filter(|x| x.2 == Status::Error).map(|x| format!("{}: {}", x.1, x.3)).collect()
+    }
+
+    /// Edificios procedurales de los 3 tamaños y 48 semillas (todas las alturas) con el `budgets.toml`
+    /// real: sin errores en las comprobaciones 2–7.
+    #[test]
+    fn procedural_parcels_pass_with_repository_budgets() {
+        let budgets = Budgets::from_toml(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/budgets.toml")).unwrap()).unwrap();
+        let base = std::env::temp_dir().join(format!("city_tools_procgen_{}", std::process::id()));
+        for (folder, module, size) in [("d0_0_m05_01", [5, 1], "16x16"), ("d0_0_m03_01", [3, 1], "32x32"), ("d0_0_m01_01", [1, 1], "64x64")] {
+            let dir = base.join(folder);
+            std::fs::create_dir_all(&dir).unwrap();
+            for seed in 0..48u64 {
+                let text = format!(
+                    "district = [0, 0]\nmodule = [{}, {}]\nsize = \"{size}\"\nfacing = \"North\"\nauthors = [\"T\"]\nlicense = \"CC0-1.0\"\n\
+                     provenance = \"test\"\n[source]\nkind = \"procedural\"\narchetype = \"bloque_residencial\"\nseed = {seed}\ngenerator_version = {}\n",
+                    module[0],
+                    module[1],
+                    city_procgen::GENERATOR_VERSION
+                );
+                std::fs::write(dir.join("manifest.toml"), text).unwrap();
+                let mut r = Report::default();
+                let mut p = load_manifest(&dir, &mut r).unwrap();
+                check(&dir, &mut p, &budgets, &mut r);
+                assert!(errors(&r).is_empty(), "{size} seed {seed}: {:?}", errors(&r));
+            }
+        }
+        std::fs::remove_dir_all(&base).ok();
     }
 
     #[test]

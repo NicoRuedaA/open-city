@@ -6,7 +6,7 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
-use city_app::parcel::{apply_streaming, build_catalog, load_parcel_sim, on_world_instance_ready, spawn_parcel, AssetsRoot, ParcelRoots, PILOT_HEIGHT_M};
+use city_app::parcel::{apply_streaming, build_catalog, load_parcel_sim, on_world_instance_ready, spawn_parcel_from, AssetsRoot, ParcelRoots};
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
 use city_proto::{decode_chunk_save, encode_chunk_save, Budgets, ChunkSave};
@@ -254,7 +254,8 @@ fn debug_actions(
         )));
         for id in &ids {
             if let Some(p) = parcels.0.get(id) {
-                roots.0.insert(*id, spawn_parcel(&mut commands, &assets, p, PILOT_HEIGHT_M));
+                let entry = &catalog.0[id];
+                roots.0.insert(*id, spawn_parcel_from(&mut commands, &assets, p, &entry.asset_dir, entry.height_m));
             }
         }
         // Escombros: se sustituyen los actuales del chunk por los guardados, en reposo.

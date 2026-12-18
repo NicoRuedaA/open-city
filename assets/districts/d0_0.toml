@@ -35,17 +35,20 @@ holder = "Proyecto Open City"  # edificio piloto d0_0_m01_01
 [[parcel]]
 module = [3, 1]
 size = "32x32"
-status = "free"
+status = "merged"
+holder = "Proyecto Open City"  # procedural, city_procgen
 
 [[parcel]]
 module = [5, 1]
 size = "16x16"
-status = "free"
+status = "merged"
+holder = "Proyecto Open City"  # procedural, city_procgen
 
 [[parcel]]
 module = [6, 1]
 size = "32x32"
-status = "free"
+status = "merged"
+holder = "Proyecto Open City"  # procedural, city_procgen
 
 [[parcel]]
 module = [9, 1]

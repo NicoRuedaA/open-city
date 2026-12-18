@@ -1,0 +1,15 @@
+[package]
+name = "city_procgen"
+description = "Generador procedural determinista de edificios (documento 03 §4). Sin Bevy."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+city_types.workspace = true
+city_proto.workspace = true
+rand_chacha = "=0.10.0"
+libm = "=0.2.16"
+
+[dev-dependencies]
+xxhash-rust.workspace = true

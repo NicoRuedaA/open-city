@@ -2,3 +2,4 @@ target/
 saves/
 .DS_Store
 bench/
+assets/generated/

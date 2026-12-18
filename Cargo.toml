@@ -9,6 +9,7 @@ members = [
     "crates/city_render",
     "crates/city_app",
     "crates/city_tools",
+    "crates/city_procgen",
 ]
 
 [workspace.package]
@@ -25,6 +26,7 @@ city_sim = { path = "crates/city_sim" }
 city_stream = { path = "crates/city_stream" }
 city_physics = { path = "crates/city_physics" }
 city_render = { path = "crates/city_render" }
+city_procgen = { path = "crates/city_procgen" }
 
 bevy = "=0.20.1"
 bevy_app = "=0.20.1"

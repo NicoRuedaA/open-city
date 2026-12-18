@@ -15,9 +15,9 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 
 ## 2. Fase 2: ModKit y Tubería Comunitaria
 **Objetivo:** que artistas 3D y diseñadores añadan edificios sin tocar código Rust.
-- [x] Desarrollar el CLI `city_tools` (`validate`, `credits`) con las comprobaciones 1–7 del documento 05 §2. *(docs/DECISIONES_FASE1.md 2.23–2.25; la comprobación 6 se completa con `city_procgen`.)*
+- [x] Desarrollar el CLI `city_tools` (`validate`, `credits`) con las comprobaciones 1–7 del documento 05 §2. *(docs/DECISIONES_FASE1.md 2.23–2.25 y 2.27.)*
 - [ ] Configurar GitHub Actions con descarga selectiva de Git LFS, comprobación DCO y builds jugables automáticas.
-- [ ] Implementar `city_procgen` conforme al documento 03 §4 (edificio completo, determinista y versionado con `generator_version`).
+- [x] Implementar `city_procgen` conforme al documento 03 §4 (edificio completo, determinista y versionado con `generator_version`). *(Arquetipo `bloque_residencial`, `generator_version = 1`; docs/DECISIONES_FASE1.md 2.27. La reproducibilidad multiplataforma del criterio 2 se comprueba con el test `golden_digests` en la CI manual.)*
 - [ ] Publicar la **plantilla oficial completa de Blender**: jerarquía de colecciones, materiales PBR base y exportador con validación previa.
 - [ ] Publicar `CODEOWNERS`, la plantilla de PR, el código de conducta y la plantilla de RFC (documento 05 §6). *(Publicados el 2026-12-18; falta el medio de contacto del código de conducta.)*
 

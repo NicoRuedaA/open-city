@@ -45,7 +45,7 @@ impl From<ManifestSize> for ParcelSize {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ManifestSource {
     Handcrafted,
-    /// `city_procgen` (Fase 2). El catálogo de arquetipos aún no está definido.
+    /// `city_procgen` (documento 03 §4). Arquetipos: `city_procgen::ARCHETYPES`.
     Procedural { archetype: String, seed: u64, generator_version: u32 },
 }
 

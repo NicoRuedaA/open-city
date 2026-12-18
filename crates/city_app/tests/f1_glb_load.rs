@@ -122,6 +122,76 @@ fn stage1_occlusion_by_rooms_and_door_state() {
     assert_eq!(stairs_visible(&mut app), 2);
 }
 
+/// Parcela procedural (documento 03 §4) cargada en el motor por el mismo camino que el piloto:
+/// los `.glb` generados se etiquetan según el contrato, hay un colisionador por nodo y, al romper
+/// el forjado de la planta baja, los nodos que apoyan en él se ocultan y pierden la colisión.
+#[test]
+fn procedural_parcel_loads_tags_and_collapses() {
+    use city_app::parcel::{build_catalog, load_parcel_sim, spawn_parcel_from};
+    let cat = build_catalog(std::path::Path::new(ASSETS));
+    let entry = cat.0.values().find(|e| e.folder == "d0_0_m03_01").expect("parcela procedural").clone();
+    assert_eq!(entry.asset_dir, "generated/d0_0_m03_01");
+    let sim = load_parcel_sim(std::path::Path::new(ASSETS), &entry.folder).unwrap();
+    let n_nodes = sim.graph.nodes().len();
+    let floors = (entry.height_m / city_procgen::building::STOREY_H) as usize;
+    assert_eq!(floors, 5, "semilla 1011: 5 plantas");
+    let c = entry.placement.center_m();
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin { file_path: ASSETS.into(), ..default() },
+        TransformPlugin,
+        bevy::mesh::MeshPlugin,
+        bevy::image::ImagePlugin::default(),
+        bevy::camera::visibility::VisibilityPlugin,
+        bevy::world_serialization::WorldSerializationPlugin,
+        bevy::gltf::GltfPlugin::default(),
+        PhysicsPlugins::default(),
+    ))
+    .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
+    .add_observer(on_world_instance_ready)
+    .insert_resource(ViewerPos([c[0], 1.7, c[1] - 20.0]));
+    let s2 = sim.clone();
+    let (dir, h) = (entry.asset_dir.clone(), entry.height_m);
+    app.add_systems(Startup, move |mut commands: Commands, assets: Res<AssetServer>, mut parcels: ResMut<LoadedParcels>| {
+        spawn_parcel_from(&mut commands, &assets, &s2, &dir, h);
+        parcels.0.insert(s2.id, s2.clone());
+    });
+    app.finish();
+    app.cleanup();
+    run_until_tagged(&mut app);
+    assert_eq!(shown_layers(&mut app), vec![ParcelLayer::Lod0, ParcelLayer::Interior]);
+    let w = app.world_mut();
+    let stairs = floors - 1;
+    assert_eq!(w.query::<&StructMesh>().iter(w).count(), 2 * (n_nodes - stairs) + stairs, "LOD0 + LOD1 + escaleras");
+    let mut with_col: Vec<u32> = w.query::<&StructCollider>().iter(w).map(|c| c.node.0).collect();
+    with_col.sort();
+    with_col.dedup();
+    assert_eq!(with_col.len(), n_nodes, "un colisionador (o grupo) por nodo");
+    assert_eq!(w.query::<&RoomVolume>().iter(w).count(), floors);
+    assert_eq!(w.query::<&NavLinkEnd>().iter(w).count(), 2 * stairs);
+
+    {
+        let mut parcels = app.world_mut().resource_mut::<LoadedParcels>();
+        let p = parcels.0.values_mut().next().unwrap();
+        p.apply(&city_types::WorldDelta::WallBreached { parcel_id: p.id, node_id: city_types::StructuralNodeId(1000), impulse: [0.0; 3] }, 0.5).unwrap();
+        p.graph.resolve_cascades(None);
+    }
+    for _ in 0..4 {
+        app.update();
+    }
+    let collapsed = app.world().resource::<LoadedParcels>().0.values().next().unwrap().collapsed().len();
+    // Forjado 1000 y todo lo que apoya en él: plantas 1–4 y sus forjados (cubierta incluida).
+    assert!(collapsed > n_nodes / 2, "colapsados {collapsed} de {n_nodes}");
+    let w = app.world_mut();
+    let visible_collapsed = w
+        .query::<(&StructMesh, &StructActive, &InheritedVisibility)>()
+        .iter(w)
+        .filter(|(_, a, iv)| !a.0 && iv.get())
+        .count();
+    assert_eq!(visible_collapsed, 0, "nodos colapsados ocultos");
+}
+
 /// Streaming por chunks (documento 06 §1): lejos, la parcela se descarga; al volver, se carga
 /// de nuevo conservando los colapsos (caché de estado).
 #[test]
@@ -142,7 +212,13 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
     .add_observer(on_world_instance_ready)
     .insert_resource(AssetsRoot(ASSETS.into()))
-    .insert_resource(build_catalog(std::path::Path::new(ASSETS)))
+    .insert_resource({
+        // El catálogo completo tiene el piloto y 3 parcelas procedurales; este test usa el piloto.
+        let mut cat = build_catalog(std::path::Path::new(ASSETS));
+        assert_eq!(cat.0.len(), 4, "catálogo: piloto y 3 procedurales");
+        cat.0.retain(|_, e| e.folder == "d0_0_m01_01");
+        cat
+    })
     .init_resource::<ParcelRoots>()
     .add_systems(Update, (apply_streaming, city_app::parcel::despawn_retired))
     .insert_resource(ViewerPos([32.0, 1.7, 10.0]));

@@ -21,6 +21,11 @@ pub struct CatalogEntry {
     /// Carpeta bajo `assets/parcels`.
     pub folder: String,
     pub placement: ParcelPlacement,
+    /// Carpeta de los `.glb` relativa a `assets/`: `parcels/<folder>` (manual) o
+    /// `generated/<folder>` (procedural, escrita por `city_procgen` al crear el catálogo).
+    pub asset_dir: String,
+    /// Altura envolvente sobre la cota base (m), para la distancia de LOD.
+    pub height_m: f32,
 }
 
 /// Parcelas disponibles, por id.

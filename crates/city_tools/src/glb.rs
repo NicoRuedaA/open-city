@@ -41,7 +41,12 @@ fn apply(m: &Mat4, p: [f32; 3]) -> [f32; 3] {
 
 pub fn read(path: &Path) -> Result<GlbInfo, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let glb = gltf::Gltf::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    read_bytes(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Igual que [`read`], sobre el contenido ya cargado (parcelas procedurales, `city_procgen`).
+pub fn read_bytes(bytes: &[u8]) -> Result<GlbInfo, String> {
+    let glb = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     let doc = &glb.document;
     let mut info = GlbInfo { bytes: bytes.len() as u64, ..Default::default() };
     let identity: Mat4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
