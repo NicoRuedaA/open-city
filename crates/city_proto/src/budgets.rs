@@ -18,6 +18,11 @@ pub struct SimulationBudgets {
     pub damaged_hp_ratio: f32,
     /// Presupuesto máximo de colapsos por tick (documento 03 §5.3). Pendiente.
     pub max_collapses_per_tick: Option<u32>,
+    /// Radio de percepción visual de un testigo, con línea de visión (m). Decisión 2.34.
+    pub witness_sight_radius_m: Option<f32>,
+    /// Radio de percepción auditiva de un testigo para eventos ruidosos, sin línea de visión (m).
+    /// Decisión 2.34.
+    pub witness_hearing_radius_m: Option<f32>,
 }
 
 /// Límites por tamaño de parcela (`[parcel.s16]`, `[parcel.s32]`, `[parcel.s64]`), en proporción

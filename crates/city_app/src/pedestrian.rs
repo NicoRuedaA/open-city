@@ -12,6 +12,7 @@
 use bevy::prelude::*;
 use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{DistrictNav, DistrictRoute, NavLink, NavPiece, ParcelNav};
+use city_sim::witness::{classify, Perception, PerceptionRadii};
 use city_stream::{door_open, DoorHolds, LoadedParcels};
 use city_types::{DistrictCoord, ParcelId, ParcelPlacement};
 use rand_chacha::rand_core::{Rng, SeedableRng};
@@ -47,6 +48,16 @@ pub enum NavRequest {
     Collapse { parcel: ParcelId, node: u32 },
     /// Estado de la parcela reiniciado (recarga): se rehace su navegación.
     Reset { parcel: ParcelId },
+    /// Evento que pueden presenciar testigos (decisión 2.34): posición del nodo (o centro de la
+    /// parcela), percepción de cada posible testigo y línea de visión.
+    Disturbance { event: u64, parcel: ParcelId, node: Option<u32>, loud: bool, radii: PerceptionRadii, eyes: Vec<(Entity, [f32; 3])> },
+}
+
+/// Testigos de un evento.
+pub struct Sighting {
+    pub event: u64,
+    pub pos: [f32; 3],
+    pub witnesses: Vec<Entity>,
 }
 
 pub struct NavReply {
@@ -59,6 +70,7 @@ pub struct NavReply {
 pub struct NavService {
     pub tx: Sender<NavRequest>,
     rx: Mutex<Receiver<NavReply>>,
+    pub sight_rx: Mutex<Receiver<Sighting>>,
 }
 
 /// Fuente de navegación de una parcela: colocación, piezas y enlaces (para rehacerla).
@@ -111,7 +123,13 @@ pub fn random_target(nav: &mut DistrictNav<RecastPolyanya>, ids: &[ParcelId], rn
 }
 
 /// Bucle del hilo de navegación.
-pub fn run_worker(sources: BTreeMap<ParcelId, NavSource>, district: DistrictCoord, rx: Receiver<NavRequest>, tx: Sender<NavReply>) {
+pub fn run_worker(
+    sources: BTreeMap<ParcelId, NavSource>,
+    district: DistrictCoord,
+    rx: Receiver<NavRequest>,
+    tx: Sender<NavReply>,
+    sight_tx: Sender<Sighting>,
+) {
     let mut nav = DistrictNav::new(district, RecastPolyanya { agent: AGENT, cell_size_fraction: 1.0 });
     for (p, pieces, links) in sources.values() {
         nav.add_parcel(p, parcel_nav(pieces, links));
@@ -148,8 +166,32 @@ pub fn run_worker(sources: BTreeMap<ParcelId, NavSource>, district: DistrictCoor
                     nav.replace_parcel(p, parcel_nav(pieces, links));
                 }
             }
+            NavRequest::Disturbance { event, parcel, node, loud, radii, eyes } => {
+                let center = || nav.frame(parcel).map(|f| f.to_world([0.0, 1.0, 0.0]));
+                let Some(pos) = node.and_then(|n| nav.node_center(parcel, n)).or_else(center) else { continue };
+                let ignore = node.map(|n| (parcel, n));
+                let witnesses = eyes
+                    .into_iter()
+                    .filter(|(_, eye)| match classify(*eye, pos, loud, radii) {
+                        Perception::Hears => true,
+                        Perception::NeedsSight => nav.line_of_sight(*eye, pos, ignore),
+                        Perception::None => false,
+                    })
+                    .map(|(e, _)| e)
+                    .collect();
+                if sight_tx.send(Sighting { event, pos, witnesses }).is_err() {
+                    return;
+                }
+            }
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Witnessing {
+    pub event: u64,
+    pub pos: [f32; 3],
+    pub report_in_s: f32,
 }
 
 #[derive(Component, Debug)]
@@ -162,6 +204,8 @@ pub struct Pedestrian {
     pub holding: Option<(ParcelId, u32, usize)>,
     /// Espera ante una puerta que se está abriendo (s).
     pub door_wait_s: f32,
+    /// Testigo de un evento: parado mirándolo hasta que avisa (`crate::witness`).
+    pub witness: Option<Witnessing>,
     pub next: usize,
     /// Esperando ruta del hilo de navegación.
     pub pending: bool,
@@ -198,11 +242,12 @@ fn start_service(mut commands: Commands, root: Res<crate::parcel::AssetsRoot>, c
     let sources = nav_sources(&root.0, &catalog);
     let (req_tx, req_rx) = channel();
     let (rep_tx, rep_rx) = channel();
+    let (sight_tx, sight_rx) = channel();
     std::thread::Builder::new()
         .name("pednav".into())
-        .spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx))
+        .spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx))
         .expect("hilo de navegación");
-    commands.insert_resource(NavService { tx: req_tx, rx: Mutex::new(rep_rx) });
+    commands.insert_resource(NavService { tx: req_tx, rx: Mutex::new(rep_rx), sight_rx: Mutex::new(sight_rx) });
 }
 
 fn spawn_pedestrians(
@@ -222,7 +267,7 @@ fn spawn_pedestrians(
         _ => None,
     };
     for i in 0..cfg.count {
-        let mut ped = Pedestrian { route: Vec::new(), parcels: Vec::new(), doors: Vec::new(), holding: None, door_wait_s: 0.0, next: 0, pending: true, placed: false, rest_s: 0.0, seed: cfg.seed ^ (i as u64) << 20 };
+        let mut ped = Pedestrian { route: Vec::new(), parcels: Vec::new(), doors: Vec::new(), holding: None, door_wait_s: 0.0, witness: None, next: 0, pending: true, placed: false, rest_s: 0.0, seed: cfg.seed ^ (i as u64) << 20 };
         let seed = ped.next_seed();
         let mut e = commands.spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden));
         if let Some((mesh, mats)) = &visual {
@@ -271,7 +316,7 @@ fn sync_world_state(
     }
 }
 
-const HALF_HEIGHT: f32 = 0.85;
+pub const HALF_HEIGHT: f32 = 0.85;
 
 fn foot(t: &Transform) -> [f32; 3] {
     [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z]
@@ -325,7 +370,7 @@ fn walk(
 ) {
     let dt = time.delta_secs();
     for (e, mut p, mut t) in &mut peds {
-        if p.pending {
+        if p.pending || p.witness.is_some() {
             continue;
         }
         if p.door_wait_s > 0.0 {
@@ -398,17 +443,18 @@ mod tests {
         assert_eq!(pilot.doors.get(&1), Some(&false), "puerta cerrada al empezar");
         let (tx, _rx_req) = channel();
         let (_tx_rep, rx) = channel();
+        let (_tx_sight, sight_rx) = channel();
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
-            .insert_resource(NavService { tx, rx: Mutex::new(rx) })
+            .insert_resource(NavService { tx, rx: Mutex::new(rx), sight_rx: Mutex::new(sight_rx) })
             .init_resource::<DoorHolds>()
             .init_resource::<LoadedParcels>()
             .add_systems(Update, walk);
         app.world_mut().resource_mut::<LoadedParcels>().0.insert(pid, pilot);
         // Ruta recta de 3 m; el tramo 1 → 2 cruza el portal 1.
         let route = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]];
-        let ped = Pedestrian { route, parcels: vec![pid], doors: vec![(1, pid, 1)], holding: None, door_wait_s: 0.0, next: 1, pending: false, placed: true, rest_s: 10.0, seed: 1 };
+        let ped = Pedestrian { route, parcels: vec![pid], doors: vec![(1, pid, 1)], holding: None, door_wait_s: 0.0, witness: None, next: 1, pending: false, placed: true, rest_s: 10.0, seed: 1 };
         let e = app.world_mut().spawn((ped, Transform::from_xyz(0.0, HALF_HEIGHT, 0.0))).id();
         let x = |app: &App| app.world().get::<Transform>(e).unwrap().translation.x;
         let held = |app: &App| app.world().resource::<DoorHolds>().held(pid, 1);
@@ -446,7 +492,8 @@ mod tests {
         assert_eq!(sources.len(), 48);
         let (req_tx, req_rx) = channel();
         let (rep_tx, rep_rx) = channel();
-        std::thread::spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx));
+        let (sight_tx, _sight_rx) = channel();
+        std::thread::spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx));
         let mut world = World::new();
         let ents: Vec<Entity> = (0..8).map(|_| world.spawn_empty().id()).collect();
         for (i, e) in ents.iter().enumerate() {

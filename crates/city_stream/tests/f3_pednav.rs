@@ -244,3 +244,23 @@ fn random_walkable_targets_are_reachable() {
     assert_eq!(ok, tried, "todas las rutas");
     assert_eq!(upper_ok, upper_stairs, "toda ruta a planta superior sube por escalera");
 }
+
+/// Línea de visión de testigos (decisión 2.34): desde dentro de la planta baja del piloto se ve el
+/// forjado 100 (techo); desde la acera, la fachada lo tapa; a lo largo de la acera no hay obstáculos.
+#[test]
+fn line_of_sight_through_buildings() {
+    use city_types::ParcelId;
+    let d = district();
+    let (dc, mc) = city_types::parse_parcel_folder_name("d0_0_m01_01").unwrap();
+    let pilot = ParcelId::from_coords(dc, mc);
+    let f = d.frame(pilot).unwrap();
+    let slab = d.node_center(pilot, 100).expect("centro del forjado 100");
+    let inside = f.to_world([4.0, 1.6, 0.0]);
+    let street = f.to_world([3.0, 1.6, -18.0]);
+    println!("forjado 100 en {slab:?}; dentro {inside:?}; acera {street:?}");
+    assert!(d.line_of_sight(inside, slab, Some((pilot, 100))), "desde dentro se ve el techo");
+    assert!(!d.line_of_sight(inside, slab, None), "sin ignorar el nodo, él mismo tapa su centro");
+    assert!(!d.line_of_sight(street, slab, Some((pilot, 100))), "desde la acera lo tapa la fachada");
+    let along = f.to_world([-10.0, 1.6, -18.0]);
+    assert!(d.line_of_sight(street, along, None), "a lo largo de la acera");
+}

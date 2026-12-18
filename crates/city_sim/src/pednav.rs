@@ -369,6 +369,53 @@ impl<B: NavMeshBackend> ParcelNav<B> {
             .flat_map(|p| p.indices.iter().map(move |t| t.map(|i| p.vertices[i as usize])))
     }
 
+    /// El segmento `a → b` (coordenadas locales) corta alguna pieza en pie, sin contar las del
+    /// nodo `ignore` (el que se mira). Möller y Trumbore (1997), por las dos caras. Las hojas de
+    /// puerta cuentan siempre (ver «Puertas» arriba).
+    pub fn segment_blocked(&self, a: [f32; 3], b: [f32; 3], ignore: Option<u32>) -> bool {
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let sub = |p: [f32; 3], q: [f32; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+        let cross = |p: [f32; 3], q: [f32; 3]| [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+        let dot = |p: [f32; 3], q: [f32; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+        self.pieces
+            .iter()
+            .filter(|p| !self.removed.contains(&p.owner) && !matches!((p.owner, ignore), (PieceOwner::Struct(n), Some(i)) if n == i))
+            .flat_map(|p| p.indices.iter().map(move |t| t.map(|i| p.vertices[i as usize])))
+            .any(|[v0, v1, v2]| {
+                let (e1, e2) = (sub(v1, v0), sub(v2, v0));
+                let h = cross(d, e2);
+                let det = dot(e1, h);
+                if det.abs() < 1e-9 {
+                    return false;
+                }
+                let s = sub(a, v0);
+                let u = dot(s, h) / det;
+                if !(0.0..=1.0).contains(&u) {
+                    return false;
+                }
+                let q = cross(s, e1);
+                let v = dot(d, q) / det;
+                if v < 0.0 || u + v > 1.0 {
+                    return false;
+                }
+                let t = dot(e2, q) / det;
+                t > 1e-4 && t < 1.0 - 1e-4
+            })
+    }
+
+    /// Centro de la caja envolvente de la geometría de colisión del nodo (coordenadas locales).
+    pub fn node_center(&self, node: u32) -> Option<[f32; 3]> {
+        let mut lo = [f32::MAX; 3];
+        let mut hi = [f32::MIN; 3];
+        for v in self.pieces.iter().filter(|p| p.owner == PieceOwner::Struct(node)).flat_map(|p| p.vertices.iter()) {
+            for k in 0..3 {
+                lo[k] = lo[k].min(v[k]);
+                hi[k] = hi[k].max(v[k]);
+            }
+        }
+        (lo[0] <= hi[0]).then(|| [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0])
+    }
+
     /// Punto navegable al azar de la región `region` (coordenadas locales); `u` ∈ [0, 1)³.
     pub fn random_point(&mut self, region: usize, u: [f32; 3]) -> Option<[f32; 3]> {
         if region >= self.floors.len() {
@@ -564,6 +611,27 @@ impl<B: NavMeshBackend> DistrictNav<B> {
         if let Some(p) = self.parcels.get_mut(&id) {
             p.nav.collapse(node);
         }
+    }
+
+    /// Hay línea de visión entre `a` y `b` (mundo): el segmento no corta la geometría en pie de
+    /// ninguna parcela, salvo el nodo `ignore`. Las calles no tapan (aceras de 0,15 m).
+    pub fn line_of_sight(&self, a: [f32; 3], b: [f32; 3], ignore: Option<(ParcelId, u32)>) -> bool {
+        self.parcels.iter().all(|(id, e)| {
+            let (la, lb) = (e.frame.to_local(a), e.frame.to_local(b));
+            let h = e.frame.half;
+            let outside = |k: usize| la[k].min(lb[k]) > h || la[k].max(lb[k]) < -h;
+            if outside(0) || outside(2) {
+                return true;
+            }
+            let ig = ignore.filter(|(p, _)| p == id).map(|(_, n)| n);
+            !e.nav.segment_blocked(la, lb, ig)
+        })
+    }
+
+    /// Centro del nodo estructural en mundo.
+    pub fn node_center(&self, id: ParcelId, node: u32) -> Option<[f32; 3]> {
+        let p = self.parcels.get(&id)?;
+        Some(p.frame.to_world(p.nav.node_center(node)?))
     }
 
     /// Punto navegable al azar de la planta `region` de la parcela (mundo). `None` si cae fuera de

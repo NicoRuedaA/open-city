@@ -6,6 +6,7 @@ pub mod parcel;
 pub mod replay;
 pub mod structure;
 pub mod traffic;
+pub mod witness;
 
 pub use parcel::*;
 pub use replay::*;

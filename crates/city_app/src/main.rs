@@ -61,12 +61,13 @@ fn main() {
         .insert_resource(AssetsRoot(assets_dir()))
         .insert_resource(build_catalog(&assets_dir()))
         .init_resource::<ParcelRoots>()
+        .add_message::<city_app::witness::DeltaEvent>()
         .add_systems(Update, (debug_actions, apply_door_requests, apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::traffic::TrafficPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::traffic::TrafficPlugin));
     }
     app.run();
 }
@@ -87,6 +88,10 @@ fn setup(
         damaged_hp_ratio: budgets.simulation.damaged_hp_ratio,
         max_collapses_per_tick: budgets.simulation.max_collapses_per_tick,
     });
+    // Testigos: solo si los dos radios están aprobados en budgets.toml (decisión 2.34).
+    if let (Some(sight_m), Some(hearing_m)) = (budgets.simulation.witness_sight_radius_m, budgets.simulation.witness_hearing_radius_m) {
+        commands.insert_resource(city_app::witness::WitnessConfig(city_sim::witness::PerceptionRadii { sight_m, hearing_m }));
+    }
     let raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(0, 0));
     // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
     commands.spawn((Name::new("ground"), RigidBody::Static, Collider::half_space(Vec3::Y), Transform::default()));
@@ -179,6 +184,7 @@ fn debug_actions(
     mut parcels: ResMut<LoadedParcels>,
     mut st: ResMut<PilotState>,
     mut notice: MessageWriter<Notice>,
+    mut deltas: MessageWriter<city_app::witness::DeltaEvent>,
     catalog: Res<city_stream::ParcelCatalog>,
     mut cache: ResMut<city_stream::ParcelStateCache>,
     mut roots: ResMut<ParcelRoots>,
@@ -191,7 +197,8 @@ fn debug_actions(
         let delta = WorldDelta::WallBreached { parcel_id: p.id, node_id: StructuralNodeId(100), impulse: [0.0, -1.0, 0.0] };
         if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
             let (tick, hash) = (st.tick, p.structural_hash);
-            st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
+            st.log.push(tick, DeltaOrigin::Local, delta.clone(), hash).expect("huella coherente");
+            deltas.write(city_app::witness::DeltaEvent(delta));
             notice.write(Notice(format!("Forjado de la planta 1 roto (tick {tick})")));
         }
     }

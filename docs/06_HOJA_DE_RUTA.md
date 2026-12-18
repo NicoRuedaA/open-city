@@ -25,7 +25,7 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 **Objetivo:** dar densidad y realismo a la ciudad.
 - [x] Generar el grafo de carriles (`LaneId`) desde los viales y simular el tráfico con detección de obstáculos y semáforos. *(Decisión 2.31.)*
 - [x] Implementar la navegación peatonal jerárquica (documento 03 §7) con invalidación local de *NavMesh* y aristas dinámicas ante `WallBreached`. *(Decisiones 2.29 y 2.30: navegación por parcela y por el distrito, peatones en el juego.)*
-- [ ] Añadir propagación de alerta policial / testigos a partir de eventos `WorldDelta`.
+- [x] Añadir propagación de alerta policial / testigos a partir de eventos `WorldDelta`. *(Decisión 2.34.)*
 
 ## 4. Fase 4: Expansión por Distritos y Multijugador
 **Objetivo:** escalar la ciudad con aportaciones masivas de la comunidad.
@@ -79,7 +79,7 @@ Deben fijarse antes de cerrar el criterio que los usa. Los de presupuesto y simu
 | Presupuesto máximo de colapsos por *tick* | Doc. 03 §5.3 | Pendiente |
 | `damaged_hp_ratio` | Doc. 03 §5.3 | Aprobado: 0,5 |
 | `max_footprint_slope_m` | Doc. 03 §1.4 | Pendiente (sin efecto en F1–F2: terreno plano) |
-| Radio de percepción de testigos | Fase 3 | Pendiente |
+| Radio de percepción de testigos | Fase 3 | Aprobado (provisional): 60 m con línea de visión; 150 m de oído para derrumbes (decisión 2.34) |
 | Versión de `bevy-tnua-avian3d` | Doc. 02 §4 | Verificada: 0.13.2 (crates.io, 2026-12-18) |
 | *Backend* de *NavMesh* | Doc. 02 §4 | 3 candidatas con soporte de Bevy 0.20; selección en la Fase 1 |
 | Versión de Bevy | Doc. 02 §1 | Aprobada: 0.20.1 con Avian 0.8.0 (2026-12-18) |

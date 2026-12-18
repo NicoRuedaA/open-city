@@ -5,3 +5,4 @@ pub mod parcel;
 pub mod pedestrian;
 pub mod player;
 pub mod traffic;
+pub mod witness;

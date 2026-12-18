@@ -4,6 +4,10 @@
 [simulation]
 damaged_hp_ratio = 0.5          # Aprobado 2026-12-18 (documento 03 §5.3)
 # max_collapses_per_tick =      # Pendiente (documento 03 §5.3)
+# Testigos (Fase 3). Provisionales, aprobados por el usuario el 2026-12-18 (decisión 2.34, opción A):
+# vista = distancia máxima de LOD0 (60 m); oído (derrumbes) = distancia mínima de LOD2 (150 m).
+witness_sight_radius_m = 60.0
+witness_hearing_radius_m = 150.0
 
 # Límites de la parcela por tamaño (documento 04 §2.2). Aprobados por el usuario el 2026-12-18
 # (decisión 2.25): proporcionales al área, como el exterior (documento 04 §2.1).
