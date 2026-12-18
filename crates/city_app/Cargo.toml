@@ -21,6 +21,7 @@ city_stream.workspace = true
 city_physics.workspace = true
 city_render.workspace = true
 city_procgen.workspace = true
+rand_chacha = "=0.10.0"
 bevy.workspace = true
 avian3d.workspace = true
 

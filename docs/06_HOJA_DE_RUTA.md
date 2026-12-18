@@ -24,7 +24,7 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 ## 3. Fase 3: Vida Urbana y Tráfico Sistémico
 **Objetivo:** dar densidad y realismo a la ciudad.
 - [ ] Generar el grafo de carriles (`LaneId`) desde los viales y simular el tráfico con detección de obstáculos y semáforos.
-- [ ] Implementar la navegación peatonal jerárquica (documento 03 §7) con invalidación local de *NavMesh* y aristas dinámicas ante `WallBreached`. *(Hecho dentro de una parcela, decisión 2.29; pendiente: red de aceras entre parcelas y peatones en el juego.)*
+- [x] Implementar la navegación peatonal jerárquica (documento 03 §7) con invalidación local de *NavMesh* y aristas dinámicas ante `WallBreached`. *(Decisiones 2.29 y 2.30: navegación por parcela y por el distrito, peatones en el juego.)*
 - [ ] Añadir propagación de alerta policial / testigos a partir de eventos `WorldDelta`.
 
 ## 4. Fase 4: Expansión por Distritos y Multijugador

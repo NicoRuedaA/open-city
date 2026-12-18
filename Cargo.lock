@@ -2379,6 +2379,7 @@ dependencies = [
  "city_sim",
  "city_stream",
  "city_types",
+ "rand_chacha",
  "serde_json",
 ]
 

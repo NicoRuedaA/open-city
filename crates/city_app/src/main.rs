@@ -65,6 +65,8 @@ fn main() {
         .add_systems(FixedUpdate, sim_tick);
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
+    } else {
+        app.add_plugins(city_app::pedestrian::PedestrianPlugin);
     }
     app.run();
 }
