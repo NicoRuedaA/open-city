@@ -23,6 +23,7 @@ impl Default for TrafficConfig {
 #[derive(Resource)]
 pub struct Traffic(pub TrafficSim);
 
+/// Vehículo de la simulación (`city_sim::traffic::Vehicle::id`) que representa la entidad.
 #[derive(Component)]
 pub struct AiCar(pub usize);
 
@@ -46,7 +47,7 @@ impl Plugin for TrafficPlugin {
     }
 }
 
-const CAR_HEIGHT: f32 = 1.5;
+pub const CAR_HEIGHT: f32 = 1.5;
 
 fn spawn_traffic(
     mut commands: Commands,
@@ -129,7 +130,8 @@ fn step_traffic(
     let sim = &mut traffic.0;
     sim.step(time.delta_secs(), &obstacles);
     for (car, mut t) in &mut cars {
-        let v = &sim.vehicles[car.0];
+        let Some(i) = sim.index_of(car.0 as u32) else { continue };
+        let v = &sim.vehicles[i];
         let (c, d) = sim.pose(v);
         t.translation = Vec3::new(c[0], CAR_HEIGHT / 2.0, c[1]);
         t.look_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y);

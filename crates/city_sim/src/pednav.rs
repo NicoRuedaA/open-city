@@ -464,13 +464,37 @@ fn push_box(out: &mut NavInput, min: [f32; 3], max: [f32; 3]) {
 /// esquina a esquina sobre la calzada (cota 0).
 pub fn street_input(district: DistrictCoord) -> NavInput {
     let mut out = NavInput::default();
+    for (a, b) in walkway_boxes(district) {
+        push_box(&mut out, a, b);
+    }
+    out
+}
+
+/// Punto transitable de la calle (acera o paso de peatones, por arriba) más cercano a `p`, a
+/// `margin_m` o más del borde (la malla navegable se recorta con el radio del agente).
+pub fn nearest_walkway(district: DistrictCoord, p: [f32; 3], margin_m: f32) -> Option<[f32; 3]> {
+    let mut best: Option<([f32; 3], f32)> = None;
+    for (a, b) in walkway_boxes(district) {
+        let inset = |lo: f32, hi: f32, v: f32| if hi - lo > 2.0 * margin_m { v.clamp(lo + margin_m, hi - margin_m) } else { (lo + hi) / 2.0 };
+        let q = [inset(a[0], b[0], p[0]), b[1], inset(a[2], b[2], p[2])];
+        let d = (q[0] - p[0]).powi(2) + (q[2] - p[2]).powi(2);
+        if best.is_none_or(|(_, bd)| d < bd) {
+            best = Some((q, d));
+        }
+    }
+    best.map(|(q, _)| q)
+}
+
+/// Cajas (mín., máx.) transitables de la calle: aceras y pasos de peatones.
+fn walkway_boxes(district: DistrictCoord) -> Vec<([f32; 3], [f32; 3])> {
+    let mut out = Vec::new();
     let o = district.min_chunk().origin_m();
     let (m, w, h) = (MODULE_SIZE_M, SIDEWALK_WIDTH_M, SIDEWALK_TOP_M);
     // Incluye los viales de linde Este y Sur (decisión 2.33).
     for r in district_street_cells() {
         let x0 = o[0] as f32 + r.mx as f32 * m;
         let z0 = o[1] as f32 + r.mz as f32 * m;
-        let mut walk = |a: [f32; 2], b: [f32; 2]| push_box(&mut out, [x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], h, z0 + b[1]]);
+        let mut walk = |a: [f32; 2], b: [f32; 2]| out.push(([x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], h, z0 + b[1]]));
         match r.kind {
             RoadKind::NorthSouth => {
                 walk([0.0, 0.0], [w, m]);
@@ -484,7 +508,7 @@ pub fn street_input(district: DistrictCoord) -> NavInput {
                 for (dx, dz) in [(0.0, 0.0), (m - w, 0.0), (0.0, m - w), (m - w, m - w)] {
                     walk([dx, dz], [dx + w, dz + w]);
                 }
-                let mut cross = |a: [f32; 2], b: [f32; 2]| push_box(&mut out, [x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], 0.0, z0 + b[1]]);
+                let mut cross = |a: [f32; 2], b: [f32; 2]| out.push(([x0 + a[0], -0.05, z0 + a[1]], [x0 + b[0], 0.0, z0 + b[1]]));
                 cross([w, 0.0], [m - w, w]);
                 cross([w, m - w], [m - w, m]);
                 cross([0.0, w], [w, m - w]);

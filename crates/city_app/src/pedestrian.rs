@@ -51,6 +51,8 @@ pub enum NavRequest {
     Search { ped: Entity, from: Option<[f32; 3]>, center: [f32; 3], radius_m: f32, first: bool, seed: u64 },
     /// Ruta a una acera al azar (retirada).
     ToStreet { ped: Entity, from: [f32; 3], seed: u64 },
+    /// Ruta de `from` a `to`.
+    To { ped: Entity, from: [f32; 3], to: [f32; 3] },
     /// Qué agentes ven al jugador (`crate::police`): a `sight_m` o menos y con línea de visión.
     SeePlayer { target: [f32; 3], sight_m: f32, eyes: Vec<(Entity, [f32; 3])> },
     Collapse { parcel: ParcelId, node: u32 },
@@ -221,6 +223,17 @@ pub fn run_worker(
                     return;
                 }
             }
+            NavRequest::To { ped, from, to } => {
+                let d = ((from[0] - to[0]).powi(2) + (from[1] - to[1]).powi(2) + (from[2] - to[2]).powi(2)).sqrt();
+                let route = if d < 0.5 {
+                    Some(DistrictRoute { points: vec![from, from], length: 0.0, parcels: Vec::new(), links: Vec::new(), doors: Vec::new() })
+                } else {
+                    nav.route(from, to).filter(|r| r.points.len() > 1)
+                };
+                if tx.send(NavReply { ped, route }).is_err() {
+                    return;
+                }
+            }
             NavRequest::ToStreet { ped, from, seed } => {
                 let mut rng = ChaCha8Rng::seed_from_u64(seed);
                 let mut route = None;
@@ -282,6 +295,8 @@ pub enum Task {
     Search { center: [f32; 3], radius_m: f32, first: bool },
     /// Se retira a una acera (una sola ruta); al llegar queda inactivo (`done`) para que lo retiren.
     Leave { sent: bool },
+    /// Vuelve a `to` (una sola ruta; agentes que suben a su coche); al llegar queda inactivo.
+    Return { to: [f32; 3], sent: bool },
 }
 
 #[derive(Component, Debug)]
@@ -345,6 +360,11 @@ impl Pedestrian {
             Task::Leave { sent } => {
                 *sent = true;
                 from.map(|from| NavRequest::ToStreet { ped, from, seed })
+            }
+            Task::Return { sent: true, .. } => None,
+            Task::Return { to, sent } => {
+                *sent = true;
+                from.map(|from| NavRequest::To { ped, from, to: *to })
             }
         }
     }

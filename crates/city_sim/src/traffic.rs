@@ -8,6 +8,12 @@
 //!   traffic states in empirical observations and microscopic simulations», Phys. Rev. E 62).
 //! - **Semáforos:** fase protegida por acceso (un solo acceso en verde por cruce), ámbar y todo
 //!   rojo hasta que el cruce queda libre. Ningún vehículo entra en el cruce sin hueco a la salida.
+//! - **Vehículos prioritarios** (decisión 2.37): con sirena, hasta [`EMERGENCY_LIMIT_MS`] y sin
+//!   detenerse en los semáforos, pero solo cruzan con el cruce libre y si nadie que no pueda frenar
+//!   se acerca por otro acceso (RD 1428/2003, arts. 67 y 68: «con precaución»). Los demás les ceden
+//!   el paso: se detienen ante el cruce mientras uno prioritario lo cruza o espera para cruzarlo a
+//!   [`YIELD_RANGE_M`] o menos (art. 69). Con destino, siguen la ruta mínima por el grafo y se
+//!   detienen en él.
 //! - **Determinismo:** paso fijo, orden de vehículos fijo, ChaCha8 con semilla; solo +, −, ×, ÷ y √.
 
 use city_types::{DistrictCoord, ROAD_INDICES, DISTRICT_SIZE_M, MODULE_SIZE_M};
@@ -295,6 +301,26 @@ pub struct Vehicle {
     pub s: f32,
     pub v: f32,
     pub next: Option<LaneId>,
+    /// Prioritario en servicio de urgencia (sirena).
+    pub emergency: bool,
+}
+
+/// Velocidad máxima de un vehículo prioritario en urgencia (m/s): 60 km/h, un 20 % más que el
+/// coche del jugador. Provisional, aprobada el 2026-12-18 (decisión 2.37).
+pub const EMERGENCY_LIMIT_MS: f32 = 60.0 / 3.6;
+/// Distancia a la línea de detención de su acceso a la que un prioritario que va a cruzar obliga a
+/// los demás a cederle el paso (m). Detalle técnico.
+pub const YIELD_RANGE_M: f32 = 25.0;
+/// Aceleración máxima de un prioritario en urgencia (m/s²): la del coche del jugador
+/// (`city_physics::vehicle::DRIVE_FORCE_N` = masa × 3 m/s²). Detalle técnico.
+pub const EMERGENCY_IDM_A: f32 = 3.0;
+
+/// Destino de un vehículo: punto de un carril y carriles que faltan hasta él (el último es `lane`).
+#[derive(Debug, Clone)]
+struct Destination {
+    lane: LaneId,
+    s: f32,
+    path: Vec<LaneId>,
 }
 
 /// Obstáculo externo (jugador, peatón, vehículo del jugador): círculo en planta.
@@ -320,15 +346,17 @@ pub struct TrafficSim {
     pub signals: Vec<SignalState>,
     rng: ChaCha8Rng,
     pub tick: u64,
+    destinations: std::collections::BTreeMap<u32, Destination>,
+    next_id: u32,
 }
 
-fn idm(v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
-    let s_star = IDM_S0 + (v * IDM_T + v * dv / (2.0 * (IDM_A * IDM_B).sqrt())).max(0.0);
+fn idm(a: f32, v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
+    let s_star = IDM_S0 + (v * IDM_T + v * dv / (2.0 * (a * IDM_B).sqrt())).max(0.0);
     let r = v / v0.max(0.1);
     let r2 = r * r;
     let g = gap.max(0.05);
     let q = s_star / g;
-    IDM_A * (1.0 - r2 * r2 - q * q)
+    a * (1.0 - r2 * r2 - q * q)
 }
 
 impl TrafficSim {
@@ -347,10 +375,223 @@ impl TrafficSim {
                 continue;
             }
             let next = Self::pick(&graph, lane, &mut rng);
-            vehicles.push(Vehicle { id: vehicles.len() as u32, lane, s, v: 0.0, next });
+            vehicles.push(Vehicle { id: vehicles.len() as u32, lane, s, v: 0.0, next, emergency: false });
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
-        Self { graph, vehicles, signals, rng, tick: 0 }
+        let next_id = vehicles.len() as u32;
+        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id }
+    }
+
+    /// Índice del vehículo `id` en [`Self::vehicles`].
+    pub fn index_of(&self, id: u32) -> Option<usize> {
+        self.vehicles.iter().position(|v| v.id == id)
+    }
+
+    /// Punto de carril de tramo más cercano a `p` (x, z): (carril, s, distancia).
+    pub fn nearest_road_point(&self, p: [f32; 2]) -> Option<(LaneId, f32, f32)> {
+        let mut best: Option<(LaneId, f32, f32)> = None;
+        for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road) {
+            for (k, w) in l.waypoints.windows(2).enumerate() {
+                let ab = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
+                let len2 = ab[0] * ab[0] + ab[1] * ab[1];
+                let t = if len2 > 0.0 { (((p[0] - w[0][0]) * ab[0] + (p[1] - w[0][1]) * ab[1]) / len2).clamp(0.0, 1.0) } else { 0.0 };
+                let q = [w[0][0] + ab[0] * t, w[0][1] + ab[1] * t];
+                let d = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt();
+                if best.is_none_or(|b| d < b.2) {
+                    best = Some((l.id, l.cum[k] + len2.sqrt() * t, d));
+                }
+            }
+        }
+        best
+    }
+
+    /// Añade un vehículo prioritario parado al inicio de un carril de tramo libre: el más cercano
+    /// a `near` (x, z) cuya posición esté a `min_dist_m` o más. Devuelve su identificador.
+    pub fn spawn_emergency(&mut self, near: [f32; 2], min_dist_m: f32) -> Option<u32> {
+        let clear = VEHICLE_LENGTH_M + IDM_S0 + 6.0;
+        let mut best: Option<(LaneId, f32)> = None;
+        for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0) {
+            let p = l.pose_at(VEHICLE_LENGTH_M).0;
+            let d = ((p[0] - near[0]).powi(2) + (p[1] - near[1]).powi(2)).sqrt();
+            // Sin vehículos al inicio del carril ni entrando en él desde un cruce.
+            if d < min_dist_m || self.entry_room(l.id, LaneId(u32::MAX)) < clear {
+                continue;
+            }
+            if best.is_none_or(|b| d < b.1) {
+                best = Some((l.id, d));
+            }
+        }
+        let (lane, _) = best?;
+        let id = self.next_id;
+        self.next_id += 1;
+        let next = Self::pick(&self.graph, lane, &mut self.rng);
+        self.vehicles.push(Vehicle { id, lane, s: VEHICLE_LENGTH_M, v: 0.0, next, emergency: true });
+        Some(id)
+    }
+
+    /// Activa o desactiva la sirena del vehículo `id`.
+    pub fn set_emergency(&mut self, id: u32, on: bool) {
+        if let Some(i) = self.index_of(id) {
+            self.vehicles[i].emergency = on;
+        }
+    }
+
+    /// Quita el vehículo `id` de la simulación.
+    pub fn remove(&mut self, id: u32) {
+        self.vehicles.retain(|v| v.id != id);
+        self.destinations.remove(&id);
+    }
+
+    /// Ruta mínima (Dijkstra; longitud de carril) desde la posición `s` de `from` hasta entrar en
+    /// `to`: carriles a recorrer después de `from`, el último `to`.
+    fn shortest_path(&self, from: LaneId, s: f32, to: LaneId) -> Option<Vec<LaneId>> {
+        use std::cmp::Reverse;
+        let n = self.graph.lanes.len();
+        let mut dist = vec![f32::INFINITY; n];
+        let mut prev = vec![u32::MAX; n];
+        let mut heap = std::collections::BinaryHeap::new();
+        let lead = (self.graph.lane(from).length - s).max(0.0);
+        for nx in &self.graph.lane(from).next_lanes {
+            let k = nx.0 as usize;
+            if lead < dist[k] {
+                dist[k] = lead;
+                heap.push(Reverse((lead.to_bits(), nx.0)));
+            }
+        }
+        // Distancias ≥ 0: el orden de los bits de un f32 positivo es el de su valor.
+        while let Some(Reverse((bits, u))) = heap.pop() {
+            let d = f32::from_bits(bits);
+            if d > dist[u as usize] {
+                continue;
+            }
+            if u == to.0 {
+                let mut path = vec![to];
+                let mut k = u;
+                while prev[k as usize] != u32::MAX {
+                    k = prev[k as usize];
+                    path.push(LaneId(k));
+                }
+                path.reverse();
+                return Some(path);
+            }
+            let du = d + self.graph.lane(LaneId(u)).length;
+            for nx in &self.graph.lane(LaneId(u)).next_lanes {
+                let k = nx.0 as usize;
+                if du < dist[k] {
+                    dist[k] = du;
+                    prev[k] = u;
+                    heap.push(Reverse((du.to_bits(), nx.0)));
+                }
+            }
+        }
+        None
+    }
+
+    /// Fija el destino del vehículo `id`: el punto de carril de tramo más cercano a `target`
+    /// (x, z), por la ruta mínima. Devuelve `false` si no hay ruta.
+    pub fn set_destination(&mut self, id: u32, target: [f32; 2]) -> bool {
+        let Some(i) = self.index_of(id) else { return false };
+        let Some((lane, s, _)) = self.nearest_road_point(target) else { return false };
+        let me = self.vehicles[i];
+        let path = if me.lane == lane && s >= me.s - 0.5 {
+            Vec::new()
+        } else {
+            match self.shortest_path(me.lane, me.s, lane) {
+                Some(p) => p,
+                None => return false,
+            }
+        };
+        if let Some(first) = path.first() {
+            self.vehicles[i].next = Some(*first);
+        }
+        self.destinations.insert(id, Destination { lane, s, path });
+        true
+    }
+
+    /// Aparca el vehículo `id` donde está: su destino pasa a ser su posición actual.
+    pub fn park(&mut self, id: u32) {
+        if let Some(i) = self.index_of(id) {
+            let v = self.vehicles[i];
+            self.destinations.insert(id, Destination { lane: v.lane, s: v.s, path: Vec::new() });
+        }
+    }
+
+    /// Quita el destino del vehículo `id` (vuelve a elegir carriles al azar).
+    pub fn clear_destination(&mut self, id: u32) {
+        self.destinations.remove(&id);
+    }
+
+    /// Distancia que le queda al frontal hasta su destino (m), si tiene destino.
+    pub fn to_destination(&self, id: u32) -> Option<f32> {
+        let me = self.vehicles.get(self.index_of(id)?)?;
+        self.remaining(me)
+    }
+
+    fn remaining(&self, me: &Vehicle) -> Option<f32> {
+        let d = self.destinations.get(&me.id)?;
+        let Some((last, middle)) = d.path.split_last() else {
+            return (me.lane == d.lane).then_some(d.s - me.s);
+        };
+        let mut r = self.graph.lane(me.lane).length - me.s;
+        for l in middle {
+            r += self.graph.lane(*l).length;
+        }
+        (*last == d.lane).then_some(r + d.s)
+    }
+
+    /// Un prioritario `o` va a cruzar el cruce `ix`: está en él, o en uno de sus accesos y su
+    /// destino (si tiene) está al otro lado.
+    fn crossing(&self, o: &Vehicle, ix: u16) -> bool {
+        if !o.emergency {
+            return false;
+        }
+        let l = self.graph.lane(o.lane);
+        match l.kind {
+            LaneKind::Connector { intersection } => intersection == ix,
+            // En un acceso: solo si es el primero de su carril (si no, no puede cruzar todavía).
+            _ => {
+                l.signal.is_some_and(|(i, _)| i == ix)
+                    && self.destinations.get(&o.id).is_none_or(|d| !d.path.is_empty())
+                    && !self.vehicles.iter().any(|x| x.lane == o.lane && x.s > o.s)
+            }
+        }
+    }
+
+    /// Un prioritario puede cruzar `ix` desde su acceso `me.lane`: nadie más en el cruce (salvo
+    /// los que salen de su mismo carril), nadie por otro acceso que ya no pueda frenar antes de la
+    /// línea, y ningún otro prioritario de menor identificador esperando para cruzar.
+    fn clear_to_cross(&self, ix: u16, me: &Vehicle) -> bool {
+        self.vehicles.iter().all(|o| {
+            if o.id == me.id {
+                return true;
+            }
+            let ol = self.graph.lane(o.lane);
+            match ol.kind {
+                LaneKind::Connector { intersection } if intersection == ix => ol.from == Some(me.lane),
+                LaneKind::Road if o.lane != me.lane && ol.signal.is_some_and(|(i, _)| i == ix) => {
+                    let to_line = ol.length - o.s;
+                    // Un vehículo parado ante la línea no entra: cede el paso (`must_yield`).
+                    let cannot_stop = o.v > 0.5 && to_line < o.v * o.v / (2.0 * MAX_BRAKE) + 2.0;
+                    let rival = self.crossing(o, ix) && to_line < YIELD_RANGE_M && o.id < me.id;
+                    !cannot_stop && !rival
+                }
+                _ => true,
+            }
+        })
+    }
+
+    /// El vehículo `me` debe ceder el paso en el cruce `ix` a un prioritario de otro acceso.
+    fn must_yield(&self, ix: u16, me: &Vehicle) -> bool {
+        self.vehicles.iter().any(|o| {
+            if o.id == me.id || !self.crossing(o, ix) {
+                return false;
+            }
+            let ol = self.graph.lane(o.lane);
+            match ol.kind {
+                LaneKind::Road => o.lane != me.lane && ol.length - o.s < YIELD_RANGE_M,
+                _ => ol.from != Some(me.lane),
+            }
+        })
     }
 
     fn pick(graph: &LaneGraph, lane: LaneId, rng: &mut ChaCha8Rng) -> Option<LaneId> {
@@ -485,46 +726,68 @@ impl TrafficSim {
         let mut acc = vec![0.0f32; self.vehicles.len()];
         for (i, me) in self.vehicles.iter().enumerate() {
             let lane = self.graph.lane(me.lane);
+            let limit = |l: &Lane| if me.emergency && l.kind == LaneKind::Road { EMERGENCY_LIMIT_MS } else { l.speed_limit };
             let v0 = match me.next {
-                Some(n) if lane.length - me.s < 15.0 => lane.speed_limit.min(self.graph.lane(n).speed_limit.max(TURN_LIMIT_MS)),
-                _ => lane.speed_limit,
+                Some(n) if lane.length - me.s < 15.0 => limit(lane).min(limit(self.graph.lane(n)).max(TURN_LIMIT_MS)),
+                _ => limit(lane),
             };
-            let mut a = idm(me.v, v0, f32::INFINITY, 0.0);
+            let a_max = if me.emergency { EMERGENCY_IDM_A } else { IDM_A };
+            let idm = |v0: f32, gap: f32, dv: f32| idm(a_max, me.v, v0, gap, dv);
+            let mut a = idm(v0, f32::INFINITY, 0.0);
             if let Some((gap, vl)) = self.leader(me) {
-                a = a.min(idm(me.v, v0, gap, me.v - vl));
+                a = a.min(idm(v0, gap, me.v - vl));
             }
             if let Some(gap) = self.obstacle_gap(me, obstacles) {
-                a = a.min(idm(me.v, v0, gap, me.v));
+                a = a.min(idm(v0, gap, me.v));
+            }
+            // Destino: se detiene en él.
+            if let Some(to) = self.remaining(me).filter(|d| *d < 2.0 * LOOKAHEAD_M) {
+                a = a.min(idm(v0, to.max(0.0), me.v));
             }
             // Línea de detención: semáforo no verde o sin hueco a la salida del cruce.
             if let Some((ix, ap)) = lane.signal {
                 let to_line = lane.length - me.s - 0.3;
                 let light = self.signals[ix as usize].light_for(ap);
                 let exit_full = me.next.and_then(|c| self.graph.lane(c).next_lanes.first().copied()).is_some_and(|out| self.entry_room(out, me.lane) < VEHICLE_LENGTH_M + IDM_S0 + 1.0);
-                let must_stop = match light {
-                    Light::Green => exit_full,
-                    // Ámbar: se detiene si puede hacerlo con la deceleración cómoda (IDM_B).
-                    Light::Yellow => exit_full || me.v * me.v / (2.0 * IDM_B) <= to_line.max(0.0) + 0.5,
-                    Light::Red => true,
+                let must_stop = if me.emergency {
+                    exit_full || (to_line < YIELD_RANGE_M && !self.clear_to_cross(ix, me))
+                } else {
+                    let yields = to_line < YIELD_RANGE_M && self.must_yield(ix, me);
+                    yields
+                        || match light {
+                            Light::Green => exit_full,
+                            // Ámbar: se detiene si puede hacerlo con la deceleración cómoda (IDM_B).
+                            Light::Yellow => exit_full || me.v * me.v / (2.0 * IDM_B) <= to_line.max(0.0) + 0.5,
+                            Light::Red => true,
+                        }
                 };
                 if must_stop && to_line > -0.2 {
-                    a = a.min(idm(me.v, v0, to_line.max(0.0), me.v));
+                    a = a.min(idm(v0, to_line.max(0.0), me.v));
                 }
             }
-            acc[i] = a.clamp(-MAX_BRAKE, IDM_A);
+            acc[i] = a.clamp(-MAX_BRAKE, a_max);
         }
+        let (graph, rng, destinations) = (&self.graph, &mut self.rng, &mut self.destinations);
         for (i, v) in self.vehicles.iter_mut().enumerate() {
             v.v = (v.v + acc[i] * dt).max(0.0);
             v.s += v.v * dt;
-            while v.s > self.graph.lane(v.lane).length {
+            while v.s > graph.lane(v.lane).length {
                 let Some(n) = v.next else {
-                    v.s = self.graph.lane(v.lane).length;
+                    v.s = graph.lane(v.lane).length;
                     v.v = 0.0;
                     break;
                 };
-                v.s -= self.graph.lane(v.lane).length;
+                v.s -= graph.lane(v.lane).length;
                 v.lane = n;
-                v.next = Self::pick(&self.graph, n, &mut self.rng);
+                // Con destino, el siguiente carril de su ruta; si no, al azar.
+                let planned = match destinations.get_mut(&v.id) {
+                    Some(d) if d.path.first() == Some(&n) => {
+                        d.path.remove(0);
+                        d.path.first().copied()
+                    }
+                    _ => None,
+                };
+                v.next = planned.or_else(|| Self::pick(graph, n, rng));
             }
         }
         self.tick += 1;
@@ -624,6 +887,77 @@ mod tests {
         assert!(moved_late > 60.0 * 10.0, "sin bloqueo: {moved_late} m");
     }
 
+    /// Prioritarios (decisión 2.37): entre 30 vehículos (los del juego), 3 prioritarios con destino
+    /// lo alcanzan y se detienen en él; cada uno recibe un destino nuevo al llegar. Sin colisiones,
+    /// sin bloqueos (ninguno parado más de 60 s seguidos), cruzan con el semáforo no verde, superan
+    /// los 50 km/h y su velocidad media supera a la de los demás. Varias semillas.
+    #[test]
+    fn emergency_vehicles_reach_destinations_without_collisions() {
+        let targets = [[40.0, 200.0], [230.0, 40.0], [136.0, 136.0], [20.0, 20.0], [200.0, 230.0], [128.0, 20.0]];
+        let dt = 1.0 / 64.0;
+        let (mut arrivals, mut against_light, mut vmax, mut longest_stop) = (0, 0, 0.0f32, 0.0f32);
+        let (mut dist_em, mut dist_civ, mut n_civ) = (0.0f32, 0.0f32, 0usize);
+        let seeds = [1u64, 2, 3, 42];
+        let ticks = 12_000;
+        for seed in seeds {
+            let mut sim = TrafficSim::new(LaneGraph::district(DistrictCoord::new(0, 0)), 30, seed);
+            n_civ += sim.vehicles.len();
+            let ids: Vec<u32> = (0..3).map(|k| sim.spawn_emergency([30.0 + 90.0 * k as f32, 30.0], 60.0).expect("aparece")).collect();
+            let mut goal: Vec<usize> = (0..3).map(|k| (k + seed as usize) % targets.len()).collect();
+            let mut stopped = [0.0f32; 3];
+            for (k, id) in ids.iter().enumerate() {
+                assert!(sim.set_destination(*id, targets[goal[k]]), "ruta");
+            }
+            for t in 0..ticks {
+                let before: Vec<(u32, LaneId)> = sim.vehicles.iter().map(|v| (v.id, v.lane)).collect();
+                let lights: Vec<(LaneId, Light)> = sim
+                    .graph
+                    .lanes
+                    .iter()
+                    .filter_map(|l| l.signal.map(|(ix, ap)| (l.id, sim.signals[ix as usize].light_for(ap))))
+                    .collect();
+                sim.step(dt, &[]);
+                let hits = sim.collisions();
+                assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?}");
+                for (id, lane) in before {
+                    let Some(v) = sim.vehicles.iter().find(|v| v.id == id) else { continue };
+                    if v.emergency && v.lane != lane && matches!(sim.graph.lane(v.lane).kind, LaneKind::Connector { .. }) && lights.iter().any(|(l, light)| *l == lane && *light != Light::Green) {
+                        against_light += 1;
+                    }
+                }
+                dist_civ += sim.vehicles.iter().filter(|v| !v.emergency).map(|v| v.v * dt).sum::<f32>();
+                for (k, id) in ids.iter().enumerate() {
+                    let v = sim.vehicles[sim.index_of(*id).unwrap()];
+                    vmax = vmax.max(v.v);
+                    dist_em += v.v * dt;
+                    let to = sim.to_destination(*id).unwrap();
+                    assert!(to > -1.0, "semilla {seed}, prioritario {id}: se pasa del destino ({to:.2} m)");
+                    if to < 4.0 && v.v < 0.05 {
+                        arrivals += 1;
+                        stopped[k] = 0.0;
+                        goal[k] = (goal[k] + 2) % targets.len();
+                        assert!(sim.set_destination(*id, targets[goal[k]]), "ruta");
+                    } else if v.v < 0.05 {
+                        stopped[k] += dt;
+                        longest_stop = longest_stop.max(stopped[k]);
+                    } else {
+                        stopped[k] = 0.0;
+                    }
+                }
+            }
+        }
+        let time = seeds.len() as f32 * ticks as f32 * dt;
+        // Velocidad media por vehículo: recorrido total / (tiempo × vehículos), en todas las semillas.
+        let v_em = dist_em / (time * 3.0);
+        let v_civ = dist_civ / (time * n_civ as f32 / seeds.len() as f32);
+        println!("llegadas {arrivals}; cruces con el semáforo no verde {against_light}; velocidad máxima {vmax:.2} m/s; parada más larga {longest_stop:.1} s; velocidad media: prioritarios {v_em:.2} m/s, resto {v_civ:.2} m/s");
+        assert!(arrivals >= 4, "llegadas: {arrivals}");
+        assert!(longest_stop < 60.0, "bloqueo: {longest_stop:.1} s parado");
+        assert!(against_light > 0, "cruzan sin esperar al verde");
+        assert!(vmax > URBAN_LIMIT_MS + 0.5 && vmax <= EMERGENCY_LIMIT_MS + 0.01, "velocidad máxima {vmax}");
+        assert!(v_em > v_civ, "más rápidos que el resto: {v_em:.2} frente a {v_civ:.2} m/s");
+    }
+
     /// Robustez: otras semillas y más densidad (90 vehículos), 5.000 *ticks* cada una.
     #[test]
     fn no_collisions_across_seeds_and_density() {
@@ -666,3 +1000,4 @@ mod tests {
         assert!(me.s < target - 0.5 && me.v < 0.05, "detenido antes: s = {} (obstáculo en {target}), v = {}", me.s, me.v);
     }
 }
+
