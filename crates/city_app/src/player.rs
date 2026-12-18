@@ -17,6 +17,8 @@ pub const CAM_DISTANCE_M: f32 = 4.0;
 pub const CAM_TARGET_OFFSET_M: f32 = 0.6;
 const MOUSE_SENSITIVITY: f32 = 0.003;
 /// Distancia de la cámara al vehículo (m) y alcance para subir a él (m). Provisionales.
+/// Rapidez con que la cámara vuelve detrás del vehículo (1/s).
+pub const CAM_FOLLOW_RATE: f32 = 2.0;
 pub const CAM_DISTANCE_VEHICLE_M: f32 = 7.0;
 pub const ENTER_VEHICLE_RANGE_M: f32 = 3.0;
 
@@ -98,7 +100,7 @@ fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMo
 }
 
 /// WASD relativo a la orientación de la cámara; Mayús izquierda corre; Espacio salta.
-fn player_input(
+pub fn player_input(
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<CameraMode>,
     driving: Res<Driving>,
@@ -149,6 +151,7 @@ fn enter_exit_vehicle(
     mut commands: Commands,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
     vehicles: Query<(Entity, &Transform), (With<Vehicle>, Without<PlayerCharacter>)>,
+    mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
 ) {
     if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyF) {
@@ -167,6 +170,12 @@ fn enter_exit_vehicle(
                 return;
             };
             driving.0 = Some(v);
+            // La cámara se coloca detrás del vehículo al subir.
+            if let (Ok(mut c), Ok((_, vt))) = (cam.single_mut(), vehicles.get(v)) {
+                let f = vt.rotation * Vec3::NEG_Z;
+                c.yaw = (-f.x).atan2(-f.z);
+                c.pitch = -0.25;
+            }
             *vis = Visibility::Hidden;
             commands.entity(pe).insert((RigidBodyDisabled, ColliderDisabled));
             notice.write(Notice("Conduciendo: W/S acelerar, A/D girar, Espacio frenar, F bajar".into()));
@@ -269,11 +278,22 @@ fn third_person_camera(
     player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
     vehicles: Query<&Transform, (With<Vehicle>, Without<MainCamera>)>,
     mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    time: Res<Time>,
 ) {
     if *mode != CameraMode::ThirdPerson {
         return;
     }
     let Ok((pe, pt)) = player.single() else { return };
+    // Conduciendo: la cámara vuelve detrás del vehículo cuando no se mueve el ratón.
+    if let Some(vt) = driving.0.and_then(|v| vehicles.get(v).ok())
+        && motion.delta == Vec2::ZERO
+        && let Ok((mut c, _)) = cam.single_mut()
+    {
+        let f = vt.rotation * Vec3::NEG_Z;
+        let target = (-f.x).atan2(-f.z);
+        let diff = (target - c.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        c.yaw += diff * (1.0 - (-CAM_FOLLOW_RATE * time.delta_secs()).exp());
+    }
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
         Some((v, vt)) => (v, vt.translation, CAM_DISTANCE_VEHICLE_M),
         None => (pe, pt.translation, CAM_DISTANCE_M),

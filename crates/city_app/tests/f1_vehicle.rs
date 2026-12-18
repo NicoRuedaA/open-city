@@ -73,3 +73,44 @@ fn reverses() {
     let (t, v, _) = drive(&mut app, VehicleIntent { throttle: -0.5, ..default() }, 3.0);
     assert!(v.dot(t.rotation * Vec3::NEG_Z) < -2.0, "marcha atrás: {v}");
 }
+
+/// Ruta real de entrada (`player_input`): W avanza y S da marcha atrás (fallo informado por el
+/// usuario el 2026-12-18: ambas teclas hacían marcha atrás).
+#[test]
+fn keyboard_w_forward_s_reverse() {
+    use city_app::player::{player_input, CameraMode, Driving, MainCamera};
+    use city_physics::character::{MoveIntent, PlayerCharacter};
+    let mut app = app();
+    app.init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<CameraMode>()
+        .insert_resource(Driving(None))
+        .add_systems(Update, player_input);
+    app.world_mut().spawn((MoveIntent::default(), PlayerCharacter));
+    app.world_mut().spawn((MainCamera { yaw: 0.0, pitch: 0.0 }, Transform::default()));
+    app.update();
+    let car = {
+        let w = app.world_mut();
+        w.query_filtered::<Entity, With<Vehicle>>().single(w).unwrap()
+    };
+    app.insert_resource(Driving(Some(car)));
+    let run = |app: &mut App, key: Option<KeyCode>, seconds: f64| {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.release_all();
+        if let Some(k) = key {
+            keys.press(k);
+        }
+        for _ in 0..(seconds * HZ) as u32 {
+            app.update();
+        }
+        let w = app.world_mut();
+        let (t, v) = w.query::<(&Transform, &LinearVelocity)>().get(w, car).unwrap();
+        v.0.dot(t.rotation * Vec3::NEG_Z)
+    };
+    run(&mut app, None, 1.0);
+    let fwd = run(&mut app, Some(KeyCode::KeyW), 3.0);
+    assert!(fwd > 2.0, "W: velocidad hacia delante {fwd}");
+    // Frenar hasta parar y luego S.
+    run(&mut app, Some(KeyCode::Space), 4.0);
+    let back = run(&mut app, Some(KeyCode::KeyS), 3.0);
+    assert!(back < -2.0, "S: marcha atrás {back}");
+}

@@ -101,7 +101,14 @@ fn setup(
         let body = materials.add(StandardMaterial { base_color: Color::srgb(0.7, 0.12, 0.1), ..default() });
         let tyre = materials.add(StandardMaterial { base_color: Color::srgb(0.05, 0.05, 0.05), ..default() });
         let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS_M, 0.25));
-        commands.entity(car).insert((Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))), MeshMaterial3d(body)));
+        commands.entity(car).insert((Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))), MeshMaterial3d(body.clone())));
+        // Cabina retrasada (capó delante, en −Z) y faros delanteros: indican el morro.
+        let glass = materials.add(StandardMaterial { base_color: Color::srgb(0.15, 0.2, 0.25), ..default() });
+        let light = materials.add(StandardMaterial { base_color: Color::WHITE, emissive: LinearRgba::rgb(4.0, 4.0, 3.0), ..default() });
+        commands.spawn((Mesh3d(meshes.add(Cuboid::new(1.6, 0.5, 2.0))), MeshMaterial3d(glass), Transform::from_xyz(0.0, 0.55, 0.4), ChildOf(car)));
+        for x in [-0.6, 0.6] {
+            commands.spawn((Mesh3d(meshes.add(Cuboid::new(0.35, 0.15, 0.05))), MeshMaterial3d(light.clone()), Transform::from_xyz(x, 0.1, -2.12), ChildOf(car)));
+        }
         for a in WHEEL_ANCHORS {
             // Rueda dibujada en su posición de reposo (compresión estática 0,1 m); sin animación.
             commands.spawn((

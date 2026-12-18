@@ -190,3 +190,79 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     assert_eq!(loaded.0.values().next().map(|p| p.collapsed().len()), Some(14), "estado conservado");
     assert_eq!(roots(&mut app), ParcelLayer::ALL.len());
 }
+
+/// Recarga con F9 (fallo informado por el usuario el 2026-12-18): sustituir la parcela por su
+/// estado guardado con colapsos no debe generar escombros; el edificio aparece ya derrumbado.
+#[test]
+fn reload_with_saved_collapses_spawns_no_debris() {
+    use city_app::parcel::{despawn_retired, retire_parcel, AssetsRoot, ParcelRoots};
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin { file_path: ASSETS.into(), ..default() },
+        TransformPlugin,
+        bevy::mesh::MeshPlugin,
+        bevy::image::ImagePlugin::default(),
+        bevy::camera::visibility::VisibilityPlugin,
+        bevy::world_serialization::WorldSerializationPlugin,
+        bevy::gltf::GltfPlugin::default(),
+        PhysicsPlugins::default(),
+    ))
+    .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
+    .add_observer(on_world_instance_ready)
+    .insert_resource(AssetsRoot(ASSETS.into()))
+    .init_resource::<ParcelRoots>()
+    .add_systems(Update, despawn_retired)
+    .insert_resource(ViewerPos([32.0, 1.7, 10.0]));
+    app.finish();
+    app.cleanup();
+    let sim = load_pilot();
+    let id = sim.id;
+    let root = {
+        let w = app.world_mut();
+        let assets = w.resource::<AssetServer>().clone();
+        let mut c = w.commands();
+        spawn_parcel(&mut c, &assets, &sim, PILOT_HEIGHT_M)
+    };
+    app.world_mut().flush();
+    app.world_mut().resource_mut::<LoadedParcels>().0.insert(id, sim);
+    // Esperar a que el edificio intacto esté cargado y sincronizado.
+    for _ in 0..2000 {
+        app.update();
+        let w = app.world_mut();
+        if w.query_filtered::<(), (With<StructMesh>, With<StructActive>)>().iter(w).count() > 0
+            && w.query_filtered::<(), With<LayerTagged>>().iter(w).count() == ParcelLayer::ALL.len()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // F9: retirar, aplicar el estado guardado (14 colapsos) y volver a instanciar.
+    let mut saved = load_pilot();
+    saved
+        .apply(&city_types::WorldDelta::WallBreached { parcel_id: id, node_id: city_types::StructuralNodeId(100), impulse: [0.0; 3] }, 0.5)
+        .unwrap();
+    saved.graph.resolve_cascades(None);
+    {
+        let w = app.world_mut();
+        let assets = w.resource::<AssetServer>().clone();
+        let mut c = w.commands();
+        retire_parcel(&mut c, root);
+        spawn_parcel(&mut c, &assets, &saved, PILOT_HEIGHT_M);
+    }
+    app.world_mut().flush();
+    app.world_mut().resource_mut::<LoadedParcels>().0.insert(id, saved);
+    for _ in 0..300 {
+        app.update();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let w = app.world_mut();
+    assert_eq!(w.query_filtered::<(), With<Debris>>().iter(w).count(), 0, "sin escombros al recargar");
+    let hidden = w.query::<(&StructMesh, &StructActive)>().iter(w).filter(|(m, a)| m.layer == MeshLayer::ExteriorLod0 && !a.0).count();
+    assert!(hidden > 0, "el edificio recargado está derrumbado");
+}
+
+fn load_pilot() -> ParcelSim {
+    let m = std::fs::read_to_string(format!("{ASSETS}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
+    ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap()
+}

@@ -141,9 +141,21 @@ pub fn apply_streaming(
 #[derive(Component, Debug)]
 pub struct Retired;
 
-/// Retira la parcela con raíz `root` (ver [`Retired`]).
+/// Retira la parcela con raíz `root` (ver [`Retired`]). Sus capas dejan de ser
+/// `ParcelLayerRoot` en el mismo instante: así no generan escombros ni se cuentan como cargadas
+/// cuando el estado de la parcela cambia (p. ej., la recarga con F9 aplica los colapsos
+/// guardados sobre el mismo `ParcelId`).
 pub fn retire_parcel(commands: &mut Commands, root: Entity) {
-    commands.entity(root).insert((Retired, Visibility::Hidden));
+    commands.entity(root).insert((Retired, Visibility::Hidden)).queue(|mut e: EntityWorldMut| {
+        let kids: Vec<Entity> = e.get::<Children>().map(|c| c.to_vec()).unwrap_or_default();
+        e.world_scope(|w| {
+            for k in kids {
+                if let Ok(mut ke) = w.get_entity_mut(k) {
+                    ke.remove::<(city_stream::ParcelLayerRoot, city_stream::LayerShown)>();
+                }
+            }
+        });
+    });
 }
 
 /// Elimina las parcelas retiradas cuya capa de colisión ya no tiene construcción pendiente.
