@@ -1,15 +1,15 @@
 //! Integración con Avian3D 0.8.0 (documento 02 §4).
 
-use avian3d::prelude::ColliderDisabled;
+use avian3d::prelude::*;
 use bevy::prelude::*;
-use city_stream::{StructActive, StructCollider, StructSyncSet};
+use city_stream::{LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
 /// Desactiva en Avian3D el colisionador de los nodos `Collapsed` (documento 03 §5.3).
 pub struct CityPhysicsPlugin;
 
 impl Plugin for CityPhysicsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, apply_struct_collider_state.after(StructSyncSet));
+        app.add_systems(PostUpdate, (apply_struct_collider_state, apply_door_state).after(StructSyncSet));
     }
 }
 
@@ -26,6 +26,47 @@ pub fn apply_struct_collider_state(
                 commands.entity(e).remove::<ColliderDisabled>();
             }
             _ => {}
+        }
+    }
+}
+
+/// Componentes de la raíz de `collision.glb`: cuerpo estático y una envolvente convexa por malla
+/// (las piezas ya son convexas: documento 04 §3).
+pub fn collision_layer_components() -> impl Bundle {
+    (RigidBody::Static, ColliderConstructorHierarchy::new(ColliderConstructor::ConvexHullFromMesh))
+}
+
+/// Ángulo de apertura de la hoja (rad). Valor provisional de presentación.
+pub const DOOR_OPEN_ANGLE: f32 = std::f32::consts::FRAC_PI_2;
+
+/// Puerta: la hoja gira sobre su pivote (bisagra) y el colisionador `portal_<uid>_col` se desactiva
+/// cuando `is_open` (documento 04 §5, `DoorStateChanged`).
+pub fn apply_door_state(
+    parcels: Res<LoadedParcels>,
+    mut commands: Commands,
+    mut q: Query<(Entity, &PortalPart, Option<&mut Transform>, Has<ColliderDisabled>)>,
+) {
+    for (e, part, tf, disabled) in &mut q {
+        let Some(open) = parcels.0.get(&part.parcel).and_then(|p| p.doors.get(&part.uid)).copied() else { continue };
+        match part.kind {
+            PortalPartKind::Leaf => {
+                if let Some(mut tf) = tf {
+                    let want = Quat::from_rotation_y(if open { DOOR_OPEN_ANGLE } else { 0.0 });
+                    if tf.rotation != want {
+                        tf.rotation = want;
+                    }
+                }
+            }
+            PortalPartKind::Col => match (open, disabled) {
+                (true, false) => {
+                    commands.entity(e).insert(ColliderDisabled);
+                }
+                (false, true) => {
+                    commands.entity(e).remove::<ColliderDisabled>();
+                }
+                _ => {}
+            },
+            PortalPartKind::Frame => {}
         }
     }
 }

@@ -27,6 +27,7 @@
 | 2.8 | Colisionador de varias piezas convexas: `struct_<id>_col` es un nodo vacío con hijos `struct_<id>_col_part<n>`. Con una sola pieza, `struct_<id>_col` es la propia malla. |
 | 2.9 | Las escaleras son mallas de `interior.glb` (no de LOD0/LOD1). LOD2 es una caja proxy única (`lod2_proxy`). |
 | 2.10 | Pivote de `portal_<uid>_leaf` en la bisagra (lado −X del hueco), a cota 0. |
+| 2.12 | La selección de LOD actúa sobre la raíz de cada `.glb` (`ParcelLayerRoot`); el colapso oculta la malla del nodo en todas las capas. |
 | 2.11 | `nav_offmesh_link` del acceso: del borde de la parcela (z = −16) al interior (z = −11). |
 
 ## 3. Arquitectura de sincronización
@@ -51,7 +52,7 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Streaming 4 × 4 chunks con LOD0/1/2 | Parcial: lógica de LOD y rejilla; falta la carga asíncrona de `.glb` |
 | Controlador 3.ª persona y vehículo | Pendiente |
 | Plantilla mínima de Blender | Pendiente (requiere Blender) |
-| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos (con 2 tramos de escalera) y los 5 `.glb` generados con Bonsai (`tools/blender/pilot_build.py`); faltan cargarlos en el juego y la oclusión Etapa 1 |
+| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego con etiquetado del contrato, LOD por capa, colisionadores Avian desde `collision.glb` y puerta (tecla O). Falta la oclusión Etapa 1 |
 | Selección de backend NavMesh | Pendiente (requiere el interior del piloto) |
 | `ChunkDeltaLog` serialización/recarga/cascadas | Hecho |
 

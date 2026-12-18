@@ -2,6 +2,7 @@
 //! Solo `bevy_ecs`/`bevy_app` (documento 02 §3, regla 5): la visibilidad la aplica `city_render`
 //! y el colisionador `city_physics`, ambos a partir de [`StructActive`].
 
+pub mod contract;
 pub mod lod;
 
 use bevy_app::{App, Plugin, PostUpdate};
@@ -10,10 +11,11 @@ use city_sim::ParcelSim;
 use city_types::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use contract::*;
 pub use lod::*;
 
 /// Capa de malla que puede contener un `struct_<id>_mesh`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum MeshLayer {
     ExteriorLod0,
     ExteriorLod1,
@@ -39,7 +41,7 @@ pub struct StructCollider {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StructActive(pub bool);
 
-/// Resultado de la selección de LOD/interior para la capa de esta malla (independiente del colapso).
+/// Resultado de la selección de LOD/interior para una capa de parcela ([`ParcelLayerRoot`]).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LayerShown(pub bool);
 
@@ -75,7 +77,12 @@ impl Plugin for CityStreamPlugin {
             .init_resource::<ViewerPos>()
             .add_systems(
                 PostUpdate,
-                (select_parcel_layers, sync_struct_active_meshes, sync_struct_active_colliders).in_set(StructSyncSet),
+                (
+                    tag_ready_layers,
+                    (select_parcel_layers, sync_struct_active_meshes, sync_struct_active_colliders),
+                )
+                    .chain()
+                    .in_set(StructSyncSet),
             );
     }
 }
@@ -114,29 +121,31 @@ pub fn sync_struct_active_colliders(
     }
 }
 
-/// Selección de capa por parcela (documento 04 §1): LOD0/LOD1 exterior e interior.
+/// Selección de capa por parcela (documento 04 §1): LOD0/LOD1/LOD2 exterior e interior.
 pub fn select_parcel_layers(
     viewer: Res<ViewerPos>,
     parcels: Res<LoadedParcels>,
     bounds: Query<&ParcelBounds>,
     mut commands: Commands,
-    meshes: Query<(Entity, &StructMesh, Option<&LayerShown>)>,
+    roots: Query<(Entity, &ParcelLayerRoot, Option<&LayerShown>)>,
 ) {
     let mut states: BTreeMap<ParcelId, ParcelStreamState> = BTreeMap::new();
     for b in &bounds {
         let Some(p) = parcels.0.get(&b.parcel) else { continue };
         let d = distance_to_parcel(&p.placement, viewer.0, b.height_m as f64);
-        // Fase 1: el exterior del piloto son todos sus nodos (sin interior.glb todavía).
+        // Excepción de LOD2 → LOD1 si hay algún nodo colapsado (documento 04 §1).
         let exterior_collapsed = p.graph.nodes().iter().any(|n| n.state == NodeState::Collapsed);
         let portal_open = p.doors.values().any(|&o| o);
         states.insert(b.parcel, parcel_stream_state(d, false, portal_open, exterior_collapsed));
     }
-    for (e, m, cur) in &meshes {
-        let Some(st) = states.get(&m.parcel) else { continue };
-        let want = LayerShown(match m.layer {
-            MeshLayer::ExteriorLod0 => st.lod == Lod::Lod0,
-            MeshLayer::ExteriorLod1 => st.lod == Lod::Lod1,
-            MeshLayer::Interior => st.interior,
+    for (e, r, cur) in &roots {
+        let Some(st) = states.get(&r.parcel) else { continue };
+        let want = LayerShown(match r.layer {
+            ParcelLayer::Lod0 => st.lod == Lod::Lod0,
+            ParcelLayer::Lod1 => st.lod == Lod::Lod1,
+            ParcelLayer::Lod2 => st.lod == Lod::Lod2,
+            ParcelLayer::Interior => st.interior,
+            ParcelLayer::Collision => false, // nunca visible; su carga la decide `collision`
         });
         if cur != Some(&want) {
             commands.entity(e).insert(want);

@@ -924,6 +924,7 @@ dependencies = [
  "indexmap",
  "log",
  "nonmax",
+ "rand",
  "serde",
  "slotmap",
  "smallvec",
@@ -2377,6 +2378,7 @@ dependencies = [
  "city_sim",
  "city_stream",
  "city_types",
+ "serde_json",
 ]
 
 [[package]]
