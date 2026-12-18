@@ -1,0 +1,15 @@
+[package]
+name = "navbench"
+description = "Prueba comparativa de backends de NavMesh sobre el edificio piloto (documento 02 §4). Fuera del workspace."
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+gltf = "1"
+rerecast = "=0.5.1"
+polyanya = "=0.18.0"
+glam = "0.33"
+
+[workspace]

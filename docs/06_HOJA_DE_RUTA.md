@@ -8,7 +8,7 @@
 - [x] Generar escombros físicos con reposo (`sleep`) al colapsar un nodo (documento 03 §5.3). *(Añadido a la Fase 1 el 2026-12-18.)*
 - [ ] Publicar una **plantilla mínima de Blender**: escala 1 m, conversión de orientación y nomenclatura `struct_*`, `portal_*`, `room_vol_*`, `nav_link_*`.
 - [ ] Construir 1 edificio piloto manual de 3 plantas con interior accesible sin pantallas de carga, oclusión Etapa 1 y al menos 1 muro destructible (`struct_<id>_mesh` + `struct_<id>_col`) visible también en `LOD1`.
-- [ ] Seleccionar el *backend* de *NavMesh* (`vleue_navigator`, `bevy_rerecast` o `bevy_landmass`) por prueba comparativa sobre el edificio piloto (documento 02 §4).
+- [x] Seleccionar el *backend* de *NavMesh* (`vleue_navigator`, `bevy_rerecast` o `bevy_landmass`) por prueba comparativa sobre el edificio piloto (documento 02 §4). *(Elegido `rerecast` + `polyanya`: docs/PRUEBA_NAVMESH.md.)*
 - [x] Implementar la serialización y recarga de `ChunkDeltaLog` (`seq`, `tick`, `origin`, `structural_hashes`) con recálculo de cascadas.
 
 Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.

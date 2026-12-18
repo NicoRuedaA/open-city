@@ -1,0 +1,16 @@
+[package]
+name = "navbench_landmass"
+description = "Candidata C de la prueba de NavMesh: rerecast + landmass (documento 02 §4). Separada de navbench porque landmass 0.9 y polyanya 0.18 exigen versiones incompatibles de geo/i_overlay."
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+gltf = "1"
+rerecast = "=0.5.1"
+landmass = "=0.9.4"
+glam = "0.33"
+glam30 = { package = "glam", version = "0.30" }
+
+[workspace]

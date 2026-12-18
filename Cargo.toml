@@ -38,6 +38,10 @@ toml = "1"
 # bincode 3.0.0 solo contiene compile_error!: se fija 2.0.1.
 bincode = { version = "=2.0.1", features = ["serde"] }
 thiserror = "2"
+# NavMesh (docs/PRUEBA_NAVMESH.md §6): generación Recast + rutas Polyanya; sin Bevy.
+rerecast = "=0.5.1"
+polyanya = { version = "=0.18.0", default-features = false, features = ["recast"] }
+glam = "0.33"
 
 [profile.dev]
 opt-level = 1

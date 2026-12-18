@@ -62,8 +62,8 @@ Aprobados por el usuario el 2026-12-18 («confío en tu criterio»). Se sustituy
 | Controlador 3.ª persona y vehículo | Hecho. Controlador probado por el usuario; vehículo propio por rayos con test (`f1_vehicle.rs`), pendiente de prueba del usuario |
 | Escombros físicos (añadido a la Fase 1) | Hecho y probado por el usuario |
 | Plantilla mínima de Blender | Pendiente. Base disponible: convenciones de `tools/blender/pilot_build.py` |
-| Edificio piloto 3 plantas | Parcial: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Oclusión Etapa 1 hecha (`city_stream::occlusion`, test `stage1_occlusion_by_rooms_and_door_state`) |
-| Selección de backend NavMesh | Pendiente (el interior del piloto ya está disponible) |
+| Edificio piloto 3 plantas | Hecho: grafo de 21 nodos y los 5 `.glb` (Bonsai) cargados en el juego; puerta (tecla E), escaleras y destrucción probadas por el usuario. Oclusión Etapa 1 hecha (`city_stream::occlusion`, test `stage1_occlusion_by_rooms_and_door_state`) |
+| Selección de backend NavMesh | Hecho: `rerecast` + `polyanya` (docs/PRUEBA_NAVMESH.md), `city_sim::nav::RecastPolyanya` |
 | `ChunkDeltaLog` serialización/recarga/cascadas | Hecho |
 
 | Criterio F1 (doc. 06 §5) | Estado |

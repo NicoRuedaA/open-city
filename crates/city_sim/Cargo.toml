@@ -11,3 +11,6 @@ city_types.workspace = true
 city_proto.workspace = true
 xxhash-rust.workspace = true
 thiserror.workspace = true
+rerecast.workspace = true
+polyanya.workspace = true
+glam.workspace = true

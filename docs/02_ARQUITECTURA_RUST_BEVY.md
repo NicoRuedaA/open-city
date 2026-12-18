@@ -55,7 +55,7 @@ open-city/
 | Física | `city_physics` | Avian3D 0.8.0 | Fijada |
 | Controlador de personaje | `city_physics` | `bevy-tnua` 0.33.2 + `bevy-tnua-avian3d` 0.13.2 (`avian3d ^0.8`, `bevy ^0.20`) | Fijada |
 | Vehículo | `city_physics` | Controlador propio de suspensión por *raycast* sobre cuerpos rígidos de Avian3D | Implementación propia |
-| Navegación | `city_sim` | Grafo jerárquico propio (documento 03 §7) sobre un *backend* de *NavMesh* intercambiable (`trait NavMeshBackend`) | Candidatas; ver nota |
+| Navegación | `city_sim` | Grafo jerárquico propio (documento 03 §7) sobre un *backend* de *NavMesh* intercambiable (`trait NavMeshBackend`): `rerecast` 0.5.1 + `polyanya` 0.18.0 | Fijada el 2026-12-18 por prueba comparativa (docs/PRUEBA_NAVMESH.md) |
 | Audio | `city_app` | `bevy_audio` (incluido en Bevy 0.20) | Fijada |
 | Red | `city_net` | `lightyear` + `lightyear_avian3d` 0.31.0 (`avian3d ^0.8`, Bevy `^0.20`) | Candidata; fijar al iniciar la Fase 4 |
 
