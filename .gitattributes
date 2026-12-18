@@ -1,3 +1,5 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
 # Git LFS obligatorio para binarios de arte (documento 04 §4)
 *.glb filter=lfs diff=lfs merge=lfs -text
 *.ktx2 filter=lfs diff=lfs merge=lfs -text
