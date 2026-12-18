@@ -29,7 +29,15 @@ El presupuesto escala **proporcionalmente al área** de la parcela (densidad con
 - Texturas: máx. `2048x2048` comprimidas (KTX2 / Basis Universal).
 
 ### 2.2 Presupuesto del interior y de la colisión
-Los límites de triángulos y de tamaño de archivo de `interior.glb` y `collision.glb`, y el número máximo de nodos estructurales por parcela, se declaran en `crates/city_tools/budgets.toml`. `city_tools` rechaza una parcela cuando el archivo de presupuestos no contiene el límite aplicable. Valores pendientes (documento 06).
+Los límites de triángulos y de tamaño de archivo de `interior.glb` y `collision.glb`, y el número máximo de nodos estructurales por parcela, se declaran en `crates/city_tools/budgets.toml`. `city_tools` rechaza una parcela cuando el archivo de presupuestos no contiene el límite aplicable. Valores aprobados el 2026-12-18 (docs/DECISIONES_FASE1.md, decisión 2.25), proporcionales al área como en §2.1:
+
+| Parcela | Triángulos `interior.glb` | Bytes `interior.glb` | Triángulos `collision.glb` | Bytes `collision.glb` | Nodos estructurales |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `16x16m` | 6.250 | 2.000.000 | 625 | 250.000 | 64 |
+| `32x32m` | 25.000 | 8.000.000 | 2.500 | 1.000.000 | 256 |
+| `64x64m` | 100.000 | 32.000.000 | 10.000 | 4.000.000 | 1.024 |
+
+Criterio: interior = presupuesto de `LOD0`; colisión = 10 % de `LOD0`; nodos = 1 por cada 4 m² de parcela. Se revisan con la medición de rendimiento en la plataforma de referencia (documento 06 §6.1).
 
 ## 3. Estructura de una Carpeta de Parcela
 ```text

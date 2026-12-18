@@ -15,7 +15,7 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 
 ## 2. Fase 2: ModKit y Tubería Comunitaria
 **Objetivo:** que artistas 3D y diseñadores añadan edificios sin tocar código Rust.
-- [ ] Desarrollar el CLI `city_tools` (`validate`, `credits`) con las comprobaciones 1–7 del documento 05 §2. *(Hecho salvo los límites pendientes de `budgets.toml`; docs/DECISIONES_FASE1.md 2.23 y 2.24.)*
+- [x] Desarrollar el CLI `city_tools` (`validate`, `credits`) con las comprobaciones 1–7 del documento 05 §2. *(docs/DECISIONES_FASE1.md 2.23–2.25; la comprobación 6 se completa con `city_procgen`.)*
 - [ ] Configurar GitHub Actions con descarga selectiva de Git LFS, comprobación DCO y builds jugables automáticas.
 - [ ] Implementar `city_procgen` conforme al documento 03 §4 (edificio completo, determinista y versionado con `generator_version`).
 - [ ] Publicar la **plantilla oficial completa de Blender**: jerarquía de colecciones, materiales PBR base y exportador con validación previa.
@@ -74,8 +74,8 @@ Deben fijarse antes de cerrar el criterio que los usa. Los de presupuesto y simu
 | :--- | :--- | :--- |
 | Objetivo de FPS y plataforma de referencia | Doc. 01 pilar 2; criterios F1 y F4 | Aprobado (sección 6.1) |
 | Criterio «sin pantalla de carga» | Criterio F1 | Aprobado (sección 6.1) |
-| Presupuesto de triángulos y tamaño de archivo de `interior.glb` y `collision.glb` | Doc. 04 §2.2 | Pendiente |
-| Número máximo de nodos estructurales por parcela | Doc. 04 §2.2 | Pendiente |
+| Presupuesto de triángulos y tamaño de archivo de `interior.glb` y `collision.glb` | Doc. 04 §2.2 | Aprobado 2026-12-18 (por tamaño de parcela; decisión 2.25) |
+| Número máximo de nodos estructurales por parcela | Doc. 04 §2.2 | Aprobado 2026-12-18: 64 / 256 / 1.024 (decisión 2.25) |
 | Presupuesto máximo de colapsos por *tick* | Doc. 03 §5.3 | Pendiente |
 | `damaged_hp_ratio` | Doc. 03 §5.3 | Aprobado: 0,5 |
 | `max_footprint_slope_m` | Doc. 03 §1.4 | Pendiente (sin efecto en F1–F2: terreno plano) |

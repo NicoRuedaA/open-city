@@ -5,9 +5,27 @@
 damaged_hp_ratio = 0.5          # Aprobado 2026-12-18 (documento 03 §5.3)
 # max_collapses_per_tick =      # Pendiente (documento 03 §5.3)
 
-[parcel]
-# max_structural_nodes =        # Pendiente (documento 04 §2.2)
-# interior_max_triangles =      # Pendiente
-# interior_max_bytes =          # Pendiente
-# collision_max_triangles =     # Pendiente
-# collision_max_bytes =         # Pendiente
+# Límites de la parcela por tamaño (documento 04 §2.2). Aprobados por el usuario el 2026-12-18
+# (decisión 2.25): proporcionales al área, como el exterior (documento 04 §2.1).
+# Triángulos del interior = presupuesto de LOD0; colisión = 10 % de LOD0; nodos = 1 por 4 m².
+# Bytes: 1 MB = 1.000.000 bytes.
+[parcel.s16]
+interior_max_triangles = 6250
+interior_max_bytes = 2000000
+collision_max_triangles = 625
+collision_max_bytes = 250000
+max_structural_nodes = 64
+
+[parcel.s32]
+interior_max_triangles = 25000
+interior_max_bytes = 8000000
+collision_max_triangles = 2500
+collision_max_bytes = 1000000
+max_structural_nodes = 256
+
+[parcel.s64]
+interior_max_triangles = 100000
+interior_max_bytes = 32000000
+collision_max_triangles = 10000
+collision_max_bytes = 4000000
+max_structural_nodes = 1024

@@ -132,13 +132,19 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
         let st = if t <= ext[i] { Status::Ok } else { Status::Error };
         r.add(&f, 4, st, format!("{file}: {t} triángulos (límite {}, documento 04 §2.1)", ext[i]));
     }
-    let pb = &budgets.parcel;
+    let empty = city_proto::SizeBudgets::default();
+    let pb = budgets.parcel.for_size(m.size).unwrap_or(&empty);
+    let section = match m.size {
+        ManifestSize::S16 => "parcel.s16",
+        ManifestSize::S32 => "parcel.s32",
+        ManifestSize::S64 => "parcel.s64",
+    };
     let mut limit = |file: &str, what: &str, value: u64, max: Option<u64>, key: &str| match max {
         Some(max) => {
             let st = if value <= max { Status::Ok } else { Status::Error };
             r.add(&f, 4, st, format!("{file}: {value} {what} (límite {max})"));
         }
-        None => r.add(&f, 4, Status::Error, format!("{file}: {value} {what}; falta `{key}` en budgets.toml (documento 04 §2.2: se rechaza sin límite)")),
+        None => r.add(&f, 4, Status::Error, format!("{file}: {value} {what}; falta `[{section}] {key}` en budgets.toml (documento 04 §2.2: se rechaza sin límite)")),
     };
     limit("interior.glb", "triángulos", glbs["interior.glb"].triangles, pb.interior_max_triangles.map(u64::from), "interior_max_triangles");
     limit("interior.glb", "bytes", glbs["interior.glb"].bytes, pb.interior_max_bytes, "interior_max_bytes");
@@ -280,7 +286,7 @@ mod tests {
 
     fn budgets_full() -> Budgets {
         Budgets::from_toml(
-            "[simulation]\ndamaged_hp_ratio = 0.5\n[parcel]\nmax_structural_nodes = 100\ninterior_max_triangles = 10000\n\
+            "[simulation]\ndamaged_hp_ratio = 0.5\n[parcel.s32]\nmax_structural_nodes = 100\ninterior_max_triangles = 10000\n\
              interior_max_bytes = 1000000\ncollision_max_triangles = 10000\ncollision_max_bytes = 1000000\n",
         )
         .unwrap()
