@@ -1,5 +1,6 @@
 //! Render (documento 02 §3, regla 7): observa el estado autoritativo sin mutarlo.
 
+pub mod destruction;
 pub mod meshy;
 pub mod plaza;
 pub mod roads;
@@ -7,19 +8,42 @@ pub mod roads;
 use bevy::prelude::*;
 use bevy::camera::primitives::Aabb;
 use city_stream::{
-    LayerShown, NavLinkEnd, ParcelLayerRoot, ParcelOf, PortalPart, PortalPartKind, RoomVisible, RoomVolume, StructActive,
-    StructMesh, StructSyncSet, WorldAabb, WorldPoint,
+    CollapseFxSet, Collapsing, LayerShown, NavLinkEnd, ParcelLayerRoot, ParcelOf, PortalPart, PortalPartKind,
+    RoomVisible, RoomVolume, StructActive, StructMesh, StructSyncSet, WorldAabb, WorldPoint,
 };
 
 pub struct CityRenderPlugin;
 
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (compute_world_bounds, meshy::lod_swap));
+        app.init_resource::<destruction::FxAssets>();
+        app.add_systems(
+            Update,
+            (
+                compute_world_bounds,
+                meshy::lod_swap,
+                destruction::animate_collapsing,
+                destruction::step_puffs,
+                destruction::debris_dust,
+                destruction::grow_mounds,
+                destruction::cleanup_damage_marks,
+            ),
+        );
         app.add_systems(
             PostUpdate,
-            (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes, add_debris_visuals, door_materials)
+            (
+                apply_struct_mesh_visibility,
+                hide_after_collapse,
+                apply_layer_visibility,
+                hide_room_volumes,
+                destruction::add_debris_visuals,
+                destruction::add_mound_visuals,
+                destruction::add_scorch_visuals,
+                destruction::add_crack_visuals,
+                door_materials,
+            )
                 .after(StructSyncSet)
+                .after(CollapseFxSet)
                 .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
         );
     }
@@ -31,15 +55,33 @@ impl Plugin for CityRenderPlugin {
 /// oclusión Etapa 1).
 pub fn apply_struct_mesh_visibility(
     mut q: Query<
-        (Option<&StructActive>, Option<&RoomVisible>, &mut Visibility),
-        (Or<(With<StructMesh>, With<RoomVisible>)>, Or<(Changed<StructActive>, Changed<RoomVisible>)>),
+        (Option<&StructActive>, Option<&RoomVisible>, Option<&Collapsing>, &mut Visibility),
+        (
+            Or<(With<StructMesh>, With<RoomVisible>)>,
+            Or<(Changed<StructActive>, Changed<RoomVisible>, Added<Collapsing>)>,
+        ),
     >,
 ) {
-    for (active, room, mut vis) in &mut q {
-        let show = active.is_none_or(|a| a.0) && room.is_none_or(|r| r.0);
+    for (active, room, collapsing, mut vis) in &mut q {
+        // Un nodo que cruje sigue visible hasta romperse en escombros.
+        let show = (active.is_none_or(|a| a.0) || collapsing.is_some())
+            && room.is_none_or(|r| r.0);
         let want = if show { Visibility::Inherited } else { Visibility::Hidden };
         if *vis != want {
             *vis = want;
+        }
+    }
+}
+
+/// Al terminar el crujido (`city_physics` retira `Collapsing` y crea los
+/// fragmentos) la malla del nodo se oculta por fin.
+pub fn hide_after_collapse(
+    mut removed: RemovedComponents<Collapsing>,
+    mut q: Query<(&StructActive, &mut Visibility)>,
+) {
+    for e in removed.read() {
+        if let Ok((active, mut vis)) = q.get_mut(e) {
+            *vis = if active.0 { Visibility::Inherited } else { Visibility::Hidden };
         }
     }
 }
@@ -60,25 +102,6 @@ pub fn apply_layer_visibility(
 pub fn hide_room_volumes(mut q: Query<&mut Visibility, Added<RoomVolume>>) {
     for mut vis in &mut q {
         *vis = Visibility::Hidden;
-    }
-}
-
-/// Malla y material de los escombros que crea `city_physics::debris`.
-pub fn add_debris_visuals(
-    mut commands: Commands,
-    mut material: Local<Option<Handle<StandardMaterial>>>,
-    mut meshes: Option<ResMut<Assets<Mesh>>>,
-    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
-    q: Query<(Entity, &city_stream::Debris), Added<city_stream::Debris>>,
-) {
-    let (Some(meshes), Some(materials)) = (meshes.as_deref_mut(), materials.as_deref_mut()) else { return };
-    let mat = material
-        .get_or_insert_with(|| {
-            materials.add(StandardMaterial { base_color: Color::srgb(0.55, 0.53, 0.5), perceptual_roughness: 1.0, ..default() })
-        })
-        .clone();
-    for (e, d) in &q {
-        commands.entity(e).insert((Mesh3d(meshes.add(Cuboid::from_size(Vec3::from_array(d.size)))), MeshMaterial3d(mat.clone())));
     }
 }
 

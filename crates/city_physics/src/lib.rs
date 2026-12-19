@@ -6,7 +6,7 @@ pub mod vehicle;
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use city_stream::{door_open, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
+use city_stream::{door_open, CollapseFxSet, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
 /// Desactiva en Avian3D el colisionador de los nodos `Collapsed` (documento 03 §5.3).
 pub struct CityPhysicsPlugin;
@@ -15,7 +15,15 @@ impl Plugin for CityPhysicsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            (apply_struct_collider_state, apply_door_state, debris::spawn_debris_on_collapse, debris::sleep_restored_debris).after(StructSyncSet),
+            (
+                apply_struct_collider_state,
+                apply_door_state,
+                // Marcar el crujido antes de que render decida visibilidad
+                // (CollapseFxSet), y romper en escombros al vencer el retardo.
+                (debris::mark_collapsing, debris::step_collapsing).chain().in_set(CollapseFxSet),
+                debris::sleep_restored_debris,
+            )
+                .after(StructSyncSet),
         );
     }
 }

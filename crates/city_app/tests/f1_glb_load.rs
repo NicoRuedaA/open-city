@@ -253,8 +253,20 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
         p.graph.resolve_cascades(None);
         assert_eq!(p.collapsed().len(), 14);
     }
-    for _ in 0..30 {
+    // Colapso progresivo: cada nodo cruje antes de romperse (hasta ~0,5 s
+    // la cubierta); se espera a que aparezcan los primeros escombros.
+    for _ in 0..600 {
         app.update();
+        let w = app.world_mut();
+        if w.query::<&Debris>().iter(w).count() > 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    // Y a que termine la cascada completa, para contar el total estable.
+    for _ in 0..300 {
+        app.update();
+        std::thread::sleep(std::time::Duration::from_millis(2));
     }
     let debris_count = |app: &mut App| {
         let w = app.world_mut();

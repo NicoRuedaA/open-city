@@ -120,12 +120,17 @@ fn live_collapse_spawns_debris_that_falls_asleep() {
         let d = WorldDelta::WallBreached { parcel_id: p.id, node_id: city_types::StructuralNodeId(100), impulse: [0.0; 3] };
         p.apply(&d, 0.5).unwrap();
     }
-    walk(&mut app, Vec3::ZERO, 0.2);
+    // El colapso es progresivo: el forjado cruje ~0,13 s antes de romperse.
+    walk(&mut app, Vec3::ZERO, 0.5);
     let w = app.world_mut();
     let n = w.query::<&Debris>().iter(w).count();
-    // Sin tick de simulación no se resuelve la cascada: solo colapsa el forjado 100
-    // (24 × 0,3 × 24 m → 4 × 1 × 4 fragmentos; city_physics::debris::split_box).
-    assert_eq!(n, 16, "escombros creados");
+    // Sin tick de simulación no se resuelve la cascada: solo colapsa el forjado 100.
+    // Los fragmentos se muestrean sobre su superficie con techo por nodo
+    // (city_physics::debris::DEBRIS_MAX_PER_NODE), no rellenan su caja.
+    assert!(
+        (40..=city_physics::debris::DEBRIS_MAX_PER_NODE).contains(&n),
+        "escombros creados: {n}"
+    );
     walk(&mut app, Vec3::ZERO, 15.0);
     let w = app.world_mut();
     let (total, asleep, below) = w.query::<(&Debris, &Transform, Has<Sleeping>)>().iter(w).fold((0, 0, 0), |(t, s, b), (_, tf, sl)| {
@@ -173,7 +178,8 @@ fn resting_debris_survives_save_and_reload() {
         let w = app.world_mut();
         w.query::<(Entity, &Debris, &Transform)>().iter(w).map(|(e, d, t)| (city_physics::debris::debris_record(d, t), e)).unzip()
     };
-    assert_eq!(records.len(), 16);
+    let n = records.len();
+    assert!(n >= 40, "fragmentos del forjado: {n}");
     let chunk = city_types::ChunkCoord::new(0, 0);
     let bytes = encode_chunk_save(&ChunkSave { log: city_types::ChunkDeltaLog::new(chunk), debris: records.clone() }).unwrap();
     // Recargar: se eliminan los actuales y se crean los guardados.
@@ -192,13 +198,13 @@ fn resting_debris_survives_save_and_reload() {
     walk(&mut app, Vec3::ZERO, 3.0);
     let w = app.world_mut();
     let now: Vec<(Vec3, bool)> = w.query::<(&Transform, Has<Sleeping>, &Debris)>().iter(w).map(|(t, s, _)| (t.translation, s)).collect();
-    assert_eq!(now.len(), 16, "mismos escombros");
+    assert_eq!(now.len(), n, "mismos escombros");
     let max_shift = saved
         .iter()
         .map(|r| now.iter().map(|(p, _)| p.distance(Vec3::from_array(r.pos))).fold(f32::MAX, f32::min))
         .fold(0.0_f32, f32::max);
     let asleep = now.iter().filter(|(_, s)| *s).count();
-    eprintln!("desplazamiento máximo tras recargar: {max_shift:.4} m; en reposo: {asleep}/16");
+    eprintln!("desplazamiento máximo tras recargar: {max_shift:.4} m; en reposo: {asleep}/{n}");
     assert!(max_shift < 0.05, "vuelven a su sitio: {max_shift} m");
-    assert!(asleep >= 15, "en reposo: {asleep}/16");
+    assert!(asleep + 1 >= n, "en reposo: {asleep}/{n}");
 }

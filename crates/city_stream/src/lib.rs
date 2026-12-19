@@ -81,13 +81,64 @@ pub struct StructActive(pub bool);
 pub struct LayerShown(pub bool);
 
 /// Fragmento de escombro: lo crea `city_physics` y lo dibuja `city_render` (documento 03 §5.3).
-/// `size`: aristas de la caja (m); `parcel`/`node`: nodo cuyo colapso lo generó.
+/// `size`: aristas aproximadas (m); `parcel`/`node`: nodo cuyo colapso lo generó;
+/// `color`: color sRGB de la primitiva de la que salió el fragmento (fachada,
+/// persiana, balcón…), para que el escombro se parezca al edificio roto;
+/// `seed`: semilla de forma/variación y orden de nacimiento (para el techo total).
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Debris {
     pub size: [f32; 3],
     pub parcel: ParcelId,
     pub node: StructuralNodeId,
+    pub color: [f32; 3],
+    pub seed: u32,
 }
+
+/// Nodo colapsado en la simulación pero aún en pie a la vista: cruje, se hunde
+/// y se inclina durante `delay` segundos antes de romperse en escombros
+/// (colapso progresivo, Nico 2026-12-20). Lo inserta `city_physics` al caer
+/// `StructActive`, lo anima `city_render` y lo retira `city_physics` al
+/// generar los fragmentos. `base_pos`/`base_rot`: transform original de la
+/// entidad de malla, para aplicar el desplazamiento sin acumular error.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Collapsing {
+    pub age: f32,
+    pub delay: f32,
+    pub seed: u32,
+    pub base_pos: [f32; 3],
+    pub base_rot: [f32; 4],
+    /// Centroide del nodo en local (pivote de la inclinación) y en mundo
+    /// (para el polvo de la base).
+    pub pivot: [f32; 3],
+    pub pivot_world: [f32; 3],
+}
+
+/// Montículo de escombros asentado bajo un nodo colapsado: lo crea
+/// `city_physics` al romperse el nodo y lo dibuja/anima `city_render`
+/// (crece con el polvo y queda como resto permanente del derrumbe).
+/// `extent`: huella aproximada (m) en X/Z de mundo.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct RubbleMound {
+    pub extent: [f32; 2],
+    pub height_m: f32,
+    pub color: [f32; 3],
+    pub seed: u32,
+}
+
+/// Marca de daño visible sobre un nodo que sigue en pie (grietas y quemado):
+/// la crea la aplicación al dañar el nodo y `city_render` la retira si el
+/// nodo acaba colapsando, para que nunca quede flotando en el aire.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct DamageMark {
+    pub parcel: ParcelId,
+    pub node: StructuralNodeId,
+}
+
+/// Ordenación: `city_physics` marca los nodos que empiezan a colapsar antes
+/// de que `city_render` decida la visibilidad, para que no haya un fotograma
+/// de hueco antes del crujido.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CollapseFxSet;
 
 /// Escombros de las parcelas descargadas por el streaming (decisión 2.20).
 #[derive(Resource, Debug, Default, Clone)]

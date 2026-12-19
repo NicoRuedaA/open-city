@@ -108,6 +108,8 @@ pub struct DebrisRecord {
     pub pos: [f32; 3],
     /// Rotación global (cuaternión x, y, z, w).
     pub rot: [f32; 4],
-    /// Aristas de la caja (m).
+    /// Aristas aproximadas del fragmento (m).
     pub size: [f32; 3],
+    /// Color sRGB de la primitiva de origen (fachada, persiana…).
+    pub color: [f32; 3],
 }

@@ -1,88 +1,403 @@
-//! Escombros físicos al colapsar un nodo (documento 03 §5.3): cuerpos dinámicos que Avian3D
-//! pone en reposo (`Sleeping`) al detenerse.
+//! Escombros físicos al colapsar un nodo (documento 03 §5.3) y colapso
+//! progresivo (Nico, 2026-12-20): el nodo no desaparece de golpe ni se
+//! convierte en cubos grises gigantes.
 //!
-//! Solo se generan en un colapso en vivo (paso de `StructActive(true)` a `false`) y si la capa
-//! del nodo está visible con detalle (LOD0 o interior). En la recarga de una partida los nodos
-//! ya llegan colapsados y no se generan escombros (docs/DECISIONES_FASE1.md §2.13).
+//! Cómo funciona: al caer `StructActive` se inserta [`Collapsing`] con un
+//! retardo según la altura (la planta baja se rompe antes que la cubierta);
+//! `city_render` anima el crujido (hundimiento e inclinación) mientras tanto.
+//! Al vencer el retardo, los fragmentos se muestrean sobre los triángulos
+//! reales de las primitivas del nodo —cada primitiva es toda la geometría de
+//! un color: fachada, persianas, balcones, cristal—, así que cada fragmento
+//! nace sobre la superficie que rompe, con el color de esa primitiva y un
+//! tamaño variado de 0,2 a 0,9 m. Antes se rellenaba la caja envolvente de
+//! la primitiva con cubos de ~1,5 m: de ahí los bloques grises flotantes.
+//!
+//! Coste acotado: techo por nodo, por tanda de colapsos simultáneos y total
+//! en escena (al superarlo se retiran los fragmentos dormidos más viejos).
+//! Los fragmentos se duermen (`Sleeping`) al asentarse y queda un
+//! [`RubbleMound`] permanente bajo el nodo.
+//!
+//! Solo se generan escombros en un colapso en vivo (paso de
+//! `StructActive(true)` a `false`) y si la capa del nodo está visible con
+//! detalle (LOD0 o interior). En la recarga de una partida los nodos ya
+//! llegan colapsados y no se generan escombros (docs/DECISIONES_FASE1.md §2.13).
 
 use avian3d::prelude::*;
 use bevy::camera::primitives::Aabb;
+use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
-use city_stream::{Debris, LayerShown, MeshLayer, ParcelLayerRoot, StructActive, StructMesh};
+use city_stream::{
+    Collapsing, Debris, LayerShown, MeshLayer, ParcelLayerRoot, RubbleMound, StructActive,
+    StructMesh,
+};
 
-/// Tamaño objetivo de un fragmento (m). Provisional.
-pub const DEBRIS_TARGET_SIZE_M: f32 = 1.5;
-/// Fragmentos máximos por eje y nodo. Con 4, un paño largo de fachada
-/// importada salía en losas gigantes que tapaban el hueco (Nico,
-/// 2026-12-19); con 12 la pieza mayor queda en ~1,5 m por eje.
-pub const DEBRIS_MAX_PER_AXIS: u32 = 12;
-/// Reducción de cada fragmento para que no se solapen al nacer.
-const SHRINK: f32 = 0.92;
+/// Fragmentos máximos por nodo colapsado.
+pub const DEBRIS_MAX_PER_NODE: usize = 110;
+/// Fragmentos máximos generados en una misma tanda de colapsos (cascada).
+pub const DEBRIS_MAX_PER_BATCH: usize = 520;
+/// Fragmentos máximos vivos en escena; al superarlo caen los dormidos viejos.
+pub const DEBRIS_MAX_TOTAL: usize = 650;
+/// Área de superficie (m²) que representa un fragmento típico.
+const AREA_PER_FRAGMENT_M2: f32 = 0.85;
 
-/// Divide una caja de tamaño `size` en fragmentos. Devuelve (centro local, tamaño) de cada uno.
-pub fn split_box(size: Vec3) -> Vec<(Vec3, Vec3)> {
-    let n = |s: f32| ((s / DEBRIS_TARGET_SIZE_M).ceil() as u32).clamp(1, DEBRIS_MAX_PER_AXIS);
-    let (mut nx, mut ny, mut nz) = (n(size.x), n(size.y), n(size.z));
-    // Techo total por primitiva: se recorta el eje más poblado.
-    while nx * ny * nz > 64 {
-        if nx >= ny && nx >= nz && nx > 1 {
-            nx -= 1;
-        } else if ny >= nz && ny > 1 {
-            ny -= 1;
-        } else if nz > 1 {
-            nz -= 1;
-        } else {
-            break;
-        }
-    }
-    let piece = size / Vec3::new(nx as f32, ny as f32, nz as f32);
-    let mut out = Vec::with_capacity((nx * ny * nz) as usize);
-    for i in 0..nx {
-        for j in 0..ny {
-            for k in 0..nz {
-                let c = -size / 2.0 + piece * (Vec3::new(i as f32, j as f32, k as f32) + 0.5);
-                out.push((c, piece * SHRINK));
-            }
-        }
-    }
-    out
+/// Retardo del crujido antes de romperse, según la altura del nodo: la
+/// planta baja cede primero y la cubierta llega ~0,4 s después. Sin
+/// flotación: durante el retardo el nodo sigue visible apoyado (se hunde
+/// unos centímetros, lo anima `city_render`).
+pub fn collapse_delay_s(height_m: f32, seed: u32) -> f32 {
+    let jitter = (seed % 50) as f32 / 1000.0;
+    0.05 + height_m.clamp(0.0, 18.0) * 0.022 + jitter
 }
 
-pub fn spawn_debris_on_collapse(
+/// Fragmentos para un nodo de superficie `area_m2`, con techo de tanda.
+pub fn fragment_count(area_m2: f32, budget: usize) -> usize {
+    ((area_m2 / AREA_PER_FRAGMENT_M2).ceil() as usize).clamp(8, budget.max(8))
+}
+
+/// RNG determinista pequeño (xorshift32): misma semilla, mismos fragmentos.
+struct Rng(u32);
+
+impl Rng {
+    fn next(&mut self) -> u32 {
+        let mut x = if self.0 == 0 { 0x9e37_79b9 } else { self.0 };
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.0 = x;
+        x
+    }
+    fn f32(&mut self) -> f32 {
+        (self.next() >> 8) as f32 / (1 << 24) as f32
+    }
+    fn range(&mut self, lo: f32, hi: f32) -> f32 {
+        lo + (hi - lo) * self.f32()
+    }
+}
+
+fn seed_of(parcel: city_types::ParcelId, node: city_types::StructuralNodeId) -> u32 {
+    let mut h = (parcel.0 as u32) ^ ((parcel.0 >> 32) as u32);
+    h ^= node.0.wrapping_mul(0x9e37_79b9);
+    h ^= h >> 16;
+    h.wrapping_mul(0x85eb_ca6b) ^ (h >> 13)
+}
+
+/// Marca los nodos que acaban de colapsar en vivo para que crujan antes de
+/// romperse. Los que llegan colapsados (recarga) no crujen: `is_added`.
+pub fn mark_collapsing(
     mut commands: Commands,
-    nodes: Query<(Ref<StructActive>, &StructMesh, &Children)>,
+    nodes: Query<(Entity, Ref<StructActive>, &StructMesh, &Children, &Transform, &GlobalTransform), Without<Collapsing>>,
     prims: Query<(&Aabb, &GlobalTransform)>,
-    parents: Query<&ChildOf>,
-    roots: Query<&LayerShown, With<ParcelLayerRoot>>,
 ) {
-    for (active, mesh, children) in &nodes {
+    for (e, active, mesh, children, tf, gt) in &nodes {
         if !active.is_changed() || active.is_added() || active.0 {
             continue;
         }
+        // Altura media del nodo: centro de la unión de sus primitivas.
+        let mut lo = Vec3::splat(f32::INFINITY);
+        let mut hi = Vec3::splat(f32::NEG_INFINITY);
+        for &child in children {
+            if let Ok((aabb, gt)) = prims.get(child) {
+                let c = gt.transform_point(Vec3::from(aabb.center));
+                let h = Vec3::from(aabb.half_extents);
+                lo = lo.min(c - h);
+                hi = hi.max(c + h);
+            }
+        }
+        let centroid = if lo.y.is_finite() { (lo + hi) * 0.5 } else { gt.translation() };
+        let seed = seed_of(mesh.parcel, mesh.node);
+        commands.entity(e).insert(Collapsing {
+            age: 0.0,
+            delay: collapse_delay_s(centroid.y, seed),
+            seed,
+            base_pos: tf.translation.to_array(),
+            base_rot: tf.rotation.to_array(),
+            pivot: gt.affine().inverse().transform_point3(centroid).to_array(),
+            pivot_world: centroid.to_array(),
+        });
+    }
+}
+
+struct Tri {
+    p: [Vec3; 3],
+    normal: Vec3,
+}
+
+struct PrimSurface {
+    tris: Vec<Tri>,
+    /// Área acumulada por triángulo, para muestrear ponderado por área.
+    cumulative: Vec<f32>,
+    area: f32,
+    color: [f32; 3],
+}
+
+impl PrimSurface {
+    fn sample(&self, rng: &mut Rng) -> (Vec3, Vec3) {
+        let target = rng.f32() * self.area;
+        let i = self
+            .cumulative
+            .partition_point(|&c| c < target)
+            .min(self.tris.len() - 1);
+        let t = &self.tris[i];
+        // Punto uniforme en el triángulo.
+        let (r1, r2) = (rng.f32().sqrt(), rng.f32());
+        let pos = t.p[0] * (1.0 - r1) + t.p[1] * (r1 * (1.0 - r2)) + t.p[2] * (r1 * r2);
+        (pos, t.normal)
+    }
+}
+
+/// Superficies reales de las primitivas de un nodo, en coordenadas de mundo.
+fn node_surfaces(
+    children: &Children,
+    prims: &Query<(
+        &Mesh3d,
+        Option<&MeshMaterial3d<StandardMaterial>>,
+        &GlobalTransform,
+        &Aabb,
+    )>,
+    meshes: Option<&Assets<Mesh>>,
+    materials: Option<&Assets<StandardMaterial>>,
+) -> (Vec<PrimSurface>, Vec3, Vec3) {
+    let mut surfaces = Vec::new();
+    let mut lo = Vec3::splat(f32::INFINITY);
+    let mut hi = Vec3::splat(f32::NEG_INFINITY);
+    for &child in children {
+        let Ok((mesh3d, material, gt, aabb)) = prims.get(child) else { continue };
+        let c = gt.transform_point(Vec3::from(aabb.center));
+        let h = Vec3::from(aabb.half_extents);
+        lo = lo.min(c - h);
+        hi = hi.max(c + h);
+        let Some(mesh) = meshes.and_then(|m| m.get(&mesh3d.0)) else { continue };
+        let Some(VertexAttributeValues::Float32x3(positions)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            continue;
+        };
+        let indices: Vec<u32> = match mesh.indices() {
+            Some(Indices::U32(v)) => v.clone(),
+            Some(Indices::U16(v)) => v.iter().map(|&i| i as u32).collect(),
+            None => (0..positions.len() as u32).collect(),
+        };
+        let color = material
+            .and_then(|m| materials.and_then(|a| a.get(&m.0)))
+            .map(|m| {
+                let c = m.base_color.to_srgba();
+                [c.red, c.green, c.blue]
+            })
+            .unwrap_or([0.72, 0.66, 0.58]);
+        let mut tris = Vec::new();
+        let mut cumulative = Vec::new();
+        let mut area = 0.0f32;
+        for tri in indices.chunks_exact(3) {
+            let p = [
+                gt.transform_point(Vec3::from_array(positions[tri[0] as usize])),
+                gt.transform_point(Vec3::from_array(positions[tri[1] as usize])),
+                gt.transform_point(Vec3::from_array(positions[tri[2] as usize])),
+            ];
+            let cross = (p[1] - p[0]).cross(p[2] - p[0]);
+            let a = cross.length() * 0.5;
+            if a < 1e-7 {
+                continue;
+            }
+            area += a;
+            cumulative.push(area);
+            tris.push(Tri { p, normal: cross / (a * 2.0) });
+        }
+        if area > 0.01 {
+            surfaces.push(PrimSurface { tris, cumulative, area, color });
+        }
+    }
+    (surfaces, lo, hi)
+}
+
+/// Avanza el crujido; al vencer el retardo rompe el nodo en fragmentos con
+/// el color de su primitiva y deja el montículo.
+#[allow(clippy::too_many_arguments)]
+pub fn step_collapsing(
+    time: Res<Time>,
+    mut commands: Commands,
+    mut born: Local<u32>,
+    meshes: Option<Res<Assets<Mesh>>>,
+    materials: Option<Res<Assets<StandardMaterial>>>,
+    mut nodes: Query<(Entity, &StructMesh, &Children, &mut Collapsing, &mut Transform)>,
+    prims: Query<(
+        &Mesh3d,
+        Option<&MeshMaterial3d<StandardMaterial>>,
+        &GlobalTransform,
+        &Aabb,
+    )>,
+    parents: Query<&ChildOf>,
+    roots: Query<&LayerShown, With<ParcelLayerRoot>>,
+    existing: Query<(Entity, &Debris, Has<Sleeping>)>,
+) {
+    let dt = time.delta_secs();
+    let mut finishing: Vec<Entity> = Vec::new();
+    for (e, _, _, mut col, _) in &mut nodes {
+        col.age += dt;
+        if col.age >= col.delay {
+            finishing.push(e);
+        }
+    }
+    if finishing.is_empty() {
+        return;
+    }
+    // Presupuesto de la tanda: una cascada grande reparte, no multiplica.
+    let budget = (DEBRIS_MAX_PER_BATCH / finishing.len()).clamp(24, DEBRIS_MAX_PER_NODE);
+    let mut alive = existing.iter().count();
+    // Techo total: fuera los dormidos más viejos antes de crear más.
+    if alive + budget * finishing.len() > DEBRIS_MAX_TOTAL {
+        let mut sleeping: Vec<(u32, Entity)> =
+            existing.iter().filter(|(_, _, s)| *s).map(|(e, d, _)| (d.seed, e)).collect();
+        sleeping.sort_unstable();
+        let excess = alive + budget * finishing.len() - DEBRIS_MAX_TOTAL;
+        for (_, e) in sleeping.into_iter().take(excess) {
+            commands.entity(e).despawn();
+            alive -= 1;
+        }
+    }
+
+    for e in finishing {
+        let Ok((_, mesh, children, col, mut tf)) = nodes.get_mut(e) else { continue };
+        let (mesh, col) = (*mesh, *col);
+        // Restaurar el transform original: la malla queda oculta, no torcida.
+        tf.translation = Vec3::from_array(col.base_pos);
+        tf.rotation = Quat::from_array(col.base_rot);
+        commands.entity(e).remove::<Collapsing>();
+
         if !matches!(mesh.layer, MeshLayer::ExteriorLod0 | MeshLayer::Interior) {
             continue;
         }
         let Some(&child) = children.first() else { continue };
-        let shown = parents.iter_ancestors(child).find_map(|a| roots.get(a).ok()).is_some_and(|s| s.0);
+        let shown = parents
+            .iter_ancestors(child)
+            .find_map(|a| roots.get(a).ok())
+            .is_some_and(|s| s.0);
         if !shown {
             continue;
         }
-        for &prim in children {
-            let Ok((aabb, gt)) = prims.get(prim) else { continue };
-            let (scale, rot, _) = gt.to_scale_rotation_translation();
-            let size = Vec3::from(aabb.half_extents) * 2.0 * scale;
-            for (local, piece) in split_box(size) {
-                let pos = gt.transform_point(Vec3::from(aabb.center)) + rot * local;
+        let (surfaces, lo, hi) = node_surfaces(
+            children,
+            &prims,
+            meshes.as_deref(),
+            materials.as_deref(),
+        );
+        let total_area: f32 = surfaces.iter().map(|s| s.area).sum();
+        if total_area < 0.05 || !lo.x.is_finite() {
+            continue;
+        }
+        let count = fragment_count(total_area, budget).min(DEBRIS_MAX_TOTAL.saturating_sub(alive).max(8));
+        let mut rng = Rng(col.seed ^ 0x51ab_cdef);
+        // Reparto por primitiva proporcional a su superficie (mínimo 1 si se ve).
+        let mut per_prim: Vec<usize> = surfaces
+            .iter()
+            .map(|s| {
+                let n = (count as f32 * s.area / total_area).round() as usize;
+                if s.area > 0.2 { n.max(1) } else { n }
+            })
+            .collect();
+        // Ajuste fino al total pedido, quitando/poniendo en la primitiva mayor.
+        let biggest = (0..surfaces.len())
+            .max_by(|&a, &b| surfaces[a].area.total_cmp(&surfaces[b].area))
+            .unwrap_or(0);
+        while per_prim.iter().sum::<usize>() > count && per_prim[biggest] > 1 {
+            per_prim[biggest] -= 1;
+        }
+        while per_prim.iter().sum::<usize>() < count {
+            per_prim[biggest] += 1;
+        }
+
+        let base_size = (total_area / count as f32).sqrt().clamp(0.30, 0.95);
+        let mut centroid = Vec3::ZERO;
+        let mut color_sum = Vec3::ZERO;
+        let mut spawned = 0usize;
+        for (surface, &n) in surfaces.iter().zip(&per_prim) {
+            for _ in 0..n {
+                let (point, normal) = surface.sample(&mut rng);
+                // Tamaño variado: muchos pequeños, algunos grandes.
+                let f = rng.range(0.45, 1.0) * rng.range(0.7, 1.35);
+                let sx = (base_size * f * rng.range(0.7, 1.3)).clamp(0.14, 1.05);
+                let sy = (base_size * f * rng.range(0.7, 1.3)).clamp(0.14, 1.05);
+                let thick = (base_size * 0.38 * f).clamp(0.08, 0.34);
+                // Base local: +Z hacia fuera de la superficie (cara de fachada).
+                let tangent = if normal.y.abs() > 0.9 {
+                    Vec3::X
+                } else {
+                    Vec3::Y.cross(normal).normalize_or_zero()
+                };
+                let bitangent = normal.cross(tangent).normalize_or_zero();
+                let roll = Quat::from_axis_angle(normal, rng.range(0.0, std::f32::consts::TAU));
+                let rot = Quat::from_mat3(&Mat3::from_cols(
+                    roll * tangent,
+                    roll * bitangent,
+                    normal,
+                ));
+                let mut pos = point - normal * (thick * 0.35);
+                // Que ningún fragmento nazca hundido en el suelo.
+                pos.y = pos.y.max(0.32 * sx.max(sy) + 0.03);
+                centroid += pos;
+                color_sum += Vec3::from_array(surface.color);
+                // Empujón inicial: hacia fuera y un poco al azar; la gravedad
+                // hace el resto. En forjados (normal vertical) casi solo cae.
+                let outward = if normal.y.abs() > 0.7 { 0.25 } else { 1.0 };
+                let vel = normal * rng.range(0.4, 1.9) * outward
+                    + tangent * rng.range(-0.35, 0.35)
+                    + Vec3::Y * rng.range(-0.1, 0.45);
+                let ang_axis = Vec3::new(
+                    rng.range(-1.0, 1.0),
+                    rng.range(-1.0, 1.0),
+                    rng.range(-1.0, 1.0),
+                )
+                .normalize_or_zero();
+                *born += 1;
+                let seed = (*born).wrapping_mul(0x9e37_79b9) ^ col.seed;
+                let volume = sx * sy * thick;
                 commands.spawn((
                     Name::new("debris"),
-                    Debris { size: piece.to_array(), parcel: mesh.parcel, node: mesh.node },
+                    Debris {
+                        size: [sx, sy, thick],
+                        parcel: mesh.parcel,
+                        node: mesh.node,
+                        color: surface.color,
+                        seed,
+                    },
                     Transform::from_translation(pos).with_rotation(rot),
                     Visibility::default(),
                     RigidBody::Dynamic,
-                    Collider::cuboid(piece.x, piece.y, piece.z),
+                    Collider::cuboid(sx * 0.92, sy * 0.92, thick * 0.92),
+                    LinearVelocity(vel),
+                    AngularVelocity(ang_axis * rng.range(0.4, 2.6)),
+                    Friction::new(0.95),
+                    Restitution::new(0.04),
+                    LinearDamping(0.04),
+                    AngularDamping(0.35),
+                    Mass((volume * 900.0).clamp(2.0, 220.0)),
                 ));
+                spawned += 1;
             }
         }
+        alive += spawned;
+        if spawned == 0 {
+            continue;
+        }
+        // Montículo asentado bajo el nodo: huella del nodo, color medio
+        // apagado hacia gris parduzco. Lo hace crecer `city_render`.
+        let extent = Vec2::new(
+            (hi.x - lo.x).clamp(1.6, 13.0),
+            (hi.z - lo.z).clamp(1.6, 13.0),
+        );
+        let mean = color_sum / spawned as f32;
+        let mound_color = mean.lerp(Vec3::new(0.55, 0.50, 0.44), 0.45);
+        let center = centroid / spawned as f32;
+        commands.spawn((
+            Name::new("montículo de escombros"),
+            RubbleMound {
+                extent: extent.to_array(),
+                height_m: (0.28 + spawned as f32 * 0.0045).clamp(0.32, 0.8),
+                color: mound_color.to_array(),
+                seed: col.seed,
+            },
+            Transform::from_xyz(center.x, (col.seed % 40) as f32 / 1000.0, center.z),
+            Visibility::default(),
+        ));
     }
 }
 
@@ -91,13 +406,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn split_box_covers_and_caps() {
-        let p = split_box(Vec3::new(24.0, 0.3, 24.0));
-        assert_eq!(p.len(), 64);
-        let p = split_box(Vec3::new(0.6, 3.2, 0.6));
-        assert_eq!(p.len(), 3);
-        let vol: f32 = split_box(Vec3::new(3.0, 3.0, 3.0)).iter().map(|(_, s)| s.x * s.y * s.z).sum();
-        assert!((vol - 27.0 * SHRINK.powi(3)).abs() < 1e-3);
+    fn delay_grows_with_height_and_is_capped() {
+        let ground = collapse_delay_s(1.5, 7);
+        let roof = collapse_delay_s(15.0, 7);
+        assert!(ground < 0.15, "planta baja casi inmediata: {ground}");
+        assert!(roof > ground + 0.25, "la cubierta llega después: {roof}");
+        assert!(collapse_delay_s(60.0, 7) < 0.55, "techo de retardo");
+    }
+
+    #[test]
+    fn fragment_count_scales_and_caps() {
+        assert_eq!(fragment_count(3.0, DEBRIS_MAX_PER_NODE), 8);
+        assert_eq!(fragment_count(40.0, DEBRIS_MAX_PER_NODE), 48);
+        assert_eq!(fragment_count(1200.0, DEBRIS_MAX_PER_NODE), DEBRIS_MAX_PER_NODE);
+        assert_eq!(fragment_count(1200.0, 24), 24, "presupuesto de cascada");
+    }
+
+    #[test]
+    fn rng_is_deterministic() {
+        let (mut a, mut b) = (Rng(42), Rng(42));
+        for _ in 0..16 {
+            assert_eq!(a.next(), b.next());
+        }
     }
 }
 
@@ -109,6 +439,7 @@ pub fn debris_record(d: &Debris, t: &Transform) -> city_types::DebrisRecord {
         pos: t.translation.to_array(),
         rot: t.rotation.to_array(),
         size: d.size,
+        color: d.color,
     }
 }
 
@@ -117,14 +448,26 @@ pub fn debris_record(d: &Debris, t: &Transform) -> city_types::DebrisRecord {
 /// apilada se desplazaba hasta 0,17 m al reacomodarse (test `resting_debris_survives_save_and_reload`).
 pub fn spawn_saved_debris(commands: &mut Commands, r: &city_types::DebrisRecord) -> Entity {
     let s = Vec3::from_array(r.size);
+    let seed = seed_of(r.parcel_id, r.node_id)
+        ^ ((r.pos[0] * 100.0) as i32 as u32).wrapping_mul(0x85eb_ca6b)
+        ^ ((r.pos[2] * 100.0) as i32 as u32);
     commands
         .spawn((
             Name::new("debris"),
-            Debris { size: r.size, parcel: r.parcel_id, node: r.node_id },
-            Transform::from_translation(Vec3::from_array(r.pos)).with_rotation(Quat::from_array(r.rot)),
+            Debris {
+                size: r.size,
+                parcel: r.parcel_id,
+                node: r.node_id,
+                color: r.color,
+                seed,
+            },
+            Transform::from_translation(Vec3::from_array(r.pos))
+                .with_rotation(Quat::from_array(r.rot)),
             Visibility::default(),
             RigidBody::Dynamic,
-            Collider::cuboid(s.x, s.y, s.z),
+            Collider::cuboid(s.x * 0.92, s.y * 0.92, s.z * 0.92),
+            Friction::new(0.95),
+            Restitution::new(0.04),
             SleepOnRestore,
         ))
         .id()

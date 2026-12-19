@@ -90,7 +90,10 @@ fn main() {
             resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
             resizable: false,
             // Sin vsync solo midiendo; la captura conserva el modo normal.
-            present_mode: if screenshot && !bench && !rb_bench {
+            // `OC_NO_VSYNC=1`: bench de la demo de destrucción (weapon.rs).
+            present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
+                bevy::window::PresentMode::AutoNoVsync
+            } else if screenshot && !bench && !rb_bench {
                 bevy::window::PresentMode::AutoVsync
             } else {
                 bevy::window::PresentMode::AutoNoVsync
@@ -409,7 +412,9 @@ fn report_contract(
 /// fija la cámara; `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
 /// desplazamiento, mirándolo (para capturas en movimiento).
 fn auto_screenshot(
+    time: Res<Time>,
     mut frame: Local<u32>,
+    mut shot_done: Local<Vec<bool>>,
     mut commands: Commands,
     mut cam: Query<(&mut MainCamera, &mut Transform), Without<city_physics::character::PlayerCharacter>>,
     player: Query<&Transform, With<city_physics::character::PlayerCharacter>>,
@@ -418,7 +423,14 @@ fn auto_screenshot(
 ) {
     let Ok(path) = std::env::var("OC_SCREENSHOT") else { return };
     *frame += 1;
-    let shot_frame: u32 = std::env::var("OC_SHOT_FRAME").ok().and_then(|v| v.parse().ok()).unwrap_or(240);
+    // Un fotograma o una lista "270,330,420,900" para secuencias (antes /
+    // impacto / colapso / después en la misma partida): cada captura lleva
+    // el fotograma como sufijo antes de la extensión.
+    let shot_frames: Vec<u32> = std::env::var("OC_SHOT_FRAME")
+        .ok()
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+        .filter(|v: &Vec<u32>| !v.is_empty())
+        .unwrap_or_else(|| vec![240]);
     let v = |s: &str| {
         let n: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (n.len() == 3).then(|| Vec3::new(n[0], n[1], n[2]))
@@ -442,11 +454,47 @@ fn auto_screenshot(
             (c.yaw, c.pitch) = (yaw, pitch);
         }
     }
-    if *frame == shot_frame {
-        use bevy::render::view::screenshot::{save_to_disk, Screenshot};
-        commands.spawn(Screenshot::primary_window()).observe(save_to_disk(path));
+    // Secuencia por tiempo (OC_SHOT_TIME, segundos): el fps varia con el
+    // vsync, el reloj no. Sufijo -t<ms> antes de la extension.
+    let shot_times: Vec<f32> = std::env::var("OC_SHOT_TIME")
+        .ok()
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+        .unwrap_or_default();
+    if shot_done.len() != shot_times.len() {
+        *shot_done = vec![false; shot_times.len()];
     }
-    if *frame == shot_frame + 60 {
+    for (i, t) in shot_times.iter().enumerate() {
+        if !shot_done[i] && time.elapsed_secs() >= *t {
+            shot_done[i] = true;
+            use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+            let out = match path.rsplit_once('.') {
+                Some((stem, ext)) => format!("{stem}-t{}.{ext}", (*t * 1000.0) as u32),
+                None => format!("{path}-t{}", (*t * 1000.0) as u32),
+            };
+            commands.spawn(Screenshot::primary_window()).observe(save_to_disk(out));
+        }
+    }
+    if !shot_times.is_empty() {
+        if shot_done.iter().all(|d| *d)
+            && time.elapsed_secs() > shot_times.iter().copied().fold(0.0, f32::max) + 1.5
+        {
+            exit.write(AppExit::Success);
+        }
+        return;
+    }
+    if shot_frames.contains(&frame) {
+        use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+        let out = if shot_frames.len() > 1 {
+            match path.rsplit_once('.') {
+                Some((stem, ext)) => format!("{stem}-{}.{ext}", *frame),
+                None => format!("{path}-{}", *frame),
+            }
+        } else {
+            path.clone()
+        };
+        commands.spawn(Screenshot::primary_window()).observe(save_to_disk(out));
+    }
+    if *frame == shot_frames.iter().max().copied().unwrap_or(240) + 60 {
         exit.write(AppExit::Success);
     }
 }
@@ -458,6 +506,7 @@ fn auto_screenshot(
 /// se regenera por el hueco (`city_sim::pednav`).
 #[allow(clippy::too_many_arguments)]
 fn apply_explosions(
+    mut commands: Commands,
     mut explosions: MessageReader<city_app::weapon::Explosion>,
     cfg: Res<SimConfig>,
     mut parcels: ResMut<LoadedParcels>,
@@ -466,11 +515,16 @@ fn apply_explosions(
     mut deltas: MessageWriter<city_app::witness::DeltaEvent>,
     meshes: Query<(&city_stream::StructMesh, &Children)>,
     prims: Query<(&bevy::camera::primitives::Aabb, &GlobalTransform)>,
+    marks: Query<&city_stream::DamageMark>,
 ) {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, HashSet};
+    let mut marked: HashSet<(ParcelId, StructuralNodeId)> =
+        marks.iter().map(|m| (m.parcel, m.node)).collect();
     for ex in explosions.read() {
-        // Distancia del impacto al volumen de cada nodo (capa LOD0).
-        let mut nearest: BTreeMap<(ParcelId, StructuralNodeId), f32> = BTreeMap::new();
+        // Distancia del impacto al volumen de cada nodo (capa LOD0), con su
+        // caja de mundo para colocar grietas si queda en pie.
+        let mut nearest: BTreeMap<(ParcelId, StructuralNodeId), (f32, Vec3, Vec3)> =
+            BTreeMap::new();
         for (m, children) in &meshes {
             if m.layer != city_stream::MeshLayer::ExteriorLod0 || m.node.0 == 1 {
                 continue; // la cimentación no se destruye en la prueba
@@ -491,14 +545,21 @@ fn apply_explosions(
                 }
                 let d = (lo - ex.pos).max(ex.pos - hi).max(Vec3::ZERO).length();
                 if d <= ex.radius_m {
-                    let e = nearest.entry((m.parcel, m.node)).or_insert(f32::INFINITY);
-                    *e = e.min(d);
+                    let e = nearest
+                        .entry((m.parcel, m.node))
+                        .or_insert((f32::INFINITY, lo, hi));
+                    if d < e.0 {
+                        *e = (d, e.1.min(lo), e.2.max(hi));
+                    } else {
+                        e.1 = e.1.min(lo);
+                        e.2 = e.2.max(hi);
+                    }
                 }
             }
         }
         let mut damaged = 0u32;
         let mut collapsed = 0u32;
-        for ((parcel_id, node_id), d) in nearest {
+        for ((parcel_id, node_id), (d, lo, hi)) in nearest {
             let Some(p) = parcels.0.get_mut(&parcel_id) else { continue };
             let Some(node) = p.graph.node(node_id) else { continue };
             if node.state == NodeState::Collapsed {
@@ -520,6 +581,31 @@ fn apply_explosions(
                 damaged += 1;
                 if hp <= 0.0 {
                     collapsed += 1;
+                } else if marked.insert((parcel_id, node_id)) {
+                    // Queda en pie pero dañado: grietas y hollín visibles en
+                    // la cara que mira a la explosión. Si luego colapsa, la
+                    // marca desaparece con el nodo (DamageMark).
+                    let center = (lo + hi) * 0.5;
+                    let closest = ex.pos.clamp(lo, hi);
+                    let mut normal = (ex.pos - center).with_y(0.0);
+                    if normal.length_squared() < 0.01 {
+                        normal = (closest - center).with_y(0.0);
+                    }
+                    let normal = normal.normalize_or_zero();
+                    if normal != Vec3::ZERO {
+                        let at = closest + normal * 0.07;
+                        commands.spawn((
+                            Name::new("grietas"),
+                            city_render::destruction::Cracks {
+                                radius_m: (2.3 * falloff).clamp(1.1, 2.3),
+                                seed: node_id.0.wrapping_mul(0x9e37_79b9),
+                            },
+                            city_stream::DamageMark { parcel: parcel_id, node: node_id },
+                            // +Z local hacia fuera de la fachada.
+                            Transform::from_translation(at).looking_at(at - normal, Vec3::Y),
+                            Visibility::default(),
+                        ));
+                    }
                 }
             }
         }
