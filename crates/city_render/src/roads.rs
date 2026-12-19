@@ -18,6 +18,10 @@ pub fn spawn_district_roads(
     materials: &mut Assets<StandardMaterial>,
     district: DistrictCoord,
 ) -> Vec<(Vec3, Vec3)> {
+    // Distrito 1: Plaça d'Espanya importada, con su propio suelo y mobiliario.
+    if district == DistrictCoord::new(1, 0) {
+        return crate::plaza::spawn_plaza(commands, meshes, materials);
+    }
     let mut raised = Vec::new();
     let road_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.18, 0.18, 0.2), perceptual_roughness: 0.9, ..default() });
     let walk_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.6, 0.6, 0.58), perceptual_roughness: 0.95, ..default() });

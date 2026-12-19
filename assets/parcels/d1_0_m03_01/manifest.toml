@@ -1,0 +1,39 @@
+# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
+# Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
+# Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+district = [1, 0]
+module = [3, 1]
+size = "32x32"
+facing = "North"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
+license = "CC-BY-4.0"
+provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 29508
+generator_version = 2
+place = "Edificio 0209508DD7800G, manzana 02095, entorno de la Plaça d'Espanya, Palma"
+origin_lon_lat = [2.652475, 39.575757]
+rotation_deg = -106.74
+
+[[source.buildings]]
+reference = "0209508DD7800G_part1"
+floors = 2
+use = "1_residential"
+year = 1918
+polygon = [[-5.50, 7.35], [-4.39, 12.88], [5.68, 10.08], [4.74, 5.94]]
+
+[[source.buildings]]
+reference = "0209508DD7800G_part2"
+floors = 6
+use = "1_residential"
+year = 1918
+polygon = [[7.56, -7.28], [7.28, -10.58], [-8.50, -13.00], [-7.83, -7.15], [1.40, -7.15], [1.36, -3.94], [5.07, -3.99], [5.03, -7.32]]
+
+[[source.buildings]]
+reference = "0209508DD7800G_part4"
+floors = 6
+use = "1_residential"
+year = 1918
+polygon = [[4.74, 5.94], [4.66, 4.67], [8.50, 4.57], [7.56, -7.28], [5.03, -7.32], [5.07, -3.99], [4.28, -4.05], [4.56, -0.38], [2.80, -0.28], [2.52, -3.95], [1.36, -3.94], [1.40, -7.15], [-7.83, -7.15], [-5.50, 7.35], [-1.80, 6.58], [-2.39, 3.53], [0.32, 3.36], [0.69, 6.34]]

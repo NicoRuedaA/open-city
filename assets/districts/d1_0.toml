@@ -1,5 +1,7 @@
-# Registro del distrito (1, 0): primer distrito importado (docs/PLAN_IMPORTAR_MAPA.md).
-# Parcela piloto: manzana del Hostal Términus (Plaça d'Espanya, Palma), clase 64x64.
+# Registro del distrito (1, 0): Plaça d'Espanya de Palma importada (docs/PLAN_IMPORTAR_MAPA.md).
+# Filas de edificios del Catastro INSPIRE BU mirando a la plaza (norte mz=6/4, sur mz=9)
+# y filas traseras a las calles perimetrales (mz=1 y mz=14);
+# el Hostal Términus es la parcela 64x64 de la fila norte, módulo (9, 4).
 
 district = [1, 0]
 
@@ -24,8 +26,123 @@ heights = [
     [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 ]
 
+
+[[parcel]]
+module = [1, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [3, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [9, 4]
+size = "64x64"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [13, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [1, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [3, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [9, 9]
+size = "64x64"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [13, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
 [[parcel]]
 module = [1, 1]
-size = "64x64"
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [3, 1]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 1]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [11, 1]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [13, 1]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [1, 14]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [3, 14]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 14]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [11, 14]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [13, 14]
+size = "32x32"
 status = "merged"
 holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)

@@ -1,0 +1,60 @@
+# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
+# Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
+# Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+district = [1, 0]
+module = [3, 9]
+size = "32x32"
+facing = "North"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
+license = "CC-BY-4.0"
+provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 2086
+generator_version = 2
+place = "Edificio 0208601DD7800G, manzana 02086, entorno de la Plaça d'Espanya, Palma"
+origin_lon_lat = [2.653358, 39.575105]
+rotation_deg = -48.15
+
+[[source.buildings]]
+reference = "0208601DD7800G_part4"
+floors = 6
+use = "1_residential"
+year = 1913
+polygon = [[-3.36, -3.64], [-7.55, -0.70], [-1.76, 7.25], [1.77, 9.04], [11.42, 9.04], [11.33, 3.81], [2.03, 3.86]]
+
+[[source.buildings]]
+reference = "0208601DD7800G_part5"
+floors = 1
+use = "1_residential"
+year = 1913
+polygon = [[11.33, -5.97], [11.38, -11.54], [5.03, -13.00], [4.63, -9.30], [7.11, -5.88]]
+
+[[source.buildings]]
+reference = "0208601DD7800G_part6"
+floors = 5
+use = "1_residential"
+year = 1913
+polygon = [[-7.55, -0.70], [-11.43, 2.09], [-2.03, 13.25], [11.43, 13.86], [11.42, 9.04], [1.38, 8.93], [-2.05, 6.93]]
+
+[[source.buildings]]
+reference = "0208601DD7800G_part7"
+floors = 6
+use = "1_residential"
+year = 1913
+polygon = [[0.53, -6.43], [-0.27, -5.83], [0.96, -4.29], [-2.15, -1.96], [0.82, 2.18], [4.29, -1.40]]
+
+[[source.buildings]]
+reference = "0208601DD7800G_part8"
+floors = 5
+use = "1_residential"
+year = 1913
+polygon = [[4.63, -9.30], [0.53, -6.43], [4.29, -1.40], [11.28, -1.55], [11.33, -5.97], [7.11, -5.88]]
+
+[[source.buildings]]
+reference = "0208601DD7800G_part9"
+floors = 6
+use = "1_residential"
+year = 1913
+polygon = [[11.28, -1.55], [4.77, -1.36], [4.23, 3.84], [9.35, 3.75], [9.38, 0.15], [11.31, 0.15]]

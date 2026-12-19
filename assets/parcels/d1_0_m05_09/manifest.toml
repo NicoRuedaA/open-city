@@ -1,0 +1,67 @@
+# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
+# Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
+# Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+district = [1, 0]
+module = [5, 9]
+size = "32x32"
+facing = "North"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
+license = "CC-BY-4.0"
+provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 2862
+generator_version = 2
+place = "Edificio 0208602DD7800G, manzana 02086, entorno de la Plaça d'Espanya, Palma"
+origin_lon_lat = [2.653511, 39.574979]
+rotation_deg = -48.30
+
+[[source.buildings]]
+reference = "0208602DD7800G_part2"
+floors = 4
+use = "4_2_retail"
+year = 1900
+polygon = [[-15.13, -3.21], [-12.03, -3.22], [-12.10, -10.62], [-15.13, -10.68]]
+
+[[source.buildings]]
+reference = "0208602DD7800G_part3"
+floors = 5
+use = "4_2_retail"
+year = 1900
+polygon = [[-5.97, -11.71], [-12.01, -13.00], [-12.12, -0.49], [-15.10, -0.36], [-15.08, 2.49], [-5.97, 2.42]]
+
+[[source.buildings]]
+reference = "0208602DD7800G_part4"
+floors = 3
+use = "4_2_retail"
+year = 1900
+polygon = [[4.10, -9.54], [-5.97, -11.71], [-5.99, -7.91], [4.48, -5.63]]
+
+[[source.buildings]]
+reference = "0208602DD7800G_part6"
+floors = 1
+use = "4_2_retail"
+year = 1900
+polygon = [[4.48, -5.63], [-5.99, -7.91], [-5.97, 2.42], [5.19, 2.48]]
+
+[[source.buildings]]
+reference = "0208602DD7800G_part7"
+floors = 4
+use = "4_2_retail"
+year = 1900
+polygon = [[9.94, 6.98], [10.38, 6.47], [10.08, 2.48], [-15.08, 2.49], [-15.06, 6.84]]
+
+[[source.buildings]]
+reference = "0208602DD7800G_part8"
+floors = 4
+use = "4_2_retail"
+year = 1900
+polygon = [[9.21, -8.46], [10.38, 6.47], [9.94, 6.98], [-15.08, 6.98], [-15.05, 11.66], [13.21, 11.65], [15.13, 9.48], [13.92, -7.49]]
+
+[[source.buildings]]
+reference = "0208602DD7800G_part9"
+floors = 5
+use = "4_2_retail"
+year = 1900
+polygon = [[9.21, -8.46], [4.10, -9.54], [5.19, 2.48], [10.36, 2.47]]

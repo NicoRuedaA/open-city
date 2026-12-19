@@ -2,11 +2,22 @@
 
 Estado: aprobado por Nico el 2026-12-19 para las fases 0 y 1 (y la 2 si la 1 sale limpia).
 Fase 0 hecha: [FUENTES_Y_LICENCIAS.md](FUENTES_Y_LICENCIAS.md) y créditos generados.
-Fase 1 hecha con la manzana piloto del Hostal Términus (distrito 1, parcela `d1_0_m01_01`):
-`city_tools import` + parcela `Imported` generada por `city_procgen`. Limitaciones de esta
-tanda: la manzana se carga como parcela 64x64 en un módulo del distrito 1 (el streaming
-multi-módulo queda para la fase 4), el interior es cascarón con escalera a la planta 1
-(fase 2 parcial) y la destrucción es por paños de fachada completos (fase 3 sin afinar).
+Fase 1 hecha con la manzana piloto del Hostal Términus: `city_tools import` + parcela
+`Imported` generada por `city_procgen`.
+Perímetro MVP (2026-12-19, en el Omarchy): veinte parcelas importadas que cierran la
+plaza y sus alrededores inmediatos —fila norte con el Términus (`d1_0_m09_04`, 64x64) y
+edificios de las manzanas 01106, 02095, 02105 y 05090; fila sur con edificios de las
+manzanas 01086, 02086 (dos), 03075 (64x64) y 04080; filas traseras a las calles
+perimetrales con edificios de las manzanas 00106, 01106, 02095, 02105, 03105, 01086,
+02086 (dos), 04075 y 04076—, suelo, aceras, calzadas, pasos, jardines, isla y monumento
+ecuestre procedural como dato propio CC0 (`city_render::plaza`), sin OSM ni Meshy.
+Las manzanas reales completas miden 70–140 m con decenas de volúmenes y no caben en la
+clase 64: se importan por referencia los edificios de fachada a la plaza, con informe de
+descartes del importador. Limitaciones: las parcelas se alinean a la rejilla de módulos
+(no a su posición georreferenciada exacta; el streaming multi-módulo sigue pendiente),
+el interior es cascarón con escalera a la planta 1 (fase 2 parcial, sin distribución),
+la destrucción es por paños de fachada completos (fase 3 sin afinar) y quedan fuera el
+grafo de tráfico/peatones de la plaza y los props de Nico (licencia Meshy). Para verlo: `OC_START="384,118" cargo run -p city_app`.
 
 ## Idea central
 

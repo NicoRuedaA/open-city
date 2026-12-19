@@ -1,0 +1,32 @@
+# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
+# Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
+# Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+district = [1, 0]
+module = [13, 6]
+size = "32x32"
+facing = "South"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
+license = "CC-BY-4.0"
+provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 5090
+generator_version = 2
+place = "Edificio 0509001DD7800H, manzana 05090, entorno de la Plaça d'Espanya, Palma"
+origin_lon_lat = [2.655431, 39.575849]
+rotation_deg = -48.53
+
+[[source.buildings]]
+reference = "0509001DD7800H_part1"
+floors = 2
+use = "1_residential"
+year = 1939
+polygon = [[7.65, -3.02], [7.60, -12.93], [4.16, -12.99], [3.99, -2.99]]
+
+[[source.buildings]]
+reference = "0509001DD7800H_part2"
+floors = 5
+use = "1_residential"
+year = 1939
+polygon = [[4.16, -12.99], [-7.36, -13.00], [-7.65, 7.87], [7.44, 7.93], [7.65, -3.02], [3.99, -2.99]]

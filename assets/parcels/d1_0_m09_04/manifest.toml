@@ -1,0 +1,39 @@
+# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
+# Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
+# Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+district = [1, 0]
+module = [9, 4]
+size = "64x64"
+facing = "South"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
+license = "CC-BY-4.0"
+provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 1913
+generator_version = 2
+place = "Hostal Términus, Plaça d'Espanya, Palma"
+origin_lon_lat = [2.653952, 39.576353]
+rotation_deg = 42.08
+
+[[source.buildings]]
+reference = "0511002DD7801B_part1"
+floors = 1
+use = "3_industrial"
+year = 1913
+polygon = [[-21.53, -8.60], [-21.25, 2.46], [-17.22, 2.70], [-17.07, -8.91]]
+
+[[source.buildings]]
+reference = "0511002DD7801B_part2"
+floors = 2
+use = "3_industrial"
+year = 1913
+polygon = [[-17.22, 2.70], [-16.16, 2.34], [21.50, 2.44], [21.53, -9.06], [-4.73, -9.33], [-4.77, -8.99], [-16.86, -8.94]]
+
+[[source.buildings]]
+reference = "0511002DD7801B_part24"
+floors = 1
+use = "3_industrial"
+year = 1913
+polygon = [[-19.09, -26.00], [-21.17, -24.72], [-21.49, -23.54], [-21.53, -8.60], [-16.86, -8.94], [-16.69, -25.78]]

@@ -31,8 +31,8 @@ struct PilotState {
 /// Pies del jugador al empezar: acera frente a la puerta del piloto (portal 1 en z = 20).
 const PLAYER_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 
-/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="312,30"` frente al Hostal Términus
-/// importado, parcela d1_0_m01_01).
+/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="384,118"` en la Plaça d'Espanya
+/// importada, distrito 1, mirando al monumento y a la fila sur).
 fn player_start() -> Vec3 {
     if let Ok(spec) = std::env::var("OC_START") {
         let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
@@ -153,13 +153,14 @@ fn setup(
     // esta vertical slice es el del chunk del piloto.
     let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
     commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
-    // Luz ambiental, cielo y sol de mañana NE: sin ellos la fachada en sombra quedaba negra
-    // y el fondo era negro (capturas del Hostal Términus, 2026-12-19).
-    commands.spawn(AmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 600.0, ..default() });
+    // Luz ambiental, cielo y sol del este: sin ellos la fachada en sombra quedaba negra
+    // y el fondo era negro (capturas del Hostal Términus, 2026-12-19). Desde el este no
+    // queda ninguna fila de la plaza importada completamente en sombra.
+    commands.spawn(AmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 900.0, ..default() });
     commands.insert_resource(ClearColor(Color::srgb(0.62, 0.74, 0.86)));
     commands.spawn((
         DirectionalLight { illuminance: 10_000.0, shadow_maps_enabled: true, ..default() },
-        Transform::from_xyz(80.0, 120.0, -60.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_xyz(520.0, 200.0, 170.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
     ));
     // yaw = π: la cámara mira hacia +Z (la fachada del piloto).
     commands.spawn((MainCamera { yaw: std::f32::consts::PI, pitch: -0.2 }, Camera3d::default(), Transform::default()));
