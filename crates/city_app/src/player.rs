@@ -73,7 +73,6 @@ impl Plugin for PlayerPlugin {
                     player_input,
                     interact,
                     smooth_player_facing,
-                    crate::pedestrian::animate,
                     (third_person_camera, fly_camera),
                     update_viewer,
                 )
@@ -375,9 +374,6 @@ fn update_viewer(cam: Query<&Transform, With<MainCamera>>, mut viewer: ResMut<Vi
     }
 }
 
-/// Semilla del aspecto del jugador (elegible con `OC_PLAYER_SEED`).
-pub const PLAYER_SEED: u64 = 110;
-
 /// Raíz visual del jugador: cuelga del cuerpo físico y gira suavizada hacia
 /// la dirección de marcha (el cuerpo de Tnua gira de golpe; el modelo no).
 #[derive(Component, Debug)]
@@ -386,118 +382,41 @@ pub struct PlayerVisualRoot {
     placed: bool,
 }
 
-/// Sustituye la cápsula provisional del jugador por el modelo procedural de
-/// peatón (misma generación y marcha que los peatones, semilla fija), con
-/// idle, andar, correr y pose de salto vía `pedestrian::animate`. Si los
-/// assets no cargan, se queda la cápsula.
-#[allow(clippy::too_many_arguments)]
+/// Personaje Rocketbox del jugador (fase 2): identidad elegible con
+/// `OC_PLAYER_IDENTITY=<Id|índice>` (por defecto `Male_Adult_04`), sin
+/// tinte ni escala. La animación idle/andar/correr/salto la pone
+/// `rocketbox::drive_animation` según la velocidad real; la cápsula
+/// provisional se retira cuando la escena carga. Al conducir se oculta
+/// con el cuerpo, como antes.
 fn attach_player_visual(
     mut commands: Commands,
     mut tried: Local<bool>,
-    root: Option<Res<crate::parcel::AssetsRoot>>,
-    meshes: Option<ResMut<Assets<Mesh>>>,
-    materials: Option<ResMut<Assets<StandardMaterial>>>,
-    images: Option<ResMut<Assets<Image>>>,
-    bindposes: Option<ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>>,
-    player: Query<Entity, (With<PlayerCharacter>, Without<crate::pedestrian::PedestrianAnim>)>,
+    player: Query<Entity, With<PlayerCharacter>>,
+    existing: Query<(), With<PlayerVisualRoot>>,
 ) {
-    if *tried {
+    if *tried || !existing.is_empty() {
         return;
     }
     let Ok(pe) = player.single() else { return };
-    let (Some(root), Some(mut meshes), Some(mut materials), Some(mut images), Some(mut bindposes)) =
-        (root, meshes, materials, images, bindposes)
-    else {
-        return;
-    };
     *tried = true;
-    let library = match crate::pedestrian_gen::PedestrianLibrary::load(&root.0) {
-        Ok(l) => l,
-        Err(e) => {
-            warn!("modelo del jugador no disponible ({e}); se queda la cápsula");
-            return;
-        }
-    };
-    let seed = std::env::var("OC_PLAYER_SEED")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(PLAYER_SEED);
-    let params = library.params(seed);
-    let atlas = Image::from_buffer(
-        library.atlas_png(),
-        bevy::image::ImageType::Extension("png"),
-        bevy::image::CompressedImageFormats::NONE,
-        true,
-        bevy::image::ImageSampler::Default,
-        bevy::asset::RenderAssetUsages::default(),
-    )
-    .ok()
-    .map(|img| images.add(img));
-    let material = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        base_color_texture: atlas,
-        perceptual_roughness: 0.92,
-        reflectance: 0.28,
-        double_sided: true,
-        cull_mode: None,
-        ..default()
-    });
-    let mesh = meshes.add(library.mesh(&params));
     // Origen del modelo en los pies; el cuerpo físico va a FLOAT_HEIGHT_M
-    // sobre el suelo, así que la raíz visual baja esa altura.
-    let visual_root = commands
-        .spawn((
-            Name::new("jugador visual"),
-            PlayerVisualRoot { yaw: 0.0, placed: false },
-            Transform::from_xyz(0.0, -FLOAT_HEIGHT_M, 0.0),
-            ChildOf(pe),
-        ))
-        .id();
-    let bind = crate::pedestrian_anim::skeleton(&params);
-    let mut joints: Vec<Entity> = Vec::with_capacity(bind.len());
-    for (i, pos) in bind.iter().enumerate() {
-        let local = match crate::pedestrian_anim::PARENTS[i] {
-            Some(parent) => *pos - bind[parent],
-            None => *pos,
-        };
-        let joint = commands
-            .spawn((Name::new(format!("hueso jugador {i}")), Transform::from_translation(local)))
-            .id();
-        match crate::pedestrian_anim::PARENTS[i] {
-            Some(parent) => {
-                commands.entity(joints[parent]).add_child(joint);
-            }
-            None => {
-                commands.entity(visual_root).add_child(joint);
-            }
-        }
-        joints.push(joint);
-    }
-    let inverse = bindposes.add(bevy::mesh::skinning::SkinnedMeshInverseBindposes::from(
-        crate::pedestrian_anim::inverse_bindposes(&params),
+    // sobre el suelo, así que la raíz visual baja esa altura. El modelo
+    // mira a +Z y el frente visual es -Z: yaw_offset = pi.
+    commands.spawn((
+        Name::new("jugador visual"),
+        PlayerVisualRoot { yaw: 0.0, placed: false },
+        Transform::from_xyz(0.0, -FLOAT_HEIGHT_M, 0.0),
+        Visibility::default(),
+        crate::rocketbox::RocketboxAvatar::new(
+            crate::rocketbox::player_identity(),
+            0,
+            0.0,
+            std::f32::consts::PI,
+        )
+        .plain()
+        .with_capsule_entity(pe),
+        ChildOf(pe),
     ));
-    commands.entity(visual_root).with_child((
-        Mesh3d(mesh),
-        MeshMaterial3d(material),
-        Transform::default(),
-        bevy::mesh::skinning::SkinnedMesh { inverse_bindposes: inverse, joints: joints.clone() },
-        bevy::camera::visibility::NoFrustumCulling,
-    ));
-    commands.entity(pe).insert(crate::pedestrian::PedestrianAnim {
-        joints,
-        bind,
-        escala: params.escala,
-        phase: 0.0,
-        amp: 0.0,
-        // Los huesos cuelgan de la raíz visual (ya bajada), no del cuerpo.
-        root_offset_y: 0.0,
-        air: 0.0,
-        ground_y: f32::NAN,
-        prev: Vec3::ZERO,
-        placed_once: false,
-    });
-    // Fuera la cápsula provisional.
-    commands.entity(pe).remove::<(Mesh3d, MeshMaterial3d<StandardMaterial>)>();
 }
 
 /// Gira el modelo hacia la dirección de marcha con suavizado angular, para

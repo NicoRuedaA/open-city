@@ -255,7 +255,7 @@
       ],
       "morph_targets_removed": 134,
       "pelvis_m": 0.9233,
-      "seconds": 1.7,
+      "seconds": 1.8,
       "sex": "female",
       "texture_bytes": 4914624,
       "texture_gpu_bytes": 9786707,
@@ -530,194 +530,6 @@
         "idle_breathe",
         "stroll"
       ],
-      "id": "Police_Male_05",
-      "lods": [
-        {
-          "bytes": 427412,
-          "file": "lod0.glb",
-          "name": "lod0",
-          "prims": 2,
-          "tris": 7694,
-          "verts": 4756
-        },
-        {
-          "bytes": 281516,
-          "file": "lod1.glb",
-          "name": "lod1",
-          "prims": 2,
-          "tris": 3460,
-          "verts": 2440
-        },
-        {
-          "bytes": 198264,
-          "file": "lod2.glb",
-          "name": "lod2",
-          "prims": 2,
-          "tris": 1230,
-          "verts": 1096
-        }
-      ],
-      "materials": [
-        "m169_body",
-        "m169_head"
-      ],
-      "morph_targets_removed": 67,
-      "pelvis_m": 0.8952,
-      "seconds": 1.4,
-      "sex": "male",
-      "texture_bytes": 4253350,
-      "texture_gpu_bytes": 8388606,
-      "textures": [
-        {
-          "bytes": 910860,
-          "file": "tex/m169_body_normal.ktx2",
-          "height": 1024,
-          "name": "m169_body_normal",
-          "srgb": false,
-          "width": 1024
-        },
-        {
-          "bytes": 709263,
-          "file": "tex/m169_body_color.ktx2",
-          "height": 1024,
-          "name": "m169_body_color",
-          "srgb": true,
-          "width": 1024
-        },
-        {
-          "bytes": 203734,
-          "file": "tex/m169_body_roughness.ktx2",
-          "height": 1024,
-          "name": "m169_body_roughness",
-          "srgb": false,
-          "width": 1024
-        },
-        {
-          "bytes": 950461,
-          "file": "tex/m169_head_normal.ktx2",
-          "height": 1024,
-          "name": "m169_head_normal",
-          "srgb": false,
-          "width": 1024
-        },
-        {
-          "bytes": 918227,
-          "file": "tex/m169_head_color.ktx2",
-          "height": 1024,
-          "name": "m169_head_color",
-          "srgb": true,
-          "width": 1024
-        },
-        {
-          "bytes": 560805,
-          "file": "tex/m169_head_roughness.ktx2",
-          "height": 1024,
-          "name": "m169_head_roughness",
-          "srgb": false,
-          "width": 1024
-        }
-      ]
-    },
-    {
-      "clips": [
-        "walk",
-        "idle_breathe",
-        "stroll"
-      ],
-      "id": "Police_Male_06",
-      "lods": [
-        {
-          "bytes": 414284,
-          "file": "lod0.glb",
-          "name": "lod0",
-          "prims": 2,
-          "tris": 7492,
-          "verts": 4527
-        },
-        {
-          "bytes": 272232,
-          "file": "lod1.glb",
-          "name": "lod1",
-          "prims": 2,
-          "tris": 3370,
-          "verts": 2272
-        },
-        {
-          "bytes": 192844,
-          "file": "lod2.glb",
-          "name": "lod2",
-          "prims": 2,
-          "tris": 1196,
-          "verts": 996
-        }
-      ],
-      "materials": [
-        "m175_body",
-        "m175_head"
-      ],
-      "morph_targets_removed": 67,
-      "pelvis_m": 0.8952,
-      "seconds": 1.5,
-      "sex": "male",
-      "texture_bytes": 3805701,
-      "texture_gpu_bytes": 8388606,
-      "textures": [
-        {
-          "bytes": 964492,
-          "file": "tex/m175_body_normal.ktx2",
-          "height": 1024,
-          "name": "m175_body_normal",
-          "srgb": false,
-          "width": 1024
-        },
-        {
-          "bytes": 855822,
-          "file": "tex/m175_body_color.ktx2",
-          "height": 1024,
-          "name": "m175_body_color",
-          "srgb": true,
-          "width": 1024
-        },
-        {
-          "bytes": 249975,
-          "file": "tex/m175_body_roughness.ktx2",
-          "height": 1024,
-          "name": "m175_body_roughness",
-          "srgb": false,
-          "width": 1024
-        },
-        {
-          "bytes": 698470,
-          "file": "tex/m175_head_normal.ktx2",
-          "height": 1024,
-          "name": "m175_head_normal",
-          "srgb": false,
-          "width": 1024
-        },
-        {
-          "bytes": 786496,
-          "file": "tex/m175_head_color.ktx2",
-          "height": 1024,
-          "name": "m175_head_color",
-          "srgb": true,
-          "width": 1024
-        },
-        {
-          "bytes": 250446,
-          "file": "tex/m175_head_roughness.ktx2",
-          "height": 1024,
-          "name": "m175_head_roughness",
-          "srgb": false,
-          "width": 1024
-        }
-      ]
-    },
-    {
-      "clips": [
-        "walk",
-        "idle_breathe",
-        "stroll"
-      ],
       "id": "Male_Adult_08",
       "lods": [
         {
@@ -752,7 +564,7 @@
       ],
       "morph_targets_removed": 67,
       "pelvis_m": 0.8952,
-      "seconds": 1.9,
+      "seconds": 1.8,
       "sex": "male",
       "texture_bytes": 4726795,
       "texture_gpu_bytes": 9786707,
@@ -1204,6 +1016,1256 @@
           "file": "tex/m027_head_roughness.ktx2",
           "height": 1024,
           "name": "m027_head_roughness",
+          "srgb": false,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Female_Adult_02",
+      "lods": [
+        {
+          "bytes": 486740,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 8940,
+          "verts": 5666
+        },
+        {
+          "bytes": 309792,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4020,
+          "verts": 2832
+        },
+        {
+          "bytes": 211596,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1452,
+          "verts": 1240
+        }
+      ],
+      "materials": [
+        "f002_body",
+        "f002_head",
+        "f002_opacity"
+      ],
+      "morph_targets_removed": 67,
+      "pelvis_m": 0.9233,
+      "seconds": 2,
+      "sex": "female",
+      "texture_bytes": 4969785,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 967295,
+          "file": "tex/f002_body_normal.ktx2",
+          "height": 1024,
+          "name": "f002_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 945571,
+          "file": "tex/f002_body_color.ktx2",
+          "height": 1024,
+          "name": "f002_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 223843,
+          "file": "tex/f002_body_roughness.ktx2",
+          "height": 1024,
+          "name": "f002_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 957806,
+          "file": "tex/f002_head_normal.ktx2",
+          "height": 1024,
+          "name": "f002_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 1035524,
+          "file": "tex/f002_head_color.ktx2",
+          "height": 1024,
+          "name": "f002_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 214059,
+          "file": "tex/f002_head_roughness.ktx2",
+          "height": 1024,
+          "name": "f002_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 625687,
+          "file": "tex/f002_opacity_color.ktx2",
+          "height": 1024,
+          "name": "f002_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Male_Adult_01",
+      "lods": [
+        {
+          "bytes": 429476,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 7440,
+          "verts": 4803
+        },
+        {
+          "bytes": 287104,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3454,
+          "verts": 2526
+        },
+        {
+          "bytes": 207252,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1324,
+          "verts": 1236
+        }
+      ],
+      "materials": [
+        "m002_body",
+        "m002_head",
+        "m002_opacity"
+      ],
+      "morph_targets_removed": 134,
+      "pelvis_m": 0.8952,
+      "seconds": 1.9,
+      "sex": "male",
+      "texture_bytes": 4708859,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 873636,
+          "file": "tex/m002_body_normal.ktx2",
+          "height": 1024,
+          "name": "m002_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 962514,
+          "file": "tex/m002_body_color.ktx2",
+          "height": 1024,
+          "name": "m002_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 251668,
+          "file": "tex/m002_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m002_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 714302,
+          "file": "tex/m002_head_normal.ktx2",
+          "height": 1024,
+          "name": "m002_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 804782,
+          "file": "tex/m002_head_color.ktx2",
+          "height": 1024,
+          "name": "m002_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 446450,
+          "file": "tex/m002_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m002_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 655507,
+          "file": "tex/m002_opacity_color.ktx2",
+          "height": 1024,
+          "name": "m002_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Female_Adult_05",
+      "lods": [
+        {
+          "bytes": 477624,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 8288,
+          "verts": 5566
+        },
+        {
+          "bytes": 316152,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3946,
+          "verts": 2963
+        },
+        {
+          "bytes": 225940,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1660,
+          "verts": 1492
+        }
+      ],
+      "materials": [
+        "f005_body",
+        "f005_head",
+        "f005_opacity"
+      ],
+      "morph_targets_removed": 134,
+      "pelvis_m": 0.9233,
+      "seconds": 1.9,
+      "sex": "female",
+      "texture_bytes": 4770151,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 970967,
+          "file": "tex/f005_body_normal.ktx2",
+          "height": 1024,
+          "name": "f005_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 1073116,
+          "file": "tex/f005_body_color.ktx2",
+          "height": 1024,
+          "name": "f005_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 243540,
+          "file": "tex/f005_body_roughness.ktx2",
+          "height": 1024,
+          "name": "f005_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 711690,
+          "file": "tex/f005_head_normal.ktx2",
+          "height": 1024,
+          "name": "f005_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 823739,
+          "file": "tex/f005_head_color.ktx2",
+          "height": 1024,
+          "name": "f005_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 212162,
+          "file": "tex/f005_head_roughness.ktx2",
+          "height": 1024,
+          "name": "f005_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 734937,
+          "file": "tex/f005_opacity_color.ktx2",
+          "height": 1024,
+          "name": "f005_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Male_Adult_06",
+      "lods": [
+        {
+          "bytes": 426420,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 7456,
+          "verts": 4743
+        },
+        {
+          "bytes": 280928,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3434,
+          "verts": 2410
+        },
+        {
+          "bytes": 198484,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1262,
+          "verts": 1075
+        }
+      ],
+      "materials": [
+        "m011_body",
+        "m011_head",
+        "m011_opacity"
+      ],
+      "morph_targets_removed": 67,
+      "pelvis_m": 0.8952,
+      "seconds": 2.3,
+      "sex": "male",
+      "texture_bytes": 4947400,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 924390,
+          "file": "tex/m011_body_normal.ktx2",
+          "height": 1024,
+          "name": "m011_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 942491,
+          "file": "tex/m011_body_color.ktx2",
+          "height": 1024,
+          "name": "m011_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 227129,
+          "file": "tex/m011_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m011_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 798684,
+          "file": "tex/m011_head_normal.ktx2",
+          "height": 1024,
+          "name": "m011_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 825495,
+          "file": "tex/m011_head_color.ktx2",
+          "height": 1024,
+          "name": "m011_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 469801,
+          "file": "tex/m011_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m011_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 759410,
+          "file": "tex/m011_opacity_color.ktx2",
+          "height": 1024,
+          "name": "m011_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Female_Adult_09",
+      "lods": [
+        {
+          "bytes": 491736,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 9032,
+          "verts": 5752
+        },
+        {
+          "bytes": 318732,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4210,
+          "verts": 2982
+        },
+        {
+          "bytes": 222536,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1662,
+          "verts": 1426
+        }
+      ],
+      "materials": [
+        "f009_body",
+        "f009_head",
+        "f009_opacity"
+      ],
+      "morph_targets_removed": 134,
+      "pelvis_m": 0.9233,
+      "seconds": 1.8,
+      "sex": "female",
+      "texture_bytes": 4748675,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 1025460,
+          "file": "tex/f009_body_normal.ktx2",
+          "height": 1024,
+          "name": "f009_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 931317,
+          "file": "tex/f009_body_color.ktx2",
+          "height": 1024,
+          "name": "f009_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 193284,
+          "file": "tex/f009_body_roughness.ktx2",
+          "height": 1024,
+          "name": "f009_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 836119,
+          "file": "tex/f009_head_normal.ktx2",
+          "height": 1024,
+          "name": "f009_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 925289,
+          "file": "tex/f009_head_color.ktx2",
+          "height": 1024,
+          "name": "f009_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 277455,
+          "file": "tex/f009_head_roughness.ktx2",
+          "height": 1024,
+          "name": "f009_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 559751,
+          "file": "tex/f009_opacity_color.ktx2",
+          "height": 1024,
+          "name": "f009_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Male_Adult_09",
+      "lods": [
+        {
+          "bytes": 417532,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 7426,
+          "verts": 4576
+        },
+        {
+          "bytes": 272604,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3340,
+          "verts": 2261
+        },
+        {
+          "bytes": 193168,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1194,
+          "verts": 981
+        }
+      ],
+      "materials": [
+        "m017_body",
+        "m017_head",
+        "m017_opacity"
+      ],
+      "morph_targets_removed": 134,
+      "pelvis_m": 0.8952,
+      "seconds": 1.9,
+      "sex": "male",
+      "texture_bytes": 4817190,
+      "texture_gpu_bytes": 9087657,
+      "textures": [
+        {
+          "bytes": 889380,
+          "file": "tex/m017_body_normal.ktx2",
+          "height": 1024,
+          "name": "m017_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 830387,
+          "file": "tex/m017_body_color.ktx2",
+          "height": 1024,
+          "name": "m017_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 361871,
+          "file": "tex/m017_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m017_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 879140,
+          "file": "tex/m017_head_normal.ktx2",
+          "height": 1024,
+          "name": "m017_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 909075,
+          "file": "tex/m017_head_color.ktx2",
+          "height": 1024,
+          "name": "m017_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 648717,
+          "file": "tex/m017_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m017_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 298620,
+          "file": "tex/m017_opacity_color.ktx2",
+          "height": 512,
+          "name": "m017_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Female_Adult_13",
+      "lods": [
+        {
+          "bytes": 485060,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 8708,
+          "verts": 5661
+        },
+        {
+          "bytes": 314788,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4060,
+          "verts": 2924
+        },
+        {
+          "bytes": 218460,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1606,
+          "verts": 1354
+        }
+      ],
+      "materials": [
+        "f019_body",
+        "f019_head",
+        "f019_opacity"
+      ],
+      "morph_targets_removed": 134,
+      "pelvis_m": 0.9233,
+      "seconds": 1.9,
+      "sex": "female",
+      "texture_bytes": 4756056,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 910324,
+          "file": "tex/f019_body_normal.ktx2",
+          "height": 1024,
+          "name": "f019_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 876278,
+          "file": "tex/f019_body_color.ktx2",
+          "height": 1024,
+          "name": "f019_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 285158,
+          "file": "tex/f019_body_roughness.ktx2",
+          "height": 1024,
+          "name": "f019_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 762719,
+          "file": "tex/f019_head_normal.ktx2",
+          "height": 1024,
+          "name": "f019_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 929515,
+          "file": "tex/f019_head_color.ktx2",
+          "height": 1024,
+          "name": "f019_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 389892,
+          "file": "tex/f019_head_roughness.ktx2",
+          "height": 1024,
+          "name": "f019_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 602170,
+          "file": "tex/f019_opacity_color.ktx2",
+          "height": 1024,
+          "name": "f019_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Male_Adult_13",
+      "lods": [
+        {
+          "bytes": 379568,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 6710,
+          "verts": 3949
+        },
+        {
+          "bytes": 251856,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3018,
+          "verts": 1920
+        },
+        {
+          "bytes": 182056,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1072,
+          "verts": 802
+        }
+      ],
+      "materials": [
+        "m010_body",
+        "m010_head"
+      ],
+      "morph_targets_removed": 67,
+      "pelvis_m": 0.8952,
+      "seconds": 1.3,
+      "sex": "male",
+      "texture_bytes": 3999156,
+      "texture_gpu_bytes": 8388606,
+      "textures": [
+        {
+          "bytes": 963938,
+          "file": "tex/m010_body_normal.ktx2",
+          "height": 1024,
+          "name": "m010_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 900216,
+          "file": "tex/m010_body_color.ktx2",
+          "height": 1024,
+          "name": "m010_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 153861,
+          "file": "tex/m010_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m010_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 779898,
+          "file": "tex/m010_head_normal.ktx2",
+          "height": 1024,
+          "name": "m010_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 822004,
+          "file": "tex/m010_head_color.ktx2",
+          "height": 1024,
+          "name": "m010_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 379239,
+          "file": "tex/m010_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m010_head_roughness",
+          "srgb": false,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Female_Adult_17",
+      "lods": [
+        {
+          "bytes": 462272,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 8516,
+          "verts": 5245
+        },
+        {
+          "bytes": 301020,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3998,
+          "verts": 2666
+        },
+        {
+          "bytes": 213240,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 1640,
+          "verts": 1250
+        }
+      ],
+      "materials": [
+        "f006_body",
+        "f006_head",
+        "f006_opacity"
+      ],
+      "morph_targets_removed": 134,
+      "pelvis_m": 0.9233,
+      "seconds": 1.9,
+      "sex": "female",
+      "texture_bytes": 4833018,
+      "texture_gpu_bytes": 9786707,
+      "textures": [
+        {
+          "bytes": 838286,
+          "file": "tex/f006_body_normal.ktx2",
+          "height": 1024,
+          "name": "f006_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 936907,
+          "file": "tex/f006_body_color.ktx2",
+          "height": 1024,
+          "name": "f006_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 232370,
+          "file": "tex/f006_body_roughness.ktx2",
+          "height": 1024,
+          "name": "f006_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 883921,
+          "file": "tex/f006_head_normal.ktx2",
+          "height": 1024,
+          "name": "f006_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 940296,
+          "file": "tex/f006_head_color.ktx2",
+          "height": 1024,
+          "name": "f006_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 354281,
+          "file": "tex/f006_head_roughness.ktx2",
+          "height": 1024,
+          "name": "f006_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 646957,
+          "file": "tex/f006_opacity_color.ktx2",
+          "height": 1024,
+          "name": "f006_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Male_Adult_17",
+      "lods": [
+        {
+          "bytes": 402308,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 7084,
+          "verts": 4343
+        },
+        {
+          "bytes": 263872,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3184,
+          "verts": 2132
+        },
+        {
+          "bytes": 188284,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1132,
+          "verts": 915
+        }
+      ],
+      "materials": [
+        "m022_body",
+        "m022_head"
+      ],
+      "morph_targets_removed": 67,
+      "pelvis_m": 0.8952,
+      "seconds": 1.4,
+      "sex": "male",
+      "texture_bytes": 4450064,
+      "texture_gpu_bytes": 8388606,
+      "textures": [
+        {
+          "bytes": 1033946,
+          "file": "tex/m022_body_normal.ktx2",
+          "height": 1024,
+          "name": "m022_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 934201,
+          "file": "tex/m022_body_color.ktx2",
+          "height": 1024,
+          "name": "m022_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 215275,
+          "file": "tex/m022_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m022_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 961225,
+          "file": "tex/m022_head_normal.ktx2",
+          "height": 1024,
+          "name": "m022_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 857342,
+          "file": "tex/m022_head_color.ktx2",
+          "height": 1024,
+          "name": "m022_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 448075,
+          "file": "tex/m022_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m022_head_roughness",
+          "srgb": false,
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Police_Male_01",
+      "lods": [
+        {
+          "bytes": 484960,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 8687,
+          "verts": 5696
+        },
+        {
+          "bytes": 314220,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 3907,
+          "verts": 2965
+        },
+        {
+          "bytes": 219732,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 1505,
+          "verts": 1425
+        }
+      ],
+      "materials": [
+        "m220_body",
+        "m220_head",
+        "m220_equipment",
+        "m220_pistol"
+      ],
+      "morph_targets_removed": 67,
+      "pelvis_m": 0.8952,
+      "seconds": 1.6,
+      "sex": "male",
+      "texture_bytes": 4990689,
+      "texture_gpu_bytes": 9961470,
+      "textures": [
+        {
+          "bytes": 929059,
+          "file": "tex/m220_body_normal.ktx2",
+          "height": 1024,
+          "name": "m220_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 800674,
+          "file": "tex/m220_body_color.ktx2",
+          "height": 1024,
+          "name": "m220_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 205693,
+          "file": "tex/m220_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m220_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 1039942,
+          "file": "tex/m220_head_normal.ktx2",
+          "height": 1024,
+          "name": "m220_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 1003849,
+          "file": "tex/m220_head_color.ktx2",
+          "height": 1024,
+          "name": "m220_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 398405,
+          "file": "tex/m220_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m220_head_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 76189,
+          "file": "tex/m220_equipment_normal.ktx2",
+          "height": 256,
+          "name": "m220_equipment_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 66279,
+          "file": "tex/m220_equipment_color.ktx2",
+          "height": 256,
+          "name": "m220_equipment_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 29636,
+          "file": "tex/m220_equipment_roughness.ktx2",
+          "height": 256,
+          "name": "m220_equipment_roughness",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 157252,
+          "file": "tex/m220_pistol_normal.ktx2",
+          "height": 512,
+          "name": "m220_pistol_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 156698,
+          "file": "tex/m220_pistol_color.ktx2",
+          "height": 512,
+          "name": "m220_pistol_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 127013,
+          "file": "tex/m220_pistol_roughness.ktx2",
+          "height": 512,
+          "name": "m220_pistol_roughness",
+          "srgb": false,
+          "width": 512
+        }
+      ]
+    },
+    {
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Police_Male_07",
+      "lods": [
+        {
+          "bytes": 422516,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 7597,
+          "verts": 4673
+        },
+        {
+          "bytes": 276476,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3417,
+          "verts": 2348
+        },
+        {
+          "bytes": 196208,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1215,
+          "verts": 1058
+        }
+      ],
+      "materials": [
+        "m176_body",
+        "m176_head"
+      ],
+      "morph_targets_removed": 67,
+      "pelvis_m": 0.8952,
+      "seconds": 1.2,
+      "sex": "male",
+      "texture_bytes": 3632109,
+      "texture_gpu_bytes": 8388606,
+      "textures": [
+        {
+          "bytes": 866698,
+          "file": "tex/m176_body_normal.ktx2",
+          "height": 1024,
+          "name": "m176_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 762349,
+          "file": "tex/m176_body_color.ktx2",
+          "height": 1024,
+          "name": "m176_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 242003,
+          "file": "tex/m176_body_roughness.ktx2",
+          "height": 1024,
+          "name": "m176_body_roughness",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 752811,
+          "file": "tex/m176_head_normal.ktx2",
+          "height": 1024,
+          "name": "m176_head_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 784311,
+          "file": "tex/m176_head_color.ktx2",
+          "height": 1024,
+          "name": "m176_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 223937,
+          "file": "tex/m176_head_roughness.ktx2",
+          "height": 1024,
+          "name": "m176_head_roughness",
           "srgb": false,
           "width": 1024
         }

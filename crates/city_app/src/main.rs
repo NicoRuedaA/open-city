@@ -121,7 +121,7 @@ fn main() {
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
     } else if rb_bench {
-        // Solo Rocketbox: la medición no mezcla peatones MakeHuman ni tráfico.
+        // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
         app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin));

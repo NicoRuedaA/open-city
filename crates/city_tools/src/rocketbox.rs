@@ -7,7 +7,7 @@
 //! manifiesto con presupuestos.
 //!
 //! `cargo run -p city_tools -- rocketbox [--source <dir con mid.zip/anim.zip>]`
-//! regenera las 12 identidades de la plaza en `assets/rocketbox/`.
+//! regenera las 22 identidades residentes en `assets/rocketbox/`.
 //! `--all` genera los 115 en `.cache/rocketbox/assets-all/` (no en el repo).
 //! `--mid-url/--anim-url` descargan la fuente si no está en local; en ambos
 //! casos el SHA-256 debe coincidir con el fijado.
@@ -24,23 +24,35 @@ const ANIM_SHA256: &str = "6207bf7754683273a734db57ea5aa4d6f02e14c464b38b0703fe0
 const KTX_VERSION: &str = "4.4.2";
 const KTX_TARBALL_SHA256: &str = "a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245";
 
-/// Las 12 identidades de la plaza (sincronizar con city_app::rocketbox).
-pub const PLAZA_IDS: [&str; 12] = [
+/// Las 22 identidades residentes de la fase 2 (20 civiles + Police_Male_01/07;
+/// Police_Male_05/06 fuera por la gorra de capitán blanco). Sincronizar con
+/// city_app::rocketbox::IDENTITIES.
+pub const RESIDENT_IDS: [&str; 22] = [
     "Female_Adult_03",
     "Male_Adult_04",
     "Female_Adult_01",
     "Male_Adult_03",
     "Female_Adult_07",
-    "Police_Male_05",
-    "Police_Male_06",
     "Male_Adult_08",
     "Female_Adult_11",
     "Male_Adult_15",
     "Female_Adult_14",
     "Male_Adult_20",
+    "Female_Adult_02",
+    "Male_Adult_01",
+    "Female_Adult_05",
+    "Male_Adult_06",
+    "Female_Adult_09",
+    "Male_Adult_09",
+    "Female_Adult_13",
+    "Male_Adult_13",
+    "Female_Adult_17",
+    "Male_Adult_17",
+    "Police_Male_01",
+    "Police_Male_07",
 ];
 
-/// Presupuesto fase 1 (plan de personajes): LOD0 ≤ 15k triángulos,
+/// Presupuesto (fase 1, vigente en fase 2) (plan de personajes): LOD0 ≤ 15k triángulos,
 /// LOD1 ≈ 4k, LOD2 ≈ 1,5k, texturas residentes ≤ ~12 MB por identidad
 /// (BC7 1K × 7 mapas con mips ≈ 9,8 MB) y ≤ 24 identidades residentes.
 const MAX_LOD_TRIS: [u64; 3] = [15_000, 5_000, 2_500];
@@ -224,7 +236,7 @@ fn import(root: &Path, args: &RocketboxArgs) -> Result<(), String> {
     } else if let Some(only) = &args.only {
         cmd.arg("--only").arg(only);
     } else {
-        cmd.arg("--only").arg(PLAZA_IDS.join(","));
+        cmd.arg("--only").arg(RESIDENT_IDS.join(","));
     }
     let stdout = run(&mut cmd)?;
     let identities: serde_json::Value =

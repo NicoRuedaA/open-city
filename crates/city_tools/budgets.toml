@@ -34,24 +34,12 @@ collision_max_triangles = 10000
 collision_max_bytes = 4000000
 max_structural_nodes = 1024
 
-# Peatones generados (MakeHuman CC0). Presupuesto PROVISIONAL pendiente de
-# aprobación de Nico (2026-12-19): el techo anterior de 2.500 triángulos era de
-# la preview web y deformaba los contornos a distancia de juego; con diezmado
-# meshoptimizer y texturas el máximo medido es ~14.100 (cuerpo 6.500 + conjunto
-# 3.000 + calzado 700 + pelo hasta 3.428 el bob + ojos 480; subido el 2026-12-19
-# porque a 10.400 la cara se facetaba en primer plano). Sin LOD de peatón aún.
-# Animación de marcha (2026-12-19): esqueleto procedural de 14 huesos con
-# skinning en GPU; coste CPU ~14 curvas/peatón/fotograma, triángulos sin
-# cambio. LOD de animación a distancia PROVISIONAL pendiente de aprobación:
-# no implementado (40 peatones no lo necesitan aún).
-# [pedestrian]  # sección aún no soportada por el parser
-# max_triangles = 14500
-
-# Peatones Rocketbox (MIT, fase 1 personajes 2026-12-19): LOD0 <= 15.000
-# triángulos (las 12 de la plaza: 7.100-9.200), LOD1 <= 5.000, LOD2 <= 2.500,
-# texturas KTX2/BC7 residentes <= 12 MB GPU por identidad y <= 24 identidades
-# residentes. Lo comprueba `city_tools validate` (comprobación 8) sobre
-# assets/rocketbox/manifiesto.json. Ojo: profesiones con equipo de la fuente
-# completa superan el presupuesto de textura (Police_Female_01: 30 MB) y
-# Military_Male_01/03 el de triángulos (15,4-15,5k): selección residente
-# pendiente de aprobación, no entran en la plaza.
+# Personajes Rocketbox (MIT, fases 1-2, 2026-12-19): LOD0 <= 15.000
+# triángulos, LOD1 <= 5.000, LOD2 <= 2.500, texturas KTX2/BC7 residentes
+# <= 12 MB GPU por identidad, <= 24 identidades residentes y <= ~216 MB
+# GPU en total. Selección residente fase 2 (PROVISIONAL, pendiente de
+# aprobación de Nico): 22 identidades (20 civiles + Police_Male_01/07;
+# Police_Male_05/06 fuera por la gorra de capitán blanco, Police_Female_01
+# por armas y 30 MB de texturas). Lo comprueba `city_tools validate`
+# (comprobación 8) sobre assets/rocketbox/manifiesto.json. MakeHuman
+# retirado en fase 2: sin peatones.bin, atlas ni generador procedural.

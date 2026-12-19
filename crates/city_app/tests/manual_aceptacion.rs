@@ -4,70 +4,43 @@
 //! Cubren los criterios del documento 06 §5 que no tenían test propio; el resto
 //! ya tiene test automático en el repo y el script los incluye por nombre.
 
-use city_app::pedestrian_gen::PedestrianLibrary;
-
 const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
 
-/// Peatones generados (MakeHuman CC0): 200 semillas, presupuesto de triángulos,
-/// variación real de parámetros y malla construible sin ventana.
+/// Personajes Rocketbox (fase 2): selección residente ≤ 24 identidades,
+/// sin Police_Male_05/06 (gorra de capitán blanco), presupuestos de
+/// triángulos por LOD y de texturas GPU del manifiesto, y coincidencia
+/// con las identidades que usa el juego.
 #[test]
 #[ignore = "manual: tools/tests-manuales.sh"]
-fn manual_peatones_generados_presupuesto_y_variacion() {
-    let lib = PedestrianLibrary::load(std::path::Path::new(ASSETS)).expect("assets/pedestrians");
-    let mut max_tris = 0;
-    let mut conjuntos = std::collections::BTreeSet::new();
-    let mut peinados = std::collections::BTreeSet::new();
-    let mut sexos = (0, 0);
-    for seed in 0..200u64 {
-        let p = lib.params(seed * 7919 + 13);
-        assert_eq!(
-            p,
-            lib.params(seed * 7919 + 13),
-            "determinista por semilla"
-        );
-        let tris = lib.triangles(&p);
-        max_tris = max_tris.max(tris);
-        assert!(tris <= 14_500, "semilla {seed}: {tris} triángulos > 14.500");
-        conjuntos.insert(p.conjunto);
-        peinados.insert(p.peinado);
-        if p.sexo > 0.5 {
-            sexos.1 += 1
-        } else {
-            sexos.0 += 1
+fn manual_rocketbox_residentes_presupuesto() {
+    let text = std::fs::read_to_string(format!("{ASSETS}/rocketbox/manifiesto.json"))
+        .expect("assets/rocketbox/manifiesto.json");
+    let m: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let identities = m["identities"].as_array().unwrap();
+    assert!(identities.len() <= 24, "{} identidades residentes > 24", identities.len());
+    let max_tris = [15_000u64, 5_000, 2_500];
+    let mut total_gpu = 0u64;
+    let mut names = Vec::new();
+    for id in identities {
+        let name = id["id"].as_str().unwrap();
+        names.push(name);
+        assert!(name != "Police_Male_05" && name != "Police_Male_06", "{name}: gorra de capitán blanco, fuera");
+        for (lod, max) in max_tris.iter().enumerate() {
+            let tris = id["lods"][lod]["tris"].as_u64().unwrap();
+            assert!(tris <= *max, "{name} lod{lod}: {tris} > {max}");
         }
-        if seed < 8 {
-            let mesh = lib.mesh(&p);
-            assert!(
-                mesh.count_vertices() > 4_000,
-                "vértices: {}",
-                mesh.count_vertices()
-            );
-            // Marcha: pesos de hueso presentes y normalizados (sin vértices
-            // huérfanos que colapsen al origen al animar).
-            let pesos = mesh
-                .attribute(bevy::prelude::Mesh::ATTRIBUTE_JOINT_WEIGHT)
-                .expect("pesos de hueso");
-            assert!(mesh.attribute(bevy::prelude::Mesh::ATTRIBUTE_JOINT_INDEX).is_some());
-            if let bevy::mesh::VertexAttributeValues::Float32x4(pesos) = pesos {
-                assert_eq!(pesos.len(), mesh.count_vertices());
-                for w in pesos {
-                    let suma: f32 = w.iter().sum();
-                    assert!((suma - 1.0).abs() < 0.01, "pesos sin normalizar: {w:?}");
-                }
-            } else {
-                panic!("formato de pesos inesperado");
-            }
-        }
+        let gpu = id["texture_gpu_bytes"].as_u64().unwrap();
+        assert!(gpu <= 12_000_000, "{name}: texturas GPU {gpu} > 12 MB");
+        total_gpu += gpu;
+        let clips: Vec<&str> = id["clips"].as_array().unwrap().iter().filter_map(|c| c.as_str()).collect();
+        assert!(clips.contains(&"walk") && clips.contains(&"idle_breathe"), "{name}: clips {clips:?}");
     }
+    assert!(total_gpu <= 216_000_000, "texturas residentes {total_gpu} > ~216 MB");
+    let game: Vec<&str> = city_app::rocketbox::IDENTITIES.iter().map(|(id, _)| *id).collect();
+    assert_eq!(names, game, "manifiesto y juego deben coincidir");
     println!(
-        "máx. triángulos/peatón vestido: {max_tris}; conjuntos: {}; peinados: {}; sexos: {sexos:?}",
-        conjuntos.len(),
-        peinados.len()
-    );
-    assert!(conjuntos.len() >= 8, "variedad de conjuntos: {conjuntos:?}");
-    assert!(peinados.len() >= 4, "variedad de peinados: {peinados:?}");
-    assert!(
-        sexos.0 > 50 && sexos.1 > 50,
-        "ambos sexos presentes: {sexos:?}"
+        "{} identidades residentes, {:.1} MB de texturas GPU",
+        identities.len(),
+        total_gpu as f64 / 1e6
     );
 }

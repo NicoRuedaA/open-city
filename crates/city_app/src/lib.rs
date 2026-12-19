@@ -3,8 +3,6 @@
 pub mod bench;
 pub mod parcel;
 pub mod pedestrian;
-pub mod pedestrian_anim;
-pub mod pedestrian_gen;
 pub mod police;
 pub mod rocketbox;
 pub mod player;

@@ -10,7 +10,7 @@
 # medición con ventana en la plataforma de referencia, no un test:
 #   OC_BENCH=1 cargo run --release -p city_app   (docs/MEDICION_F1.md)
 set -u
-export PATH="/Users/Mac/.cargo/bin:/Users/Mac/.unity/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/Users/Mac/.cargo/bin:/Users/Mac/.unity/bin:$PATH"
 cd "$(dirname "$0")/.." || exit 1
 fail=0
 run() {
@@ -40,8 +40,8 @@ run cargo test -p city_stream --test f3_pednav -- \
     wall_breach_opens_a_shorter_route_through_the_gap
 run cargo test -p city_sim --lib -- ten_thousand_ticks_without_collisions
 
-# Peatones generados MakeHuman CC0: presupuesto y variación por semilla.
-run cargo test -p city_app --test manual_aceptacion -- --ignored manual_peatones_
+# Personajes Rocketbox: selección residente y presupuestos del manifiesto.
+run cargo test -p city_app --test manual_aceptacion -- --ignored manual_rocketbox_
 
 echo
 if [ "$fail" -eq 0 ]; then

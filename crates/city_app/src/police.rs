@@ -22,7 +22,7 @@
 //! [`RespawnPoint`]. Con el coche en marcha no pueden detenerle; los coches de policía no le
 //! embisten: se detienen detrás (el coche del jugador es un obstáculo del tráfico).
 //!
-//! Los agentes usan la navegación y el movimiento de los peatones (`crate::pedestrian`).
+//! Los agentes usan la navegación y el movimiento de los peatones (`crate::pedestrian`) y avatar Rocketbox de policía (`crate::rocketbox`).
 
 use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
 use crate::player::{Driving, Notice};
@@ -130,10 +130,8 @@ struct CarVisual {
     body: Handle<Mesh>,
     cabin: Handle<Mesh>,
     lamp: Handle<Mesh>,
-    agent: Handle<Mesh>,
     white: Handle<StandardMaterial>,
     glass: Handle<StandardMaterial>,
-    agent_mat: Handle<StandardMaterial>,
     /// Apagada, azul encendida, roja encendida.
     lamps: [Handle<StandardMaterial>; 3],
 }
@@ -221,10 +219,8 @@ fn dispatch(
                 body: meshes.add(Cuboid::new(VEHICLE_WIDTH_M, CAR_HEIGHT - 0.4, VEHICLE_LENGTH_M)),
                 cabin: meshes.add(Cuboid::new(VEHICLE_WIDTH_M - 0.2, 0.5, VEHICLE_LENGTH_M * 0.5)),
                 lamp: meshes.add(Cuboid::new(0.5, 0.15, 0.25)),
-                agent: meshes.add(Capsule3d::new(0.25, 1.2)),
                 white: materials.add(Color::srgb(0.92, 0.92, 0.95)),
                 glass: materials.add(Color::srgb(0.1, 0.12, 0.15)),
-                agent_mat: materials.add(Color::srgb(0.1, 0.2, 0.75)),
                 lamps: [
                     lamp(&mut materials, Color::srgb(0.2, 0.2, 0.25), LinearRgba::BLACK),
                     lamp(&mut materials, Color::srgb(0.1, 0.3, 1.0), LinearRgba::rgb(0.3, 0.8, 6.0)),
@@ -495,8 +491,15 @@ fn drive_cars(
                             Transform::from_xyz(from[0], from[1] + HALF_HEIGHT, from[2]),
                             Visibility::Hidden,
                         ));
-                        if let Some(vis) = visual.as_ref() {
-                            e.insert((Mesh3d(vis.agent.clone()), MeshMaterial3d(vis.agent_mat.clone())));
+                        if visual.is_some() {
+                            // Avatar Rocketbox de policía (fase 2): alterna
+                            // Police_Male_01/07, sin gorra de capitán blanco.
+                            e.insert(crate::rocketbox::RocketboxAvatar::new(
+                                crate::rocketbox::police_identity(*spawned),
+                                0x9_0000 ^ *spawned,
+                                -HALF_HEIGHT,
+                                std::f32::consts::PI,
+                            ));
                         }
                         let id = e.id();
                         if let Some(req) = p.request(id, Some(from)) {

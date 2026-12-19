@@ -156,7 +156,16 @@ function isSrgb(texture) {
 async function textureToKtx2(texture, workDir) {
   const name = texture.getName();
   const webp = texture.getImage();
-  const png = await sharp(Buffer.from(webp)).png().toBuffer();
+  // Mapas de equipo (equipment/pistol/helmet/armas) a <=512 px: son
+  // accesorios y a 1024 disparan el presupuesto por identidad (p. ej.
+  // Police_Male_01: 14,7 MB GPU); cuerpo y cabeza quedan a 1024.
+  const accessory = !/_(body|head|opacity)_/.test(name);
+  let img = sharp(Buffer.from(webp));
+  const srcMeta = await img.metadata();
+  if (accessory && srcMeta.width > 512) {
+    img = img.resize({ width: 512 });
+  }
+  const png = await img.png().toBuffer();
   const meta = await sharp(png).metadata();
   const pngPath = path.join(workDir, `${name}.png`);
   const uastcPath = path.join(workDir, `${name}.uastc.ktx2`);
