@@ -52,6 +52,7 @@ assets/parcels/d0_0_m01_01/
 ```
 - El nombre de la carpeta sigue el formato `d<district.x>_<district.z>_m<mx:02>_<mz:02>` (documento 03 §2).
 - En parcelas `Procedural`, la carpeta contiene solo `manifest.toml` (con `archetype`, `seed` y `generator_version`). El generador produce el resto de los datos (documento 03 §4).
+- En parcelas `Imported` (docs/PLAN_IMPORTAR_MAPA.md) la carpeta contiene solo `manifest.toml`: `[source] kind = "imported"` con semilla, versión del generador, lugar, origen lon/lat, giro aplicado y un `[[source.buildings]]` por volumen (referencia catastral, plantas, uso, año y polígono de huella en metros locales). La escribe `city_tools import` desde el Catastro INSPIRE BU; la geometría la genera `city_procgen` y se valida con las mismas comprobaciones y presupuestos por clase de tamaño. La licencia es `CC-BY-4.0` por la atribución de los datos (docs/FUENTES_Y_LICENCIAS.md).
 
 ## 4. Control de Versiones y Binarios
 - **Git LFS obligatorio** para `.glb`, `.ktx2`, `.png`, `.ogg` y `.wav`.

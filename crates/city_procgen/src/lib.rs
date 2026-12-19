@@ -5,6 +5,7 @@
 //! La salida es función pura de `(archetype, seed, generator_version, size)`.
 
 pub mod building;
+pub mod imported;
 pub mod glb;
 pub mod mesh;
 
@@ -73,10 +74,25 @@ pub fn generate(archetype: &str, seed: u64, generator_version: u32, size: Manife
 /// Si el manifiesto es procedural, devuelve una copia con los nodos y portales generados, y la
 /// salida del generador. `Ok(None)` para parcelas manuales.
 pub fn expand_manifest(m: &ParcelManifest) -> Result<Option<(ParcelManifest, Generated)>, ProcgenError> {
-    let ManifestSource::Procedural { archetype, seed, generator_version } = &m.source else {
-        return Ok(None);
+    let g = match &m.source {
+        ManifestSource::Handcrafted => return Ok(None),
+        ManifestSource::Procedural { archetype, seed, generator_version } => generate(archetype, *seed, *generator_version, m.size)?,
+        ManifestSource::Imported { seed, generator_version, buildings, .. } => {
+            if *generator_version != imported::IMPORTED_GENERATOR_VERSION {
+                return Err(ProcgenError::VersionMismatch { declared: *generator_version, current: imported::IMPORTED_GENERATOR_VERSION });
+            }
+            let out = imported::generate(*seed, buildings);
+            let tag = format!("city_procgen importado v{} seed={seed}", imported::IMPORTED_GENERATOR_VERSION);
+            let [a, b, c, d, e] = &out.scenes;
+            Generated {
+                nodes: out.nodes,
+                portals: out.portals,
+                height_m: out.height_m,
+                floors: out.floors,
+                files: [glb::write(a, &tag), glb::write(b, &tag), glb::write(c, &tag), glb::write(d, &tag), glb::write(e, &tag)],
+            }
+        }
     };
-    let g = generate(archetype, *seed, *generator_version, m.size)?;
     let mut full = m.clone();
     full.nodes = g.nodes.clone();
     full.portals = g.portals.clone();

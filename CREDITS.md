@@ -61,3 +61,10 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 | `d0_0_m14_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
 | `d0_0_m15_05` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
 | `d0_0_m15_13` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d1_0_m01_01` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
+
+## 3. Datos externos
+
+- Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
+- OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).
+- Modelos Meshy de Nico: licencia pendiente de confirmar; no forman parte de los assets hasta entonces.

@@ -1,0 +1,1405 @@
+//! Edificio importado (docs/PLAN_IMPORTAR_MAPA.md, fase 1): la huella y las plantas vienen de
+//! datos del Catastro INSPIRE BU guardados en el manifiesto; la geometría (fachada mallorquina
+//! procedural, LODs, colisión, interior en cascarón con escalera) la genera este módulo, como en
+//! una parcela procedural. Salida función pura de `(seed, generator_version, buildings)`.
+
+use crate::building::Output;
+use crate::glb::Node;
+use crate::mesh::{Mesh, ccw_xz};
+use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
+use rand_chacha::ChaCha8Rng;
+use rand_chacha::rand_core::{Rng, SeedableRng};
+
+pub const IMPORTED_GENERATOR_VERSION: u32 = 1;
+
+const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
+const DOOR_W: f32 = 1.6;
+const DOOR_H: f32 = 2.7;
+
+/// Color sRGB 0..1 -> lineal para `baseColorFactor` de glTF.
+fn lin(c: [f32; 3]) -> [f32; 4] {
+    [
+        libm::powf(c[0], 2.2),
+        libm::powf(c[1], 2.2),
+        libm::powf(c[2], 2.2),
+        1.0,
+    ]
+}
+
+const FACADES: [[f32; 3]; 4] = [
+    [0.90, 0.74, 0.52], // ocre mallorquín
+    [0.92, 0.79, 0.59], // arena
+    [0.88, 0.70, 0.56], // rosa pálido
+    [0.93, 0.83, 0.66], // crema
+];
+const TRIM: [f32; 3] = [0.97, 0.93, 0.84];
+const STONE: [f32; 3] = [0.68, 0.61, 0.52];
+const SHUTTER: [f32; 3] = [0.18, 0.42, 0.33];
+const SHUTTER_DARK: [f32; 3] = [0.13, 0.32, 0.26];
+const GLASS: [f32; 3] = [0.34, 0.45, 0.53];
+const ROOF: [f32; 3] = [0.56, 0.31, 0.22];
+const ROOF_TOP: [f32; 3] = [0.53, 0.29, 0.21];
+const WOOD: [f32; 3] = [0.47, 0.31, 0.19];
+const IRON: [f32; 3] = [0.16, 0.16, 0.17];
+const AWNING: [f32; 3] = [0.60, 0.23, 0.19];
+const PAVEMENT: [f32; 3] = [0.66, 0.62, 0.55];
+const INNER_WALL: [f32; 3] = [0.89, 0.85, 0.77];
+const FLOOR_WOOD: [f32; 3] = [0.56, 0.41, 0.27];
+
+/// Acumulador de primitivas por color para un nodo.
+#[derive(Default)]
+struct Parts(Vec<(Mesh, [f32; 4], f32)>);
+
+impl Parts {
+    fn mesh(&mut self, color: [f32; 3]) -> &mut Mesh {
+        self.mesh_emissive(color, 0.0)
+    }
+    fn mesh_emissive(&mut self, color: [f32; 3], emissive: f32) -> &mut Mesh {
+        let c = lin(color);
+        if let Some(i) = self
+            .0
+            .iter()
+            .position(|(_, x, e)| *x == c && *e == emissive)
+        {
+            return &mut self.0[i].0;
+        }
+        self.0.push((Mesh::default(), c, emissive));
+        &mut self.0.last_mut().unwrap().0
+    }
+    fn into_node(self, name: String) -> Node {
+        Node::colored(name, self.0)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Edge {
+    a: [f32; 2],
+    dir: [f32; 2],
+    out: [f32; 2],
+    len: f32,
+}
+
+impl Edge {
+    fn point(&self, t: f32, d: f32) -> [f32; 2] {
+        [
+            self.a[0] + self.dir[0] * t + self.out[0] * d,
+            self.a[1] + self.dir[1] * t + self.out[1] * d,
+        ]
+    }
+    /// Caja pegada a la arista: t a lo largo, y en altura, d hacia fuera (negativo = dentro).
+    fn bx(
+        &self,
+        parts: &mut Parts,
+        color: [f32; 3],
+        t0: f32,
+        t1: f32,
+        y0: f32,
+        y1: f32,
+        d0: f32,
+        d1: f32,
+    ) {
+        if t1 - t0 < 0.01 || y1 - y0 < 0.01 || (d1 - d0).abs() < 0.005 {
+            return;
+        }
+        let o = self.point(t0, d0);
+        parts.mesh(color).push_oriented_box(
+            [o[0], y0, o[1]],
+            [
+                [self.dir[0] * (t1 - t0), 0.0, self.dir[1] * (t1 - t0)],
+                [self.out[0] * (d1 - d0), 0.0, self.out[1] * (d1 - d0)],
+                [0.0, y1 - y0, 0.0],
+            ],
+        );
+    }
+    fn bx_emissive(
+        &self,
+        parts: &mut Parts,
+        color: [f32; 3],
+        t0: f32,
+        t1: f32,
+        y0: f32,
+        y1: f32,
+        d0: f32,
+        d1: f32,
+    ) {
+        if t1 - t0 < 0.01 || y1 - y0 < 0.01 || (d1 - d0).abs() < 0.005 {
+            return;
+        }
+        let o = self.point(t0, d0);
+        parts.mesh_emissive(color, 0.5).push_oriented_box(
+            [o[0], y0, o[1]],
+            [
+                [self.dir[0] * (t1 - t0), 0.0, self.dir[1] * (t1 - t0)],
+                [self.out[0] * (d1 - d0), 0.0, self.out[1] * (d1 - d0)],
+                [0.0, y1 - y0, 0.0],
+            ],
+        );
+    }
+    fn is_front(&self) -> bool {
+        self.out[1] < -0.55
+    }
+}
+
+fn edges_of(poly: &[[f32; 2]]) -> Vec<Edge> {
+    let poly = ccw_xz(poly);
+    (0..poly.len())
+        .map(|i| {
+            let a = poly[i];
+            let b = poly[(i + 1) % poly.len()];
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let len = libm::sqrtf(dx * dx + dz * dz).max(1e-6);
+            let dir = [dx / len, dz / len];
+            Edge {
+                a,
+                dir,
+                out: [dir[1], -dir[0]],
+                len,
+            }
+        })
+        .collect()
+}
+
+fn point_in_poly(p: [f32; 2], poly: &[[f32; 2]]) -> bool {
+    let mut inside = false;
+    let mut j = poly.len() - 1;
+    for i in 0..poly.len() {
+        let (xi, zi) = (poly[i][0], poly[i][1]);
+        let (xj, zj) = (poly[j][0], poly[j][1]);
+        if (zi > p[1]) != (zj > p[1]) && p[0] < (xj - xi) * (p[1] - zi) / (zj - zi) + xi {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn bbox(poly: &[[f32; 2]]) -> ([f32; 2], [f32; 2]) {
+    let mut lo = [f32::MAX; 2];
+    let mut hi = [f32::MIN; 2];
+    for p in poly {
+        for i in 0..2 {
+            lo[i] = lo[i].min(p[i]);
+            hi[i] = hi[i].max(p[i]);
+        }
+    }
+    (lo, hi)
+}
+
+/// Recorte de polígono por semiplano `coord[axis] <= limit` (o `>=` si `keep_below` es falso).
+fn clip(poly: &[[f32; 2]], axis: usize, limit: f32, keep_below: bool) -> Vec<[f32; 2]> {
+    let mut out = Vec::new();
+    if poly.is_empty() {
+        return out;
+    }
+    let inside = |p: [f32; 2]| {
+        if keep_below {
+            p[axis] <= limit
+        } else {
+            p[axis] >= limit
+        }
+    };
+    let mut prev = poly[poly.len() - 1];
+    for &cur in poly {
+        if inside(cur) != inside(prev) {
+            let t = (limit - prev[axis]) / (cur[axis] - prev[axis]);
+            out.push([
+                prev[0] + (cur[0] - prev[0]) * t,
+                prev[1] + (cur[1] - prev[1]) * t,
+            ]);
+        }
+        if inside(cur) {
+            out.push(cur);
+        }
+        prev = cur;
+    }
+    out
+}
+
+fn floor_heights(b: &ImportedBuilding) -> Vec<f32> {
+    // Planta baja alta si hay comercio/hostelería o es anterior a 1940 (cafetería del Términus).
+    let commercial = b.use_.contains("retail")
+        || b.use_.contains("industrial")
+        || b.use_.contains("publicServices");
+    let ground = if commercial || b.year.is_some_and(|y| y < 1940) {
+        4.0
+    } else {
+        3.3
+    };
+    let upper = if b.year.is_some_and(|y| y < 1940) {
+        3.4
+    } else {
+        3.1
+    };
+    (0..b.floors.max(1))
+        .map(|l| if l == 0 { ground } else { upper })
+        .collect()
+}
+
+struct Ctx<'a> {
+    buildings: &'a [ImportedBuilding],
+    polys: Vec<Vec<[f32; 2]>>,
+    rng: ChaCha8Rng,
+    /// (edificio, arista, t centro) de la puerta principal.
+    door: (usize, usize, f32),
+}
+
+pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
+    let polys: Vec<Vec<[f32; 2]>> = buildings.iter().map(|b| ccw_xz(&b.polygon)).collect();
+    // Puerta: arista frontal más larga del edificio mayor.
+    let main = (0..buildings.len())
+        .max_by_key(|&i| (polys[i].len(), buildings[i].floors))
+        .unwrap_or(0);
+    let main_by_area = (0..buildings.len())
+        .max_by(|&a, &b| {
+            let area = |i: usize| {
+                let (lo, hi) = bbox(&polys[i]);
+                (hi[0] - lo[0]) * (hi[1] - lo[1])
+            };
+            area(a)
+                .partial_cmp(&area(b))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .unwrap_or(main);
+    let door_edge = edges_of(&polys[main_by_area])
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.is_front())
+        .max_by(|a, b| {
+            a.1.len
+                .partial_cmp(&b.1.len)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .map(|(i, e)| (i, e.len / 2.0))
+        .unwrap_or((0, 1.0));
+    let mut ctx = Ctx {
+        buildings,
+        polys,
+        rng: ChaCha8Rng::seed_from_u64(seed),
+        door: (main_by_area, door_edge.0, door_edge.1),
+    };
+    ctx.build(main_by_area)
+}
+
+impl Ctx<'_> {
+    fn build(&mut self, main: usize) -> Output {
+        let mut lod0: Vec<Node> = Vec::new();
+        let mut lod1: Vec<Node> = Vec::new();
+        let mut interior: Vec<Node> = Vec::new();
+        let mut collision: Vec<Node> = Vec::new();
+        let mut lod2 = Parts::default();
+        let mut nodes: Vec<ManifestNode> = Vec::new();
+        let mut ground_walls: Vec<u32> = Vec::new();
+        let mut max_top = 0.0f32;
+        let mut max_floors = 0u32;
+
+        // Cimentación (nodo 1): losa de cada volumen.
+        let mut fnd = Parts::default();
+        let mut fnd_col = Mesh::default();
+        for poly in &self.polys {
+            fnd.mesh(STONE).push_polygon_prism(poly, -0.5, 0.0);
+            fnd_col.push_polygon_prism(poly, -0.5, 0.0);
+        }
+        {
+            let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+            for poly in &self.polys {
+                let (a, b) = bbox(poly);
+                lo = [lo[0].min(a[0]), lo[1].min(a[1])];
+                hi = [hi[0].max(b[0]), hi[1].max(b[1])];
+            }
+            let rect = [
+                [lo[0] - 3.0, lo[1] - 3.0],
+                [hi[0] + 3.0, lo[1] - 3.0],
+                [hi[0] + 3.0, hi[1] + 3.0],
+                [lo[0] - 3.0, hi[1] + 3.0],
+            ];
+            fnd.mesh(PAVEMENT).push_polygon_prism(&rect, -0.05, -0.01);
+            let mut gx = lo[0] - 3.0;
+            while gx < hi[0] + 3.0 {
+                fnd.mesh(STONE).push_oriented_box(
+                    [gx, -0.01, lo[1] - 3.0],
+                    [
+                        [0.05, 0.0, 0.0],
+                        [0.0, 0.012, 0.0],
+                        [0.0, 0.0, hi[1] - lo[1] + 6.0],
+                    ],
+                );
+                gx += 4.0;
+            }
+            let mut gz = lo[1] - 3.0;
+            while gz < hi[1] + 3.0 {
+                fnd.mesh(STONE).push_oriented_box(
+                    [lo[0] - 3.0, -0.01, gz],
+                    [
+                        [hi[0] - lo[0] + 6.0, 0.0, 0.0],
+                        [0.0, 0.012, 0.0],
+                        [0.0, 0.0, 0.05],
+                    ],
+                );
+                gz += 4.0;
+            }
+        }
+        lod0.push(fnd.into_node("struct_1_mesh".into()));
+        let mut fnd1 = Parts::default();
+        for poly in &self.polys {
+            fnd1.mesh(STONE).push_polygon_prism(poly, -0.5, 0.0);
+        }
+        {
+            let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+            for poly in &self.polys {
+                let (a, b) = bbox(poly);
+                lo = [lo[0].min(a[0]), lo[1].min(a[1])];
+                hi = [hi[0].max(b[0]), hi[1].max(b[1])];
+            }
+            let rect = [
+                [lo[0] - 3.0, lo[1] - 3.0],
+                [hi[0] + 3.0, lo[1] - 3.0],
+                [hi[0] + 3.0, hi[1] + 3.0],
+                [lo[0] - 3.0, hi[1] + 3.0],
+            ];
+            fnd1.mesh(PAVEMENT).push_polygon_prism(&rect, -0.05, -0.01);
+        }
+        lod1.push(fnd1.into_node("struct_1_mesh".into()));
+        collision.push(Node::mesh("struct_1_col", fnd_col));
+
+        let facades: Vec<[f32; 3]> = (0..self.buildings.len())
+            .map(|_| FACADES[(self.rng.next_u32() % FACADES.len() as u32) as usize])
+            .collect();
+
+        for (bi, b) in self.buildings.iter().enumerate() {
+            let poly = self.polys[bi].clone();
+            let edges = edges_of(&poly);
+            let heights = floor_heights(b);
+            let floors = heights.len() as u32;
+            max_floors = max_floors.max(floors);
+            let mut levels = vec![0.0f32];
+            for h in &heights {
+                levels.push(levels.last().unwrap() + h);
+            }
+            let top = *levels.last().unwrap();
+            let roof_id = 10_000 + bi as u32 * 1000 + 900;
+            let wall_id = |l: u32, e: usize| 10_000 + bi as u32 * 1000 + l * 100 + e as u32;
+
+            for l in 0..floors {
+                let (y0, y1) = (levels[l as usize], levels[l as usize + 1]);
+                for (ei, e) in edges.iter().enumerate() {
+                    let id = wall_id(l, ei);
+                    if l == 0 {
+                        ground_walls.push(id);
+                    }
+                    let supports = if l + 1 < floors {
+                        vec![wall_id(l + 1, ei)]
+                    } else {
+                        vec![roof_id]
+                    };
+                    nodes.push(ManifestNode {
+                        id,
+                        max_hp: 400.0,
+                        is_load_bearing: true,
+                        is_ground_anchor: false,
+                        supports,
+                        mesh: None,
+                        collider: None,
+                        fracture_prefab: None,
+                    });
+                    // ¿Arista interior (pegada a otro volumen más alto)? Solo paño ciego.
+                    let mid_out = e.point(e.len / 2.0, 0.45);
+                    let internal = self.polys.iter().enumerate().any(|(j, p)| {
+                        j != bi && self.buildings[j].floors > l && point_in_poly(mid_out, p)
+                    });
+                    let is_door_edge = bi == self.door.0 && ei == self.door.1 && l == 0;
+                    let (p0, p1, col, inner_windows) =
+                        self.wall(bi, e, l, y0, y1, facades[bi], internal, is_door_edge);
+                    lod0.push(p0.into_node(format!("struct_{id}_mesh")));
+                    lod1.push(p1.into_node(format!("struct_{id}_mesh")));
+                    collision.push(col_node(id, col));
+                    // Interior: revestimiento + forjado de la planta en la primera arista.
+                    let mut inner = inner_windows;
+                    e.bx_emissive(
+                        &mut inner,
+                        INNER_WALL,
+                        0.0,
+                        e.len,
+                        y0,
+                        y1,
+                        -WALL_T / 2.0 - 0.04,
+                        -WALL_T / 2.0,
+                    );
+                    if ei == 0 {
+                        self.floor_slab(&mut inner, bi, &poly, l, y0, main);
+                    }
+                    interior.push(inner.into_node(format!("struct_{id}_mesh")));
+                }
+                // Volumen de habitación de la planta.
+                let (lo, hi) = bbox(&poly);
+                interior.push(Node::mesh(
+                    format!("room_vol_{l:02}_{:02}", bi * 10 + l as usize + 1),
+                    Mesh::from_boxes(&[crate::mesh::Aabb::new(
+                        [lo[0] + 0.3, y0, lo[1] + 0.3],
+                        [hi[0] - 0.3, y1 - 0.1, hi[1] - 0.3],
+                    )]),
+                ));
+            }
+
+            // Cubierta.
+            nodes.push(ManifestNode {
+                id: roof_id,
+                max_hp: 600.0,
+                is_load_bearing: false,
+                is_ground_anchor: false,
+                supports: Vec::new(),
+                mesh: None,
+                collider: None,
+                fracture_prefab: None,
+            });
+            let (roof_parts, roof_col, roof_top) = roof(&poly, &edges, top, floors);
+            max_top = max_top.max(roof_top);
+            lod0.push(roof_parts.into_node(format!("struct_{roof_id}_mesh")));
+            let (roof1, _, _) = roof(&poly, &edges, top, floors);
+            lod1.push(roof1.into_node(format!("struct_{roof_id}_mesh")));
+            collision.push(Node::mesh(format!("struct_{roof_id}_col"), roof_col));
+            lod2.mesh(facades[bi]).push_polygon_prism(&poly, 0.0, top);
+            lod2.mesh(ROOF).push_polygon_prism(&poly, top, top + 0.7);
+        }
+
+        // Escalera interior del edificio principal (fase 2 mínima: subir a la planta 1).
+        let mut portals: Vec<ManifestPortal> = Vec::new();
+        let stair = self.stair(main, &mut interior, &mut collision);
+        if let Some((stair_id, nav_a, nav_b, top_pos)) = stair {
+            ground_walls.push(stair_id);
+            nodes.push(ManifestNode {
+                id: stair_id,
+                max_hp: 600.0,
+                is_load_bearing: false,
+                is_ground_anchor: false,
+                supports: Vec::new(),
+                mesh: None,
+                collider: None,
+                fracture_prefab: None,
+            });
+            interior.push(Node::empty("nav_link_1_a", nav_a));
+            interior.push(Node::empty("nav_link_1_b", nav_b));
+            // Marco del portal entre plantas en el desembarco.
+            let mut frame = Parts::default();
+            frame.mesh(TRIM).push_oriented_box(
+                [top_pos[0] - 0.55, top_pos[1], top_pos[2]],
+                [[1.1, 0.0, 0.0], [0.0, 0.12, 0.0], [0.0, 0.0, 0.1]],
+            );
+            interior.push(frame.into_node("portal_2_frame".into()));
+            portals.push(ManifestPortal {
+                uid: 2,
+                local_pos: top_pos,
+                rooms: vec![(main * 10 + 1) as u32, (main * 10 + 2) as u32],
+                is_open: true,
+                nav_offmesh_link: Some([nav_a, nav_b]),
+            });
+        }
+
+        nodes.push(ManifestNode {
+            id: 1,
+            max_hp: 5000.0,
+            is_load_bearing: true,
+            is_ground_anchor: true,
+            supports: ground_walls,
+            mesh: None,
+            collider: None,
+            fracture_prefab: None,
+        });
+        nodes.sort_by_key(|n| n.id);
+
+        // Portal principal: marco, hoja y colisionador.
+        let (door_pos, door_out) = self.door_geometry(&mut lod0, &mut collision);
+        portals.insert(
+            0,
+            ManifestPortal {
+                uid: 1,
+                local_pos: door_pos,
+                rooms: vec![(main * 10 + 1) as u32],
+                is_open: false,
+                nav_offmesh_link: Some([
+                    [
+                        door_pos[0] + door_out[0] * 6.0,
+                        0.0,
+                        door_pos[2] + door_out[1] * 6.0,
+                    ],
+                    [
+                        door_pos[0] - door_out[0] * 1.5,
+                        0.0,
+                        door_pos[2] - door_out[1] * 1.5,
+                    ],
+                ]),
+            },
+        );
+
+        for v in [&mut lod0, &mut lod1, &mut interior, &mut collision] {
+            v.sort_by(|a, b| a.name.cmp(&b.name));
+        }
+        Output {
+            nodes,
+            portals,
+            height_m: max_top,
+            floors: max_floors,
+            scenes: [
+                lod0,
+                lod1,
+                vec![lod2.into_node("lod2_proxy".into())],
+                interior,
+                collision,
+            ],
+        }
+    }
+
+    /// Paño de fachada de una arista y planta: (LOD0, LOD1, colisionadores).
+    #[allow(clippy::too_many_arguments)]
+    fn wall(
+        &mut self,
+        bi: usize,
+        e: &Edge,
+        floor: u32,
+        y0: f32,
+        y1: f32,
+        facade: [f32; 3],
+        internal: bool,
+        is_door_edge: bool,
+    ) -> (Parts, Parts, Vec<Mesh>, Parts) {
+        let mut p0 = Parts::default();
+        let mut p1 = Parts::default();
+        let mut inner = Parts::default();
+        let mut col: Vec<Mesh> = Vec::new();
+        let half = WALL_T / 2.0;
+        let door_t = self.door.2;
+        // Paño principal (con hueco de puerta si toca) y su colisión.
+        let spans: Vec<(f32, f32, f32, f32)> = if is_door_edge {
+            vec![
+                (0.0, door_t - DOOR_W / 2.0, y0, y1),
+                (door_t + DOOR_W / 2.0, e.len, y0, y1),
+                (
+                    door_t - DOOR_W / 2.0,
+                    door_t + DOOR_W / 2.0,
+                    y0 + DOOR_H,
+                    y1,
+                ),
+            ]
+        } else {
+            vec![(0.0, e.len, y0, y1)]
+        };
+        for &(t0, t1, ya, yb) in &spans {
+            e.bx(&mut p0, facade, t0, t1, ya, yb, -half, half);
+            e.bx(&mut p1, facade, t0, t1, ya, yb, -half, half);
+            let mut m = Mesh::default();
+            let o = e.point(t0, -half);
+            m.push_oriented_box(
+                [o[0], ya, o[1]],
+                [
+                    [e.dir[0] * (t1 - t0), 0.0, e.dir[1] * (t1 - t0)],
+                    [e.out[0] * WALL_T, 0.0, e.out[1] * WALL_T],
+                    [0.0, yb - ya, 0.0],
+                ],
+            );
+            col.push(m);
+        }
+        if internal || e.len < 2.2 {
+            return (p0, p1, col, inner);
+        }
+        // Zócalo y cornisas.
+        if floor == 0 {
+            e.bx(&mut p0, STONE, 0.0, e.len, y0, y0 + 0.55, half, half + 0.07);
+            e.bx(&mut p1, STONE, 0.0, e.len, y0, y0 + 0.55, half, half + 0.07);
+        }
+        e.bx(&mut p0, TRIM, 0.0, e.len, y1 - 0.16, y1, half, half + 0.13);
+        e.bx(&mut p1, TRIM, 0.0, e.len, y1 - 0.16, y1, half, half + 0.13);
+
+        // Huecos por crujías de ~3 m.
+        let bays = (((e.len - 1.0) / 3.0) as u32).max(1);
+        for k in 0..bays {
+            let c = e.len * (k as f32 + 0.5) / bays as f32;
+            if is_door_edge && (c - door_t).abs() < 1.6 {
+                continue;
+            }
+            if floor == 0 && e.is_front() {
+                self.shopfront(e, c, y0, y1, &mut p0, &mut p1, &mut inner);
+            } else if floor == 0 {
+                self.window(
+                    e,
+                    c,
+                    y0 + 0.75,
+                    y1 - 0.85,
+                    1.1,
+                    false,
+                    &mut p0,
+                    &mut p1,
+                    &mut inner,
+                );
+            } else if e.is_front() {
+                self.balcony(e, c, y0, y1, &mut p0, &mut p1, &mut inner);
+            } else {
+                self.window(
+                    e,
+                    c,
+                    y0 + 0.85,
+                    y0 + 2.5,
+                    1.05,
+                    true,
+                    &mut p0,
+                    &mut p1,
+                    &mut inner,
+                );
+            }
+        }
+        let _ = bi;
+        (p0, p1, col, inner)
+    }
+
+    /// Marco de hueco: cuatro tiras alrededor del cristal (nunca una losa sólida).
+    fn frame(
+        &self,
+        e: &Edge,
+        p: &mut Parts,
+        color: [f32; 3],
+        c: f32,
+        sill: f32,
+        head: f32,
+        w: f32,
+    ) {
+        let half = WALL_T / 2.0;
+        for s in [-1.0f32, 1.0] {
+            let t = c + s * (w / 2.0 + 0.045);
+            e.bx(
+                p,
+                color,
+                t - 0.045,
+                t + 0.045,
+                sill - 0.09,
+                head + 0.09,
+                half,
+                half + 0.08,
+            );
+        }
+        e.bx(
+            p,
+            color,
+            c - w / 2.0 - 0.09,
+            c + w / 2.0 + 0.09,
+            head,
+            head + 0.09,
+            half,
+            half + 0.08,
+        );
+        e.bx(
+            p,
+            color,
+            c - w / 2.0 - 0.09,
+            c + w / 2.0 + 0.09,
+            sill - 0.09,
+            sill,
+            half,
+            half + 0.08,
+        );
+    }
+
+    /// La misma ventana vista desde dentro (cristal y marco sobre el revestimiento).
+    fn inner_window(&self, e: &Edge, inner: &mut Parts, c: f32, sill: f32, head: f32, w: f32) {
+        let half = WALL_T / 2.0;
+        e.bx_emissive(
+            inner,
+            GLASS,
+            c - w / 2.0,
+            c + w / 2.0,
+            sill,
+            head,
+            -half - 0.07,
+            -half - 0.03,
+        );
+        for s in [-1.0f32, 1.0] {
+            let t = c + s * (w / 2.0 + 0.04);
+            e.bx(
+                inner,
+                TRIM,
+                t - 0.04,
+                t + 0.04,
+                sill - 0.08,
+                head + 0.08,
+                -half - 0.08,
+                -half - 0.02,
+            );
+        }
+        e.bx(
+            inner,
+            TRIM,
+            c - w / 2.0 - 0.08,
+            c + w / 2.0 + 0.08,
+            head,
+            head + 0.08,
+            -half - 0.08,
+            -half - 0.02,
+        );
+        e.bx(
+            inner,
+            TRIM,
+            c - w / 2.0 - 0.08,
+            c + w / 2.0 + 0.08,
+            sill - 0.08,
+            sill,
+            -half - 0.08,
+            -half - 0.02,
+        );
+    }
+
+    fn window(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        sill: f32,
+        head: f32,
+        w: f32,
+        shutters: bool,
+        p0: &mut Parts,
+        p1: &mut Parts,
+        inner: &mut Parts,
+    ) {
+        self.inner_window(e, inner, c, sill, head, w);
+        let half = WALL_T / 2.0;
+        for p in [&mut *p0, &mut *p1] {
+            self.frame(e, p, TRIM, c, sill, head, w);
+            e.bx(
+                p,
+                GLASS,
+                c - w / 2.0,
+                c + w / 2.0,
+                sill,
+                head,
+                half,
+                half + 0.05,
+            );
+            e.bx(
+                p,
+                TRIM,
+                c - w / 2.0 - 0.14,
+                c + w / 2.0 + 0.14,
+                sill - 0.16,
+                sill - 0.07,
+                half,
+                half + 0.14,
+            );
+        }
+        if !shutters {
+            // Reja de planta baja.
+            for i in 0..5 {
+                let t = c - w / 2.0 + w * (i as f32 + 0.5) / 5.0;
+                e.bx(
+                    p0,
+                    IRON,
+                    t - 0.015,
+                    t + 0.015,
+                    sill,
+                    head,
+                    half + 0.09,
+                    half + 0.12,
+                );
+            }
+            return;
+        }
+        let closed = self.rng.next_u32() % 3 == 0;
+        if closed {
+            for s in [-1.0f32, 1.0] {
+                let (t0, t1) = if s < 0.0 {
+                    (c - w / 2.0, c - 0.02)
+                } else {
+                    (c + 0.02, c + w / 2.0)
+                };
+                e.bx(p0, SHUTTER, t0, t1, sill, head, half + 0.06, half + 0.11);
+                e.bx(p1, SHUTTER, t0, t1, sill, head, half + 0.06, half + 0.11);
+                // Lamas.
+                let mut y = sill + 0.16;
+                while y < head - 0.08 {
+                    e.bx(
+                        p0,
+                        SHUTTER_DARK,
+                        t0 + 0.04,
+                        t1 - 0.04,
+                        y,
+                        y + 0.035,
+                        half + 0.11,
+                        half + 0.13,
+                    );
+                    y += 0.17;
+                }
+            }
+        } else {
+            for s in [-1.0f32, 1.0] {
+                let (t0, t1) = if s < 0.0 {
+                    (c - w / 2.0 - 0.52, c - w / 2.0 - 0.06)
+                } else {
+                    (c + w / 2.0 + 0.06, c + w / 2.0 + 0.52)
+                };
+                e.bx(p0, SHUTTER, t0, t1, sill, head, half + 0.02, half + 0.07);
+                e.bx(p1, SHUTTER, t0, t1, sill, head, half + 0.02, half + 0.07);
+            }
+            // Montante central.
+            e.bx(
+                p0,
+                TRIM,
+                c - 0.03,
+                c + 0.03,
+                sill,
+                head,
+                half + 0.05,
+                half + 0.08,
+            );
+        }
+    }
+
+    fn balcony(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        y0: f32,
+        y1: f32,
+        p0: &mut Parts,
+        p1: &mut Parts,
+        inner: &mut Parts,
+    ) {
+        let half = WALL_T / 2.0;
+        let (sill, head, w) = (y0 + 0.12, (y0 + 2.55).min(y1 - 0.35), 1.15);
+        self.inner_window(e, inner, c, sill, head, w);
+        for p in [&mut *p0, &mut *p1] {
+            self.frame(e, p, TRIM, c, sill, head, w);
+            e.bx(
+                p,
+                GLASS,
+                c - w / 2.0,
+                c + w / 2.0,
+                sill,
+                head,
+                half,
+                half + 0.05,
+            );
+            e.bx(
+                p,
+                TRIM,
+                c - 0.03,
+                c + 0.03,
+                sill,
+                head,
+                half + 0.05,
+                half + 0.08,
+            );
+            for s in [-1.0f32, 1.0] {
+                let (t0, t1) = if s < 0.0 {
+                    (c - w / 2.0 - 0.52, c - w / 2.0 - 0.06)
+                } else {
+                    (c + w / 2.0 + 0.06, c + w / 2.0 + 0.52)
+                };
+                e.bx(
+                    p,
+                    SHUTTER,
+                    t0,
+                    t1,
+                    sill + 0.1,
+                    head,
+                    half + 0.02,
+                    half + 0.07,
+                );
+            }
+        }
+        // Losa y barandilla (solo LOD0).
+        e.bx(
+            p0,
+            STONE,
+            c - 0.85,
+            c + 0.85,
+            y0 - 0.02,
+            y0 + 0.1,
+            half,
+            half + 0.55,
+        );
+        let rail_y = y0 + 1.0;
+        e.bx(
+            p0,
+            IRON,
+            c - 0.85,
+            c + 0.85,
+            rail_y,
+            rail_y + 0.05,
+            half + 0.5,
+            half + 0.55,
+        );
+        for s in [-1.0f32, 1.0] {
+            let t = c + s * 0.85;
+            e.bx(
+                p0,
+                IRON,
+                t - 0.025,
+                t + 0.025,
+                rail_y,
+                rail_y + 0.05,
+                half,
+                half + 0.55,
+            );
+        }
+        for i in 0..11 {
+            let t = c - 0.8 + 1.6 * i as f32 / 10.0;
+            e.bx(
+                p0,
+                IRON,
+                t - 0.014,
+                t + 0.014,
+                y0 + 0.1,
+                rail_y,
+                half + 0.51,
+                half + 0.54,
+            );
+        }
+    }
+
+    fn shopfront(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        y0: f32,
+        y1: f32,
+        p0: &mut Parts,
+        p1: &mut Parts,
+        inner: &mut Parts,
+    ) {
+        let half = WALL_T / 2.0;
+        let (sill, head, w) = (y0 + 0.55, y1 - 0.8, 1.75);
+        self.inner_window(e, inner, c, sill, head, w);
+        for p in [&mut *p0, &mut *p1] {
+            self.frame(e, p, WOOD, c, sill, head, w);
+            e.bx(
+                p,
+                GLASS,
+                c - w / 2.0,
+                c + w / 2.0,
+                sill,
+                head,
+                half,
+                half + 0.06,
+            );
+            e.bx(
+                p,
+                WOOD,
+                c - w / 2.0 - 0.1,
+                c + w / 2.0 + 0.1,
+                head + 0.1,
+                head + 0.42,
+                half,
+                half + 0.12,
+            );
+        }
+        for i in 0..3 {
+            let t = c - w / 2.0 + w * (i as f32 + 1.0) / 4.0;
+            e.bx(
+                p0,
+                WOOD,
+                t - 0.035,
+                t + 0.035,
+                sill,
+                head,
+                half + 0.06,
+                half + 0.1,
+            );
+        }
+        // Toldo inclinado (proyección 0,75 m: el portal sigue a <1 m de la cara frontal).
+        let o = e.point(c - w / 2.0 - 0.15, half + 0.05);
+        p0.mesh(AWNING).push_oriented_box(
+            [o[0], head + 0.48, o[1]],
+            [
+                [e.dir[0] * (w + 0.3), 0.0, e.dir[1] * (w + 0.3)],
+                [e.out[0] * 0.75, -0.32, e.out[1] * 0.75],
+                [0.0, 0.05, 0.0],
+            ],
+        );
+    }
+
+    /// Forjado interior de la planta (con hueco de escalera en el edificio principal).
+    fn floor_slab(
+        &self,
+        inner: &mut Parts,
+        bi: usize,
+        poly: &[[f32; 2]],
+        floor: u32,
+        y0: f32,
+        main: usize,
+    ) {
+        if floor == 0 {
+            inner
+                .mesh_emissive(FLOOR_WOOD, 1.4)
+                .push_polygon_prism(poly, 0.0, 0.06);
+            return;
+        }
+        if bi == main {
+            if let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0]) {
+                // Sin forjado sobre el tramo (z trasera) salvo el desembarco (x final).
+                let below = clip(poly, 1, run.z0, true);
+                inner.mesh_emissive(INNER_WALL, 0.5).push_polygon_prism(
+                    &below,
+                    y0 - 0.25,
+                    y0 - 0.06,
+                );
+                inner
+                    .mesh_emissive(FLOOR_WOOD, 1.4)
+                    .push_polygon_prism(&below, y0 - 0.06, y0);
+                let back = clip(poly, 1, run.z0, false);
+                let landing = clip(&back, 0, run.x1, false);
+                inner.mesh_emissive(INNER_WALL, 0.5).push_polygon_prism(
+                    &landing,
+                    y0 - 0.25,
+                    y0 - 0.06,
+                );
+                inner
+                    .mesh_emissive(FLOOR_WOOD, 1.4)
+                    .push_polygon_prism(&landing, y0 - 0.06, y0);
+                return;
+            }
+        }
+        inner
+            .mesh_emissive(INNER_WALL, 0.5)
+            .push_polygon_prism(poly, y0 - 0.25, y0 - 0.06);
+        inner
+            .mesh_emissive(FLOOR_WOOD, 1.4)
+            .push_polygon_prism(poly, y0 - 0.06, y0);
+    }
+
+    fn stair(
+        &self,
+        main: usize,
+        interior: &mut Vec<Node>,
+        collision: &mut Vec<Node>,
+    ) -> Option<(u32, [f32; 3], [f32; 3], [f32; 3])> {
+        let b = &self.buildings[main];
+        if b.floors < 2 {
+            return None;
+        }
+        let poly = &self.polys[main];
+        let ground_h = floor_heights(b)[0];
+        let run = stair_layout(poly, ground_h)?;
+        let id = 50_000;
+        let mut parts = Parts::default();
+        let steps = 23u32;
+        let rise = ground_h / steps as f32;
+        let going = (run.x1 - run.x0) / (steps - 1) as f32;
+        for i in 0..steps - 1 {
+            let x = run.x0 + i as f32 * going;
+            parts.mesh_emissive(STONE, 0.9).push_oriented_box(
+                [x, 0.0, run.z0],
+                [
+                    [going, 0.0, 0.0],
+                    [0.0, (i + 1) as f32 * rise, 0.0],
+                    [0.0, 0.0, run.z1 - run.z0],
+                ],
+            );
+        }
+        // Barandilla del lado abierto.
+        for i in 0..9 {
+            let x = run.x0 + (run.x1 - run.x0) * i as f32 / 8.0;
+            let y = ground_h * i as f32 / 8.0;
+            parts.mesh(IRON).push_oriented_box(
+                [x, y, run.z0],
+                [[0.04, 0.0, 0.0], [0.0, 0.95, 0.0], [0.0, 0.0, 0.04]],
+            );
+        }
+        parts.mesh(WOOD).push_oriented_box(
+            [run.x0, 0.95, run.z0],
+            [
+                [run.x1 - run.x0, ground_h, 0.0],
+                [0.0, 0.05, 0.0],
+                [0.0, 0.0, 0.07],
+            ],
+        );
+        for i in 0..13 {
+            let x = run.x0 + (run.x1 - run.x0) * i as f32 / 12.0;
+            parts.mesh(IRON).push_oriented_box(
+                [x, ground_h, run.z0],
+                [[0.04, 0.0, 0.0], [0.0, 0.95, 0.0], [0.0, 0.0, 0.04]],
+            );
+        }
+        parts.mesh(WOOD).push_oriented_box(
+            [run.x0, ground_h + 0.95, run.z0 - 0.02],
+            [
+                [run.x1 - run.x0, 0.0, 0.0],
+                [0.0, 0.05, 0.0],
+                [0.0, 0.0, 0.08],
+            ],
+        );
+        interior.push(parts.into_node(format!("struct_{id}_mesh")));
+        let mut col = Mesh::wedge(run.x0, run.x1, 0.0, ground_h, run.z0, run.z1);
+        col.push_box(crate::mesh::Aabb::new(
+            [run.x1, ground_h - 0.25, run.z0],
+            [run.x1 + 1.2, ground_h, run.z1],
+        ));
+        collision.push(Node::mesh(format!("struct_{id}_col"), col));
+        Some((
+            id,
+            [run.x0 - 0.8, 0.0, (run.z0 + run.z1) / 2.0],
+            [run.x1 + 0.8, ground_h, (run.z0 + run.z1) / 2.0],
+            [run.x1 + 0.6, ground_h, (run.z0 + run.z1) / 2.0],
+        ))
+    }
+
+    /// Marco, hoja y colisionador de la puerta; devuelve (posición, normal exterior).
+    fn door_geometry(
+        &self,
+        lod0: &mut Vec<Node>,
+        collision: &mut Vec<Node>,
+    ) -> ([f32; 3], [f32; 2]) {
+        let (bi, ei, t) = self.door;
+        let edges = edges_of(&self.polys[bi]);
+        let e = edges[ei];
+        let half = WALL_T / 2.0;
+        let mut frame = Parts::default();
+        for s in [-1.0f32, 1.0] {
+            let c = t + s * (DOOR_W / 2.0 + 0.07);
+            e.bx(
+                &mut frame,
+                TRIM,
+                c - 0.11,
+                c + 0.11,
+                0.0,
+                DOOR_H + 0.14,
+                half - 0.06,
+                half + 0.12,
+            );
+        }
+        e.bx(
+            &mut frame,
+            TRIM,
+            t - DOOR_W / 2.0 - 0.18,
+            t + DOOR_W / 2.0 + 0.18,
+            DOOR_H,
+            DOOR_H + 0.2,
+            half - 0.06,
+            half + 0.12,
+        );
+        // Escalón de piedra.
+        e.bx(
+            &mut frame,
+            STONE,
+            t - DOOR_W / 2.0 - 0.25,
+            t + DOOR_W / 2.0 + 0.25,
+            -0.02,
+            0.09,
+            half,
+            half + 0.55,
+        );
+        lod0.push(frame.into_node("portal_1_frame".into()));
+        // Hoja doble en un solo nodo con bisagra en el lado izquierdo.
+        let hinge = e.point(t - DOOR_W / 2.0, 0.0);
+        let mut leaf = Parts::default();
+        let local = Edge {
+            a: [0.0, 0.0],
+            dir: e.dir,
+            out: e.out,
+            len: DOOR_W,
+        };
+        local.bx(
+            &mut leaf,
+            SHUTTER_DARK,
+            0.02,
+            DOOR_W - 0.02,
+            0.02,
+            DOOR_H - 0.02,
+            -0.03,
+            0.03,
+        );
+        for s in [0.25f32, 0.75] {
+            let c = DOOR_W * s;
+            local.bx(
+                &mut leaf,
+                GLASS,
+                c - 0.24,
+                c + 0.24,
+                1.15,
+                DOOR_H - 0.35,
+                0.03,
+                0.055,
+            );
+            local.bx(
+                &mut leaf,
+                SHUTTER,
+                c - 0.24,
+                c + 0.24,
+                0.25,
+                0.95,
+                0.03,
+                0.05,
+            );
+        }
+        let mut leaf_node = leaf.into_node("portal_1_leaf".into());
+        leaf_node.translation = Some([hinge[0], 0.0, hinge[1]]);
+        lod0.push(leaf_node);
+        let mut col = Mesh::default();
+        let o = e.point(t - DOOR_W / 2.0, -0.04);
+        col.push_oriented_box(
+            [o[0], 0.0, o[1]],
+            [
+                [e.dir[0] * DOOR_W, 0.0, e.dir[1] * DOOR_W],
+                [e.out[0] * 0.08, 0.0, e.out[1] * 0.08],
+                [0.0, DOOR_H, 0.0],
+            ],
+        );
+        collision.push(Node::mesh("portal_1_col", col));
+        let c = e.point(t, half);
+        ([c[0], 0.0, c[1]], e.out)
+    }
+}
+
+struct StairRun {
+    x0: f32,
+    x1: f32,
+    z0: f32,
+    z1: f32,
+}
+
+/// Tramo recto pegado a la trasera (+Z) del edificio principal. `None` si no cabe.
+fn stair_layout(poly: &[[f32; 2]], _ground_h: f32) -> Option<StairRun> {
+    let (lo, hi) = bbox(poly);
+    if hi[0] - lo[0] < 11.0 || hi[1] - lo[1] < 5.0 {
+        return None;
+    }
+    let x0 = lo[0] + 2.2;
+    let run = StairRun {
+        x0,
+        x1: x0 + 6.2,
+        z0: hi[1] - 1.75,
+        z1: hi[1] - 0.55,
+    };
+    // La planta debe contener el tramo (polígono no rectangular: se comprueban las esquinas).
+    for p in [
+        [run.x0, run.z0],
+        [run.x1, run.z0],
+        [run.x0, run.z1],
+        [run.x1, run.z1],
+    ] {
+        if !point_in_poly(p, poly) {
+            return None;
+        }
+    }
+    Some(run)
+}
+
+/// Cubierta: tejado a cuatro aguas simplificado (≥2 plantas) o terraza con peto (1 planta).
+fn roof(poly: &[[f32; 2]], edges: &[Edge], top: f32, floors: u32) -> (Parts, Mesh, f32) {
+    let mut parts = Parts::default();
+    let mut col = Mesh::default();
+    if floors < 2 {
+        parts
+            .mesh(PAVEMENT)
+            .push_polygon_prism(poly, top, top + 0.14);
+        for e in edges {
+            e.bx(&mut parts, TRIM, 0.0, e.len, top, top + 0.5, -0.09, 0.09);
+        }
+        col.push_polygon_prism(poly, top, top + 0.5);
+        return (parts, col, top + 0.5);
+    }
+    let (lo, hi) = bbox(poly);
+    let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+    let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
+    let eave: Vec<[f32; 2]> = poly
+        .iter()
+        .map(|p| {
+            [
+                c[0] + (p[0] - c[0]) * (w + 0.7) / w,
+                c[1] + (p[1] - c[1]) * (d + 0.7) / d,
+            ]
+        })
+        .collect();
+    let ridge_h = 2.15;
+    let ridge: Vec<[f32; 2]> = poly
+        .iter()
+        .map(|p| {
+            [
+                c[0] + (p[0] - c[0]) * ((w - 11.0).max(w * 0.3)) / w,
+                c[1] + (p[1] - c[1]) * ((d - 8.5).max(d * 0.18)) / d,
+            ]
+        })
+        .collect();
+    // Alero y faldones.
+    parts
+        .mesh(TRIM)
+        .push_polygon_prism(&eave, top - 0.05, top + 0.16);
+    let n = poly.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let edge_len =
+            ((eave[j][0] - eave[i][0]).powi(2) + (eave[j][1] - eave[i][1]).powi(2)).sqrt();
+        let segs = ((edge_len / 1.5) as usize).max(1);
+        let lerp =
+            |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        for k in 0..segs {
+            let (t0, t1) = (k as f32 / segs as f32, (k + 1) as f32 / segs as f32);
+            let (e0, e1) = (lerp(eave[i], eave[j], t0), lerp(eave[i], eave[j], t1));
+            let (r0, r1) = (lerp(ridge[i], ridge[j], t0), lerp(ridge[i], ridge[j], t1));
+            let color = if k % 2 == 0 { ROOF } else { ROOF_TOP };
+            parts.mesh(color).push_face(&[
+                [e0[0], top + 0.16, e0[1]],
+                [r0[0], top + ridge_h, r0[1]],
+                [r1[0], top + ridge_h, r1[1]],
+                [e1[0], top + 0.16, e1[1]],
+            ]);
+        }
+    }
+    parts
+        .mesh(ROOF_TOP)
+        .push_polygon_prism(&ridge, top + ridge_h - 0.12, top + ridge_h);
+    col.push_polygon_prism(&eave, top, top + ridge_h);
+    (parts, col, top + ridge_h)
+}
+
+fn col_node(id: u32, meshes: Vec<Mesh>) -> Node {
+    if meshes.len() == 1 {
+        return Node::mesh(
+            format!("struct_{id}_col"),
+            meshes.into_iter().next().unwrap(),
+        );
+    }
+    let mut parent = Node::mesh(format!("struct_{id}_col"), Mesh::default());
+    parent.mesh = None;
+    parent.children = meshes
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| Node::mesh(format!("struct_{id}_col_part{i}"), m))
+        .collect();
+    parent
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imported_building_is_deterministic_and_valid() {
+        let buildings = vec![ImportedBuilding {
+            reference: "0511002DD7801B_part2".into(),
+            floors: 2,
+            use_: "3_industrial".into(),
+            year: Some(1913),
+            polygon: vec![[-17.0, -9.0], [21.0, -9.0], [21.0, 3.0], [-17.0, 3.0]],
+        }];
+        let a = generate(1913, &buildings);
+        let b = generate(1913, &buildings);
+        assert_eq!(a.nodes, b.nodes);
+        assert_eq!(a.portals.len(), 2);
+        let nodes: Vec<city_types::StructuralNode> = a
+            .nodes
+            .iter()
+            .map(|n| city_types::StructuralNode {
+                id: city_types::StructuralNodeId(n.id),
+                gltf_mesh_node: format!("struct_{}_mesh", n.id),
+                gltf_collider_node: format!("struct_{}_col", n.id),
+                hp: n.max_hp,
+                max_hp: n.max_hp,
+                is_load_bearing: n.is_load_bearing,
+                is_ground_anchor: n.is_ground_anchor,
+                supports: n
+                    .supports
+                    .iter()
+                    .map(|&s| city_types::StructuralNodeId(s))
+                    .collect(),
+                state: city_types::NodeState::Intact,
+                fracture_prefab: None,
+            })
+            .collect();
+        city_types::validate_structure(&nodes).unwrap();
+    }
+}

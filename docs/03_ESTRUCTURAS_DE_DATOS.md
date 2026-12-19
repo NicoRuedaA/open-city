@@ -103,6 +103,11 @@ pub enum BuildingSource {
     Procedural { archetype: BuildingArchetype, seed: u64, generator_version: u32 },
     /// Archivos del autor en la carpeta de la parcela; grafo estructural y portales en `manifest.toml`.
     Handcrafted,
+    /// Manzana/edificio real (docs/PLAN_IMPORTAR_MAPA.md): huella y plantas de datos externos
+    /// (Catastro INSPIRE BU) en el manifiesto; la geometría la genera `city_procgen` como en
+    /// una parcela procedural. La clase de tamaño (16/32/64) es la que cubre la manzana y la
+    /// fachada principal se alinea a −Z local girando la huella.
+    Imported { seed: u64, generator_version: u32, place: String, buildings: Vec<ImportedBuilding> },
 }
 
 pub struct ParcelDef {

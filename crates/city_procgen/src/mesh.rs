@@ -70,6 +70,56 @@ impl Mesh {
         m
     }
 
+    /// Cara plana convexa con normal calculada (vértices antihorarios vistos desde fuera).
+    pub fn push_face(&mut self, verts: &[[f32; 3]]) {
+        if verts.len() < 3 {
+            return;
+        }
+        let (a, b, c) = (verts[0], verts[1], verts[2]);
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        let len = libm::sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        if len < 1e-9 {
+            return;
+        }
+        self.face(verts, [n[0] / len, n[1] / len, n[2] / len]);
+    }
+
+    /// Caja orientada: esquina `origin` y tres aristas `axes` (vectores completos, no unitarios).
+    /// El triedro debe ser directo (det > 0) para que las caras miren hacia fuera.
+    pub fn push_oriented_box(&mut self, origin: [f32; 3], axes: [[f32; 3]; 3]) {
+        let corner = |i: usize, j: usize, k: usize| {
+            [
+                origin[0] + axes[0][0] * i as f32 + axes[1][0] * j as f32 + axes[2][0] * k as f32,
+                origin[1] + axes[0][1] * i as f32 + axes[1][1] * j as f32 + axes[2][1] * k as f32,
+                origin[2] + axes[0][2] * i as f32 + axes[1][2] * j as f32 + axes[2][2] * k as f32,
+            ]
+        };
+        let c = |bits: usize| corner(bits & 1, (bits >> 1) & 1, (bits >> 2) & 1);
+        for quad in [[1, 3, 7, 5], [2, 0, 4, 6], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] {
+            self.push_face(&quad.map(c));
+        }
+    }
+
+    /// Prisma vertical sobre un polígono simple en planta (x, z), de `y0` a `y1`.
+    /// Triangulación por recorte de orejas; el polígono puede venir en cualquier sentido.
+    pub fn push_polygon_prism(&mut self, poly: &[[f32; 2]], y0: f32, y1: f32) {
+        let poly = ccw_xz(poly);
+        if poly.len() < 3 || y1 - y0 < 1e-4 {
+            return;
+        }
+        for t in triangulate(&poly) {
+            self.push_face(&t.map(|i| [poly[i][0], y1, poly[i][1]]).into_iter().rev().collect::<Vec<_>>());
+            self.push_face(&t.map(|i| [poly[i][0], y0, poly[i][1]]));
+        }
+        for i in 0..poly.len() {
+            let a = poly[i];
+            let b = poly[(i + 1) % poly.len()];
+            self.push_face(&[[a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]]);
+        }
+    }
+
     /// Cuña de escalera: prisma triangular, sección en el plano X-Y con vértices
     /// (`x_low`, 0), (`x_high`, `h`), (`x_high`, 0), extruido de `z0` a `z1`. Admite `x_high` < `x_low`
     /// (tramo simétrico). Convexo: apto como colisionador (documento 04 §3).
@@ -99,6 +149,57 @@ impl Mesh {
         if s > 0.0 { m.face(&base, [0.0, -1.0, 0.0]) } else { m.face(&[base[3], base[2], base[1], base[0]], [0.0, -1.0, 0.0]) }
         m
     }
+}
+
+/// Polígono en sentido antihorario en el plano (x, z) tratado como plano matemático.
+pub fn ccw_xz(poly: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let area2: f32 = (0..poly.len()).map(|i| {
+        let a = poly[i];
+        let b = poly[(i + 1) % poly.len()];
+        a[0] * b[1] - b[0] * a[1]
+    }).sum();
+    if area2 >= 0.0 { poly.to_vec() } else { poly.iter().rev().copied().collect() }
+}
+
+/// Recorte de orejas sobre polígono simple CCW en (x, z). Devuelve índices.
+fn triangulate(poly: &[[f32; 2]]) -> Vec<[usize; 3]> {
+    let n = poly.len();
+    let mut idx: Vec<usize> = (0..n).collect();
+    let mut out = Vec::new();
+    let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let mut guard = 0;
+    while idx.len() > 3 && guard < n * n * 4 {
+        guard += 1;
+        let m = idx.len();
+        let mut clipped = false;
+        for i in 0..m {
+            let (ia, ib, ic) = (idx[(i + m - 1) % m], idx[i], idx[(i + 1) % m]);
+            let (a, b, c) = (poly[ia], poly[ib], poly[ic]);
+            if cross(a, b, c) <= 1e-9 {
+                continue;
+            }
+            let inside = idx.iter().any(|&j| {
+                if j == ia || j == ib || j == ic {
+                    return false;
+                }
+                let p = poly[j];
+                cross(a, b, p) > 1e-9 && cross(b, c, p) > 1e-9 && cross(c, a, p) > 1e-9
+            });
+            if !inside {
+                out.push([ia, ib, ic]);
+                idx.remove(i);
+                clipped = true;
+                break;
+            }
+        }
+        if !clipped {
+            break;
+        }
+    }
+    if idx.len() == 3 {
+        out.push([idx[0], idx[1], idx[2]]);
+    }
+    out
 }
 
 #[cfg(test)]

@@ -12,16 +12,22 @@ pub struct Node {
     pub name: String,
     pub translation: Option<[f32; 3]>,
     pub mesh: Option<Mesh>,
+    /// Primitivas con material PBR propio: (malla, color base RGBA lineal, escala de emisión).
+    pub colored: Vec<(Mesh, [f32; 4], f32)>,
     pub children: Vec<Node>,
 }
 
 impl Node {
     pub fn mesh(name: impl Into<String>, mesh: Mesh) -> Self {
-        Self { name: name.into(), translation: None, mesh: Some(mesh), children: Vec::new() }
+        Self { name: name.into(), translation: None, mesh: Some(mesh), colored: Vec::new(), children: Vec::new() }
+    }
+
+    pub fn colored(name: impl Into<String>, parts: Vec<(Mesh, [f32; 4], f32)>) -> Self {
+        Self { name: name.into(), translation: None, mesh: None, colored: parts, children: Vec::new() }
     }
 
     pub fn empty(name: impl Into<String>, translation: [f32; 3]) -> Self {
-        Self { name: name.into(), translation: Some(translation), mesh: None, children: Vec::new() }
+        Self { name: name.into(), translation: Some(translation), mesh: None, colored: Vec::new(), children: Vec::new() }
     }
 }
 
@@ -62,6 +68,7 @@ struct Builder {
     meshes: Vec<String>,
     accessors: Vec<String>,
     views: Vec<String>,
+    materials: Vec<([f32; 4], f32)>,
 }
 
 impl Builder {
@@ -77,7 +84,15 @@ impl Builder {
 
     /// Malla sin nombre: Bevy nombra la entidad de la primitiva con el nombre de la malla, y un
     /// nombre del contrato (p. ej. `struct_<id>_mesh`) la etiquetaría dos veces (documento 04 §5).
-    fn mesh(&mut self, m: &Mesh) -> usize {
+    fn material(&mut self, c: [f32; 4], emissive: f32) -> usize {
+        if let Some(i) = self.materials.iter().position(|x| *x == (c, emissive)) {
+            return i;
+        }
+        self.materials.push((c, emissive));
+        self.materials.len() - 1
+    }
+
+    fn primitive(&mut self, m: &Mesh, material: Option<usize>) -> String {
         let mut pos = Vec::with_capacity(m.positions.len() * 12);
         let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
         for p in &m.positions {
@@ -114,11 +129,14 @@ impl Builder {
             if wide { 5125 } else { 5123 },
             m.indices.len()
         ));
-        self.meshes.push(format!(
-            "{{\"primitives\":[{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}}},\"indices\":{},\"mode\":4}}]}}",
-            a0 + 1,
-            a0 + 2
-        ));
+        match material {
+            Some(mi) => format!("{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}}},\"indices\":{},\"material\":{mi},\"mode\":4}}", a0 + 1, a0 + 2),
+            None => format!("{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}}},\"indices\":{},\"mode\":4}}", a0 + 1, a0 + 2),
+        }
+    }
+
+    fn mesh(&mut self, prims: Vec<String>) -> usize {
+        self.meshes.push(format!("{{\"primitives\":[{}]}}", prims.join(",")));
         self.meshes.len() - 1
     }
 
@@ -129,8 +147,16 @@ impl Builder {
         if let Some(t) = n.translation {
             let _ = write!(s, ",\"translation\":{}", vec3(t));
         }
+        let mut prims: Vec<String> = Vec::new();
         if let Some(m) = n.mesh.as_ref().filter(|m| !m.indices.is_empty()) {
-            let mi = self.mesh(m);
+            prims.push(self.primitive(m, None));
+        }
+        for (m, c, e) in n.colored.iter().filter(|(m, _, _)| !m.indices.is_empty()) {
+            let mi = self.material(*c, *e);
+            prims.push(self.primitive(m, Some(mi)));
+        }
+        if !prims.is_empty() {
+            let mi = self.mesh(prims);
             let _ = write!(s, ",\"mesh\":{mi}");
         }
         if !children.is_empty() {
@@ -160,6 +186,15 @@ pub fn write(roots: &[Node], generator: &str) -> Vec<u8> {
             b.views.join(","),
             b.bin.len()
         );
+    }
+    if !b.materials.is_empty() {
+        let mats: Vec<String> = b.materials.iter().map(|(c, e)| {
+            format!(
+                "{{\"pbrMetallicRoughness\":{{\"baseColorFactor\":[{},{},{},{}],\"metallicFactor\":0,\"roughnessFactor\":0.9}},\"emissiveFactor\":[{},{},{}]}}",
+                f(c[0]), f(c[1]), f(c[2]), f(c[3]), f(c[0] * e), f(c[1] * e), f(c[2] * e)
+            )
+        }).collect();
+        let _ = write!(json, ",\"materials\":[{}]", mats.join(","));
     }
     json.push('}');
     let mut jb = json.into_bytes();

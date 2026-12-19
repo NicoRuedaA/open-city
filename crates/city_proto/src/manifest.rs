@@ -47,6 +47,37 @@ pub enum ManifestSource {
     Handcrafted,
     /// `city_procgen` (documento 03 §4). Arquetipos: `city_procgen::ARCHETYPES`.
     Procedural { archetype: String, seed: u64, generator_version: u32 },
+    /// Manzana/edificio real importado (docs/PLAN_IMPORTAR_MAPA.md): la huella y las plantas
+    /// vienen de datos externos (Catastro INSPIRE BU) y la geometría la genera `city_procgen`
+    /// como en una parcela procedural. La carpeta contiene solo `manifest.toml`.
+    Imported {
+        seed: u64,
+        generator_version: u32,
+        /// Nombre legible del lugar (p. ej. «Hostal Términus, Plaça d'Espanya, Palma»).
+        place: String,
+        /// Origen geográfico del polígono local: [lon, lat] del centro de la parcela.
+        origin_lon_lat: [f64; 2],
+        /// Giro aplicado a la huella real para alinear la fachada principal a −Z local (grados).
+        rotation_deg: f32,
+        buildings: Vec<ImportedBuilding>,
+    },
+}
+
+/// Un volumen importado (un `BuildingPart` del Catastro INSPIRE BU, o el edificio entero si no
+/// hay partes): huella en metros locales de la parcela (x, z; fachada principal hacia −Z),
+/// plantas sobre rasante, uso y año según la fuente. Ver docs/FUENTES_Y_LICENCIAS.md.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportedBuilding {
+    /// Referencia catastral (con sufijo de parte, p. ej. `0511002DD7801B_part2`).
+    pub reference: String,
+    pub floors: u32,
+    /// Uso INSPIRE tal cual (`1_residential`, `4_2_retail`, …).
+    #[serde(rename = "use")]
+    pub use_: String,
+    pub year: Option<u32>,
+    /// Polígono de huella simplificado, sin repetir el primer punto al final.
+    pub polygon: Vec<[f32; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

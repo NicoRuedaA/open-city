@@ -31,6 +31,18 @@ struct PilotState {
 /// Pies del jugador al empezar: acera frente a la puerta del piloto (portal 1 en z = 20).
 const PLAYER_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 
+/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="312,30"` frente al Hostal Términus
+/// importado, parcela d1_0_m01_01).
+fn player_start() -> Vec3 {
+    if let Ok(spec) = std::env::var("OC_START") {
+        let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        if v.len() == 2 {
+            return Vec3::new(v[0], 0.15, v[1]);
+        }
+    }
+    PLAYER_START
+}
+
 fn main() {
     let bench = city_app::bench::bench_enabled();
     let window = if bench {
@@ -92,7 +104,9 @@ fn setup(
     if let (Some(sight_m), Some(hearing_m)) = (budgets.simulation.witness_sight_radius_m, budgets.simulation.witness_hearing_radius_m) {
         commands.insert_resource(city_app::witness::WitnessConfig(city_sim::witness::PerceptionRadii { sight_m, hearing_m }));
     }
-    let raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(0, 0));
+    // Distrito 0 (procedural) y distrito 1 (importado, Plaça d'Espanya: docs/PLAN_IMPORTAR_MAPA.md).
+    let mut raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(0, 0));
+    raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(1, 0)));
     // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
     commands.spawn((Name::new("ground"), RigidBody::Static, Collider::half_space(Vec3::Y), Transform::default()));
     for (c, size) in raised {
@@ -126,8 +140,9 @@ fn setup(
             ));
         }
     }
-    let player = spawn_player(&mut commands, &mut char_configs, PLAYER_START);
-    commands.insert_resource(city_app::police::RespawnPoint(PLAYER_START));
+    let start = player_start();
+    let player = spawn_player(&mut commands, &mut char_configs, start);
+    commands.insert_resource(city_app::police::RespawnPoint(start));
     // Representación provisional: cápsula de las mismas dimensiones que el colisionador.
     use city_physics::character::{CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M};
     commands.entity(player).insert((
@@ -138,9 +153,13 @@ fn setup(
     // esta vertical slice es el del chunk del piloto.
     let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
     commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
+    // Luz ambiental, cielo y sol de mañana NE: sin ellos la fachada en sombra quedaba negra
+    // y el fondo era negro (capturas del Hostal Términus, 2026-12-19).
+    commands.spawn(AmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 600.0, ..default() });
+    commands.insert_resource(ClearColor(Color::srgb(0.62, 0.74, 0.86)));
     commands.spawn((
         DirectionalLight { illuminance: 10_000.0, shadow_maps_enabled: true, ..default() },
-        Transform::from_xyz(50.0, 120.0, 80.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_xyz(80.0, 120.0, -60.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
     // yaw = π: la cámara mira hacia +Z (la fachada del piloto).
     commands.spawn((MainCamera { yaw: std::f32::consts::PI, pitch: -0.2 }, Camera3d::default(), Transform::default()));

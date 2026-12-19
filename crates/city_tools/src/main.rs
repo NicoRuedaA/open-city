@@ -4,6 +4,7 @@
 //! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
 
 mod district;
+mod import;
 mod glb;
 mod layers;
 mod parcel;
@@ -31,6 +32,33 @@ enum Cmd {
     Credits {
         #[arg(long, default_value = "CREDITS.md")]
         out: PathBuf,
+    },
+    /// Importa una manzana real del Catastro INSPIRE BU como parcela Imported
+    /// (docs/PLAN_IMPORTAR_MAPA.md). Ejemplo:
+    /// `import --bbox 2.65355,39.57615,2.65405,39.57665 --district 1 --seed 1913 --out assets/parcels/`
+    Import {
+        /// lon_min,lat_min,lon_max,lat_max
+        #[arg(long)]
+        bbox: String,
+        /// Distrito: `1` o `1,0`.
+        #[arg(long)]
+        district: String,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value = "assets/parcels")]
+        out: PathBuf,
+        /// Módulo de la parcela dentro del distrito, `mx,mz`.
+        #[arg(long, default_value = "1,1")]
+        module: String,
+        /// Referencia catastral concreta (si el bbox contiene varias).
+        #[arg(long = "ref")]
+        reference: Option<String>,
+        /// Nombre legible del lugar para el manifiesto.
+        #[arg(long)]
+        place: Option<String>,
+        /// Ignora la caché local de la descarga INSPIRE.
+        #[arg(long)]
+        refresh: bool,
     },
 }
 
@@ -158,6 +186,16 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
         let esc = |x: &str| x.replace('|', "\\|");
         s.push_str(&format!("| `{folder}` | {} | {} | {} |\n", esc(&m.authors.join(", ")), m.license, esc(&m.provenance)));
     }
+    if entries.iter().any(|(_, m)| matches!(m.source, city_proto::ManifestSource::Imported { .. })) {
+        s.push_str(
+            "\n## 3. Datos externos\n\n\
+             - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. \
+             Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; \
+             detalle en `docs/FUENTES_Y_LICENCIAS.md`.\n\
+             - OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).\n\
+             - Modelos Meshy de Nico: licencia pendiente de confirmar; no forman parte de los assets hasta entonces.\n",
+        );
+    }
     match std::fs::write(root.join(out), s) {
         Ok(()) => {
             println!("{}: {} parcelas", root.join(out).display(), entries.len());
@@ -175,5 +213,9 @@ fn main() -> ExitCode {
     match &cli.cmd {
         Cmd::Validate { parcels } => validate(&cli.root, parcels),
         Cmd::Credits { out } => credits(&cli.root, out),
+        Cmd::Import { bbox, district, seed, out, module, reference, place, refresh } => import::run(
+            &cli.root,
+            &import::ImportArgs { bbox: bbox.clone(), district: district.clone(), seed: *seed, out: out.clone(), module: module.clone(), reference: reference.clone(), place: place.clone(), refresh: *refresh },
+        ),
     }
 }

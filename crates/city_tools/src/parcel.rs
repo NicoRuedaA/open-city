@@ -73,13 +73,20 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
     // 6. Parcelas procedurales: se regenera el edificio y se valida su salida con las mismas
     // comprobaciones que una parcela manual (documento 05 §2).
     let mut generated: Option<city_procgen::Generated> = None;
-    if let ManifestSource::Procedural { archetype, seed, generator_version } = &p.manifest.source {
+    let generated_source = match &p.manifest.source {
+        ManifestSource::Procedural { archetype, seed, generator_version } => Some(format!("{archetype} seed={seed} generator_version={generator_version}")),
+        ManifestSource::Imported { seed, generator_version, place, buildings, .. } => {
+            Some(format!("importado «{place}» seed={seed} generator_version={generator_version}: {} volúmenes", buildings.len()))
+        }
+        ManifestSource::Handcrafted => None,
+    };
+    if let Some(source_desc) = generated_source {
         if !p.manifest.nodes.is_empty() || !p.manifest.portals.is_empty() {
-            r.add(&f, 6, Status::Error, "parcela procedural con [[node]] o [[portal]]: los genera city_procgen".into());
+            r.add(&f, 6, Status::Error, "parcela generada con [[node]] o [[portal]]: los genera city_procgen".into());
         }
         let stray: Vec<&str> = FILES.iter().copied().filter(|x| dir.join(x).exists()).collect();
         if !stray.is_empty() {
-            r.add(&f, 6, Status::Error, format!("parcela procedural con archivos propios ({}): los genera city_procgen", stray.join(", ")));
+            r.add(&f, 6, Status::Error, format!("parcela generada con archivos propios ({}): los genera city_procgen", stray.join(", ")));
         }
         match city_procgen::expand_manifest(&p.manifest) {
             Ok(Some((full, g))) => {
@@ -87,7 +94,7 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
                     &f,
                     6,
                     Status::Ok,
-                    format!("{archetype} seed={seed} generator_version={generator_version}: {} plantas, {} nodos", g.floors, g.nodes.len()),
+                    format!("{source_desc}: {} plantas, {} nodos", g.floors, g.nodes.len()),
                 );
                 p.manifest = full;
                 generated = Some(g);
@@ -292,7 +299,10 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
         let Some((lo, hi)) = frame else { continue };
         let c = [(lo[0] + hi[0]) / 2.0, (lo[2] + hi[2]) / 2.0];
         let near_pos = (c[0] - p.local_pos[0]).hypot(c[1] - p.local_pos[2]) <= PORTAL_TOLERANCE_M;
-        let on_front = c[1] < 0.0 && (c[1] - front_z).abs() <= PORTAL_TOLERANCE_M;
+        // En una manzana importada irregular la fachada principal no tiene por qué ser el punto
+        // más frontal de la parcela (un ala puede adelantarse): basta que mire a −Z local.
+        let imported = matches!(m.source, ManifestSource::Imported { .. });
+        let on_front = c[1] < 0.0 && (imported || (c[1] - front_z).abs() <= PORTAL_TOLERANCE_M);
         if !(near_pos && on_front) {
             r.add(&f, 5, Status::Error, format!("portal de acceso {}: marco en ({:.2}, {:.2}); se espera en la fachada −Z (z ≈ {front_z:.2}) junto a local_pos", p.uid, c[0], c[1]));
         }

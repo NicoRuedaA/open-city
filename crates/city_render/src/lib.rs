@@ -86,7 +86,7 @@ pub fn door_materials(
     mut material: Local<Option<Handle<StandardMaterial>>>,
     mut materials: Option<ResMut<Assets<StandardMaterial>>>,
     parts: Query<(&PortalPart, &Children), Added<PortalPart>>,
-    prims: Query<(), With<Mesh3d>>,
+    prims: Query<&MeshMaterial3d<StandardMaterial>, With<Mesh3d>>,
 ) {
     let Some(materials) = materials.as_deref_mut() else { return };
     for (part, children) in &parts {
@@ -98,8 +98,13 @@ pub fn door_materials(
                 materials.add(StandardMaterial { base_color: Color::srgb(0.45, 0.28, 0.14), perceptual_roughness: 0.8, ..default() })
             })
             .clone();
-        for c in children.iter().filter(|c| prims.contains(*c)) {
-            commands.entity(c).insert(MeshMaterial3d(mat.clone()));
+        for c in children.iter() {
+            // Solo si la primitiva no trae material propio (blanco por defecto de glTF):
+            // las parcelas importadas ya colorean marco y hoja.
+            let own = prims.get(c).ok().and_then(|h| materials.get(&h.0)).is_some_and(|m| m.base_color != Color::WHITE);
+            if prims.contains(c) && !own {
+                commands.entity(c).insert(MeshMaterial3d(mat.clone()));
+            }
         }
     }
 }
