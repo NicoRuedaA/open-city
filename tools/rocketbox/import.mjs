@@ -103,7 +103,13 @@ function pickSex(doc) {
 }
 
 /** Copia los clips compartidos al documento, remapeando por nombre de hueso.
- *  La traslación de pelvis se escala por la razón de alturas (niños). */
+ *  La traslación de pelvis se escala por la razón de alturas (niños) y se
+ *  deja EN SITIO: los clips fuente traen root motion (la pelvis avanza
+ *  1,21-1,46 m por ciclo de walk) y el avance lo hace el sistema de
+ *  movimiento del juego; si no, al repetirse el clip el personaje salta
+ *  atrás. Se resta la rampa lineal horizontal (X/Z) entre el primer y el
+ *  último fotograma, conservando el balanceo vertical (Y) y las
+ *  desviaciones laterales/de avance dentro del ciclo. */
 function mergeClips(doc, sex) {
   const src = animDocs[sex];
   const targets = nodeByName(doc);
@@ -122,7 +128,22 @@ function mergeClips(doc, sex) {
       if (!samplerMap.has(srcSampler)) {
         const copyAccessor = (acc, scalePelvis) => {
           const arr = acc.getArray().slice();
-          if (scalePelvis) for (let i = 0; i < arr.length; i++) arr[i] *= ratio;
+          if (scalePelvis) {
+            // En sitio: fuera la rampa horizontal neta del ciclo.
+            const times = srcSampler.getInput().getArray();
+            const t0 = times[0];
+            const span = times[times.length - 1] - t0;
+            const n = times.length;
+            if (arr.length !== n * 3) throw new Error('pelvis: sampler no lineal, revisar en-sitio');
+            for (const c of [0, 2]) {
+              const net = arr[(n - 1) * 3 + c] - arr[c];
+              for (let i = 0; i < n; i++) {
+                const f = span > 0 ? (times[i] - t0) / span : 0;
+                arr[i * 3 + c] -= net * f;
+              }
+            }
+            for (let i = 0; i < arr.length; i++) arr[i] *= ratio;
+          }
           return doc.createAccessor()
             .setType(acc.getType())
             .setArray(arr)

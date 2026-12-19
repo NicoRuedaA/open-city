@@ -250,7 +250,7 @@ fn import(root: &Path, args: &RocketboxArgs) -> Result<(), String> {
             "anim_zip_sha256": ANIM_SHA256,
             "avatars_in_source": n_avatars,
         },
-        "pipeline": "meshopt descomprimido, des-cuantizado a f32, morphs faciales retirados, clips walk/idle_breathe/stroll por nombre de hueso, texturas KTX2/BC7+zstd, LOD1 ~45% LOD2 ~16% (meshoptimizer)",
+        "pipeline": "meshopt descomprimido, des-cuantizado a f32, morphs faciales retirados, clips walk/idle_breathe/stroll por nombre de hueso en sitio (sin root motion: rampa horizontal de pelvis retirada), texturas KTX2/BC7+zstd, LOD1 ~45% LOD2 ~16% (meshoptimizer)",
         "budgets": {
             "lod_max_triangles": MAX_LOD_TRIS,
             "texture_gpu_max_bytes_per_identity": MAX_TEXTURE_GPU_BYTES,
@@ -376,6 +376,50 @@ fn check_glb(path: &Path) -> Result<(), String> {
         .unwrap_or_default();
     if !anims.contains(&"walk") {
         return Err(format!("sin clip walk (hay {anims:?})"));
+    }
+    // Clips en sitio: la pelvis no puede traer desplazamiento horizontal
+    // neto (root motion); el avance lo hace el sistema de movimiento.
+    // Quedan el balanceo vertical y desviaciones < 15 cm dentro del ciclo.
+    for anim in json["animations"].as_array().cloned().unwrap_or_default() {
+        for ch in anim["channels"].as_array().cloned().unwrap_or_default() {
+            let node = ch["target"]["node"].as_u64().unwrap_or(u64::MAX) as usize;
+            let is_pelvis = json["nodes"][node]["name"] == "Bip01 Pelvis";
+            if is_pelvis && ch["target"]["path"] == "translation" {
+                let sampler = ch["sampler"].as_u64().unwrap_or(u64::MAX) as usize;
+                let out = anim["samplers"][sampler]["output"].as_u64().unwrap_or(u64::MAX) as usize;
+                // Los accessors de animación no traen min/max: se lee el
+                // chunk BIN (f32 VEC3, con stride si lo hay).
+                let acc = &json["accessors"][out];
+                let view = &json["bufferViews"][acc["bufferView"].as_u64().unwrap_or(u64::MAX) as usize];
+                let bin_off = 20 + json_len + 8;
+                let base = bin_off
+                    + view["byteOffset"].as_u64().unwrap_or(0) as usize
+                    + acc["byteOffset"].as_u64().unwrap_or(0) as usize;
+                let stride = view["byteStride"].as_u64().unwrap_or(12) as usize;
+                let count = acc["count"].as_u64().unwrap_or(0) as usize;
+                let mut lo = [f32::MAX; 3];
+                let mut hi = [f32::MIN; 3];
+                for i in 0..count {
+                    for c in 0..3 {
+                        let at = base + i * stride + c * 4;
+                        let v = f32::from_le_bytes(
+                            bytes[at..at + 4].try_into().map_err(|_| "GLB truncado")?,
+                        );
+                        lo[c] = lo[c].min(v);
+                        hi[c] = hi[c].max(v);
+                    }
+                }
+                for c in [0usize, 2] {
+                    let range = f64::from(hi[c] - lo[c]);
+                    if range > 0.15 {
+                        return Err(format!(
+                            "clip {} con root motion: pelvis eje {c} recorre {range:.2} m",
+                            anim["name"].as_str().unwrap_or("?")
+                        ));
+                    }
+                }
+            }
+        }
     }
     for mesh in json["meshes"].as_array().cloned().unwrap_or_default() {
         for prim in mesh["primitives"].as_array().cloned().unwrap_or_default() {
