@@ -134,4 +134,22 @@ mod tests {
         assert_eq!(g.floors, 5);
         assert_eq!(digest(&g), [0x47c089c7ed2f1218, 0x59a91f2cd2900881, 0xa52c0dd4a76b21e3, 0x09da8bc0cae028b0, 0x54a45bc78e9662f4]);
     }
+    /// Criterio F2 (documento 06 §5), disparo manual: la salida es idéntica byte a
+    /// byte con los mismos (archetype, seed, generator_version, size). La igualdad
+    /// entre plataformas la vigila `golden_digests` (automático); este test amplía
+    /// la cobertura a los 3 tamaños y varias semillas cuando Nico lo dispara.
+    #[test]
+    #[ignore = "manual: tools/tests-manuales.sh"]
+    fn manual_f2_procgen_byte_a_byte() {
+        for size in [ManifestSize::S16, ManifestSize::S32, ManifestSize::S64] {
+            for seed in [0u64, 1, 42, 123_456] {
+                let a = generate("bloque_residencial", seed, GENERATOR_VERSION, size).unwrap();
+                let b = generate("bloque_residencial", seed, GENERATOR_VERSION, size).unwrap();
+                assert_eq!(a, b, "{size:?} seed {seed}");
+                for (i, f) in a.files.iter().enumerate() {
+                    assert_eq!(f, &b.files[i], "{} {size:?} seed {seed}", FILES[i]);
+                }
+            }
+        }
+    }
 }

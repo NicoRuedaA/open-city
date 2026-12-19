@@ -401,6 +401,61 @@ mod tests {
         assert!(e.iter().any(|x| x.starts_with("7:")), "{e:?}");
     }
 
+    /// Criterio F2 (documento 06 §5), disparo manual: una parcela con nodo huérfano
+    /// (apoyo inexistente), ciclo en supports, nodo no anclado, presupuesto excedido,
+    /// solape, vial pisado o sin fachada a vial es rechazada.
+    #[test]
+    #[ignore = "manual: tools/tests-manuales.sh"]
+    fn manual_f2_parcelas_invalidas_rechazadas() {
+        use city_types::{
+            validate_layout, validate_structure, DistrictCoord, Facing, GraphError, ModuleCoord,
+            ParcelPlacement, ParcelSize, PlacementError, StructuralNode, StructuralNodeId,
+        };
+        // Huérfano en el piloto real: el nodo 1 apoya a un nodo inexistente.
+        let e = errors(&run(Some(("manifest.toml", b"supports = [10, 11", b"supports = [99, 11"))));
+        assert!(e.iter().any(|x| x.contains("inexistente")), "huérfano: {e:?}");
+        // Presupuesto excedido: límites ridículos sobre el piloto válido.
+        let tiny = Budgets::from_toml(
+            "[simulation]\ndamaged_hp_ratio = 0.5\n[parcel.s32]\nmax_structural_nodes = 1\n\
+             interior_max_triangles = 1\ninterior_max_bytes = 1\ncollision_max_triangles = 1\n\
+             collision_max_bytes = 1\n",
+        )
+        .unwrap();
+        let dir = Path::new(PILOT);
+        let mut r = Report::default();
+        let mut p = load_manifest(dir, &mut r).unwrap();
+        check(dir, &mut p, &tiny, &mut r);
+        assert!(errors(&r).iter().filter(|x| x.starts_with("4:")).count() >= 5, "presupuesto: {:?}", errors(&r));
+        // Ciclo y no anclado en el grafo.
+        let mk = |id: u32, anchor: bool, sup: &[u32]| StructuralNode {
+            id: StructuralNodeId(id),
+            gltf_mesh_node: format!("struct_{id}_mesh"),
+            gltf_collider_node: format!("struct_{id}_col"),
+            hp: 10.0,
+            max_hp: 10.0,
+            is_load_bearing: true,
+            is_ground_anchor: anchor,
+            supports: sup.iter().map(|&s| StructuralNodeId(s)).collect(),
+            state: city_types::NodeState::Intact,
+            fracture_prefab: None,
+        };
+        assert_eq!(
+            validate_structure(&[mk(1, true, &[2]), mk(2, false, &[3]), mk(3, false, &[2])]),
+            Err(GraphError::Cycle)
+        );
+        assert_eq!(
+            validate_structure(&[mk(1, true, &[]), mk(2, false, &[])]),
+            Err(GraphError::Unanchored(StructuralNodeId(2)))
+        );
+        // Solape, vial pisado y sin fachada a vial en la colocación.
+        let d = DistrictCoord::new(0, 0);
+        let pl = |mx, mz, size, facing| ParcelPlacement { district: d, module: ModuleCoord { mx, mz }, size, facing };
+        assert_eq!(pl(0, 1, ParcelSize::S16, Facing::North).validate(), Err(PlacementError::OnRoad));
+        assert_eq!(pl(3, 3, ParcelSize::S16, Facing::North).validate(), Err(PlacementError::NoRoadFrontage));
+        let overlap = [pl(1, 1, ParcelSize::S32, Facing::North), pl(2, 1, ParcelSize::S16, Facing::North)];
+        assert_eq!(validate_layout(&overlap), Err((1, PlacementError::Overlap { other: 0 })));
+    }
+
     #[test]
     fn hash_matches_game() {
         let text = std::fs::read_to_string(Path::new(PILOT).join("manifest.toml")).unwrap();
