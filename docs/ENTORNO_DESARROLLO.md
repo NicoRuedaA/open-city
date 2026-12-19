@@ -92,5 +92,5 @@ Seguridad: el complemento ejecuta código Python dentro de Blender a petición d
 | Comprobación | Resultado esperado |
 | :--- | :--- |
 | `cargo test --workspace` | 24 tests superados |
-| `cargo run -p city_app` | Ventana «Open City» con el distrito y el edificio piloto |
+| `cargo run -p city_app` | Ventana «Open City» en la Plaça d'Espanya (distrito 1); piloto antiguo con `OC_START="32,14"` |
 | `claude mcp list` | `blender` conectado |

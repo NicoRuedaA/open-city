@@ -28,8 +28,11 @@ bajos/históricos, persianas verdes en el frente viejo y negras en el Términus.
 Limitaciones: la planta está comprimida en el distrito de 256 m (el entorno
 real mide ~420x330 m), las posiciones no son georreferenciadas exactas, el
 interior es cascarón con escalera a la planta 1 y quedan fuera el grafo de
-tráfico/peatones de la plaza y los props de Nico (licencia Meshy). Para verlo:
-`OC_START="312,150" cargo run -p city_app` (Porta Pintada, mirando al monumento).
+tráfico/peatones de la plaza y los props de Nico (licencia Meshy).
+Para verlo: `cargo run -p city_app` arranca ya en la plaza, al sur del
+monumento mirando al norte; la parcela piloto antigua queda en
+`OC_START="32,14"`. (El antiguo arranque de Porta Pintada, 312,150, quedó
+dentro de la parcela del frente sur tras la 2ª iteración de la planta.)
 
 ## Idea central
 

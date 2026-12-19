@@ -28,19 +28,52 @@ struct PilotState {
     tick: u64,
 }
 
-/// Pies del jugador al empezar: acera frente a la puerta del piloto (portal 1 en z = 20).
-const PLAYER_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
+/// Arranque por defecto: Plaça d'Espanya importada (distrito 1), al sur del
+/// monumento a Jaume I (388, 212) mirando al norte, con la plaza, les Avingudes
+/// y los pabellones al fondo (docs/PLAN_IMPORTAR_MAPA.md). El antiguo punto de
+/// Porta Pintada (312, 150) quedó dentro de la parcela del frente sur tras la
+/// 2ª iteración de la planta: se abría contra una fachada.
+const PLAYER_START: Vec3 = Vec3::new(376.0, 0.15, 240.0);
 
-/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="312,150"` en la Plaça d'Espanya
-/// importada, distrito 1, en Porta Pintada mirando al monumento y al frente sur).
+/// Arranque antiguo: acera frente a la puerta del piloto procedural (distrito 0).
+/// Solo se usa si se pide expresamente (`OC_START="32,14"`) o en modo bench
+/// (`OC_BENCH=1`), cuyo recorrido mide la entrada al piloto.
+const PILOT_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
+
+/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="32,14"` vuelve a la
+/// parcela piloto antigua). Sin variable se arranca en la plaza, salvo en bench.
 fn player_start() -> Vec3 {
-    if let Ok(spec) = std::env::var("OC_START") {
+    parse_start(std::env::var("OC_START").ok().as_deref(), city_app::bench::bench_enabled())
+}
+
+fn parse_start(spec: Option<&str>, bench: bool) -> Vec3 {
+    if let Some(spec) = spec {
         let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         if v.len() == 2 {
             return Vec3::new(v[0], 0.15, v[1]);
         }
     }
-    PLAYER_START
+    if bench { PILOT_START } else { PLAYER_START }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+
+    #[test]
+    fn default_start_is_the_plaza() {
+        assert_eq!(parse_start(None, false), Vec3::new(376.0, 0.15, 240.0));
+        assert_eq!(parse_start(Some("basura"), false), PLAYER_START);
+        // Distrito 1: x entre 256 y 512.
+        assert!((256.0..512.0).contains(&PLAYER_START.x));
+    }
+
+    #[test]
+    fn oc_start_overrides_and_bench_keeps_the_pilot() {
+        assert_eq!(parse_start(Some("32,14"), false), PILOT_START);
+        assert_eq!(parse_start(None, true), PILOT_START);
+        assert_eq!(parse_start(Some("376,240"), true), PLAYER_START);
+    }
 }
 
 fn main() {
@@ -141,6 +174,7 @@ fn setup(
         }
     }
     let start = player_start();
+    info!("arranque: jugador en ({:.0}, {:.0}), distrito {}", start.x, start.z, (start.x / DISTRICT_SIZE_M).floor() as i32);
     let player = spawn_player(&mut commands, &mut char_configs, start);
     commands.insert_resource(city_app::police::RespawnPoint(start));
     // Representación provisional: cápsula de las mismas dimensiones que el colisionador.
@@ -162,8 +196,14 @@ fn setup(
         DirectionalLight { illuminance: 10_000.0, shadow_maps_enabled: true, ..default() },
         Transform::from_xyz(520.0, 200.0, 170.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
     ));
-    // yaw = π: la cámara mira hacia +Z (la fachada del piloto).
-    commands.spawn((MainCamera { yaw: std::f32::consts::PI, pitch: -0.2 }, Camera3d::default(), Transform::default()));
+    // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
+    // o con OC_START, hacia +Z (yaw π) como hasta ahora.
+    let (yaw, pitch) = if start == PLAYER_START {
+        ((-(388.0 - start.x)).atan2(-(212.0 - start.z)), -0.08)
+    } else {
+        (std::f32::consts::PI, -0.2)
+    };
+    commands.spawn((MainCamera { yaw, pitch }, Camera3d::default(), Transform::default()));
 }
 
 fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>, mut st: ResMut<PilotState>) {
