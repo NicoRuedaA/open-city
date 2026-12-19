@@ -1,12 +1,19 @@
-//! Entrada del jugador y cámara en tercera persona (documento 06 §1: caminar, correr, interactuar
-//! con puertas). El movimiento físico lo resuelve `city_physics::character`.
+//! Entrada del jugador, su modelo procedural animado y cámara en tercera
+//! persona (documento 06 §1: caminar, correr, interactuar con puertas). El
+//! movimiento físico lo resuelve `city_physics::character` (bevy-tnua).
+//!
+//! Controles a pie: WASD o flechas mover (relativo a la cámara), Mayús
+//! correr, Espacio saltar, E puerta cercana, F subir/bajar del vehículo,
+//! ratón orbitar (clic captura, Esc libera), rueda zoom de cámara,
+//! V cámara libre de depuración. Conduciendo: W/S acelerar/frenar marcha
+//! atrás, A/D dirección, Espacio freno, F bajar.
 
 use avian3d::prelude::*;
 use bevy::camera::primitives::Aabb;
-use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use city_physics::character::{MoveIntent, PlayerCharacter};
+use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M};
 use city_physics::vehicle::{Vehicle, VehicleIntent};
 use city_stream::{PortalPart, PortalPartKind, ViewerPos};
 
@@ -59,11 +66,14 @@ impl Plugin for PlayerPlugin {
             .add_systems(
                 Update,
                 (
+                    attach_player_visual,
                     cursor_grab,
                     toggle_camera_mode,
                     enter_exit_vehicle,
                     player_input,
                     interact,
+                    smooth_player_facing,
+                    crate::pedestrian::animate,
                     (third_person_camera, fly_camera),
                     update_viewer,
                 )
@@ -101,6 +111,7 @@ fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMo
 
 /// WASD relativo a la orientación de la cámara; Mayús izquierda corre; Espacio salta.
 pub fn player_input(
+    mut demo_frame: Local<u32>,
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<CameraMode>,
     driving: Res<Driving>,
@@ -124,22 +135,30 @@ pub fn player_input(
             VehicleIntent::default()
         };
     }
-    if !active || driving.0.is_some() {
+    if driving.0.is_some() || (!active && std::env::var_os("OC_PLAYER_DEMO").is_none()) {
         *intent = MoveIntent::default();
         return;
     }
     let fwd = Vec3::new(-cam.yaw.sin(), 0.0, -cam.yaw.cos());
     let right = Vec3::new(cam.yaw.cos(), 0.0, -cam.yaw.sin());
     let mut d = Vec3::ZERO;
-    if keys.pressed(KeyCode::KeyW) { d += fwd; }
-    if keys.pressed(KeyCode::KeyS) { d -= fwd; }
-    if keys.pressed(KeyCode::KeyD) { d += right; }
-    if keys.pressed(KeyCode::KeyA) { d -= right; }
+    if keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp) { d += fwd; }
+    if keys.pressed(KeyCode::KeyS) || keys.pressed(KeyCode::ArrowDown) { d -= fwd; }
+    if keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight) { d += right; }
+    if keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft) { d -= right; }
     *intent = MoveIntent {
         direction: d,
-        run: keys.pressed(KeyCode::ShiftLeft),
+        run: keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight),
         jump: keys.pressed(KeyCode::Space),
     };
+    // Depuración/capturas: OC_PLAYER_DEMO=walk|run|jump|turn mueve solo.
+    match std::env::var("OC_PLAYER_DEMO").as_deref() {
+        Ok("walk") => *intent = MoveIntent { direction: Vec3::NEG_X, run: false, jump: false },
+        Ok("run") => *intent = MoveIntent { direction: Vec3::NEG_X, run: true, jump: false },
+        Ok("jump") => { *demo_frame += 1; *intent = MoveIntent { direction: Vec3::ZERO, run: false, jump: *demo_frame % 100 < 12 }; }
+        Ok("turn") => *intent = MoveIntent { direction: Vec3::Z, run: false, jump: false },
+        _ => {}
+    }
 }
 
 /// F: subir al vehículo más cercano (a pie) o bajar de él. El personaje se desactiva en la física
@@ -272,6 +291,8 @@ fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query
 fn third_person_camera(
     mode: Res<CameraMode>,
     motion: Res<AccumulatedMouseMotion>,
+    mut wheel: MessageReader<MouseWheel>,
+    mut zoom: Local<f32>,
     cursor: Query<&CursorOptions, With<PrimaryWindow>>,
     spatial: SpatialQuery,
     driving: Res<Driving>,
@@ -294,9 +315,15 @@ fn third_person_camera(
         let diff = (target - c.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         c.yaw += diff * (1.0 - (-CAM_FOLLOW_RATE * time.delta_secs()).exp());
     }
+    if *zoom == 0.0 {
+        *zoom = 1.0;
+    }
+    for ev in wheel.read() {
+        *zoom = (*zoom * (1.0 - ev.y * 0.08)).clamp(0.45, 2.0);
+    }
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
-        Some((v, vt)) => (v, vt.translation, CAM_DISTANCE_VEHICLE_M),
-        None => (pe, pt.translation, CAM_DISTANCE_M),
+        Some((v, vt)) => (v, vt.translation, CAM_DISTANCE_VEHICLE_M * *zoom),
+        None => (pe, pt.translation, CAM_DISTANCE_M * *zoom),
     };
     let Ok((mut c, mut t)) = cam.single_mut() else { return };
     if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
@@ -346,4 +373,154 @@ fn update_viewer(cam: Query<&Transform, With<MainCamera>>, mut viewer: ResMut<Vi
     if let Ok(t) = cam.single() {
         viewer.0 = [t.translation.x as f64, t.translation.y as f64, t.translation.z as f64];
     }
+}
+
+/// Semilla del aspecto del jugador (elegible con `OC_PLAYER_SEED`).
+pub const PLAYER_SEED: u64 = 110;
+
+/// Raíz visual del jugador: cuelga del cuerpo físico y gira suavizada hacia
+/// la dirección de marcha (el cuerpo de Tnua gira de golpe; el modelo no).
+#[derive(Component, Debug)]
+pub struct PlayerVisualRoot {
+    yaw: f32,
+    placed: bool,
+}
+
+/// Sustituye la cápsula provisional del jugador por el modelo procedural de
+/// peatón (misma generación y marcha que los peatones, semilla fija), con
+/// idle, andar, correr y pose de salto vía `pedestrian::animate`. Si los
+/// assets no cargan, se queda la cápsula.
+#[allow(clippy::too_many_arguments)]
+fn attach_player_visual(
+    mut commands: Commands,
+    mut tried: Local<bool>,
+    root: Option<Res<crate::parcel::AssetsRoot>>,
+    meshes: Option<ResMut<Assets<Mesh>>>,
+    materials: Option<ResMut<Assets<StandardMaterial>>>,
+    images: Option<ResMut<Assets<Image>>>,
+    bindposes: Option<ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>>,
+    player: Query<Entity, (With<PlayerCharacter>, Without<crate::pedestrian::PedestrianAnim>)>,
+) {
+    if *tried {
+        return;
+    }
+    let Ok(pe) = player.single() else { return };
+    let (Some(root), Some(mut meshes), Some(mut materials), Some(mut images), Some(mut bindposes)) =
+        (root, meshes, materials, images, bindposes)
+    else {
+        return;
+    };
+    *tried = true;
+    let library = match crate::pedestrian_gen::PedestrianLibrary::load(&root.0) {
+        Ok(l) => l,
+        Err(e) => {
+            warn!("modelo del jugador no disponible ({e}); se queda la cápsula");
+            return;
+        }
+    };
+    let seed = std::env::var("OC_PLAYER_SEED")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(PLAYER_SEED);
+    let params = library.params(seed);
+    let atlas = Image::from_buffer(
+        library.atlas_png(),
+        bevy::image::ImageType::Extension("png"),
+        bevy::image::CompressedImageFormats::NONE,
+        true,
+        bevy::image::ImageSampler::Default,
+        bevy::asset::RenderAssetUsages::default(),
+    )
+    .ok()
+    .map(|img| images.add(img));
+    let material = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        base_color_texture: atlas,
+        perceptual_roughness: 0.9,
+        ..default()
+    });
+    let mesh = meshes.add(library.mesh(&params));
+    // Origen del modelo en los pies; el cuerpo físico va a FLOAT_HEIGHT_M
+    // sobre el suelo, así que la raíz visual baja esa altura.
+    let visual_root = commands
+        .spawn((
+            Name::new("jugador visual"),
+            PlayerVisualRoot { yaw: 0.0, placed: false },
+            Transform::from_xyz(0.0, -FLOAT_HEIGHT_M, 0.0),
+            ChildOf(pe),
+        ))
+        .id();
+    let bind = crate::pedestrian_anim::skeleton(&params);
+    let mut joints: Vec<Entity> = Vec::with_capacity(bind.len());
+    for (i, pos) in bind.iter().enumerate() {
+        let local = match crate::pedestrian_anim::PARENTS[i] {
+            Some(parent) => *pos - bind[parent],
+            None => *pos,
+        };
+        let joint = commands
+            .spawn((Name::new(format!("hueso jugador {i}")), Transform::from_translation(local)))
+            .id();
+        match crate::pedestrian_anim::PARENTS[i] {
+            Some(parent) => {
+                commands.entity(joints[parent]).add_child(joint);
+            }
+            None => {
+                commands.entity(visual_root).add_child(joint);
+            }
+        }
+        joints.push(joint);
+    }
+    let inverse = bindposes.add(bevy::mesh::skinning::SkinnedMeshInverseBindposes::from(
+        crate::pedestrian_anim::inverse_bindposes(&params),
+    ));
+    commands.entity(visual_root).with_child((
+        Mesh3d(mesh),
+        MeshMaterial3d(material),
+        Transform::default(),
+        bevy::mesh::skinning::SkinnedMesh { inverse_bindposes: inverse, joints: joints.clone() },
+        bevy::camera::visibility::NoFrustumCulling,
+    ));
+    commands.entity(pe).insert(crate::pedestrian::PedestrianAnim {
+        joints,
+        bind,
+        escala: params.escala,
+        phase: 0.0,
+        amp: 0.0,
+        // Los huesos cuelgan de la raíz visual (ya bajada), no del cuerpo.
+        root_offset_y: 0.0,
+        air: 0.0,
+        ground_y: f32::NAN,
+        prev: Vec3::ZERO,
+        placed_once: false,
+    });
+    // Fuera la cápsula provisional.
+    commands.entity(pe).remove::<(Mesh3d, MeshMaterial3d<StandardMaterial>)>();
+}
+
+/// Gira el modelo hacia la dirección de marcha con suavizado angular, para
+/// que los cambios de dirección no sean un corte seco. Compensa el giro del
+/// cuerpo físico (Tnua) para que el yaw visual sea el absoluto deseado.
+fn smooth_player_facing(
+    time: Res<Time>,
+    driving: Res<Driving>,
+    player: Query<(&Transform, &MoveIntent), With<PlayerCharacter>>,
+    mut visual: Query<(&mut PlayerVisualRoot, &mut Transform), Without<PlayerCharacter>>,
+) {
+    let Ok((pt, intent)) = player.single() else { return };
+    let Ok((mut root, mut vt)) = visual.single_mut() else { return };
+    let dir = Vec3::new(intent.direction.x, 0.0, intent.direction.z);
+    if driving.0.is_none() && dir.length_squared() > 1e-6 {
+        // Frente del modelo −Z: yaw tal que Ry(yaw)·(−Z) = dir normalizada.
+        let target = (-dir.x).atan2(-dir.z);
+        if !root.placed {
+            root.yaw = target;
+            root.placed = true;
+        } else {
+            let diff = (target - root.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            root.yaw += diff * (1.0 - (-time.delta_secs() * 10.0).exp());
+        }
+    }
+    let body_yaw = pt.rotation.to_euler(EulerRot::YXZ).0;
+    vt.rotation = Quat::from_rotation_y(root.yaw - body_yaw);
 }

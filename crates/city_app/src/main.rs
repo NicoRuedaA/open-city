@@ -1,5 +1,5 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
-//! Controles: clic captura el ratón (Esc lo libera); WASD andar, Mayús correr, Espacio saltar,
+//! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
 //! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar. V alterna la cámara libre de depuración
 //! (WASD, Q/E bajar/subir). B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
 
@@ -307,37 +307,49 @@ fn report_contract(
     );
 }
 
-/// Captura de comprobación: `OC_SCREENSHOT=<ruta.png>` guarda la imagen de la ventana tras 240 frames
-/// y cierra. `OC_CAM="x,y,z;tx,ty,tz"` fija la cámara antes de capturar.
+/// Captura de comprobación: `OC_SCREENSHOT=<ruta.png>` guarda la imagen de la
+/// ventana tras 240 frames (o `OC_SHOT_FRAME`) y cierra. `OC_CAM="x,y,z;tx,ty,tz"`
+/// fija la cámara; `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
+/// desplazamiento, mirándolo (para capturas en movimiento).
 fn auto_screenshot(
     mut frame: Local<u32>,
     mut commands: Commands,
-    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    mut cam: Query<(&mut MainCamera, &mut Transform), Without<city_physics::character::PlayerCharacter>>,
+    player: Query<&Transform, With<city_physics::character::PlayerCharacter>>,
     mut mode: ResMut<CameraMode>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let Ok(path) = std::env::var("OC_SCREENSHOT") else { return };
     *frame += 1;
-    if *frame == 1
-        && let Ok(spec) = std::env::var("OC_CAM")
-        && let Some((p, t)) = spec.split_once(';')
-    {
-        let v = |s: &str| {
-            let n: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-            (n.len() == 3).then(|| Vec3::new(n[0], n[1], n[2]))
-        };
-        if let (Some(p), Some(t), Ok((mut c, mut tf))) = (v(p), v(t), cam.single_mut()) {
+    let shot_frame: u32 = std::env::var("OC_SHOT_FRAME").ok().and_then(|v| v.parse().ok()).unwrap_or(240);
+    let v = |s: &str| {
+        let n: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        (n.len() == 3).then(|| Vec3::new(n[0], n[1], n[2]))
+    };
+    if let Ok(spec) = std::env::var("OC_CAM") {
+        if let Some(off) = spec.strip_prefix("follow:").and_then(v) {
+            if let (Ok(pt), Ok((mut c, mut tf))) = (player.single(), cam.single_mut()) {
+                *mode = CameraMode::Fly;
+                *tf = Transform::from_translation(pt.translation + off)
+                    .looking_at(pt.translation + Vec3::new(0.0, -0.1, 0.0), Vec3::Y);
+                let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
+                (c.yaw, c.pitch) = (yaw, pitch);
+            }
+        } else if *frame == 1
+            && let Some((p, t)) = spec.split_once(';')
+            && let (Some(p), Some(t), Ok((mut c, mut tf))) = (v(p), v(t), cam.single_mut())
+        {
             *mode = CameraMode::Fly;
             *tf = Transform::from_translation(p).looking_at(t, Vec3::Y);
             let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
             (c.yaw, c.pitch) = (yaw, pitch);
         }
     }
-    if *frame == 240 {
+    if *frame == shot_frame {
         use bevy::render::view::screenshot::{save_to_disk, Screenshot};
         commands.spawn(Screenshot::primary_window()).observe(save_to_disk(path));
     }
-    if *frame == 300 {
+    if *frame == shot_frame + 60 {
         exit.write(AppExit::Success);
     }
 }

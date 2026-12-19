@@ -38,7 +38,10 @@ pub struct PedestrianConfig {
 
 impl Default for PedestrianConfig {
     fn default() -> Self {
-        Self { count: 40, visual: true, seed: 1 }
+        // OC_PEDESTRIANS=N: medición de rendimiento con N peatones animados
+        // (p. ej. OC_BENCH=1 OC_PEDESTRIANS=100 cargo run --release -p city_app).
+        let count = std::env::var("OC_PEDESTRIANS").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
+        Self { count, visual: true, seed: 1 }
     }
 }
 
@@ -379,6 +382,28 @@ impl Pedestrian {
     }
 }
 
+/// Marcha animada (`crate::pedestrian_anim`): huesos del peatón y fase del
+/// ciclo, que avanza con la distancia recorrida para que el pie no patine.
+#[derive(Component, Debug)]
+pub struct PedestrianAnim {
+    pub joints: Vec<Entity>,
+    /// Posiciones de reposo de los huesos (espacio de la malla).
+    pub bind: [Vec3; crate::pedestrian_anim::JOINTS],
+    pub escala: f32,
+    pub phase: f32,
+    /// Amplitud suavizada: 0 parado, 1 a velocidad de paseo, 1,9 carrera.
+    pub amp: f32,
+    /// Desplazamiento vertical de la malla respecto al origen del padre
+    /// (peatón: −HALF_HEIGHT; jugador: −FLOAT_HEIGHT_M de la cápsula).
+    pub root_offset_y: f32,
+    /// Mezcla de pose de salto suavizada (solo jugador; peatones no saltan).
+    pub air: f32,
+    /// Cota de suelo de referencia para detectar el salto (NaN sin fijar).
+    pub ground_y: f32,
+    pub prev: Vec3,
+    pub placed_once: bool,
+}
+
 pub struct PedestrianPlugin;
 
 impl Plugin for PedestrianPlugin {
@@ -387,6 +412,7 @@ impl Plugin for PedestrianPlugin {
             .init_resource::<DoorHolds>()
             .add_systems(Startup, start_service)
             .add_systems(PostStartup, spawn_pedestrians)
+            // `animate` lo registra PlayerPlugin: anima peatones y jugador.
             .add_systems(Update, (sync_world_state, receive_routes, walk).chain());
     }
 }
@@ -408,29 +434,117 @@ fn spawn_pedestrians(
     mut commands: Commands,
     cfg: Res<PedestrianConfig>,
     service: Res<NavService>,
+    root: Res<crate::parcel::AssetsRoot>,
     meshes: Option<ResMut<Assets<Mesh>>>,
     materials: Option<ResMut<Assets<StandardMaterial>>>,
+    images: Option<ResMut<Assets<Image>>>,
+    bindposes: Option<ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>>,
 ) {
-    let visual = match (cfg.visual, meshes, materials) {
-        (true, Some(mut meshes), Some(mut materials)) => {
-            let mesh = meshes.add(Capsule3d::new(0.25, 1.2));
+    // Aspecto generado (MakeHuman CC0, pedestrian_gen): una malla vestida por
+    // peatón, hija con origen en el suelo; el padre va a HALF_HEIGHT. Si los
+    // assets no cargan, cápsula de colores como hasta ahora.
+    let mut visual = match (cfg.visual, meshes, materials, images, bindposes) {
+        (true, Some(meshes), Some(mut materials), Some(mut images), Some(bindposes)) => {
+            let library = match crate::pedestrian_gen::PedestrianLibrary::load(&root.0) {
+                Ok(l) => Some(l),
+                Err(e) => {
+                    warn!("peatones generados no disponibles ({e}); se usan cápsulas");
+                    None
+                }
+            };
+            let atlas = library.as_ref().and_then(|l| {
+                Image::from_buffer(
+                    l.atlas_png(),
+                    bevy::image::ImageType::Extension("png"),
+                    bevy::image::CompressedImageFormats::NONE,
+                    true,
+                    bevy::image::ImageSampler::Default,
+                    bevy::asset::RenderAssetUsages::default(),
+                )
+                .ok()
+                .map(|img| images.add(img))
+            });
+            let material = materials.add(StandardMaterial {
+                base_color: Color::WHITE,
+                base_color_texture: atlas,
+                perceptual_roughness: 0.9,
+                ..default()
+            });
             let palette = [(0.75, 0.3, 0.25), (0.25, 0.45, 0.7), (0.85, 0.7, 0.3), (0.35, 0.6, 0.35), (0.6, 0.4, 0.65), (0.9, 0.9, 0.85)];
-            let mats: Vec<_> = palette.iter().map(|&(r, g, b)| materials.add(Color::srgb(r, g, b))).collect();
-            Some((mesh, mats))
+            let capsule: Vec<_> = palette.iter().map(|&(r, g, b)| materials.add(Color::srgb(r, g, b))).collect();
+            Some((meshes, library, material, capsule, bindposes))
         }
         _ => None,
     };
     for i in 0..cfg.count {
-        let mut ped = Pedestrian::new(cfg.seed ^ (i as u64) << 20, Task::Wander, WALK_SPEED);
-        let mut e = commands.spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden));
-        if let Some((mesh, mats)) = &visual {
-            e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mats[i % mats.len()].clone())));
+        let seed = cfg.seed ^ (i as u64) << 20;
+        let mut ped = Pedestrian::new(seed, Task::Wander, WALK_SPEED);
+        let ped_id = commands
+            .spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden))
+            .id();
+        if let Some((meshes, library, material, capsule, bindposes)) = &mut visual {
+            match library {
+                Some(library) => {
+                    let params = library.params(seed);
+                    let mesh = meshes.add(library.mesh(&params));
+                    // Huesos de la marcha: jerarquía hija del peatón con el
+                    // mismo desplazamiento que la malla; la pose la pone
+                    // `animate` cada fotograma según la velocidad real.
+                    let bind = crate::pedestrian_anim::skeleton(&params);
+                    let mut joints: Vec<Entity> = Vec::with_capacity(bind.len());
+                    for (i, pos) in bind.iter().enumerate() {
+                        let local = match crate::pedestrian_anim::PARENTS[i] {
+                            Some(parent) => *pos - bind[parent],
+                            None => *pos + Vec3::new(0.0, -HALF_HEIGHT, 0.0),
+                        };
+                        let joint = commands
+                            .spawn((Name::new(format!("hueso {i}")), Transform::from_translation(local)))
+                            .id();
+                        match crate::pedestrian_anim::PARENTS[i] {
+                            Some(parent) => {
+                                commands.entity(joints[parent]).add_child(joint);
+                            }
+                            None => {
+                                commands.entity(ped_id).add_child(joint);
+                            }
+                        }
+                        joints.push(joint);
+                    }
+                    let inverse = bindposes.add(
+                        bevy::mesh::skinning::SkinnedMeshInverseBindposes::from(
+                            crate::pedestrian_anim::inverse_bindposes(&params),
+                        ),
+                    );
+                    commands.entity(ped_id).with_child((
+                        Mesh3d(mesh),
+                        MeshMaterial3d(material.clone()),
+                        Transform::from_xyz(0.0, -HALF_HEIGHT, 0.0),
+                        bevy::mesh::skinning::SkinnedMesh { inverse_bindposes: inverse, joints: joints.clone() },
+                        bevy::camera::visibility::NoFrustumCulling,
+                    ));
+                    commands.entity(ped_id).insert(PedestrianAnim {
+                        joints,
+                        bind,
+                        escala: params.escala,
+                        phase: (seed % 628) as f32 / 100.0,
+                        amp: 0.0,
+                        root_offset_y: -HALF_HEIGHT,
+                        air: 0.0,
+                        ground_y: f32::NAN,
+                        prev: Vec3::ZERO,
+                        placed_once: false,
+                    });
+                }
+                None => {
+                    let mesh = meshes.add(Capsule3d::new(0.25, 1.2));
+                    commands.entity(ped_id).insert((Mesh3d(mesh), MeshMaterial3d(capsule[i % capsule.len()].clone())));
+                }
+            }
         }
-        let id = e.id();
-        if let Some(req) = ped.request(id, None) {
+        if let Some(req) = ped.request(ped_id, None) {
             let _ = service.tx.send(req);
         }
-        e.insert(ped);
+        commands.entity(ped_id).insert(ped);
     }
 }
 
@@ -589,6 +703,72 @@ fn walk(
                     t.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, flat.normalize());
                 }
                 budget = 0.0;
+            }
+        }
+    }
+}
+
+/// Pone la pose de marcha según el desplazamiento real del peatón: la fase
+/// avanza con la distancia (paso de `STEP_M` a amplitud plena) y la amplitud
+/// sigue a la velocidad suavizada, así al pararse ante una puerta o como
+/// testigo el ciclo se apaga hasta la pose neutra sin saltos.
+pub(crate) fn animate(
+    time: Res<Time>,
+    mut peds: Query<(&Transform, &mut PedestrianAnim)>,
+    mut joints: Query<&mut Transform, Without<PedestrianAnim>>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    for (t, mut anim) in &mut peds {
+        let pos = t.translation;
+        let dist = if anim.placed_once {
+            Vec3::new(pos.x - anim.prev.x, 0.0, pos.z - anim.prev.z).length()
+        } else {
+            anim.placed_once = true;
+            0.0
+        };
+        let vy = if anim.placed_once && dist <= 1.0 { (pos.y - anim.prev.y) / dt } else { 0.0 };
+        anim.prev = pos;
+        // Teletransporte (reaparición): no contar como velocidad.
+        let speed = if dist > 1.0 { 0.0 } else { dist / dt };
+        // Hasta paseo lineal; por encima, carrera hasta amp 1,9 a 5 m/s.
+        let target = if speed <= crate::pedestrian_anim::WALK_REF_SPEED {
+            speed / crate::pedestrian_anim::WALK_REF_SPEED
+        } else {
+            1.0 + (speed - crate::pedestrian_anim::WALK_REF_SPEED) / 3.7 * 0.9
+        }
+        .clamp(0.0, 1.9);
+        let k = 1.0 - (-dt * 6.0).exp();
+        anim.amp += (target - anim.amp) * k;
+        // En el aire si sube/cae rápido o está claramente sobre su cota de
+        // suelo (en el ápice vy ≈ 0 pero sigue en el aire).
+        if anim.ground_y.is_nan() || (vy.abs() < 0.5 && pos.y <= anim.ground_y + 0.05) {
+            anim.ground_y = pos.y;
+        }
+        let air_target = if vy.abs() > 1.2 || pos.y > anim.ground_y + 0.15 { 1.0 } else { 0.0 };
+        anim.air += (air_target - anim.air) * (1.0 - (-dt * 10.0).exp());
+        if dist <= 1.0 {
+            let paso = crate::pedestrian_anim::STEP_M * anim.escala * (0.55 + 0.45 * anim.amp.max(0.2));
+            anim.phase = (anim.phase + dist / (2.0 * paso) * std::f32::consts::TAU)
+                % std::f32::consts::TAU;
+        }
+        let pose = crate::pedestrian_anim::gait_pose(
+            anim.phase,
+            anim.amp,
+            anim.escala,
+            time.elapsed_secs(),
+            anim.air,
+        );
+        for (i, joint) in anim.joints.iter().enumerate() {
+            if let Ok(mut jt) = joints.get_mut(*joint) {
+                let local = match crate::pedestrian_anim::PARENTS[i] {
+                    Some(parent) => anim.bind[i] - anim.bind[parent],
+                    None => anim.bind[i] + Vec3::new(0.0, anim.root_offset_y, 0.0),
+                };
+                jt.translation = local + pose[i].0;
+                jt.rotation = pose[i].1;
             }
         }
     }

@@ -33,3 +33,16 @@ interior_max_bytes = 32000000
 collision_max_triangles = 10000
 collision_max_bytes = 4000000
 max_structural_nodes = 1024
+
+# Peatones generados (MakeHuman CC0). Presupuesto PROVISIONAL pendiente de
+# aprobación de Nico (2026-12-19): el techo anterior de 2.500 triángulos era de
+# la preview web y deformaba los contornos a distancia de juego; con diezmado
+# meshoptimizer y texturas el máximo medido es ~14.100 (cuerpo 6.500 + conjunto
+# 3.000 + calzado 700 + pelo hasta 3.428 el bob + ojos 480; subido el 2026-12-19
+# porque a 10.400 la cara se facetaba en primer plano). Sin LOD de peatón aún.
+# Animación de marcha (2026-12-19): esqueleto procedural de 14 huesos con
+# skinning en GPU; coste CPU ~14 curvas/peatón/fotograma, triángulos sin
+# cambio. LOD de animación a distancia PROVISIONAL pendiente de aprobación:
+# no implementado (40 peatones no lo necesitan aún).
+# [pedestrian]  # sección aún no soportada por el parser
+# max_triangles = 14500
