@@ -88,7 +88,7 @@ fn cursor_grab(
     mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
     let Ok(mut c) = cursor.single_mut() else { return };
-    if mouse.just_pressed(MouseButton::Left) {
+    if mouse.just_pressed(MouseButton::Left) || mouse.just_pressed(MouseButton::Right) {
         c.grab_mode = CursorGrabMode::Locked;
         c.visible = false;
     }
@@ -295,9 +295,10 @@ fn third_person_camera(
     cursor: Query<&CursorOptions, With<PrimaryWindow>>,
     spatial: SpatialQuery,
     driving: Res<Driving>,
+    aiming: Res<crate::weapon::Aiming>,
     player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
     vehicles: Query<&Transform, (With<Vehicle>, Without<MainCamera>)>,
-    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
     time: Res<Time>,
 ) {
     if *mode != CameraMode::ThirdPerson {
@@ -307,7 +308,7 @@ fn third_person_camera(
     // Conduciendo: la cámara vuelve detrás del vehículo cuando no se mueve el ratón.
     if let Some(vt) = driving.0.and_then(|v| vehicles.get(v).ok())
         && motion.delta == Vec2::ZERO
-        && let Ok((mut c, _)) = cam.single_mut()
+        && let Ok((mut c, _, _)) = cam.single_mut()
     {
         let f = vt.rotation * Vec3::NEG_Z;
         let target = (-f.x).atan2(-f.z);
@@ -322,15 +323,21 @@ fn third_person_camera(
     }
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
         Some((v, vt)) => (v, vt.translation, CAM_DISTANCE_VEHICLE_M * *zoom),
-        None => (pe, pt.translation, CAM_DISTANCE_M * *zoom),
+        None => (pe, pt.translation, if aiming.0 { 2.2 } else { CAM_DISTANCE_M * *zoom }),
     };
-    let Ok((mut c, mut t)) = cam.single_mut() else { return };
+    let Ok((mut c, mut t, mut proj)) = cam.single_mut() else { return };
     if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
         c.yaw -= motion.delta.x * MOUSE_SENSITIVITY;
         c.pitch = (c.pitch - motion.delta.y * MOUSE_SENSITIVITY).clamp(-1.2, 0.9);
     }
-    let target = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M;
+    // Apuntado: cámara al hombro derecho y FOV más cerrado.
+    if let Projection::Perspective(p) = &mut *proj {
+        let want = if aiming.0 { 0.80 } else { std::f32::consts::FRAC_PI_3 };
+        p.fov += (want - p.fov) * (1.0 - (-time.delta_secs() * 10.0).exp());
+    }
     let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
+    let shoulder = if aiming.0 && driving.0.is_none() { rot * Vec3::new(0.75, 0.35, 0.0) } else { Vec3::ZERO };
+    let target = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M + shoulder;
     let back = rot * Vec3::Z;
     let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]);
     let dist = Dir3::new(back)
@@ -425,13 +432,21 @@ fn attach_player_visual(
 fn smooth_player_facing(
     time: Res<Time>,
     driving: Res<Driving>,
+    aiming: Res<crate::weapon::Aiming>,
+    cam: Query<&MainCamera>,
     player: Query<(&Transform, &MoveIntent), With<PlayerCharacter>>,
     mut visual: Query<(&mut PlayerVisualRoot, &mut Transform), Without<PlayerCharacter>>,
 ) {
     let Ok((pt, intent)) = player.single() else { return };
     let Ok((mut root, mut vt)) = visual.single_mut() else { return };
     let dir = Vec3::new(intent.direction.x, 0.0, intent.direction.z);
-    if driving.0.is_none() && dir.length_squared() > 1e-6 {
+    if driving.0.is_none() && aiming.0 {
+        // Apuntando, el personaje mira a la mira aunque no se mueva.
+        if let Ok(c) = cam.single() {
+            root.yaw = c.yaw;
+            root.placed = true;
+        }
+    } else if driving.0.is_none() && dir.length_squared() > 1e-6 {
         // Frente del modelo −Z: yaw tal que Ry(yaw)·(−Z) = dir normalizada.
         let target = (-dir.x).atan2(-dir.z);
         if !root.placed {

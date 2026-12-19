@@ -1,6 +1,7 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
-//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar. V alterna la cámara libre de depuración
+//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar,
+//! clic derecho/R apuntar y clic izquierdo disparar el lanzamisiles de prueba de destrucción. V alterna la cámara libre de depuración
 //! (WASD, Q/E bajar/subir). B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
 
 use avian3d::prelude::*;
@@ -110,13 +111,13 @@ fn main() {
         .add_systems(Update, (report_contract, auto_screenshot))
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin))
+        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin))
         .add_systems(Startup, setup)
         .insert_resource(AssetsRoot(assets_dir()))
         .insert_resource(build_catalog(&assets_dir()))
         .init_resource::<ParcelRoots>()
         .add_message::<city_app::witness::DeltaEvent>()
-        .add_systems(Update, (debug_actions, apply_door_requests, apply_streaming, city_app::parcel::despawn_retired))
+        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions, apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
@@ -447,5 +448,85 @@ fn auto_screenshot(
     }
     if *frame == shot_frame + 60 {
         exit.write(AppExit::Success);
+    }
+}
+
+/// Explosión del lanzamisiles de prueba → daño a los nodos estructurales
+/// cuyo volumen cae dentro del radio, con caída por distancia. Cada daño
+/// es un `WorldDelta` registrado y enviado a los testigos; el colapso por
+/// DAG lo resuelve `sim_tick`, los escombros `city_physics` y la NavMesh
+/// se regenera por el hueco (`city_sim::pednav`).
+#[allow(clippy::too_many_arguments)]
+fn apply_explosions(
+    mut explosions: MessageReader<city_app::weapon::Explosion>,
+    cfg: Res<SimConfig>,
+    mut parcels: ResMut<LoadedParcels>,
+    mut st: ResMut<PilotState>,
+    mut notice: MessageWriter<Notice>,
+    mut deltas: MessageWriter<city_app::witness::DeltaEvent>,
+    meshes: Query<(&city_stream::StructMesh, &Children)>,
+    prims: Query<(&bevy::camera::primitives::Aabb, &GlobalTransform)>,
+) {
+    use std::collections::BTreeMap;
+    for ex in explosions.read() {
+        // Distancia del impacto al volumen de cada nodo (capa LOD0).
+        let mut nearest: BTreeMap<(ParcelId, StructuralNodeId), f32> = BTreeMap::new();
+        for (m, children) in &meshes {
+            if m.layer != city_stream::MeshLayer::ExteriorLod0 || m.node.0 == 1 {
+                continue; // la cimentación no se destruye en la prueba
+            }
+            for &child in children {
+                let Ok((aabb, gt)) = prims.get(child) else { continue };
+                let (c, h) = (Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
+                let mut lo = Vec3::splat(f32::INFINITY);
+                let mut hi = Vec3::splat(f32::NEG_INFINITY);
+                for sx in [-1.0, 1.0] {
+                    for sy in [-1.0, 1.0] {
+                        for sz in [-1.0, 1.0] {
+                            let corner = gt.transform_point(c + h * Vec3::new(sx, sy, sz));
+                            lo = lo.min(corner);
+                            hi = hi.max(corner);
+                        }
+                    }
+                }
+                let d = (lo - ex.pos).max(ex.pos - hi).max(Vec3::ZERO).length();
+                if d <= ex.radius_m {
+                    let e = nearest.entry((m.parcel, m.node)).or_insert(f32::INFINITY);
+                    *e = e.min(d);
+                }
+            }
+        }
+        let mut damaged = 0u32;
+        let mut collapsed = 0u32;
+        for ((parcel_id, node_id), d) in nearest {
+            let Some(p) = parcels.0.get_mut(&parcel_id) else { continue };
+            let Some(node) = p.graph.node(node_id) else { continue };
+            if node.state == NodeState::Collapsed {
+                continue;
+            }
+            // Daño con caída cuadrática: en el centro rompe un paño (400 hp)
+            // y su forjado; en el borde solo lo daña.
+            let falloff = 1.0 - d / ex.radius_m;
+            let hp = node.hp - 1100.0 * falloff * falloff;
+            let delta = if hp <= 0.0 {
+                WorldDelta::WallBreached { parcel_id, node_id, impulse: [0.0, 0.0, 0.0] }
+            } else {
+                WorldDelta::NodeDamaged { parcel_id, node_id, hp }
+            };
+            if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
+                let (tick, hash) = (st.tick, p.structural_hash);
+                let _ = st.log.push(tick, DeltaOrigin::Local, delta.clone(), hash);
+                deltas.write(city_app::witness::DeltaEvent(delta));
+                damaged += 1;
+                if hp <= 0.0 {
+                    collapsed += 1;
+                }
+            }
+        }
+        notice.write(Notice(format!(
+            "Explosion: {collapsed} panos rotos, {} danados",
+            damaged - collapsed
+        )));
+        info!("explosión en {:?}: {collapsed} rotos, {} dañados", ex.pos, damaged - collapsed);
     }
 }

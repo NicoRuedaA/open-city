@@ -12,15 +12,29 @@ use city_stream::{Debris, LayerShown, MeshLayer, ParcelLayerRoot, StructActive, 
 
 /// Tamaño objetivo de un fragmento (m). Provisional.
 pub const DEBRIS_TARGET_SIZE_M: f32 = 1.5;
-/// Fragmentos máximos por eje y nodo (máximo 64 por nodo). Provisional.
-pub const DEBRIS_MAX_PER_AXIS: u32 = 4;
+/// Fragmentos máximos por eje y nodo. Con 4, un paño largo de fachada
+/// importada salía en losas gigantes que tapaban el hueco (Nico,
+/// 2026-12-19); con 12 la pieza mayor queda en ~1,5 m por eje.
+pub const DEBRIS_MAX_PER_AXIS: u32 = 12;
 /// Reducción de cada fragmento para que no se solapen al nacer.
 const SHRINK: f32 = 0.92;
 
 /// Divide una caja de tamaño `size` en fragmentos. Devuelve (centro local, tamaño) de cada uno.
 pub fn split_box(size: Vec3) -> Vec<(Vec3, Vec3)> {
     let n = |s: f32| ((s / DEBRIS_TARGET_SIZE_M).ceil() as u32).clamp(1, DEBRIS_MAX_PER_AXIS);
-    let (nx, ny, nz) = (n(size.x), n(size.y), n(size.z));
+    let (mut nx, mut ny, mut nz) = (n(size.x), n(size.y), n(size.z));
+    // Techo total por primitiva: se recorta el eje más poblado.
+    while nx * ny * nz > 64 {
+        if nx >= ny && nx >= nz && nx > 1 {
+            nx -= 1;
+        } else if ny >= nz && ny > 1 {
+            ny -= 1;
+        } else if nz > 1 {
+            nz -= 1;
+        } else {
+            break;
+        }
+    }
     let piece = size / Vec3::new(nx as f32, ny as f32, nz as f32);
     let mut out = Vec::with_capacity((nx * ny * nz) as usize);
     for i in 0..nx {
@@ -79,7 +93,7 @@ mod tests {
     #[test]
     fn split_box_covers_and_caps() {
         let p = split_box(Vec3::new(24.0, 0.3, 24.0));
-        assert_eq!(p.len(), 16);
+        assert_eq!(p.len(), 64);
         let p = split_box(Vec3::new(0.6, 3.2, 0.6));
         assert_eq!(p.len(), 3);
         let vol: f32 = split_box(Vec3::new(3.0, 3.0, 3.0)).iter().map(|(_, s)| s.x * s.y * s.z).sum();

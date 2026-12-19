@@ -10,7 +10,7 @@ use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-pub const IMPORTED_GENERATOR_VERSION: u32 = 3;
+pub const IMPORTED_GENERATOR_VERSION: u32 = 4;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -466,8 +466,16 @@ impl Ctx<'_> {
                     if l == 0 {
                         ground_walls.push(id);
                     }
+                    // Redundancia de apoyos (v4): cada paño sostiene el de
+                    // arriba y sus vecinos; romper un paño de planta baja
+                    // abre un hueco, no tira la columna entera en cascada.
                     let supports = if l + 1 < floors {
-                        vec![wall_id(l + 1, ei)]
+                        let n = edges.len();
+                        vec![
+                            wall_id(l + 1, ei),
+                            wall_id(l + 1, (ei + 1) % n),
+                            wall_id(l + 1, (ei + n - 1) % n),
+                        ]
                     } else {
                         vec![roof_id]
                     };
