@@ -59,6 +59,15 @@ enum Cmd {
         /// Ignora la caché local de la descarga INSPIRE.
         #[arg(long)]
         refresh: bool,
+        /// Lado de fachada de la parcela: North, East, South o West.
+        #[arg(long, default_value = "North")]
+        facing: String,
+        /// Retranqueo de la fachada desde el borde frontal de la parcela (m).
+        #[arg(long, default_value_t = 6.0)]
+        front_offset: f32,
+        /// Clase de tamaño forzada (16, 32 o 64).
+        #[arg(long)]
+        size: Option<u32>,
     },
 }
 
@@ -213,9 +222,9 @@ fn main() -> ExitCode {
     match &cli.cmd {
         Cmd::Validate { parcels } => validate(&cli.root, parcels),
         Cmd::Credits { out } => credits(&cli.root, out),
-        Cmd::Import { bbox, district, seed, out, module, reference, place, refresh } => import::run(
+        Cmd::Import { bbox, district, seed, out, module, reference, place, refresh, facing, front_offset, size } => import::run(
             &cli.root,
-            &import::ImportArgs { bbox: bbox.clone(), district: district.clone(), seed: *seed, out: out.clone(), module: module.clone(), reference: reference.clone(), place: place.clone(), refresh: *refresh },
+            &import::ImportArgs { bbox: bbox.clone(), district: district.clone(), seed: *seed, out: out.clone(), module: module.clone(), reference: reference.clone(), place: place.clone(), refresh: *refresh, facing: facing.clone(), front_offset: *front_offset, size: *size },
         ),
     }
 }

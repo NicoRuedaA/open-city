@@ -17,6 +17,12 @@ pub struct ImportArgs {
     pub reference: Option<String>,
     pub place: Option<String>,
     pub refresh: bool,
+    /// Lado de fachada de la parcela: North, East, South o West.
+    pub facing: String,
+    /// Retranqueo de la fachada desde el borde frontal de la parcela (m).
+    pub front_offset: f32,
+    /// Clase de tamaño forzada (16, 32 o 64); por defecto, la que cubre la huella.
+    pub size: Option<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -55,6 +61,12 @@ fn import(root: &Path, args: &ImportArgs) -> Result<String, String> {
     let module = parse_pair(&args.module, false)?;
     if module.0 > 15 || module.1 > 15 {
         return Err("módulo fuera de rango 0..=15".into());
+    }
+    if !matches!(args.facing.as_str(), "North" | "East" | "South" | "West") {
+        return Err(format!("--facing «{}»: se espera North, East, South o West", args.facing));
+    }
+    if !(0.0..=12.0).contains(&args.front_offset) {
+        return Err("--front-offset fuera de rango 0..=12".into());
     }
     let bu = download(root, "bu", "bu:Building", bbox, args.refresh)?;
     let bupart = download(root, "bupart", "bu:BuildingPart", bbox, args.refresh)?;
@@ -191,8 +203,93 @@ fn import(root: &Path, args: &ImportArgs) -> Result<String, String> {
         })
         .collect();
 
-    // Clase de tamaño que cubre la manzana y desplazamiento: centrada en x, fachada a 6 m del
-    // borde frontal de la parcela (acera/terraza delante, documento 04 §2).
+    // Volúmenes cubiertos: las partes catastrales se solapan en planta (volúmenes por
+    // franjas de altura). Una parte cuya huella cae dentro de otra de igual o mayor
+    // altura no aporta exterior: se descarta y se declara en el informe.
+    {
+        let area_of = |poly: &[[f32; 2]]| {
+            let mut a = 0.0f32;
+            for i in 0..poly.len() {
+                let (x1, y1) = (poly[i][0], poly[i][1]);
+                let (x2, y2) = (poly[(i + 1) % poly.len()][0], poly[(i + 1) % poly.len()][1]);
+                a += x1 * y2 - x2 * y1;
+            }
+            (a / 2.0).abs()
+        };
+        let inside = |pt: [f32; 2], poly: &[[f32; 2]]| {
+            let mut ins = false;
+            let mut j = poly.len() - 1;
+            for i in 0..poly.len() {
+                let (xi, zi) = (poly[i][0], poly[i][1]);
+                let (xj, zj) = (poly[j][0], poly[j][1]);
+                if (zi > pt[1]) != (zj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - zi) / (zj - zi) + xi {
+                    ins = !ins;
+                }
+                j = i;
+            }
+            ins
+        };
+        let mut keep = vec![true; selected.len()];
+        for i in 0..selected.len() {
+            for j in 0..selected.len() {
+                if i == j || selected[j].0.floors < selected[i].0.floors {
+                    continue;
+                }
+                if area_of(&local[j]) <= area_of(&local[i]) {
+                    continue;
+                }
+                // Dentro o sobre el borde (las partes comparten lindes): vértices y
+                // puntos medios de arista, con tolerancia de 0,35 m al polígono mayor.
+                let near = |pt: [f32; 2], poly: &[[f32; 2]]| {
+                    if inside(pt, poly) {
+                        return true;
+                    }
+                    (0..poly.len()).any(|k| {
+                        let a = poly[k];
+                        let b = poly[(k + 1) % poly.len()];
+                        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+                        let len2 = (dx * dx + dz * dz).max(1e-6);
+                        let t = (((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dz) / len2).clamp(0.0, 1.0);
+                        let (ex, ez) = (a[0] + dx * t - pt[0], a[1] + dz * t - pt[1]);
+                        ex * ex + ez * ez < 0.35 * 0.35
+                    })
+                };
+                let samples: Vec<[f32; 2]> = local[i]
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(k, pt)| {
+                        let next = local[i][(k + 1) % local[i].len()];
+                        [*pt, [(pt[0] + next[0]) / 2.0, (pt[1] + next[1]) / 2.0]]
+                    })
+                    .collect();
+                let inside_count = samples.iter().filter(|pt| near(**pt, &local[j])).count();
+                if inside_count * 5 >= samples.len() * 4 {
+                    keep[i] = false;
+                    discarded.push(format!(
+                        "{}: volumen cubierto por {} (solape en planta de las partes catastrales)",
+                        selected[i].0.id, selected[j].0.id
+                    ));
+                    break;
+                }
+            }
+        }
+        let mut sel2 = Vec::new();
+        let mut loc2 = Vec::new();
+        for (i, item) in selected.into_iter().enumerate() {
+            if keep[i] {
+                sel2.push(item);
+                loc2.push(local[i].clone());
+            }
+        }
+        selected = sel2;
+        local = loc2;
+        if selected.is_empty() {
+            return Err("todos los volúmenes quedaron cubiertos por otros".into());
+        }
+    }
+
+    // Clase de tamaño que cubre la manzana y desplazamiento: centrada en x, fachada a
+    // --front-offset del borde frontal de la parcela (acera delante, documento 04 §2).
     let (mut lx, mut hx, mut lz, mut hz) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
     for ring in &local {
         for p in ring {
@@ -203,7 +300,17 @@ fn import(root: &Path, args: &ImportArgs) -> Result<String, String> {
         }
     }
     let extent = (hx - lx).max(hz - lz);
-    let size = if extent <= 16.0 {
+    let size = if let Some(forced) = args.size {
+        if !matches!(forced, 16 | 32 | 64) {
+            return Err("--size: se espera 16, 32 o 64".into());
+        }
+        if extent > forced as f32 {
+            return Err(format!(
+                "la huella mide {extent:.0} m y no cabe en la clase forzada {forced}"
+            ));
+        }
+        forced
+    } else if extent <= 16.0 {
         16
     } else if extent <= 32.0 {
         32
@@ -214,7 +321,7 @@ fn import(root: &Path, args: &ImportArgs) -> Result<String, String> {
             "la manzana mide {extent:.0} m y supera la clase 64: pártela por edificios con --ref o un --bbox menor (plan §2.1)"
         ));
     };
-    let shift = [-(lx + hx) / 2.0, -size as f32 / 2.0 + 6.0 - lz];
+    let shift = [-(lx + hx) / 2.0, -(size as f32) / 2.0 + args.front_offset - lz];
     for ring in &mut local {
         for p in ring {
             p[0] = round2(p[0] + shift[0]);
@@ -235,7 +342,7 @@ fn import(root: &Path, args: &ImportArgs) -> Result<String, String> {
         "# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).\n\
          # Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).\n\
          # Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).\n\
-         district = [{}, {}]\nmodule = [{}, {}]\nsize = \"{size}x{size}\"\nfacing = \"North\"\n\
+         district = [{}, {}]\nmodule = [{}, {}]\nsize = \"{size}x{size}\"\nfacing = \"{}\"\n\
          authors = [\"Proyecto Open City\", \"Dirección General del Catastro (datos de huella y plantas)\"]\n\
          license = \"CC-BY-4.0\"\n\
          provenance = \"Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap\"\n\n\
@@ -245,6 +352,7 @@ fn import(root: &Path, args: &ImportArgs) -> Result<String, String> {
         district.1,
         module.0,
         module.1,
+        args.facing,
         args.seed,
         city_procgen::imported::IMPORTED_GENERATOR_VERSION,
         escape(&place),
