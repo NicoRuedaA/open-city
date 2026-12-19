@@ -1,0 +1,395 @@
+//! Importador Rocketbox (Microsoft, MIT): convierte la conversión glTF de los
+//! 115 avatares (meshopt + WebP + cuantización + morphs sparse, que Bevy
+//! rechaza) en GLB limpio por identidad con LOD0/1/2 y texturas KTX2/BC7.
+//! El trabajo pesado lo hace `tools/rocketbox/import.mjs` (gltf-transform +
+//! meshoptimizer + sharp) con `toktx`/`ktx` de KTX-Software; aquí se fija la
+//! procedencia: hashes de la fuente, licencia MIT que viaja con los assets y
+//! manifiesto con presupuestos.
+//!
+//! `cargo run -p city_tools -- rocketbox [--source <dir con mid.zip/anim.zip>]`
+//! regenera las 12 identidades de la plaza en `assets/rocketbox/`.
+//! `--all` genera los 115 en `.cache/rocketbox/assets-all/` (no en el repo).
+//! `--mid-url/--anim-url` descargan la fuente si no está en local; en ambos
+//! casos el SHA-256 debe coincidir con el fijado.
+
+use crate::{Report, Status};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+/// SHA-256 fijados de la fuente usada en la prueba de concepto (2026-12-19).
+const MID_SHA256: &str = "c54d79d3b184c2a99ca1ba474d08b945950da6f702c3b3b66ebeaa89272a567b";
+const ANIM_SHA256: &str = "6207bf7754683273a734db57ea5aa4d6f02e14c464b38b0703fe0f8e12a14abf";
+/// KTX-Software fijado (toktx/ktx para UASTC -> BC7). Solo Linux x86_64 se
+/// descarga solo; en otra plataforma, instalar KTX-Software y OC_KTX_BIN.
+const KTX_VERSION: &str = "4.4.2";
+const KTX_TARBALL_SHA256: &str = "a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245";
+
+/// Las 12 identidades de la plaza (sincronizar con city_app::rocketbox).
+pub const PLAZA_IDS: [&str; 12] = [
+    "Female_Adult_03",
+    "Male_Adult_04",
+    "Female_Adult_01",
+    "Male_Adult_03",
+    "Female_Adult_07",
+    "Police_Male_05",
+    "Police_Male_06",
+    "Male_Adult_08",
+    "Female_Adult_11",
+    "Male_Adult_15",
+    "Female_Adult_14",
+    "Male_Adult_20",
+];
+
+/// Presupuesto fase 1 (plan de personajes): LOD0 ≤ 15k triángulos,
+/// LOD1 ≈ 4k, LOD2 ≈ 1,5k, texturas residentes ≤ ~12 MB por identidad
+/// (BC7 1K × 7 mapas con mips ≈ 9,8 MB) y ≤ 24 identidades residentes.
+const MAX_LOD_TRIS: [u64; 3] = [15_000, 5_000, 2_500];
+const MAX_TEXTURE_GPU_BYTES: u64 = 12_000_000;
+const MAX_RESIDENT_IDENTITIES: usize = 24;
+
+pub struct RocketboxArgs {
+    pub source: Option<PathBuf>,
+    pub only: Option<String>,
+    pub all: bool,
+    pub out: Option<PathBuf>,
+    pub mid_url: Option<String>,
+    pub anim_url: Option<String>,
+}
+
+fn run(cmd: &mut Command) -> Result<String, String> {
+    let out = cmd.output().map_err(|e| format!("{cmd:?}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "{cmd:?} -> {}\n{}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn sha256(path: &Path) -> Result<String, String> {
+    for (prog, args) in [("sha256sum", vec![]), ("shasum", vec!["-a", "256"])] {
+        if let Ok(s) = run(Command::new(prog).args(&args).arg(path))
+            && let Some(h) = s.split_whitespace().next()
+        {
+            return Ok(h.to_string());
+        }
+    }
+    Err("no hay sha256sum ni shasum en PATH".into())
+}
+
+fn check_hash(path: &Path, want: &str, what: &str) -> Result<(), String> {
+    let got = sha256(path)?;
+    if got != want {
+        return Err(format!("{what}: SHA-256 {got}, esperado {want} ({})", path.display()));
+    }
+    Ok(())
+}
+
+fn download(url: &str, dest: &Path) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    run(Command::new("curl").args(["-fsSL", "--max-time", "600", "-o"]).arg(dest).arg(url))?;
+    Ok(())
+}
+
+/// Localiza mid.zip/anim.zip: --source, descarga por URL a la caché, caché
+/// previa o la fuente de la prueba de concepto en /tmp.
+fn locate_source(root: &Path, args: &RocketboxArgs) -> Result<PathBuf, String> {
+    let cache = root.join(".cache/rocketbox/source");
+    if let (Some(mid), Some(anim)) = (&args.mid_url, &args.anim_url) {
+        download(mid, &cache.join("mid.zip"))?;
+        download(anim, &cache.join("anim.zip"))?;
+        return Ok(cache);
+    }
+    let candidates: Vec<PathBuf> = [
+        args.source.clone(),
+        Some(cache),
+        Some(PathBuf::from("/tmp/rocketbox-poc")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    for dir in &candidates {
+        if dir.join("mid.zip").exists() && dir.join("anim.zip").exists() {
+            return Ok(dir.clone());
+        }
+    }
+    Err(format!(
+        "fuente Rocketbox no encontrada (buscado mid.zip+anim.zip en {}); \
+         pasa --source <dir> o --mid-url/--anim-url",
+        candidates.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", ")
+    ))
+}
+
+/// Directorio con toktx/ktx: OC_KTX_BIN, PATH o descarga fijada a la caché.
+fn ktx_bin(root: &Path) -> Result<PathBuf, String> {
+    if let Ok(dir) = std::env::var("OC_KTX_BIN") {
+        return Ok(PathBuf::from(dir));
+    }
+    if run(Command::new("toktx").arg("--version")).is_ok() {
+        // En PATH: el script los invoca por ruta; se resuelve el directorio.
+        if let Ok(p) = run(Command::new("which").arg("toktx"))
+            && let Some(dir) = Path::new(p.trim()).parent()
+        {
+            return Ok(dir.to_path_buf());
+        }
+    }
+    let dir = root.join(format!(".cache/rocketbox/KTX-Software-{KTX_VERSION}-Linux-x86_64/bin"));
+    if dir.join("toktx").exists() && dir.join("ktx").exists() {
+        return Ok(dir);
+    }
+    if !(cfg!(target_os = "linux") && cfg!(target_arch = "x86_64")) {
+        return Err("instala KTX-Software y pasa OC_KTX_BIN=<dir con toktx/ktx>".into());
+    }
+    let tarball = root.join(".cache/rocketbox/ktx.tar.bz2");
+    let url = format!(
+        "https://github.com/KhronosGroup/KTX-Software/releases/download/v{KTX_VERSION}/KTX-Software-{KTX_VERSION}-Linux-x86_64.tar.bz2"
+    );
+    println!("descargando KTX-Software {KTX_VERSION}…");
+    download(&url, &tarball)?;
+    check_hash(&tarball, KTX_TARBALL_SHA256, "KTX-Software")?;
+    run(Command::new("tar").arg("xjf").arg(&tarball).arg("-C").arg(root.join(".cache/rocketbox")))?;
+    Ok(dir)
+}
+
+pub fn run_import(root: &Path, args: &RocketboxArgs) -> ExitCode {
+    match import(root, args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rocketbox: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn import(root: &Path, args: &RocketboxArgs) -> Result<(), String> {
+    let source = locate_source(root, args)?;
+    check_hash(&source.join("mid.zip"), MID_SHA256, "mid.zip")?;
+    check_hash(&source.join("anim.zip"), ANIM_SHA256, "anim.zip")?;
+    println!("fuente verificada por hash: {}", source.display());
+
+    let cache = root.join(".cache/rocketbox");
+    let mid_dir = cache.join("extracted/mid");
+    let anim_dir = cache.join("extracted/anim");
+    for (zip, dir) in [("mid.zip", &mid_dir), ("anim.zip", &anim_dir)] {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        run(Command::new("unzip").args(["-oq"]).arg(source.join(zip)).arg("-d").arg(dir))?;
+    }
+    let n_avatars = std::fs::read_dir(&mid_dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".mid.glb"))
+        .count();
+    if n_avatars != 115 {
+        return Err(format!("mid.zip trae {n_avatars} avatares, esperados 115"));
+    }
+
+    // Licencia MIT de Microsoft: viaja con los assets, sin tocar.
+    let license = std::fs::read_to_string(anim_dir.join("LICENSE-ROCKETBOX.md"))
+        .map_err(|e| format!("LICENSE-ROCKETBOX.md: {e}"))?;
+    if !license.contains("MIT License") || !license.contains("Microsoft") {
+        return Err("LICENSE-ROCKETBOX.md no es la MIT de Microsoft esperada".into());
+    }
+
+    let out = match (&args.out, args.all) {
+        (Some(o), _) => root.join(o),
+        (None, true) => cache.join("assets-all"),
+        (None, false) => root.join("assets/rocketbox"),
+    };
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    std::fs::write(out.join("LICENSE-ROCKETBOX.md"), &license).map_err(|e| e.to_string())?;
+    if let Ok(credits) = std::fs::read_to_string(anim_dir.join("CREDITS.md")) {
+        std::fs::write(out.join("CREDITS.md"), credits).map_err(|e| e.to_string())?;
+    }
+
+    // Dependencias Node fijadas por package-lock.json.
+    let tools = root.join("tools/rocketbox");
+    if !tools.join("node_modules").exists() {
+        println!("instalando dependencias de tools/rocketbox (npm ci)…");
+        run(Command::new("npm").arg("ci").arg("--no-audit").arg("--no-fund").current_dir(&tools))?;
+    }
+
+    let mut cmd = Command::new("node");
+    cmd.arg(tools.join("import.mjs"))
+        .arg("--mid").arg(&mid_dir)
+        .arg("--anim").arg(&anim_dir)
+        .arg("--out").arg(&out)
+        .arg("--ktx-bin").arg(ktx_bin(root)?)
+        .arg("--tmp").arg(cache.join("tmp-import"));
+    if args.all {
+        cmd.arg("--all");
+    } else if let Some(only) = &args.only {
+        cmd.arg("--only").arg(only);
+    } else {
+        cmd.arg("--only").arg(PLAZA_IDS.join(","));
+    }
+    let stdout = run(&mut cmd)?;
+    let identities: serde_json::Value =
+        serde_json::from_str(&stdout).map_err(|e| format!("manifiesto del importador: {e}"))?;
+
+    let manifest = serde_json::json!({
+        "source": {
+            "library": "Microsoft Rocketbox (conversión glTF, nivel mid)",
+            "license": "MIT (Copyright (c) 2020 Microsoft), ver LICENSE-ROCKETBOX.md",
+            "mid_zip_sha256": MID_SHA256,
+            "anim_zip_sha256": ANIM_SHA256,
+            "avatars_in_source": n_avatars,
+        },
+        "pipeline": "meshopt descomprimido, des-cuantizado a f32, morphs faciales retirados, clips walk/idle_breathe/stroll por nombre de hueso, texturas KTX2/BC7+zstd, LOD1 ~45% LOD2 ~16% (meshoptimizer)",
+        "budgets": {
+            "lod_max_triangles": MAX_LOD_TRIS,
+            "texture_gpu_max_bytes_per_identity": MAX_TEXTURE_GPU_BYTES,
+            "max_resident_identities": MAX_RESIDENT_IDENTITIES,
+        },
+        "identities": identities,
+    });
+    std::fs::write(
+        out.join("manifiesto.json"),
+        serde_json::to_string_pretty(&manifest).unwrap() + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+
+    let list = manifest["identities"].as_array().cloned().unwrap_or_default();
+    for id in &list {
+        let lods = id["lods"].as_array().cloned().unwrap_or_default();
+        let tris: Vec<String> = lods.iter().map(|l| l["tris"].to_string()).collect();
+        println!(
+            "{}: LOD {} tris, texturas {:.1} MB disco / {:.1} MB GPU",
+            id["id"].as_str().unwrap_or("?"),
+            tris.join("/"),
+            id["texture_bytes"].as_u64().unwrap_or(0) as f64 / 1e6,
+            id["texture_gpu_bytes"].as_u64().unwrap_or(0) as f64 / 1e6,
+        );
+    }
+    println!("{} identidades en {}", list.len(), out.display());
+    Ok(())
+}
+
+/// Comprobación 8 de `validate`: manifiesto Rocketbox, presupuestos, GLB
+/// limpio para Bevy (sin extensiones requeridas, clip walk, imágenes KTX2
+/// BC7 externas) y licencia presente. Con LFS sin descargar, no aplica.
+pub fn validate(root: &Path, report: &mut Report) {
+    let dir = root.join("assets/rocketbox");
+    let manifest_path = dir.join("manifiesto.json");
+    let Ok(text) = std::fs::read_to_string(&manifest_path) else {
+        report.add("rocketbox", 8, Status::Error, "falta assets/rocketbox/manifiesto.json (cargo run -p city_tools -- rocketbox)".into());
+        return;
+    };
+    let manifest: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(m) => m,
+        Err(e) => {
+            report.add("rocketbox", 8, Status::Error, format!("manifiesto.json: {e}"));
+            return;
+        }
+    };
+    let license_ok = std::fs::read_to_string(dir.join("LICENSE-ROCKETBOX.md"))
+        .is_ok_and(|l| l.contains("MIT License") && l.contains("Microsoft"));
+    if !license_ok {
+        report.add("rocketbox", 8, Status::Error, "LICENSE-ROCKETBOX.md ausente o no es la MIT de Microsoft".into());
+    }
+    let identities = manifest["identities"].as_array().cloned().unwrap_or_default();
+    if identities.len() > MAX_RESIDENT_IDENTITIES {
+        report.add("rocketbox", 8, Status::Error, format!("{} identidades residentes > {MAX_RESIDENT_IDENTITIES}", identities.len()));
+    }
+    let mut errors = 0;
+    let mut lfs_pending = false;
+    for id in &identities {
+        let name = id["id"].as_str().unwrap_or("?");
+        if id["texture_gpu_bytes"].as_u64().unwrap_or(u64::MAX) > MAX_TEXTURE_GPU_BYTES {
+            errors += 1;
+            report.add("rocketbox", 8, Status::Error, format!("{name}: texturas GPU por encima de presupuesto"));
+        }
+        for (lod, max) in MAX_LOD_TRIS.iter().enumerate() {
+            let tris = id["lods"][lod]["tris"].as_u64().unwrap_or(u64::MAX);
+            if tris > *max {
+                errors += 1;
+                report.add("rocketbox", 8, Status::Error, format!("{name} lod{lod}: {tris} tris > {max}"));
+            }
+            let glb_path = dir.join(name).join(format!("lod{lod}.glb"));
+            match check_glb(&glb_path) {
+                Ok(()) => {}
+                Err(e) if e == "lfs" => lfs_pending = true,
+                Err(e) => {
+                    errors += 1;
+                    report.add("rocketbox", 8, Status::Error, format!("{name} lod{lod}: {e}"));
+                }
+            }
+        }
+        for tex in id["textures"].as_array().cloned().unwrap_or_default() {
+            let path = dir.join(name).join(tex["file"].as_str().unwrap_or(""));
+            match check_ktx2(&path) {
+                Ok(()) => {}
+                Err(e) if e == "lfs" => lfs_pending = true,
+                Err(e) => {
+                    errors += 1;
+                    report.add("rocketbox", 8, Status::Error, format!("{name} {}: {e}", tex["file"].as_str().unwrap_or("?")));
+                }
+            }
+        }
+    }
+    if errors == 0 && license_ok {
+        if lfs_pending {
+            report.add("rocketbox", 8, Status::NotApplicable, format!("{} identidades en manifiesto; binarios LFS sin descargar", identities.len()));
+        } else {
+            report.add("rocketbox", 8, Status::Ok, format!("{} identidades, LOD/texturas en presupuesto, GLB limpio Bevy, MIT presente", identities.len()));
+        }
+    }
+}
+
+fn read_maybe_lfs(path: &Path) -> Result<Vec<u8>, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if bytes.starts_with(b"version https://git-lfs.github.com") {
+        return Err("lfs".into());
+    }
+    Ok(bytes)
+}
+
+fn check_glb(path: &Path) -> Result<(), String> {
+    let bytes = read_maybe_lfs(path)?;
+    if bytes.len() < 20 || &bytes[0..4] != b"glTF" {
+        return Err("no es GLB".into());
+    }
+    let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let json: serde_json::Value = serde_json::from_slice(&bytes[20..20 + json_len])
+        .map_err(|e| format!("JSON GLB: {e}"))?;
+    if json.get("extensionsRequired").is_some() {
+        return Err(format!("extensionsRequired presente: {}", json["extensionsRequired"]));
+    }
+    let anims: Vec<&str> = json["animations"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|x| x["name"].as_str()).collect())
+        .unwrap_or_default();
+    if !anims.contains(&"walk") {
+        return Err(format!("sin clip walk (hay {anims:?})"));
+    }
+    for mesh in json["meshes"].as_array().cloned().unwrap_or_default() {
+        for prim in mesh["primitives"].as_array().cloned().unwrap_or_default() {
+            if prim.get("targets").is_some_and(|t| !t.as_array().is_none_or(|a| a.is_empty())) {
+                return Err("morph targets presentes (Bevy rechaza los sparse)".into());
+            }
+        }
+    }
+    for img in json["images"].as_array().cloned().unwrap_or_default() {
+        if img["mimeType"] != "image/ktx2" || img.get("uri").is_none() {
+            return Err(format!("imagen no KTX2 externa: {img}"));
+        }
+    }
+    Ok(())
+}
+
+fn check_ktx2(path: &Path) -> Result<(), String> {
+    let bytes = read_maybe_lfs(path)?;
+    const MAGIC: &[u8] = b"\xabKTX 20\xbb\r\n\x1a\n";
+    if bytes.len() < 32 || &bytes[0..12] != MAGIC {
+        return Err("no es KTX2".into());
+    }
+    // vkFormat en el offset 12: 145 = BC7_UNORM_BLOCK, 146 = BC7_SRGB_BLOCK.
+    let vk = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
+    if vk != 145 && vk != 146 {
+        return Err(format!("vkFormat {vk}, esperado BC7 (145/146)"));
+    }
+    Ok(())
+}

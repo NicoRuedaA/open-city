@@ -8,6 +8,7 @@ mod import;
 mod glb;
 mod layers;
 mod parcel;
+mod rocketbox;
 
 use clap::{Parser, Subcommand};
 use std::collections::BTreeMap;
@@ -32,6 +33,29 @@ enum Cmd {
     Credits {
         #[arg(long, default_value = "CREDITS.md")]
         out: PathBuf,
+    },
+    /// Importa avatares Rocketbox (MIT) a GLB limpio Bevy + KTX2/BC7.
+    /// Sin opciones regenera las 12 identidades de la plaza en
+    /// assets/rocketbox/ desde la fuente local verificada por hash.
+    Rocketbox {
+        /// Directorio con mid.zip y anim.zip de la conversión Rocketbox.
+        #[arg(long)]
+        source: Option<PathBuf>,
+        /// Identidades separadas por comas (por defecto las 12 de la plaza).
+        #[arg(long)]
+        only: Option<String>,
+        /// Los 115 avatares (salida por defecto .cache/rocketbox/assets-all).
+        #[arg(long)]
+        all: bool,
+        /// Directorio de salida.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// URL de descarga de mid.zip si no hay fuente local.
+        #[arg(long)]
+        mid_url: Option<String>,
+        /// URL de descarga de anim.zip si no hay fuente local.
+        #[arg(long)]
+        anim_url: Option<String>,
     },
     /// Importa una manzana real del Catastro INSPIRE BU como parcela Imported
     /// (docs/PLAN_IMPORTAR_MAPA.md). Ejemplo:
@@ -163,6 +187,7 @@ fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
             r.add(&list[i].0, 2, Status::Error, format!("{e:?}{other}"));
         }
     }
+    rocketbox::validate(root, &mut r);
     r.print();
     let n = r.errors();
     println!("\n{} parcelas; {n} errores", loaded.len());
@@ -205,6 +230,15 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              - Modelos Meshy de Nico: licencia pendiente de confirmar; no forman parte de los assets hasta entonces.\n",
         );
     }
+    if root.join("assets/rocketbox/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Personajes Rocketbox\n\n\
+             Avatares y animaciones de la biblioteca Microsoft Rocketbox, \
+             licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en \
+             `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en \
+             `assets/rocketbox/README.md`.\n",
+        );
+    }
     match std::fs::write(root.join(out), s) {
         Ok(()) => {
             println!("{}: {} parcelas", root.join(out).display(), entries.len());
@@ -222,6 +256,10 @@ fn main() -> ExitCode {
     match &cli.cmd {
         Cmd::Validate { parcels } => validate(&cli.root, parcels),
         Cmd::Credits { out } => credits(&cli.root, out),
+        Cmd::Rocketbox { source, only, all, out, mid_url, anim_url } => rocketbox::run_import(
+            &cli.root,
+            &rocketbox::RocketboxArgs { source: source.clone(), only: only.clone(), all: *all, out: out.clone(), mid_url: mid_url.clone(), anim_url: anim_url.clone() },
+        ),
         Cmd::Import { bbox, district, seed, out, module, reference, place, refresh, facing, front_offset, size } => import::run(
             &cli.root,
             &import::ImportArgs { bbox: bbox.clone(), district: district.clone(), seed: *seed, out: out.clone(), module: module.clone(), reference: reference.clone(), place: place.clone(), refresh: *refresh, facing: facing.clone(), front_offset: *front_offset, size: *size },

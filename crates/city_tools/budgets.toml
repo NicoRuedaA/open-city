@@ -46,3 +46,12 @@ max_structural_nodes = 1024
 # no implementado (40 peatones no lo necesitan aún).
 # [pedestrian]  # sección aún no soportada por el parser
 # max_triangles = 14500
+
+# Peatones Rocketbox (MIT, fase 1 personajes 2026-12-19): LOD0 <= 15.000
+# triángulos (las 12 de la plaza: 7.100-9.200), LOD1 <= 5.000, LOD2 <= 2.500,
+# texturas KTX2/BC7 residentes <= 12 MB GPU por identidad y <= 24 identidades
+# residentes. Lo comprueba `city_tools validate` (comprobación 8) sobre
+# assets/rocketbox/manifiesto.json. Ojo: profesiones con equipo de la fuente
+# completa superan el presupuesto de textura (Police_Female_01: 30 MB) y
+# Military_Male_01/03 el de triángulos (15,4-15,5k): selección residente
+# pendiente de aprobación, no entran en la plaza.

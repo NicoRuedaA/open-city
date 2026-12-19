@@ -43,7 +43,9 @@ const PILOT_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 /// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="32,14"` vuelve a la
 /// parcela piloto antigua). Sin variable se arranca en la plaza, salvo en bench.
 fn player_start() -> Vec3 {
-    parse_start(std::env::var("OC_START").ok().as_deref(), city_app::bench::bench_enabled())
+    // El bench Rocketbox mide en la plaza: arranque de plaza, no del piloto.
+    let bench = city_app::bench::bench_enabled() && city_app::rocketbox::bench_count().is_none();
+    parse_start(std::env::var("OC_START").ok().as_deref(), bench)
 }
 
 fn parse_start(spec: Option<&str>, bench: bool) -> Vec3 {
@@ -77,14 +79,21 @@ mod start_tests {
 }
 
 fn main() {
-    let bench = city_app::bench::bench_enabled();
-    let window = if bench {
+    let rb_bench = city_app::rocketbox::bench_count().is_some();
+    let bench = city_app::bench::bench_enabled() && !rb_bench;
+    let screenshot = std::env::var("OC_SCREENSHOT").is_ok();
+    let window = if bench || rb_bench || screenshot {
         let (w, h) = city_app::bench::bench_resolution();
         Window {
             title: format!("Open City — medición {w} × {h}"),
             resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
             resizable: false,
-            present_mode: bevy::window::PresentMode::AutoNoVsync,
+            // Sin vsync solo midiendo; la captura conserva el modo normal.
+            present_mode: if screenshot && !bench && !rb_bench {
+                bevy::window::PresentMode::AutoVsync
+            } else {
+                bevy::window::PresentMode::AutoNoVsync
+            },
             ..default()
         }
     } else {
@@ -111,8 +120,11 @@ fn main() {
         .add_systems(FixedUpdate, sim_tick);
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
+    } else if rb_bench {
+        // Solo Rocketbox: la medición no mezcla peatones MakeHuman ni tráfico.
+        app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin));
     }
     app.run();
 }

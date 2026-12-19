@@ -81,3 +81,7 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
 - OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).
 - Modelos Meshy de Nico: licencia pendiente de confirmar; no forman parte de los assets hasta entonces.
+
+## Personajes Rocketbox
+
+Avatares y animaciones de la biblioteca Microsoft Rocketbox, licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en `assets/rocketbox/README.md`.
