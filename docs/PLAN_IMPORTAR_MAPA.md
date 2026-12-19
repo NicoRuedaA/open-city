@@ -175,3 +175,18 @@ si la manzana piloto no se reconoce o no pasa presupuestos, se para ahí y se re
   puede entrar, romper y jugar.
 - **Licencia Meshy**: si el plan no permite redistribuir en open source, los props
   estrella quedan fuera hasta remodelarlos. Confirmarlo es la fase 0 por algo.
+
+## 6. Segunda iteración (2026-12-19, aérea cenital de Nico como fuente)
+
+La primera reconstrucción giraba el conjunto ~45° y no era reconocible contra
+la aérea. Ahora la planta es norte-arriba: Parc de ses Estacions al norte con
+dos franjas de césped, vías y estación de Sóller N-S a su oeste, abanico del
+Intermodal y pabellones al sur del parque, les Avingudes en diagonal WNW-ESE
+y el monumento a Jaume I al sur de la avenida con lámina de agua ovalada,
+barandilla y setos. Pavimento de losas grises. Parcelas Catastro recolocadas
+a las manzanas del borde (huella/plantas sin cambios); masa de manzana de
+relleno declarada, sin interior, donde la aérea muestra densidad pero no hay
+parcela. Capturas de Nico solo como referencia visual, sin texturas copiadas.
+Defectos declarados: arbolado simplificado, fachadas genéricas salvo héroes
+(edificio curvo, torre de lamas, en posición aproximada), distrito de 256 m
+frente a una aérea que abarca más.

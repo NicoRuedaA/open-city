@@ -1,12 +1,12 @@
 # Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
 # Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
 # Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
-# Recomposición 2026-12-19: conjunto girado ~45° (eje NW-SE de la plaza como E-O del
-# distrito, les Avingudes al norte); edificios del mismo frente agrupados en una
-# parcela 64 con línea de fachada común y medianeras contiguas, sin huecos de rejilla.
+# Recomposición 2026-12-19 (2ª iteración): planta norte-arriba según la aérea
+# cenital de Nico; parcela recolocada a su manzana del borde, huella y plantas
+# del Catastro sin cambios (colisión/portal/interior se regeneran igual).
 district = [1, 0]
 module = [1, 1]
-size = "32x32"
+size = "64x64"
 facing = "North"
 authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
 license = "CC-BY-4.0"
@@ -14,29 +14,50 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 
 [source]
 kind = "imported"
-seed = 2105
+seed = 11061
 generator_version = 3
-place = "Trasera noroeste, entorno de la Plaça d'Espanya, Palma"
-origin_lon_lat = [2.652861, 39.576106]
-rotation_deg = -45.00
+place = "Manzana noroeste, Plaça d'Espanya, Palma"
+origin_lon_lat = [2.652106, 39.576665]
+rotation_deg = 0.00
 
 [[source.buildings]]
-reference = "0210507DD7801A_part3"
+reference = "0110601DD7801A_part1"
 floors = 2
-use = "1_residential"
-year = 1918
-polygon = [[7.00, -9.62], [7.10, -12.98], [-7.10, -13.00], [-7.06, -9.62]]
+use = "4_2_retail"
+year = 1892
+polygon = [[26.76, -2.04], [25.55, -7.70], [30.41, -7.70], [31.85, -2.90]]
 
 [[source.buildings]]
-reference = "0210507DD7801A_part5"
-floors = 5
-use = "1_residential"
-year = 1918
-polygon = [[6.92, -1.23], [7.00, -9.62], [-7.06, -9.62], [-6.98, -2.71], [-4.88, -2.82], [-4.86, -0.61], [-2.34, -0.63], [-2.35, 3.08], [-4.79, 3.19], [-4.72, 5.07], [-7.03, 5.06], [-7.00, 12.16], [7.00, 12.22], [6.99, 3.47], [2.50, 3.48], [2.51, -1.13]]
+reference = "0110601DD7801A_part2"
+floors = 2
+use = "4_2_retail"
+year = 1892
+polygon = [[22.34, 2.08], [17.59, 3.19], [12.95, -14.57], [15.60, -18.00], [34.06, -18.00], [33.95, -7.88], [25.55, -7.70], [26.76, -2.04], [21.68, -0.84]]
 
 [[source.buildings]]
-reference = "0210507DD7801A_part7"
-floors = 6
-use = "1_residential"
-year = 1918
-polygon = [[-6.96, 3.21], [-2.35, 3.08], [-2.34, -0.63], [-7.03, -0.59]]
+reference = "0110601DD7801A_part3"
+floors = 3
+use = "4_2_retail"
+year = 1892
+polygon = [[33.95, -7.88], [34.06, -4.70], [35.05, -1.18], [27.32, 0.62], [26.76, -2.04], [31.85, -2.90], [30.41, -7.70]]
+
+[[source.buildings]]
+reference = "0511002DD7801B_part1"
+floors = 1
+use = "3_industrial"
+year = 1913
+polygon = [[12.53, -0.60], [12.25, 10.46], [8.22, 10.70], [8.07, -0.91]]
+
+[[source.buildings]]
+reference = "0511002DD7801B_part2"
+floors = 2
+use = "3_industrial"
+year = 1913
+polygon = [[8.22, 10.70], [7.16, 10.34], [-30.50, 10.44], [-30.53, -1.06], [-4.27, -1.33], [-4.23, -0.99], [7.86, -0.94]]
+
+[[source.buildings]]
+reference = "0511002DD7801B_part24"
+floors = 1
+use = "3_industrial"
+year = 1913
+polygon = [[10.09, -18.00], [12.17, -16.72], [12.49, -15.54], [12.53, -0.60], [7.86, -0.94], [7.69, -17.78]]

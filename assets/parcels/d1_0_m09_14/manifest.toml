@@ -1,12 +1,11 @@
 # Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
 # Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
 # Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
-# Recomposición 2026-12-19: conjunto girado ~45° (eje NW-SE de la plaza como E-O del
-# distrito, les Avingudes al norte); edificios del mismo frente agrupados en una
-# parcela 64 con línea de fachada común y medianeras contiguas, sin huecos de rejilla.
-# Facing South gira 180°: polígono espejado en X para que la huella no quede invertida E-O.
+# Recomposición 2026-12-19 (2ª iteración): planta norte-arriba según la aérea
+# cenital de Nico; parcela recolocada a su manzana del borde, huella y plantas
+# del Catastro sin cambios (colisión/portal/interior se regeneran igual).
 district = [1, 0]
-module = [11, 14]
+module = [9, 14]
 size = "32x32"
 facing = "South"
 authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
@@ -17,9 +16,9 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 kind = "imported"
 seed = 28608
 generator_version = 3
-place = "Trasera sureste, entorno de la Plaça d'Espanya, Palma"
+place = "Frente sureste, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.652619, 39.574104]
-rotation_deg = -45.00
+rotation_deg = 0.00
 
 [[source.buildings]]
 reference = "0208608DD7800G_part1"
