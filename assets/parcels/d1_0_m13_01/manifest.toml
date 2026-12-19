@@ -1,6 +1,9 @@
 # Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
 # Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
 # Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+# Recomposición 2026-12-19: conjunto girado ~45° (eje NW-SE de la plaza como E-O del
+# distrito, les Avingudes al norte); edificios del mismo frente agrupados en una
+# parcela 64 con línea de fachada común y medianeras contiguas, sin huecos de rejilla.
 district = [1, 0]
 module = [13, 1]
 size = "32x32"
@@ -11,36 +14,29 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 
 [source]
 kind = "imported"
-seed = 21052
-generator_version = 2
-place = "Edificio 0210502DD7801A, manzana 02105, entorno de la Plaça d'Espanya, Palma"
-origin_lon_lat = [2.652734, 39.576865]
-rotation_deg = 114.77
+seed = 10605
+generator_version = 3
+place = "Torre trasera noreste, entorno de la Plaça d'Espanya, Palma"
+origin_lon_lat = [2.650530, 39.576748]
+rotation_deg = -45.00
 
 [[source.buildings]]
-reference = "0210502DD7801A_part1"
+reference = "0010605DD7801A_part1"
 floors = 2
 use = "1_residential"
-year = 1926
-polygon = [[-4.41, -0.09], [-3.03, 3.15], [8.80, -0.23], [8.15, -1.63], [4.74, -0.06]]
+year = 1982
+polygon = [[-1.76, 2.78], [-1.31, -1.15], [-3.00, -1.40], [-3.21, -0.25], [-13.05, 0.23], [-13.03, 1.43]]
 
 [[source.buildings]]
-reference = "0210502DD7801A_part2"
+reference = "0010605DD7801A_part2"
 floors = 5
 use = "1_residential"
-year = 1926
-polygon = [[-4.41, -0.09], [4.74, -0.06], [8.15, -1.63], [7.14, -4.09], [-6.24, -4.06]]
+year = 1982
+polygon = [[-8.95, -13.00], [-13.28, -12.95], [-13.05, 0.23], [-8.97, -0.05]]
 
 [[source.buildings]]
-reference = "0210502DD7801A_part3"
-floors = 5
+reference = "0010605DD7801A_part4"
+floors = 9
 use = "1_residential"
-year = 1926
-polygon = [[-8.40, -8.74], [5.12, -8.74], [3.38, -12.76], [-8.78, -13.00], [-8.80, -9.87]]
-
-[[source.buildings]]
-reference = "0210502DD7801A_part4"
-floors = 5
-use = "1_residential"
-year = 1926
-polygon = [[-6.24, -4.06], [7.14, -4.09], [5.12, -8.74], [-8.40, -8.74]]
+year = 1982
+polygon = [[-1.76, 2.78], [11.01, 4.65], [13.28, -10.01], [10.62, -13.00], [-8.95, -13.00], [-8.97, -0.05], [-3.21, -0.25], [-2.45, -6.47], [1.86, -6.68], [1.45, -3.36], [7.11, -7.52], [8.88, -7.63], [9.45, -6.48], [8.67, 0.59], [1.23, -0.31], [1.41, -0.68], [-1.31, -1.15]]

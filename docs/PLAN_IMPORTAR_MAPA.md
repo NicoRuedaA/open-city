@@ -4,20 +4,32 @@ Estado: aprobado por Nico el 2026-12-19 para las fases 0 y 1 (y la 2 si la 1 sal
 Fase 0 hecha: [FUENTES_Y_LICENCIAS.md](FUENTES_Y_LICENCIAS.md) y créditos generados.
 Fase 1 hecha con la manzana piloto del Hostal Términus: `city_tools import` + parcela
 `Imported` generada por `city_procgen`.
-Perímetro MVP (2026-12-19, en el Omarchy): veinte parcelas importadas que cierran la
-plaza y sus alrededores inmediatos —fila norte con el Términus (`d1_0_m09_04`, 64x64) y
-edificios de las manzanas 01106, 02095, 02105 y 05090; fila sur con edificios de las
-manzanas 01086, 02086 (dos), 03075 (64x64) y 04080; filas traseras a las calles
-perimetrales con edificios de las manzanas 00106, 01106, 02095, 02105, 03105, 01086,
-02086 (dos), 04075 y 04076—, suelo, aceras, calzadas, pasos, jardines, isla y monumento
-ecuestre procedural como dato propio CC0 (`city_render::plaza`), sin OSM ni Meshy.
-Las manzanas reales completas miden 70–140 m con decenas de volúmenes y no caben en la
-clase 64: se importan por referencia los edificios de fachada a la plaza, con informe de
-descartes del importador. Limitaciones: las parcelas se alinean a la rejilla de módulos
-(no a su posición georreferenciada exacta; el streaming multi-módulo sigue pendiente),
-el interior es cascarón con escalera a la planta 1 (fase 2 parcial, sin distribución),
-la destrucción es por paños de fachada completos (fase 3 sin afinar) y quedan fuera el
-grafo de tráfico/peatones de la plaza y los props de Nico (licencia Meshy). Para verlo: `OC_START="384,118" cargo run -p city_app`.
+Reconstrucción fiel (2026-12-19, tras rechazar Nico la primera versión por no
+reconocerse: cruz ortogonal inventada con isla cuadrada y filas separadas): el
+conjunto real se gira ~45° para que el eje NW-SE de la plaza quede E-O en el
+distrito —les Avingudes bordean por el norte con quiebro al este (Gran i General
+Consell -> Alexandre Rosselló), banda peatonal alargada pegada a su sur, frente
+viejo continuo al sur, triángulo de Porta Pintada y Sant Miquel al oeste,
+Fontsanta/Rosselló al este—. Los veinte edificios importados se agrupan por
+frentes en 14 parcelas (frentes en parcelas 64 con línea de fachada común y
+medianeras contiguas; traseras como skyline; polígonos de facing South espejados
+en X para no invertir la huella E-O). `city_render::plaza` dibuja como dato
+propio CC0, sin OSM ni Meshy: banda peatonal crema con despiece y trazado de la
+muralla, monumento rocoso a Jaume I en el tercio oeste mirando al oeste-suroeste
+con fuente de lámina y barandilla y almogàver a pie, reloj-barómetro de
+Bennàssar, quiosco de doble cubierta piramidal blanca con reloj (posición
+aproximada en el sector sureste, no verificada al metro), marquesinas EMT,
+celosía cerámica del Intermodal, estación de Sóller con andén cubierto y vías
+en superficie hacia el noreste, Parc de les Estacions, ficus de copa ancha,
+palmeras datileras, parterres arenosos, bancos y farolas de racimo. Fachadas
+con identidad en el generador v3: marès/ocre/salmón/gris oficina según
+uso/año/plantas, azotea plana con peto en bloques altos, teja solo en
+bajos/históricos, persianas verdes en el frente viejo y negras en el Términus.
+Limitaciones: la planta está comprimida en el distrito de 256 m (el entorno
+real mide ~420x330 m), las posiciones no son georreferenciadas exactas, el
+interior es cascarón con escalera a la planta 1 y quedan fuera el grafo de
+tráfico/peatones de la plaza y los props de Nico (licencia Meshy). Para verlo:
+`OC_START="312,150" cargo run -p city_app` (Porta Pintada, mirando al monumento).
 
 ## Idea central
 

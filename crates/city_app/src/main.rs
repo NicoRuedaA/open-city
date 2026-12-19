@@ -31,8 +31,8 @@ struct PilotState {
 /// Pies del jugador al empezar: acera frente a la puerta del piloto (portal 1 en z = 20).
 const PLAYER_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 
-/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="384,118"` en la Plaça d'Espanya
-/// importada, distrito 1, mirando al monumento y a la fila sur).
+/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="312,150"` en la Plaça d'Espanya
+/// importada, distrito 1, en Porta Pintada mirando al monumento y al frente sur).
 fn player_start() -> Vec3 {
     if let Ok(spec) = std::env::var("OC_START") {
         let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();

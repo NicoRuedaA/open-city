@@ -1,6 +1,10 @@
 # Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
 # Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
 # Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+# Recomposición 2026-12-19: conjunto girado ~45° (eje NW-SE de la plaza como E-O del
+# distrito, les Avingudes al norte); edificios del mismo frente agrupados en una
+# parcela 64 con línea de fachada común y medianeras contiguas, sin huecos de rejilla.
+# Facing South gira 180°: polígono espejado en X para que la huella no quede invertida E-O.
 district = [1, 0]
 module = [11, 14]
 size = "32x32"
@@ -11,22 +15,36 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 
 [source]
 kind = "imported"
-seed = 40757
-generator_version = 2
-place = "Edificio 0407507DD7800E, manzana 04075, entorno de la Plaça d'Espanya, Palma"
-origin_lon_lat = [2.655064, 39.573946]
-rotation_deg = 98.07
+seed = 28608
+generator_version = 3
+place = "Trasera sureste, entorno de la Plaça d'Espanya, Palma"
+origin_lon_lat = [2.652619, 39.574104]
+rotation_deg = -45.00
 
 [[source.buildings]]
-reference = "0407507DD7800E_part1"
-floors = 2
+reference = "0208608DD7800G_part1"
+floors = 7
 use = "1_residential"
-year = 1974
-polygon = [[2.33, -12.60], [1.49, -13.00], [-10.12, -13.00], [-11.20, -6.43], [-2.68, -1.49], [-1.43, -3.66], [-2.51, -4.20]]
+year = 1890
+polygon = [[14.68, -8.78], [14.56, -7.09], [11.47, -1.84], [9.25, -1.15], [7.32, -1.17], [7.24, -4.85], [1.63, -4.71], [-2.64, -3.10], [-1.25, 0.14], [-3.27, 0.82], [-10.78, -4.06], [0.58, -8.78]]
 
 [[source.buildings]]
-reference = "0407507DD7800E_part2"
-floors = 8
+reference = "0208608DD7800G_part2"
+floors = 6
 use = "1_residential"
-year = 1974
-polygon = [[2.91, 1.71], [5.22, 3.02], [11.20, -7.53], [10.47, -7.95], [9.09, -5.84], [7.98, -6.64], [9.13, -8.71], [5.49, -10.79], [4.11, -8.69], [1.80, -10.01], [3.06, -12.18], [2.33, -12.60], [-2.51, -4.20], [-1.43, -3.66], [-0.17, -5.83], [2.28, -4.27], [1.22, -2.30], [4.32, -0.92]]
+year = 1890
+polygon = [[-10.78, -4.06], [-15.06, -6.97], [2.06, -13.00], [15.06, -12.96], [14.68, -8.78], [-0.54, -8.50]]
+
+[[source.buildings]]
+reference = "0208608DD7800G_part4"
+floors = 1
+use = "1_residential"
+year = 1890
+polygon = [[-0.37, 2.87], [-1.25, 0.14], [0.51, -0.42], [0.68, 0.17], [7.26, -0.33], [7.24, 1.16], [2.08, 1.54]]
+
+[[source.buildings]]
+reference = "0208608DD7800G_part6"
+floors = 7
+use = "1_residential"
+year = 1890
+polygon = [[-0.24, -3.95], [1.63, -4.71], [7.24, -4.85], [7.32, -1.17], [1.22, -0.67]]

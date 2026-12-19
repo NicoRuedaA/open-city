@@ -5,12 +5,12 @@
 
 use crate::building::Output;
 use crate::glb::Node;
-use crate::mesh::{Mesh, ccw_xz};
+use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
-use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
+use rand_chacha::ChaCha8Rng;
 
-pub const IMPORTED_GENERATOR_VERSION: u32 = 2;
+pub const IMPORTED_GENERATOR_VERSION: u32 = 3;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -26,18 +26,82 @@ fn lin(c: [f32; 3]) -> [f32; 4] {
     ]
 }
 
-const FACADES: [[f32; 3]; 4] = [
+/// Paleta por identidad (v3): marès, ocre, salmón y gris de oficina, no cuatro ocres.
+/// El índice lo elige `style_of` según uso/año/plantas; dentro de cada familia varía el hash.
+const FACADES: [[f32; 3]; 8] = [
+    [0.93, 0.84, 0.68], // marès claro (Términus, bajos pétreos)
     [0.90, 0.74, 0.52], // ocre mallorquín
+    [0.88, 0.62, 0.48], // salmón
+    [0.85, 0.68, 0.52], // marès miel
     [0.92, 0.79, 0.59], // arena
-    [0.88, 0.70, 0.56], // rosa pálido
-    [0.93, 0.83, 0.66], // crema
+    [0.80, 0.62, 0.50], // rosa viejo
+    [0.62, 0.64, 0.66], // gris oficina
+    [0.72, 0.68, 0.60], // piedra (Caputxins, servicios públicos)
 ];
+const SHUTTER_BLACK: [f32; 3] = [0.08, 0.09, 0.09];
+const GREY_DARK: [f32; 3] = [0.32, 0.34, 0.36];
+const FLAT_ROOF: [f32; 3] = [0.46, 0.43, 0.39];
+
+/// Identidad visual de un volumen: fachada, persiana, cubierta y ritmo de huecos.
+#[derive(Clone, Copy)]
+struct Style {
+    facade: [f32; 3],
+    shutter: [f32; 3],
+    shutter_dark: [f32; 3],
+    tile_roof: bool,
+    office: bool,
+    bay_m: f32,
+}
+
+fn style_of(b: &ImportedBuilding, seed_mix: u64) -> Style {
+    let key = b.reference.split('_').next().unwrap_or(&b.reference);
+    let mut h: u64 = 0xcbf29ce484222325 ^ seed_mix;
+    for byte in key.bytes() {
+        h = (h ^ byte as u64).wrapping_mul(0x100000001b3);
+    }
+    let office = (b.use_.contains("office") && b.year.is_some_and(|y| y >= 1950))
+        || (b.floors >= 8 && b.year.is_some_and(|y| y >= 1970));
+    // Hostal Términus: industrial bajo de 1913, marès claro y persianas negras. Sin
+    // nombre en el generador, se reconoce por uso industrial + <=2 plantas.
+    let terminus_like = b.use_.contains("industrial") && b.floors <= 2;
+    let public_stone = b.use_.contains("publicServices");
+    let facade = if terminus_like {
+        FACADES[0]
+    } else if public_stone {
+        FACADES[7]
+    } else if office {
+        if h % 3 == 0 {
+            FACADES[7]
+        } else {
+            FACADES[6]
+        }
+    } else {
+        FACADES[1 + (h % 5) as usize]
+    };
+    let (shutter, shutter_dark) = if terminus_like {
+        (SHUTTER_BLACK, SHUTTER_BLACK)
+    } else if office {
+        (GREY_DARK, GREY_DARK)
+    } else {
+        (SHUTTER, SHUTTER_DARK)
+    };
+    // Teja solo en bajos/históricos; bloques de >=4 plantas o de posguerra: azotea con peto.
+    let tile_roof = !office && !public_stone && b.floors <= 3;
+    Style {
+        facade,
+        shutter,
+        shutter_dark,
+        tile_roof,
+        office,
+        bay_m: 2.7 + (h % 4) as f32 * 0.22,
+    }
+}
 const TRIM: [f32; 3] = [0.97, 0.93, 0.84];
 const STONE: [f32; 3] = [0.68, 0.61, 0.52];
 const SHUTTER: [f32; 3] = [0.18, 0.42, 0.33];
 const SHUTTER_DARK: [f32; 3] = [0.13, 0.32, 0.26];
 const GLASS: [f32; 3] = [0.34, 0.45, 0.53];
-const ROOF: [f32; 3] = [0.56, 0.31, 0.22];
+const ROOF: [f32; 3] = [0.55, 0.36, 0.27];
 const ROOF_TOP: [f32; 3] = [0.53, 0.29, 0.21];
 const WOOD: [f32; 3] = [0.47, 0.31, 0.19];
 const IRON: [f32; 3] = [0.16, 0.16, 0.17];
@@ -114,21 +178,56 @@ impl Edge {
     /// Panel plano pegado a la arista (2 triángulos): cristal, persianas y marcos no necesitan
     /// caja; con cajas una fachada real de 5 plantas se pasaba del presupuesto de LOD0.
     fn quad(&self, parts: &mut Parts, color: [f32; 3], t0: f32, t1: f32, y0: f32, y1: f32, d: f32) {
-        if t1 - t0 < 0.01 || y1 - y0 < 0.01 { return; }
-        let p = |t: f32, y: f32| { let q = self.point(t, d); [q[0], y, q[1]] };
-        parts.mesh(color).push_face(&[p(t0, y0), p(t0, y1), p(t1, y1), p(t1, y0)]);
+        if t1 - t0 < 0.01 || y1 - y0 < 0.01 {
+            return;
+        }
+        let p = |t: f32, y: f32| {
+            let q = self.point(t, d);
+            [q[0], y, q[1]]
+        };
+        parts
+            .mesh(color)
+            .push_face(&[p(t0, y0), p(t0, y1), p(t1, y1), p(t1, y0)]);
     }
     /// Panel a dos caras (barrotes): 4 triángulos en vez de los 12 de una caja.
-    fn quad_double(&self, parts: &mut Parts, color: [f32; 3], t0: f32, t1: f32, y0: f32, y1: f32, d: f32) {
+    fn quad_double(
+        &self,
+        parts: &mut Parts,
+        color: [f32; 3],
+        t0: f32,
+        t1: f32,
+        y0: f32,
+        y1: f32,
+        d: f32,
+    ) {
         self.quad(parts, color, t0, t1, y0, y1, d);
         self.quad_inner(parts, color, t0, t1, y0, y1, d, false);
     }
     /// Panel visto desde dentro (normal hacia el interior).
-    fn quad_inner(&self, parts: &mut Parts, color: [f32; 3], t0: f32, t1: f32, y0: f32, y1: f32, d: f32, emissive: bool) {
-        if t1 - t0 < 0.01 || y1 - y0 < 0.01 { return; }
-        let p = |t: f32, y: f32| { let q = self.point(t, d); [q[0], y, q[1]] };
+    fn quad_inner(
+        &self,
+        parts: &mut Parts,
+        color: [f32; 3],
+        t0: f32,
+        t1: f32,
+        y0: f32,
+        y1: f32,
+        d: f32,
+        emissive: bool,
+    ) {
+        if t1 - t0 < 0.01 || y1 - y0 < 0.01 {
+            return;
+        }
+        let p = |t: f32, y: f32| {
+            let q = self.point(t, d);
+            [q[0], y, q[1]]
+        };
         let verts = [p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)];
-        if emissive { parts.mesh_emissive(color, 0.5).push_face(&verts); } else { parts.mesh(color).push_face(&verts); }
+        if emissive {
+            parts.mesh_emissive(color, 0.5).push_face(&verts);
+        } else {
+            parts.mesh(color).push_face(&verts);
+        }
     }
     fn is_front(&self) -> bool {
         self.out[1] < -0.55
@@ -220,7 +319,10 @@ fn floor_heights(b: &ImportedBuilding) -> Vec<f32> {
     } else {
         3.3
     };
-    let upper = if b.year.is_some_and(|y| y < 1940) {
+    // Caputxins (servicios públicos, 3 plantas) es alto: plantas de ~4,5 m.
+    let upper = if b.use_.contains("publicServices") {
+        4.5
+    } else if b.year.is_some_and(|y| y < 1940) {
         3.4
     } else {
         3.1
@@ -237,6 +339,8 @@ struct Ctx<'a> {
     seed_mix: u64,
     /// (edificio, arista, t centro) de la puerta principal.
     door: (usize, usize, f32),
+    /// Estilo del volumen en curso (lo fija `build` antes de cada volumen).
+    style: Style,
 }
 
 pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
@@ -260,19 +364,34 @@ pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
     // Las partes catastrales se solapan en planta: una arista «frontal» puede ser un
     // retranqueo interior, así que se exige que el exterior de la arista no caiga dentro
     // de otro volumen y se penaliza alejarse del frente global.
-    let global_front = polys.iter().flat_map(|p| p.iter().map(|q| q[1])).fold(f32::MAX, f32::min);
+    let global_front = polys
+        .iter()
+        .flat_map(|p| p.iter().map(|q| q[1]))
+        .fold(f32::MAX, f32::min);
     let mut door = (main_by_area, 0usize, 1.0f32);
     let mut best_score = f32::MIN;
     for (bi, poly) in polys.iter().enumerate() {
-        if buildings[bi].floors < 1 { continue; }
+        if buildings[bi].floors < 1 {
+            continue;
+        }
         for (ei, e) in edges_of(poly).iter().enumerate() {
-            if e.len < 2.6 || e.out[1] > -0.35 { continue; }
+            if e.len < 2.6 || e.out[1] > -0.35 {
+                continue;
+            }
             let mid_out = e.point(e.len / 2.0, 0.6);
-            let buried = polys.iter().enumerate().any(|(j, p)| j != bi && buildings[j].floors >= 1 && point_in_poly(mid_out, p));
-            if buried { continue; }
+            let buried = polys
+                .iter()
+                .enumerate()
+                .any(|(j, p)| j != bi && buildings[j].floors >= 1 && point_in_poly(mid_out, p));
+            if buried {
+                continue;
+            }
             let mid = e.point(e.len / 2.0, 0.0);
             let score = e.len * (-e.out[1]) - 0.6 * (mid[1] - global_front);
-            if score > best_score { best_score = score; door = (bi, ei, e.len / 2.0); }
+            if score > best_score {
+                best_score = score;
+                door = (bi, ei, e.len / 2.0);
+            }
         }
     }
     let mut ctx = Ctx {
@@ -281,6 +400,10 @@ pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
         rng: ChaCha8Rng::seed_from_u64(seed),
         seed_mix: seed,
         door,
+        style: style_of(
+            &buildings[main_by_area.min(buildings.len().saturating_sub(1))],
+            seed,
+        ),
     };
     ctx.build(main_by_area)
 }
@@ -314,14 +437,15 @@ impl Ctx<'_> {
 
         // Color por edificio (referencia sin sufijo de parte): las partes de un mismo
         // edificio comparten fachada; si no, el solape en planta se ve a parches.
-        let facades: Vec<[f32; 3]> = self.buildings.iter().map(|b| {
-            let key = b.reference.split('_').next().unwrap_or(&b.reference);
-            let mut h: u64 = 0xcbf29ce484222325 ^ self.seed_mix;
-            for byte in key.bytes() { h = (h ^ byte as u64).wrapping_mul(0x100000001b3); }
-            FACADES[(h % FACADES.len() as u64) as usize]
-        }).collect();
+        let styles: Vec<Style> = self
+            .buildings
+            .iter()
+            .map(|b| style_of(b, self.seed_mix))
+            .collect();
+        let facades: Vec<[f32; 3]> = styles.iter().map(|s| s.facade).collect();
 
         for (bi, b) in self.buildings.iter().enumerate() {
+            self.style = styles[bi];
             let poly = self.polys[bi].clone();
             let edges = edges_of(&poly);
             let heights = floor_heights(b);
@@ -371,7 +495,16 @@ impl Ctx<'_> {
                     // Interior: revestimiento + forjado de la planta en la primera arista.
                     let mut inner = inner_windows;
                     if !internal {
-                        e.quad_inner(&mut inner, INNER_WALL, 0.0, e.len, y0, y1, -WALL_T / 2.0 - 0.02, true);
+                        e.quad_inner(
+                            &mut inner,
+                            INNER_WALL,
+                            0.0,
+                            e.len,
+                            y0,
+                            y1,
+                            -WALL_T / 2.0 - 0.02,
+                            true,
+                        );
                     }
                     if ei == 0 {
                         self.floor_slab(&mut inner, bi, &poly, l, y0, main);
@@ -400,14 +533,19 @@ impl Ctx<'_> {
                 collider: None,
                 fracture_prefab: None,
             });
-            let (roof_parts, roof_col, roof_top) = roof(&poly, &edges, top, floors);
+            let (roof_parts, roof_col, roof_top) = roof(&poly, &edges, top, floors, styles[bi]);
             max_top = max_top.max(roof_top);
             lod0.push(roof_parts.into_node(format!("struct_{roof_id}_mesh")));
-            let (roof1, _, _) = roof(&poly, &edges, top, floors);
+            let (roof1, _, _) = roof(&poly, &edges, top, floors, styles[bi]);
             lod1.push(roof1.into_node(format!("struct_{roof_id}_mesh")));
             collision.push(Node::mesh(format!("struct_{roof_id}_col"), roof_col));
             lod2.mesh(facades[bi]).push_polygon_prism(&poly, 0.0, top);
-            lod2.mesh(ROOF).push_polygon_prism(&poly, top, top + 0.7);
+            lod2.mesh(if styles[bi].tile_roof {
+                ROOF
+            } else {
+                FLAT_ROOF
+            })
+            .push_polygon_prism(&poly, top, top + 0.7);
             // Huecos en el proxy LOD2: sin ellos, de lejos el edificio es una losa ciega.
             for e in &edges {
                 if e.len < 3.0 {
@@ -428,15 +566,46 @@ impl Ctx<'_> {
                         if c < 0.9 || c > e.len - 0.9 {
                             continue;
                         }
-                        e.quad(&mut lod2, GLASS, c - 0.45, c + 0.45, y0 + 0.9, y0 + 2.3, WALL_T / 2.0 + 0.06);
+                        e.quad(
+                            &mut lod2,
+                            GLASS,
+                            c - 0.45,
+                            c + 0.45,
+                            y0 + 0.9,
+                            y0 + 2.3,
+                            WALL_T / 2.0 + 0.06,
+                        );
                     }
                 }
             }
         }
 
-        // Escalera interior del edificio principal (fase 2 mínima: subir a la planta 1).
+        // Escalera interior (fase 2 mínima: subir a la planta 1). En un frente agrupado
+        // el volumen mayor puede ser un bajo comercial: se prueba cada volumen >=2 plantas
+        // por área decreciente hasta que el tramo quepa en su huella.
         let mut portals: Vec<ManifestPortal> = Vec::new();
-        let stair = self.stair(main, &mut interior, &mut collision);
+        let mut candidates: Vec<usize> = (0..self.buildings.len())
+            .filter(|&i| self.buildings[i].floors >= 2)
+            .collect();
+        candidates.sort_by(|&a, &b| {
+            let area = |i: usize| {
+                let (lo, hi) = bbox(&self.polys[i]);
+                (hi[0] - lo[0]) * (hi[1] - lo[1])
+            };
+            area(b)
+                .partial_cmp(&area(a))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let mut stair = None;
+        let mut stair_main = main;
+        for cand in candidates {
+            if let Some(st) = self.stair(cand, &mut interior, &mut collision) {
+                stair = Some(st);
+                stair_main = cand;
+                break;
+            }
+        }
+        let main = stair_main;
         if let Some((stair_id, nav_a, nav_b, top_pos)) = stair {
             ground_walls.push(stair_id);
             nodes.push(ManifestNode {
@@ -568,7 +737,10 @@ impl Ctx<'_> {
             // paño (12 triángulos) se pasaba del presupuesto de colisión en edificios
             // con muchos paños; el panel (4) basta como barrera para la cápsula.
             let mut m = Mesh::default();
-            let q = |t: f32, y: f32| { let pt = e.point(t, 0.0); [pt[0], y, pt[1]] };
+            let q = |t: f32, y: f32| {
+                let pt = e.point(t, 0.0);
+                [pt[0], y, pt[1]]
+            };
             m.push_face(&[q(t0, ya), q(t0, yb), q(t1, yb), q(t1, ya)]);
             m.push_face(&[q(t0, ya), q(t1, ya), q(t1, yb), q(t0, yb)]);
             col.push(m);
@@ -584,8 +756,8 @@ impl Ctx<'_> {
         e.bx(&mut p0, TRIM, 0.0, e.len, y1 - 0.16, y1, half, half + 0.13);
         e.quad(&mut p1, TRIM, 0.0, e.len, y1 - 0.16, y1, half + 0.13);
 
-        // Huecos por crujías de ~3 m.
-        let bays = (((e.len - 1.0) / 3.0) as u32).max(1);
+        // Huecos por crujías de ritmo propio del edificio (2,7-3,4 m).
+        let bays = (((e.len - 1.0) / self.style.bay_m) as u32).max(1);
         for k in 0..bays {
             let c = e.len * (k as f32 + 0.5) / bays as f32;
             if is_door_edge && (c - door_t).abs() < 1.6 {
@@ -605,7 +777,14 @@ impl Ctx<'_> {
                     &mut p1,
                     &mut inner,
                 );
-            } else if e.is_front() && e.len >= 5.0 && c > 1.1 && c < e.len - 1.1 {
+            } else if e.is_front()
+                && !self.style.office
+                && e.len >= 5.0
+                && c > 1.1
+                && c < e.len - 1.1
+                && (self.rng.next_u32() % 5) != 0
+            {
+                // Balcón de hierro en la mayoría de crujías del frente viejo, no en todas.
                 self.balcony(e, c, y0, y1, &mut p0, &mut p1, &mut inner);
             } else {
                 self.window(
@@ -627,14 +806,39 @@ impl Ctx<'_> {
 
     /// Marco de hueco: cuatro tiras alrededor del cristal (nunca una losa sólida).
     /// Marco de hueco en paneles planos (nunca una losa sólida).
-    fn frame(&self, e: &Edge, p: &mut Parts, color: [f32; 3], c: f32, sill: f32, head: f32, w: f32) {
+    fn frame(
+        &self,
+        e: &Edge,
+        p: &mut Parts,
+        color: [f32; 3],
+        c: f32,
+        sill: f32,
+        head: f32,
+        w: f32,
+    ) {
         let d = WALL_T / 2.0 + 0.08;
         for s in [-1.0f32, 1.0] {
             let t = c + s * (w / 2.0 + 0.045);
             e.quad(p, color, t - 0.045, t + 0.045, sill - 0.09, head + 0.09, d);
         }
-        e.quad(p, color, c - w / 2.0 - 0.09, c + w / 2.0 + 0.09, head, head + 0.09, d);
-        e.quad(p, color, c - w / 2.0 - 0.09, c + w / 2.0 + 0.09, sill - 0.09, sill, d);
+        e.quad(
+            p,
+            color,
+            c - w / 2.0 - 0.09,
+            c + w / 2.0 + 0.09,
+            head,
+            head + 0.09,
+            d,
+        );
+        e.quad(
+            p,
+            color,
+            c - w / 2.0 - 0.09,
+            c + w / 2.0 + 0.09,
+            sill - 0.09,
+            sill,
+            d,
+        );
     }
 
     /// La misma ventana vista desde dentro (cristal y marco sobre el revestimiento).
@@ -643,23 +847,71 @@ impl Ctx<'_> {
         e.quad_inner(inner, GLASS, c - w / 2.0, c + w / 2.0, sill, head, d, true);
         for s in [-1.0f32, 1.0] {
             let t = c + s * (w / 2.0 + 0.04);
-            e.quad_inner(inner, TRIM, t - 0.04, t + 0.04, sill - 0.08, head + 0.08, d - 0.01, false);
+            e.quad_inner(
+                inner,
+                TRIM,
+                t - 0.04,
+                t + 0.04,
+                sill - 0.08,
+                head + 0.08,
+                d - 0.01,
+                false,
+            );
         }
-        e.quad_inner(inner, TRIM, c - w / 2.0 - 0.08, c + w / 2.0 + 0.08, head, head + 0.08, d - 0.01, false);
-        e.quad_inner(inner, TRIM, c - w / 2.0 - 0.08, c + w / 2.0 + 0.08, sill - 0.08, sill, d - 0.01, false);
+        e.quad_inner(
+            inner,
+            TRIM,
+            c - w / 2.0 - 0.08,
+            c + w / 2.0 + 0.08,
+            head,
+            head + 0.08,
+            d - 0.01,
+            false,
+        );
+        e.quad_inner(
+            inner,
+            TRIM,
+            c - w / 2.0 - 0.08,
+            c + w / 2.0 + 0.08,
+            sill - 0.08,
+            sill,
+            d - 0.01,
+            false,
+        );
     }
 
     /// Persianas mallorquinas: cerradas (con lamas en LOD0) o abiertas a los lados.
-    fn shutters(&mut self, e: &Edge, c: f32, sill: f32, head: f32, w: f32, p0: &mut Parts, p1: &mut Parts) {
+    fn shutters(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        sill: f32,
+        head: f32,
+        w: f32,
+        p0: &mut Parts,
+        p1: &mut Parts,
+    ) {
         let half = WALL_T / 2.0;
         if self.rng.next_u32() % 3 == 0 {
             for s in [-1.0f32, 1.0] {
-                let (t0, t1) = if s < 0.0 { (c - w / 2.0, c - 0.02) } else { (c + 0.02, c + w / 2.0) };
-                e.quad(p0, SHUTTER, t0, t1, sill, head, half + 0.11);
-                e.quad(p1, SHUTTER, t0, t1, sill, head, half + 0.11);
+                let (t0, t1) = if s < 0.0 {
+                    (c - w / 2.0, c - 0.02)
+                } else {
+                    (c + 0.02, c + w / 2.0)
+                };
+                e.quad(p0, self.style.shutter, t0, t1, sill, head, half + 0.11);
+                e.quad(p1, self.style.shutter, t0, t1, sill, head, half + 0.11);
                 let mut y = sill + 0.18;
                 while y < head - 0.1 {
-                    e.quad(p0, SHUTTER_DARK, t0 + 0.04, t1 - 0.04, y, y + 0.04, half + 0.13);
+                    e.quad(
+                        p0,
+                        self.style.shutter_dark,
+                        t0 + 0.04,
+                        t1 - 0.04,
+                        y,
+                        y + 0.04,
+                        half + 0.13,
+                    );
                     y += 0.32;
                 }
             }
@@ -670,12 +922,20 @@ impl Ctx<'_> {
                 } else {
                     (c + w / 2.0 + 0.06, c + w / 2.0 + 0.52)
                 };
-                e.quad(p0, SHUTTER, t0, t1, sill, head, half + 0.07);
-                e.quad(p1, SHUTTER, t0, t1, sill, head, half + 0.07);
+                e.quad(p0, self.style.shutter, t0, t1, sill, head, half + 0.07);
+                e.quad(p1, self.style.shutter, t0, t1, sill, head, half + 0.07);
                 // Lamas de la hoja abierta (solo LOD0).
                 let mut y = sill + 0.18;
                 while y < head - 0.1 {
-                    e.quad(p0, SHUTTER_DARK, t0 + 0.04, t1 - 0.04, y, y + 0.04, half + 0.09);
+                    e.quad(
+                        p0,
+                        self.style.shutter_dark,
+                        t0 + 0.04,
+                        t1 - 0.04,
+                        y,
+                        y + 0.04,
+                        half + 0.09,
+                    );
                     y += 0.32;
                 }
             }
@@ -684,27 +944,87 @@ impl Ctx<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn window(&mut self, e: &Edge, c: f32, sill: f32, head: f32, w: f32, shutters: bool, p0: &mut Parts, p1: &mut Parts, inner: &mut Parts) {
+    fn window(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        sill: f32,
+        head: f32,
+        w: f32,
+        shutters: bool,
+        p0: &mut Parts,
+        p1: &mut Parts,
+        inner: &mut Parts,
+    ) {
         self.inner_window(e, inner, c, sill, head, w);
         let half = WALL_T / 2.0;
         // LOD0: marco, cristal y vierteaguas con volumen. LOD1: cristal y persianas.
         self.frame(e, p0, TRIM, c, sill, head, w);
         e.quad(p0, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.05);
-        e.bx(p0, TRIM, c - w / 2.0 - 0.14, c + w / 2.0 + 0.14, sill - 0.16, sill - 0.07, half, half + 0.14);
+        e.bx(
+            p0,
+            TRIM,
+            c - w / 2.0 - 0.14,
+            c + w / 2.0 + 0.14,
+            sill - 0.16,
+            sill - 0.07,
+            half,
+            half + 0.14,
+        );
         e.quad(p1, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.05);
+        if self.style.office && shutters {
+            // Oficina: hueco corrido oscuro sin persiana mallorquina.
+            e.quad(
+                p0,
+                GREY_DARK,
+                c - w / 2.0 - 0.18,
+                c + w / 2.0 + 0.18,
+                sill - 0.06,
+                head + 0.06,
+                half + 0.04,
+            );
+            e.quad(
+                p1,
+                GREY_DARK,
+                c - w / 2.0 - 0.18,
+                c + w / 2.0 + 0.18,
+                sill - 0.06,
+                head + 0.06,
+                half + 0.04,
+            );
+            return;
+        }
         if !shutters {
             // Reja de planta baja (solo LOD0).
             for i in 0..5 {
                 let t = c - w / 2.0 + w * (i as f32 + 0.5) / 5.0;
                 e.quad_double(p0, IRON, t - 0.02, t + 0.02, sill, head, half + 0.11);
             }
-            e.bx(p0, IRON, c - w / 2.0, c + w / 2.0, head - 0.04, head, half + 0.09, half + 0.12);
+            e.bx(
+                p0,
+                IRON,
+                c - w / 2.0,
+                c + w / 2.0,
+                head - 0.04,
+                head,
+                half + 0.09,
+                half + 0.12,
+            );
             return;
         }
         self.shutters(e, c, sill, head, w, p0, p1);
     }
 
-    fn balcony(&mut self, e: &Edge, c: f32, y0: f32, y1: f32, p0: &mut Parts, p1: &mut Parts, inner: &mut Parts) {
+    fn balcony(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        y0: f32,
+        y1: f32,
+        p0: &mut Parts,
+        p1: &mut Parts,
+        inner: &mut Parts,
+    ) {
         let half = WALL_T / 2.0;
         let (sill, head, w) = (y0 + 0.12, (y0 + 2.55).min(y1 - 0.35), 1.15);
         self.inner_window(e, inner, c, sill, head, w);
@@ -713,13 +1033,49 @@ impl Ctx<'_> {
         e.quad(p1, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.05);
         self.shutters(e, c, sill + 0.1, head, w, p0, p1);
         // Losa y barandilla (solo LOD0).
-        e.bx(p0, STONE, c - 0.85, c + 0.85, y0 - 0.02, y0 + 0.1, half, half + 0.55);
+        e.bx(
+            p0,
+            STONE,
+            c - 0.85,
+            c + 0.85,
+            y0 - 0.02,
+            y0 + 0.1,
+            half,
+            half + 0.55,
+        );
         let rail_y = y0 + 1.0;
-        e.bx(p0, IRON, c - 0.85, c + 0.85, rail_y, rail_y + 0.05, half + 0.5, half + 0.55);
+        e.bx(
+            p0,
+            IRON,
+            c - 0.85,
+            c + 0.85,
+            rail_y,
+            rail_y + 0.05,
+            half + 0.5,
+            half + 0.55,
+        );
         for s in [-1.0f32, 1.0] {
             let t = c + s * 0.85;
-            e.bx(p0, IRON, t - 0.025, t + 0.025, rail_y, rail_y + 0.05, half, half + 0.55);
-            e.bx(p0, IRON, t - 0.025, t + 0.025, y0 + 0.1, rail_y, half + 0.5, half + 0.55);
+            e.bx(
+                p0,
+                IRON,
+                t - 0.025,
+                t + 0.025,
+                rail_y,
+                rail_y + 0.05,
+                half,
+                half + 0.55,
+            );
+            e.bx(
+                p0,
+                IRON,
+                t - 0.025,
+                t + 0.025,
+                y0 + 0.1,
+                rail_y,
+                half + 0.5,
+                half + 0.55,
+            );
         }
         for i in 0..7 {
             let t = c - 0.8 + 1.6 * i as f32 / 6.0;
@@ -727,7 +1083,16 @@ impl Ctx<'_> {
         }
     }
 
-    fn shopfront(&mut self, e: &Edge, c: f32, y0: f32, y1: f32, p0: &mut Parts, p1: &mut Parts, inner: &mut Parts) {
+    fn shopfront(
+        &mut self,
+        e: &Edge,
+        c: f32,
+        y0: f32,
+        y1: f32,
+        p0: &mut Parts,
+        p1: &mut Parts,
+        inner: &mut Parts,
+    ) {
         let half = WALL_T / 2.0;
         let (sill, head, w) = (y0 + 0.55, y1 - 0.8, 1.75);
         self.inner_window(e, inner, c, sill, head, w);
@@ -735,8 +1100,25 @@ impl Ctx<'_> {
         e.quad(p0, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.06);
         e.quad(p1, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.06);
         // Rótulo de madera sobre el escaparate.
-        e.bx(p0, WOOD, c - w / 2.0 - 0.1, c + w / 2.0 + 0.1, head + 0.1, head + 0.42, half, half + 0.12);
-        e.quad(p1, WOOD, c - w / 2.0 - 0.1, c + w / 2.0 + 0.1, head + 0.1, head + 0.42, half + 0.12);
+        e.bx(
+            p0,
+            WOOD,
+            c - w / 2.0 - 0.1,
+            c + w / 2.0 + 0.1,
+            head + 0.1,
+            head + 0.42,
+            half,
+            half + 0.12,
+        );
+        e.quad(
+            p1,
+            WOOD,
+            c - w / 2.0 - 0.1,
+            c + w / 2.0 + 0.1,
+            head + 0.1,
+            head + 0.42,
+            half + 0.12,
+        );
         for i in 0..3 {
             let t = c - w / 2.0 + w * (i as f32 + 1.0) / 4.0;
             e.quad(p0, WOOD, t - 0.035, t + 0.035, sill, head, half + 0.1);
@@ -998,31 +1380,95 @@ fn stair_layout(poly: &[[f32; 2]], _ground_h: f32) -> Option<StairRun> {
     if hi[0] - lo[0] < 11.0 || hi[1] - lo[1] < 5.0 {
         return None;
     }
-    let x0 = lo[0] + 2.2;
-    let run = StairRun {
-        x0,
-        x1: x0 + 6.2,
-        z0: hi[1] - 1.75,
-        z1: hi[1] - 0.55,
-    };
-    // La planta debe contener el tramo (polígono no rectangular: se comprueban las esquinas).
-    for p in [
-        [run.x0, run.z0],
-        [run.x1, run.z0],
-        [run.x0, run.z1],
-        [run.x1, run.z1],
-    ] {
-        if !point_in_poly(p, poly) {
-            return None;
+    // Tramo recto pegado a la trasera (+Z) si cabe; si la huella es irregular o el
+    // volumen viene desplazado en un frente agrupado, se buscan otras bandas/fondos.
+    let mut z0 = hi[1] - 1.75;
+    while z0 > lo[1] + 0.4 {
+        let mut x0 = lo[0] + 2.2;
+        while x0 + 6.2 < hi[0] - 0.4 {
+            let run = StairRun {
+                x0,
+                x1: x0 + 6.2,
+                z0,
+                z1: z0 + 1.2,
+            };
+            let inside = [
+                [run.x0, run.z0],
+                [run.x1, run.z0],
+                [run.x0, run.z1],
+                [run.x1, run.z1],
+                [(run.x0 + run.x1) / 2.0, (run.z0 + run.z1) / 2.0],
+            ]
+            .iter()
+            .all(|p| point_in_poly(*p, poly));
+            if inside {
+                return Some(run);
+            }
+            x0 += 1.1;
         }
+        z0 -= 1.1;
     }
-    Some(run)
+    None
 }
 
-/// Cubierta: tejado a cuatro aguas simplificado (≥2 plantas) o terraza con peto (1 planta).
-fn roof(poly: &[[f32; 2]], edges: &[Edge], top: f32, floors: u32) -> (Parts, Mesh, f32) {
+/// Cubierta: teja a cuatro aguas solo en bajos/históricos; azotea plana con peto en
+/// bloques altos y oficinas (la silueta real del perímetro de la plaza).
+fn roof(
+    poly: &[[f32; 2]],
+    edges: &[Edge],
+    top: f32,
+    floors: u32,
+    style: Style,
+) -> (Parts, Mesh, f32) {
     let mut parts = Parts::default();
     let mut col = Mesh::default();
+    let (blo, bhi) = bbox(poly);
+    let huge = (bhi[0] - blo[0]) * (bhi[1] - blo[1]) > 400.0;
+    if !style.tile_roof || huge {
+        // Azotea plana con peto (también en volúmenes enormes tipo Caputxins, donde
+        // una pirámide de teja sobre toda la huella sería una losa inventada).
+        parts
+            .mesh(FLAT_ROOF)
+            .push_polygon_prism(poly, top, top + 0.16);
+        for e in edges {
+            e.bx(
+                &mut parts,
+                style.facade,
+                0.0,
+                e.len,
+                top,
+                top + 0.85,
+                -0.14,
+                0.14,
+            );
+            e.bx(
+                &mut parts,
+                TRIM,
+                0.0,
+                e.len,
+                top + 0.85,
+                top + 0.98,
+                -0.18,
+                0.18,
+            );
+        }
+        // Casetón de escalera/ático retranqueado.
+        let (lo, hi) = bbox(poly);
+        let (cx, cz) = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0);
+        let (w, d) = ((hi[0] - lo[0]) * 0.34, (hi[1] - lo[1]) * 0.4);
+        if w > 2.0 && d > 2.0 {
+            parts.mesh(style.facade).push_oriented_box(
+                [cx - w / 2.0, top + 0.16, cz - d / 2.0],
+                [[w, 0.0, 0.0], [0.0, 2.2, 0.0], [0.0, 0.0, d]],
+            );
+            parts.mesh(FLAT_ROOF).push_oriented_box(
+                [cx - w / 2.0 - 0.15, top + 2.36, cz - d / 2.0 - 0.15],
+                [[w + 0.3, 0.0, 0.0], [0.0, 0.14, 0.0], [0.0, 0.0, d + 0.3]],
+            );
+        }
+        col.push_polygon_prism(poly, top, top + 0.98);
+        return (parts, col, top + 2.5);
+    }
     if floors < 2 {
         parts
             .mesh(PAVEMENT)
@@ -1045,7 +1491,7 @@ fn roof(poly: &[[f32; 2]], edges: &[Edge], top: f32, floors: u32) -> (Parts, Mes
             ]
         })
         .collect();
-    let ridge_h = 2.15;
+    let ridge_h = 1.55;
     let ridge: Vec<[f32; 2]> = poly
         .iter()
         .map(|p| {

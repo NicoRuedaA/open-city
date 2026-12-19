@@ -1,6 +1,10 @@
 # Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
 # Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
 # Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+# Recomposición 2026-12-19: conjunto girado ~45° (eje NW-SE de la plaza como E-O del
+# distrito, les Avingudes al norte); edificios del mismo frente agrupados en una
+# parcela 64 con línea de fachada común y medianeras contiguas, sin huecos de rejilla.
+# Facing South gira 180°: polígono espejado en X para que la huella no quede invertida E-O.
 district = [1, 0]
 module = [9, 4]
 size = "64x64"
@@ -11,29 +15,43 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 
 [source]
 kind = "imported"
-seed = 1913
-generator_version = 2
-place = "Hostal Términus, Plaça d'Espanya, Palma"
-origin_lon_lat = [2.653952, 39.576353]
-rotation_deg = 42.08
+seed = 5090
+generator_version = 3
+place = "Frente noreste (estaciones), Plaça d'Espanya, Palma"
+origin_lon_lat = [2.655431, 39.575849]
+rotation_deg = -45.00
 
 [[source.buildings]]
-reference = "0511002DD7801B_part1"
-floors = 1
-use = "3_industrial"
-year = 1913
-polygon = [[-21.53, -8.60], [-21.25, 2.46], [-17.22, 2.70], [-17.07, -8.91]]
-
-[[source.buildings]]
-reference = "0511002DD7801B_part2"
+reference = "0509001DD7800H_part1"
 floors = 2
-use = "3_industrial"
-year = 1913
-polygon = [[-17.22, 2.70], [-16.16, 2.34], [21.50, 2.44], [21.53, -9.06], [-4.73, -9.33], [-4.77, -8.99], [-16.86, -8.94]]
+use = "1_residential"
+year = 1939
+polygon = [[13.35, -8.02], [13.40, -17.93], [16.84, -17.99], [17.01, -7.99]]
 
 [[source.buildings]]
-reference = "0511002DD7801B_part24"
+reference = "0509001DD7800H_part2"
+floors = 5
+use = "1_residential"
+year = 1939
+polygon = [[16.84, -17.99], [28.36, -18.00], [28.65, 2.87], [13.56, 2.93], [13.35, -8.02], [17.01, -7.99]]
+
+[[source.buildings]]
+reference = "0408001DD7800G_part2"
 floors = 1
-use = "3_industrial"
-year = 1913
-polygon = [[-19.09, -26.00], [-21.17, -24.72], [-21.49, -23.54], [-21.53, -8.60], [-16.86, -8.94], [-16.69, -25.78]]
+use = "1_residential"
+year = 1920
+polygon = [[-5.93, 5.83], [-13.00, 11.36], [-12.95, 5.15], [-10.73, 4.62], [-8.44, 1.18], [-6.77, 5.22], [-6.21, 4.98]]
+
+[[source.buildings]]
+reference = "0408001DD7800G_part7"
+floors = 5
+use = "1_residential"
+year = 1920
+polygon = [[-12.85, -18.00], [3.04, -17.80], [6.11, -15.32], [11.00, -0.63], [8.69, 0.26], [8.54, -0.47], [6.39, 0.12], [3.33, -8.90], [5.13, -9.36], [4.28, -11.62], [2.58, -10.77], [3.27, -11.78], [0.17, -13.99], [-0.51, -13.11], [-12.88, -13.11]]
+
+[[source.buildings]]
+reference = "0408001DD7800G_part8"
+floors = 5
+use = "1_residential"
+year = 1920
+polygon = [[-12.90, -9.11], [-12.88, -13.11], [-0.51, -13.11], [0.17, -13.99], [3.27, -11.78], [2.58, -10.77], [4.28, -11.62], [5.13, -9.36], [3.33, -8.90], [6.39, 0.12], [8.54, -0.47], [8.69, 0.26], [2.75, 2.49], [2.54, 1.70], [-1.36, 2.95], [-1.17, 4.02], [-5.93, 5.83], [-7.91, 0.47], [-12.94, 0.54], [-12.97, -4.55], [-11.74, -4.63], [-11.75, -9.11]]
