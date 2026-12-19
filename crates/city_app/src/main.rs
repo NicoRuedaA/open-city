@@ -187,14 +187,31 @@ fn setup(
     // esta vertical slice es el del chunk del piloto.
     let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
     commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
-    // Luz ambiental, cielo y sol del este: sin ellos la fachada en sombra quedaba negra
-    // y el fondo era negro (capturas del Hostal Términus, 2026-12-19). Desde el este no
-    // queda ninguna fila de la plaza importada completamente en sombra.
-    commands.spawn(AmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 900.0, ..default() });
-    commands.insert_resource(ClearColor(Color::srgb(0.62, 0.74, 0.86)));
+    // Luz diurna mediterránea: sol alto del sureste (~48°, sombras cortas
+    // hacia el noroeste) y ambiente de cielo fuerte. Antes el sol iba bajo
+    // del este (29°) con ambiente 900 frente a sol 10_000: la sombra salía
+    // ~10:1, casi negra, y las caras en sombra eran ilegibles con los ojos
+    // brillando (Nico, 2026-12-19: «peli de terror»). El ambiente a 1_150
+    // deja la sombra en ~1/4 de la luz directa: legible sin lavar el sol.
+    // Desde el sureste ninguna fila de la plaza importada queda
+    // completamente en sombra.
+    // Ojo: `AmbientLight` suelto es un componente de cámara y no hace nada;
+    // el ambiente de la escena es este recurso (antes seguía al defecto 80
+    // y por eso todo salía oscuro pese al «ambiente 900» anterior).
+    commands.insert_resource(bevy::light::GlobalAmbientLight {
+        color: Color::srgb(0.78, 0.86, 1.0),
+        brightness: 1_150.0,
+        ..default()
+    });
+    commands.insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.90)));
     commands.spawn((
-        DirectionalLight { illuminance: 10_000.0, shadow_maps_enabled: true, ..default() },
-        Transform::from_xyz(520.0, 200.0, 170.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.96, 0.90),
+            illuminance: 11_000.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(370.0, 320.0, 320.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
     ));
     // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
     // o con OC_START, hacia +Z (yaw π) como hasta ahora.
@@ -203,7 +220,13 @@ fn setup(
     } else {
         (std::f32::consts::PI, -0.2)
     };
-    commands.spawn((MainCamera { yaw, pitch }, Camera3d::default(), Transform::default()));
+    // Exposición EV100 9.6 (defecto Blender 9.7): el día no sale subexpuesto.
+    commands.spawn((
+        MainCamera { yaw, pitch },
+        Camera3d::default(),
+        bevy::camera::Exposure { ev100: 9.6 },
+        Transform::default(),
+    ));
 }
 
 fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>, mut st: ResMut<PilotState>) {

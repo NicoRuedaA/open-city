@@ -436,7 +436,10 @@ fn attach_player_visual(
     let material = materials.add(StandardMaterial {
         base_color: Color::WHITE,
         base_color_texture: atlas,
-        perceptual_roughness: 0.9,
+        perceptual_roughness: 0.92,
+        reflectance: 0.28,
+        double_sided: true,
+        cull_mode: None,
         ..default()
     });
     let mesh = meshes.add(library.mesh(&params));

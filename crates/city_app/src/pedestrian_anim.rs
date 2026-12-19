@@ -106,6 +106,7 @@ pub const KIND_HAIR: u8 = 4;
 pub fn joint_weights(
     positions: &[[f32; 3]],
     kinds: &[u8],
+    indices: &[u32],
     p: &PedestrianParams,
 ) -> (Vec<[u16; 4]>, Vec<[f32; 4]>) {
     let s = p.escala.max(0.5);
@@ -113,8 +114,7 @@ pub fn joint_weights(
     let hombro = 1.44 - 0.13 * p.sexo - 0.03 * p.edad;
     let codo = hombro - 0.33;
     let rodilla = 0.50 - 0.04 * p.sexo;
-    let mut indices = Vec::with_capacity(positions.len());
-    let mut weights = Vec::with_capacity(positions.len());
+    let mut densos: Vec<[f32; JOINTS]> = Vec::with_capacity(positions.len());
     for (vi, v) in positions.iter().enumerate() {
         let kind = kinds.get(vi).copied().unwrap_or(KIND_BODY);
         let (x, y, z) = (v[0] / s, v[1] / s, v[2] / s);
@@ -152,15 +152,39 @@ pub fn joint_weights(
         let pantorrilla = smoothstep(rodilla + 0.09, rodilla - 0.07, y) * (1.0 - pie);
         let muslo_w = (1.0 - pantorrilla - pie).max(0.0);
 
-        // Brazo: lateral, por detrás del plano de la cadera y bajo el hombro.
-        let mut brazo_f = smoothstep(0.165, 0.225, x.abs())
-            * smoothstep(0.010, 0.070, z)
-            * smoothstep(hombro + 0.10, hombro + 0.01, y)
-            * smoothstep(0.52, 0.64, y);
+        // Brazo: lateral y bajo el hombro. Sin puerta en z para la prenda
+        // superior: la pared interior de la manga acampanada va por delante
+        // (z<0) y con la puerta seguía al torso, abriendo la manga como un
+        // ala al andar. La rampa en x es estrecha (0.172..0.202) para que
+        // toda la manga siga al brazo sin arrastrar el lateral del torso.
+        // En el cuerpo, mano y antebrazo van por delante de la cadera
+        // (z<0) y el muslo por detrás: esa es la separación, no la contraria
+        // (antes las manos seguían al torso: brazos rígidos en captura).
+        let mut brazo_f = match kind {
+            KIND_UPPER => {
+                smoothstep(0.160, 0.190, x.abs())
+                    * smoothstep(hombro + 0.09, hombro + 0.01, y)
+                    * smoothstep(0.70, 0.82, y)
+            }
+            KIND_BODY => {
+                // Brazo superior lateral; mano y antebrazo por delante de la
+                // cadera (z<0) a peso completo: con peso parcial los dedos
+                // se estiraban como garras al girar el antebrazo.
+                let superior = smoothstep(0.168, 0.200, x.abs())
+                    * smoothstep(hombro + 0.09, hombro + 0.01, y)
+                    * smoothstep(0.88, 0.98, y);
+                let mano = smoothstep(0.130, 0.155, x.abs())
+                    * smoothstep(0.0, -0.04, z)
+                    * smoothstep(1.00, 0.92, y)
+                    * smoothstep(0.56, 0.66, y);
+                superior.max(mano)
+            }
+            _ => 0.0,
+        };
         if kind == KIND_LOWER || kind == KIND_SHOES || kind == KIND_HAIR {
             brazo_f = 0.0;
         }
-        let antebrazo = smoothstep(codo + 0.10, codo - 0.08, y);
+        let antebrazo = smoothstep(codo + 0.12, codo - 0.10, y);
 
         // El pelo largo cae sobre la espalda: pecho/cabeza, nunca brazo.
         if kind == KIND_HAIR {
@@ -184,7 +208,7 @@ pub fn joint_weights(
             // asoma tras el bajo del pantalón al despegar (visto en captura).
             // Por encima del tobillo sigue a la pantorrilla.
             w = [0.0; JOINTS];
-            let calcetin = smoothstep(0.09, 0.15, y);
+            let calcetin = smoothstep(0.08, 0.13, y);
             w[muslo + 1] = calcetin;
             w[muslo + 2] = 1.0 - calcetin;
         }
@@ -193,6 +217,92 @@ pub fn joint_weights(
         if w.iter().sum::<f32>() < 0.05 {
             w[PELVIS] += 1.0;
         }
+        densos.push(w);
+    }
+    // Suavizado por aristas: las reglas por posición dejan vértices a medias
+    // dentro de la misma pieza (dedos, pared interior de la manga) y al
+    // girar el hueso se estiran como garras/alas. Difundir los pesos entre
+    // vecinos de la malla reparte la transición por la superficie. Las
+    // piezas no comparten vértices, así que no se mezcla ropa con piel.
+    let mut vecinos: Vec<Vec<u32>> = vec![Vec::new(); positions.len()];
+    for tri in indices.chunks_exact(3) {
+        for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            vecinos[a as usize].push(b);
+            vecinos[b as usize].push(a);
+        }
+    }
+    // Mano completa al antebrazo: la regla por posición parte la mano entre
+    // palma (z<0, peso de brazo) y dorso (z~0, peso de torso) y los dedos
+    // se abren como garras. Se propaga el peso de brazo por las aristas del
+    // cuerpo por debajo del pecho: la mano queda rígida con el antebrazo y
+    // el muslo, que no está conectado con ella sin pasar por el hombro,
+    // no se entera.
+    for lado in 0..2usize {
+        let (brazo, antebrazo) = (4 + lado * 2, 5 + lado * 2);
+        let signo = if lado == 0 { 1.0 } else { -1.0 };
+        let mut peso_brazo: Vec<f32> =
+            densos.iter().map(|w| w[brazo] + w[antebrazo]).collect();
+        for _ in 0..10 {
+            let prev = peso_brazo.clone();
+            for i in 0..positions.len() {
+                if kinds.get(i).copied().unwrap_or(KIND_BODY) != KIND_BODY
+                    || positions[i][1] / s > 1.02
+                    || positions[i][0] * signo < 0.0
+                {
+                    continue;
+                }
+                for &j in &vecinos[i] {
+                    peso_brazo[i] = peso_brazo[i].max(prev[j as usize] * 0.92);
+                }
+            }
+        }
+        for i in 0..positions.len() {
+            if kinds.get(i).copied().unwrap_or(KIND_BODY) != KIND_BODY
+                || positions[i][1] / s > 1.02
+                || positions[i][0] * signo < 0.0
+            {
+                continue;
+            }
+            let w = &mut densos[i];
+            let viejo = w[brazo] + w[antebrazo];
+            let nuevo = peso_brazo[i].min(1.0);
+            if nuevo > viejo + 0.01 {
+                let resto = (1.0 - nuevo) / (1.0 - viejo).max(1e-6);
+                for k in 0..JOINTS {
+                    if k != brazo && k != antebrazo {
+                        w[k] *= resto;
+                    }
+                }
+                if viejo > 1e-6 {
+                    w[brazo] *= nuevo / viejo;
+                    w[antebrazo] *= nuevo / viejo;
+                } else {
+                    w[antebrazo] = nuevo;
+                }
+            }
+        }
+    }
+    for _ in 0..6 {
+        let prev = densos.clone();
+        for (i, w) in densos.iter_mut().enumerate() {
+            if vecinos[i].is_empty() {
+                continue;
+            }
+            let mut media = [0.0f32; JOINTS];
+            for &j in &vecinos[i] {
+                for k in 0..JOINTS {
+                    media[k] += prev[j as usize][k];
+                }
+            }
+            let n = vecinos[i].len() as f32;
+            for k in 0..JOINTS {
+                w[k] = w[k] * 0.60 + (media[k] / n) * 0.40;
+            }
+        }
+    }
+    let mut indices = Vec::with_capacity(positions.len());
+    let mut weights = Vec::with_capacity(positions.len());
+    for w in &densos {
         // Top-4 normalizado (formato de skinning de Bevy).
         let mut pares: Vec<(usize, f32)> = w
             .iter()
@@ -290,7 +400,7 @@ pub fn gait_pose(phase: f32, amp: f32, escala: f32, t: f32, air: f32) -> [(Vec3,
         // cuando el brazo va adelante. Apertura leve constante para no rozar
         // el torso ni la cadera al balancear.
         let brazo = -0.50 * cf * amp * (1.0 - 0.25 * run);
-        let codo = 0.05 + (0.14 - 0.12 * cf) * amp + 0.45 * run;
+        let codo = 0.16 + (0.16 - 0.13 * cf) * amp + 0.45 * run;
         let hueso_brazo = 4 + lado * 2;
         pose[hueso_brazo].1 = euler(brazo, 0.0, signo * 0.075);
         pose[hueso_brazo + 1].1 = euler(codo, 0.0, 0.0);
@@ -319,4 +429,58 @@ pub fn gait_pose(phase: f32, amp: f32, escala: f32, t: f32, air: f32) -> [(Vec3,
         }
     }
     pose
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn params() -> PedestrianParams {
+        PedestrianParams {
+            sexo: 0.85,
+            edad: 0.1,
+            peso: 0.0,
+            musculo: 0.0,
+            escala: 1.0,
+            piel: [0.8, 0.6, 0.45],
+            superior: [0.5, 0.5, 0.5],
+            inferior: [0.3, 0.3, 0.3],
+            calzado: [0.2, 0.2, 0.2],
+            pelo: [0.2, 0.15, 0.1],
+            conjunto: "female_elegantsuit01",
+            zapatos: "shoes03",
+            peinado: "long01",
+        }
+    }
+
+    fn peso_de(idx: &[u16; 4], w: &[f32; 4], huesos: &[usize]) -> f32 {
+        idx.iter()
+            .zip(w.iter())
+            .filter(|(i, _)| huesos.contains(&(**i as usize)))
+            .map(|(_, peso)| *peso)
+            .sum()
+    }
+
+    /// Regresión «peli de terror» (2026-12-19): la manga acampanada y la
+    /// mano seguían al torso (puerta en z) y se deformaban al andar.
+    #[test]
+    fn manga_y_mano_siguen_al_brazo_y_el_muslo_a_la_pierna() {
+        // 0: palma (z<0), 1: dorso de la mano (z~0) conectado a la palma,
+        // 2: pared interior de manga acampanada, 3: muslo.
+        let positions = [
+            [0.19, 0.82, -0.08],
+            [0.19, 0.82, 0.0],
+            [0.19, 1.00, -0.02],
+            [0.18, 0.75, 0.08],
+        ];
+        let kinds = [KIND_BODY, KIND_BODY, KIND_UPPER, KIND_BODY];
+        let indices = [0, 1, 2];
+        let (idx, w) = joint_weights(&positions, &kinds, &indices, &params());
+        // Lado +x: brazo 4, antebrazo 5; muslo 8, pantorrilla 9.
+        assert!(peso_de(&idx[0], &w[0], &[4, 5]) > 0.85, "palma: {:?}", w[0]);
+        assert!(peso_de(&idx[1], &w[1], &[4, 5]) > 0.75, "dorso: {:?}", w[1]);
+        assert!(peso_de(&idx[2], &w[2], &[4, 5]) > 0.7, "manga: {:?}", w[2]);
+        assert!(peso_de(&idx[3], &w[3], &[8, 9]) > peso_de(&idx[3], &w[3], &[4, 5]),
+            "muslo: {:?}", w[3]);
+    }
 }

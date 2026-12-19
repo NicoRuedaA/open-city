@@ -467,7 +467,14 @@ fn spawn_pedestrians(
             let material = materials.add(StandardMaterial {
                 base_color: Color::WHITE,
                 base_color_texture: atlas,
-                perceptual_roughness: 0.9,
+                perceptual_roughness: 0.92,
+                // Menos especular: con el defecto (0.5) ojos y piel brillaban
+                // en sombra como puntos de luz.
+                reflectance: 0.28,
+                // Doble cara: el interior de mangas acampanadas, falda y pelo
+                // desaparecía por culling y se veía el hueco.
+                double_sided: true,
+                cull_mode: None,
                 ..default()
             });
             let palette = [(0.75, 0.3, 0.25), (0.25, 0.45, 0.7), (0.85, 0.7, 0.3), (0.35, 0.6, 0.35), (0.6, 0.4, 0.65), (0.9, 0.9, 0.85)];

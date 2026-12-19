@@ -21,7 +21,9 @@ cuerpo y texturas difusas, generados por semilla.
   pieles van borrados los párpados pintados y las cuencas rojas del original
   (doble ojo con el globo procedural), suavizados los labios y añadidas
   cejas suaves; en la ropa, el fondo de textura sustituido por el color
-  dominante (parches grises en costuras).
+  dominante (parches grises en costuras). Retoque 2026-12-19: borrados los
+  logos «MAKE HUMAN» de las camisetas, ojo repintado sin el brillo blanco
+  horneado (brillaba en sombra) y mechones en las teselas de pelo.
 
 ## Procedencia y licencia
 

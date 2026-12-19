@@ -366,7 +366,12 @@ impl PedestrianLibrary {
                 None,
             ),
             (&self.pieces[p.zapatos], tint(p.calzado, 0.20), None, None),
-            (&self.pieces[p.peinado], tint(p.pelo, 0.95), None, None),
+            (
+                &self.pieces[p.peinado],
+                [p.pelo[0] * p.pelo[0] * 0.9, p.pelo[1] * p.pelo[1] * 0.9, p.pelo[2] * p.pelo[2] * 0.9],
+                None,
+                None,
+            ),
         ];
         let total_v: usize = parts.iter().map(|(piece, _, _, _)| piece.base.len()).sum();
         let total_i: usize = parts.iter().map(|(piece, _, _, _)| piece.index.len()).sum();
@@ -388,6 +393,46 @@ impl PedestrianLibrary {
                 }
             }
             bajar_brazos(&mut tmp, p);
+            if pi == 1 {
+                // Holgura radial de la prenda: ajustada al cuerpo, la piel
+                // asomaba en parches por manga, pantalón y falda al andar.
+                let cz = -0.02 * p.escala;
+                for (i, v) in tmp.iter_mut().enumerate() {
+                    v[0] *= 1.035;
+                    v[2] = cz + (v[2] - cz) * 1.05;
+                    // Falda del conjunto elegante: más vuelo, si no el muslo
+                    // la atraviesa al dar el paso.
+                    if p.conjunto == "female_elegantsuit01"
+                        && piece.zones.get(i) == Some(&1)
+                    {
+                        v[0] *= 1.10;
+                        v[2] = cz + (v[2] - cz) * 1.12;
+                    }
+                }
+            }
+            if pi == 2 {
+                // Calcetín del calzado: mismo radio que la pantorrilla y
+                // pocos vértices, así que la piel asomaba en picos negros
+                // sobre el tobillo (captura de Nico). Se ensancha el tubo
+                // desde el eje de la pierna y se acorta e iguala el borde
+                // superior dentado (y 0.20..0.25 -> ~0.19). Coordenadas
+                // previas al giro: frente +Z, eje z = -0.095.
+                let cx = (0.20 - 0.025 * p.sexo) * p.escala;
+                let cz = -0.095 * p.escala;
+                for v in tmp.iter_mut() {
+                    let y = v[1] / p.escala;
+                    if y > 0.11 {
+                        let k = ((y - 0.11) / 0.05).clamp(0.0, 1.0);
+                        let r = 1.0 + 0.20 * k;
+                        let side = if v[0] >= 0.0 { cx } else { -cx };
+                        v[0] = side + (v[0] - side) * r;
+                        v[2] = cz + (v[2] - cz) * r;
+                    }
+                    if y > 0.14 {
+                        v[1] = (0.14 + (y - 0.14) * 0.5) * p.escala;
+                    }
+                }
+            }
             positions.extend_from_slice(&tmp);
             for i in 0..piece.base.len() {
                 let c = match rgb2 {
@@ -425,8 +470,8 @@ impl PedestrianLibrary {
         // enterrada: se veía un segundo par de ojos sobre el párpado).
         {
             let cy = (1.671 - 0.144 * p.sexo - 0.038 * p.edad) * p.escala;
-            let cz = (0.023 - 0.017 * p.sexo - 0.009 * p.edad) * p.escala;
-            let (rx, ry, rz) = (0.0145 * p.escala, 0.0100 * p.escala, 0.0085 * p.escala);
+            let cz = (0.019 - 0.017 * p.sexo - 0.009 * p.edad) * p.escala;
+            let (rx, ry, rz) = (0.0125 * p.escala, 0.0088 * p.escala, 0.0080 * p.escala);
             let (ex, ey, ew, eh) = rect_atlas(24);
             for side in [-1.0f32, 1.0] {
                 let cx = side * 0.033 * p.escala * (1.0 - 0.06 * p.sexo);
@@ -440,7 +485,7 @@ impl PedestrianLibrary {
                         let ly = phi.cos();
                         let lz = phi.sin() * th.sin();
                         positions.push([cx + lx * rx, cy + lz * ry, cz + ly * rz]);
-                        colors.push([1.0, 1.0, 1.0, 1.0]);
+                        colors.push([0.78, 0.76, 0.72, 1.0]);
                         kinds.push(crate::pedestrian_anim::KIND_HAIR);
                         let (mut uu, mut vv) = (lx * 0.5 + 0.5, lz * 0.5 + 0.5);
                         if ly < 0.0 {
@@ -519,7 +564,7 @@ impl PedestrianLibrary {
             *n = [n[0] / len, n[1] / len, n[2] / len];
         }
         let (joint_index, joint_weight) =
-            crate::pedestrian_anim::joint_weights(&positions, &kinds, p);
+            crate::pedestrian_anim::joint_weights(&positions, &kinds, &indices, p);
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
