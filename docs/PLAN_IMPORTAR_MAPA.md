@@ -49,7 +49,7 @@ El mapa real aporta *dónde* y *cuánto*; Open City aporta *cómo se juega*.
 | Catastro INSPIRE (edificios BU) | Huella, plantas sobre rasante, uso, año | Datos no protegidos, reutilizables con atribución a la D. G. del Catastro; metadatos CC BY 4.0 | **Sí** |
 | Ortofoto IGN/PNOA | Solo referencia visual para el importador y, si acaso, textura de suelo lejana | CC BY 4.0 con atribución al IGN | Referencia; textura solo si se decide |
 | OpenStreetMap | Nada | ODbL share-alike: la base derivada distribuida quedaría bajo ODbL y rompería el esquema CC0/CC-BY de assets | **No** |
-| Modelos Meshy de Nico (bus, tren, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Según su plan de Meshy: **pendiente de confirmar** que permite uso/redistribución en proyecto open source | Sí, tras confirmar plan |
+| Modelos Meshy de Nico (bus, tren, taxi, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Plan Pro con permiso comercial confirmado por Nico el 2026-12-19; no son CC0 | **Sí** (en `assets/meshy/`) |
 | Fachadas/interiores generados | Todo lo demás | CC0 (procgen propio) | Sí |
 
 Atribución: archivo `CREDITS` generado por `city_tools` (ya existe el test manual de
@@ -121,8 +121,8 @@ con un tipo de parcela nuevo.
   media docena de calles.
 - **Props**: marquesinas, bancos, farolas, reloj-barómetro, estatua y quiosco como
   props instanciados en posiciones dibujadas en el mismo editor. Bus y tren como
-  vehículos con su ruta sobre el grafo. Todo sujeto a confirmar la licencia Meshy;
-  si no encaja, se remodelan o se sustituyen por procgen.
+  vehículos con su ruta sobre el grafo. Licencia Meshy confirmada el
+  2026-12-19 (plan Pro, permiso comercial): los modelos están en la plaza.
 
 ### 2.4 Streaming y presupuestos
 
@@ -176,8 +176,8 @@ si la manzana piloto no se reconoce o no pasa presupuestos, se para ahí y se re
 - **Se pierde del mapa web**: la ortofoto como suelo, el arbolado y mobiliario en su
   posición OSM exacta, y la inmediatez de «todo Palma de un vistazo». Se gana que se
   puede entrar, romper y jugar.
-- **Licencia Meshy**: si el plan no permite redistribuir en open source, los props
-  estrella quedan fuera hasta remodelarlos. Confirmarlo es la fase 0 por algo.
+- **Licencia Meshy**: confirmada el 2026-12-19 (plan Pro de Nico con permiso
+  comercial); los props estrella están integrados en `assets/meshy/`.
 
 ## 6. Segunda iteración (2026-12-19, aérea cenital de Nico como fuente)
 

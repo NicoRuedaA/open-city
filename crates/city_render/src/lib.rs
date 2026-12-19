@@ -1,5 +1,6 @@
 //! Render (documento 02 §3, regla 7): observa el estado autoritativo sin mutarlo.
 
+pub mod meshy;
 pub mod plaza;
 pub mod roads;
 
@@ -14,7 +15,7 @@ pub struct CityRenderPlugin;
 
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, compute_world_bounds);
+        app.add_systems(Update, (compute_world_bounds, meshy::lod_swap));
         app.add_systems(
             PostUpdate,
             (apply_struct_mesh_visibility, apply_layer_visibility, hide_room_volumes, add_debris_visuals, door_materials)

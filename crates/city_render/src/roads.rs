@@ -11,16 +11,18 @@ pub const SIDEWALK_VISUAL_HEIGHT_M: f32 = 0.15;
 #[derive(Component)]
 pub struct RoadPiece;
 
-/// Crea la geometría y devuelve las cajas elevadas (aceras) como (centro, tamaño) para la física.
+/// Crea la geometría y devuelve las cajas elevadas (aceras y props) como
+/// (centro, tamaño, rotación) para la física.
 pub fn spawn_district_roads(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    assets: &AssetServer,
     district: DistrictCoord,
-) -> Vec<(Vec3, Vec3)> {
+) -> Vec<(Vec3, Vec3, Quat)> {
     // Distrito 1: Plaça d'Espanya importada, con su propio suelo y mobiliario.
     if district == DistrictCoord::new(1, 0) {
-        return crate::plaza::spawn_plaza(commands, meshes, materials);
+        return crate::plaza::spawn_plaza(commands, meshes, materials, assets);
     }
     let mut raised = Vec::new();
     let road_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.18, 0.18, 0.2), perceptual_roughness: 0.9, ..default() });
@@ -33,7 +35,7 @@ pub fn spawn_district_roads(
     let mut piece = |cx: f32, cz: f32, sx: f32, sz: f32, y: f32, mat: &Handle<StandardMaterial>| {
         let (bottom, top) = piece_span(y);
         if y > 0.0 {
-            raised.push((Vec3::new(cx, y / 2.0, cz), Vec3::new(sx, y, sz)));
+            raised.push((Vec3::new(cx, y / 2.0, cz), Vec3::new(sx, y, sz), Quat::IDENTITY));
         }
         commands.spawn((
             RoadPiece,

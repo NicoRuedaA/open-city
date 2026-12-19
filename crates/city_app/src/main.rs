@@ -138,6 +138,7 @@ fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    assets: Res<AssetServer>,
     mut char_configs: ResMut<Assets<CharacterSchemeConfig>>,
 ) {
     let budgets = Budgets::from_toml(include_str!("../../city_tools/budgets.toml")).expect("budgets.toml");
@@ -150,12 +151,12 @@ fn setup(
         commands.insert_resource(city_app::witness::WitnessConfig(city_sim::witness::PerceptionRadii { sight_m, hearing_m }));
     }
     // Distrito 0 (procedural) y distrito 1 (importado, Plaça d'Espanya: docs/PLAN_IMPORTAR_MAPA.md).
-    let mut raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(0, 0));
-    raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, DistrictCoord::new(1, 0)));
+    let mut raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(0, 0));
+    raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(1, 0)));
     // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
     commands.spawn((Name::new("ground"), RigidBody::Static, Collider::half_space(Vec3::Y), Transform::default()));
-    for (c, size) in raised {
-        commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c)));
+    for (c, size, rot) in raised {
+        commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
     }
     // Vehículo en la calzada de la calle norte (z 3..13), orientado hacia +X, junto a la acera.
     let car = city_physics::vehicle::spawn_vehicle(

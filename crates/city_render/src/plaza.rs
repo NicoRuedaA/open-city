@@ -4,7 +4,11 @@
 //! Intermodal y pabellones al sur del parque, les Avingudes en diagonal
 //! WNW-ESE, monumento a Jaume I con lámina ovalada al sur de la avenida.
 //! Dato propio CC0; referencias visuales de Nico solo como guía, sin texturas
-//! copiadas; huellas Catastro CC BY 4.0 en las parcelas (CREDITS.md).
+//! copiadas; huellas Catastro CC BY 4.0 en las parcelas (CREDITS.md). Los
+//! props con modelo propio de Nico (marquesinas de setas, bancos, farolas,
+//! reloj-barómetro y estatua ecuestre) son modelos Meshy suyos, plan Pro con
+//! permiso comercial confirmado el 2026-12-19 (`assets/meshy/`, no CC0); el
+//! resto del mobiliario sigue procedural CC0.
 //! Coordenadas: distrito 1 = x 256..512 (este), z 0..256 (sur).
 
 use bevy::asset::RenderAssetUsages;
@@ -36,15 +40,12 @@ struct Palette {
     soil: Handle<StandardMaterial>,
     lawn: Handle<StandardMaterial>,
     hedge: Handle<StandardMaterial>,
-    lamp_glass: Handle<StandardMaterial>,
     water: Handle<StandardMaterial>,
     white: Handle<StandardMaterial>,
-    emt_blue: Handle<StandardMaterial>,
     ceramic: Handle<StandardMaterial>,
     slate: Handle<StandardMaterial>,
     terracotta: Handle<StandardMaterial>,
     glass_dark: Handle<StandardMaterial>,
-    glass_shelter: Handle<StandardMaterial>,
     clock_face: Handle<StandardMaterial>,
     dates: Handle<StandardMaterial>,
 }
@@ -67,8 +68,9 @@ fn mat(
 struct Builder<'a, 'w, 's> {
     commands: &'a mut Commands<'w, 's>,
     meshes: &'a mut Assets<Mesh>,
+    assets: &'a AssetServer,
     pal: Palette,
-    raised: Vec<(Vec3, Vec3)>,
+    raised: Vec<(Vec3, Vec3, Quat)>,
 }
 
 impl Builder<'_, '_, '_> {
@@ -159,7 +161,7 @@ impl Builder<'_, '_, '_> {
             material,
             Transform::from_translation(center),
         );
-        self.raised.push((center, size));
+        self.raised.push((center, size, Quat::IDENTITY));
     }
 
     fn box_at(&mut self, center: Vec3, size: Vec3, material: &Handle<StandardMaterial>) {
@@ -322,7 +324,19 @@ impl Builder<'_, '_, '_> {
     }
 
     fn collider(&mut self, center: Vec3, size: Vec3) {
-        self.raised.push((center, size));
+        self.raised.push((center, size, Quat::IDENTITY));
+    }
+
+    /// Colisionador simple girado, para props Meshy en diagonal (marquesinas
+    /// de les Avingudes, bancos).
+    fn collider_rot(&mut self, center: Vec3, size: Vec3, rot: Quat) {
+        self.raised.push((center, size, rot));
+    }
+
+    /// Instancia un modelo Meshy de Nico (`assets/meshy/<name>.glb`, origen
+    /// en el suelo) con cambio hi/lo a `lod_distance` m de la cámara.
+    fn meshy(&mut self, name: &str, transform: Transform, lod_distance: f32) {
+        crate::meshy::spawn_meshy(self.commands, self.assets, name, transform, lod_distance);
     }
 }
 
@@ -331,7 +345,8 @@ pub fn spawn_plaza(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-) -> Vec<(Vec3, Vec3)> {
+    assets: &AssetServer,
+) -> Vec<(Vec3, Vec3, Quat)> {
     let pal = Palette {
         cream: mat(materials, 0.63, 0.64, 0.65, 0.95),
         cream_dark: mat(materials, 0.55, 0.54, 0.50, 0.95),
@@ -364,11 +379,6 @@ pub fn spawn_plaza(
         soil: mat(materials, 0.34, 0.27, 0.19, 1.0),
         lawn: mat(materials, 0.36, 0.52, 0.30, 1.0),
         hedge: mat(materials, 0.20, 0.38, 0.22, 1.0),
-        lamp_glass: materials.add(StandardMaterial {
-            base_color: Color::srgb(1.0, 0.92, 0.75),
-            emissive: LinearRgba::rgb(1.6, 1.35, 0.95),
-            ..default()
-        }),
         water: materials.add(StandardMaterial {
             base_color: Color::srgb(0.13, 0.30, 0.32),
             perceptual_roughness: 0.35,
@@ -377,24 +387,17 @@ pub fn spawn_plaza(
             ..default()
         }),
         white: mat(materials, 0.94, 0.94, 0.92, 0.7),
-        emt_blue: mat(materials, 0.08, 0.30, 0.62, 0.6),
         ceramic: mat(materials, 0.78, 0.55, 0.32, 0.85),
         slate: mat(materials, 0.34, 0.35, 0.37, 0.8),
         terracotta: mat(materials, 0.46, 0.27, 0.19, 0.95),
         glass_dark: mat(materials, 0.14, 0.20, 0.26, 0.35),
-        glass_shelter: materials.add(StandardMaterial {
-            base_color: Color::srgba(0.55, 0.68, 0.75, 0.32),
-            perceptual_roughness: 0.15,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            ..default()
-        }),
         clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
         dates: mat(materials, 0.85, 0.50, 0.16, 0.9),
     };
     let mut b = Builder {
         commands,
         meshes,
+        assets,
         pal,
         raised: Vec::new(),
     };
@@ -671,7 +674,16 @@ fn monument(b: &mut Builder) {
         Vec3::new(2.4, 1.5, 0.08),
         &stone_dark,
     );
-    statue(b, Vec3::new(cx, 6.79, cz));
+    // Estatua ecuestre Meshy de Nico sobre el plinto, mirando al
+    // oeste-suroeste como la procedural que sustituye. El modelo trae el
+    // caballo en diagonal (cabeza hacia +X/−Z); el giro lo deja en su sitio
+    // a escala nativa (4,6 m de alto, huella 3,76 × 2,01 m sobre el plinto
+    // de 3,9 × 3,2 m).
+    b.meshy(
+        "estatua",
+        Transform::from_xyz(cx, 6.79, cz).with_rotation(Quat::from_rotation_y(2.75)),
+        60.0,
+    );
     // Figura a pie sobre la roca, al sur del pedestal.
     almogaver(b, Vec3::new(cx - 0.6, 1.55, cz + 3.4));
 
@@ -710,21 +722,29 @@ fn landmarks(b: &mut Builder) {
     soller_station(b);
     curved_building(b, 316.0, 198.0);
     louver_tower(b, 466.0, 212.0);
-    clock_tower(b, 444.0, 152.0);
+    // Reloj-barómetro Meshy de Nico en la explanada al oeste de la parcela
+    // este: su sitio procedural (444, 152) cae dentro del edificio de la
+    // parcela y el modelo quedaba empotrado en la fachada (verificado en
+    // captura aérea). Base escalonada de ~3 × 3 m y 4,8 m de alto, con
+    // colisión de base y columna.
+    b.meshy("reloj", Transform::from_xyz(430.0, 0.0, 161.0), 60.0);
+    b.collider(Vec3::new(430.0, 0.5, 161.0), Vec3::new(2.8, 1.0, 2.8));
+    b.collider(Vec3::new(430.0, 2.4, 161.0), Vec3::new(0.9, 3.8, 0.9));
     kiosk(b, 432.0, 206.0);
-    // Marquesinas de cristal en las aceras de la avenida (foto del bus): las
-    // del norte a 13 m del eje (antes caían dentro de la calzada, sobre los
-    // carriles sentido oeste) y las del sur giradas π para abrir hacia la
-    // calzada, no de espaldas a ella.
+    // Marquesinas de setas Meshy de Nico en las paradas de les Avingudes
+    // (9,6 m, con tótem en un extremo): las del norte a 13 m del eje (antes
+    // caían dentro de la calzada, sobre los carriles sentido oeste) y las
+    // del sur giradas π para abrir hacia la calzada, no de espaldas a ella.
+    // El frente abierto del modelo mira a +Z local.
     for (x, z, yaw) in [
         (348.0, 163.5, 0.115f32),
         (420.0, 171.0, 0.115),
         (372.0, 192.0, 0.115 + std::f32::consts::PI),
         (452.0, 201.5, 0.12 + std::f32::consts::PI),
+        (330.0, 161.8, 0.115),
     ] {
-        glass_shelter(b, x, z, yaw);
+        marquesina(b, x, z, yaw);
     }
-    emt_shelter(b, 330.0, 161.8);
     street_props(b);
 }
 
@@ -1082,28 +1102,17 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     }
 }
 
-/// Marquesina de cristal de parada de bus: cubierta plana, fondo y lateral
-/// acristalados, banco interior (foto de la acera con bus).
-fn glass_shelter(b: &mut Builder, x: f32, z: f32, yaw: f32) {
-    let iron = b.pal.iron.clone();
-    let glass = b.pal.glass_shelter.clone();
-    let white = b.pal.white.clone();
-    let wood = b.pal.wood.clone();
+/// Marquesina de setas Meshy de Nico en una parada: instancia el modelo y
+/// deja colisión simple en el plano de postes/paneles (z local ≈ 0), sin
+/// cerrar el frente abierto que mira a la calzada.
+fn marquesina(b: &mut Builder, x: f32, z: f32, yaw: f32) {
     let rot = Quat::from_rotation_y(-yaw);
-    let at = |dx: f32, dy: f32, dz: f32| Vec3::new(x, 0.0, z) + rot * Vec3::new(dx, dy, dz);
-    for dx in [-3.4f32, 3.4] {
-        let p = at(dx, 1.35, -0.85);
-        b.cylinder(p, 0.07, 2.7, &iron);
-        b.collider(p, Vec3::new(0.35, 2.4, 0.35));
-    }
-    b.box_rot(at(0.0, 2.78, 0.0), Vec3::new(7.6, 0.14, 2.3), rot, &white);
-    b.box_rot(at(0.0, 1.45, -0.92), Vec3::new(7.2, 2.3, 0.06), rot, &glass);
-    b.box_rot(at(-3.62, 1.45, 0.0), Vec3::new(0.06, 2.3, 1.9), rot, &glass);
-    b.box_rot(at(0.0, 0.55, -0.55), Vec3::new(6.4, 0.09, 0.45), rot, &wood);
-    // Tótem de parada.
-    let t = at(4.4, 1.35, 0.6);
-    b.raised_box(t, Vec3::new(0.4, 2.7, 0.28), &b.pal.emt_blue.clone());
-    b.box_rot(at(4.4, 2.0, 0.76), Vec3::new(0.3, 0.8, 0.04), rot, &white);
+    b.meshy(
+        "marquesina",
+        Transform::from_xyz(x, 0.0, z).with_rotation(rot),
+        40.0,
+    );
+    b.collider_rot(Vec3::new(x, 1.1, z), Vec3::new(9.2, 2.2, 0.6), rot);
 }
 
 /// Almogàver a pie al sur del pedestal: lanza, escudo y casco, sobre roca baja.
@@ -1138,193 +1147,6 @@ fn almogaver(b: &mut Builder, base: Vec3) {
         Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_y(0.5),
         &dark,
     );
-}
-
-/// Estatua ecuestre mirando al oeste-suroeste. `base` = cara superior del plinto.
-fn statue(b: &mut Builder, base: Vec3) {
-    let bronze = b.pal.bronze.clone();
-    let dark = b.pal.bronze_dark.clone();
-    // Frente local +x -> oeste-suroeste (giro de ~20° hacia el sur).
-    let yaw = -0.35f32;
-    let (sy, cy) = (yaw.sin(), yaw.cos());
-    let p = |x: f32, y: f32, z: f32| {
-        let (lx, lz) = (-x, z);
-        base + Vec3::new(lx * cy - lz * sy, y, lx * sy + lz * cy)
-    };
-    let rot_z = |a: f32| Quat::from_rotation_y(-yaw) * Quat::from_rotation_z(a);
-    b.limb(p(-1.05, 1.95, 0.0), p(1.0, 2.0, 0.0), 0.56, &bronze);
-    b.sphere(p(0.92, 2.02, 0.0), 0.58, Vec3::ONE, &bronze);
-    b.sphere(p(-0.98, 2.08, 0.0), 0.60, Vec3::ONE, &bronze);
-    b.limb(p(1.02, 2.15, 0.0), p(1.68, 3.02, 0.0), 0.38, &bronze);
-    b.limb(p(1.68, 3.18, 0.0), p(2.28, 3.02, 0.0), 0.235, &bronze);
-    b.box_rot(
-        p(2.44, 2.98, 0.0),
-        Vec3::new(0.34, 0.24, 0.26),
-        rot_z(0.25),
-        &dark,
-    );
-    for s in [-1.0f32, 1.0] {
-        b.cone(p(1.66, 3.62, s * 0.13), 0.09, 0.34, rot_z(-0.25), &dark);
-    }
-    b.box_rot(
-        p(1.28, 2.95, 0.0),
-        Vec3::new(0.16, 1.15, 0.14),
-        rot_z(-0.72),
-        &dark,
-    );
-    let leg = |b: &mut Builder, hip: Vec3, knee: Vec3, hoof: Vec3| {
-        b.limb(hip, knee, 0.19, &bronze);
-        b.limb(knee, hoof + Vec3::new(0.0, 0.10, 0.0), 0.13, &bronze);
-        b.box_at(
-            hoof + Vec3::new(0.0, 0.05, 0.0),
-            Vec3::new(0.30, 0.11, 0.22),
-            &dark,
-        );
-    };
-    leg(
-        b,
-        p(0.82, 1.75, 0.34),
-        p(0.92, 0.95, 0.36),
-        p(0.98, 0.0, 0.36),
-    );
-    leg(
-        b,
-        p(0.82, 1.75, -0.34),
-        p(1.28, 1.05, -0.36),
-        p(0.95, 0.55, -0.36),
-    );
-    leg(
-        b,
-        p(-0.92, 1.78, 0.34),
-        p(-1.02, 0.95, 0.36),
-        p(-0.92, 0.0, 0.36),
-    );
-    leg(
-        b,
-        p(-0.92, 1.78, -0.34),
-        p(-0.80, 0.95, -0.36),
-        p(-0.68, 0.0, -0.36),
-    );
-    b.limb(p(-1.48, 2.25, 0.0), p(-1.78, 1.25, 0.0), 0.16, &dark);
-    b.limb(p(-1.78, 1.25, 0.0), p(-1.66, 0.55, 0.0), 0.12, &dark);
-    for s in [-1.0f32, 1.0] {
-        b.box_at(p(-0.05, 2.18, s * 0.56), Vec3::new(1.05, 0.72, 0.09), &dark);
-    }
-    b.box_at(p(-0.05, 2.58, 0.0), Vec3::new(0.78, 0.20, 0.88), &dark);
-    for s in [-1.0f32, 1.0] {
-        b.limb(
-            p(0.05, 2.85, s * 0.30),
-            p(0.42, 2.45, s * 0.62),
-            0.17,
-            &bronze,
-        );
-        b.limb(
-            p(0.42, 2.45, s * 0.62),
-            p(0.30, 1.78, s * 0.66),
-            0.13,
-            &bronze,
-        );
-        b.box_at(p(0.42, 1.72, s * 0.66), Vec3::new(0.36, 0.11, 0.16), &dark);
-    }
-    b.sphere(
-        p(-0.05, 2.92, 0.0),
-        0.34,
-        Vec3::new(1.0, 0.85, 1.0),
-        &bronze,
-    );
-    b.limb(p(-0.08, 2.95, 0.0), p(0.02, 3.78, 0.0), 0.31, &bronze);
-    b.box_rot(
-        p(-0.42, 3.15, 0.0),
-        Vec3::new(0.12, 1.25, 0.78),
-        rot_z(0.30),
-        &dark,
-    );
-    b.sphere(p(0.06, 4.18, 0.0), 0.245, Vec3::ONE, &bronze);
-    b.cylinder(p(0.06, 4.38, 0.0), 0.31, 0.10, &dark);
-    b.cone(p(0.06, 4.68, 0.0), 0.29, 0.52, Quat::IDENTITY, &bronze);
-    b.limb(p(0.02, 3.68, -0.34), p(0.34, 4.22, -0.58), 0.125, &bronze);
-    b.limb(p(0.34, 4.22, -0.58), p(0.52, 4.78, -0.66), 0.105, &bronze);
-    b.box_at(p(0.56, 5.42, -0.68), Vec3::new(0.035, 1.15, 0.11), &dark);
-    b.box_at(p(0.53, 4.86, -0.67), Vec3::new(0.10, 0.07, 0.42), &dark);
-    b.limb(p(0.02, 3.68, 0.34), p(0.48, 3.30, 0.52), 0.125, &bronze);
-    b.limb(p(0.48, 3.30, 0.52), p(0.86, 3.18, 0.34), 0.105, &bronze);
-    b.limb(p(0.86, 3.18, 0.20), p(2.05, 3.12, 0.10), 0.028, &dark);
-    b.limb(p(0.86, 3.18, 0.20), p(2.05, 3.12, -0.10), 0.028, &dark);
-    b.cylinder_rot(
-        p(0.18, 3.28, 0.62),
-        0.46,
-        0.09,
-        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        &dark,
-    );
-    b.sphere(
-        p(0.18, 3.28, 0.70),
-        0.16,
-        Vec3::new(1.0, 1.0, 0.55),
-        &bronze,
-    );
-}
-
-/// Reloj-barómetro de Bennàssar: columna de piedra, esferas y tejadillo de pizarra.
-fn clock_tower(b: &mut Builder, x: f32, z: f32) {
-    let stone = b.pal.stone.clone();
-    let stone_dark = b.pal.stone_dark.clone();
-    let slate = b.pal.slate.clone();
-    let face = b.pal.clock_face.clone();
-    let iron = b.pal.iron.clone();
-    b.raised_box(Vec3::new(x, 0.25, z), Vec3::new(1.7, 0.5, 1.7), &stone_dark);
-    b.raised_box(Vec3::new(x, 1.85, z), Vec3::new(1.05, 2.7, 1.05), &stone);
-    b.box_at(
-        Vec3::new(x, 3.35, z),
-        Vec3::new(1.45, 0.32, 1.45),
-        &stone_dark,
-    );
-    // Esferas de reloj en las cuatro caras y barómetro al sur.
-    for (dx, dz, rot) in [
-        (
-            0.0,
-            -0.56,
-            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        ),
-        (
-            0.0,
-            0.56,
-            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        ),
-        (
-            -0.56,
-            0.0,
-            Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
-        ),
-        (
-            0.56,
-            0.0,
-            Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
-        ),
-    ] {
-        b.cylinder_rot(
-            Vec3::new(x + dx * 0.92, 2.78, z + dz * 0.92),
-            0.46,
-            0.05,
-            rot,
-            &iron,
-        );
-        b.cylinder_rot(Vec3::new(x + dx, 2.78, z + dz), 0.42, 0.09, rot, &face);
-    }
-    b.box_at(
-        Vec3::new(x, 1.85, z + 0.56),
-        Vec3::new(0.55, 0.95, 0.07),
-        &face,
-    );
-    b.box_at(
-        Vec3::new(x, 1.85, z + 0.60),
-        Vec3::new(0.08, 0.75, 0.04),
-        &iron,
-    );
-    // Tejadillo piramidal de pizarra y veleta.
-    b.pyramid(Vec3::new(x, 3.51, z), 1.85, 1.85, 1.1, &slate);
-    b.cylinder(Vec3::new(x, 4.85, z), 0.03, 0.7, &iron);
-    b.sphere(Vec3::new(x, 5.22, z), 0.09, Vec3::ONE, &iron);
 }
 
 /// Quiosco de doble cubierta piramidal blanca con reloj (posición aproximada,
@@ -1382,62 +1204,6 @@ fn kiosk(b: &mut Builder, x: f32, z: f32) {
     );
     b.cylinder(Vec3::new(x, 5.85, z), 0.035, 0.55, &iron);
     b.sphere(Vec3::new(x, 6.16, z), 0.10, Vec3::ONE, &iron);
-}
-
-/// Marquesina EMT: seta blanca con franja azul, poste y tótem azul.
-fn emt_shelter(b: &mut Builder, x: f32, z: f32) {
-    let white = b.pal.white.clone();
-    let blue = b.pal.emt_blue.clone();
-    let iron = b.pal.iron.clone();
-    b.cylinder(Vec3::new(x, 1.45, z), 0.09, 2.9, &iron);
-    b.collider(Vec3::new(x, 1.0, z), Vec3::new(0.35, 2.0, 0.35));
-    // Seta: casquete esférico aplastado + franja azul en el borde.
-    b.sphere(
-        Vec3::new(x, 2.92, z),
-        2.05,
-        Vec3::new(1.35, 0.30, 1.0),
-        &white,
-    );
-    b.cylinder(Vec3::new(x, 2.86, z), 2.02, 0.16, &blue);
-    b.sphere(
-        Vec3::new(x, 2.98, z),
-        1.95,
-        Vec3::new(1.35, 0.28, 1.0),
-        &white,
-    );
-    // Banco bajo la seta.
-    let wood = b.pal.wood.clone();
-    b.box_at(
-        Vec3::new(x, 0.55, z + 0.9),
-        Vec3::new(3.4, 0.09, 0.5),
-        &wood,
-    );
-    b.box_at(
-        Vec3::new(x - 1.4, 0.27, z + 0.9),
-        Vec3::new(0.12, 0.54, 0.45),
-        &iron,
-    );
-    b.box_at(
-        Vec3::new(x + 1.4, 0.27, z + 0.9),
-        Vec3::new(0.12, 0.54, 0.45),
-        &iron,
-    );
-    // Tótem azul con panel blanco.
-    b.raised_box(
-        Vec3::new(x + 3.6, 1.35, z),
-        Vec3::new(0.42, 2.7, 0.30),
-        &blue,
-    );
-    b.box_at(
-        Vec3::new(x + 3.6, 1.95, z + 0.17),
-        Vec3::new(0.32, 0.85, 0.04),
-        &white,
-    );
-    b.box_at(
-        Vec3::new(x + 3.6, 1.15, z + 0.17),
-        Vec3::new(0.32, 0.55, 0.04),
-        &white,
-    );
 }
 
 fn planting(b: &mut Builder) {
@@ -1656,73 +1422,28 @@ fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
     );
 }
 
-/// Farola de racimo: poste alto con varias esferas.
+/// Farola Meshy de Nico (7,6 m, brazos en lo alto) en el sitio de la de
+/// racimo procedural, con colisión simple del poste.
 fn lamp_cluster(b: &mut Builder, x: f32, z: f32) {
-    let iron = b.pal.iron.clone();
-    let glass = b.pal.lamp_glass.clone();
-    b.cylinder(Vec3::new(x, 0.30, z), 0.26, 0.6, &iron);
-    b.cylinder(Vec3::new(x, 3.1, z), 0.075, 5.6, &iron);
-    b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.4, 2.2, 0.4));
-    b.sphere(Vec3::new(x, 6.15, z), 0.27, Vec3::ONE, &glass);
-    for a in [0.0f32, 1.57, 3.14, 4.71] {
-        let (dx, dz) = (a.cos() * 0.62, a.sin() * 0.62);
-        b.limb(
-            Vec3::new(x, 5.55, z),
-            Vec3::new(x + dx, 5.82, z + dz),
-            0.04,
-            &iron,
-        );
-        b.sphere(Vec3::new(x + dx, 5.92, z + dz), 0.21, Vec3::ONE, &glass);
-    }
+    b.meshy("farola", Transform::from_xyz(x, 0.0, z), 30.0);
+    b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.45, 2.4, 0.45));
 }
 
+/// Banco Meshy de Nico (1,9 m, frente a +Z local como el procedural) con
+/// colisión simple girada.
 fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
-    let wood = b.pal.wood.clone();
-    let iron = b.pal.iron.clone();
     let rot = Quat::from_rotation_y(yaw_deg.to_radians());
-    let at = |dx: f32, dy: f32, dz: f32| Vec3::new(x, 0.0, z) + rot * Vec3::new(dx, dy, dz);
-    for i in 0..3 {
-        b.box_rot(
-            at(0.0, 0.46, -0.18 + i as f32 * 0.18),
-            Vec3::new(2.1, 0.06, 0.15),
-            rot,
-            &wood,
-        );
-    }
-    for i in 0..2 {
-        let tilt = rot * Quat::from_rotation_x(-0.18);
-        b.box_rot(
-            at(0.0, 0.72 + i as f32 * 0.24, -0.34 - i as f32 * 0.045),
-            Vec3::new(2.1, 0.16, 0.05),
-            tilt,
-            &wood,
-        );
-    }
-    for s in [-1.0f32, 1.0] {
-        b.box_rot(
-            at(s * 0.92, 0.23, 0.0),
-            Vec3::new(0.08, 0.46, 0.55),
-            rot,
-            &iron,
-        );
-        b.box_rot(
-            at(s * 0.92, 0.68, -0.36),
-            Vec3::new(0.08, 0.85, 0.08),
-            rot,
-            &iron,
-        );
-    }
-    let size = if yaw_deg % 180.0 == 0.0 {
-        Vec3::new(2.1, 0.9, 0.7)
-    } else {
-        Vec3::new(0.7, 0.9, 2.1)
-    };
-    b.collider(Vec3::new(x, 0.45, z), size);
+    b.meshy(
+        "banco",
+        Transform::from_xyz(x, 0.0, z).with_rotation(rot),
+        20.0,
+    );
+    b.collider_rot(Vec3::new(x, 0.42, z), Vec3::new(1.9, 0.85, 0.8), rot);
 }
 
-/// Mobiliario urbano procedural del proyecto (CC0, ver CREDITS.md): papeleras,
-/// bolardos en los pasos, bancos y farolas en aceras, paseo del parque y
-/// frentes de pabellones/estación. Sin modelos externos.
+/// Mobiliario urbano: papeleras y bolardos procedurales del proyecto (CC0,
+/// ver CREDITS.md) y bancos y farolas Meshy de Nico en aceras, paseo del
+/// parque y frentes de pabellones/estación.
 fn street_props(b: &mut Builder) {
     // Eje de les Avingudes para situar el mobiliario en las aceras (±13 m).
     let axis = |x: f32| {
@@ -1751,7 +1472,7 @@ fn street_props(b: &mut Builder) {
         (377.0, 192.5),
         (447.0, 202.0),
         (334.0, 161.5),
-        (445.5, 154.5),
+        (432.5, 162.5),
         (428.0, 202.5),
         (402.5, 24.0),
         (409.5, 78.0),
@@ -1761,7 +1482,7 @@ fn street_props(b: &mut Builder) {
     ] {
         litter_bin(b, x, z);
     }
-    // Bancos: paseo central del parque (mirando al paseo), aceras de la
+    // Bancos Meshy: paseo central del parque (mirando al paseo), aceras de la
     // avenida (mirando a la calzada) y frente sur de los pabellones.
     for (x, z, yaw) in [
         (402.3, 30.0, 90.0f32),
@@ -1776,7 +1497,7 @@ fn street_props(b: &mut Builder) {
     ] {
         bench(b, x, z, yaw);
     }
-    // Farolas de racimo en paseo, aceras y frentes.
+    // Farolas Meshy en paseo, aceras y frentes.
     for (x, z) in [
         (402.5, 18.0),
         (409.5, 48.0),
@@ -1785,7 +1506,7 @@ fn street_props(b: &mut Builder) {
         (394.0, axis(394.0) + 14.0),
         (452.0, axis(452.0) - 14.0),
         (372.0, 150.0),
-        (440.0, 150.0),
+        (433.0, 154.0), // fuera del edificio de la parcela este
         (340.0, 120.0),
     ] {
         lamp_cluster(b, x, z);

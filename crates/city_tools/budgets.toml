@@ -43,3 +43,10 @@ max_structural_nodes = 1024
 # por armas y 30 MB de texturas). Lo comprueba `city_tools validate`
 # (comprobación 8) sobre assets/rocketbox/manifiesto.json. MakeHuman
 # retirado en fase 2: sin peatones.bin, atlas ni generador procedural.
+
+# Modelos Meshy de Nico (plan Pro, permiso comercial confirmado
+# 2026-12-19): LOD0 <= 36.000 triángulos, LOD1 <= 12.000, textura
+# KTX2/BC7 residente <= 6 MB por modelo y <= 32 MB en total (los 8
+# modelos residen siempre en la Plaça d'Espanya). Cambio hi/lo por
+# distancia en city_render::meshy. Lo comprueba `city_tools validate`
+# (comprobación 9) sobre assets/meshy/manifiesto.json.

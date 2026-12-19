@@ -1,0 +1,179 @@
+{
+  "provenance": "Modelos generados por Nico con Meshy (plan Pro, permiso comercial confirmado por él el 2026-12-19); procesados a GLB hi/lo con textura y reimportados con tools/meshy/import.py. No son CC0.",
+  "budgets": {
+    "max_hi_tris": 36000,
+    "max_lo_tris": 12000,
+    "max_texture_gpu_bytes": 6000000,
+    "max_total_texture_gpu_bytes": 32000000
+  },
+  "models": [
+    {
+      "name": "bus",
+      "file": "bus.glb",
+      "bytes": 940960,
+      "source_sha256": "1acca75e8750080dcaff0c838ddda1b0afa7ff820e66e596c96a32adb0a4f337",
+      "dims_m": [
+        12.198,
+        3.245,
+        2.548
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 35626,
+      "lo_tris": 11880,
+      "texture": {
+        "file": "tex/bus_color.ktx2",
+        "bytes": 3988208,
+        "width": 2048,
+        "height": 2048,
+        "gpu_bytes": 5592405
+      }
+    },
+    {
+      "name": "tren",
+      "file": "tren.glb",
+      "bytes": 1154368,
+      "source_sha256": "a4ac087d5ca08dc325db849bb7b2476f9d0e73e8c124d8f7d3e68e93b8c06d81",
+      "dims_m": [
+        7.592,
+        5.291,
+        2.346
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 34000,
+      "lo_tris": 11952,
+      "texture": {
+        "file": "tex/tren_color.ktx2",
+        "bytes": 4642454,
+        "width": 2048,
+        "height": 2048,
+        "gpu_bytes": 5592405
+      }
+    },
+    {
+      "name": "taxi",
+      "file": "taxi.glb",
+      "bytes": 428784,
+      "source_sha256": "37548de48e2b2a9c1ac1ac6e896dcf82d0ee1e415b071e8675a2a2777331d3db",
+      "dims_m": [
+        4.348,
+        1.547,
+        1.894
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 13000,
+      "lo_tris": 5000,
+      "texture": {
+        "file": "tex/taxi_color.ktx2",
+        "bytes": 1734948,
+        "width": 1536,
+        "height": 1536,
+        "gpu_bytes": 3145728
+      }
+    },
+    {
+      "name": "marquesina",
+      "file": "marquesina.glb",
+      "bytes": 456304,
+      "source_sha256": "4585e3eedbefac7e274cc64d31835368f9538d34af0d2661fe732c1f3275885e",
+      "dims_m": [
+        9.598,
+        2.649,
+        1.218
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 20000,
+      "lo_tris": 3500,
+      "texture": {
+        "file": "tex/marquesina_color.ktx2",
+        "bytes": 1896134,
+        "width": 1536,
+        "height": 1536,
+        "gpu_bytes": 3145728
+      }
+    },
+    {
+      "name": "banco",
+      "file": "banco.glb",
+      "bytes": 386092,
+      "source_sha256": "87dc637ef9364d18ec71d30482ca40b502e0e8deebf499742fd257715d157728",
+      "dims_m": [
+        1.899,
+        0.796,
+        0.814
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 14000,
+      "lo_tris": 1664,
+      "texture": {
+        "file": "tex/banco_color.ktx2",
+        "bytes": 1005555,
+        "width": 1024,
+        "height": 1024,
+        "gpu_bytes": 1398101
+      }
+    },
+    {
+      "name": "farola",
+      "file": "farola.glb",
+      "bytes": 198296,
+      "source_sha256": "5dd74d4bf5648d77046684fc78e549e7fdfa46e55c32f029bb36f3bfdabc0519",
+      "dims_m": [
+        1.13,
+        7.599,
+        0.749
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 9000,
+      "lo_tris": 1500,
+      "texture": {
+        "file": "tex/farola_color.ktx2",
+        "bytes": 225487,
+        "width": 1024,
+        "height": 1024,
+        "gpu_bytes": 1398101
+      }
+    },
+    {
+      "name": "reloj",
+      "file": "reloj.glb",
+      "bytes": 691812,
+      "source_sha256": "b592c323a1a0ca1a1721ed90c4b9105ebc72deb2381800f5308e01b5d25edce1",
+      "dims_m": [
+        3.069,
+        4.796,
+        3.028
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 20000,
+      "lo_tris": 6990,
+      "texture": {
+        "file": "tex/reloj_color.ktx2",
+        "bytes": 2768995,
+        "width": 1536,
+        "height": 1536,
+        "gpu_bytes": 3145728
+      }
+    },
+    {
+      "name": "estatua",
+      "file": "estatua.glb",
+      "bytes": 1036224,
+      "source_sha256": "89cda089cd98cf85b2cb6be0813fc22e6610a29d0d115881a1243a8b7d2c05ba",
+      "dims_m": [
+        3.065,
+        4.599,
+        2.928
+      ],
+      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
+      "hi_tris": 34000,
+      "lo_tris": 12000,
+      "texture": {
+        "file": "tex/estatua_color.ktx2",
+        "bytes": 2688171,
+        "width": 1536,
+        "height": 1536,
+        "gpu_bytes": 3145728
+      }
+    }
+  ]
+}

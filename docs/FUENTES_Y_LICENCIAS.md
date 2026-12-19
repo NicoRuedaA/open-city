@@ -10,7 +10,7 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Catastro INSPIRE BU (D. G. del Catastro) | Huella de edificios y partes (`Building`/`BuildingPart`), plantas sobre rasante, uso, año | Datos no protegidos reutilizables con atribución a la Dirección General del Catastro; metadatos CC BY 4.0 | **Sí** |
 | Ortofoto IGN/PNOA | Solo referencia visual del importador | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
 | OpenStreetMap | Nada | ODbL (share-alike): una base derivada distribuida quedaría bajo ODbL y rompería el esquema CC0/CC-BY de assets | **No** |
-| Modelos Meshy de Nico (bus, tren, marquesina, banco, farola, reloj, estatua) | Props y vehículos | **Pendiente de confirmar** que su plan permite uso y redistribución en un proyecto open source | No, hasta confirmarlo |
+| Modelos Meshy de Nico (bus, tren, taxi, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Generados por Nico con Meshy, plan Pro con permiso comercial confirmado por él el 2026-12-19; no son CC0 | **Sí** |
 | Fachadas, interiores y geometría generados | Todo lo demás | CC0 (procgen propio, `city_procgen`) | Sí |
 
 ## Atribución
@@ -18,7 +18,7 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 - Cada parcela importada declara en su `manifest.toml` la procedencia catastral, la referencia
   de cada volumen y la licencia `CC-BY-4.0`, con la D. G. del Catastro entre los autores.
 - `cargo run -p city_tools -- credits` genera en `CREDITS.md` la sección «Datos externos»
-  con la atribución al Catastro, la exclusión de OpenStreetMap y el estado pendiente de Meshy.
+  con la atribución al Catastro, la exclusión de OpenStreetMap y la procedencia Meshy.
 - La pantalla de créditos del juego deberá incluir «Datos de edificios: Dirección General
   del Catastro» cuando exista; hoy la atribución vive en `CREDITS.md` y en los manifiestos.
 
@@ -37,5 +37,5 @@ Servicio usado: `https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx` (WFS 2.0, `bu:B
 
 ## Pendientes
 
-- [ ] Confirmar la licencia Meshy (Nico): sin eso, ningún modelo Meshy entra en `assets/`.
+- [x] Confirmar la licencia Meshy (Nico): plan Pro con permiso comercial, confirmado el 2026-12-19; modelos en `assets/meshy/`.
 - [ ] Pantalla de créditos en el juego con la atribución al Catastro.

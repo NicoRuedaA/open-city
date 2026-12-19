@@ -7,6 +7,7 @@ mod district;
 mod import;
 mod glb;
 mod layers;
+mod meshy;
 mod parcel;
 mod rocketbox;
 
@@ -188,6 +189,7 @@ fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
         }
     }
     rocketbox::validate(root, &mut r);
+    meshy::validate(root, &mut r);
     r.print();
     let n = r.errors();
     println!("\n{} parcelas; {n} errores", loaded.len());
@@ -226,18 +228,28 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. \
              Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; \
              detalle en `docs/FUENTES_Y_LICENCIAS.md`.\n\
-             - OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).\n\
-             - Modelos Meshy de Nico: licencia pendiente de confirmar según su plan; no están incluidos en el repositorio ni forman parte de los assets hasta confirmarla.\n",
+             - OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).\n",
+        );
+    }
+    if root.join("assets/meshy/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Modelos Meshy de Nico\n\n\
+             Las marquesinas de setas, los bancos, las farolas, el \
+             reloj-barómetro y la estatua ecuestre de la Plaça d'Espanya, y \
+             el bus EMT articulado, el tren de Sóller y el taxi que circulan \
+             por ella, son modelos generados por Nico con Meshy, con plan Pro \
+             y permiso comercial confirmado por él el 2026-12-19. No son \
+             CC0. Procedencia, presupuestos y manifiesto en \
+             `assets/meshy/README.md` y `assets/meshy/manifiesto.json`.\n",
         );
     }
     s.push_str(
         "\n## Props y vehículos procedurales\n\n\
-         El mobiliario urbano de la Plaça d'Espanya (marquesinas, bancos, \
-         farolas, papeleras, bolardos y tótems), los coches, el taxi, el bus \
-         EMT articulado y el tren de Sóller son modelos procedurales propios \
-         del proyecto, generados por código (`city_render::plaza`, \
-         `city_app::traffic`), licencia CC0-1.0. Los modelos Meshy de Nico \
-         no están incluidos: su licencia está pendiente de confirmar.\n",
+         El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, \
+         bolardos, quiosco, vegetación, almogàver y edificios de la plaza) \
+         y los coches del tráfico salvo el taxi son modelos procedurales \
+         propios del proyecto, generados por código (`city_render::plaza`, \
+         `city_app::traffic`), licencia CC0-1.0.\n",
     );
     if root.join("assets/rocketbox/manifiesto.json").exists() {
         s.push_str(
