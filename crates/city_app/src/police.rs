@@ -185,8 +185,8 @@ fn recall_crew(car: &PoliceCar, car_t: &Transform, police: &mut Query<(Entity, &
 fn recall(car: &mut PoliceCar, leave: bool, traffic: &mut Traffic) {
     car.state = if car.crew_out.is_empty() && leave { CarState::Leaving } else { CarState::Recalling { leave } };
     if car.state == CarState::Leaving {
-        traffic.0.set_emergency(car.vehicle, false);
-        traffic.0.clear_destination(car.vehicle);
+        traffic.0[0].set_emergency(car.vehicle, false);
+        traffic.0[0].clear_destination(car.vehicle);
     }
 }
 
@@ -284,13 +284,13 @@ fn dispatch(
     if active.len() < wanted {
         let mut n = 0;
         for _ in active.len()..wanted {
-            let Some(id) = traffic.0.spawn_emergency([center[0], center[2]], radius_m) else { break };
-            traffic.0.set_destination(id, [center[0], center[2]]);
-            let v = traffic.0.vehicles[traffic.0.index_of(id).unwrap()];
-            let (c, d) = traffic.0.pose(&v);
+            let Some(id) = traffic.0[0].spawn_emergency([center[0], center[2]], radius_m) else { break };
+            traffic.0[0].set_destination(id, [center[0], center[2]]);
+            let v = traffic.0[0].vehicles[traffic.0[0].index_of(id).unwrap()];
+            let (c, d) = traffic.0[0].pose(&v);
             let mut e = commands.spawn((
                 Name::new(format!("coche de policía {id}")),
-                AiCar(id as usize),
+                AiCar { sim: 0, id: id as usize, y: CAR_HEIGHT / 2.0 },
                 PoliceCar { vehicle: id, state: CarState::Responding, crew_out: Vec::new(), target: Some([center[0], center[2]]) },
                 RigidBody::Kinematic,
                 Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),
@@ -467,16 +467,16 @@ fn drive_cars(
                 };
                 if let Some(target) = target {
                     let far = car.target.is_none_or(|c| ((c[0] - target[0]).powi(2) + (c[1] - target[1]).powi(2)).sqrt() > RETARGET_M);
-                    if far && traffic.0.set_destination(car.vehicle, target) {
+                    if far && traffic.0[0].set_destination(car.vehicle, target) {
                         car.target = Some(target);
                     }
                 }
-                let Some(i) = traffic.0.index_of(car.vehicle) else { continue };
-                let v = traffic.0.vehicles[i].v;
-                let arrived = traffic.0.to_destination(car.vehicle).is_some_and(|d| d < 4.0) && v < 0.05;
+                let Some(i) = traffic.0[0].index_of(car.vehicle) else { continue };
+                let v = traffic.0[0].vehicles[i].v;
+                let arrived = traffic.0[0].to_destination(car.vehicle).is_some_and(|d| d < 4.0) && v < 0.05;
                 let stopped_player = state.seen && dist.is_some_and(|d| d <= DISMOUNT_RANGE_M) && suspect.is_some_and(|(_, in_car, sv)| !in_car || sv < CAR_STOPPED_MS);
                 if (arrived && !chasing_car) || (stopped_player && v < 0.05) {
-                    traffic.0.park(car.vehicle);
+                    traffic.0[0].park(car.vehicle);
                     let center = match (state.seen, suspect) {
                         (true, Some((p, ..))) => [p.x, p.y - FLOAT_HEIGHT_M, p.z],
                         _ => alert.0.last_position.unwrap_or([here.x, 0.0, here.z]),
@@ -532,7 +532,7 @@ fn drive_cars(
             CarState::Leaving => {
                 // Desaparece fuera de la vista del jugador.
                 if dist.is_none_or(|d| d >= radius_m) {
-                    traffic.0.remove(car.vehicle);
+                    traffic.0[0].remove(car.vehicle);
                     commands.entity(ce).despawn();
                 }
             }

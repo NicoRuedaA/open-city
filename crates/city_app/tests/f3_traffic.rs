@@ -14,16 +14,16 @@ fn ai_cars_move_without_collisions_and_stop_for_player() {
         .insert_resource(Time::<Fixed>::from_hz(64.0))
         .add_plugins(TrafficPlugin);
     app.update();
-    let start: std::collections::BTreeMap<usize, Vec3> = {
+    let start: std::collections::BTreeMap<(usize, usize), Vec3> = {
         let w = app.world_mut();
-        w.query::<(&AiCar, &Transform)>().iter(w).map(|(c, t)| (c.0, t.translation)).collect()
+        w.query::<(&AiCar, &Transform)>().iter(w).map(|(c, t)| ((c.sim, c.id), t.translation)).collect()
     };
-    assert_eq!(start.len(), 30);
+    assert_eq!(start.len(), 66, "30 del distrito + 34 de la plaza + taxi + bus");
     // Jugador de pie delante del vehículo 0, sobre su carril.
     let (front, lane0, player_s) = {
         let t = app.world().resource::<Traffic>();
-        let v = t.0.vehicles[0];
-        let l = t.0.graph.lane(v.lane);
+        let v = t.0[0].vehicles[0];
+        let l = t.0[0].graph.lane(v.lane);
         let s = (v.s + 20.0).min(l.length - 1.0);
         (l.pose_at(s).0, v.lane, s)
     };
@@ -35,20 +35,20 @@ fn ai_cars_move_without_collisions_and_stop_for_player() {
         std::thread::sleep(std::time::Duration::from_millis(5));
         app.update();
         let t = app.world().resource::<Traffic>();
-        assert!(t.0.collisions().is_empty(), "colisiones en el tick {}", t.0.tick);
-        ticks = t.0.tick;
+        assert!(t.0.iter().all(|sim| sim.collisions().is_empty()), "colisiones en el tick {}", t.0[0].tick);
+        ticks = t.0[0].tick;
     }
     let t = app.world().resource::<Traffic>();
     assert!(ticks > 900, "ticks simulados: {ticks}");
     // El primer vehículo detrás del jugador en su carril se detiene antes de alcanzarlo.
     let player_s = player_s;
-    let behind: Vec<_> = t.0.vehicles.iter().filter(|o| o.lane == lane0 && o.s < player_s).collect();
+    let behind: Vec<_> = t.0[0].vehicles.iter().filter(|o| o.lane == lane0 && o.s < player_s).collect();
     assert!(behind.iter().any(|o| o.id == 0), "el vehículo 0 no pasa al jugador");
     let first = behind.iter().max_by(|a, b| a.s.total_cmp(&b.s)).unwrap();
     let d = player_s - first.s;
     assert!(d > 1.2 && d < 6.0 && first.v < 0.05, "vehículo {} detenido a {d:.2} m (v = {})", first.id, first.v);
     let w = app.world_mut();
-    let moved = w.query::<(&AiCar, &Transform)>().iter(w).filter(|(c, tr)| tr.translation.distance(start[&c.0]) > 1.0).count();
+    let moved = w.query::<(&AiCar, &Transform)>().iter(w).filter(|(c, tr)| tr.translation.distance(start[&(c.sim, c.id)]) > 1.0).count();
     println!("ticks {ticks}; vehículos que se han movido: {moved}");
-    assert!(moved >= 20);
+    assert!(moved >= 45);
 }

@@ -1,6 +1,7 @@
 //! Personajes Rocketbox (Microsoft, MIT): fase 2 de personajes realistas.
 //! Sustituye a los peatones MakeHuman en todo el juego: multitud de la
-//! Plaça d'Espanya, peatones del distrito generado, policía del sistema de
+//! Plaça d'Espanya (36 peatones por rutas de aceras, parque, pabellones,
+//! estación y anillo del monumento, con pausas en marquesinas), peatones del distrito generado, policía del sistema de
 //! testigos/alerta y jugador. 22 identidades residentes (20 civiles +
 //! `Police_Male_01/07`; `Police_Male_05/06` fuera por la gorra de capitán
 //! blanco), dentro del presupuesto de 24 identidades /
@@ -88,42 +89,132 @@ pub fn player_identity() -> usize {
     }
 }
 
-/// Ángulo inicial (grados), sentido e identidad en el anillo peatonal
-/// interior del monumento: elipse (388, 212) rx 23,9 / rz 15,9, entre la
-/// barandilla de la lámina (23,2/15,2) y el anillo de setos (27,5/18,5).
-/// Sentido −1 en el sur camina hacia el este. La pareja de policía va
-/// junta al oeste. Female_Adult_03 queda al sur (391, 228) para la
-/// captura de cerca.
-const LAYOUT: [(usize, f32, f32); 12] = [
-    (0, 82.0, -1.0),   // Female_Adult_03
-    (1, 35.0, 1.0),    // Male_Adult_04
-    (2, 130.0, -1.0),  // Female_Adult_01
-    (3, 10.0, 1.0),    // Male_Adult_03
-    (4, 160.0, -1.0),  // Female_Adult_07
-    (20, 185.0, 1.0),  // Police_Male_01
-    (21, 192.0, 1.0),  // Police_Male_07
-    (5, 300.0, -1.0),  // Male_Adult_08
-    (6, 55.0, 1.0),    // Female_Adult_11
-    (7, 230.0, -1.0),  // Male_Adult_15
-    (8, 340.0, 1.0),   // Female_Adult_14
-    (9, 265.0, -1.0),  // Male_Adult_20
-];
 const RING_CENTER: (f32, f32) = (388.0, 212.0);
 const RING_RADII: (f32, f32) = (23.9, 15.9);
 
-fn ring_pos(angle: f32) -> Vec3 {
-    Vec3::new(
-        RING_CENTER.0 + RING_RADII.0 * angle.cos(),
-        GROUND_Y,
-        RING_CENTER.1 + RING_RADII.1 * angle.sin(),
-    )
+/// Ruta peatonal en bucle por la plaza: puntos (x, z) y pausas opcionales por
+/// punto (índice, segundos, yaw al parar). Todas van por aceras, paseo,
+/// explanadas y el anillo del monumento; la calzada de les Avingudes solo se
+/// cruza por los pasos x 352/406/462 y la calle E-W por el paso x 412. Los
+/// coches ceden el paso a estos peatones como obstáculos (ver `traffic`).
+struct Route {
+    pts: Vec<(f32, f32)>,
+    pauses: Vec<(usize, f32, f32)>,
 }
 
-fn ring_yaw(angle: f32, dir: f32) -> f32 {
-    // Tangente de la elipse; el modelo mira a +Z.
-    let d = Vec2::new(-RING_RADII.0 * angle.sin(), RING_RADII.1 * angle.cos()) * dir;
-    d.x.atan2(d.y)
+impl Route {
+    fn seg_len(&self, seg: usize) -> f32 {
+        let a = self.pts[seg];
+        let b = self.pts[(seg + 1) % self.pts.len()];
+        ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt()
+    }
+    fn total(&self) -> f32 {
+        (0..self.pts.len()).map(|i| self.seg_len(i)).sum()
+    }
+    /// (segmento, distancia en el segmento) a `frac` del recorrido total.
+    fn at(&self, frac: f32) -> (usize, f32) {
+        let mut d = frac.rem_euclid(1.0) * self.total();
+        for seg in 0..self.pts.len() {
+            let l = self.seg_len(seg);
+            if d <= l {
+                return (seg, d);
+            }
+            d -= l;
+        }
+        (0, 0.0)
+    }
+    fn pos(&self, seg: usize, dist: f32) -> (Vec3, f32) {
+        let a = self.pts[seg];
+        let b = self.pts[(seg + 1) % self.pts.len()];
+        let l = self.seg_len(seg).max(1e-6);
+        let t = (dist / l).clamp(0.0, 1.0);
+        let yaw = (b.0 - a.0).atan2(b.1 - a.1);
+        (Vec3::new(a.0 + (b.0 - a.0) * t, GROUND_Y, a.1 + (b.1 - a.1) * t), yaw)
+    }
 }
+
+const ROUTE_AVENUE: usize = 0;
+const ROUTE_PARK_W: usize = 1;
+const ROUTE_PARK_E: usize = 2;
+const ROUTE_PAVILIONS: usize = 3;
+const ROUTE_STATION: usize = 4;
+const ROUTE_RING: usize = 5;
+const ROUTE_GRAND: usize = 6;
+
+fn plaza_routes() -> Vec<Route> {
+    // Anillo del monumento: elipse (388, 212) rx 23,9 / rz 15,9, entre la
+    // barandilla de la lámina (23,2/15,2) y los setos (27,5/18,5), sentido
+    // horario visto desde arriba (al sur camina hacia el este).
+    let ring: Vec<(f32, f32)> = (0..24)
+        .map(|i| {
+            let a = -(i as f32) * std::f32::consts::TAU / 24.0;
+            (RING_CENTER.0 + RING_RADII.0 * a.cos(), RING_CENTER.1 + RING_RADII.1 * a.sin())
+        })
+        .collect();
+    vec![
+        // Aceras de les Avingudes con cruces por los pasos 352 y 462 y pausas
+        // en las marquesinas (348/420 norte, 372/452 sur) y la seta EMT.
+        Route {
+            pts: vec![
+                (352.0, 163.4), (329.0, 160.6), (348.0, 163.9), (406.0, 169.6),
+                (420.0, 171.4), (462.0, 176.3), (462.0, 203.5), (452.0, 200.9),
+                (406.0, 196.8), (372.0, 191.3), (352.0, 190.6),
+            ],
+            pauses: vec![
+                (1, 6.0, 0.0),
+                (2, 7.0, 0.0),
+                (4, 7.0, 0.0),
+                (7, 7.0, std::f32::consts::PI),
+                (9, 7.0, std::f32::consts::PI),
+            ],
+        },
+        // Paseo central del parque y camino horizontal oeste.
+        Route {
+            pts: vec![
+                (407.5, 98.0), (407.5, 14.0), (404.5, 14.0), (404.5, 30.0),
+                (404.5, 50.8), (388.0, 50.8), (388.0, 53.2), (404.5, 53.2),
+                (404.5, 98.0),
+            ],
+            pauses: vec![(3, 6.0, std::f32::consts::FRAC_PI_2)],
+        },
+        // Paseo central y camino horizontal este.
+        Route {
+            pts: vec![
+                (404.5, 98.0), (404.5, 14.0), (407.5, 14.0), (407.5, 53.2),
+                (424.0, 53.2), (424.0, 50.8), (407.5, 50.8), (407.5, 98.0),
+            ],
+            pauses: vec![],
+        },
+        // Frente sur de los pabellones, hueco entre pabellones, paso E-W y
+        // frente del Intermodal.
+        Route {
+            pts: vec![
+                (368.0, 158.5), (434.0, 158.5), (434.0, 161.5), (413.2, 161.5),
+                (413.2, 116.0), (410.8, 116.0), (410.8, 161.5), (368.0, 161.5),
+            ],
+            pauses: vec![(4, 6.0, std::f32::consts::PI)],
+        },
+        // Frente oeste de la estación de Sóller (sin cruzar las vías).
+        Route {
+            pts: vec![(341.0, 24.0), (341.0, 64.0), (341.0, 108.0), (337.0, 108.0), (337.0, 24.0)],
+            pauses: vec![(1, 6.0, std::f32::consts::FRAC_PI_2)],
+        },
+        Route { pts: ring, pauses: vec![] },
+        // Monumento → paso 406 → pabellones → Intermodal y vuelta.
+        Route {
+            pts: vec![
+                (388.0, 195.5), (404.0, 195.8), (404.0, 170.2), (410.8, 161.5),
+                (410.8, 116.0), (413.2, 116.0), (413.2, 161.5), (406.5, 170.2),
+                (406.5, 195.8),
+            ],
+            pauses: vec![(4, 5.0, std::f32::consts::PI)],
+        },
+    ]
+}
+
+#[derive(Resource, Default)]
+struct PlazaRoutes(Vec<Route>);
+
 const GROUND_Y: f32 = 0.01;
 const LOD_DIST: [f32; 2] = [18.0, 45.0];
 /// Ritmo máximo del clip walk al correr (sin clip de carrera en la fuente).
@@ -232,13 +323,17 @@ impl RocketboxAvatar {
     }
 }
 
-/// Peatón de la multitud de la plaza: recorre el anillo del monumento.
+/// Peatón de la multitud de la plaza: recorre una ruta en bucle.
 #[derive(Component)]
 pub struct RocketboxPed {
-    angle: f32,
-    dir: f32,
+    route: usize,
+    seg: usize,
+    dist: f32,
     speed: f32,
     bench: bool,
+    pause_timer: f32,
+    pause_yaw: f32,
+    pauses: bool,
 }
 
 #[derive(Resource, Default)]
@@ -257,6 +352,7 @@ pub struct RocketboxPlugin;
 impl Plugin for RocketboxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<RocketboxAssets>()
+            .init_resource::<PlazaRoutes>()
             .add_systems(Startup, load_assets)
             .add_systems(
                 Update,
@@ -311,22 +407,53 @@ fn build_assets(
     info!("rocketbox: {} identidades listas", IDENTITIES.len());
 }
 
-fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>) {
+fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<PlazaRoutes>) {
     if !state.ready || state.plaza_spawned || !plaza_enabled() {
         return;
     }
     state.plaza_spawned = true;
+    routes.0 = plaza_routes();
     let bench = bench_count();
-    let count = bench.unwrap_or(LAYOUT.len());
+    // Multitud: (ruta, fracción del recorrido, identidad forzada o None).
+    // La pareja de policía va junta en el anillo; Female_Adult_03 queda al
+    // sur del monumento (fracción del punto sur del anillo) para la captura
+    // de cerca. Identidades civiles reutilizadas con tinte por instancia.
+    let mut crowd: Vec<(usize, f32, Option<usize>)> = Vec::new();
+    if bench.is_none() {
+        for (route, n) in [
+            (ROUTE_AVENUE, 8),
+            (ROUTE_PARK_W, 4),
+            (ROUTE_PARK_E, 4),
+            (ROUTE_PAVILIONS, 6),
+            (ROUTE_STATION, 4),
+            (ROUTE_GRAND, 4),
+        ] {
+            for k in 0..n {
+                crowd.push((route, (k as f32 + 0.37 * route as f32) / n as f32, None));
+            }
+        }
+        // Anillo: punto sur en la fracción 0,75 (ángulo decreciente desde el
+        // este); Female_Adult_03 ahí, policía junta al oeste (0,48/0,51).
+        crowd.push((ROUTE_RING, 0.75, Some(0)));
+        crowd.push((ROUTE_RING, 0.48, Some(20)));
+        crowd.push((ROUTE_RING, 0.515, Some(21)));
+        for frac in [0.08, 0.28, 0.90] {
+            crowd.push((ROUTE_RING, frac, None));
+        }
+    }
+    let count = bench.unwrap_or(crowd.len());
     for i in 0..count {
-        let (identity, deg, dir) = match bench {
-            Some(_) => (civilian_identity(i), 0.0, 1.0),
-            None => LAYOUT[i],
+        let (identity, route_idx, frac) = match bench {
+            Some(_) => (civilian_identity(i), 0, 0.0),
+            None => {
+                let (r, f, id) = crowd[i];
+                (id.unwrap_or_else(|| civilian_identity(i)), r, f)
+            }
         };
         let seed = 0x5000 + i as u64;
         let (scale, _, pace) = variation(seed);
         let clip_speed = IDENTITIES[identity].1;
-        let (pos, yaw, is_bench) = match bench {
+        let (pos, yaw, is_bench, seg, dist) = match bench {
             Some(n) => {
                 // Rejilla centrada en el paseo (388, 229), mirando al sur
                 // (a cámara), marcha en sitio: coste de skinning/animación/
@@ -335,9 +462,14 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>) {
                 let (cx, cz) = (i % cols, i / cols);
                 let x = 375.0 + (cx as f32 - (cols - 1) as f32 / 2.0) * 1.5;
                 let z = 163.0 + (cz as f32 - (cols - 1) as f32 / 2.0) * 1.7;
-                (Vec3::new(x, GROUND_Y, z), 0.0, true)
+                (Vec3::new(x, GROUND_Y, z), 0.0, true, 0, 0.0)
             }
-            None => (ring_pos(deg.to_radians()), ring_yaw(deg.to_radians(), dir), false),
+            None => {
+                let route = &routes.0[route_idx];
+                let (seg, dist) = route.at(frac);
+                let (pos, yaw) = route.pos(seg, dist);
+                (pos, yaw, false, seg, dist)
+            }
         };
         let mut avatar = RocketboxAvatar::new(identity, seed, 0.0, 0.0);
         if is_bench {
@@ -348,10 +480,16 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>) {
             Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
             Visibility::default(),
             RocketboxPed {
-                angle: deg.to_radians(),
-                dir,
+                route: route_idx,
+                seg,
+                dist,
                 speed: clip_speed * scale.y * pace,
                 bench: is_bench,
+                pause_timer: 0.0,
+                pause_yaw: yaw,
+                // Pausas solo para parte de la multitud: no se apelotonan
+                // todos en la misma marquesina.
+                pauses: i % 2 == 0,
             },
             avatar,
         ));
@@ -460,7 +598,7 @@ fn configure_players(
 #[derive(Component)]
 struct RocketboxConfigured;
 
-fn walk_crowd(time: Res<Time>, mut peds: Query<(&mut RocketboxPed, &mut Transform)>) {
+fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform)>) {
     if pose_frozen() {
         return;
     }
@@ -469,11 +607,34 @@ fn walk_crowd(time: Res<Time>, mut peds: Query<(&mut RocketboxPed, &mut Transfor
         if ped.bench {
             continue;
         }
-        // Avance angular según velocidad lineal y radio local de la elipse.
-        let local_r = (RING_RADII.0 * ped.angle.sin()).hypot(RING_RADII.1 * ped.angle.cos());
-        ped.angle += ped.dir * ped.speed * dt / local_r;
-        tf.translation = ring_pos(ped.angle);
-        let target = Quat::from_rotation_y(ring_yaw(ped.angle, ped.dir));
+        let Some(route) = routes.0.get(ped.route) else { continue };
+        if ped.pause_timer > 0.0 {
+            ped.pause_timer -= dt;
+            let target = Quat::from_rotation_y(ped.pause_yaw);
+            tf.rotation = tf.rotation.slerp(target, (dt * 6.0).min(1.0));
+            continue;
+        }
+        ped.dist += ped.speed * dt;
+        loop {
+            let l = route.seg_len(ped.seg);
+            if ped.dist < l {
+                break;
+            }
+            ped.dist -= l;
+            ped.seg = (ped.seg + 1) % route.pts.len();
+            // Pausa breve al llegar a marquesina/banco/frente marcado.
+            if ped.pauses
+                && let Some(&(_, secs, yaw)) = route.pauses.iter().find(|(idx, _, _)| *idx == ped.seg)
+            {
+                ped.dist = 0.0;
+                ped.pause_timer = secs;
+                ped.pause_yaw = yaw;
+                break;
+            }
+        }
+        let (pos, yaw) = route.pos(ped.seg, ped.dist);
+        tf.translation = pos;
+        let target = Quat::from_rotation_y(yaw);
         tf.rotation = tf.rotation.slerp(target, (dt * 6.0).min(1.0));
     }
 }
@@ -676,24 +837,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn layout_twelve_on_ring() {
-        assert_eq!(LAYOUT.len(), 12);
-        for (_, deg, dir) in LAYOUT {
-            let p = ring_pos(deg.to_radians());
-            // Dentro del anillo de setos y fuera de la lámina.
-            assert!((360.0..=416.0).contains(&p.x));
-            assert!((194.0..=230.0).contains(&p.z));
-            assert!(dir == 1.0 || dir == -1.0);
+    fn crowd_routes_cover_the_plaza() {
+        let routes = plaza_routes();
+        assert_eq!(routes.len(), 7);
+        // El anillo rodea el monumento sin pisar lámina ni setos.
+        for &(x, z) in &routes[ROUTE_RING].pts {
+            let e = ((x - 388.0) / 23.2).powi(2) + ((z - 212.0) / 15.2).powi(2);
+            assert!(e > 1.0 && e < 1.45, "anillo en ({x}, {z})");
         }
-        // Pareja de policía junta, mismo sentido y sin la gorra blanca (06).
-        assert_eq!(LAYOUT[5].0, POLICE_IDENTITIES[0]);
-        assert_eq!(LAYOUT[6].0, POLICE_IDENTITIES[1]);
-        assert_eq!(LAYOUT[5].2, LAYOUT[6].2);
-        assert!((LAYOUT[6].1 - LAYOUT[5].1 - 7.0).abs() < 0.01);
+        // Sin la gorra blanca (decisión 06) entre los residentes.
         assert!(!IDENTITIES.iter().any(|(id, _)| *id == "Police_Male_05" || *id == "Police_Male_06"));
-        // Female_Adult_03 al sur, caminando al este.
-        let p = ring_pos(LAYOUT[0].1.to_radians());
-        assert!(p.z > 226.0 && ring_yaw(LAYOUT[0].1.to_radians(), LAYOUT[0].2) > 1.0);
     }
 
     #[test]
@@ -728,6 +881,64 @@ mod tests {
             assert!(tint.iter().all(|t| (0.9..=1.06).contains(t)));
             assert!((0.92..=1.08).contains(&pace));
             assert_eq!(variation(i), (scale, tint, pace));
+        }
+    }
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::*;
+
+    /// Las rutas no atraviesan lámina/setos del monumento, pabellones,
+    /// estación ni boca del Intermodal, y la calzada de la avenida solo se
+    /// cruza por los pasos señalizados.
+    #[test]
+    fn plaza_routes_stay_on_pedestrian_ground() {
+        let axis = |x: f32| {
+            if x < 430.0 {
+                166.0 + (x - 256.0) * 20.0 / 174.0
+            } else {
+                186.0 + (x - 430.0) * 10.0 / 82.0
+            }
+        };
+        for route in plaza_routes() {
+            for seg in 0..route.pts.len() {
+                let l = route.seg_len(seg);
+                let steps = (l / 0.5).ceil() as usize;
+                for k in 0..=steps {
+                    let (p, _) = route.pos(seg, l * k as f32 / steps.max(1) as f32);
+                    let e = ((p.x - 388.0) / 23.2).powi(2) + ((p.z - 212.0) / 15.2).powi(2);
+                    assert!(e > 1.0, "ruta sobre la lámina en ({:.1}, {:.1})", p.x, p.z);
+                    if (p.z - axis(p.x)).abs() < 11.0 {
+                        assert!(
+                            [352.0, 406.0, 462.0].iter().any(|cx| (p.x - cx).abs() < 4.5),
+                            "cruce de avenida fuera de paso en ({:.1}, {:.1})",
+                            p.x,
+                            p.z
+                        );
+                    }
+                    for px in [382.0f32, 402.0, 422.0] {
+                        assert!(
+                            !((p.x - px).abs() < 5.5 && (p.z - 140.0).abs() < 9.5),
+                            "ruta dentro de pabellón en ({:.1}, {:.1})",
+                            p.x,
+                            p.z
+                        );
+                    }
+                    assert!(
+                        !((p.x - 352.0).abs() < 7.0 && (p.z - 64.0).abs() < 36.0),
+                        "ruta dentro de la estación en ({:.1}, {:.1})",
+                        p.x,
+                        p.z
+                    );
+                    assert!(
+                        !((p.x - 406.0).abs() < 13.0 && (p.z - 108.0).abs() < 6.0),
+                        "ruta dentro de la boca del Intermodal en ({:.1}, {:.1})",
+                        p.x,
+                        p.z
+                    );
+                }
+            }
         }
     }
 }

@@ -61,10 +61,10 @@ fn police_car_responds_deploys_and_withdraws() {
         }
         if let Some((id, state, _)) = now.first() {
             let tr = app.world().resource::<Traffic>();
-            if let Some(i) = tr.0.index_of(*id) {
-                vmax = vmax.max(tr.0.vehicles[i].v);
+            if let Some(i) = tr.0[0].index_of(*id) {
+                vmax = vmax.max(tr.0[0].vehicles[i].v);
                 if *state == CarState::Responding {
-                    siren &= tr.0.vehicles[i].emergency;
+                    siren &= tr.0[0].vehicles[i].emergency;
                 }
             }
         }
@@ -96,5 +96,5 @@ fn police_car_responds_deploys_and_withdraws() {
     // Margen de 2 pasos: orden de sistemas y sumas en f32.
     assert!(c - d >= ALERT_COOLDOWN_S - 2.0 * DT, "la cuenta atrás empieza al llegar");
     assert!(cars(&mut app).is_empty() && agents(&mut app).is_empty(), "suben al coche y se van");
-    assert!(app.world().resource::<Traffic>().0.vehicles.iter().all(|v| !v.emergency), "el coche sale de la simulación");
+    assert!(app.world().resource::<Traffic>().0[0].vehicles.iter().all(|v| !v.emergency), "el coche sale de la simulación");
 }

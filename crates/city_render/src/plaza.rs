@@ -44,6 +44,7 @@ struct Palette {
     slate: Handle<StandardMaterial>,
     terracotta: Handle<StandardMaterial>,
     glass_dark: Handle<StandardMaterial>,
+    glass_shelter: Handle<StandardMaterial>,
     clock_face: Handle<StandardMaterial>,
     dates: Handle<StandardMaterial>,
 }
@@ -381,6 +382,13 @@ pub fn spawn_plaza(
         slate: mat(materials, 0.34, 0.35, 0.37, 0.8),
         terracotta: mat(materials, 0.46, 0.27, 0.19, 0.95),
         glass_dark: mat(materials, 0.14, 0.20, 0.26, 0.35),
+        glass_shelter: materials.add(StandardMaterial {
+            base_color: Color::srgba(0.55, 0.68, 0.75, 0.32),
+            perceptual_roughness: 0.15,
+            alpha_mode: AlphaMode::Blend,
+            cull_mode: None,
+            ..default()
+        }),
         clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
         dates: mat(materials, 0.85, 0.50, 0.16, 0.9),
     };
@@ -575,11 +583,20 @@ fn ground(b: &mut Builder) {
     }
     // Pasos de peatones cruzando la avenida (pabellones y monumento).
     for cx in [352.0f32, 406.0, 462.0] {
-        let zc = 166.0 + (cx - 256.0) * (20.0 / 174.0);
+        let zc = if cx < 430.0 {
+            166.0 + (cx - 256.0) * (20.0 / 174.0)
+        } else {
+            186.0 + (cx - 430.0) * (10.0 / 82.0)
+        };
         for i in 0..8 {
             let z = zc - 9.0 + i as f32 * 2.4;
             b.strip((cx - 3.0, z), (cx + 3.0, z + 0.7), 1.0, -0.02, 0.02, &white);
         }
+    }
+    // Paso sobre la calle E-W en el eje Intermodal–hueco de pabellones (x 412).
+    for i in 0..5 {
+        let z = 119.0 + i as f32 * 2.2;
+        b.strip((409.0, z), (415.0, z), 1.0, -0.02, 0.02, &white);
     }
 }
 
@@ -695,16 +712,20 @@ fn landmarks(b: &mut Builder) {
     louver_tower(b, 466.0, 212.0);
     clock_tower(b, 444.0, 152.0);
     kiosk(b, 432.0, 206.0);
-    // Marquesinas de cristal junto a la avenida (foto del bus).
+    // Marquesinas de cristal en las aceras de la avenida (foto del bus): las
+    // del norte a 13 m del eje (antes caían dentro de la calzada, sobre los
+    // carriles sentido oeste) y las del sur giradas π para abrir hacia la
+    // calzada, no de espaldas a ella.
     for (x, z, yaw) in [
-        (348.0, 172.0, 0.115f32),
-        (420.0, 180.0, 0.115),
-        (372.0, 192.0, 0.115),
-        (452.0, 200.0, 0.12),
+        (348.0, 163.5, 0.115f32),
+        (420.0, 171.0, 0.115),
+        (372.0, 192.0, 0.115 + std::f32::consts::PI),
+        (452.0, 201.5, 0.12 + std::f32::consts::PI),
     ] {
         glass_shelter(b, x, z, yaw);
     }
-    emt_shelter(b, 330.0, 164.0);
+    emt_shelter(b, 330.0, 161.8);
+    street_props(b);
 }
 
 /// Masa de manzana de relleno (declarada: sin parcela ni interior) para que
@@ -1065,7 +1086,7 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
 /// acristalados, banco interior (foto de la acera con bus).
 fn glass_shelter(b: &mut Builder, x: f32, z: f32, yaw: f32) {
     let iron = b.pal.iron.clone();
-    let glass = b.pal.glass_dark.clone();
+    let glass = b.pal.glass_shelter.clone();
     let white = b.pal.white.clone();
     let wood = b.pal.wood.clone();
     let rot = Quat::from_rotation_y(-yaw);
@@ -1460,7 +1481,7 @@ fn planting(b: &mut Builder) {
         (428.0, 18.0, 16.0),
         (406.0, 58.0, 14.0),
         (316.0, 156.0, 14.0),
-        (446.0, 186.0, 15.0),
+        (446.0, 203.5, 15.0), // al sur de la acera (antes, en plena calzada)
         (300.0, 196.0, 13.0),
     ] {
         palm(b, x, z, h);
@@ -1697,4 +1718,96 @@ fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
         Vec3::new(0.7, 0.9, 2.1)
     };
     b.collider(Vec3::new(x, 0.45, z), size);
+}
+
+/// Mobiliario urbano procedural del proyecto (CC0, ver CREDITS.md): papeleras,
+/// bolardos en los pasos, bancos y farolas en aceras, paseo del parque y
+/// frentes de pabellones/estación. Sin modelos externos.
+fn street_props(b: &mut Builder) {
+    // Eje de les Avingudes para situar el mobiliario en las aceras (±13 m).
+    let axis = |x: f32| {
+        if x < 430.0 {
+            166.0 + (x - 256.0) * (20.0 / 174.0)
+        } else {
+            186.0 + (x - 430.0) * (10.0 / 82.0)
+        }
+    };
+    // Bolardos en las esquinas de los tres pasos de la avenida y del paso E-W.
+    for cx in [352.0f32, 406.0, 462.0] {
+        for dx in [-3.8f32, 3.8] {
+            for side in [-12.1f32, 12.1] {
+                bollard(b, cx + dx, axis(cx) + side);
+            }
+        }
+    }
+    for dx in [-3.8f32, 3.8] {
+        bollard(b, 412.0 + dx, 116.8);
+        bollard(b, 412.0 + dx, 129.2);
+    }
+    // Papeleras junto a marquesinas, bancos, reloj, quiosco y paseo.
+    for (x, z) in [
+        (343.0, 163.0),
+        (425.0, 170.5),
+        (377.0, 192.5),
+        (447.0, 202.0),
+        (334.0, 161.5),
+        (445.5, 154.5),
+        (428.0, 202.5),
+        (402.5, 24.0),
+        (409.5, 78.0),
+        (370.0, 156.0),
+        (438.0, 156.0),
+        (362.0, 108.0),
+    ] {
+        litter_bin(b, x, z);
+    }
+    // Bancos: paseo central del parque (mirando al paseo), aceras de la
+    // avenida (mirando a la calzada) y frente sur de los pabellones.
+    for (x, z, yaw) in [
+        (402.3, 30.0, 90.0f32),
+        (409.7, 70.0, -90.0),
+        (402.3, 84.0, 90.0),
+        (380.0, axis(380.0) - 13.6, 0.0),
+        (392.0, axis(392.0) + 13.6, 180.0),
+        (438.0, axis(438.0) - 13.6, 0.0),
+        (386.0, 156.5, 180.0),
+        (420.0, 156.5, 180.0),
+        (362.0, 132.0, 90.0),
+    ] {
+        bench(b, x, z, yaw);
+    }
+    // Farolas de racimo en paseo, aceras y frentes.
+    for (x, z) in [
+        (402.5, 18.0),
+        (409.5, 48.0),
+        (402.5, 92.0),
+        (366.0, axis(366.0) - 14.0),
+        (394.0, axis(394.0) + 14.0),
+        (452.0, axis(452.0) - 14.0),
+        (372.0, 150.0),
+        (440.0, 150.0),
+        (340.0, 120.0),
+    ] {
+        lamp_cluster(b, x, z);
+    }
+}
+
+/// Papelera cilíndrica verde oscuro con aro y boca.
+fn litter_bin(b: &mut Builder, x: f32, z: f32) {
+    let iron = b.pal.iron.clone();
+    let green = b.pal.hedge.clone();
+    b.cylinder(Vec3::new(x, 0.38, z), 0.27, 0.76, &green);
+    b.cylinder(Vec3::new(x, 0.78, z), 0.30, 0.07, &iron);
+    b.cylinder(Vec3::new(x, 0.83, z), 0.20, 0.04, &iron);
+    b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.55, 0.8, 0.55));
+}
+
+/// Bolardo de fundición con banda clara.
+fn bollard(b: &mut Builder, x: f32, z: f32) {
+    let iron = b.pal.iron.clone();
+    let white = b.pal.white.clone();
+    b.cylinder(Vec3::new(x, 0.38, z), 0.09, 0.76, &iron);
+    b.cylinder(Vec3::new(x, 0.62, z), 0.095, 0.12, &white);
+    b.sphere(Vec3::new(x, 0.78, z), 0.09, Vec3::new(1.0, 0.6, 1.0), &iron);
+    b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.2, 0.8, 0.2));
 }
