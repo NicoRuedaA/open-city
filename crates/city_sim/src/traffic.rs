@@ -14,6 +14,11 @@
 //!   el paso: se detienen ante el cruce mientras uno prioritario lo cruza o espera para cruzarlo a
 //!   [`YIELD_RANGE_M`] o menos (art. 69). Con destino, siguen la ruta mínima por el grafo y se
 //!   detienen en él.
+//! - **Apartarse a la derecha** (decisión 2.38; RD 1428/2003, art. 69: facilitar el paso
+//!   «apartándose normalmente a la derecha» o deteniéndose): un vehículo con un prioritario detrás,
+//!   a [`YIELD_AHEAD_M`] o menos en su carril, se desplaza [`PULL_OVER_OFFSET_M`] a la derecha y se
+//!   detiene; el prioritario se desplaza [`PASS_OFFSET_M`] a la izquierda y lo adelanta sin invadir
+//!   el carril contrario. Pasado el prioritario, vuelve al eje del carril.
 //! - **Determinismo:** paso fijo, orden de vehículos fijo, ChaCha8 con semilla; solo +, −, ×, ÷ y √.
 
 use city_types::{DistrictCoord, ROAD_INDICES, DISTRICT_SIZE_M, MODULE_SIZE_M};
@@ -303,6 +308,34 @@ pub struct Vehicle {
     pub next: Option<LaneId>,
     /// Prioritario en servicio de urgencia (sirena).
     pub emergency: bool,
+    /// Desplazamiento lateral respecto al eje del carril, positivo a la derecha (m).
+    pub lateral: f32,
+}
+
+/// Desplazamiento a la derecha de un vehículo que cede el paso (m). Calzada de 10 m (vial de
+/// 16 m menos dos aceras de 3 m, `city_types::SIDEWALK_WIDTH_M`): 5 m por sentido con el eje del
+/// carril a [`LANE_OFFSET_M`]; 2,5 + 1,4 + 0,9 (semiancho) = 4,8 m, a 0,2 m del bordillo.
+pub const PULL_OVER_OFFSET_M: f32 = 1.4;
+/// Desplazamiento a la izquierda del prioritario al adelantar (m): ocupa de 0,6 a 2,4 m desde el
+/// eje de la calzada; 0,6 m libres con el vehículo apartado (de 3,0 a 4,8 m) y sin invadir el
+/// carril contrario (de −3,4 a −1,6 m).
+pub const PASS_OFFSET_M: f32 = 1.0;
+/// Velocidad del desplazamiento lateral (m/s). Detalle técnico.
+pub const LATERAL_SPEED_MS: f32 = 1.0;
+/// Distancia por detrás a la que un prioritario hace apartarse a un vehículo de su carril (m).
+/// Detalle técnico.
+pub const YIELD_AHEAD_M: f32 = 50.0;
+/// Deceleración del vehículo que se aparta para detenerse (m/s²). Detalle técnico.
+const PULL_OVER_DECEL: f32 = 3.0;
+
+/// Apartado a la derecha (con margen de 0,1 m).
+fn aside(v: &Vehicle) -> bool {
+    v.lateral >= PULL_OVER_OFFSET_M - 0.1
+}
+
+/// Prioritario desplazado a la izquierda para adelantar.
+fn passing(v: &Vehicle) -> bool {
+    v.emergency && v.lateral <= -(PASS_OFFSET_M - 0.1)
 }
 
 /// Velocidad máxima de un vehículo prioritario en urgencia (m/s): 60 km/h, un 20 % más que el
@@ -375,7 +408,7 @@ impl TrafficSim {
                 continue;
             }
             let next = Self::pick(&graph, lane, &mut rng);
-            vehicles.push(Vehicle { id: vehicles.len() as u32, lane, s, v: 0.0, next, emergency: false });
+            vehicles.push(Vehicle { id: vehicles.len() as u32, lane, s, v: 0.0, next, emergency: false, lateral: 0.0 });
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
@@ -425,7 +458,7 @@ impl TrafficSim {
         let id = self.next_id;
         self.next_id += 1;
         let next = Self::pick(&self.graph, lane, &mut self.rng);
-        self.vehicles.push(Vehicle { id, lane, s: VEHICLE_LENGTH_M, v: 0.0, next, emergency: true });
+        self.vehicles.push(Vehicle { id, lane, s: VEHICLE_LENGTH_M, v: 0.0, next, emergency: true, lateral: 0.0 });
         Some(id)
     }
 
@@ -552,7 +585,7 @@ impl TrafficSim {
             _ => {
                 l.signal.is_some_and(|(i, _)| i == ix)
                     && self.destinations.get(&o.id).is_none_or(|d| !d.path.is_empty())
-                    && !self.vehicles.iter().any(|x| x.lane == o.lane && x.s > o.s)
+                    && !self.vehicles.iter().any(|x| x.lane == o.lane && x.s > o.s && !aside(x))
             }
         }
     }
@@ -577,6 +610,48 @@ impl TrafficSim {
                 }
                 _ => true,
             }
+        })
+    }
+
+    /// Prioritario en marcha hacia un destino (no aparcado en él).
+    fn active_emergency(&self, o: &Vehicle) -> bool {
+        o.emergency && self.remaining(o).is_none_or(|d| d > 6.0)
+    }
+
+    /// `me` debe apartarse: un prioritario en marcha le sigue a [`YIELD_AHEAD_M`] o menos en su
+    /// carril de tramo (o sale de un cruce hacia él).
+    fn should_pull_over(&self, me: &Vehicle) -> bool {
+        if me.emergency || self.graph.lane(me.lane).kind != LaneKind::Road {
+            return false;
+        }
+        self.vehicles.iter().any(|o| {
+            if o.id == me.id || !self.active_emergency(o) {
+                return false;
+            }
+            let ol = self.graph.lane(o.lane);
+            if o.lane == me.lane {
+                // Hasta que la trasera del prioritario le rebasa en 2 m.
+                me.s - o.s <= YIELD_AHEAD_M && o.s - VEHICLE_LENGTH_M <= me.s + 2.0
+            } else {
+                ol.kind != LaneKind::Road && ol.next_lanes.first() == Some(&me.lane) && ol.length - o.s + me.s <= YIELD_AHEAD_M
+            }
+        })
+    }
+
+    /// `me` (prioritario) debe desplazarse para adelantar: tiene delante, a 30 m o menos, un
+    /// vehículo que se aparta.
+    fn should_pass(&self, me: &Vehicle) -> bool {
+        if !self.active_emergency(me) {
+            return false;
+        }
+        let lane = self.graph.lane(me.lane);
+        let reach = 30.0 + VEHICLE_LENGTH_M;
+        self.vehicles.iter().any(|o| {
+            o.id != me.id
+                && o.lateral > 0.5
+                // Hasta que su trasera rebasa en 2 m el frontal del vehículo apartado.
+                && ((o.lane == me.lane && o.s >= me.s - VEHICLE_LENGTH_M - 2.0 && o.s - me.s < reach)
+                    || (lane.kind != LaneKind::Road && lane.next_lanes.first() == Some(&o.lane) && lane.length - me.s + o.s < reach))
         })
     }
 
@@ -661,7 +736,8 @@ impl TrafficSim {
         };
         let shared = |l: &Lane| matches!(l.kind, LaneKind::Connector { .. } | LaneKind::UTurn);
         for o in &self.vehicles {
-            if o.id == me.id {
+            // El prioritario que adelanta no tiene por líder a un vehículo apartado.
+            if o.id == me.id || (passing(me) && aside(o)) {
                 continue;
             }
             let ol = self.graph.lane(o.lane);
@@ -724,7 +800,28 @@ impl TrafficSim {
     pub fn step(&mut self, dt: f32, obstacles: &[Obstacle]) {
         self.update_signals(dt);
         let mut acc = vec![0.0f32; self.vehicles.len()];
+        let mut lateral = vec![0.0f32; self.vehicles.len()];
         for (i, me) in self.vehicles.iter().enumerate() {
+            let pull_over = self.should_pull_over(me);
+            lateral[i] = if pull_over {
+                PULL_OVER_OFFSET_M
+            } else if self.should_pass(me) {
+                -PASS_OFFSET_M
+            } else {
+                0.0
+            };
+            // No vuelve hacia el eje con otro vehículo al lado desplazado hacia el lado contrario
+            // (centros a menos de una longitud y 1 m).
+            if lateral[i].abs() < me.lateral.abs() {
+                let c = self.pose(me).0;
+                let beside = self.vehicles.iter().any(|o| {
+                    let oc = self.pose(o).0;
+                    o.id != me.id && o.lateral * me.lateral < 0.0 && (oc[0] - c[0]).powi(2) + (oc[1] - c[1]).powi(2) < (VEHICLE_LENGTH_M + 1.0).powi(2)
+                });
+                if beside {
+                    lateral[i] = me.lateral;
+                }
+            }
             let lane = self.graph.lane(me.lane);
             let limit = |l: &Lane| if me.emergency && l.kind == LaneKind::Road { EMERGENCY_LIMIT_MS } else { l.speed_limit };
             let v0 = match me.next {
@@ -765,10 +862,16 @@ impl TrafficSim {
                     a = a.min(idm(v0, to_line.max(0.0), me.v));
                 }
             }
+            // Se aparta y se detiene.
+            if pull_over {
+                a = a.min(if me.v > 0.0 { -PULL_OVER_DECEL } else { 0.0 });
+            }
             acc[i] = a.clamp(-MAX_BRAKE, a_max);
         }
         let (graph, rng, destinations) = (&self.graph, &mut self.rng, &mut self.destinations);
         for (i, v) in self.vehicles.iter_mut().enumerate() {
+            let step = LATERAL_SPEED_MS * dt;
+            v.lateral += (lateral[i] - v.lateral).clamp(-step, step);
             v.v = (v.v + acc[i] * dt).max(0.0);
             v.s += v.v * dt;
             while v.s > graph.lane(v.lane).length {
@@ -798,12 +901,15 @@ impl TrafficSim {
     pub fn point_behind(&self, v: &Vehicle, back: f32) -> ([f32; 2], [f32; 2]) {
         let lane = self.graph.lane(v.lane);
         let s = v.s - back;
-        if s >= 0.0 {
-            return lane.pose_at(s);
-        }
-        // Parte trasera aún en el carril anterior: se extrapola en línea recta desde el inicio.
-        let (p, d) = lane.pose_at(0.0);
-        ([p[0] + d[0] * s, p[1] + d[1] * s], d)
+        let (p, d) = if s >= 0.0 {
+            lane.pose_at(s)
+        } else {
+            // Parte trasera aún en el carril anterior: se extrapola en línea recta desde el inicio.
+            let (p, d) = lane.pose_at(0.0);
+            ([p[0] + d[0] * s, p[1] + d[1] * s], d)
+        };
+        // Desplazamiento lateral: derecha = (−dz, dx).
+        ([p[0] - d[1] * v.lateral, p[1] + d[0] * v.lateral], d)
     }
 
     /// Centro y dirección del vehículo (para el render).
@@ -951,11 +1057,47 @@ mod tests {
         let v_em = dist_em / (time * 3.0);
         let v_civ = dist_civ / (time * n_civ as f32 / seeds.len() as f32);
         println!("llegadas {arrivals}; cruces con el semáforo no verde {against_light}; velocidad máxima {vmax:.2} m/s; parada más larga {longest_stop:.1} s; velocidad media: prioritarios {v_em:.2} m/s, resto {v_civ:.2} m/s");
-        assert!(arrivals >= 4, "llegadas: {arrivals}");
-        assert!(longest_stop < 60.0, "bloqueo: {longest_stop:.1} s parado");
+        // Medido el 2026-12-19: 44 llegadas, parada más larga 6,5 s, 7,58 frente a 2,32 m/s (antes de
+        // apartarse los demás: 13 llegadas, 35,2 s, 3,62 frente a 2,93 m/s).
+        assert!(arrivals >= 36, "llegadas: {arrivals}");
+        assert!(longest_stop < 15.0, "bloqueo: {longest_stop:.1} s parado");
         assert!(against_light > 0, "cruzan sin esperar al verde");
         assert!(vmax > URBAN_LIMIT_MS + 0.5 && vmax <= EMERGENCY_LIMIT_MS + 0.01, "velocidad máxima {vmax}");
-        assert!(v_em > v_civ, "más rápidos que el resto: {v_em:.2} frente a {v_civ:.2} m/s");
+        assert!(v_em > 2.0 * v_civ, "más rápidos que el resto: {v_em:.2} frente a {v_civ:.2} m/s");
+    }
+
+    /// Robustez con prioritarios: tráfico denso (60 vehículos) y 3 prioritarios, 3 semillas ×
+    /// 6.000 *ticks*: sin colisiones ni bloqueos (ninguno parado más de 30 s seguidos).
+    #[test]
+    fn emergency_vehicles_in_dense_traffic() {
+        let targets = [[40.0, 200.0], [230.0, 40.0], [136.0, 136.0], [20.0, 20.0]];
+        for seed in [5u64, 6, 7] {
+            let mut sim = TrafficSim::new(LaneGraph::district(DistrictCoord::new(0, 0)), 60, seed);
+            let ids: Vec<u32> = (0..3).map(|k| sim.spawn_emergency([30.0 + 90.0 * k as f32, 30.0], 60.0).expect("aparece")).collect();
+            let mut goal = [0usize, 1, 2];
+            let mut stopped = [0.0f32; 3];
+            for (k, id) in ids.iter().enumerate() {
+                assert!(sim.set_destination(*id, targets[goal[k]]));
+            }
+            for t in 0..6_000 {
+                sim.step(1.0 / 64.0, &[]);
+                let hits = sim.collisions();
+                assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?}");
+                for (k, id) in ids.iter().enumerate() {
+                    let v = sim.vehicles[sim.index_of(*id).unwrap()];
+                    if sim.to_destination(*id).is_some_and(|d| d < 4.0) && v.v < 0.05 {
+                        stopped[k] = 0.0;
+                        goal[k] = (goal[k] + 1) % targets.len();
+                        assert!(sim.set_destination(*id, targets[goal[k]]));
+                    } else if v.v < 0.05 {
+                        stopped[k] += 1.0 / 64.0;
+                        assert!(stopped[k] < 30.0, "semilla {seed}, prioritario {id}: bloqueado en el tick {t}");
+                    } else {
+                        stopped[k] = 0.0;
+                    }
+                }
+            }
+        }
     }
 
     /// Robustez: otras semillas y más densidad (90 vehículos), 5.000 *ticks* cada una.
