@@ -592,12 +592,14 @@ fn apply_explosions(
                         normal = (closest - center).with_y(0.0);
                     }
                     let normal = normal.normalize_or_zero();
-                    if normal != Vec3::ZERO {
+                    // Solo cerca del impacto y a su altura: nada de marcas
+                    // en nodos altos cuya caja flota sobre la brecha.
+                    if normal != Vec3::ZERO && closest.y < ex.pos.y + 2.2 && d < 3.2 {
                         let at = closest + normal * 0.07;
                         commands.spawn((
                             Name::new("grietas"),
                             city_render::destruction::Cracks {
-                                radius_m: (1.7 * falloff).clamp(0.8, 1.7),
+                                radius_m: (1.3 * falloff).clamp(0.6, 1.3),
                                 seed: node_id.0.wrapping_mul(0x9e37_79b9),
                             },
                             city_stream::DamageMark { parcel: parcel_id, node: node_id },

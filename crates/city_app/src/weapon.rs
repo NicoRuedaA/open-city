@@ -373,13 +373,17 @@ fn step_projectiles(
                     )
                 })
                 .map_or(0.0, |h| pos.y + 6.0 - h.distance);
-            commands.spawn((
-                Name::new("quemado en el suelo"),
-                Scorch { radius_m: 1.15, seed: ((pos.x * 13.0) as i32).unsigned_abs() ^ ((pos.z * 7.0) as i32).unsigned_abs(), strength: 0.55 },
-                Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
-                    .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
-                Visibility::default(),
-            ));
+            // Solo si el rayo llega al suelo de verdad: sobre un balcón
+            // o escombro quedaba una mancha flotando a media altura.
+            if ground_y < 0.6 {
+                commands.spawn((
+                    Name::new("quemado en el suelo"),
+                    Scorch { radius_m: 0.95, seed: ((pos.x * 13.0) as i32).unsigned_abs() ^ ((pos.z * 7.0) as i32).unsigned_abs(), strength: 0.42, color: [0.07, 0.06, 0.05] },
+                    Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
+                        .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                    Visibility::default(),
+                ));
+            }
             continue;
         }
         if p.age > 8.0 {
@@ -445,20 +449,21 @@ fn spawn_blast_fx(
             Visibility::default(),
         ));
     }
-    // Humo: gris oscuro, sube y se disipa en ~2 s sin tapar la escena.
+    // Humo (v7): gris claro de polvo de obra, no nubes negras; sube,
+    // crece y se disipa en ~1,5 s sin dejar mancha (Nico, 2026-12-20).
     for _ in 0..7 {
-        let vel = rng.dir() * rng.range(0.6, 1.6) + Vec3::Y * rng.range(1.0, 1.9);
-        let grey = rng.range(0.30, 0.44);
+        let vel = rng.dir() * rng.range(0.6, 1.6) + Vec3::Y * rng.range(0.8, 1.5);
+        let grey = rng.range(0.52, 0.66);
         let mut puff = Puff::new(
             vel,
             rng.range(1.0, 1.6),
-            rng.range(2.2, 3.2),
-            rng.range(1.6, 2.3),
-            [grey, grey * 0.97, grey * 0.94],
-            0.30,
+            rng.range(3.0, 4.2),
+            rng.range(1.1, 1.6),
+            [grey, grey * 0.97, grey * 0.93],
+            0.22,
         );
         puff.drag = 1.0;
-        puff.rise = 0.55;
+        puff.rise = 0.4;
         commands.spawn((
             puff,
             Transform::from_translation(pos + Vec3::Y * rng.range(0.0, 0.7)),

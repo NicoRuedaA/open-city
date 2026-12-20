@@ -8,7 +8,7 @@ use crate::glb::Node;
 use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 
-pub const IMPORTED_GENERATOR_VERSION: u32 = 6;
+pub const IMPORTED_GENERATOR_VERSION: u32 = 7;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -105,16 +105,20 @@ const WOOD: [f32; 3] = [0.47, 0.31, 0.19];
 const IRON: [f32; 3] = [0.16, 0.16, 0.17];
 const AWNING: [f32; 3] = [0.60, 0.23, 0.19];
 const PAVEMENT: [f32; 3] = [0.66, 0.62, 0.55];
-const INNER_WALL: [f32; 3] = [0.89, 0.85, 0.77];
-/// Color interior por planta (v5): tras una brecha se ve el interior y no
-/// puede ser un muro gris plano; cada planta tiene su tono cálido.
+/// Color interior por planta (v7): blancos cálidos apenas teñidos. La
+/// paleta v5 (salvia, azul grisáceo, terracota) con emisión 0,5 se leía
+/// como tabiques pastel planos tras la brecha (Nico, 2026-12-20); el
+/// detalle lo ponen ahora el zócalo alto, la moldura y el mobiliario.
 const INNER_PALETTE: [[f32; 3]; 5] = [
-    [0.90, 0.84, 0.72], // crema
-    [0.78, 0.82, 0.70], // salvia
-    [0.88, 0.74, 0.62], // terracota pálida
-    [0.74, 0.79, 0.84], // azul grisáceo
-    [0.86, 0.80, 0.66], // arena
+    [0.94, 0.89, 0.78], // blanco cálido
+    [0.92, 0.88, 0.77], // hueso
+    [0.93, 0.86, 0.74], // marfil
+    [0.90, 0.89, 0.82], // gris cálido
+    [0.92, 0.87, 0.75], // arena pálida
 ];
+/// Emisión del interior: solo relleno para que no sea una cueva; a 0,5
+/// lavaba el color y aplanaba todo (v7).
+const INNER_EMISSIVE: f32 = 0.30;
 fn inner_color(bi: usize, floor: u32) -> [f32; 3] {
     INNER_PALETTE[(bi * 2 + floor as usize) % INNER_PALETTE.len()]
 }
@@ -242,7 +246,7 @@ impl Edge {
         };
         let verts = [p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)];
         if emissive {
-            parts.mesh_emissive(color, 0.5).push_face(&verts);
+            parts.mesh_emissive(color, INNER_EMISSIVE).push_face(&verts);
         } else {
             parts.mesh(color).push_face(&verts);
         }
@@ -712,27 +716,17 @@ impl Ctx<'_> {
                         if l == 0 {
                             ground_walls.push(id);
                         }
-                        // Apoyos: el tramo de arriba y sus vecinos (también
-                        // el de la esquina en la arista contigua). La regla
-                        // de peso del DAG decide: dintel con 1 de 3 perdido,
-                        // colapso con la mayoría perdida. La planta alta ya
-                        // no apoya un nodo de cubierta único (v6): la
-                        // cubierta va segmentada en sus propios nodos.
+                        // Apoyos (v7): solo el tramo directamente encima.
+                        // Antes cada tramo apoyaba también a los vecinos
+                        // de arriba y el de encima hacía de dintel con
+                        // 1 de 3 apoyos perdido: la pared entera quedaba
+                        // levitando a media altura sobre la brecha
+                        // (Nico, 2026-12-20). Por columnas: si el tramo
+                        // de abajo cae, cae toda la columna con retardo
+                        // progresivo por altura; las columnas vecinas,
+                        // apoyadas en su propio tramo, se quedan.
                         let supports = if l + 1 < floors {
-                            let mut sup = vec![wall_id(l + 1, ei, k)];
-                            if k > 0 {
-                                sup.push(wall_id(l + 1, ei, k - 1));
-                            } else {
-                                let prev = (ei + edges.len() - 1) % edges.len();
-                                sup.push(wall_id(l + 1, prev, seg_ranges[prev].len() - 1));
-                            }
-                            if k + 1 < seg_ranges[ei].len() {
-                                sup.push(wall_id(l + 1, ei, k + 1));
-                            } else {
-                                let next = (ei + 1) % edges.len();
-                                sup.push(wall_id(l + 1, next, 0));
-                            }
-                            sup
+                            vec![wall_id(l + 1, ei, k)]
                         } else {
                             Vec::new()
                         };
@@ -775,10 +769,16 @@ impl Ctx<'_> {
                         let mut inner = inner_windows;
                         if !internal {
                             let d = -WALL_T / 2.0 - 0.02;
-                            ec.quad_inner(&mut inner, inner_color(bi, l), t0, t1, y0, y1, d, true);
-                            // Zócalo de madera y cornisa: el revestimiento
-                            // deja de leerse como un plano único.
-                            ec.quad_inner(&mut inner, WOOD, t0, t1, y0, y0 + 0.14, d - 0.01, true);
+                            let wall_c = inner_color(bi, l);
+                            ec.quad_inner(&mut inner, wall_c, t0, t1, y0, y1, d, true);
+                            // Zócalo alto (banda inferior algo más oscura),
+                            // moldura de madera a 0,92 m, rodapié y cornisa:
+                            // el revestimiento deja de ser un plano único
+                            // (v7, Nico 2026-12-20).
+                            let wains = [wall_c[0] * 0.72, wall_c[1] * 0.71, wall_c[2] * 0.68];
+                            ec.quad_inner(&mut inner, wains, t0, t1, y0, y0 + 0.92, d - 0.008, true);
+                            ec.quad_inner(&mut inner, WOOD, t0, t1, y0 + 0.92, y0 + 0.98, d - 0.016, true);
+                            ec.quad_inner(&mut inner, WOOD, t0, t1, y0, y0 + 0.14, d - 0.016, true);
                             ec.quad_inner(&mut inner, TRIM, t0, t1, y1 - 0.18, y1, d - 0.01, true);
                         }
                         seg_inner[l as usize][g] = inner;
@@ -824,6 +824,20 @@ impl Ctx<'_> {
                     l,
                     levels[l as usize],
                     levels[l as usize + 1],
+                );
+                // Mobiliario básico de la planta (v7): tras una brecha el
+                // interior no puede ser tabiques vacíos. Va en los mismos
+                // nodos que los tabiques: cae con el tramo que lo apoya.
+                // Sin colisión, como los tabiques (declarado).
+                self.furniture_pieces(
+                    &mut seg_inner[support],
+                    &edges,
+                    &seg_ranges,
+                    &internal_flags[support],
+                    bi,
+                    &poly,
+                    l,
+                    if l == 0 { 0.06 } else { levels[l as usize] },
                 );
             }
 
@@ -1524,7 +1538,10 @@ impl Ctx<'_> {
             return;
         }
         let base = inner_color(bi, floor);
-        let tone = [base[0] * 0.82, base[1] * 0.82, base[2] * 0.82];
+        let tone = [base[0] * 0.94, base[1] * 0.94, base[2] * 0.93];
+        // Zócalo alto del tabique: banda inferior más oscura con moldura
+        // de madera (v7); sin esto era un plano pastel.
+        let wains = [base[0] * 0.66, base[1] * 0.65, base[2] * 0.62];
         let h = y1 - 0.04 - y0;
         let fz = 0.38 + 0.09 * ((floor + bi as u32) % 3) as f32;
         let fx = 0.34 + 0.11 * ((floor * 2 + bi as u32) % 3) as f32;
@@ -1535,11 +1552,13 @@ impl Ctx<'_> {
         let gx = (x + 1.6).min(hi[0] - 1.4);
         let mut pieces: Vec<BoxPiece> = Vec::new();
         let mut push = |color: [f32; 3], origin: [f32; 3], axes: [[f32; 3]; 3]| {
-            pieces.push(BoxPiece { color, emissive: 0.5, origin, axes });
+            pieces.push(BoxPiece { color, emissive: INNER_EMISSIVE, origin, axes });
         };
         for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
             if xb - xa > 0.3 {
                 push(tone, [xa, y0, z - 0.06], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h, 0.0]]);
+                push(wains, [xa, y0, z - 0.075], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.15], [0.0, 0.92, 0.0]]);
+                push(WOOD, [xa, y0 + 0.92, z - 0.085], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.17], [0.0, 0.06, 0.0]]);
             }
         }
         push(
@@ -1551,6 +1570,8 @@ impl Ctx<'_> {
         for (za, zb) in [(lo[1] + 0.35, gz - gap / 2.0), (gz + gap / 2.0, hi[1] - 0.35)] {
             if zb - za > 0.3 {
                 push(tone, [x - 0.06, y0, za], [[0.12, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, h, 0.0]]);
+                push(wains, [x - 0.075, y0, za], [[0.15, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, 0.92, 0.0]]);
+                push(WOOD, [x - 0.085, y0 + 0.92, za], [[0.17, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, 0.06, 0.0]]);
             }
         }
         push(
@@ -1573,6 +1594,542 @@ impl Ctx<'_> {
         add_box_pieces(target, edges, seg_ranges, internal, pieces);
     }
 
+/// Mobiliario básico procedural por planta (v7, Nico 2026-12-20:
+    /// interior pastel vacío fuera de la habitación piloto). Salón
+    /// (sofá con cojines, alfombra, mesa baja, mueble TV, estantería con
+    /// libros, lámpara), dormitorio (cama hecha, armario) y comedor
+    /// (mesa y sillas) en los cuadrantes que dejan los tabiques, rotando
+    /// por planta/edificio. En planta baja se evita el cuadrante
+    /// sureste local: ahí está la habitación piloto Poly Haven de
+    /// d1_0_m05_14 y no debe solaparse. Cada pieza se descarta si alguna
+    /// esquina cae fuera de la huella (volúmenes en L). Los muebles
+    /// Poly Haven de verdad siguen solo en la piloto: instanciarlos en
+    /// cada planta dispararía el presupuesto residente de texturas.
+    #[allow(clippy::too_many_arguments)]
+    fn furniture_pieces(
+        &self,
+        target: &mut [Parts],
+        edges: &[Edge],
+        seg_ranges: &[Vec<(f32, f32)>],
+        internal: &[bool],
+        bi: usize,
+        poly: &[[f32; 2]],
+        floor: u32,
+        y0: f32,
+    ) {
+        let (lo, hi) = bbox(poly);
+        let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
+        if w < 7.0 || d < 7.0 {
+            return;
+        }
+        let fz = 0.38 + 0.09 * ((floor + bi as u32) % 3) as f32;
+        let fx = 0.34 + 0.11 * ((floor * 2 + bi as u32) % 3) as f32;
+        let (px, pz) = (lo[0] + w * fx, lo[1] + d * fz);
+        // Cuadrantes (x0, x1, z0, z1): 1 = sureste local (piloto).
+        let quads = [
+            (lo[0] + 0.45, px - 0.35, lo[1] + 0.45, pz - 0.35),
+            (px + 0.35, hi[0] - 0.45, lo[1] + 0.45, pz - 0.35),
+            (lo[0] + 0.45, px - 0.35, pz + 0.35, hi[1] - 0.45),
+            (px + 0.35, hi[0] - 0.45, pz + 0.35, hi[1] - 0.45),
+        ];
+        let seed = (bi as u32 * 31 + floor * 7) as usize;
+        let mut living = seed % 4;
+        if floor == 0 && living == 1 {
+            living = 3;
+        }
+        let mut bed_q = (living + 2) % 4;
+        if floor == 0 && bed_q == 1 {
+            bed_q = (living + 1) % 4;
+        }
+        let mut dining_q = (living + 1) % 4;
+        if floor == 0 && dining_q == 1 {
+            dining_q = (living + 3) % 4;
+        }
+        const FABRICS: [[f32; 3]; 4] = [
+            [0.36, 0.42, 0.35], // oliva
+            [0.54, 0.37, 0.29], // óxido
+            [0.33, 0.39, 0.47], // pizarra azulada
+            [0.60, 0.53, 0.43], // beige tostado
+        ];
+        const RUGS: [[f32; 3]; 3] = [[0.42, 0.20, 0.16], [0.20, 0.26, 0.38], [0.45, 0.34, 0.20]];
+        let fabric = FABRICS[seed % 4];
+        let fabric_light = [fabric[0] * 1.18, fabric[1] * 1.18, fabric[2] * 1.15];
+        let rug = RUGS[seed % 3];
+        let dark_wood = [0.36, 0.24, 0.15];
+        let mut pieces: Vec<BoxPiece> = Vec::new();
+        // Caja por esquina mínima y tamaño; se descarta fuera de huella.
+        let bx = |pieces: &mut Vec<BoxPiece>,
+                      color: [f32; 3],
+                      x: f32,
+                      y: f32,
+                      z: f32,
+                      sx: f32,
+                      sy: f32,
+                      sz: f32| {
+            let corners = [[x, z], [x + sx, z], [x, z + sz], [x + sx, z + sz]];
+            if corners.iter().all(|&c| point_in_poly(c, poly)) {
+                pieces.push(BoxPiece {
+                    color,
+                    emissive: 0.12,
+                    origin: [x, y, z],
+                    axes: [[sx, 0.0, 0.0], [0.0, 0.0, sz], [0.0, sy, 0.0]],
+                });
+            }
+        };
+        let quad_ok = |q: (f32, f32, f32, f32), min_w: f32, min_d: f32| -> bool {
+            q.1 - q.0 >= min_w
+                && q.3 - q.2 >= min_d
+                && [
+                    [q.0, q.2],
+                    [q.1, q.2],
+                    [q.0, q.3],
+                    [q.1, q.3],
+                    [(q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0],
+                ]
+                .iter()
+                .all(|&c| point_in_poly(c, poly))
+        };
+
+        // Si el cuadrante elegido no cabe en la huella (volúmenes en L),
+        // se prueba el siguiente: amueblado en alguna parte visible.
+        let pick = |preferred: usize, min_w: f32, min_d: f32, used: &[usize]| -> usize {
+            (0..4)
+                .map(|k| (preferred + k) % 4)
+                .find(|&i| {
+                    !used.contains(&i)
+                        && !(floor == 0 && i == 1)
+                        && quad_ok(quads[i], min_w, min_d)
+                })
+                .unwrap_or(preferred)
+        };
+        let living = pick(living, 3.4, 3.2, &[]);
+        let bed_q = pick(bed_q, 2.8, 2.6, &[living]);
+        let dining_q = pick(dining_q, 2.6, 2.4, &[living, bed_q]);
+
+        // --- Salón ---
+        let q = quads[living];
+        if quad_ok(q, 3.4, 3.2) {
+            let (cx, cz) = ((q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0);
+            // Alfombra con cenefa.
+            bx(
+                &mut pieces,
+                rug,
+                cx - 1.35,
+                y0 + 0.005,
+                cz - 1.0,
+                2.7,
+                0.025,
+                2.0,
+            );
+            bx(
+                &mut pieces,
+                [rug[0] * 1.35, rug[1] * 1.3, rug[2] * 1.25],
+                cx - 1.15,
+                y0 + 0.012,
+                cz - 0.85,
+                2.3,
+                0.025,
+                1.7,
+            );
+            // Sofá mirando a +Z: base, respaldo, brazos y cojines.
+            let sz = cz - 1.45;
+            bx(
+                &mut pieces,
+                fabric,
+                cx - 1.05,
+                y0 + 0.10,
+                sz,
+                2.1,
+                0.34,
+                0.88,
+            );
+            bx(
+                &mut pieces,
+                fabric,
+                cx - 1.05,
+                y0 + 0.10,
+                sz,
+                2.1,
+                0.78,
+                0.22,
+            );
+            bx(
+                &mut pieces,
+                fabric,
+                cx - 1.05,
+                y0 + 0.10,
+                sz,
+                0.24,
+                0.62,
+                0.88,
+            );
+            bx(
+                &mut pieces,
+                fabric,
+                cx + 0.81,
+                y0 + 0.10,
+                sz,
+                0.24,
+                0.62,
+                0.88,
+            );
+            for i in 0..2 {
+                let x = cx - 0.78 + i as f32 * 0.82;
+                bx(
+                    &mut pieces,
+                    fabric_light,
+                    x,
+                    y0 + 0.44,
+                    sz + 0.24,
+                    0.76,
+                    0.14,
+                    0.58,
+                );
+                bx(
+                    &mut pieces,
+                    fabric_light,
+                    x,
+                    y0 + 0.56,
+                    sz + 0.20,
+                    0.76,
+                    0.34,
+                    0.14,
+                );
+            }
+            bx(
+                &mut pieces,
+                rug,
+                cx - 0.55,
+                y0 + 0.58,
+                sz + 0.30,
+                0.38,
+                0.34,
+                0.12,
+            );
+            // Mesa baja con patas y un libro encima.
+            bx(
+                &mut pieces,
+                dark_wood,
+                cx - 0.55,
+                y0 + 0.36,
+                cz - 0.28,
+                1.1,
+                0.05,
+                0.56,
+            );
+            for (lx, lz) in [(-0.5, -0.23), (0.44, -0.23), (-0.5, 0.17), (0.44, 0.17)] {
+                bx(
+                    &mut pieces,
+                    dark_wood,
+                    cx + lx,
+                    y0,
+                    cz + lz,
+                    0.06,
+                    0.36,
+                    0.06,
+                );
+            }
+            bx(
+                &mut pieces,
+                [0.55, 0.45, 0.28],
+                cx - 0.2,
+                y0 + 0.41,
+                cz - 0.12,
+                0.30,
+                0.04,
+                0.22,
+            );
+            // Mueble TV y televisor enfrente.
+            bx(
+                &mut pieces,
+                dark_wood,
+                cx - 0.9,
+                y0 + 0.06,
+                cz + 1.05,
+                1.8,
+                0.44,
+                0.45,
+            );
+            bx(
+                &mut pieces,
+                [0.10, 0.10, 0.11],
+                cx - 0.58,
+                y0 + 0.52,
+                cz + 1.22,
+                1.16,
+                0.66,
+                0.05,
+            );
+            bx(
+                &mut pieces,
+                [0.16, 0.22, 0.28],
+                cx - 0.54,
+                y0 + 0.56,
+                cz + 1.20,
+                1.08,
+                0.58,
+                0.02,
+            );
+            // Estantería con libros contra el lado oeste del cuadrante.
+            let (ex, ez) = (q.0 + 0.05, cz - 0.85);
+            bx(&mut pieces, dark_wood, ex, y0, ez, 0.32, 1.9, 0.05);
+            bx(&mut pieces, dark_wood, ex, y0, ez + 1.65, 0.32, 1.9, 0.05);
+            bx(&mut pieces, dark_wood, ex, y0 + 1.85, ez, 0.32, 0.05, 1.7);
+            const SPINES: [[f32; 3]; 6] = [
+                [0.45, 0.20, 0.16],
+                [0.20, 0.30, 0.38],
+                [0.55, 0.45, 0.28],
+                [0.25, 0.38, 0.26],
+                [0.60, 0.55, 0.45],
+                [0.35, 0.22, 0.30],
+            ];
+            for shelf in 0..3 {
+                let sy = y0 + 0.08 + shelf as f32 * 0.45;
+                bx(&mut pieces, dark_wood, ex, sy, ez, 0.32, 0.04, 1.7);
+                let mut z = ez + 0.08;
+                let mut k = seed + shelf * 13;
+                while z < ez + 1.45 {
+                    k = k.wrapping_mul(1103515245).wrapping_add(12345);
+                    let bw = 0.05 + ((k >> 16) % 45) as f32 / 1000.0;
+                    let bh = 0.24 + ((k >> 20) % 90) as f32 / 1000.0;
+                    if (k >> 24) % 9 != 0 {
+                        bx(
+                            &mut pieces,
+                            SPINES[k % 6],
+                            ex + 0.05,
+                            sy + 0.04,
+                            z,
+                            0.20,
+                            bh,
+                            bw,
+                        );
+                    }
+                    z += bw + 0.004;
+                }
+            }
+            // Lámpara de pie junto al sofá.
+            bx(
+                &mut pieces,
+                IRON,
+                cx + 1.30,
+                y0,
+                sz + 0.15,
+                0.05,
+                1.45,
+                0.05,
+            );
+            bx(
+                &mut pieces,
+                [0.92, 0.85, 0.70],
+                cx + 1.16,
+                y0 + 1.42,
+                sz + 0.01,
+                0.33,
+                0.30,
+                0.33,
+            );
+        }
+
+        // --- Dormitorio ---
+        let q = quads[bed_q];
+        if quad_ok(q, 2.8, 2.6) {
+            let (cx, cz) = ((q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0);
+            bx(
+                &mut pieces,
+                dark_wood,
+                cx - 0.78,
+                y0 + 0.08,
+                cz - 1.05,
+                1.56,
+                0.26,
+                2.1,
+            );
+            bx(
+                &mut pieces,
+                dark_wood,
+                cx - 0.78,
+                y0 + 0.08,
+                cz - 1.12,
+                1.56,
+                0.95,
+                0.09,
+            );
+            bx(
+                &mut pieces,
+                [0.93, 0.91, 0.86],
+                cx - 0.72,
+                y0 + 0.34,
+                cz - 1.0,
+                1.44,
+                0.18,
+                2.0,
+            );
+            bx(
+                &mut pieces,
+                fabric,
+                cx - 0.74,
+                y0 + 0.50,
+                cz - 0.35,
+                1.48,
+                0.09,
+                1.38,
+            );
+            bx(
+                &mut pieces,
+                [0.95, 0.93, 0.89],
+                cx - 0.62,
+                y0 + 0.52,
+                cz - 0.95,
+                0.55,
+                0.13,
+                0.38,
+            );
+            bx(
+                &mut pieces,
+                [0.95, 0.93, 0.89],
+                cx + 0.08,
+                y0 + 0.52,
+                cz - 0.95,
+                0.55,
+                0.13,
+                0.38,
+            );
+            // Armario con dos puertas y tiradores.
+            let (ax, az) = (q.0 + 0.05, cz - 0.85);
+            bx(&mut pieces, dark_wood, ax, y0, az, 0.55, 2.1, 1.7);
+            bx(
+                &mut pieces,
+                [dark_wood[0] * 1.2, dark_wood[1] * 1.2, dark_wood[2] * 1.2],
+                ax + 0.55,
+                y0 + 0.08,
+                az + 0.04,
+                0.03,
+                1.94,
+                0.78,
+            );
+            bx(
+                &mut pieces,
+                [dark_wood[0] * 1.2, dark_wood[1] * 1.2, dark_wood[2] * 1.2],
+                ax + 0.55,
+                y0 + 0.08,
+                az + 0.88,
+                0.03,
+                1.94,
+                0.78,
+            );
+            bx(
+                &mut pieces,
+                IRON,
+                ax + 0.58,
+                y0 + 1.0,
+                az + 0.78,
+                0.03,
+                0.22,
+                0.03,
+            );
+            bx(
+                &mut pieces,
+                IRON,
+                ax + 0.58,
+                y0 + 1.0,
+                az + 0.89,
+                0.03,
+                0.22,
+                0.03,
+            );
+            // Mesilla con lámpara.
+            bx(
+                &mut pieces,
+                dark_wood,
+                cx + 0.95,
+                y0,
+                cz - 1.0,
+                0.45,
+                0.5,
+                0.4,
+            );
+            bx(
+                &mut pieces,
+                [0.92, 0.85, 0.70],
+                cx + 1.05,
+                y0 + 0.62,
+                cz - 0.92,
+                0.24,
+                0.22,
+                0.24,
+            );
+        }
+
+        // --- Comedor (plantas alternas: presupuesto interior s32) ---
+        let q = quads[dining_q];
+        if (floor + bi as u32) % 2 == 0 && quad_ok(q, 2.6, 2.4) {
+            let (cx, cz) = ((q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0);
+            bx(
+                &mut pieces,
+                dark_wood,
+                cx - 0.75,
+                y0 + 0.72,
+                cz - 0.45,
+                1.5,
+                0.06,
+                0.9,
+            );
+            for (lx, lz) in [(-0.68, -0.38), (0.62, -0.38), (-0.68, 0.32), (0.62, 0.32)] {
+                bx(
+                    &mut pieces,
+                    dark_wood,
+                    cx + lx,
+                    y0,
+                    cz + lz,
+                    0.07,
+                    0.72,
+                    0.07,
+                );
+            }
+            for (chx, chz, back_dz) in [
+                (cx - 0.45, cz - 0.95, -0.20),
+                (cx + 0.25, cz - 0.95, -0.20),
+                (cx - 0.45, cz + 0.62, 0.20),
+                (cx + 0.25, cz + 0.62, 0.20),
+            ] {
+                bx(&mut pieces, fabric, chx, y0 + 0.45, chz, 0.44, 0.07, 0.42);
+                bx(
+                    &mut pieces,
+                    dark_wood,
+                    chx,
+                    y0 + 0.52,
+                    chz + back_dz + if back_dz < 0.0 { 0.0 } else { 0.16 },
+                    0.44,
+                    0.48,
+                    0.06,
+                );
+                // Patas como dos paneles laterales (presupuesto interior).
+                bx(
+                    &mut pieces,
+                    dark_wood,
+                    chx + 0.02,
+                    y0,
+                    chz + 0.02,
+                    0.05,
+                    0.45,
+                    0.38,
+                );
+                bx(
+                    &mut pieces,
+                    dark_wood,
+                    chx + 0.37,
+                    y0,
+                    chz + 0.02,
+                    0.05,
+                    0.45,
+                    0.38,
+                );
+            }
+        }
+        let all_segs = vec![false; internal.len()];
+        add_box_pieces(target, edges, seg_ranges, &all_segs, pieces);
+    }
+
     /// Forjado de la planta segmentado en celdas de ~2,2 m sobre los tramos
     /// que lo apoyan (v6), con hueco de escalera en el edificio principal.
     /// Cada celda cae con su tramo: sin losas flotantes.
@@ -1593,7 +2150,7 @@ impl Ctx<'_> {
         type Layer = ([f32; 3], f32, f32, f32);
         let mut slabs: Vec<(Vec<[f32; 2]>, Vec<Layer>)> = Vec::new();
         if floor == 0 {
-            slabs.push((poly.to_vec(), vec![(FLOOR_WOOD, 1.4, 0.0, 0.06)]));
+            slabs.push((poly.to_vec(), vec![(FLOOR_WOOD, 0.45, 0.0, 0.06)]));
         } else if bi == main
             && let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0])
         {
@@ -1605,8 +2162,8 @@ impl Ctx<'_> {
                 slabs.push((
                     p,
                     vec![
-                        (inner_color(bi, floor), 0.5, y0 - 0.25, y0 - 0.06),
-                        (FLOOR_WOOD, 1.4, y0 - 0.06, y0),
+                        ([0.64, 0.60, 0.54], INNER_EMISSIVE, y0 - 0.25, y0 - 0.06),
+                        (FLOOR_WOOD, 0.45, y0 - 0.06, y0),
                     ],
                 ));
             }
@@ -1614,16 +2171,17 @@ impl Ctx<'_> {
             slabs.push((
                 poly.to_vec(),
                 vec![
-                    (INNER_WALL, 0.5, y0 - 0.25, y0 - 0.06),
-                    (FLOOR_WOOD, 1.4, y0 - 0.06, y0),
+                    ([0.64, 0.60, 0.54], INNER_EMISSIVE, y0 - 0.25, y0 - 0.06),
+                    (FLOOR_WOOD, 0.45, y0 - 0.06, y0),
                 ],
             ));
         }
         for (p, layers) in &slabs {
             // Celdas de 2,2 m: el borde roto queda escalonado fino, sin
             // celdas triangulares grandes en cuña al caer las vecinas.
+            let all_segs = vec![false; internal.len()];
             for cell in grid_cells(p, 2.2) {
-                let seg = nearest_seg(edges, seg_ranges, internal, centroid(&cell));
+                let seg = nearest_seg(edges, seg_ranges, &all_segs, centroid(&cell));
                 // Capa inferior: fondo y canto. Capa superior: solo la
                 // cara de arriba (suelo de madera), sin prisma duplicado.
                 let (color, emissive, ya, _) = layers[0];
@@ -1633,8 +2191,20 @@ impl Ctx<'_> {
                     .push_polygon_prism_open(&cell, ya, y_top);
                 if layers.len() > 1 {
                     let (color, emissive, _, yb) = layers[1];
+                    // Tarima con variación por celda (v7): el suelo de un
+                    // solo tono se leía como plano de color tras la brecha.
+                    let c = centroid(&cell);
+                    let hash = ((c[0] * 7.13).sin() * 43758.5 + (c[1] * 3.71).cos() * 12543.2)
+                        .fract()
+                        .abs();
+                    let shade = 0.88 + hash * 0.24;
+                    let varied = [
+                        (color[0] * shade).min(1.0),
+                        (color[1] * shade).min(1.0),
+                        (color[2] * shade * 0.98).min(1.0),
+                    ];
                     target[seg]
-                        .mesh_emissive(color, emissive)
+                        .mesh_emissive(varied, emissive)
                         .push_polygon_top(&cell, yb);
                 }
             }
@@ -2175,5 +2745,41 @@ mod tests {
             }
         }
         assert!(slab_nodes >= 3, "forjado repartido entre tramos: {slab_nodes} nodos");
+    }
+    /// v7: apoyos por columna (sin dintel lateral que deje la pared
+    /// levitando) y mobiliario básico en el interior generado.
+    #[test]
+    fn column_supports_and_furnished_interior() {
+        let buildings = vec![ImportedBuilding {
+            reference: "test_v7".into(),
+            floors: 4,
+            use_: "1_residential".into(),
+            year: Some(1962),
+            polygon: vec![[-12.0, -8.0], [12.0, -8.0], [12.0, 8.0], [-12.0, 8.0]],
+        }];
+        let out = generate(7, &buildings);
+        for n in &out.nodes {
+            if n.id >= 10_000 && n.id < 900_000 {
+                // Columna + (en planta baja) la escalera, que se apoya
+                // en los tres tramos cercanos con regla de mayoría.
+                let column: Vec<u32> =
+                    n.supports.iter().copied().filter(|&x| x != 900_000).collect();
+                assert!(column.len() <= 1, "nodo {} apoya en {column:?}", n.id);
+                if let Some(&sup) = column.first() {
+                    assert_eq!(sup, n.id + 200, "apoya solo al tramo de encima");
+                }
+            }
+        }
+        // Colores de mobiliario (tejido/alfombra/libros) en la capa interior.
+        let mut furniture_prims = 0;
+        for node in &out.scenes[3] {
+            for (_, color, _) in &node.colored {
+                let (r, g, b) = (color[0], color[1], color[2]);
+                if (r - g).abs() > 0.08 || (g - b).abs() > 0.10 {
+                    furniture_prims += 1;
+                }
+            }
+        }
+        assert!(furniture_prims >= 20, "interior amueblado: {furniture_prims} primitivas");
     }
 }

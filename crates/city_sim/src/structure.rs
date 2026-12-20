@@ -46,7 +46,12 @@ impl StructuralGraph {
             }
             supports_idx[i] = s;
         }
-        let g = Self { nodes, index, supported_by, supports_idx, pending: VecDeque::new() };
+        // Barrido inicial: todo nodo se comprueba en el primer
+        // `resolve_cascades`. Sin esto, un grafo construido con apoyos ya
+        // colapsados (recarga de partida) dejaba nodos flotando para
+        // siempre porque nadie los encolaba (Nico, 2026-12-20).
+        let pending: VecDeque<usize> = (0..nodes.len()).collect();
+        let g = Self { nodes, index, supported_by, supports_idx, pending };
         Ok(g)
     }
 
@@ -88,6 +93,23 @@ impl StructuralGraph {
         Some(state)
     }
 
+    /// ¿Queda camino de apoyos intactos desde `i` hasta un anclaje?
+    fn has_ground_path(&self, i: usize) -> bool {
+        let mut seen = vec![false; self.nodes.len()];
+        let mut stack = vec![i];
+        while let Some(j) = stack.pop() {
+            if seen[j] || self.nodes[j].state == NodeState::Collapsed {
+                continue;
+            }
+            seen[j] = true;
+            if self.nodes[j].is_ground_anchor {
+                return true;
+            }
+            stack.extend_from_slice(&self.supported_by[j]);
+        }
+        false
+    }
+
     fn enqueue_supports(&mut self, i: usize) {
         for k in 0..self.supports_idx[i].len() {
             self.pending.push_back(self.supports_idx[i][k]);
@@ -104,17 +126,27 @@ impl StructuralGraph {
             if n.state == NodeState::Collapsed || n.is_ground_anchor {
                 continue;
             }
-            // Peso: un nodo no aguanta en voladizo con la mayoría de sus
-            // apoyos caídos (Nico, 2026-12-20: las plantas sobre el hueco
-            // quedaban suspendidas como un puente porque un solo vecino
-            // intacto las sostenía). Con un apoyo de tres perdido hace de
-            // dintel; con dos, cae. Sin apoyos (cubierta procedural) cae.
+            // Peso y camino al suelo (Nico, 2026-12-20: paños y una pared
+            // entera levitando a media altura). Un nodo cae si:
+            //  - no tiene apoyos (sin camino posible), o
+            //  - ha perdido la mitad o más de sus apoyos (antes hacía falta
+            //    mayoría estricta: con 1 de 2 o 2 de 4 perdidos quedaba en
+            //    voladizo permanente), o
+            //  - ningún apoyo intacto le da camino hasta un anclaje de
+            //    suelo (cadena rota aunque el apoyo directo siga en pie,
+            //    p. ej. anclaje caído o grafo recargado a medias).
+            // Con 1 de 3 perdido aún hace de dintel (escalera); los paños
+            // importados ya no dependen de eso: cada tramo se apoya solo
+            // en el tramo de debajo (city_procgen v7), así que romper la
+            // planta baja tumba la columna entera, sin puente lateral.
             let supporters = &self.supported_by[i];
             let lost = supporters
                 .iter()
                 .filter(|&&j| self.nodes[j].state == NodeState::Collapsed)
                 .count();
-            let unsupported = lost * 2 > supporters.len();
+            let unsupported = supporters.is_empty()
+                || (lost > 0 && lost * 2 >= supporters.len())
+                || !self.has_ground_path(i);
             if unsupported {
                 self.nodes[i].state = NodeState::Collapsed;
                 out.push(self.nodes[i].id);
@@ -161,5 +193,53 @@ mod tests {
         assert!(g.resolve_cascades(None).is_empty(), "un apoyo de tres: dintel");
         g.set_hp(StructuralNodeId(3), 0.0, 0.5);
         assert_eq!(g.resolve_cascades(None), vec![StructuralNodeId(4)], "dos de tres: cae");
+    }
+    /// Mitad de apoyos perdida = voladizo: cae (antes exigía mayoría
+    /// estricta y el paño quedaba levitando con 1 de 2 apoyos).
+    #[test]
+    fn half_of_supports_lost_collapses() {
+        let mut g = StructuralGraph::new(vec![
+            mk(1, true, &[2, 3]),
+            mk(2, false, &[4]),
+            mk(3, false, &[4]),
+            mk(4, false, &[]),
+        ])
+        .unwrap();
+        assert!(g.resolve_cascades(None).is_empty(), "intacto: nada cae");
+        g.set_hp(StructuralNodeId(2), 0.0, 0.5);
+        assert_eq!(g.resolve_cascades(None), vec![StructuralNodeId(4)]);
+    }
+
+    /// Grafo recargado con el apoyo ya colapsado: el barrido inicial
+    /// tumba lo que quedó sin camino al suelo, sin esperar a otro daño.
+    #[test]
+    fn pre_collapsed_support_drops_floaters_on_first_resolve() {
+        let mut nodes = vec![mk(1, true, &[2]), mk(2, false, &[3]), mk(3, false, &[4]), mk(4, false, &[])];
+        nodes[1].state = NodeState::Collapsed;
+        nodes[1].hp = 0.0;
+        let mut g = StructuralGraph::new(nodes).unwrap();
+        assert_eq!(
+            g.resolve_cascades(None),
+            vec![StructuralNodeId(3), StructuralNodeId(4)],
+            "la columna sobre el apoyo caído cae entera"
+        );
+    }
+
+    /// Anclaje caído: aunque el apoyo directo siga intacto, sin camino
+    /// al suelo todo cae.
+    #[test]
+    fn collapsed_anchor_breaks_ground_path() {
+        let mut g = StructuralGraph::new(vec![
+            mk(1, true, &[2]),
+            mk(2, false, &[3]),
+            mk(3, false, &[]),
+        ])
+        .unwrap();
+        assert!(g.resolve_cascades(None).is_empty());
+        g.set_hp(StructuralNodeId(1), 0.0, 0.5);
+        assert_eq!(
+            g.resolve_cascades(None),
+            vec![StructuralNodeId(2), StructuralNodeId(3)]
+        );
     }
 }

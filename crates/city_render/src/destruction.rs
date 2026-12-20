@@ -60,6 +60,8 @@ pub struct Scorch {
     pub radius_m: f32,
     pub seed: u32,
     pub strength: f32,
+    /// Color sRGB: quemado casi negro o polvo asentado gris parduzco.
+    pub color: [f32; 3],
 }
 
 /// Grietas radiales sobre un nodo dañado que sigue en pie. El transform fija
@@ -91,31 +93,21 @@ fn quantize(c: [f32; 3]) -> [u8; 3] {
 }
 
 fn radial_texture(images: &mut Assets<Image>, scorch: bool) -> Handle<Image> {
-    const N: u32 = 96;
+    // 256 px y grumo suave de baja frecuencia (v7): a 96 px con ruido
+    // angular agudo salían manchas negras pixeladas (Nico, 2026-12-20).
+    const N: u32 = 256;
     let mut data = Vec::with_capacity((N * N * 4) as usize);
     for y in 0..N {
         for x in 0..N {
             let (dx, dy) = ((x as f32 + 0.5) / N as f32 * 2.0 - 1.0, (y as f32 + 0.5) / N as f32 * 2.0 - 1.0);
             let r = (dx * dx + dy * dy).sqrt();
-            let ang = dy.atan2(dx);
-            // Borde irregular: ruido determinista por ángulo y radio.
-            let noise = 0.82
-                + 0.18 * (ang * 7.0 + r * 9.0).sin()
-                + 0.10 * (ang * 13.0 - r * 17.0).sin();
-            let a = if scorch {
-                // Quemado: mancha difusa con grumos, sin remolino (el ruido
-                // angular anterior dibujaba una espiral). Centro suave,
-                // borde que se apaga a parches.
-                let blotch = 0.72
-                    + 0.16 * (dx * 9.0 + dy * 5.0).sin()
-                    + 0.12 * (dx * 17.0 - dy * 13.0).sin()
-                    + 0.08 * (dx * 29.0 + dy * 23.0).sin();
-                let edge = (1.0 - r * blotch).clamp(0.0, 1.0);
-                (edge * edge * (3.0 - 2.0 * edge)).powf(1.6)
-            } else {
-                let edge = (1.0 - r * noise).clamp(0.0, 1.0);
-                edge * edge * (3.0 - 2.0 * edge)
-            };
+            let blotch = 0.86
+                + 0.08 * (dx * 3.1 + dy * 1.7).sin()
+                + 0.06 * (dx * 5.3 - dy * 4.1 + 1.3).sin()
+                + 0.04 * (dx * 8.7 + dy * 6.9 + 2.1).sin();
+            let edge = (1.0 - r * blotch).clamp(0.0, 1.0);
+            let smooth = edge * edge * (3.0 - 2.0 * edge);
+            let a = if scorch { smooth.powf(1.5) } else { smooth.powf(1.25) };
             data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
         }
     }
@@ -137,7 +129,7 @@ impl FxAssets {
         alpha: f32,
         scorch: bool,
     ) -> Handle<StandardMaterial> {
-        let step = (alpha.clamp(0.0, 1.0) * 12.0).round() as u8;
+        let step = (alpha.clamp(0.0, 1.0) * 32.0).round() as u8;
         let key = (quantize(color), step, scorch);
         if let Some(h) = self.puff_materials.get(&key) {
             return h.clone();
@@ -152,7 +144,7 @@ impl FxAssets {
                 .clone()
         };
         let h = materials.add(StandardMaterial {
-            base_color: Color::srgba(color[0], color[1], color[2], step as f32 / 12.0),
+            base_color: Color::srgba(color[0], color[1], color[2], step as f32 / 32.0),
             base_color_texture: Some(texture),
             alpha_mode: AlphaMode::Blend,
             unlit: true,
@@ -187,7 +179,7 @@ impl FxAssets {
                 })
             })
             .clone();
-        let key = (variant % 6, quantize(color));
+        let key = (variant % 12, quantize(color));
         let mesh = self
             .chunk_meshes
             .entry(key)
@@ -240,14 +232,14 @@ fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
     for (i, c) in corner.iter_mut().enumerate() {
         for (axis, v) in c.iter_mut().enumerate() {
             let base = if (i >> axis) & 1 == 1 { 0.5 } else { -0.5 };
-            *v = base + rng.range(-0.035, 0.035);
+            *v = base + rng.range(-0.07, 0.07);
         }
     }
     // Una esquina de la cara exterior ligeramente desportillada.
     let chip = 4 + (variant as usize % 4);
-    corner[chip][2] -= 0.05;
-    corner[chip][0] *= 0.88;
-    corner[chip][1] *= 0.88;
+    corner[chip][2] -= 0.10;
+    corner[chip][0] *= 0.80;
+    corner[chip][1] *= 0.80;
 
     // Fractura: mortero oscuro teñido por la pieza, no crema pálida (los
     // fragmentos salían blancos porque 5 de 6 caras eran casi crema).
@@ -272,7 +264,7 @@ fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
             pos.push(v.to_array());
             nor.push(n.to_array());
             // Variación leve por vértice: la fractura no es un color plano.
-            let shade = 0.84 + 0.14 * rng.f32();
+            let shade = 0.72 + 0.30 * rng.f32();
             let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
             col.push(srgb_to_linear(c));
             uv.push([0.0, 0.0]);
@@ -302,7 +294,7 @@ pub fn add_debris_visuals(
         return;
     };
     for (e, d) in &q {
-        let (mesh, mat) = fx.chunk(meshes, materials, (d.seed % 6) as u8, d.color);
+        let (mesh, mat) = fx.chunk(meshes, materials, (d.seed % 12) as u8, d.color);
         commands.spawn((
             Name::new("fragmento"),
             Mesh3d(mesh),
@@ -399,7 +391,7 @@ pub fn step_puffs(
         tf.scale = Vec3::splat(size);
         tf.rotation = cam_rot;
         // Alfa: entra rápido, sale suave. Material compartido por pasos.
-        let fade = (u * 6.0).min(1.0) * (1.0 - u).powf(1.4);
+        let fade = (u * 6.0).min(1.0) * (1.0 - u).powf(1.8);
         let mat = fx.puff_material(materials, images, puff.color, puff.alpha * fade, false);
         match material {
             Some(mut m) => {
@@ -516,20 +508,29 @@ pub fn add_mound_visuals(
             Transform::from_scale(Vec3::new(mound.extent[0] * 0.5, mound.height_m, mound.extent[1] * 0.5)),
             ChildOf(group),
         ));
-        // Piedras sueltas sobre la superficie, con colores del edificio.
+        // Piedras sueltas sobre la superficie (v7): más, de tamaños muy
+        // dispares y tonos mezclados (fachada, mortero, ladrillo, gris),
+        // no un montículo de cajas crema casi idénticas (Nico, 2026-12-20).
         let mut rng = Rng(mound.seed ^ 0x77aa);
-        for _ in 0..16 {
-            let (a, r) = (rng.range(0.0, std::f32::consts::TAU), rng.f32().sqrt() * 0.85);
+        for _ in 0..42 {
+            let (a, r) = (rng.range(0.0, std::f32::consts::TAU), rng.f32().sqrt() * 0.92);
             let (x, z) = (a.cos() * r, a.sin() * r);
             let y = mound_height(r) * mound.height_m;
-            let tint = if rng.f32() < 0.55 {
-                mound.color
+            let roll = rng.f32();
+            let tint = if roll < 0.40 {
+                let shade = rng.range(0.78, 1.05);
+                mound.color.map(|c| (c * shade).min(1.0))
+            } else if roll < 0.65 {
+                mix(mound.color, [0.52, 0.48, 0.42], 0.55)
+            } else if roll < 0.85 {
+                mix(mound.color, [0.58, 0.34, 0.24], 0.5)
             } else {
-                mix(mound.color, [0.55, 0.50, 0.44], 0.45)
+                mix(mound.color, [0.38, 0.37, 0.36], 0.55)
             };
             let (stone_mesh, stone_mat) =
-                fx.chunk(meshes, materials, (rng.next() % 6) as u8, tint);
-            let s = rng.range(0.10, 0.34);
+                fx.chunk(meshes, materials, (rng.next() % 12) as u8, tint);
+            // Muchos cascotes pequeños, pocos bloques grandes.
+            let s = 0.06 + rng.f32().powi(2) * 0.42;
             commands.spawn((
                 Mesh3d(stone_mesh),
                 MeshMaterial3d(stone_mat),
@@ -540,10 +541,24 @@ pub fn add_mound_visuals(
                         rng.range(0.0, 3.0),
                         rng.range(0.0, 3.0),
                     ))
-                    .with_scale(Vec3::new(s, s * rng.range(0.5, 0.9), s * rng.range(0.6, 1.0))),
+                    .with_scale(Vec3::new(s * rng.range(0.7, 1.6), s * rng.range(0.35, 0.8), s * rng.range(0.6, 1.3))),
                 ChildOf(group),
             ));
         }
+        // Polvo asentado: velo claro sobre el suelo alrededor del
+        // montículo, como queda tras un derrumbe (v7).
+        commands.spawn((
+            Name::new("polvo asentado"),
+            Scorch {
+                radius_m: mound.extent[0].max(mound.extent[1]) * 0.62,
+                seed: mound.seed,
+                strength: 0.32,
+                color: [0.62, 0.57, 0.49],
+            },
+            Transform::from_xyz(tf.translation.x, 0.02, tf.translation.z)
+                .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            Visibility::default(),
+        ));
         // Polvo del asentamiento, en el borde del montículo.
         for i in 0..6 {
             if puff_budget == 0 {
@@ -677,7 +692,7 @@ pub fn add_scorch_visuals(
     };
     for (e, scorch) in &q {
         let quad = fx.quad(meshes);
-        let mat = fx.puff_material(materials, images, [0.05, 0.04, 0.035], scorch.strength, true);
+        let mat = fx.puff_material(materials, images, scorch.color, scorch.strength, true);
         commands.spawn((
             Name::new("quemado"),
             bevy::light::NotShadowCaster,
@@ -708,17 +723,10 @@ pub fn add_crack_visuals(
         return;
     };
     for (e, cracks) in &q {
-        // Hollín.
-        let quad = fx.quad(meshes);
-        let soot = fx.puff_material(materials, images, [0.07, 0.06, 0.05], 0.12, true);
-        commands.spawn((
-            bevy::light::NotShadowCaster,
-            Mesh3d(quad),
-            MeshMaterial3d(soot),
-            Transform::from_xyz(0.0, 0.0, 0.015)
-                .with_scale(Vec3::splat(cracks.radius_m * 0.9)),
-            ChildOf(e),
-        ));
+        // Sin velo de hollín (v7): era la mancha negra pixelada que
+        // quedaba flotando donde explotó, sin disiparse nunca
+        // (Nico, 2026-12-20). Solo cintas de grieta finas.
+        let _ = images;
         // Cintas de grieta.
         let mat = fx
             .crack_material

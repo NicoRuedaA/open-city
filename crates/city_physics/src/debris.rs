@@ -38,7 +38,7 @@ pub const DEBRIS_MAX_PER_BATCH: usize = 520;
 /// Fragmentos máximos vivos en escena; al superarlo caen los dormidos viejos.
 pub const DEBRIS_MAX_TOTAL: usize = 650;
 /// Área de superficie (m²) que representa un fragmento típico.
-const AREA_PER_FRAGMENT_M2: f32 = 0.85;
+const AREA_PER_FRAGMENT_M2: f32 = 0.55;
 
 /// Retardo del crujido antes de romperse, según la altura del nodo: la
 /// planta baja cede primero y la cubierta llega ~0,4 s después. Sin
@@ -340,18 +340,45 @@ pub fn step_collapsing(
         for (surface, &n) in surfaces.iter().zip(&per_prim) {
             for _ in 0..n {
                 let (point, normal) = surface.sample(&mut rng);
-                // Tamaño variado: muchos pequeños, algunos grandes.
-                let f = rng.range(0.45, 1.0) * rng.range(0.7, 1.35);
-                // Sin cuñas: lados parecidos y grosor mínimo respecto al
-                // lado mayor; antes una pieza de 1,05×0,14×0,08 era un
-                // pináculo triangular al girar (Nico, 2026-12-20).
-                let sx = (base_size * f * rng.range(0.8, 1.2)).clamp(0.16, 0.9);
-                let sy = (base_size * f * rng.range(0.8, 1.2))
-                    .clamp(sx * 0.55, sx * 1.8)
-                    .clamp(0.16, 0.9);
-                let thick = (base_size * 0.42 * f)
-                    .clamp(0.10, 0.36)
-                    .max(sx.max(sy) * 0.24);
+                // Tamaño muy dispar (v7): cascote pequeño la mitad de las
+                // veces, bloque mediano, y de vez en cuando una losa
+                // grande. Antes todo salía ~0,5 m crema: montículo de
+                // cajas casi idénticas (Nico, 2026-12-20).
+                let roll = rng.f32();
+                let f = if roll < 0.5 {
+                    rng.range(0.18, 0.45)
+                } else if roll < 0.88 {
+                    rng.range(0.45, 0.95)
+                } else {
+                    rng.range(0.95, 1.55)
+                };
+                // Forma variada sin cuñas: ladrillo, losa o bloque, con
+                // grosor mínimo respecto al lado mayor.
+                let sx = (base_size * f * rng.range(0.65, 1.5)).clamp(0.08, 1.05);
+                let sy = (base_size * f * rng.range(0.55, 1.35))
+                    .clamp(sx * 0.38, sx * 2.2)
+                    .clamp(0.08, 0.95);
+                let thick = (base_size * rng.range(0.22, 0.55) * f)
+                    .clamp(0.06, 0.42)
+                    .max(sx.max(sy) * 0.20);
+                // Tono por fragmento, cuantizado para acotar la caché de
+                // mallas: fachada aclarada/oscurecida, mortero, ladrillo
+                // o gris de hormigón según el azar.
+                let shade = 0.78 + (rng.next() % 6) as f32 * 0.07;
+                let base_c = surface.color.map(|c| (c * shade).min(1.0));
+                let mix_to = |target: [f32; 3], t: f32| {
+                    [
+                        base_c[0] + (target[0] - base_c[0]) * t,
+                        base_c[1] + (target[1] - base_c[1]) * t,
+                        base_c[2] + (target[2] - base_c[2]) * t,
+                    ]
+                };
+                let frag_color = match rng.next() % 10 {
+                    0..=4 => base_c,
+                    5..=6 => mix_to([0.52, 0.48, 0.42], 0.55),
+                    7..=8 => mix_to([0.58, 0.34, 0.24], 0.5),
+                    _ => mix_to([0.40, 0.39, 0.38], 0.55),
+                };
                 // Base local: +Z hacia fuera de la superficie (cara de fachada).
                 let tangent = if normal.y.abs() > 0.9 {
                     Vec3::X
@@ -391,7 +418,7 @@ pub fn step_collapsing(
                         size: [sx, sy, thick],
                         parcel: mesh.parcel,
                         node: mesh.node,
-                        color: surface.color,
+                        color: frag_color,
                         seed,
                     },
                     Transform::from_translation(pos).with_rotation(rot),
@@ -452,7 +479,7 @@ mod tests {
     #[test]
     fn fragment_count_scales_and_caps() {
         assert_eq!(fragment_count(3.0, DEBRIS_MAX_PER_NODE), 8);
-        assert_eq!(fragment_count(40.0, DEBRIS_MAX_PER_NODE), 48);
+        assert_eq!(fragment_count(40.0, DEBRIS_MAX_PER_NODE), 73);
         assert_eq!(fragment_count(1200.0, DEBRIS_MAX_PER_NODE), DEBRIS_MAX_PER_NODE);
         assert_eq!(fragment_count(1200.0, 24), 24, "presupuesto de cascada");
     }
