@@ -89,6 +89,10 @@ Las marquesinas de setas, los bancos, las farolas, el reloj-barómetro y la esta
 
 El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quiosco, almogàver y edificios de la plaza) y los coches del tráfico salvo el taxi son modelos procedurales propios del proyecto, generados por código (`city_render::plaza`, `city_app::traffic`), licencia CC0-1.0.
 
+## Materiales héroe de la Plaça d'Espanya (CC0)
+
+Las texturas PBR de las fachadas héroe (marès del Hostal Términus, piedra de la estación de Sóller, celosías del Intermodal y de la torre, crema y persianas verdes del edificio curvo, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento, y los rótulos) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`.
+
 ## Personajes Rocketbox
 
 Avatares y animaciones de la biblioteca Microsoft Rocketbox, licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en `assets/rocketbox/README.md`.

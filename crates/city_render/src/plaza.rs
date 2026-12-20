@@ -12,9 +12,19 @@
 //! palmeras datileras y setos) es CC0 con detalle real: ficus escaneados
 //! Poly Haven, palmera Mint y topiaria procedural con atlas CC0
 //! (`assets/vegetation/`, GLB hi/lo instanciados con LOD por distancia).
+//! Materiales héroe (3ª iteración, 2026-12-20): texturas PBR procedurales
+//! propias CC0 en `assets/materials/hero/` (albedo+normal+roughness,
+//! generadas por `tools/materials/generate_hero.py`): marès y persianas
+//! negras del Términus con rótulo, piedra/teja/rótulo de Sóller, celosía
+//! y rótulo del Intermodal, crema/balcones/persianas verdes del curvo,
+//! celosía vertical oscura y rótulo rojo de la torre, pavimento oscuro
+//! con piezas claras, acera gris, césped y roca del monumento. Las UV de
+//! cajas y prismas van en metros (1 repetición = 4 m) para que la textura
+//! no se estire según el tamaño de la pieza.
 //! Coordenadas: distrito 1 = x 256..512 (este), z 0..256 (sur).
 
 use bevy::asset::RenderAssetUsages;
+use bevy::image::{ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 
@@ -22,30 +32,43 @@ use bevy::prelude::*;
 pub struct PlazaPiece;
 
 struct Palette {
-    cream: Handle<StandardMaterial>,
     cream_dark: Handle<StandardMaterial>,
-    joint: Handle<StandardMaterial>,
     sand: Handle<StandardMaterial>,
     asphalt: Handle<StandardMaterial>,
     line_white: Handle<StandardMaterial>,
     line_yellow: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
-    stone_dark: Handle<StandardMaterial>,
     rock: Handle<StandardMaterial>,
     bronze: Handle<StandardMaterial>,
     bronze_dark: Handle<StandardMaterial>,
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
     soil: Handle<StandardMaterial>,
-    lawn: Handle<StandardMaterial>,
     hedge: Handle<StandardMaterial>,
-    water: Handle<StandardMaterial>,
     white: Handle<StandardMaterial>,
     ceramic: Handle<StandardMaterial>,
-    slate: Handle<StandardMaterial>,
-    terracotta: Handle<StandardMaterial>,
     glass_dark: Handle<StandardMaterial>,
     clock_face: Handle<StandardMaterial>,
+    // Materiales héroe texturizados (assets/materials/hero/, CC0 propio).
+    mares: Handle<StandardMaterial>,
+    piedra: Handle<StandardMaterial>,
+    crema_tex: Handle<StandardMaterial>,
+    celosia_i: Handle<StandardMaterial>,
+    celosia_t: Handle<StandardMaterial>,
+    persiana_v: Handle<StandardMaterial>,
+    persiana_n: Handle<StandardMaterial>,
+    teja_tex: Handle<StandardMaterial>,
+    pavimento: Handle<StandardMaterial>,
+    acera: Handle<StandardMaterial>,
+    cesped: Handle<StandardMaterial>,
+    seto_tex: Handle<StandardMaterial>,
+    roca_tex: Handle<StandardMaterial>,
+    agua_tex: Handle<StandardMaterial>,
+    glass_shop: Handle<StandardMaterial>,
+    rotulo_terminus: Handle<StandardMaterial>,
+    rotulo_soller: Handle<StandardMaterial>,
+    rotulo_intermodal: Handle<StandardMaterial>,
+    rotulo_torre: Handle<StandardMaterial>,
 }
 
 fn mat(
@@ -63,6 +86,47 @@ fn mat(
     })
 }
 
+/// Material PBR con mapas propios: albedo sRGB, normal y roughness lineales,
+/// repetición (wrap) y filtrado lineal con mipmaps. `uv_scale` ajusta el
+/// ritmo (p. ej. lamas de persiana más finas que el tile de 4 m). El canal B
+/// del mapa de roughness no crea metal porque `metallic` queda a 0.
+fn tex_mat(
+    materials: &mut Assets<StandardMaterial>,
+    assets: &AssetServer,
+    name: &str,
+    uv_scale: Vec2,
+    tint: Color,
+) -> Handle<StandardMaterial> {
+    let load = |suffix: &str, srgb: bool| {
+        assets
+            .load_builder()
+            .with_settings(move |s: &mut ImageLoaderSettings| {
+                s.is_srgb = srgb;
+                s.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                    address_mode_u: ImageAddressMode::Repeat,
+                    address_mode_v: ImageAddressMode::Repeat,
+                    mag_filter: ImageFilterMode::Linear,
+                    min_filter: ImageFilterMode::Linear,
+                    mipmap_filter: ImageFilterMode::Linear,
+                    anisotropy_clamp: 8,
+                    ..default()
+                });
+            })
+            .load(format!("materials/hero/{name}_{suffix}.png"))
+    };
+    materials.add(StandardMaterial {
+        base_color: tint,
+        base_color_texture: Some(load("albedo", true)),
+        normal_map_texture: Some(load("normal", false)),
+        metallic_roughness_texture: Some(load("rough", false)),
+        perceptual_roughness: 1.0,
+        metallic: 0.0,
+        uv_transform: bevy::math::Affine2::from_scale(uv_scale),
+        cull_mode: None,
+        ..default()
+    })
+}
+
 struct Builder<'a, 'w, 's> {
     commands: &'a mut Commands<'w, 's>,
     meshes: &'a mut Assets<Mesh>,
@@ -72,6 +136,46 @@ struct Builder<'a, 'w, 's> {
 }
 
 impl Builder<'_, '_, '_> {
+    /// Caja con UV por cara en metros/4: la textura repite cada 4 m sea cual
+    /// sea el tamaño de la pieza (sin estirados en fachadas ni suelos).
+    fn box_mesh(size: Vec3) -> Mesh {
+        let h = size / 2.0;
+        // (normal, esquina, eje u, eje v) por cara, u×v = normal saliente.
+        let faces: [(Vec3, Vec3, Vec3, Vec3); 6] = [
+            (Vec3::X, Vec3::new(h.x, -h.y, h.z), Vec3::new(0.0, 0.0, -size.z), Vec3::new(0.0, size.y, 0.0)),
+            (Vec3::NEG_X, Vec3::new(-h.x, -h.y, -h.z), Vec3::new(0.0, 0.0, size.z), Vec3::new(0.0, size.y, 0.0)),
+            (Vec3::Y, Vec3::new(-h.x, h.y, h.z), Vec3::new(size.x, 0.0, 0.0), Vec3::new(0.0, 0.0, -size.z)),
+            (Vec3::NEG_Y, Vec3::new(-h.x, -h.y, -h.z), Vec3::new(size.x, 0.0, 0.0), Vec3::new(0.0, 0.0, size.z)),
+            (Vec3::Z, Vec3::new(-h.x, -h.y, h.z), Vec3::new(size.x, 0.0, 0.0), Vec3::new(0.0, size.y, 0.0)),
+            (Vec3::NEG_Z, Vec3::new(h.x, -h.y, -h.z), Vec3::new(-size.x, 0.0, 0.0), Vec3::new(0.0, size.y, 0.0)),
+        ];
+        let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (n, o, u, v) in faces {
+            let base = pos.len() as u32;
+            for (a, b) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+                pos.push((o + u * a + v * b).to_array());
+                nor.push(n.to_array());
+                uv.push([a * u.length() / 4.0, b * v.length() / 4.0]);
+            }
+            idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+        let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+        mesh.insert_indices(Indices::U32(idx));
+        mesh
+    }
+
+    /// Panel plano de rótulo (UV 0..1, texto sin deformar), frente a +Z local.
+    fn panel(&mut self, center: Vec3, w: f32, h: f32, rot: Quat, material: &Handle<StandardMaterial>) {
+        self.piece(
+            Rectangle::new(w, h).into(),
+            material,
+            Transform::from_translation(center).with_rotation(rot),
+        );
+    }
+
     fn piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
         self.commands.spawn((
             PlazaPiece,
@@ -94,7 +198,7 @@ impl Builder<'_, '_, '_> {
     ) {
         let (sx, sz) = (x1 - x0, z1 - z0);
         self.piece(
-            Cuboid::new(sx, thickness, sz).into(),
+            Self::box_mesh(Vec3::new(sx, thickness, sz)),
             material,
             Transform::from_xyz(x0 + sx / 2.0, top - thickness / 2.0, z0 + sz / 2.0),
         );
@@ -141,7 +245,8 @@ impl Builder<'_, '_, '_> {
             }
             idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
-        let uv = vec![[0.0, 0.0]; pos.len()];
+        // UV en metros de mundo/4 (tile de 4 m, como las cajas).
+        let uv: Vec<[f32; 2]> = pos.iter().map(|p| [p[0] / 4.0, p[2] / 4.0]).collect();
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
@@ -155,7 +260,7 @@ impl Builder<'_, '_, '_> {
 
     fn raised_box(&mut self, center: Vec3, size: Vec3, material: &Handle<StandardMaterial>) {
         self.piece(
-            Cuboid::from_size(size).into(),
+            Self::box_mesh(size),
             material,
             Transform::from_translation(center),
         );
@@ -164,7 +269,7 @@ impl Builder<'_, '_, '_> {
 
     fn box_at(&mut self, center: Vec3, size: Vec3, material: &Handle<StandardMaterial>) {
         self.piece(
-            Cuboid::from_size(size).into(),
+            Self::box_mesh(size),
             material,
             Transform::from_translation(center),
         );
@@ -178,7 +283,7 @@ impl Builder<'_, '_, '_> {
         material: &Handle<StandardMaterial>,
     ) {
         self.piece(
-            Cuboid::from_size(size).into(),
+            Self::box_mesh(size),
             material,
             Transform::from_translation(center).with_rotation(rot),
         );
@@ -309,7 +414,7 @@ impl Builder<'_, '_, '_> {
             nor.extend_from_slice(&[n.to_array(), n.to_array(), n.to_array()]);
             idx.extend_from_slice(&[start, start + 1, start + 2]);
         }
-        let uv = vec![[0.0, 0.0]; pos.len()];
+        let uv: Vec<[f32; 2]> = pos.iter().map(|p| [p[0] / 4.0, p[2] / 4.0]).collect();
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
@@ -361,15 +466,12 @@ pub fn spawn_plaza(
     assets: &AssetServer,
 ) -> Vec<(Vec3, Vec3, Quat)> {
     let pal = Palette {
-        cream: mat(materials, 0.63, 0.64, 0.65, 0.95),
-        cream_dark: mat(materials, 0.55, 0.54, 0.50, 0.95),
-        joint: mat(materials, 0.34, 0.35, 0.36, 0.95),
-        sand: mat(materials, 0.80, 0.70, 0.52, 1.0),
+        cream_dark: mat(materials, 0.44, 0.43, 0.40, 0.95),
+        sand: mat(materials, 0.60, 0.52, 0.40, 1.0),
         asphalt: mat(materials, 0.20, 0.20, 0.22, 0.9),
         line_white: mat(materials, 0.92, 0.92, 0.90, 0.8),
         line_yellow: mat(materials, 0.85, 0.68, 0.20, 0.8),
         stone: mat(materials, 0.78, 0.72, 0.61, 0.9),
-        stone_dark: mat(materials, 0.58, 0.52, 0.44, 0.9),
         rock: mat(materials, 0.50, 0.46, 0.40, 1.0),
         bronze: materials.add(StandardMaterial {
             base_color: Color::srgb(0.30, 0.23, 0.15),
@@ -386,21 +488,38 @@ pub fn spawn_plaza(
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
         soil: mat(materials, 0.34, 0.27, 0.19, 1.0),
-        lawn: mat(materials, 0.36, 0.52, 0.30, 1.0),
         hedge: mat(materials, 0.20, 0.38, 0.22, 1.0),
-        water: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.13, 0.30, 0.32),
-            perceptual_roughness: 0.35,
-            metallic: 0.0,
+        white: mat(materials, 0.94, 0.94, 0.92, 0.7),
+        ceramic: mat(materials, 0.78, 0.55, 0.32, 0.85),
+        glass_dark: mat(materials, 0.14, 0.20, 0.26, 0.35),
+        clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
+        mares: tex_mat(materials, assets, "mares", Vec2::ONE, Color::WHITE),
+        piedra: tex_mat(materials, assets, "piedra_soller", Vec2::splat(1.6), Color::srgb(0.94, 0.90, 0.84)),
+        // Junta de planta cada 3,15 m (tile 4 m × 1/0,63, dos juntas por tile).
+        crema_tex: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(1.0, 0.93, 0.82)),
+        celosia_i: tex_mat(materials, assets, "celosia_intermodal", Vec2::ONE, Color::WHITE),
+        celosia_t: tex_mat(materials, assets, "celosia_torre", Vec2::ONE, Color::WHITE),
+        // Lamas de persiana de ~7 cm (16 por tile × 3,5).
+        persiana_v: tex_mat(materials, assets, "persiana_verde", Vec2::splat(3.5), Color::WHITE),
+        persiana_n: tex_mat(materials, assets, "persiana_negra", Vec2::splat(3.5), Color::WHITE),
+        teja_tex: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.90, 0.84, 0.80)),
+        pavimento: tex_mat(materials, assets, "pavimento_oscuro", Vec2::splat(0.4), Color::WHITE),
+        acera: tex_mat(materials, assets, "acera_gris", Vec2::ONE, Color::WHITE),
+        cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.74, 0.84, 0.70)),
+        seto_tex: tex_mat(materials, assets, "cesped", Vec2::splat(2.0), Color::srgb(0.45, 0.62, 0.45)),
+        roca_tex: tex_mat(materials, assets, "roca", Vec2::splat(1.8), Color::srgb(0.84, 0.80, 0.74)),
+        agua_tex: tex_mat(materials, assets, "agua", Vec2::ONE, Color::srgb(0.55, 0.72, 0.78)),
+        glass_shop: materials.add(StandardMaterial {
+            base_color: Color::srgb(0.10, 0.16, 0.20),
+            perceptual_roughness: 0.18,
+            metallic: 0.35,
             cull_mode: None,
             ..default()
         }),
-        white: mat(materials, 0.94, 0.94, 0.92, 0.7),
-        ceramic: mat(materials, 0.78, 0.55, 0.32, 0.85),
-        slate: mat(materials, 0.34, 0.35, 0.37, 0.8),
-        terracotta: mat(materials, 0.46, 0.27, 0.19, 0.95),
-        glass_dark: mat(materials, 0.14, 0.20, 0.26, 0.35),
-        clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
+        rotulo_terminus: tex_mat(materials, assets, "rotulo_terminus", Vec2::ONE, Color::WHITE),
+        rotulo_soller: tex_mat(materials, assets, "rotulo_soller", Vec2::ONE, Color::WHITE),
+        rotulo_intermodal: tex_mat(materials, assets, "rotulo_intermodal", Vec2::ONE, Color::WHITE),
+        rotulo_torre: tex_mat(materials, assets, "rotulo_torre", Vec2::ONE, Color::WHITE),
     };
     let mut b = Builder {
         commands,
@@ -437,14 +556,17 @@ fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> 
 /// WNW-ESE cruzando el centro y jardín del monumento al sur de la avenida.
 /// Pavimento de losas grises grandes (fotos a pie), no crema.
 fn ground(b: &mut Builder) {
-    let cream = b.pal.cream.clone();
     let cream_dark = b.pal.cream_dark.clone();
-    let joint = b.pal.joint.clone();
     let asphalt = b.pal.asphalt.clone();
     let white = b.pal.line_white.clone();
     let yellow = b.pal.line_yellow.clone();
-    let lawn = b.pal.lawn.clone();
     let sand = b.pal.sand.clone();
+    // 3ª iteración contra la aérea/fotos: pavimento oscuro de losas grandes
+    // con piezas claras en las explanadas (antes crema casi blanco), acera
+    // gris en paseo y aceras, césped texturizado en las franjas del parque.
+    let cream = b.pal.acera.clone();
+    let lawn = b.pal.cesped.clone();
+    let pavimento = b.pal.pavimento.clone();
 
     // Base de manzana y calles perimetrales.
     b.slab(256.0, 0.0, 512.0, 256.0, -0.09, 0.05, &cream_dark);
@@ -472,7 +594,9 @@ fn ground(b: &mut Builder) {
         b.strip(a, c, 2.6, 0.015, 0.03, &cream);
     }
     // Explanada pavimentada al sur del parque, bajo el abanico y pabellones.
-    b.slab(338.0, 96.0, 438.0, 176.0, -0.01, 0.04, &cream);
+    b.slab(338.0, 96.0, 438.0, 176.0, -0.01, 0.04, &pavimento);
+    // Explanada oeste ante el Términus y la estación (antes base desnuda).
+    b.slab(270.0, 62.0, 342.0, 120.0, -0.015, 0.04, &pavimento);
     // Plaza pavimentada oeste (frente a la estación) y sur (monumento).
     b.prism(
         &[
@@ -483,7 +607,7 @@ fn ground(b: &mut Builder) {
         ],
         -0.01,
         0.04,
-        &cream,
+        &pavimento,
     );
     b.prism(
         &[
@@ -495,64 +619,23 @@ fn ground(b: &mut Builder) {
         ],
         -0.01,
         0.04,
-        &cream,
+        &pavimento,
     );
-    // Despiece de losas grises grandes con juntas oscuras y losas claras
-    // salteadas (foto a pie del edificio curvo).
-    for z in (104..176).step_by(8) {
-        b.strip(
-            (342.0, z as f32),
-            (434.0, z as f32),
-            0.14,
-            0.012,
-            0.02,
-            &joint,
-        );
+    // Bordes de seto recortado en las dos franjas de césped del parque
+    // (en la aérea las franjas van delimitadas, no fundidas con el paseo).
+    let seto = b.pal.seto_tex.clone();
+    for x in [380.2f32, 401.8, 410.2, 431.8] {
+        b.box_at(Vec3::new(x, 0.32, 53.0), Vec3::new(0.9, 0.65, 84.0), &seto);
+        b.collider(Vec3::new(x, 0.4, 53.0), Vec3::new(1.0, 0.8, 84.0));
     }
-    for x in (346..434).step_by(8) {
-        b.strip(
-            (x as f32, 100.0),
-            (x as f32, 174.0),
-            0.14,
-            0.012,
-            0.02,
-            &joint,
-        );
-    }
-    for z in (188..234).step_by(8) {
-        b.strip(
-            (308.0, z as f32),
-            (444.0, z as f32),
-            0.14,
-            0.012,
-            0.02,
-            &joint,
-        );
-    }
-    for x in (312..444).step_by(8) {
-        b.strip(
-            (x as f32, 186.0),
-            (x as f32, 232.0),
-            0.14,
-            0.012,
-            0.02,
-            &joint,
-        );
-    }
-    let light = b.pal.line_white.clone();
-    for (x, z) in [
-        (356.0, 150.0),
-        (388.0, 162.0),
-        (420.0, 148.0),
-        (368.0, 132.0),
-        (330.0, 196.0),
-        (356.0, 226.0),
-        (428.0, 222.0),
-        (404.0, 230.0),
-        (316.0, 214.0),
-        (438.0, 204.0),
-    ] {
-        b.slab(x, z, x + 3.2, z + 2.2, 0.008, 0.02, &light);
+    for z in [9.2f32, 96.8] {
+        for (x0, x1) in [(381.0f32, 401.0f32), (411.0, 431.0)] {
+            b.box_at(
+                Vec3::new((x0 + x1) / 2.0, 0.32, z),
+                Vec3::new(x1 - x0, 0.65, 0.9),
+                &seto,
+            );
+        }
     }
 
     // Les Avingudes en diagonal WNW-ESE con quiebro al este, anchas.
@@ -622,10 +705,10 @@ fn ground(b: &mut Builder) {
 /// setos recortados y palmeras (foto a pie del monumento).
 fn monument(b: &mut Builder) {
     let (cx, cz) = (388.0, 212.0);
-    let stone = b.pal.stone.clone();
-    let stone_dark = b.pal.stone_dark.clone();
-    let rock = b.pal.rock.clone();
-    let water = b.pal.water.clone();
+    let stone = b.pal.piedra.clone();
+    let stone_dark = b.pal.piedra.clone();
+    let rock = b.pal.roca_tex.clone();
+    let water = b.pal.agua_tex.clone();
     let iron = b.pal.iron.clone();
 
     // Murete y lámina ovalada; isla central ovalada.
@@ -635,7 +718,14 @@ fn monument(b: &mut Builder) {
         0.36,
         &stone_dark,
     );
-    b.prism(&ellipse_pts(cx, cz, 20.8, 12.9, 28), 0.38, 0.10, &water);
+    // Borde claro de espuma/piedra entre murete y lámina, y agua más oscura.
+    b.prism(
+        &ellipse_pts(cx, cz, 20.8, 12.9, 28),
+        0.40,
+        0.10,
+        &b.pal.line_white.clone(),
+    );
+    b.prism(&ellipse_pts(cx, cz, 20.1, 12.3, 28), 0.42, 0.10, &water);
     b.prism(&ellipse_pts(cx, cz, 9.5, 6.4, 24), 0.62, 0.66, &stone);
     b.collider(Vec3::new(cx, 0.5, cz - 13.4), Vec3::new(40.0, 1.0, 1.2));
     b.collider(Vec3::new(cx, 0.5, cz + 13.4), Vec3::new(40.0, 1.0, 1.2));
@@ -706,9 +796,9 @@ fn monument(b: &mut Builder) {
     for i in 0..ring.len() {
         let (x, z) = ring[i];
         let (nx, nz) = ring[(i + 1) % ring.len()];
-        b.cylinder(Vec3::new(x, 0.55, z), 0.035, 1.1, &iron);
+        b.cylinder(Vec3::new(x, 0.55, z), 0.045, 1.1, &iron);
         for y in [0.62f32, 1.08] {
-            b.limb(Vec3::new(x, y, z), Vec3::new(nx, y, nz), 0.028, &iron);
+            b.limb(Vec3::new(x, y, z), Vec3::new(nx, y, nz), 0.035, &iron);
         }
     }
     // Setos recortados en anillo exterior y macizos en las esquinas.
@@ -725,7 +815,7 @@ fn monument(b: &mut Builder) {
             if i % 2 == 0 { "seto0" } else { "seto1" },
             Transform::from_xyz(x, -0.10, z) // hundido: sin hueco bajo las tarjetas
                 .with_rotation(Quat::from_rotation_y(yaw))
-                .with_scale(Vec3::new(2.5, 1.0, 1.85)),
+                .with_scale(Vec3::new(3.1, 1.15, 2.2)),
             45.0,
         );
         b.collider(Vec3::new(x, 0.5, z), Vec3::new(3.4, 1.0, 2.6));
@@ -734,6 +824,7 @@ fn monument(b: &mut Builder) {
 
 fn landmarks(b: &mut Builder) {
     block_fillers(b);
+    terminus_facade(b);
     intermodal_fan(b, 406.0, 104.0);
     pavilions(b);
     soller_station(b);
@@ -765,19 +856,59 @@ fn landmarks(b: &mut Builder) {
     street_props(b);
 }
 
+/// Fachada héroe del Hostal Términus sobre su huella Catastro (parcela
+/// d1_0_m01_01, centro 304,48; volumen industrial de 1913, frente sur en
+/// z≈58,4, x 274..311, 4,0+3,4 m): revestimiento de marès con huecos de
+/// persiana negra, bajos de cafetería acristalados y rótulo legible. Es
+/// revestimiento de plaza, no geometría de parcela: si la parcela se
+/// destruye, el revestimiento queda (como el resto de hitos de plaza).
+fn terminus_facade(b: &mut Builder) {
+    let mares = b.pal.mares.clone();
+    let persiana = b.pal.persiana_n.clone();
+    let glass = b.pal.glass_shop.clone();
+    let white = b.pal.white.clone();
+    let (x0, x1, z) = (274.5f32, 311.0f32, 58.66f32);
+    let cx = (x0 + x1) / 2.0;
+    b.box_at(Vec3::new(cx, 3.7, z), Vec3::new(x1 - x0, 7.4, 0.12), &mares);
+    // Zócalo y cornisa.
+    b.box_at(Vec3::new(cx, 0.35, z + 0.05), Vec3::new(x1 - x0, 0.7, 0.2), &b.pal.piedra.clone());
+    b.box_at(Vec3::new(cx, 7.52, z + 0.08), Vec3::new(x1 - x0 + 0.4, 0.28, 0.34), &white);
+    for i in 0..10 {
+        let x = x0 + 2.2 + i as f32 * 3.55;
+        // Bajo de cafetería: escaparate alto con marco.
+        b.box_at(Vec3::new(x, 1.95, z + 0.09), Vec3::new(2.5, 3.3, 0.08), &white);
+        b.box_at(Vec3::new(x, 1.95, z + 0.14), Vec3::new(2.25, 3.05, 0.08), &glass);
+        // Planta alta: ventana con persianas negras a los lados.
+        b.box_at(Vec3::new(x, 5.85, z + 0.09), Vec3::new(1.7, 2.3, 0.08), &white);
+        b.box_at(Vec3::new(x, 5.85, z + 0.14), Vec3::new(1.1, 2.05, 0.08), &glass);
+        for sgn in [-1.0f32, 1.0] {
+            b.box_at(
+                Vec3::new(x + sgn * 0.85, 5.85, z + 0.13),
+                Vec3::new(0.55, 2.05, 0.07),
+                &persiana,
+            );
+        }
+        b.box_at(Vec3::new(x, 4.62, z + 0.16), Vec3::new(2.0, 0.14, 0.3), &white);
+    }
+    // Rótulo entre plantas, sin deformar (16 × 1,9 m, proporción del mapa).
+    let rotulo = b.pal.rotulo_terminus.clone();
+    b.panel(Vec3::new(cx, 4.28, z + 0.22), 15.0, 1.55, Quat::IDENTITY, &rotulo);
+}
+
 /// Masa de manzana de relleno (declarada: sin parcela ni interior) para que
 /// las manzanas del borde tengan la densidad que se ve en la aérea: bloques
 /// perimetrales con patio, cubiertas de teja y grises. No sustituye a las
 /// parcelas Catastro, que quedan delante.
 fn block_fillers(b: &mut Builder) {
-    let cream = b.pal.cream_dark.clone();
-    let terra = b.pal.terracotta.clone();
-    let slate = b.pal.slate.clone();
+    let cream = b.pal.crema_tex.clone();
+    let terra = b.pal.teja_tex.clone();
+    let slate = b.pal.acera.clone();
     let glass = b.pal.glass_dark.clone();
-    // (centro x, z, ancho, fondo, alto, teja)
+    // (centro x, z, ancho, fondo, alto, teja). Sin relleno al sur del
+    // Términus ni al oeste de la estación: en la aérea es explanada abierta
+    // y los rellenos tapaban la fachada héroe (3ª iteración).
     for (x, z, w, d, h, roof) in [
         (306.0, 22.0, 62.0, 14.0, 15.0, true),   // NW norte
-        (300.0, 78.0, 44.0, 20.0, 13.0, false),  // NW sur
         (470.0, 26.0, 52.0, 18.0, 16.0, true),   // NE norte
         (470.0, 82.0, 52.0, 16.0, 14.0, false),  // NE sur
         (446.0, 56.0, 12.0, 44.0, 15.0, true),   // NE oeste
@@ -786,7 +917,6 @@ fn block_fillers(b: &mut Builder) {
         (286.0, 140.0, 22.0, 18.0, 12.0, true),  // oeste
         (306.0, 246.0, 58.0, 14.0, 14.0, false), // sur oeste
         (462.0, 244.0, 64.0, 16.0, 15.0, true),  // sur este
-        (322.0, 104.0, 20.0, 30.0, 13.0, true),  // oeste estación
     ] {
         let r = if roof { &terra } else { &slate };
         b.raised_box(Vec3::new(x, h / 2.0, z), Vec3::new(w, h, d), &cream);
@@ -819,29 +949,34 @@ fn block_fillers(b: &mut Builder) {
 /// semicircular con nervios radiales sobre pilares, boca de acceso acristalada.
 fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
     let white = b.pal.white.clone();
-    let stone_dark = b.pal.stone_dark.clone();
-    let glass = b.pal.glass_dark.clone();
+    let stone_dark = b.pal.iron.clone();
+    let glass = b.pal.glass_shop.clone();
     let ceramic = b.pal.ceramic.clone();
-    // Boca de acceso bajo la cubierta.
+    let celosia = b.pal.celosia_i.clone();
+    // Boca de acceso bajo la cubierta: frente acristalado con montantes y
+    // banda de celosía clara encima, rótulo legible hacia la explanada.
     b.raised_box(
         Vec3::new(cx, 1.1, cz + 4.0),
         Vec3::new(26.0, 2.2, 12.0),
         &glass,
     );
-    for i in 0..6 {
+    for i in 0..7 {
         b.box_at(
-            Vec3::new(cx - 10.0 + i as f32 * 4.0, 1.25, cz + 10.06),
-            Vec3::new(3.2, 2.1, 0.1),
+            Vec3::new(cx - 12.0 + i as f32 * 4.0, 1.25, cz + 10.06),
+            Vec3::new(0.22, 2.3, 0.12),
             &white,
         );
     }
+    b.box_at(Vec3::new(cx, 3.05, cz + 9.6), Vec3::new(26.0, 1.7, 0.9), &celosia);
+    let rotulo = b.pal.rotulo_intermodal.clone();
+    b.panel(Vec3::new(cx + 5.0, 5.5, cz + 10.1), 15.0, 1.9, Quat::IDENTITY, &rotulo);
     // Cubierta: sector de elipse (mitad sur) a 6,5 m, con borde cerámico.
     let mut pts = vec![(cx - 30.0, cz - 4.0), (cx + 30.0, cz - 4.0)];
     for i in 0..=20 {
         let a = i as f32 * std::f32::consts::PI / 20.0;
         pts.push((cx + 30.0 * a.cos(), cz - 4.0 + 24.0 * a.sin()));
     }
-    b.prism(&pts, 6.7, 0.35, &white);
+    b.prism(&pts, 6.7, 0.35, &celosia);
     // Nervios radiales y pilares perimetrales.
     for i in 0..=12 {
         let a = i as f32 * std::f32::consts::PI / 12.0;
@@ -852,7 +987,7 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
             0.16,
             &ceramic,
         );
-        b.cylinder(Vec3::new(ex * 0.98 + cx * 0.02, 3.2, ez), 0.22, 6.4, &white);
+        b.cylinder(Vec3::new(ex * 0.98 + cx * 0.02, 3.2, ez), 0.22, 6.4, &stone_dark);
         b.collider(Vec3::new(ex, 1.2, ez), Vec3::new(0.55, 2.4, 0.55));
     }
     for r in [0.45f32, 0.75] {
@@ -876,12 +1011,12 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
 /// Pabellones al sur del abanico: tres de teja orientados N-S y uno gris,
 /// como se ven en la aérea entre la marquesina y les Avingudes.
 fn pavilions(b: &mut Builder) {
-    let stone = b.pal.stone.clone();
-    let terracotta = b.pal.terracotta.clone();
-    let glass = b.pal.glass_dark.clone();
-    let slate = b.pal.slate.clone();
-    for (i, x) in [382.0f32, 402.0, 422.0].iter().enumerate() {
-        let roof = if i == 2 { &slate } else { &terracotta };
+    let stone = b.pal.piedra.clone();
+    let terracotta = b.pal.teja_tex.clone();
+    let glass = b.pal.glass_shop.clone();
+    for x in [382.0f32, 402.0, 422.0].iter() {
+        // Los tres con teja, como en la aérea (antes el tercero iba gris).
+        let roof = &terracotta;
         b.raised_box(
             Vec3::new(*x, 2.1, 140.0),
             Vec3::new(11.0, 4.2, 19.0),
@@ -897,16 +1032,18 @@ fn pavilions(b: &mut Builder) {
         }
         b.box_at(Vec3::new(*x, 6.35, 140.0), Vec3::new(0.7, 0.3, 20.4), roof);
         for dz in [-6.0f32, 0.0, 6.0] {
-            b.box_at(
-                Vec3::new(x - 5.56, 1.9, 140.0 + dz),
-                Vec3::new(0.12, 2.6, 3.4),
-                &glass,
-            );
-            b.box_at(
-                Vec3::new(x + 5.56, 1.9, 140.0 + dz),
-                Vec3::new(0.12, 2.6, 3.4),
-                &glass,
-            );
+            for sgn in [-1.0f32, 1.0] {
+                b.box_at(
+                    Vec3::new(x + sgn * 5.52, 1.9, 140.0 + dz),
+                    Vec3::new(0.08, 2.85, 3.65),
+                    &b.pal.white.clone(),
+                );
+                b.box_at(
+                    Vec3::new(x + sgn * 5.57, 1.9, 140.0 + dz),
+                    Vec3::new(0.07, 2.6, 3.4),
+                    &glass,
+                );
+            }
         }
     }
 }
@@ -914,10 +1051,10 @@ fn pavilions(b: &mut Builder) {
 /// Estación de Sóller al oeste del parque: edificio largo N-S de piedra con
 /// cubierta de teja, andén y vías en superficie convergiendo hacia el sur.
 fn soller_station(b: &mut Builder) {
-    let stone = b.pal.stone.clone();
-    let stone_dark = b.pal.stone_dark.clone();
-    let terracotta = b.pal.terracotta.clone();
-    let glass = b.pal.glass_dark.clone();
+    let stone = b.pal.piedra.clone();
+    let stone_dark = b.pal.piedra.clone();
+    let terracotta = b.pal.teja_tex.clone();
+    let glass = b.pal.glass_shop.clone();
     let iron = b.pal.iron.clone();
     let wood = b.pal.wood.clone();
     let (x, z) = (352.0, 64.0);
@@ -927,10 +1064,13 @@ fn soller_station(b: &mut Builder) {
         Vec3::new(0.12, 2.0, 72.0),
         &stone_dark,
     );
+    let trim = b.pal.white.clone();
     for i in 0..11 {
         let az = z - 30.0 + i as f32 * 6.0;
+        // Marco claro retranqueado tras cada hueco de andén.
+        b.box_at(Vec3::new(x + 7.04, 2.2, az), Vec3::new(0.1, 3.9, 3.1), &trim);
         b.box_at(
-            Vec3::new(x + 7.08, 2.2, az),
+            Vec3::new(x + 7.10, 2.2, az),
             Vec3::new(0.14, 3.6, 2.8),
             &glass,
         );
@@ -975,6 +1115,15 @@ fn soller_station(b: &mut Builder) {
         Quat::from_rotation_z(0.14),
         &terracotta,
     );
+    // Rótulo en el canto de la marquesina del andén, hacia vías y parque.
+    let rotulo = b.pal.rotulo_soller.clone();
+    b.panel(
+        Vec3::new(367.95, 4.12, 64.0),
+        19.0,
+        1.55,
+        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        &rotulo,
+    );
     // Vías: tres vías N-S al oeste del parque que convergen al sur.
     for (x0, x1) in [(370.0f32, 368.0f32), (374.5, 371.5), (379.0, 375.0)] {
         let (a, c) = ((x0, -2.0f32), (x1, 122.0f32));
@@ -994,9 +1143,11 @@ fn soller_station(b: &mut Builder) {
 /// Edificio curvo de esquina con balcones (foto a pie): frente en arco de
 /// cinco plantas, crema, con balcones corridos y locales en planta baja.
 fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
-    let cream = b.pal.stone.clone();
-    let stone_dark = b.pal.stone_dark.clone();
-    let glass = b.pal.glass_dark.clone();
+    let cream = b.pal.crema_tex.clone();
+    let stone_dark = b.pal.piedra.clone();
+    let glass = b.pal.glass_shop.clone();
+    let persiana = b.pal.persiana_v.clone();
+    let barandilla = b.pal.celosia_t.clone();
     let iron = b.pal.iron.clone();
     let white = b.pal.white.clone();
     // Arco mirando al noreste (hacia la plaza y el monumento).
@@ -1016,7 +1167,7 @@ fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
             Vec3::new(px, 16.65, pz),
             Vec3::new(11.0, 0.3, 4.4),
             rot,
-            &b.pal.terracotta.clone(),
+            &b.pal.teja_tex.clone(),
         );
         for f in 0..5 {
             let y = 2.2 + f as f32 * 3.15;
@@ -1027,6 +1178,18 @@ fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
                 rot,
                 &glass,
             );
+            if f > 0 {
+                // Persianas verdes abiertas a los lados (foto a pie).
+                for sgn in [-1.0f32, 1.0] {
+                    let (tx, tz) = (-dz * sgn, dx * sgn);
+                    b.box_rot(
+                        Vec3::new(fx + tx * 1.18, y, fz + tz * 1.18),
+                        Vec3::new(0.1, 2.15, 0.62),
+                        rot,
+                        &persiana,
+                    );
+                }
+            }
             if f > 0 {
                 let (bx, bz) = (cx + 18.65 * dx, cz + 18.65 * dz);
                 b.box_rot(
@@ -1041,13 +1204,27 @@ fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
                     rot,
                     &iron,
                 );
+                // Frente de barandilla oscura bajo el pasamanos.
+                b.box_rot(
+                    Vec3::new(cx + 19.10 * dx, y - 0.92, cz + 19.10 * dz),
+                    Vec3::new(0.05, 0.52, 2.6),
+                    rot,
+                    &barandilla,
+                );
             } else {
+                // Bajos comerciales: toldo verde y banda de rótulo clara.
                 let (tx, tz) = (cx + 18.5 * dx, cz + 18.5 * dz);
                 b.box_rot(
                     Vec3::new(tx, 3.15, tz),
                     Vec3::new(1.3, 0.12, 3.0),
                     rot,
-                    &b.pal.terracotta.clone(),
+                    &persiana,
+                );
+                b.box_rot(
+                    Vec3::new(cx + 18.22 * dx, 3.55, cz + 18.22 * dz),
+                    Vec3::new(0.1, 0.55, 3.4),
+                    rot,
+                    &white,
                 );
             }
         }
@@ -1064,37 +1241,30 @@ fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
 /// Torre alta de lamas verticales con bloque bajo de balcones al lado
 /// (foto a pie, a la derecha del edificio curvo).
 fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
-    let stone_dark = b.pal.stone_dark.clone();
+    let stone_dark = b.pal.piedra.clone();
     let iron = b.pal.iron.clone();
-    let glass = b.pal.glass_dark.clone();
-    let cream = b.pal.stone.clone();
-    b.raised_box(Vec3::new(cx, 17.0, cz), Vec3::new(17.0, 34.0, 15.0), &cream);
-    // Lamas verticales en las caras oeste y sur.
-    for i in 0..16 {
-        let x = cx - 7.5 + i as f32;
-        b.box_at(
-            Vec3::new(x, 17.0, cz + 7.62),
-            Vec3::new(0.32, 33.0, 0.24),
-            &iron,
-        );
-    }
-    for i in 0..14 {
-        let z = cz - 6.5 + i as f32;
-        b.box_at(
-            Vec3::new(cx - 8.62, 17.0, z),
-            Vec3::new(0.24, 33.0, 0.32),
-            &iron,
-        );
-    }
-    for f in 0..10 {
-        let y = 3.0 + f as f32 * 3.2;
-        b.box_at(
-            Vec3::new(cx, y, cz + 7.55),
-            Vec3::new(16.4, 0.18, 0.1),
-            &glass,
-        );
+    let glass = b.pal.glass_shop.clone();
+    let cream = b.pal.crema_tex.clone();
+    let persiana = b.pal.persiana_v.clone();
+    // Torre de celosía vertical oscura en todo el fuste (foto a pie), con
+    // junta de planta cada 3,2 m y rótulo rojo en cubierta, sur y oeste.
+    let celosia = b.pal.celosia_t.clone();
+    b.raised_box(Vec3::new(cx, 17.0, cz), Vec3::new(17.0, 34.0, 15.0), &celosia);
+    for f in 1..11 {
+        let y = f as f32 * 3.2;
+        b.box_at(Vec3::new(cx, y, cz + 7.56), Vec3::new(17.1, 0.16, 0.12), &iron);
+        b.box_at(Vec3::new(cx - 8.56, y, cz), Vec3::new(0.12, 0.16, 15.1), &iron);
     }
     b.box_at(Vec3::new(cx, 34.4, cz), Vec3::new(17.6, 0.8, 15.6), &iron);
+    let rotulo = b.pal.rotulo_torre.clone();
+    b.panel(Vec3::new(cx, 32.6, cz + 7.62), 12.0, 2.6, Quat::IDENTITY, &rotulo);
+    b.panel(
+        Vec3::new(cx - 8.62, 32.6, cz),
+        12.0,
+        2.6,
+        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        &rotulo,
+    );
     // Bloque bajo adosado con balcones.
     b.raised_box(
         Vec3::new(cx + 16.0, 11.0, cz + 2.0),
@@ -1115,6 +1285,13 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
                 Vec3::new(2.8, 0.14, 0.9),
                 &stone_dark,
             );
+            for sgn in [-1.0f32, 1.0] {
+                b.box_at(
+                    Vec3::new(x + sgn * 1.42, y, cz + 9.10),
+                    Vec3::new(0.55, 2.2, 0.08),
+                    &persiana,
+                );
+            }
         }
     }
 }
@@ -1244,6 +1421,8 @@ fn planting(b: &mut Builder) {
     // Ficus de la plaza pavimentada y del jardín del monumento.
     for (x, z) in [
         (322.0, 140.0),
+        (356.0, 108.0),
+        (452.0, 112.0),
         (452.0, 168.0),
         (340.0, 224.0),
         (440.0, 226.0),

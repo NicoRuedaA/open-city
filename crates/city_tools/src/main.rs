@@ -253,6 +253,21 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
          propios del proyecto, generados por código (`city_render::plaza`, \
          `city_app::traffic`), licencia CC0-1.0.\n",
     );
+    if root.join("assets/materials/hero/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Materiales héroe de la Plaça d'Espanya (CC0)\n\n\
+             Las texturas PBR de las fachadas héroe (marès del Hostal \
+             Términus, piedra de la estación de Sóller, celosías del \
+             Intermodal y de la torre, crema y persianas verdes del \
+             edificio curvo, teja, pavimento oscuro con piezas claras, \
+             acera gris, césped, roca y agua del monumento, y los rótulos) \
+             son procedurales propias del proyecto, generadas por \
+             `tools/materials/generate_hero.py` sin fotos ni assets de \
+             terceros, licencia CC0-1.0. Procedencia y hashes en \
+             `assets/materials/hero/README.md` y \
+             `assets/materials/hero/manifiesto.json`.\n",
+        );
+    }
     if root.join("assets/rocketbox/manifiesto.json").exists() {
         s.push_str(
             "\n## Personajes Rocketbox\n\n\
