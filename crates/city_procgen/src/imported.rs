@@ -18,7 +18,7 @@ use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 /// (libros como caras frontales, celdas de forjado de 3,0 m).
 /// v10: azulejo/baldosa más claros con juntas, mampara y espejo claros,
 /// tarros en vez de fruta-cubo (repase tras captura en el juego).
-pub const IMPORTED_GENERATOR_VERSION: u32 = 10;
+pub const IMPORTED_GENERATOR_VERSION: u32 = 11;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -39,14 +39,14 @@ fn lin(c: [f32; 3]) -> [f32; 4] {
 /// v8: misma identidad, desaturada y oscurecida un paso — contra las
 /// referencias la paleta anterior salía pastel y la teja, naranja uniforme.
 const FACADES: [[f32; 3]; 8] = [
-    [0.86, 0.78, 0.65], // marès claro (Términus, bajos pétreos)
-    [0.82, 0.68, 0.50], // ocre mallorquín
-    [0.80, 0.58, 0.47], // salmón apagado
-    [0.78, 0.63, 0.50], // marès miel
-    [0.84, 0.72, 0.56], // arena
-    [0.73, 0.58, 0.49], // rosa viejo
-    [0.56, 0.58, 0.60], // gris oficina
-    [0.66, 0.62, 0.55], // piedra (Caputxins, servicios públicos)
+    [0.89, 0.83, 0.72], // marès claro (Términus, bajos pétreos)
+    [0.87, 0.77, 0.62], // ocre mallorquín pálido (foto: crema, no salmón)
+    [0.88, 0.76, 0.66], // rosa crema apagado
+    [0.85, 0.75, 0.62], // marès miel claro
+    [0.89, 0.82, 0.69], // arena
+    [0.84, 0.74, 0.64], // rosa viejo pálido
+    [0.62, 0.64, 0.65], // gris oficina
+    [0.72, 0.68, 0.60], // piedra (Caputxins, servicios públicos)
 ];
 const SHUTTER_BLACK: [f32; 3] = [0.08, 0.09, 0.09];
 const GREY_DARK: [f32; 3] = [0.32, 0.34, 0.36];
@@ -126,8 +126,8 @@ fn style_of(b: &ImportedBuilding, seed_mix: u64) -> Style {
 }
 const TRIM: [f32; 3] = [0.97, 0.93, 0.84];
 const STONE: [f32; 3] = [0.68, 0.61, 0.52];
-const SHUTTER: [f32; 3] = [0.18, 0.42, 0.33];
-const SHUTTER_DARK: [f32; 3] = [0.13, 0.32, 0.26];
+const SHUTTER: [f32; 3] = [0.16, 0.34, 0.27];
+const SHUTTER_DARK: [f32; 3] = [0.11, 0.26, 0.21];
 const GLASS: [f32; 3] = [0.47, 0.54, 0.52]; // v8: más claro y cálido, menos espejo azul
 /// Escaparate v8: cristal cálido luminoso (interior encendido tras él).
 const SHOP_GLASS: [f32; 3] = [0.74, 0.67, 0.49];

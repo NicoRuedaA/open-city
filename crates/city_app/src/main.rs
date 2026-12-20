@@ -211,7 +211,7 @@ fn setup(
     // esta vertical slice es el del chunk del piloto.
     let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
     commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
-    // Luz de tarde mediterránea (2026-12-20, contra referencias): sol bajo
+    // Luz de mediodía mediterráneo (foto de Nico, 2026-12-20): sol alto
     // y cálido del sureste (~32°, sombras largas hacia el noroeste) en vez
     // del sol alto de mediodía (~48°) que aplanaba la plaza. El equilibrio
     // anti-«peli de terror» (Nico, 2026-12-19: sol bajo del este a 29° con
@@ -224,22 +224,22 @@ fn setup(
     // el ambiente de la escena es este recurso (antes seguía al defecto 80
     // y por eso todo salía oscuro pese al «ambiente 900» anterior).
     commands.insert_resource(bevy::light::GlobalAmbientLight {
-        color: Color::srgb(0.82, 0.84, 0.88),
-        brightness: 1_000.0,
+        color: Color::srgb(0.72, 0.80, 0.94),
+        brightness: 620.0,
         ..default()
     });
     // Cielo azul más profundo y apagado: el anterior (0.55, 0.72, 0.90)
     // competía con las fachadas y daba aire de render de mediodía.
-    commands.insert_resource(ClearColor(Color::srgb(0.38, 0.55, 0.76)));
+    commands.insert_resource(ClearColor(Color::srgb(0.27, 0.48, 0.80)));
     commands.spawn((
         DirectionalLight {
-            color: Color::srgb(1.0, 0.88, 0.72),
-            illuminance: 9_800.0,
+            color: Color::srgb(1.0, 0.93, 0.82),
+            illuminance: 12_500.0,
             shadow_maps_enabled: true,
             ..default()
         },
         // Delta (200, 180, 200) sobre el objetivo: elevación ~32,5°.
-        Transform::from_xyz(370.0, 180.0, 320.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
+        Transform::from_xyz(400.0, 260.0, 390.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
     ));
     // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
     // o con OC_START, hacia +Z (yaw π) como hasta ahora.
@@ -253,7 +253,11 @@ fn setup(
     commands.spawn((
         MainCamera { yaw, pitch },
         Camera3d::default(),
-        bevy::camera::Exposure { ev100: 9.35 },
+        bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
+            fov: 1.02,
+            ..default()
+        }),
+        bevy::camera::Exposure { ev100: 9.55 },
         Transform::default(),
     ));
 }

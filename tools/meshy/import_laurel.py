@@ -159,8 +159,9 @@ def build_glb(lods):
         "materials": [{
             "name": NAME,
             "pbrMetallicRoughness": {
+                "baseColorFactor": [0.52, 0.60, 0.56, 1.0],  # bronce oscuro con pátina (foto)
                 "baseColorTexture": {"index": 0},
-                "roughnessFactor": 0.46,
+                "roughnessFactor": 0.55,
                 "metallicFactor": 0.35,
             },
             "doubleSided": True,

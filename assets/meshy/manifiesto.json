@@ -157,7 +157,7 @@
     {
       "name": "laurel",
       "file": "laurel.glb",
-      "bytes": 676084,
+      "bytes": 676124,
       "source_sha256": "975fbaae09f2debbdbf00c46d2eda1185dc84a3f3394d760342222f845dc1723",
       "source_albedo_sha256": "cd16ad33574c3b09ac30ce702c6b5b0c911a9d6ce19ed341aa6d6b349b333bfa",
       "dims_m": [
@@ -180,7 +180,7 @@
     {
       "name": "estatua",
       "file": "estatua.glb",
-      "bytes": 695652,
+      "bytes": 695688,
       "source_sha256": "18ef136efa5ec9122813ac6839770f66c0ec6868639ccff81fff46827fca0bc7",
       "source_albedo_sha256": "06c9e8dc7713a929f196866d711a85e06db93abb6fb7cf7ff44fa8d26e8ff8e6",
       "dims_m": [
