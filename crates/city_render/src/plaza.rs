@@ -1,4 +1,4 @@
-//! Plaça d'Espanya de Palma (distrito 1), segunda iteración: planta norte-arriba
+//! Plaça d'Espanya de Palma (distrito 1), cuarta iteración contra referencias: planta norte-arriba
 //! calcada de la aérea cenital de Nico (2026-12-19), sin inventos: Parc de ses
 //! Estacions al norte, vías y estación de Sóller a su oeste, abanico del
 //! Intermodal y pabellones al sur del parque, les Avingudes en diagonal
@@ -21,6 +21,13 @@
 //! con piezas claras, acera gris, césped y roca del monumento. Las UV de
 //! cajas y prismas van en metros (1 repetición = 4 m) para que la textura
 //! no se estire según el tamaño de la pieza.
+//! 4ª iteración (2026-12-20, «todos»): monumento alto y estrecho con
+//! lámina oscura alargada, cubiertas variadas con casetones/patios,
+//! parque denso con caminos irregulares y zona infantil, pavimento de
+//! losas grandes, frente sur continuo y torre dominante, planta baja
+//! viva con toldos/rótulos/terrazas, plátanos alineados en Avingudes y
+//! luz de tarde cálida (city_app). Límite: el distrito sigue cortando
+//! el frente sur y la torre queda junto al borde este.
 //! Coordenadas: distrito 1 = x 256..512 (este), z 0..256 (sur).
 
 use bevy::asset::RenderAssetUsages;
@@ -69,6 +76,27 @@ struct Palette {
     rotulo_soller: Handle<StandardMaterial>,
     rotulo_intermodal: Handle<StandardMaterial>,
     rotulo_torre: Handle<StandardMaterial>,
+    // 4ª iteración contra referencias: cubiertas variadas, toldos,
+    // terrazas, parque infantil y arbolado de calle.
+    teja_oscura: Handle<StandardMaterial>,
+    teja_clara: Handle<StandardMaterial>,
+    cubierta_gris: Handle<StandardMaterial>,
+    cubierta_marron: Handle<StandardMaterial>,
+    crema_oscura: Handle<StandardMaterial>,
+    cesped_seco: Handle<StandardMaterial>,
+    awning_red: Handle<StandardMaterial>,
+    awning_cream: Handle<StandardMaterial>,
+    awning_green: Handle<StandardMaterial>,
+    terrace_metal: Handle<StandardMaterial>,
+    playground_rubber: Handle<StandardMaterial>,
+    playground_teal: Handle<StandardMaterial>,
+    playground_rust: Handle<StandardMaterial>,
+    plane_bark: Handle<StandardMaterial>,
+    plane_leaf: Handle<StandardMaterial>,
+    rotulo_cafe: Handle<StandardMaterial>,
+    rotulo_xurreria: Handle<StandardMaterial>,
+    rotulo_forn: Handle<StandardMaterial>,
+    rotulo_llibreria: Handle<StandardMaterial>,
 }
 
 fn mat(
@@ -466,12 +494,12 @@ pub fn spawn_plaza(
     assets: &AssetServer,
 ) -> Vec<(Vec3, Vec3, Quat)> {
     let pal = Palette {
-        cream_dark: mat(materials, 0.44, 0.43, 0.40, 0.95),
-        sand: mat(materials, 0.60, 0.52, 0.40, 1.0),
-        asphalt: mat(materials, 0.20, 0.20, 0.22, 0.9),
+        cream_dark: mat(materials, 0.40, 0.39, 0.36, 0.95),
+        sand: mat(materials, 0.52, 0.46, 0.36, 1.0),
+        asphalt: mat(materials, 0.16, 0.16, 0.18, 0.92),
         line_white: mat(materials, 0.92, 0.92, 0.90, 0.8),
         line_yellow: mat(materials, 0.85, 0.68, 0.20, 0.8),
-        stone: mat(materials, 0.78, 0.72, 0.61, 0.9),
+        stone: mat(materials, 0.68, 0.62, 0.52, 0.92),
         rock: mat(materials, 0.50, 0.46, 0.40, 1.0),
         bronze: materials.add(StandardMaterial {
             base_color: Color::srgb(0.30, 0.23, 0.15),
@@ -488,27 +516,33 @@ pub fn spawn_plaza(
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
         soil: mat(materials, 0.34, 0.27, 0.19, 1.0),
-        hedge: mat(materials, 0.20, 0.38, 0.22, 1.0),
+        hedge: mat(materials, 0.16, 0.30, 0.18, 1.0),
         white: mat(materials, 0.94, 0.94, 0.92, 0.7),
-        ceramic: mat(materials, 0.78, 0.55, 0.32, 0.85),
-        glass_dark: mat(materials, 0.14, 0.20, 0.26, 0.35),
+        ceramic: mat(materials, 0.62, 0.44, 0.30, 0.88),
+        glass_dark: mat(materials, 0.12, 0.17, 0.21, 0.32),
         clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
         mares: tex_mat(materials, assets, "mares", Vec2::ONE, Color::WHITE),
         piedra: tex_mat(materials, assets, "piedra_soller", Vec2::splat(1.6), Color::srgb(0.94, 0.90, 0.84)),
         // Junta de planta cada 3,15 m (tile 4 m × 1/0,63, dos juntas por tile).
-        crema_tex: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(1.0, 0.93, 0.82)),
+        crema_tex: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.92, 0.85, 0.74)),
         celosia_i: tex_mat(materials, assets, "celosia_intermodal", Vec2::ONE, Color::WHITE),
         celosia_t: tex_mat(materials, assets, "celosia_torre", Vec2::ONE, Color::WHITE),
         // Lamas de persiana de ~7 cm (16 por tile × 3,5).
         persiana_v: tex_mat(materials, assets, "persiana_verde", Vec2::splat(3.5), Color::WHITE),
         persiana_n: tex_mat(materials, assets, "persiana_negra", Vec2::splat(3.5), Color::WHITE),
-        teja_tex: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.90, 0.84, 0.80)),
-        pavimento: tex_mat(materials, assets, "pavimento_oscuro", Vec2::splat(0.4), Color::WHITE),
+        teja_tex: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.80, 0.74, 0.70)),
+        pavimento: tex_mat(materials, assets, "pavimento_oscuro", Vec2::splat(0.25), Color::srgb(0.92, 0.92, 0.90)),
         acera: tex_mat(materials, assets, "acera_gris", Vec2::ONE, Color::WHITE),
-        cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.74, 0.84, 0.70)),
-        seto_tex: tex_mat(materials, assets, "cesped", Vec2::splat(2.0), Color::srgb(0.45, 0.62, 0.45)),
-        roca_tex: tex_mat(materials, assets, "roca", Vec2::splat(1.8), Color::srgb(0.84, 0.80, 0.74)),
-        agua_tex: tex_mat(materials, assets, "agua", Vec2::ONE, Color::srgb(0.55, 0.72, 0.78)),
+        cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.52, 0.60, 0.46)),
+        seto_tex: tex_mat(materials, assets, "cesped", Vec2::splat(2.0), Color::srgb(0.36, 0.50, 0.36)),
+        roca_tex: tex_mat(materials, assets, "roca", Vec2::splat(1.8), Color::srgb(0.76, 0.72, 0.66)),
+        agua_tex: materials.add(StandardMaterial {
+            base_color: Color::srgb(0.04, 0.13, 0.14),
+            perceptual_roughness: 0.85,
+            reflectance: 0.0,
+            cull_mode: None,
+            ..default()
+        }),
         glass_shop: materials.add(StandardMaterial {
             base_color: Color::srgb(0.10, 0.16, 0.20),
             perceptual_roughness: 0.18,
@@ -520,6 +554,25 @@ pub fn spawn_plaza(
         rotulo_soller: tex_mat(materials, assets, "rotulo_soller", Vec2::ONE, Color::WHITE),
         rotulo_intermodal: tex_mat(materials, assets, "rotulo_intermodal", Vec2::ONE, Color::WHITE),
         rotulo_torre: tex_mat(materials, assets, "rotulo_torre", Vec2::ONE, Color::WHITE),
+        teja_oscura: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.62, 0.56, 0.52)),
+        teja_clara: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.94, 0.84, 0.74)),
+        cubierta_gris: tex_mat(materials, assets, "acera_gris", Vec2::splat(0.7), Color::srgb(0.62, 0.60, 0.56)),
+        cubierta_marron: tex_mat(materials, assets, "teja", Vec2::new(0.8, 1.2), Color::srgb(0.58, 0.48, 0.42)),
+        crema_oscura: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.78, 0.70, 0.60)),
+        cesped_seco: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.82, 0.76, 0.52)),
+        awning_red: mat(materials, 0.52, 0.16, 0.14, 0.9),
+        awning_cream: mat(materials, 0.88, 0.82, 0.70, 0.9),
+        awning_green: mat(materials, 0.16, 0.34, 0.26, 0.9),
+        terrace_metal: mat(materials, 0.28, 0.30, 0.32, 0.55),
+        playground_rubber: mat(materials, 0.30, 0.42, 0.42, 1.0),
+        playground_teal: mat(materials, 0.20, 0.36, 0.36, 0.85),
+        playground_rust: mat(materials, 0.48, 0.30, 0.22, 0.9),
+        plane_bark: mat(materials, 0.42, 0.36, 0.30, 1.0),
+        plane_leaf: mat(materials, 0.32, 0.36, 0.22, 1.0),
+        rotulo_cafe: tex_mat(materials, assets, "rotulo_cafe", Vec2::ONE, Color::WHITE),
+        rotulo_xurreria: tex_mat(materials, assets, "rotulo_xurreria", Vec2::ONE, Color::WHITE),
+        rotulo_forn: tex_mat(materials, assets, "rotulo_forn", Vec2::ONE, Color::WHITE),
+        rotulo_llibreria: tex_mat(materials, assets, "rotulo_llibreria", Vec2::ONE, Color::WHITE),
     };
     let mut b = Builder {
         commands,
@@ -584,15 +637,34 @@ fn ground(b: &mut Builder) {
     b.slab(381.0, 10.0, 401.0, 96.0, 0.0, 0.04, &lawn);
     b.slab(411.0, 10.0, 431.0, 96.0, 0.0, 0.04, &lawn);
     b.slab(401.0, 6.0, 411.0, 104.0, 0.01, 0.04, &cream);
-    for (a, c) in [
-        ((383.0, 88.0), (401.0, 62.0)),
-        ((383.0, 40.0), (401.0, 66.0)),
-        ((429.0, 88.0), (411.0, 62.0)),
-        ((429.0, 36.0), (411.0, 60.0)),
-        ((381.0, 52.0), (431.0, 52.0)),
-    ] {
-        b.strip(a, c, 2.6, 0.015, 0.03, &cream);
+    // Caminos irregulares según la aérea: diagonales quebradas y un
+    // transversal ondulado, no la X simétrica de la iteración anterior.
+    let paths: &[&[(f32, f32)]] = &[
+        &[(382.0, 92.0), (390.0, 78.0), (397.0, 68.0), (401.0, 58.0)],
+        &[(383.0, 34.0), (392.0, 44.0), (398.0, 56.0), (401.0, 66.0)],
+        &[(430.0, 84.0), (422.0, 72.0), (415.0, 64.0), (411.0, 56.0)],
+        &[(429.0, 30.0), (421.0, 42.0), (414.0, 52.0), (411.0, 62.0)],
+        &[(381.0, 50.0), (392.0, 52.5), (406.0, 51.0), (420.0, 53.5), (431.0, 51.0)],
+        &[(384.0, 14.0), (394.0, 24.0), (401.0, 34.0)],
+        &[(428.0, 14.0), (419.0, 25.0), (411.0, 36.0)],
+    ];
+    for path in paths {
+        for w in path.windows(2) {
+            b.strip(w[0], w[1], 2.4, 0.015, 0.03, &cream);
+        }
     }
+    // Manchas de césped seco y tierra que rompen el verde plano.
+    let seco = b.pal.cesped_seco.clone();
+    let soil = b.pal.soil.clone();
+    for (pts, m) in [
+        (vec![(383.0, 16.0), (397.0, 18.0), (399.0, 30.0), (386.0, 34.0), (382.0, 26.0)], &seco),
+        (vec![(414.0, 66.0), (428.0, 68.0), (430.0, 80.0), (418.0, 84.0), (412.0, 76.0)], &seco),
+        (vec![(384.0, 72.0), (396.0, 74.0), (398.0, 86.0), (388.0, 92.0), (382.0, 84.0)], &soil),
+        (vec![(415.0, 16.0), (427.0, 20.0), (428.0, 32.0), (417.0, 36.0), (412.0, 26.0)], &soil),
+    ] {
+        b.prism(&pts, 0.008, 0.03, m);
+    }
+    playground(b);
     // Explanada pavimentada al sur del parque, bajo el abanico y pabellones.
     b.slab(338.0, 96.0, 438.0, 176.0, -0.01, 0.04, &pavimento);
     // Explanada oeste ante el Términus y la estación (antes base desnuda).
@@ -700,6 +772,63 @@ fn ground(b: &mut Builder) {
     }
 }
 
+/// Zona infantil al sur de la franja este del parque (aérea: superficie
+/// de colores junto al abanico): suelo de caucho apagado, torre con
+/// tobogán, columpios y balancines, con valla baja.
+fn playground(b: &mut Builder) {
+    let rubber = b.pal.playground_rubber.clone();
+    let teal = b.pal.playground_teal.clone();
+    let rust = b.pal.playground_rust.clone();
+    let iron = b.pal.iron.clone();
+    let wood = b.pal.wood.clone();
+    b.slab(414.0, 82.0, 431.0, 97.0, 0.03, 0.05, &rubber);
+    b.slab(414.0, 82.0, 422.5, 97.0, 0.035, 0.05, &rust);
+    // Torre con tejadillo y tobogán hacia el sur.
+    b.raised_box(Vec3::new(418.0, 0.75, 86.0), Vec3::new(2.2, 1.5, 2.2), &wood);
+    b.pyramid(Vec3::new(418.0, 1.5, 86.0), 3.0, 3.0, 1.0, &teal);
+    b.box_rot(
+        Vec3::new(418.0, 0.75, 89.6),
+        Vec3::new(0.8, 0.12, 3.6),
+        Quat::from_rotation_x(0.62),
+        &rust,
+    );
+    for dx in [-0.9f32, 0.9] {
+        b.cylinder(Vec3::new(418.0 + dx, 0.75, 84.9), 0.06, 1.5, &iron);
+    }
+    // Columpios: pórtico y dos asientos colgando.
+    for dx in [-2.2f32, 2.2] {
+        b.limb(Vec3::new(426.5 + dx, 0.0, 84.6), Vec3::new(426.5 + dx * 0.82, 2.5, 86.0), 0.06, &iron);
+        b.limb(Vec3::new(426.5 + dx, 0.0, 87.4), Vec3::new(426.5 + dx * 0.82, 2.5, 86.0), 0.06, &iron);
+    }
+    b.limb(Vec3::new(424.2, 2.5, 86.0), Vec3::new(428.8, 2.5, 86.0), 0.055, &iron);
+    for dx in [-1.2f32, 1.2] {
+        for s in [-0.22f32, 0.22] {
+            b.limb(
+                Vec3::new(426.5 + dx + s, 2.5, 86.0),
+                Vec3::new(426.5 + dx + s, 0.85, 86.0),
+                0.02,
+                &iron,
+            );
+        }
+        b.box_at(Vec3::new(426.5 + dx, 0.8, 86.0), Vec3::new(0.62, 0.07, 0.34), &rust);
+    }
+    b.collider(Vec3::new(426.5, 1.0, 86.0), Vec3::new(4.8, 2.0, 2.6));
+    // Balancines de muelle y valla baja perimetral con hueco al paseo.
+    for (x, z) in [(416.5, 93.5), (420.5, 94.5), (428.5, 92.5)] {
+        b.cylinder(Vec3::new(x, 0.3, z), 0.16, 0.6, &iron);
+        b.box_at(Vec3::new(x, 0.72, z), Vec3::new(0.9, 0.16, 0.4), &teal);
+        b.collider(Vec3::new(x, 0.45, z), Vec3::new(0.9, 0.9, 0.6));
+    }
+    for (a, c) in [
+        ((414.0, 82.0), (431.0, 82.0)),
+        ((431.0, 82.0), (431.0, 97.0)),
+        ((431.0, 97.0), (420.0, 97.0)),
+    ] {
+        b.strip(a, c, 0.08, 0.45, 0.08, &iron);
+        b.strip(a, c, 0.06, 0.12, 0.06, &iron);
+    }
+}
+
 /// Monumento a Jaume I al sur de les Avingudes: pedestal rocoso alto sobre
 /// isla, lámina de agua ovalada alrededor, barandilla metálica perimetral,
 /// setos recortados y palmeras (foto a pie del monumento).
@@ -711,70 +840,80 @@ fn monument(b: &mut Builder) {
     let water = b.pal.agua_tex.clone();
     let iron = b.pal.iron.clone();
 
-    // Murete y lámina ovalada; isla central ovalada.
+    // Murete y lámina ovalada alargada (foto: óvalo largo E-W, agua
+    // oscura reflectante, sin borde blanco de piscina); isla menor.
     b.prism(
-        &ellipse_pts(cx, cz, 22.0, 14.0, 28),
+        &ellipse_pts(cx, cz, 19.2, 11.8, 32),
         0.34,
         0.36,
         &stone_dark,
     );
-    // Borde claro de espuma/piedra entre murete y lámina, y agua más oscura.
     b.prism(
-        &ellipse_pts(cx, cz, 20.8, 12.9, 28),
-        0.40,
+        &ellipse_pts(cx, cz, 18.6, 11.3, 32),
+        0.38,
         0.10,
-        &b.pal.line_white.clone(),
+        &stone,
     );
-    b.prism(&ellipse_pts(cx, cz, 20.1, 12.3, 28), 0.42, 0.10, &water);
-    b.prism(&ellipse_pts(cx, cz, 9.5, 6.4, 24), 0.62, 0.66, &stone);
+    b.prism(&ellipse_pts(cx, cz, 18.1, 10.8, 32), 0.40, 0.10, &water);
+    b.prism(&ellipse_pts(cx, cz, 8.2, 5.4, 28), 0.58, 0.62, &stone);
+    b.prism(&ellipse_pts(cx, cz, 7.6, 4.9, 28), 0.62, 0.10, &b.pal.soil.clone());
     b.collider(Vec3::new(cx, 0.5, cz - 13.4), Vec3::new(40.0, 1.0, 1.2));
     b.collider(Vec3::new(cx, 0.5, cz + 13.4), Vec3::new(40.0, 1.0, 1.2));
     b.collider(Vec3::new(cx - 21.4, 0.5, cz), Vec3::new(1.2, 1.0, 20.0));
     b.collider(Vec3::new(cx + 21.4, 0.5, cz), Vec3::new(1.2, 1.0, 20.0));
 
-    // Pedestal rocoso alto y estrecho, como en la foto.
+    // Pedestal rocoso alto y estrecho (foto: torre de roca de ~8 m con
+    // la estatua encima, no montículo bajo con bolas lisas): capas
+    // retranqueadas con desplazamiento y bloques angulares adosados.
     let layers = [
-        (1.15, 8.6, 6.8, 0.05),
-        (2.15, 7.4, 5.9, -0.08),
-        (3.15, 6.3, 5.1, 0.10),
-        (4.15, 5.4, 4.4, -0.05),
-        (5.10, 4.6, 3.8, 0.07),
-        (5.95, 4.0, 3.3, -0.03),
+        (1.05, 5.8, 4.7, 0.04, 0.10, -0.06),
+        (2.05, 5.1, 4.2, -0.07, -0.14, 0.10),
+        (3.05, 4.5, 3.7, 0.09, 0.16, 0.04),
+        (4.05, 4.0, 3.3, -0.05, -0.10, -0.12),
+        (5.05, 3.5, 2.9, 0.07, 0.08, 0.10),
+        (6.05, 3.1, 2.6, -0.04, -0.06, -0.04),
+        (6.95, 2.8, 2.35, 0.05, 0.04, 0.06),
     ];
-    for (y, sx, sz, yaw) in layers {
+    for (y, sx, sz, yaw, dx, dz) in layers {
         b.box_rot(
-            Vec3::new(cx, y, cz),
-            Vec3::new(sx, 1.05, sz),
+            Vec3::new(cx + dx, y, cz + dz),
+            Vec3::new(sx, 1.04, sz),
             Quat::from_rotation_y(yaw),
             &rock,
         );
-        b.collider(Vec3::new(cx, y, cz), Vec3::new(sx, 1.05, sz));
+        b.collider(Vec3::new(cx, y, cz), Vec3::new(sx, 1.04, sz));
     }
-    for (dx, dz, y, r) in [
-        (-3.9, -2.8, 1.0, 1.25),
-        (3.8, -2.6, 1.3, 1.1),
-        (-3.5, 2.9, 1.4, 1.05),
-        (3.9, 2.8, 0.9, 1.35),
-        (-2.7, -2.4, 2.8, 0.9),
-        (2.8, 2.3, 3.0, 0.85),
-        (0.0, -3.2, 0.8, 1.0),
-        (-4.3, 0.2, 2.0, 0.95),
-        (4.3, -0.3, 2.4, 0.9),
-        (-2.2, 2.5, 4.2, 0.7),
-        (2.3, -2.0, 4.6, 0.65),
+    // Bloques de roca angulares (cajas giradas en los tres ejes, sin
+    // esferas): base ancha y frente sur escalonado como en la foto.
+    for (dx, dz, y, sx, sy, sz, yaw, tilt) in [
+        (-2.7, -1.7, 0.85, 1.7, 1.1, 1.3, 0.4, 0.18),
+        (2.6, -1.8, 1.0, 1.5, 1.3, 1.2, -0.3, -0.12),
+        (-2.5, 1.8, 1.15, 1.6, 1.4, 1.25, -0.5, 0.10),
+        (2.7, 1.7, 0.8, 1.8, 1.0, 1.35, 0.25, -0.20),
+        (-1.9, -1.9, 2.2, 1.25, 1.2, 1.0, 0.7, 0.14),
+        (2.0, 1.6, 2.5, 1.15, 1.25, 0.95, -0.6, 0.08),
+        (0.2, -2.25, 0.7, 1.5, 0.9, 1.1, 0.15, 0.22),
+        (-3.0, 0.1, 1.7, 1.3, 1.5, 1.4, 0.9, -0.10),
+        (3.0, -0.2, 2.0, 1.25, 1.6, 1.3, -0.8, 0.12),
+        (-1.6, 1.85, 3.4, 1.05, 1.15, 0.9, 0.45, -0.16),
+        (1.7, -1.55, 3.9, 0.95, 1.2, 0.85, -0.35, 0.10),
+        (-0.9, 1.75, 4.9, 0.9, 1.05, 0.8, 0.6, 0.14),
+        (1.25, 1.45, 5.6, 0.8, 1.0, 0.75, -0.5, -0.08),
+        (-1.35, -1.3, 5.2, 0.85, 1.1, 0.8, 0.3, 0.18),
+        (0.0, 2.15, 1.5, 1.6, 1.2, 1.0, 0.05, 0.24),
     ] {
-        b.sphere(
+        b.box_rot(
             Vec3::new(cx + dx, y, cz + dz),
-            r,
-            Vec3::new(1.15, 0.75, 1.0),
+            Vec3::new(sx, sy, sz),
+            Quat::from_rotation_y(yaw) * Quat::from_rotation_z(tilt),
             &rock,
         );
     }
-    b.raised_box(Vec3::new(cx, 6.62, cz), Vec3::new(3.9, 0.34, 3.2), &stone);
+    b.raised_box(Vec3::new(cx, 7.62, cz), Vec3::new(3.2, 0.34, 2.7), &stone);
     // Panel de inscripción al sur.
     b.box_at(
-        Vec3::new(cx, 4.6, cz + 2.24),
-        Vec3::new(2.4, 1.5, 0.08),
+        Vec3::new(cx, 5.6, cz + 1.52),
+        Vec3::new(1.9, 2.3, 0.08),
         &stone_dark,
     );
     // Estatua ecuestre Meshy de Nico sobre el plinto, mirando al
@@ -784,15 +923,15 @@ fn monument(b: &mut Builder) {
     // de 3,9 × 3,2 m).
     b.meshy(
         "estatua",
-        Transform::from_xyz(cx, 6.79, cz).with_rotation(Quat::from_rotation_y(2.75)),
+        Transform::from_xyz(cx, 7.79, cz).with_rotation(Quat::from_rotation_y(2.75)),
         60.0,
     );
     // Figura a pie sobre la roca, al sur del pedestal.
-    almogaver(b, Vec3::new(cx - 0.6, 1.55, cz + 3.4));
+    almogaver(b, Vec3::new(cx - 0.5, 1.35, cz + 2.75));
 
     // Barandilla metálica alrededor de la lámina: postes y dos raíles
     // siguiendo el óvalo.
-    let ring = ellipse_pts(cx, cz, 23.2, 15.2, 36);
+    let ring = ellipse_pts(cx, cz, 20.4, 13.4, 36);
     for i in 0..ring.len() {
         let (x, z) = ring[i];
         let (nx, nz) = ring[(i + 1) % ring.len()];
@@ -802,20 +941,20 @@ fn monument(b: &mut Builder) {
         }
     }
     // Setos recortados en anillo exterior y macizos en las esquinas.
-    for i in 0..20 {
-        let a = i as f32 * std::f32::consts::TAU / 20.0;
+    for i in 0..26 {
+        let a = i as f32 * std::f32::consts::TAU / 26.0;
         if a.sin() < -0.75 {
             continue; // hueco de acceso norte
         }
-        let (x, z) = (cx + 27.5 * a.cos(), cz + 18.5 * a.sin());
+        let (x, z) = (cx + 26.1 * a.cos(), cz + 17.5 * a.sin());
         // Tangente al óvalo: el eje largo del seto sigue el anillo.
-        let (tx, tz) = (-27.5 * a.sin(), 18.5 * a.cos());
+        let (tx, tz) = (-26.1 * a.sin(), 17.5 * a.cos());
         let yaw = (-tz).atan2(tx);
         b.vegetation(
             if i % 2 == 0 { "seto0" } else { "seto1" },
             Transform::from_xyz(x, -0.10, z) // hundido: sin hueco bajo las tarjetas
                 .with_rotation(Quat::from_rotation_y(yaw))
-                .with_scale(Vec3::new(3.1, 1.15, 2.2)),
+                .with_scale(Vec3::new(3.5, 1.3, 2.4)),
             45.0,
         );
         b.collider(Vec3::new(x, 0.5, z), Vec3::new(3.4, 1.0, 2.6));
@@ -829,7 +968,7 @@ fn landmarks(b: &mut Builder) {
     pavilions(b);
     soller_station(b);
     curved_building(b, 316.0, 198.0);
-    louver_tower(b, 466.0, 212.0);
+    louver_tower(b, 462.0, 216.0);
     // Reloj-barómetro Meshy de Nico en la explanada al oeste de la parcela
     // este: su sitio procedural (444, 152) cae dentro del edificio de la
     // parcela y el modelo quedaba empotrado en la fachada (verificado en
@@ -853,6 +992,7 @@ fn landmarks(b: &mut Builder) {
     ] {
         marquesina(b, x, z, yaw);
     }
+    south_frontage(b);
     street_props(b);
 }
 
@@ -890,6 +1030,19 @@ fn terminus_facade(b: &mut Builder) {
         }
         b.box_at(Vec3::new(x, 4.62, z + 0.16), Vec3::new(2.0, 0.14, 0.3), &white);
     }
+    // Toldos rojos sobre la cafetería y terraza en la explanada.
+    for i in 0..10 {
+        let x = x0 + 2.2 + i as f32 * 3.55;
+        b.box_rot(
+            Vec3::new(x, 3.85, z + 0.95),
+            Vec3::new(2.9, 0.10, 1.9),
+            Quat::from_rotation_x(0.34),
+            &b.pal.awning_red.clone(),
+        );
+    }
+    for x in [284.0f32, 293.0, 302.0] {
+        terrace(b, x, 63.5, 0.0, true);
+    }
     // Rótulo entre plantas, sin deformar (16 × 1,9 m, proporción del mapa).
     let rotulo = b.pal.rotulo_terminus.clone();
     b.panel(Vec3::new(cx, 4.28, z + 0.22), 15.0, 1.55, Quat::IDENTITY, &rotulo);
@@ -900,14 +1053,25 @@ fn terminus_facade(b: &mut Builder) {
 /// perimetrales con patio, cubiertas de teja y grises. No sustituye a las
 /// parcelas Catastro, que quedan delante.
 fn block_fillers(b: &mut Builder) {
-    let cream = b.pal.crema_tex.clone();
-    let terra = b.pal.teja_tex.clone();
-    let slate = b.pal.acera.clone();
+    let facades = [
+        b.pal.crema_tex.clone(),
+        b.pal.crema_oscura.clone(),
+        b.pal.mares.clone(),
+    ];
+    let roofs = [
+        b.pal.teja_tex.clone(),
+        b.pal.teja_oscura.clone(),
+        b.pal.cubierta_gris.clone(),
+        b.pal.teja_clara.clone(),
+        b.pal.cubierta_marron.clone(),
+    ];
     let glass = b.pal.glass_dark.clone();
+    let soil = b.pal.soil.clone();
     // (centro x, z, ancho, fondo, alto, teja). Sin relleno al sur del
     // Términus ni al oeste de la estación: en la aérea es explanada abierta
-    // y los rellenos tapaban la fachada héroe (3ª iteración).
-    for (x, z, w, d, h, roof) in [
+    // y los rellenos tapaban la fachada héroe (3ª iteración). La segunda
+    // fila sur (z 250) cierra el frente continuo tras las parcelas.
+    for (idx, (x, z, w, d, h, roof)) in [
         (306.0, 22.0, 62.0, 14.0, 15.0, true),   // NW norte
         (470.0, 26.0, 52.0, 18.0, 16.0, true),   // NE norte
         (470.0, 82.0, 52.0, 16.0, 14.0, false),  // NE sur
@@ -915,26 +1079,72 @@ fn block_fillers(b: &mut Builder) {
         (494.0, 56.0, 12.0, 44.0, 17.0, false),  // NE este
         (482.0, 140.0, 30.0, 26.0, 15.0, true),  // este, sobre pabellones
         (286.0, 140.0, 22.0, 18.0, 12.0, true),  // oeste
-        (306.0, 246.0, 58.0, 14.0, 14.0, false), // sur oeste
-        (462.0, 244.0, 64.0, 16.0, 15.0, true),  // sur este
-    ] {
-        let r = if roof { &terra } else { &slate };
-        b.raised_box(Vec3::new(x, h / 2.0, z), Vec3::new(w, h, d), &cream);
-        b.box_at(
-            Vec3::new(x, h + 0.25, z),
-            Vec3::new(w - 2.5, 0.5, d - 2.5),
-            r,
-        );
-        b.box_at(
-            Vec3::new(x, h + 0.62, z),
-            Vec3::new(w * 0.55, 0.35, d * 0.5),
-            r,
-        );
-        // Ritmo de huecos en la cara sur.
+        (306.0, 246.0, 58.0, 14.0, 16.0, false), // sur oeste
+        (462.0, 244.0, 64.0, 16.0, 17.0, true),  // sur este
+        (383.0, 250.0, 92.0, 10.0, 19.0, false), // segunda fila sur
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let facade = &facades[idx % facades.len()];
+        let r = if roof {
+            &roofs[idx % roofs.len()]
+        } else {
+            &roofs[(idx + 2) % roofs.len()]
+        };
+        b.raised_box(Vec3::new(x, h / 2.0, z), Vec3::new(w, h, d), facade);
+        // Cubierta retranqueada con peto, casetones y patio interior:
+        // desde el aire ya no es una losa naranja uniforme.
+        b.box_at(Vec3::new(x, h + 0.22, z), Vec3::new(w - 1.6, 0.45, d - 1.6), r);
+        for sgn in [-1.0f32, 1.0] {
+            b.box_at(
+                Vec3::new(x, h + 0.55, z + sgn * (d / 2.0 - 0.35)),
+                Vec3::new(w, 0.7, 0.35),
+                facade,
+            );
+            b.box_at(
+                Vec3::new(x + sgn * (w / 2.0 - 0.35), h + 0.55, z),
+                Vec3::new(0.35, 0.7, d),
+                facade,
+            );
+        }
+        let seed = idx as f32 * 1.37;
+        for k in 0..3 {
+            let cw = (w * (0.16 + 0.05 * ((idx + k) % 3) as f32)).clamp(3.0, 10.0);
+            let cd = (d * 0.34).clamp(2.6, 6.0);
+            let cx = x + ((seed + k as f32 * 2.1).sin() * 0.30) * w;
+            let cz = z + ((seed * 1.7 + k as f32 * 1.3).cos() * 0.22) * d;
+            let ch = 1.1 + ((idx + k) % 3) as f32 * 0.55;
+            b.box_at(Vec3::new(cx, h + 0.45 + ch / 2.0, cz), Vec3::new(cw, ch, cd), facade);
+            b.box_at(
+                Vec3::new(cx, h + 0.52 + ch, cz),
+                Vec3::new(cw + 0.3, 0.16, cd + 0.3),
+                &roofs[(idx + k + 1) % roofs.len()],
+            );
+        }
+        // Patio interior oscuro con algo de verde, como en la aérea.
+        if w > 34.0 && d > 12.0 {
+            b.box_at(
+                Vec3::new(x - w * 0.18, h + 0.48, z),
+                Vec3::new(w * 0.30, 0.10, d * 0.42),
+                &soil,
+            );
+            b.box_at(
+                Vec3::new(x - w * 0.18, h + 0.56, z),
+                Vec3::new(w * 0.20, 0.10, d * 0.28),
+                &b.pal.seto_tex.clone(),
+            );
+        }
+        for k in 0..4 {
+            let vx = x - w / 2.0 + 4.0 + k as f32 * (w - 8.0) / 3.0;
+            b.cylinder(Vec3::new(vx, h + 0.85, z + d * 0.28), 0.32, 0.85, &b.pal.iron.clone());
+        }
+        // Ritmo de huecos en la cara sur, plantas según altura.
         let n = (w / 4.0) as usize;
+        let floors = ((h - 3.0) / 3.4) as usize;
         for i in 0..n {
             let wx = x - w / 2.0 + 2.5 + i as f32 * 4.0;
-            for f in 0..3 {
+            for f in 0..floors {
                 b.box_at(
                     Vec3::new(wx, 3.2 + f as f32 * 3.4, z + d / 2.0 + 0.06),
                     Vec3::new(1.5, 2.0, 0.1),
@@ -1031,6 +1241,33 @@ fn pavilions(b: &mut Builder) {
             );
         }
         b.box_at(Vec3::new(*x, 6.35, 140.0), Vec3::new(0.7, 0.3, 20.4), roof);
+        // Local al sur: rótulo propio, toldo y terraza.
+        let signs = [
+            b.pal.rotulo_cafe.clone(),
+            b.pal.rotulo_forn.clone(),
+            b.pal.rotulo_llibreria.clone(),
+        ];
+        let si = ((*x as usize) / 20) % signs.len();
+        b.panel(
+            Vec3::new(*x, 3.85, 149.62),
+            6.4,
+            1.05,
+            Quat::IDENTITY,
+            &signs[si],
+        );
+        let awning = if si == 1 {
+            b.pal.awning_green.clone()
+        } else {
+            b.pal.awning_red.clone()
+        };
+        b.box_rot(
+            Vec3::new(*x, 3.15, 150.55),
+            Vec3::new(8.6, 0.10, 2.0),
+            Quat::from_rotation_x(0.32),
+            &awning,
+        );
+        terrace(b, *x - 2.2, 153.2, 0.0, true);
+        terrace(b, *x + 2.2, 153.2, 0.0, false);
         for dz in [-6.0f32, 0.0, 6.0] {
             for sgn in [-1.0f32, 1.0] {
                 b.box_at(
@@ -1212,20 +1449,36 @@ fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
                     &barandilla,
                 );
             } else {
-                // Bajos comerciales: toldo verde y banda de rótulo clara.
-                let (tx, tz) = (cx + 18.5 * dx, cz + 18.5 * dz);
+                // Bajos comerciales vivos: toldo rojo/crema alterno,
+                // rótulo propio legible y terraza en los segmentos
+                // centrales del arco (foto del curvo).
+                let (tx, tz) = (cx + 18.7 * dx, cz + 18.7 * dz);
+                let awning = if i % 2 == 0 {
+                    b.pal.awning_red.clone()
+                } else {
+                    b.pal.awning_cream.clone()
+                };
                 b.box_rot(
-                    Vec3::new(tx, 3.15, tz),
-                    Vec3::new(1.3, 0.12, 3.0),
-                    rot,
-                    &persiana,
+                    Vec3::new(tx, 3.2, tz),
+                    Vec3::new(1.7, 0.12, 3.2),
+                    rot * Quat::from_rotation_z(0.30),
+                    &awning,
                 );
-                b.box_rot(
-                    Vec3::new(cx + 18.22 * dx, 3.55, cz + 18.22 * dz),
-                    Vec3::new(0.1, 0.55, 3.4),
-                    rot,
-                    &white,
+                let signs = [
+                    b.pal.rotulo_cafe.clone(),
+                    b.pal.rotulo_forn.clone(),
+                    b.pal.rotulo_llibreria.clone(),
+                ];
+                b.panel(
+                    Vec3::new(cx + 18.28 * dx, 3.95, cz + 18.28 * dz),
+                    3.1,
+                    0.72,
+                    Quat::from_rotation_y(std::f32::consts::FRAC_PI_2 - a),
+                    &signs[i % signs.len()],
                 );
+                if [2usize, 4, 6].contains(&i) {
+                    terrace(b, cx + 22.3 * dx, cz + 22.3 * dz, a, i == 4);
+                }
             }
         }
         // Cornisa.
@@ -1249,17 +1502,17 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     // Torre de celosía vertical oscura en todo el fuste (foto a pie), con
     // junta de planta cada 3,2 m y rótulo rojo en cubierta, sur y oeste.
     let celosia = b.pal.celosia_t.clone();
-    b.raised_box(Vec3::new(cx, 17.0, cz), Vec3::new(17.0, 34.0, 15.0), &celosia);
-    for f in 1..11 {
+    b.raised_box(Vec3::new(cx, 21.0, cz), Vec3::new(19.0, 42.0, 16.0), &celosia);
+    for f in 1..13 {
         let y = f as f32 * 3.2;
-        b.box_at(Vec3::new(cx, y, cz + 7.56), Vec3::new(17.1, 0.16, 0.12), &iron);
-        b.box_at(Vec3::new(cx - 8.56, y, cz), Vec3::new(0.12, 0.16, 15.1), &iron);
+        b.box_at(Vec3::new(cx, y, cz + 8.06), Vec3::new(19.1, 0.16, 0.12), &iron);
+        b.box_at(Vec3::new(cx - 9.56, y, cz), Vec3::new(0.12, 0.16, 16.1), &iron);
     }
-    b.box_at(Vec3::new(cx, 34.4, cz), Vec3::new(17.6, 0.8, 15.6), &iron);
+    b.box_at(Vec3::new(cx, 42.4, cz), Vec3::new(19.6, 0.8, 16.6), &iron);
     let rotulo = b.pal.rotulo_torre.clone();
-    b.panel(Vec3::new(cx, 32.6, cz + 7.62), 12.0, 2.6, Quat::IDENTITY, &rotulo);
+    b.panel(Vec3::new(cx, 40.4, cz + 8.12), 13.0, 2.8, Quat::IDENTITY, &rotulo);
     b.panel(
-        Vec3::new(cx - 8.62, 32.6, cz),
+        Vec3::new(cx - 9.62, 40.4, cz),
         12.0,
         2.6,
         Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
@@ -1267,11 +1520,11 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     );
     // Bloque bajo adosado con balcones.
     b.raised_box(
-        Vec3::new(cx + 16.0, 11.0, cz + 2.0),
-        Vec3::new(15.0, 22.0, 14.0),
+        Vec3::new(cx + 17.0, 13.0, cz + 2.0),
+        Vec3::new(15.0, 26.0, 14.0),
         &cream,
     );
-    for f in 0..6 {
+    for f in 0..7 {
         let y = 3.4 + f as f32 * 3.2;
         for i in 0..4 {
             let x = cx + 10.5 + i as f32 * 3.7;
@@ -1294,6 +1547,165 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
             }
         }
     }
+    // Planta baja viva de la torre y su bloque: locales con toldo rojo
+    // y rótulos propios hacia la plaza (foto del curvo, a la derecha).
+    let signs = [
+        b.pal.rotulo_cafe.clone(),
+        b.pal.rotulo_llibreria.clone(),
+        b.pal.rotulo_forn.clone(),
+    ];
+    for i in 0..5 {
+        let x = cx - 7.2 + i as f32 * 5.6;
+        let z = cz + 8.12;
+        b.box_at(Vec3::new(x, 1.8, z), Vec3::new(4.4, 3.2, 0.10), &glass);
+        b.box_rot(
+            Vec3::new(x, 3.75, z + 0.85),
+            Vec3::new(4.8, 0.10, 1.9),
+            Quat::from_rotation_x(0.32),
+            &b.pal.awning_red.clone(),
+        );
+        b.panel(
+            Vec3::new(x, 4.55, z + 0.08),
+            4.2,
+            0.85,
+            Quat::IDENTITY,
+            &signs[i % signs.len()],
+        );
+        terrace(b, x, z + 3.4, 0.0, i % 2 == 0);
+    }
+}
+
+/// Mesa de terraza con sillas y sombrilla opcional (planta baja viva).
+fn terrace(b: &mut Builder, x: f32, z: f32, yaw: f32, umbrella: bool) {
+    let metal = b.pal.terrace_metal.clone();
+    let wood = b.pal.wood.clone();
+    let (dx, dz) = (yaw.cos(), yaw.sin());
+    b.cylinder(Vec3::new(x, 0.72, z), 0.55, 0.06, &metal);
+    b.cylinder(Vec3::new(x, 0.36, z), 0.05, 0.72, &metal);
+    for s in [-1.0f32, 1.0] {
+        let (cx, cz) = (x + dx * s * 0.95, z + dz * s * 0.95);
+        b.box_rot(
+            Vec3::new(cx, 0.46, cz),
+            Vec3::new(0.46, 0.07, 0.46),
+            Quat::from_rotation_y(-yaw),
+            &wood,
+        );
+        b.box_rot(
+            Vec3::new(cx + dx * s * 0.24, 0.78, cz + dz * s * 0.24),
+            Vec3::new(0.07, 0.62, 0.46),
+            Quat::from_rotation_y(-yaw),
+            &wood,
+        );
+    }
+    if umbrella {
+        b.cylinder(Vec3::new(x, 1.35, z), 0.035, 2.7, &metal);
+        b.cone(
+            Vec3::new(x, 2.45, z),
+            1.45,
+            0.55,
+            Quat::IDENTITY,
+            &b.pal.awning_cream.clone(),
+        );
+    }
+    b.collider(Vec3::new(x, 0.5, z), Vec3::new(1.5, 1.0, 1.5));
+}
+
+/// Planta baja viva del frente sur (parcelas m05_14 y m09_14): los
+/// escaparates generados miran al sur, así que la cara a la plaza lleva
+/// revestimiento de locales con toldos, rótulos propios y terrazas,
+/// como el frente continuo de la referencia. Hueco en el portal piloto.
+fn south_frontage(b: &mut Builder) {
+    let glass = b.pal.glass_shop.clone();
+    let signs = [
+        b.pal.rotulo_cafe.clone(),
+        b.pal.rotulo_llibreria.clone(),
+        b.pal.rotulo_forn.clone(),
+        b.pal.rotulo_xurreria.clone(),
+    ];
+    for (i, x) in [340.0f32, 356.0, 368.0, 404.0, 416.0, 428.0]
+        .into_iter()
+        .enumerate()
+    {
+        let z = 226.7;
+        b.box_at(
+            Vec3::new(x, 2.8, z + 0.35),
+            Vec3::new(10.6, 5.6, 0.5),
+            &b.pal.crema_tex.clone(),
+        );
+        b.box_at(Vec3::new(x, 1.85, z), Vec3::new(9.6, 3.5, 0.14), &glass);
+        for m in -1..=1 {
+            b.box_at(
+                Vec3::new(x + m as f32 * 3.2, 1.85, z - 0.09),
+                Vec3::new(0.18, 3.5, 0.10),
+                &b.pal.white.clone(),
+            );
+        }
+        let awning = if i % 2 == 0 {
+            b.pal.awning_red.clone()
+        } else {
+            b.pal.awning_green.clone()
+        };
+        b.box_rot(
+            Vec3::new(x, 3.95, z - 1.0),
+            Vec3::new(10.2, 0.10, 2.1),
+            Quat::from_rotation_x(-0.32),
+            &awning,
+        );
+        b.panel(
+            Vec3::new(x, 4.75, z - 0.10),
+            7.2,
+            1.05,
+            Quat::from_rotation_y(std::f32::consts::PI),
+            &signs[i % signs.len()],
+        );
+        terrace(b, x - 2.4, 222.9, 0.0, i % 2 == 0);
+        terrace(b, x + 2.4, 222.9, 0.0, false);
+    }
+}
+
+/// Plátano de calle: tronco claro con ramas y copa rala pardo-oliva
+/// (referencias de invierno), alineado en les Avingudes.
+fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
+    let bark = b.pal.plane_bark.clone();
+    let leaf = b.pal.plane_leaf.clone();
+    let seto = b.pal.seto_tex.clone();
+    b.cylinder(Vec3::new(x, 0.04, z), 1.05, 0.08, &b.pal.soil.clone());
+    b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.7, 2.2, 0.7));
+    let top = Vec3::new(x, h * 0.52, z);
+    b.limb(Vec3::new(x, 0.0, z), top, 0.24, &bark);
+    let yaw0 = veg_yaw(x, z);
+    for i in 0..7 {
+        let a = yaw0 + i as f32 * std::f32::consts::TAU / 7.0;
+        let r = h * (0.20 + 0.05 * ((i * 37) % 3) as f32);
+        let end = Vec3::new(
+            x + r * a.cos(),
+            h * (0.78 + 0.07 * ((i * 53) % 3) as f32),
+            z + r * a.sin(),
+        );
+        let mid = top + (end - top) * 0.55 + Vec3::new(0.0, h * 0.06, 0.0);
+        b.limb(top, mid, 0.11, &bark);
+        b.limb(mid, end, 0.055, &bark);
+        if i % 2 == 0 {
+            for (ox, oy, oz, sc) in [
+                (0.0f32, 0.35f32, 0.0f32, 0.28f32),
+                (0.7, 0.75, 0.3, 0.20),
+                (-0.6, 0.65, -0.4, 0.18),
+            ] {
+                b.sphere(
+                    end + Vec3::new(ox, oy, oz),
+                    r * sc,
+                    Vec3::new(1.15, 0.82, 1.15),
+                    &seto,
+                );
+            }
+        }
+    }
+    b.sphere(
+        Vec3::new(x, h * 0.92, z),
+        h * 0.13,
+        Vec3::new(1.2, 0.85, 1.2),
+        &leaf,
+    );
 }
 
 /// Marquesina de setas Meshy de Nico en una parada: instancia el modelo y
@@ -1396,6 +1808,32 @@ fn kiosk(b: &mut Builder, x: f32, z: f32) {
         Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
         &iron,
     );
+    // Xurreria: rótulo amarillo propio, toldo a rayas y mostrador.
+    let rotulo = b.pal.rotulo_xurreria.clone();
+    b.panel(Vec3::new(x, 2.95, z + 2.02), 4.4, 0.85, Quat::IDENTITY, &rotulo);
+    b.panel(
+        Vec3::new(x - 2.62, 2.95, z),
+        3.6,
+        0.85,
+        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        &rotulo,
+    );
+    for i in 0..6 {
+        let awning = if i % 2 == 0 {
+            b.pal.awning_red.clone()
+        } else {
+            b.pal.awning_cream.clone()
+        };
+        b.box_rot(
+            Vec3::new(x - 2.5 + i as f32, 2.55, z + 2.65),
+            Vec3::new(1.0, 0.09, 1.7),
+            Quat::from_rotation_x(0.34),
+            &awning,
+        );
+    }
+    b.raised_box(Vec3::new(x, 0.55, z + 2.55), Vec3::new(4.8, 1.1, 0.7), &wood);
+    terrace(b, x - 3.8, z + 4.6, 0.0, true);
+    terrace(b, x + 3.8, z + 4.6, 0.0, false);
     b.cylinder(Vec3::new(x, 5.85, z), 0.035, 0.55, &iron);
     b.sphere(Vec3::new(x, 6.16, z), 0.10, Vec3::ONE, &iron);
 }
@@ -1411,12 +1849,54 @@ fn planting(b: &mut Builder) {
         (392.0, 70.0),
         (420.0, 72.0),
         (391.0, 90.0),
-        (421.0, 90.0),
+        (412.0, 78.0),
         (406.0, 34.0),
         (406.0, 82.0),
     ] {
         ficus(b, x, z, v);
         v += 1;
+    }
+    // Parque denso: segunda capa de ficus y plátanos entre caminos,
+    // sin pisar la zona infantil (x 414..431, z 82..97).
+    for (x, z) in [
+        (386.0, 24.0),
+        (397.0, 40.0),
+        (388.0, 64.0),
+        (396.0, 86.0),
+        (416.0, 38.0),
+        (426.0, 58.0),
+        (424.0, 20.0),
+    ] {
+        ficus(b, x, z, v);
+        v += 1;
+    }
+    for (i, (x, z)) in [
+        (384.0, 46.0),
+        (399.0, 24.0),
+        (390.0, 92.0),
+        (413.0, 46.0),
+        (428.0, 40.0),
+        (415.0, 64.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        plane_tree(b, x, z, 8.5 + (i % 3) as f32 * 0.8);
+    }
+    // Macizos bajos repartidos por las franjas.
+    for i in 0..22 {
+        let x = 384.0 + ((i * 37) % 45) as f32;
+        let z = 14.0 + ((i * 53) % 80) as f32;
+        if (401.0..411.0).contains(&x) || (x > 412.0 && z > 80.0) {
+            continue;
+        }
+        b.vegetation(
+            if i % 2 == 0 { "seto0" } else { "seto1" },
+            Transform::from_xyz(x, -0.08, z)
+                .with_rotation(Quat::from_rotation_y(i as f32 * 0.83))
+                .with_scale(Vec3::new(1.7, 0.8, 1.4)),
+            40.0,
+        );
     }
     // Ficus de la plaza pavimentada y del jardín del monumento.
     for (x, z) in [
@@ -1447,6 +1927,34 @@ fn planting(b: &mut Builder) {
         (300.0, 196.0, 13.0),
     ] {
         palm(b, x, z, h);
+    }
+    // Plátanos alineados en les Avingudes (ambas aceras, fuera de pasos,
+    // marquesinas y del anillo del monumento) y ficus de sombra al sur.
+    let axis = |x: f32| {
+        if x < 430.0 {
+            166.0 + (x - 256.0) * (20.0 / 174.0)
+        } else {
+            186.0 + (x - 430.0) * (10.0 / 82.0)
+        }
+    };
+    let mut px = 286.0f32;
+    while px < 492.0 {
+        let near_crossing = [352.0f32, 406.0, 462.0]
+            .iter()
+            .any(|c| (px - c).abs() < 7.0);
+        if !near_crossing {
+            if !(330.0..436.0).contains(&px) {
+                plane_tree(b, px, axis(px) - 14.8, 9.5);
+            }
+            if !(348.0..428.0).contains(&px) {
+                plane_tree(b, px + 7.0, axis(px + 7.0) + 14.8, 10.0);
+            }
+        }
+        px += 16.0;
+    }
+    for (x, z) in [(336.0, 205.0), (440.0, 210.0), (300.0, 214.0), (472.0, 222.0)] {
+        ficus(b, x, z, v);
+        v += 1;
     }
     // Setos recortados junto a la acera del monumento (foto del bus).
     for (i, (x, z)) in [

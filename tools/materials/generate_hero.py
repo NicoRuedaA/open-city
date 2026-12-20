@@ -143,12 +143,19 @@ def roof_tiles(seed):
         fu = (u * cols) % 1.0; fv = (v * rows_n) % 1.0
         col, row = int(u*cols), int(v*rows_n)
         barrel = math.sin(fu * math.pi)  # lomo de la teja
-        tone = 0.82 + 0.36 * hash2(col, row, seed)
-        base = mix((128, 70, 50), (156, 92, 64), hash2(row, col, seed+1))
+        tone = 0.86 + 0.28 * hash2(col, row, seed)
+        # v8: teja apagada marrón-grisácea, no naranja uniforme
+        base = mix((92, 66, 56), (110, 80, 66), hash2(row, col, seed+1))
         c = shade(base, tone * (0.55 + 0.55*barrel))
         if fv > 0.86: c = shade(c, 0.55 + 0.45*(fv-0.86)/0.14)  # sombra de solape
         n = (fbm(u*10, v*10, seed) - 0.5) * 0.14
-        return shade(c, 1+n), barrel * (1 - fv*0.35), 0.95
+        c = shade(c, 1+n)
+        # manchas de humedad/musgo y alguna teja pálida repuesta
+        damp = max(0.0, fbm(u*6, v*6, seed+5) - 0.60) * 1.1
+        c = mix(c, (70, 66, 54), min(0.45, damp))
+        if hash2(col*3, row*5, seed+6) > 0.93:
+            c = mix(c, (148, 118, 96), 0.45)
+        return c, barrel * (1 - fv*0.35), 0.95
     return fn
 
 def paving(dark, light, cols, rows_n, light_cells, seed, joint=(38,38,40)):
@@ -163,6 +170,14 @@ def paving(dark, light, cols, rows_n, light_cells, seed, joint=(38,38,40)):
         n = fbm(u*12, v*12, seed) - 0.5
         grain = (hash2(x, y, seed+9) - 0.5) * 16
         c = shade(base, tone * (1 + n*0.18))
+        # desgaste y manchas (v8): suciedad en charcos secos, zonas
+        # pulidas por el paso más claras y algún chicle/punto oscuro
+        stain = max(0.0, fbm(u*6, v*6, seed+13) - 0.57) * 1.15
+        c = mix(c, shade(base, 0.55), min(0.5, stain))
+        worn = max(0.0, fbm(u*4+9, v*4, seed+17) - 0.62) * 1.3
+        c = mix(c, shade(base, 1.35), min(0.35, worn))
+        if hash2(x//3, y//3, seed+19) > 0.992:
+            c = shade(c, 0.45)
         c = tuple(c[i] + grain for i in range(3))
         if j < 2.0:
             t = j / 2.0
@@ -175,8 +190,9 @@ def lawn(seed):
         n = fbm(u*14, v*14, seed)
         blade = hash2(x//2, y//3, seed+4)
         dry = max(0.0, fbm(u*5, v*5, seed+8) - 0.60) * 1.6
-        c = mix((52, 96, 40), (96, 140, 62), n)
-        c = mix(c, (150, 138, 84), min(0.55, dry))
+        # v8: verde oliva apagado mediterráneo, no verde campo de golf
+        c = mix((58, 78, 38), (92, 110, 52), n)
+        c = mix(c, (128, 118, 72), min(0.55, dry))
         c = shade(c, 0.82 + 0.36*blade)
         return c, 0.4 + 0.6*blade, 1.0
     return fn
@@ -196,8 +212,9 @@ def rock(seed):
 def water_ripple(seed):
     def fn(u, v, x, y):
         n = fbm(u*10, v*10, seed)
-        c = mix((26, 74, 84), (44, 104, 112), n)
-        return c, n, 0.18
+        # v8: agua oscura verdosa de fuente urbana, casi espejo
+        c = mix((12, 42, 48), (24, 66, 66), n)
+        return c, n, 0.42
     return fn
 
 # ---------- rótulos (fuente bitmap 5x7 propia) ----------
@@ -216,10 +233,22 @@ FONT = {  # 5x7, filas de arriba abajo
  'S':[".####","#....","#....",".###.","....#","....#","####."],
  'T':["#####","..#..","..#..","..#..","..#..","..#..","..#.."],
  'U':["#...#","#...#","#...#","#...#","#...#","#...#",".###."],
+ 'B':["####.","#...#","#...#","####.","#...#","#...#","####."],
+ 'F':["#####","#....","#....","####.","#....","#....","#...."],
+ 'G':[".####","#....","#....","#.###","#...#","#...#",".###."],
+ 'J':["..###","...#.","...#.","...#.","...#.","#..#.",".##.."],
+ 'K':["#...#","#..#.","#.#..","##...","#.#..","#..#.","#...#"],
+ 'P':["####.","#...#","#...#","####.","#....","#....","#...."],
+ 'Q':[".###.","#...#","#...#","#...#","#.#.#","#..#.",".##.#"],
+ 'V':["#...#","#...#","#...#","#...#","#...#",".#.#.","..#.."],
+ 'W':["#...#","#...#","#...#","#.#.#","#.#.#","##.##","#...#"],
+ 'X':["#...#",".#.#.","..#..","..#..","..#..",".#.#.","#...#"],
+ 'Y':["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."],
+ 'Z':["#####","....#","...#.","..#..",".#...","#....","#####"],
  ' ':["....."]*7,
 }
-FONT['À'], FONT['Ó'], FONT['É'] = FONT['A'], FONT['O'], FONT['E']
-ACCENT = {'À': [(1,0)], 'Ó': [(3,0)], 'É': [(3,0)]}  # píxeles extra sobre la letra
+FONT['À'], FONT['Ó'], FONT['É'], FONT['È'] = FONT['A'], FONT['O'], FONT['E'], FONT['E']
+ACCENT = {'À': [(1,0)], 'Ó': [(3,0)], 'É': [(3,0)], 'È': [(1,0)]}  # píxeles extra
 
 def sign(text, bg, fg, border=None, w=1024, h=192):
     """Rótulo legible: texto centrado, sin deformar (celda cuadrada)."""
@@ -269,11 +298,11 @@ def main():
         ("persiana_negra", louvers((44, 46, 48), (14, 15, 16), 16, False, 53), 2.4),
         ("teja", roof_tiles(59), 2.6),
         # Pavimento oscuro de losas grandes con piezas claras salteadas
-        ("pavimento_oscuro", paving((64, 66, 70), (116, 114, 108), 4, 4,
-                                     {(1,0)}, 61), 1.6),
-        # Acera de losas grises rectangulares
-        ("acera_gris", paving((128, 128, 126), (150, 148, 142), 3, 6,
-                               {(2,4)}, 67, joint=(84,84,84)), 1.4),
+        ("pavimento_oscuro", paving((50, 52, 55), (63, 63, 59), 4, 4,
+                                     {(1,0), (3,2)}, 61), 1.6),
+        # Acera de losas grises rectangulares (v8: gris más oscuro)
+        ("acera_gris", paving((96, 97, 98), (118, 118, 114), 3, 6,
+                               {(2,4)}, 67, joint=(62,63,64)), 1.4),
         ("cesped", lawn(71), 1.8),
         ("roca", rock(73), 3.2),
         ("agua", water_ripple(79), 1.0),
@@ -291,8 +320,18 @@ def main():
         ("rotulo_intermodal", sign("INTERMODAL",
                                    (30, 62, 96), (245, 246, 248), None)),
         # Rótulo rojo de cubierta de la torre: banda roja sin marca inventada
-        ("rotulo_torre", sign("", (168, 34, 36), (245, 245, 245), (240, 240, 240),
+        ("rotulo_torre", sign("PALMA", (168, 34, 36), (245, 245, 245), (240, 240, 240),
                               w=512, h=128)),
+        # Locales genéricos de planta baja (v8), colores sobrios; los
+        # coloca plaza.rs sobre los escaparates del generador.
+        ("rotulo_cafe", sign("CAFÈ",
+                             (52, 40, 32), (238, 226, 200), (150, 110, 64))),
+        ("rotulo_xurreria", sign("XURRERIA",
+                                 (122, 44, 32), (242, 232, 210), (238, 226, 200))),
+        ("rotulo_forn", sign("FORN",
+                             (74, 52, 34), (240, 230, 205), (196, 154, 92))),
+        ("rotulo_llibreria", sign("LLIBRERIA",
+                                  (38, 58, 52), (235, 232, 214), (170, 146, 96))),
     ]
     for name, (a, h, r) in signs:
         if only and name not in only: continue

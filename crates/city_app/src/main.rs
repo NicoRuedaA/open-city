@@ -204,31 +204,35 @@ fn setup(
     // esta vertical slice es el del chunk del piloto.
     let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
     commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
-    // Luz diurna mediterránea: sol alto del sureste (~48°, sombras cortas
-    // hacia el noroeste) y ambiente de cielo fuerte. Antes el sol iba bajo
-    // del este (29°) con ambiente 900 frente a sol 10_000: la sombra salía
-    // ~10:1, casi negra, y las caras en sombra eran ilegibles con los ojos
-    // brillando (Nico, 2026-12-19: «peli de terror»). El ambiente a 1_150
-    // deja la sombra en ~1/4 de la luz directa: legible sin lavar el sol.
-    // Desde el sureste ninguna fila de la plaza importada queda
-    // completamente en sombra.
+    // Luz de tarde mediterránea (2026-12-20, contra referencias): sol bajo
+    // y cálido del sureste (~32°, sombras largas hacia el noroeste) en vez
+    // del sol alto de mediodía (~48°) que aplanaba la plaza. El equilibrio
+    // anti-«peli de terror» (Nico, 2026-12-19: sol bajo del este a 29° con
+    // ambiente escaso dejaba la sombra ~10:1, casi negra) se mantiene por
+    // el ambiente, no por la altura del sol: ambiente cálido-neutro a
+    // 1_000 frente a sol 9_800 deja la sombra legible (~1/4 de la directa)
+    // sin lavar el contraste ni teñirla de azul. Desde el sureste ninguna
+    // fila de la plaza importada queda completamente en sombra.
     // Ojo: `AmbientLight` suelto es un componente de cámara y no hace nada;
     // el ambiente de la escena es este recurso (antes seguía al defecto 80
     // y por eso todo salía oscuro pese al «ambiente 900» anterior).
     commands.insert_resource(bevy::light::GlobalAmbientLight {
-        color: Color::srgb(0.78, 0.86, 1.0),
-        brightness: 1_150.0,
+        color: Color::srgb(0.82, 0.84, 0.88),
+        brightness: 1_000.0,
         ..default()
     });
-    commands.insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.90)));
+    // Cielo azul más profundo y apagado: el anterior (0.55, 0.72, 0.90)
+    // competía con las fachadas y daba aire de render de mediodía.
+    commands.insert_resource(ClearColor(Color::srgb(0.38, 0.55, 0.76)));
     commands.spawn((
         DirectionalLight {
-            color: Color::srgb(1.0, 0.96, 0.90),
-            illuminance: 11_000.0,
+            color: Color::srgb(1.0, 0.88, 0.72),
+            illuminance: 9_800.0,
             shadow_maps_enabled: true,
             ..default()
         },
-        Transform::from_xyz(370.0, 320.0, 320.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
+        // Delta (200, 180, 200) sobre el objetivo: elevación ~32,5°.
+        Transform::from_xyz(370.0, 180.0, 320.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
     ));
     // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
     // o con OC_START, hacia +Z (yaw π) como hasta ahora.
@@ -237,11 +241,12 @@ fn setup(
     } else {
         (std::f32::consts::PI, -0.2)
     };
-    // Exposición EV100 9.6 (defecto Blender 9.7): el día no sale subexpuesto.
+    // Exposición EV100 9.35: compensa el sol algo menor y más cálido sin
+    // quemar las fachadas claras (antes 9.6 con sol 11_000).
     commands.spawn((
         MainCamera { yaw, pitch },
         Camera3d::default(),
-        bevy::camera::Exposure { ev100: 9.6 },
+        bevy::camera::Exposure { ev100: 9.35 },
         Transform::default(),
     ));
 }

@@ -8,7 +8,11 @@ use crate::glb::Node;
 use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 
-pub const IMPORTED_GENERATOR_VERSION: u32 = 7;
+/// v8: paleta apagada (fachadas desaturadas/oscurecidas, teja marrón
+/// apagada con variación por edificio, azotea gris cálida), casetones y
+/// patios en azotea, y planta baja viva (escaparate ancho y luminoso,
+/// rótulo de color por local, toldo a franjas, umbral).
+pub const IMPORTED_GENERATOR_VERSION: u32 = 8;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -26,19 +30,21 @@ fn lin(c: [f32; 3]) -> [f32; 4] {
 
 /// Paleta por identidad (v3): marès, ocre, salmón y gris de oficina, no cuatro ocres.
 /// El índice lo elige `style_of` según uso/año/plantas; dentro de cada familia varía el hash.
+/// v8: misma identidad, desaturada y oscurecida un paso — contra las
+/// referencias la paleta anterior salía pastel y la teja, naranja uniforme.
 const FACADES: [[f32; 3]; 8] = [
-    [0.93, 0.84, 0.68], // marès claro (Términus, bajos pétreos)
-    [0.90, 0.74, 0.52], // ocre mallorquín
-    [0.88, 0.62, 0.48], // salmón
-    [0.85, 0.68, 0.52], // marès miel
-    [0.92, 0.79, 0.59], // arena
-    [0.80, 0.62, 0.50], // rosa viejo
-    [0.62, 0.64, 0.66], // gris oficina
-    [0.72, 0.68, 0.60], // piedra (Caputxins, servicios públicos)
+    [0.86, 0.78, 0.65], // marès claro (Términus, bajos pétreos)
+    [0.82, 0.68, 0.50], // ocre mallorquín
+    [0.80, 0.58, 0.47], // salmón apagado
+    [0.78, 0.63, 0.50], // marès miel
+    [0.84, 0.72, 0.56], // arena
+    [0.73, 0.58, 0.49], // rosa viejo
+    [0.56, 0.58, 0.60], // gris oficina
+    [0.66, 0.62, 0.55], // piedra (Caputxins, servicios públicos)
 ];
 const SHUTTER_BLACK: [f32; 3] = [0.08, 0.09, 0.09];
 const GREY_DARK: [f32; 3] = [0.32, 0.34, 0.36];
-const FLAT_ROOF: [f32; 3] = [0.46, 0.43, 0.39];
+const FLAT_ROOF: [f32; 3] = [0.38, 0.36, 0.33]; // v8: gris cálido apagado
 
 /// Identidad visual de un volumen: fachada, persiana, cubierta y ritmo de huecos.
 #[derive(Clone, Copy)]
@@ -49,6 +55,22 @@ struct Style {
     tile_roof: bool,
     office: bool,
     bay_m: f32,
+    /// v8: color de cubierta propio del edificio (hash): dos tejas o dos
+    /// azoteas vecinas ya no son el mismo plano naranja/gris.
+    roof: [f32; 3],
+    flat_roof: [f32; 3],
+}
+
+/// Variación determinista de un color base: factor 0,84-1,06 y un leve
+/// desplazamiento cálido/frío según bits del hash.
+fn vary_color(base: [f32; 3], h: u64, shift: u32) -> [f32; 3] {
+    let f = 0.84 + ((h >> shift) % 23) as f32 * 0.01;
+    let warm = (((h >> (shift + 7)) % 5) as f32 - 2.0) * 0.012;
+    [
+        (base[0] * f + warm).clamp(0.0, 1.0),
+        (base[1] * f).clamp(0.0, 1.0),
+        (base[2] * f - warm).clamp(0.0, 1.0),
+    ]
 }
 
 fn style_of(b: &ImportedBuilding, seed_mix: u64) -> Style {
@@ -92,18 +114,30 @@ fn style_of(b: &ImportedBuilding, seed_mix: u64) -> Style {
         tile_roof,
         office,
         bay_m: 2.7 + (h % 4) as f32 * 0.22,
+        roof: vary_color(ROOF, h, 11),
+        flat_roof: vary_color(FLAT_ROOF, h, 29),
     }
 }
 const TRIM: [f32; 3] = [0.97, 0.93, 0.84];
 const STONE: [f32; 3] = [0.68, 0.61, 0.52];
 const SHUTTER: [f32; 3] = [0.18, 0.42, 0.33];
 const SHUTTER_DARK: [f32; 3] = [0.13, 0.32, 0.26];
-const GLASS: [f32; 3] = [0.34, 0.45, 0.53];
-const ROOF: [f32; 3] = [0.55, 0.36, 0.27];
-const ROOF_TOP: [f32; 3] = [0.53, 0.29, 0.21];
+const GLASS: [f32; 3] = [0.47, 0.54, 0.52]; // v8: más claro y cálido, menos espejo azul
+/// Escaparate v8: cristal cálido luminoso (interior encendido tras él).
+const SHOP_GLASS: [f32; 3] = [0.74, 0.67, 0.49];
+const ROOF: [f32; 3] = [0.42, 0.32, 0.27]; // v8: teja marrón apagada
+const ROOF_TOP: [f32; 3] = [0.39, 0.29, 0.24];
 const WOOD: [f32; 3] = [0.47, 0.31, 0.19];
 const IRON: [f32; 3] = [0.16, 0.16, 0.17];
-const AWNING: [f32; 3] = [0.60, 0.23, 0.19];
+/// Rótulos de local v8 (sin texto: el texto lo pone plaza.rs con las
+/// texturas de generate_hero.py): paleta sobria elegida por posición.
+const SIGN_COLORS: [[f32; 3]; 4] = [
+    [0.38, 0.15, 0.15], // granate
+    [0.17, 0.31, 0.23], // verde oscuro
+    [0.25, 0.33, 0.39], // azul grisáceo
+    [0.54, 0.38, 0.17], // ocre
+];
+const AWNING_CREAM: [f32; 3] = [0.87, 0.82, 0.71];
 const PAVEMENT: [f32; 3] = [0.66, 0.62, 0.55];
 /// Color interior por planta (v7): blancos cálidos apenas teñidos. La
 /// paleta v5 (salvia, azul grisáceo, terracota) con emisión 0,5 se leía
@@ -858,9 +892,9 @@ impl Ctx<'_> {
             max_top = max_top.max(roof_top);
             lod2.mesh(facades[bi]).push_polygon_prism(&poly, 0.0, top);
             lod2.mesh(if styles[bi].tile_roof {
-                ROOF
+                styles[bi].roof
             } else {
-                FLAT_ROOF
+                styles[bi].flat_roof
             })
             .push_polygon_prism(&poly, top, top + 0.7);
             // Huecos en el proxy LOD2: sin ellos, de lejos el edificio es una losa ciega.
@@ -1460,6 +1494,9 @@ impl Ctx<'_> {
         }
     }
 
+    /// Planta baja viva (v8): escaparate ancho/alto y luminoso, rótulo de
+    /// color sobrio por local (sin texto inventado: los rótulos con texto
+    /// los coloca plaza.rs), toldo a franjas color/crema y umbral.
     fn shopfront(
         &mut self,
         e: &Edge,
@@ -1471,49 +1508,63 @@ impl Ctx<'_> {
         inner: &mut Parts,
     ) {
         let half = WALL_T / 2.0;
-        let (sill, head, w) = (y0 + 0.55, y1 - 0.8, 1.75);
+        let (sill, head, w) = (y0 + 0.30, y1 - 0.85, 2.15);
+        let sign = SIGN_COLORS[(bay_hash(7, 0, c) % 4) as usize];
         self.inner_window(e, inner, c, sill, head, w);
         self.frame(e, p0, WOOD, c, sill, head, w);
-        e.quad(p0, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.06);
-        e.quad(p1, GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.06);
-        // Rótulo de madera sobre el escaparate.
-        e.bx(
-            p0,
-            WOOD,
-            c - w / 2.0 - 0.1,
-            c + w / 2.0 + 0.1,
-            head + 0.1,
-            head + 0.42,
-            half,
-            half + 0.12,
-        );
-        e.quad(
-            p1,
-            WOOD,
-            c - w / 2.0 - 0.1,
-            c + w / 2.0 + 0.1,
-            head + 0.1,
-            head + 0.42,
-            half + 0.12,
-        );
-        for i in 0..3 {
-            let t = c - w / 2.0 + w * (i as f32 + 1.0) / 4.0;
+        // Cristal cálido con emisión suave: local encendido, no espejo oscuro.
+        let (gt0, gt1) = e.clamped(c - w / 2.0, c + w / 2.0);
+        if gt1 - gt0 > 0.01 {
+            let p = |t: f32, y: f32| {
+                let q = e.point(t, half + 0.06);
+                [q[0], y, q[1]]
+            };
+            p0.mesh_emissive(SHOP_GLASS, 0.28).push_face(&[
+                p(gt0, sill),
+                p(gt0, head),
+                p(gt1, head),
+                p(gt1, sill),
+            ]);
+        }
+        e.quad(p1, SHOP_GLASS, c - w / 2.0, c + w / 2.0, sill, head, half + 0.06);
+        // Umbral/escalón de piedra ante el escaparate.
+        e.bx(p0, STONE, c - w / 2.0 - 0.08, c + w / 2.0 + 0.08,
+             y0, y0 + 0.13, half, half + 0.48);
+        e.quad(p1, STONE, c - w / 2.0 - 0.08, c + w / 2.0 + 0.08,
+               y0, y0 + 0.13, half + 0.48);
+        // Rótulo de color sobre el escaparate (banda lisa, sin texto).
+        e.bx(p0, sign, c - w / 2.0 - 0.12, c + w / 2.0 + 0.12,
+             head + 0.08, head + 0.46, half, half + 0.14);
+        e.quad(p1, sign, c - w / 2.0 - 0.12, c + w / 2.0 + 0.12,
+               head + 0.08, head + 0.46, half + 0.14);
+        for i in 0..4 {
+            let t = c - w / 2.0 + w * (i as f32 + 1.0) / 5.0;
             e.quad(p0, WOOD, t - 0.035, t + 0.035, sill, head, half + 0.1);
         }
-        // Toldo inclinado (proyección 0,75 m: el portal sigue a <1 m de la cara frontal).
-        let (ta, tb) = e.clamped(c - w / 2.0 - 0.15, c + w / 2.0 + 0.15);
+        // Toldo inclinado a franjas (color del rótulo / crema), proyección
+        // 0,8 m: el portal sigue a <1 m de la cara frontal. Franjas como
+        // cajas orientadas recortadas al tramo, como el resto de la crujía.
+        let (ta, tb) = e.clamped(c - w / 2.0 - 0.18, c + w / 2.0 + 0.18);
         if tb - ta < 0.05 {
             return;
         }
-        let o = e.point(ta, half + 0.05);
-        p0.mesh(AWNING).push_oriented_box(
-            [o[0], head + 0.48, o[1]],
-            [
-                [e.dir[0] * (tb - ta), 0.0, e.dir[1] * (tb - ta)],
-                [e.out[0] * 0.75, -0.32, e.out[1] * 0.75],
-                [0.0, 0.05, 0.0],
-            ],
-        );
+        let stripes = (((tb - ta) / 0.80).ceil() as usize).max(1);
+        for i in 0..stripes {
+            let (sa, sb) = (
+                ta + (tb - ta) * i as f32 / stripes as f32,
+                ta + (tb - ta) * (i + 1) as f32 / stripes as f32,
+            );
+            let color = if i % 2 == 0 { sign } else { AWNING_CREAM };
+            let o = e.point(sa, half + 0.05);
+            p0.mesh(color).push_oriented_box(
+                [o[0], head + 0.52, o[1]],
+                [
+                    [e.dir[0] * (sb - sa), 0.0, e.dir[1] * (sb - sa)],
+                    [e.out[0] * 0.80, -0.34, e.out[1] * 0.80],
+                    [0.0, 0.05, 0.0],
+                ],
+            );
+        }
     }
 
     /// Tabiques interiores de la planta (v5), segmentados entre los
@@ -2493,7 +2544,7 @@ fn roof_pieces(
             internal,
             poly,
             3.0,
-            FLAT_ROOF,
+            style.flat_roof,
             0.0,
             top,
             top + 0.16,
@@ -2538,11 +2589,49 @@ fn roof_pieces(
                 internal,
                 &cap,
                 3.0,
-                FLAT_ROOF,
+                style.flat_roof,
                 0.0,
                 top + 2.36,
                 top + 2.5,
             );
+        }
+        // v8: segundo casetón menor desplazado (caja de escalera/maquinaria)
+        // y patio retranqueado oscuro, solo si caben dentro de la huella:
+        // la azotea real de Palma es un collage, no una losa con un bulto.
+        let (bw, bd) = (hi[0] - lo[0], hi[1] - lo[1]);
+        let rect_in = |cx: f32, cz: f32, w: f32, d: f32| -> Option<Vec<[f32; 2]>> {
+            let r = vec![
+                [cx - w / 2.0, cz - d / 2.0],
+                [cx + w / 2.0, cz - d / 2.0],
+                [cx + w / 2.0, cz + d / 2.0],
+                [cx - w / 2.0, cz + d / 2.0],
+            ];
+            // Esquinas, medios de lado y centro dentro: en huellas en L
+            // las esquinas solas dejarían el casetón puenteando el vacío.
+            let probes = [r[0], r[1], r[2], r[3], [cx, cz],
+                [cx, cz - d / 2.0], [cx, cz + d / 2.0],
+                [cx - w / 2.0, cz], [cx + w / 2.0, cz]];
+            probes.iter().all(|&p| point_in_poly(p, poly)).then_some(r)
+        };
+        if bw > 13.0 && bd > 11.0 {
+            if let Some(r) = rect_in(cx + bw * 0.30, cz - bd * 0.28, bw * 0.20, bd * 0.24) {
+                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                                &r, 3.0, style.facade, 0.0, top + 0.16, top + 1.76);
+                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                                &r, 3.0, style.flat_roof, 0.0, top + 1.76, top + 1.90);
+            }
+            // Patio: hueco oscuro retranqueado con borde de peto bajo; se
+            // lee como vacío en sombra desde arriba, no como mancha plana.
+            if let Some(r) = rect_in(cx - bw * 0.31, cz + bd * 0.27, bw * 0.22, bd * 0.26) {
+                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                                &r, 3.0, [0.19, 0.18, 0.16], 0.0, top + 0.16, top + 0.24);
+                let inner_r: Vec<[f32; 2]> = r.iter().map(|p| {
+                    let (px, pz) = (cx - bw * 0.31, cz + bd * 0.27);
+                    [px + (p[0] - px) * 0.82, pz + (p[1] - pz) * 0.82]
+                }).collect();
+                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                                &inner_r, 3.0, [0.13, 0.12, 0.11], 0.0, top + 0.24, top + 0.30);
+            }
         }
         add_collider_cells(col, edges, seg_ranges, internal, poly, top, top + 0.98);
         return top + 2.5;
@@ -2611,7 +2700,11 @@ fn roof_pieces(
             let (f0, f1) = (t0 / edges[i].len, t1 / edges[i].len);
             let (e0, e1) = (lerp(eave[i], eave[j], f0), lerp(eave[i], eave[j], f1));
             let (r0, r1) = (lerp(ridge[i], ridge[j], f0), lerp(ridge[i], ridge[j], f1));
-            let color = if k % 2 == 0 { ROOF } else { ROOF_TOP };
+            // v8: faldón con el color propio del edificio y variación por
+            // tramo (tejas repuestas/ensuciadas), no naranja uniforme.
+            let f = 0.90 + 0.07 * ((k * 7 + i * 3) % 3) as f32;
+            let base = if k % 2 == 0 { style.roof } else { ROOF_TOP };
+            let color = [base[0] * f, base[1] * f, base[2] * f];
             for target in [&mut *lod0, &mut *lod1] {
                 target[g].mesh(color).push_face(&[
                     [e0[0], top + 0.16, e0[1]],
@@ -2630,7 +2723,7 @@ fn roof_pieces(
         internal,
         &ridge,
         3.0,
-        ROOF_TOP,
+        [style.roof[0] * 0.88, style.roof[1] * 0.85, style.roof[2] * 0.85],
         0.0,
         top + ridge_h - 0.12,
         top + ridge_h,
