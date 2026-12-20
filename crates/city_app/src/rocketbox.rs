@@ -326,6 +326,8 @@ impl RocketboxAvatar {
 /// Peatón de la multitud de la plaza: recorre una ruta en bucle.
 #[derive(Component)]
 pub struct RocketboxPed {
+    /// Desplazamiento de huida (susto/atropello): decae y vuelve a la ruta.
+    pub flee: Vec3,
     route: usize,
     seg: usize,
     dist: f32,
@@ -480,6 +482,7 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
             Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
             Visibility::default(),
             RocketboxPed {
+                flee: Vec3::ZERO,
                 route: route_idx,
                 seg,
                 dist,
@@ -598,7 +601,7 @@ fn configure_players(
 #[derive(Component)]
 struct RocketboxConfigured;
 
-fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform)>) {
+fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform), Without<crate::driving::KnockedDown>>) {
     if pose_frozen() {
         return;
     }
@@ -633,7 +636,12 @@ fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut R
             }
         }
         let (pos, yaw) = route.pos(ped.seg, ped.dist);
-        tf.translation = pos;
+        // Huida: el desplazamiento decae y el peatón vuelve a su ruta.
+        ped.flee *= (-dt * 0.55).exp();
+        if ped.flee.length() < 0.02 {
+            ped.flee = Vec3::ZERO;
+        }
+        tf.translation = pos + ped.flee;
         let target = Quat::from_rotation_y(yaw);
         tf.rotation = tf.rotation.slerp(target, (dt * 6.0).min(1.0));
     }

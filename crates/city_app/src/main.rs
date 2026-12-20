@@ -128,7 +128,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin));
     }
     app.run();
 }
@@ -172,7 +172,11 @@ fn setup(
         let body = materials.add(StandardMaterial { base_color: Color::srgb(0.7, 0.12, 0.1), ..default() });
         let tyre = materials.add(StandardMaterial { base_color: Color::srgb(0.05, 0.05, 0.05), ..default() });
         let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS_M, 0.25));
-        commands.entity(car).insert((Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))), MeshMaterial3d(body.clone())));
+        commands.entity(car).insert((
+            Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))),
+            MeshMaterial3d(body.clone()),
+            city_app::driving::VehicleDamage::default(),
+        ));
         // Cabina retrasada (capó delante, en −Z) y faros delanteros: indican el morro.
         let glass = materials.add(StandardMaterial { base_color: Color::srgb(0.15, 0.2, 0.25), ..default() });
         let light = materials.add(StandardMaterial { base_color: Color::WHITE, emissive: LinearRgba::rgb(4.0, 4.0, 3.0), ..default() });

@@ -290,7 +290,7 @@ fn dispatch(
             let (c, d) = traffic.0[0].pose(&v);
             let mut e = commands.spawn((
                 Name::new(format!("coche de policía {id}")),
-                AiCar { sim: 0, id: id as usize, y: CAR_HEIGHT / 2.0 },
+                AiCar { sim: 0, id: id as usize, y: CAR_HEIGHT / 2.0, stealable: false },
                 PoliceCar { vehicle: id, state: CarState::Responding, crew_out: Vec::new(), target: Some([center[0], center[2]]) },
                 RigidBody::Kinematic,
                 Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),

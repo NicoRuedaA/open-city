@@ -525,7 +525,7 @@ fn walk(
     service: Res<NavService>,
     loaded: Option<Res<LoadedParcels>>,
     mut holds: ResMut<DoorHolds>,
-    mut peds: Query<(Entity, &mut Pedestrian, &mut Transform)>,
+    mut peds: Query<(Entity, &mut Pedestrian, &mut Transform), Without<crate::driving::KnockedDown>>,
 ) {
     let dt = time.delta_secs();
     for (e, mut p, mut t) in &mut peds {

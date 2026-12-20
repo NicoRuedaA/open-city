@@ -43,6 +43,8 @@ pub struct AiCar {
     pub id: usize,
     /// Cota del origen de la entidad (centro del colisionador).
     pub y: f32,
+    /// Se puede robar con F (MVP GTA): coches y taxi sí; bus y patrullas no.
+    pub stealable: bool,
 }
 
 #[derive(Component)]
@@ -250,7 +252,7 @@ fn spawn_traffic(
             };
             let entity = commands.spawn((
                 Name::new(name),
-                AiCar { sim: sim_idx, id: v.id as usize, y },
+                AiCar { sim: sim_idx, id: v.id as usize, y, stealable: !is_bus },
                 RigidBody::Kinematic,
                 Collider::cuboid(size.x, size.y, size.z),
                 Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),

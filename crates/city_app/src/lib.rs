@@ -1,6 +1,7 @@
 //! Ensamblaje de Open City (documento 02 §3, regla 10).
 
 pub mod bench;
+pub mod driving;
 pub mod parcel;
 pub mod pedestrian;
 pub mod police;

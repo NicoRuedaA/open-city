@@ -53,11 +53,12 @@ fn rests_on_suspension_accelerates_turns_and_brakes() {
 
     let (t, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 7.0);
     let speed = v.dot(t.rotation * Vec3::NEG_Z);
-    assert!(speed > 12.5 && speed < 14.5, "velocidad máxima ≈ 13,9 m/s: {speed}");
+    // MVP GTA: salida alegre y tope arcade de 25 m/s (90 km/h).
+    assert!(speed > 17.0 && speed < 25.5, "acelera fuerte hacia 25 m/s: {speed}");
     assert!(t.translation.z.abs() < 0.5, "en línea recta: deriva lateral {}", t.translation.z);
 
     let h0 = heading(&t);
-    let (t, _, g) = drive(&mut app, VehicleIntent { throttle: 0.3, steer: 1.0, brake: false }, 2.0);
+    let (t, _, g) = drive(&mut app, VehicleIntent { throttle: 0.3, steer: 1.0, ..default() }, 2.0);
     let turned = (heading(&t) - h0).abs().to_degrees();
     assert!(turned > 30.0, "gira: {turned}°");
     assert_eq!(g, [true; 4], "no vuelca al girar");
@@ -113,4 +114,41 @@ fn keyboard_w_forward_s_reverse() {
     run(&mut app, Some(KeyCode::Space), 4.0);
     let back = run(&mut app, Some(KeyCode::KeyS), 3.0);
     assert!(back < -2.0, "S: marcha atrás {back}");
+}
+
+/// MVP GTA: S frena antes de dar marcha atrás y el freno de mano derrapa
+/// (velocidad lateral alta sin volcar).
+#[test]
+fn s_brakes_first_and_handbrake_drifts() {
+    let mut app = app();
+    drive(&mut app, VehicleIntent::default(), 2.0);
+    let (t, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 4.0);
+    let fwd = |t: &Transform, v: Vec3| v.dot(t.rotation * Vec3::NEG_Z);
+    assert!(fwd(&t, v) > 10.0, "en marcha: {}", fwd(&t, v));
+    // S mantenido: primero frena hasta parar y solo entonces retrocede.
+    let (t, v, _) = drive(&mut app, VehicleIntent { throttle: -1.0, ..default() }, 1.2);
+    assert!(fwd(&t, v) < 6.0 && fwd(&t, v) > -1.0, "S frena, aún no retrocede: {}", fwd(&t, v));
+    let (t, v, _) = drive(&mut app, VehicleIntent { throttle: -1.0, ..default() }, 4.0);
+    assert!(fwd(&t, v) < -2.0 && fwd(&t, v) > -8.5, "luego marcha atrás con tope: {}", fwd(&t, v));
+
+    // Derrape: a velocidad, giro + freno de mano suelta la trasera.
+    let mut app = self::app();
+    drive(&mut app, VehicleIntent::default(), 2.0);
+    drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 4.0);
+    let mut max_slip = 0.0f32;
+    for _ in 0..(1.5 * HZ) as u32 {
+        let w = app.world_mut();
+        for mut i in w.query::<&mut VehicleIntent>().iter_mut(w) {
+            *i = VehicleIntent { throttle: 0.4, steer: 1.0, handbrake: true, ..default() };
+        }
+        app.update();
+        let w = app.world_mut();
+        let veh = w.query::<&Vehicle>().single(w).unwrap();
+        max_slip = max_slip.max(veh.slip_ms.abs());
+    }
+    let w = app.world_mut();
+    let (t, g) = w.query::<(&Transform, &Vehicle)>().single(w).map(|(t, v)| (*t, v.grounded)).unwrap();
+    assert!(max_slip > 2.0, "derrapa: velocidad lateral {max_slip} m/s");
+    assert!((t.rotation * Vec3::Y).y > 0.7, "sin volcar: {:?}", t.rotation * Vec3::Y);
+    assert_eq!(g, [true; 4], "ruedas en el suelo tras el derrape");
 }
