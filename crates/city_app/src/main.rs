@@ -123,6 +123,9 @@ fn main() {
         .add_message::<city_app::witness::DeltaEvent>()
         .add_message::<city_app::hud::SaveGameRequest>()
         .add_message::<city_app::hud::LoadGameRequest>()
+        // Crime también en bench Rocketbox, que salta WantedPlugin pero
+        // conserva arma y jugador escribiendo delitos.
+        .add_message::<city_app::wanted::Crime>()
         .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions, apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
     if bench {
@@ -225,12 +228,12 @@ fn setup(
     // y por eso todo salía oscuro pese al «ambiente 900» anterior).
     commands.insert_resource(bevy::light::GlobalAmbientLight {
         color: Color::srgb(0.72, 0.80, 0.94),
-        brightness: 620.0,
+        brightness: 860.0,
         ..default()
     });
     // Cielo azul más profundo y apagado: el anterior (0.55, 0.72, 0.90)
     // competía con las fachadas y daba aire de render de mediodía.
-    commands.insert_resource(ClearColor(Color::srgb(0.27, 0.48, 0.80)));
+    commands.insert_resource(ClearColor(Color::srgb(0.22, 0.44, 0.78)));
     commands.spawn((
         DirectionalLight {
             color: Color::srgb(1.0, 0.93, 0.82),
@@ -238,8 +241,10 @@ fn setup(
             shadow_maps_enabled: true,
             ..default()
         },
-        // Delta (200, 180, 200) sobre el objetivo: elevación ~32,5°.
-        Transform::from_xyz(400.0, 260.0, 390.0).looking_at(Vec3::new(170.0, 0.0, 120.0), Vec3::Y),
+        // Sol de mediodía desde el sur-suroeste (foto de Nico): la cara
+        // sur del monumento queda iluminada y las sombras del arbolado
+        // caen hacia el noreste, cruzando la explanada.
+        Transform::from_xyz(285.0, 330.0, 520.0).looking_at(Vec3::new(380.0, 0.0, 210.0), Vec3::Y),
     ));
     // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
     // o con OC_START, hacia +Z (yaw π) como hasta ahora.
@@ -258,6 +263,14 @@ fn setup(
             ..default()
         }),
         bevy::camera::Exposure { ev100: 9.55 },
+        // Bruma mediterránea ligera: profundidad entre la plaza y los
+        // bloques del fondo sin lavar el primer plano (foto de Nico).
+        bevy::pbr::DistanceFog {
+            color: Color::srgba(0.62, 0.74, 0.90, 0.55),
+            directional_light_color: Color::srgba(1.0, 0.90, 0.72, 0.35),
+            directional_light_exponent: 24.0,
+            falloff: bevy::pbr::FogFalloff::Linear { start: 150.0, end: 560.0 },
+        },
         Transform::default(),
     ));
 }
@@ -439,7 +452,8 @@ fn report_contract(
 
 /// Captura de comprobación: `OC_SCREENSHOT=<ruta.png>` guarda la imagen de la
 /// ventana tras 240 frames (o `OC_SHOT_FRAME`) y cierra. `OC_CAM="x,y,z;tx,ty,tz"`
-/// fija la cámara; `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
+/// fija la cámara en cada fotograma (el ratón real no la gira durante
+/// la captura); `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
 /// desplazamiento, mirándolo (para capturas en movimiento).
 fn auto_screenshot(
     time: Res<Time>,
@@ -474,8 +488,7 @@ fn auto_screenshot(
                 let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
                 (c.yaw, c.pitch) = (yaw, pitch);
             }
-        } else if *frame == 1
-            && let Some((p, t)) = spec.split_once(';')
+        } else if let Some((p, t)) = spec.split_once(';')
             && let (Some(p), Some(t), Ok((mut c, mut tf))) = (v(p), v(t), cam.single_mut())
         {
             *mode = CameraMode::Fly;

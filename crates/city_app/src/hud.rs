@@ -183,6 +183,10 @@ const PANEL_BG: Color = Color::srgba(0.04, 0.06, 0.09, 0.78);
 const PANEL_BORDER: Color = Color::srgba(1.0, 1.0, 1.0, 0.22);
 
 fn spawn_hud(mut commands: Commands) {
+    // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1`.
+    if std::env::var_os("OC_HIDE_HUD").is_some() {
+        return;
+    }
     // Velo rojo de daño, bajo el menú pero sobre el juego.
     commands.spawn((
         DamageVignette,

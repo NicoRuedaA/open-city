@@ -29,9 +29,9 @@
     "teja_albedo.png": "3a3ec70662b4a31c804951826adb6bcce131da4ff9044ac897fbf9df513f3b5a",
     "teja_normal.png": "851666486fb67ec01da4aeddcc395ec8d2e06bc7c880a7a6f28216019c2acd21",
     "teja_rough.png": "442167fe53a8fe4076b9edda25d79a02d3cc111798871c1ac3d9f2502bf9975c",
-    "pavimento_oscuro_albedo.png": "d1d89f024f66a94c8920a3bdf327214aaa019a648082944995b25a18fde1fe54",
-    "pavimento_oscuro_normal.png": "58570d46835a7b5bbc84aac66d480f6a302fe11b3ebd7ccd2e8d4092c553edcf",
-    "pavimento_oscuro_rough.png": "cc1ff6e3cd09a52c79682c9a768d6749311c0976430dc060f78f216e50f2b8d1",
+    "pavimento_oscuro_albedo.png": "3416e16d9288b2aa084acc9eb0889b87935ab96d01c97e5a6df91caff9f86b60",
+    "pavimento_oscuro_normal.png": "34e37d1e92a270231049ca5ef4c00006c5cf1091d3afecabc2a67a89b0981349",
+    "pavimento_oscuro_rough.png": "7c12e75e2232ab48216e5a322162f2ef276ff340148a16c06ce6234fbc6f39e5",
     "acera_gris_albedo.png": "0ee3747818024fddd13620f2a418b9d5d9c32989f7e60dab8fe26ba2fb7eb981",
     "acera_gris_normal.png": "96909d0d11eb90d110d658d341d7d3b78a260c0d6c59f86429ee592fd9097e87",
     "acera_gris_rough.png": "9de55c1647d96ba570a5c5866f4bc1e540c2598bab6e729bcbd03bdda43ef845",
@@ -67,6 +67,10 @@
     "rotulo_forn_rough.png": "41ea7bfb9de334eb501326670b90e98b50689c68b49f53fceef17b301384e800",
     "rotulo_llibreria_albedo.png": "d686c4632c4ea60d3cb71933e8b99dadf98d72f82e6cd735fd5b6bc29a68ad30",
     "rotulo_llibreria_normal.png": "0a04252733f099b227ae4c9fccda14db7256d6714b142a009e12128627bc5d9d",
-    "rotulo_llibreria_rough.png": "41ea7bfb9de334eb501326670b90e98b50689c68b49f53fceef17b301384e800"
+    "rotulo_llibreria_rough.png": "41ea7bfb9de334eb501326670b90e98b50689c68b49f53fceef17b301384e800",
+    "nube_albedo.png": "82cf7baf935234653c7c0451792c5d7240519b10c4ed2a677e6d7c5d3125efa4",
+    "seto_claro_albedo.png": "9fa35caf803ace965d3ef8a4ce7f2e5db457c385da8c796d30800ce03a88e147",
+    "seto_claro_normal.png": "5d21532e9692f940992647ef0d55f708803f39de5d13e736245f9efa9911ebfc",
+    "seto_claro_rough.png": "dcb06e132fed932839ad1943e3f2f0188c933370501982949c62a7d12390d121"
   }
 }

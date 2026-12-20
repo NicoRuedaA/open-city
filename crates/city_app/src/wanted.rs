@@ -106,6 +106,10 @@ impl Plugin for WantedPlugin {
 }
 
 fn spawn_hud(mut commands: Commands) {
+    // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1`.
+    if std::env::var_os("OC_HIDE_HUD").is_some() {
+        return;
+    }
     commands
         .spawn((
             Node {

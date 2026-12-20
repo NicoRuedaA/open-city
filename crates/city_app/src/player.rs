@@ -449,6 +449,11 @@ fn fly_camera(
     if *mode != CameraMode::Fly {
         return;
     }
+    // Captura con encuadre fijo (`OC_CAM`): el ratón real del escritorio
+    // no debe girar la cámara mientras se fotografía la plaza.
+    if std::env::var("OC_CAM").is_ok_and(|v| !v.starts_with("follow:")) {
+        return;
+    }
     let Ok((mut c, mut t)) = cam.single_mut() else { return };
     c.yaw -= motion.delta.x * MOUSE_SENSITIVITY;
     c.pitch = (c.pitch - motion.delta.y * MOUSE_SENSITIVITY).clamp(-1.5, 1.5);

@@ -185,6 +185,19 @@ def paving(dark, light, cols, rows_n, light_cells, seed, joint=(38,38,40)):
         return c, 0.85 + n*0.1, 0.94
     return fn
 
+def pale_hedge(seed):
+    """Seto claro grisáceo del monumento (foto): salvia pálida con grano
+    fino, no el verde oscuro del césped."""
+    def fn(u, v, x, y):
+        n = fbm(u*16, v*16, seed)
+        blade = hash2(x//2, y//2, seed+4)
+        dry = max(0.0, fbm(u*5, v*5, seed+8) - 0.62) * 1.4
+        c = mix((82, 104, 70), (124, 142, 104), n)
+        c = mix(c, (168, 164, 132), min(0.45, dry))
+        c = shade(c, 0.80 + 0.40*blade)
+        return c, 0.35 + 0.65*blade, 1.0
+    return fn
+
 def lawn(seed):
     def fn(u, v, x, y):
         n = fbm(u*14, v*14, seed)
@@ -298,8 +311,9 @@ def main():
         ("persiana_negra", louvers((44, 46, 48), (14, 15, 16), 16, False, 53), 2.4),
         ("teja", roof_tiles(59), 2.6),
         # Pavimento oscuro de losas grandes con piezas claras salteadas
-        ("pavimento_oscuro", paving((50, 52, 55), (63, 63, 59), 4, 4,
-                                     {(1,0), (3,2)}, 61), 1.6),
+        ("pavimento_oscuro", paving((48, 50, 53), (56, 56, 54), 5, 5,
+                                     {(1,0), (3,2), (4,4)}, 61), 1.6),
+        ("seto_claro", pale_hedge(83), 2.4),
         # Acera de losas grises rectangulares (v8: gris más oscuro)
         ("acera_gris", paving((96, 97, 98), (118, 118, 114), 3, 6,
                                {(2,4)}, 67, joint=(62,63,64)), 1.4),
@@ -308,6 +322,43 @@ def main():
         ("agua", water_ripple(79), 1.0),
     ]
     only = set(sys.argv[1:])
+    if not only or "nube" in only:
+        # Nube cúmulo suave con alfa (sprite del cielo, foto de Nico):
+        # elipse ruidosa con borde difuminado, blanco cálido arriba y
+        # gris azulado en la base. RGBA, no repetible.
+        w, h = 512, 256
+        rows = []
+        for y in range(h):
+            row = []
+            for x in range(w):
+                u, v = x / w, y / h
+                # varios lóbulos solapados + erosión ruidosa: sin borde
+                # de elipse perfecta
+                d = min(
+                    ((u-0.38)/0.30)**2 + ((v-0.55)/0.30)**2,
+                    ((u-0.58)/0.34)**2 + ((v-0.46)/0.34)**2,
+                    ((u-0.74)/0.24)**2 + ((v-0.58)/0.26)**2,
+                    ((u-0.50)/0.44)**2 + ((v-0.62)/0.24)**2,
+                )
+                n = fbm(u*7, v*7, 97) - 0.5
+                n2 = fbm(u*18, v*18, 101) - 0.5
+                a = max(0.0, min(1.0, (1.0 - d + n*1.15 + n2*0.45) * 2.1))
+                a = a*a*(3-2*a)
+                top = mix((232, 238, 248), (255, 253, 248), max(0.0, 1.0-v*1.4))
+                row += [clamp(top[0]), clamp(top[1]), clamp(top[2]), clamp(a*255)]
+            rows.append(row)
+        raw = b"".join(b"\x00" + bytes(px for r in [row] for px in r) for row in rows)
+        def chunk(tag, data):
+            c = struct.pack(">I", len(data)) + tag + data
+            return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        png = (b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(raw, 9))
+               + chunk(b"IEND", b""))
+        with open(os.path.join(OUT, "nube_albedo.png"), "wb") as f:
+            f.write(png)
+        manifest["nube_albedo.png"] = hashlib.sha256(png).hexdigest()
+        print("  nube 512x256 RGBA")
     for name, fn, strength in sets:
         if only and name not in only: continue
         a, h, r = canvas(fn)
