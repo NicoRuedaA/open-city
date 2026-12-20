@@ -31,7 +31,7 @@
     {
       "name": "tren",
       "file": "tren.glb",
-      "bytes": 1154368,
+      "bytes": 1270488,
       "source_sha256": "a4ac087d5ca08dc325db849bb7b2476f9d0e73e8c124d8f7d3e68e93b8c06d81",
       "dims_m": [
         7.592,
@@ -40,7 +40,7 @@
       ],
       "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
       "hi_tris": 34000,
-      "lo_tris": 11952,
+      "lo_tris": 11951,
       "texture": {
         "file": "tex/tren_color.ktx2",
         "bytes": 4642454,
@@ -52,7 +52,7 @@
     {
       "name": "taxi",
       "file": "taxi.glb",
-      "bytes": 428784,
+      "bytes": 469808,
       "source_sha256": "37548de48e2b2a9c1ac1ac6e896dcf82d0ee1e415b071e8675a2a2777331d3db",
       "dims_m": [
         4.348,
@@ -61,7 +61,7 @@
       ],
       "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
       "hi_tris": 13000,
-      "lo_tris": 5000,
+      "lo_tris": 4998,
       "texture": {
         "file": "tex/taxi_color.ktx2",
         "bytes": 1734948,
@@ -94,7 +94,7 @@
     {
       "name": "banco",
       "file": "banco.glb",
-      "bytes": 386092,
+      "bytes": 412380,
       "source_sha256": "87dc637ef9364d18ec71d30482ca40b502e0e8deebf499742fd257715d157728",
       "dims_m": [
         1.899,
@@ -103,7 +103,7 @@
       ],
       "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
       "hi_tris": 14000,
-      "lo_tris": 1664,
+      "lo_tris": 1663,
       "texture": {
         "file": "tex/banco_color.ktx2",
         "bytes": 1005555,
@@ -136,7 +136,7 @@
     {
       "name": "reloj",
       "file": "reloj.glb",
-      "bytes": 691812,
+      "bytes": 772396,
       "source_sha256": "b592c323a1a0ca1a1721ed90c4b9105ebc72deb2381800f5308e01b5d25edce1",
       "dims_m": [
         3.069,
@@ -145,7 +145,7 @@
       ],
       "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
       "hi_tris": 20000,
-      "lo_tris": 6990,
+      "lo_tris": 6988,
       "texture": {
         "file": "tex/reloj_color.ktx2",
         "bytes": 2768995,

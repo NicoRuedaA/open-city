@@ -3,7 +3,10 @@
 //! comercial confirmado el 2026-12-19. No son CC0. La importación
 //! (GLB hi/lo + textura KTX2/BC7 + manifiesto) la hace
 //! `tools/meshy/import.py`; aquí se valida el resultado como comprobación 9
-//! de `validate`, igual que Rocketbox es la 8.
+//! de `validate`, igual que Rocketbox es la 8. También se comprueba el
+//! área UV total por malla: un diezmado que cruza costuras la dispara
+//! (16-67x el atlas en tren/taxi/banco/reloj) y la textura sale en
+//! franjas; el importador regenera esos lo desde el hi.
 
 use crate::{Report, Status};
 use std::path::Path;
@@ -181,6 +184,78 @@ pub(crate) fn check_glb(path: &Path, name: &str) -> Result<(), String> {
         let want = format!("{name}-{suffix}");
         if !nodes.contains(&want.as_str()) {
             return Err(format!("sin nodo {want} (hay {nodes:?})"));
+        }
+    }
+    // Área UV total por malla (atlas sano: ~0,7-0,85; >1,5 = costuras
+    // cruzadas al diezmar). Solo UV uint16 normalizado, como la fuente.
+    let bin_off = 20 + json_len + 8;
+    let bin = bytes.get(bin_off..).unwrap_or_default();
+    let read_uv = |acc_idx: usize| -> Option<Vec<(f64, f64)>> {
+        let acc = json["accessors"].get(acc_idx)?;
+        if acc["componentType"] != 5123 || acc["type"] != "VEC2" {
+            return None;
+        }
+        let view = json["bufferViews"].get(acc["bufferView"].as_u64()? as usize)?;
+        let stride = view["byteStride"].as_u64().unwrap_or(4) as usize;
+        let base = view["byteOffset"].as_u64().unwrap_or(0) as usize
+            + acc["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let count = acc["count"].as_u64()? as usize;
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            let o = base + i * stride;
+            let u = u16::from_le_bytes(bin.get(o..o + 2)?.try_into().ok()?) as f64 / 65535.0;
+            let v = u16::from_le_bytes(bin.get(o + 2..o + 4)?.try_into().ok()?) as f64 / 65535.0;
+            out.push((u, v));
+        }
+        Some(out)
+    };
+    let read_idx = |acc_idx: usize| -> Option<Vec<usize>> {
+        let acc = json["accessors"].get(acc_idx)?;
+        let view = json["bufferViews"].get(acc["bufferView"].as_u64()? as usize)?;
+        let base = view["byteOffset"].as_u64().unwrap_or(0) as usize
+            + acc["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let count = acc["count"].as_u64()? as usize;
+        let mut out = Vec::with_capacity(count);
+        match acc["componentType"].as_u64()? {
+            5123 => {
+                for i in 0..count {
+                    let o = base + i * 2;
+                    out.push(u16::from_le_bytes(bin.get(o..o + 2)?.try_into().ok()?) as usize);
+                }
+            }
+            5125 => {
+                for i in 0..count {
+                    let o = base + i * 4;
+                    out.push(u32::from_le_bytes(bin.get(o..o + 4)?.try_into().ok()?) as usize);
+                }
+            }
+            _ => return None,
+        }
+        Some(out)
+    };
+    for mesh in json["meshes"].as_array().cloned().unwrap_or_default() {
+        for prim in mesh["primitives"].as_array().cloned().unwrap_or_default() {
+            let (Some(uv), Some(idx)) = (
+                prim["attributes"]["TEXCOORD_0"]
+                    .as_u64()
+                    .and_then(|i| read_uv(i as usize)),
+                prim["indices"].as_u64().and_then(|i| read_idx(i as usize)),
+            ) else {
+                continue;
+            };
+            let mut area = 0.0f64;
+            for t in idx.chunks_exact(3) {
+                let (x1, y1) = uv[t[0]];
+                let (x2, y2) = uv[t[1]];
+                let (x3, y3) = uv[t[2]];
+                area += ((x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)).abs() / 2.0;
+            }
+            if area > 1.5 {
+                return Err(format!(
+                    "área UV {area:.1} en {} (costuras cruzadas al diezmar; regenerar lo)",
+                    mesh["name"].as_str().unwrap_or("?")
+                ));
+            }
         }
     }
     for img in json["images"].as_array().cloned().unwrap_or_default() {

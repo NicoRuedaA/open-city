@@ -8,12 +8,12 @@ las condiciones de su plan sin confirmarlo con él.
 | Modelo | Qué es | Dims (m) | Tris hi / lo | Instancias en la plaza |
 | :--- | :--- | :--- | :--- | :--- |
 | `bus` | Bus EMT articulado verde/blanco | 12,2 × 3,25 × 2,55 | 35.626 / 11.880 | 1, circulando y parando en marquesinas |
-| `tren` | Coche-tranvía de Sóller con pantógrafo | 7,6 × 5,3 × 2,35 | 34.000 / 11.952 | 4 en convoy, con parada en andén |
-| `taxi` | Taxi | 4,35 × 1,55 × 1,89 | 13.000 / 5.000 | 1 en el tráfico |
+| `tren` | Coche-tranvía de Sóller con pantógrafo | 7,6 × 5,3 × 2,35 | 34.000 / 11.951 | 4 en convoy, con parada en andén |
+| `taxi` | Taxi | 4,35 × 1,55 × 1,89 | 13.000 / 4.998 | 1 en el tráfico |
 | `marquesina` | Marquesina de setas con tótem | 9,6 × 2,65 × 1,22 | 20.000 / 3.500 | 5 paradas de les Avingudes |
-| `banco` | Banco de listones | 1,9 × 0,8 × 0,81 | 14.000 / 1.664 | 15 |
+| `banco` | Banco de listones | 1,9 × 0,8 × 0,81 | 14.000 / 1.663 | 15 |
 | `farola` | Farola alta con brazos | 1,13 × 7,6 × 0,75 | 9.000 / 1.500 | 16 |
-| `reloj` | Reloj-barómetro | 3,07 × 4,8 × 3,03 | 20.000 / 6.990 | 1, explanada este (430, 161) |
+| `reloj` | Reloj-barómetro | 3,07 × 4,8 × 3,03 | 20.000 / 6.988 | 1, explanada este (430, 161) |
 | `estatua` | Estatua ecuestre de Jaume I | 3,06 × 4,6 × 2,93 | 34.000 / 12.000 | 1, sobre el monumento |
 
 ## Archivos
@@ -43,7 +43,13 @@ triángulos, LOD1 ≤ 12.000, textura residente ≤ 6 MB por modelo y
 La fuente son los GLB procesados de Nico (malla hi + lo diezmada con
 textura JPEG embebida, a escala en metros). La importación extrae la
 textura a KTX2/BC7, expone el nodo `lo` en la escena y genera el
-manifiesto, sin tocar la geometría:
+manifiesto. Dos correcciones de mapeo (2026-12-20): la fuente trae el
+UV en convención Blender sin voltear a glTF —la textura salía
+espejada en vertical en los 8 modelos— y el `lo` de tren, taxi,
+banco y reloj venía diezmado cruzando costuras UV (área UV 16-67x el
+atlas); el importador voltea V y regenera esos `lo` diezmando el
+`hi` con Blender (`tools/meshy/decimate_lo.py`). `validate` rechaza
+área UV total > 1,5 por malla.
 
 ```sh
 python3 tools/meshy/import.py <dir-con-bus.glb-tren.glb-...>
