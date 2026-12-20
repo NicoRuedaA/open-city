@@ -159,7 +159,7 @@ fn read_maybe_lfs(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn check_glb(path: &Path, name: &str) -> Result<(), String> {
+pub(crate) fn check_glb(path: &Path, name: &str) -> Result<(), String> {
     let bytes = read_maybe_lfs(path)?;
     if bytes.len() < 20 || &bytes[0..4] != b"glTF" {
         return Err("no es GLB".into());
@@ -191,7 +191,7 @@ fn check_glb(path: &Path, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn check_ktx2(path: &Path) -> Result<(), String> {
+pub(crate) fn check_ktx2(path: &Path) -> Result<(), String> {
     let bytes = read_maybe_lfs(path)?;
     const MAGIC: &[u8] = b"\xabKTX 20\xbb\r\n\x1a\n";
     if bytes.len() < 32 || &bytes[0..12] != MAGIC {

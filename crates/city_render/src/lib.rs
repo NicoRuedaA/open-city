@@ -3,6 +3,7 @@
 pub mod destruction;
 pub mod meshy;
 pub mod plaza;
+pub mod polyhaven;
 pub mod roads;
 
 use bevy::prelude::*;

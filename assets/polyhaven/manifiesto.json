@@ -1,0 +1,762 @@
+{
+  "provenance": "Muebles de Poly Haven (https://polyhaven.com), licencia CC0 (https://polyhaven.com/license), descargados de su API y procesados con tools/polyhaven/import.py (Blender hi/lo + texturas KTX2/BC7). Atribucion por modelo en authors/polyhaven_url; no es obligatoria con CC0.",
+  "budgets": {
+    "max_hi_tris": 15000,
+    "max_lo_tris": 4000,
+    "max_texture_gpu_bytes": 8000000,
+    "max_total_texture_gpu_bytes": 64000000
+  },
+  "models": [
+    {
+      "name": "sofa",
+      "file": "sofa.glb",
+      "bytes": 339144,
+      "polyhaven_id": "sofa_03",
+      "polyhaven_url": "https://polyhaven.com/a/sofa_03",
+      "authors": {
+        "Fran Calvente": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "2k",
+      "source_sha256": {
+        "sofa_03.bin": "e524350933d3d2a84c28f13bc042888a4768adeef88d630111015caede1c2e98",
+        "sofa_03_2k.gltf": "885fd91183328e44af4e2766044c6636fde31ad10af27bb8eb0d57a775ca92c7",
+        "textures/sofa_03_diff_2k.jpg": "1e334e40065b5591b35351124ad5ba74a32337581aa4c0af49fe935ef4648fef",
+        "textures/sofa_03_nor_gl_2k.jpg": "24ea0b754eef8ea7af5e8bb1939df1c395b0d60b387f39b2bd6194bed3f89062",
+        "textures/sofa_03_rough_2k.jpg": "b358e40506dc1cfd55911eba718195c4a8ea10c12b8ddc9d5aecb12bd7e71524"
+      },
+      "dims_m": [
+        2.731,
+        1.118,
+        0.925
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 8003,
+      "hi_tris": 8003,
+      "lo_tris": 3000,
+      "textures": [
+        {
+          "file": "tex/sofa_nor.ktx2",
+          "kind": "nor",
+          "bytes": 672458,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/sofa_diff.ktx2",
+          "kind": "diff",
+          "bytes": 3768448,
+          "width": 2048,
+          "height": 2048,
+          "gpu_bytes": 5592405
+        },
+        {
+          "file": "tex/sofa_arm.ktx2",
+          "kind": "arm",
+          "bytes": 249634,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/sofa_diff_2.ktx2",
+          "kind": "diff",
+          "bytes": 282436,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 7689556
+    },
+    {
+      "name": "mesa_baja",
+      "file": "mesa_baja.glb",
+      "bytes": 235932,
+      "polyhaven_id": "modern_coffee_table_01",
+      "polyhaven_url": "https://polyhaven.com/a/modern_coffee_table_01",
+      "authors": {
+        "Amin": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "modern_coffee_table_01.bin": "b8fe0d49041b879a5d5962685a39e3daf009679f7b6a88ced1347e6dc6c0851e",
+        "modern_coffee_table_01_1k.gltf": "a35d811da4c174d0c888f23353dda21501763dbf5505c66f57fef4b3f613e50c",
+        "textures/modern_coffee_table_01_diff_1k.jpg": "069b89dd3ef03ddcbb7b2e6a124b1903aa7848394509121aa19f87bd0ef0218c",
+        "textures/modern_coffee_table_01_nor_gl_1k.jpg": "43e0d317d0f8418b130c0058c645225ee83b808b1dc0e5e7236bead3bdd77139",
+        "textures/modern_coffee_table_01_rough_1k.jpg": "8013b48b0ebb845907f840afcae9cbc915a5205ac82ed99cbba31771febacb0f"
+      },
+      "dims_m": [
+        0.6,
+        0.39,
+        1.202
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 4504,
+      "hi_tris": 4504,
+      "lo_tris": 1800,
+      "textures": [
+        {
+          "file": "tex/mesa_baja_nor.ktx2",
+          "kind": "nor",
+          "bytes": 671252,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/mesa_baja_diff.ktx2",
+          "kind": "diff",
+          "bytes": 872854,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/mesa_baja_arm.ktx2",
+          "kind": "arm",
+          "bytes": 214445,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 3145727
+    },
+    {
+      "name": "mueble_tv",
+      "file": "mueble_tv.glb",
+      "bytes": 913692,
+      "polyhaven_id": "modern_wooden_cabinet",
+      "polyhaven_url": "https://polyhaven.com/a/modern_wooden_cabinet",
+      "authors": {
+        "Patrik Pangerl": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "2k",
+      "source_sha256": {
+        "modern_wooden_cabinet.bin": "04e664a95f52c48d0caa8c3148ab7e4ad4a0554b37a2a5c0e39dc6ed6c46cafe",
+        "modern_wooden_cabinet_2k.gltf": "7ecfeb5162c669c937f9b3e85534fc5237bce6ba5e8e3ed4e1666fa721e2e91b",
+        "textures/modern_wooden_cabinet_arm_2k.jpg": "a47934495149aa079eaaa3cef18f751e4d9e4a4931461bd8e67c181609acbf32",
+        "textures/modern_wooden_cabinet_diff_2k.jpg": "27fbd19573bdb8ab8587c63eddd9d350824f28a2f847796d63bd5f4813d45f0c",
+        "textures/modern_wooden_cabinet_nor_gl_2k.jpg": "f6d328f1fe3dd8e0ca89d7b107edc7b3ed779f5e0c6f566a87685af7a910ccdd"
+      },
+      "dims_m": [
+        2.44,
+        0.68,
+        0.52
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 24976,
+      "hi_tris": 11998,
+      "lo_tris": 3998,
+      "textures": [
+        {
+          "file": "tex/mueble_tv_nor.ktx2",
+          "kind": "nor",
+          "bytes": 853858,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/mueble_tv_diff.ktx2",
+          "kind": "diff",
+          "bytes": 4152724,
+          "width": 2048,
+          "height": 2048,
+          "gpu_bytes": 5592405
+        },
+        {
+          "file": "tex/mueble_tv_arm.ktx2",
+          "kind": "arm",
+          "bytes": 235173,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 7340031
+    },
+    {
+      "name": "tv",
+      "file": "tv.glb",
+      "bytes": 157204,
+      "polyhaven_id": "Television_01",
+      "polyhaven_url": "https://polyhaven.com/a/Television_01",
+      "authors": {
+        "Gabriel Radić": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "Television_01.bin": "fc32dd3e6722cfa093910d8b5b4e6173b0c92a13d58b55b8e9c6007a9218b0a0",
+        "Television_01_1k.gltf": "ef4376366ea956519c1a1d06146a8e8cc2bb0fcbd5c6b9f919a54ce31d05d530",
+        "textures/Television_01_arm_1k.jpg": "b55594884fec13e47e22d1fdc3c89a528728454f65a7c26b482d9f3ec9200015",
+        "textures/Television_01_diff_1k.jpg": "38e45263d115ab2832a4a2e99f93f03ff5f49c0aa0d5256528677a77c3ca4568",
+        "textures/Television_01_nor_gl_1k.jpg": "289519da9f2fa5aeca0246bbb6d42ea1b03e5f54865d8881d3b1e0b3116d300f"
+      },
+      "dims_m": [
+        0.6,
+        0.457,
+        0.471
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 1918,
+      "hi_tris": 1918,
+      "lo_tris": 900,
+      "textures": [
+        {
+          "file": "tex/tv_nor.ktx2",
+          "kind": "nor",
+          "bytes": 229862,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/tv_diff.ktx2",
+          "kind": "diff",
+          "bytes": 690120,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/tv_arm.ktx2",
+          "kind": "arm",
+          "bytes": 294480,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 2097151
+    },
+    {
+      "name": "estanteria",
+      "file": "estanteria.glb",
+      "bytes": 391048,
+      "polyhaven_id": "wooden_bookshelf_worn",
+      "polyhaven_url": "https://polyhaven.com/a/wooden_bookshelf_worn",
+      "authors": {
+        "Ulan Cabanilla": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "2k",
+      "source_sha256": {
+        "textures/wooden_bookshelf_worn_arm_2k.jpg": "e61cb355df38ab67feaf9df9e898703cb99d93e33b86028c87d0947f2b7664c0",
+        "textures/wooden_bookshelf_worn_diff_2k.jpg": "2a6b9d7bff3a02aaa07cb9de30f57673bdc4b8c43ed50c95f4bb7eeaed3a5468",
+        "textures/wooden_bookshelf_worn_nor_gl_2k.jpg": "90f575dc0623901240c54a1b617833584f1f18e56b6f1ddd11a6a04e84c62b07",
+        "wooden_bookshelf_worn.bin": "170758113b50132380ab46943f6eab18f2714460dead065aae37241a94abf0f9",
+        "wooden_bookshelf_worn_2k.gltf": "32a03942722d9e9d754e15e4239a81bf34e04170891a2ed871c4eb09cd02c658"
+      },
+      "dims_m": [
+        1.374,
+        2.063,
+        0.581
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 10106,
+      "hi_tris": 10106,
+      "lo_tris": 4000,
+      "textures": [
+        {
+          "file": "tex/estanteria_nor.ktx2",
+          "kind": "nor",
+          "bytes": 1146392,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/estanteria_diff.ktx2",
+          "kind": "diff",
+          "bytes": 4163517,
+          "width": 2048,
+          "height": 2048,
+          "gpu_bytes": 5592405
+        },
+        {
+          "file": "tex/estanteria_arm.ktx2",
+          "kind": "arm",
+          "bytes": 266668,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 7340031
+    },
+    {
+      "name": "mesa_comedor",
+      "file": "mesa_comedor.glb",
+      "bytes": 56412,
+      "polyhaven_id": "dining_table",
+      "polyhaven_url": "https://polyhaven.com/a/dining_table",
+      "authors": {
+        "Aron Łyczek": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "2k",
+      "source_sha256": {
+        "dining_table.bin": "63a493a0bf2eeea4ecc94e5e4cb90c7780fd6cb79e82feed1d3db89ed2b63305",
+        "dining_table_2k.gltf": "694264f7637b0bb68e1f54483a43d95d1ac41c26993b5b8f63ed8a5fc4e9e366",
+        "textures/dining_table_arm_2k.jpg": "68e05c23755446328d9cb85d017ce55626ad847ec989908dedb4002f74b4404f",
+        "textures/dining_table_diff_2k.jpg": "47dc7c58b5c37193195cbf91068134562bc6becbd0a2ab5da44bed858b841110",
+        "textures/dining_table_nor_gl_2k.jpg": "1c3a85fce0878216bd28e33afaf8305d674489486c0a78396ce0bd3d45c3c74f"
+      },
+      "dims_m": [
+        2.256,
+        0.877,
+        1.39
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 1048,
+      "hi_tris": 1048,
+      "lo_tris": 699,
+      "textures": [
+        {
+          "file": "tex/mesa_comedor_nor.ktx2",
+          "kind": "nor",
+          "bytes": 1158257,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/mesa_comedor_diff.ktx2",
+          "kind": "diff",
+          "bytes": 4549567,
+          "width": 2048,
+          "height": 2048,
+          "gpu_bytes": 5592405
+        },
+        {
+          "file": "tex/mesa_comedor_arm.ktx2",
+          "kind": "arm",
+          "bytes": 276424,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 7340031
+    },
+    {
+      "name": "silla_comedor",
+      "file": "silla_comedor.glb",
+      "bytes": 331632,
+      "polyhaven_id": "dining_chair_02",
+      "polyhaven_url": "https://polyhaven.com/a/dining_chair_02",
+      "authors": {
+        "James Ray Cock": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "dining_chair_02.bin": "c7f1ef858f73815176d2ab304472a69ccf6097e971e5258eb924a75f841d4af5",
+        "dining_chair_02_1k.gltf": "88352a44a17319846f61fe03ce75c79fb1849aa508b6a262366c149c1bbd06b8",
+        "textures/dining_chair_02_arm_1k.jpg": "0a81c0c886baa1e65d94fb6fb90ab4751bee319888ecf1c428ae62042d8a5b15",
+        "textures/dining_chair_02_diff_1k.jpg": "343990f764790da1149485a422dee2bc6797945a6af06a37d02d7a7de041acf5",
+        "textures/dining_chair_02_nor_gl_1k.jpg": "348703512ca1215f8389e9108419c2d1a46537663db25f423c3ef900d20cfe61"
+      },
+      "dims_m": [
+        0.434,
+        0.973,
+        0.576
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 22013,
+      "hi_tris": 9000,
+      "lo_tris": 2998,
+      "textures": [
+        {
+          "file": "tex/silla_comedor_nor.ktx2",
+          "kind": "nor",
+          "bytes": 912840,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/silla_comedor_diff.ktx2",
+          "kind": "diff",
+          "bytes": 829783,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/silla_comedor_arm.ktx2",
+          "kind": "arm",
+          "bytes": 283823,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 3145727
+    },
+    {
+      "name": "cama",
+      "file": "cama.glb",
+      "bytes": 711732,
+      "polyhaven_id": "GothicBed_01",
+      "polyhaven_url": "https://polyhaven.com/a/GothicBed_01",
+      "authors": {
+        "Kirill Sannikov": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "2k",
+      "source_sha256": {
+        "GothicBed_01.bin": "2276e86480c49dfb63a4671a9637621f88727708cf83342156c157a1d89f747b",
+        "GothicBed_01_2k.gltf": "035406a8a44c6b8eb0f2ff0a0d828ffaff09885e2e520908e7be37c05999077f",
+        "textures/GothicBed_01_arm_2k.jpg": "fc4bbdba4e14fd30d519c45bf942a4c7ab8446476a642bfe3bbc3f770cd35458",
+        "textures/GothicBed_01_diff_2k.jpg": "3a5c824295c49c9a7e8404781e12f0e3a969bd0dad245211e099c113ac006716",
+        "textures/GothicBed_01_nor_gl_2k.jpg": "48c73272b35683c5eed9c50cebce96a21cdcae4c895fa8053d1e0460f5ca3f31"
+      },
+      "dims_m": [
+        1.494,
+        1.534,
+        2.04
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 18745,
+      "hi_tris": 14000,
+      "lo_tris": 4000,
+      "textures": [
+        {
+          "file": "tex/cama_nor.ktx2",
+          "kind": "nor",
+          "bytes": 957062,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/cama_diff.ktx2",
+          "kind": "diff",
+          "bytes": 2694601,
+          "width": 2048,
+          "height": 2048,
+          "gpu_bytes": 5592405
+        },
+        {
+          "file": "tex/cama_arm.ktx2",
+          "kind": "arm",
+          "bytes": 242874,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 7340031
+    },
+    {
+      "name": "mesilla",
+      "file": "mesilla.glb",
+      "bytes": 108240,
+      "polyhaven_id": "ClassicNightstand_01",
+      "polyhaven_url": "https://polyhaven.com/a/ClassicNightstand_01",
+      "authors": {
+        "Kirill Sannikov": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "ClassicNightstand_01.bin": "1ac0f3065df040e5a85c3807fa07947de7185ad40ed064f3399fa9fc93387a7f",
+        "ClassicNightstand_01_1k.gltf": "e8218ceead6c07d2641a0bd54974a67b13dd7ebc110e07e9738e17c206c7b892",
+        "textures/ClassicNightstand_01_arm_1k.jpg": "2a2ba3094e6baedebdddc1660684f42aa8556e405ef8e540f08ffa5a083adbf3",
+        "textures/ClassicNightstand_01_diff_1k.jpg": "aa841a5dcea9154bb1a26eb1be37d6b69fc8b2777f3dfcc3f7c7880c7048a5c6",
+        "textures/ClassicNightstand_01_nor_gl_1k.jpg": "42692b8c2645559db4803135c9e3b1e1f11bd8b2022bbe0b750f4c3e5d65c225"
+      },
+      "dims_m": [
+        0.568,
+        0.7,
+        0.424
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 2002,
+      "hi_tris": 2002,
+      "lo_tris": 900,
+      "textures": [
+        {
+          "file": "tex/mesilla_nor.ktx2",
+          "kind": "nor",
+          "bytes": 237037,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/mesilla_diff.ktx2",
+          "kind": "diff",
+          "bytes": 868393,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/mesilla_arm.ktx2",
+          "kind": "arm",
+          "bytes": 190334,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 2097151
+    },
+    {
+      "name": "lampara_mesa",
+      "file": "lampara_mesa.glb",
+      "bytes": 748364,
+      "polyhaven_id": "desk_lamp_arm_01",
+      "polyhaven_url": "https://polyhaven.com/a/desk_lamp_arm_01",
+      "authors": {
+        "Yann Kervran": "Rigging",
+        "Kuutti Siitonen": "Modeling & texturing"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "desk_lamp_arm_01.bin": "07f34e32abecbaa63d28b9d12d6a0eb82b775a0f50c92327655909d72ff8489b",
+        "desk_lamp_arm_01_1k.gltf": "2ac8389afc1519449a9cfdf7efd9fa36780a2177bb47ab58f7a7dda7d247dc8c",
+        "textures/desk_lamp_arm_01_arm_1k.jpg": "206404c79fb7dcf8e2c4558c13544342f87d2190526231a1750c3c9adc256fbc",
+        "textures/desk_lamp_arm_01_diff_1k.jpg": "159eb178aba3271bd555cbe07ca36431d8af9a006f0b8e9d8c67030cbdc9e4d3",
+        "textures/desk_lamp_arm_01_nor_gl_1k.jpg": "feefedc3835ecef3634e97a24977451671f8f57747a023f48cd14c84bc73513a"
+      },
+      "dims_m": [
+        0.202,
+        0.893,
+        0.614
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 24102,
+      "hi_tris": 14999,
+      "lo_tris": 3999,
+      "textures": [
+        {
+          "file": "tex/lampara_mesa_nor.ktx2",
+          "kind": "nor",
+          "bytes": 831121,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/lampara_mesa_diff.ktx2",
+          "kind": "diff",
+          "bytes": 1091388,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/lampara_mesa_arm.ktx2",
+          "kind": "arm",
+          "bytes": 312328,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 3145727
+    },
+    {
+      "name": "sillon",
+      "file": "sillon.glb",
+      "bytes": 348724,
+      "polyhaven_id": "modern_arm_chair_01",
+      "polyhaven_url": "https://polyhaven.com/a/modern_arm_chair_01",
+      "authors": {
+        "Vibrant Nordic": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "2k",
+      "source_sha256": {
+        "modern_arm_chair_01.bin": "8755f2f498c0bb165660379d1b045465751c16bbeaf553c8dd76bb14c16d1ff6",
+        "modern_arm_chair_01_2k.gltf": "eb971ed98af1ce3d4cc93a058ceee5c31dbd185f99aa3d86938d366820943414",
+        "textures/modern_arm_chair_01_legs_arm_2k.jpg": "38a2b11cdfb18aeed9804fee38de93d8fd856f53ad9448ee877833ba25643f15",
+        "textures/modern_arm_chair_01_legs_diff_2k.jpg": "a3a289f3265d77e120e81aebdd9107b612609b077190e842389b5cd32bbf9a3d",
+        "textures/modern_arm_chair_01_legs_nor_gl_2k.jpg": "5a57c6b8de10b79d7d2b5540bcb864f4c3c0b4f81c6ef2c5f61470e88620c4a7",
+        "textures/modern_arm_chair_01_pillow_arm_2k.jpg": "3c98a68f8d4d9045082d1af97994ff564dc4f8378814bea717d9862edf5dae22",
+        "textures/modern_arm_chair_01_pillow_diff_2k.jpg": "20a8b41bd14552643c1355587ec1198cb8c5f1f7dea50dc71dbb0f6a826adfc1",
+        "textures/modern_arm_chair_01_pillow_nor_gl_2k.jpg": "dfd11d444ba0a6c1a16304f91c10ef2a2a525180f6a46ca57c2d55c196ff39de"
+      },
+      "dims_m": [
+        0.82,
+        1.023,
+        0.987
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 8916,
+      "hi_tris": 8916,
+      "lo_tris": 3000,
+      "textures": [
+        {
+          "file": "tex/sillon_nor.ktx2",
+          "kind": "nor",
+          "bytes": 216379,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/sillon_diff.ktx2",
+          "kind": "diff",
+          "bytes": 767406,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/sillon_arm.ktx2",
+          "kind": "arm",
+          "bytes": 209103,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/sillon_nor_2.ktx2",
+          "kind": "nor",
+          "bytes": 193924,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/sillon_diff_2.ktx2",
+          "kind": "diff",
+          "bytes": 467197,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/sillon_arm_2.ktx2",
+          "kind": "arm",
+          "bytes": 169673,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 4194302
+    },
+    {
+      "name": "lampara_techo",
+      "file": "lampara_techo.glb",
+      "bytes": 214056,
+      "polyhaven_id": "modern_ceiling_lamp_01",
+      "polyhaven_url": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+      "authors": {
+        "James Ray Cock": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "modern_ceiling_lamp_01.bin": "ae5140a64e12e639554158901a5e92340bb37c706096ff255804e3220fb96367",
+        "modern_ceiling_lamp_01_1k.gltf": "f88b5d0a81fa813457a77474e7e4e812f97ad5fac2109ba03ddb183274be3f8c",
+        "textures/modern_ceiling_lamp_01_arm_1k.jpg": "f4c6a8e7c86b1deaaf0f74099539ff635063b63f594b0fadfc3ec8fac805df4e",
+        "textures/modern_ceiling_lamp_01_diff_1k.jpg": "c08bfbf7576a86a4a09d386ae9f0a92965fc652bf82f3a8dba1c796b1aa9e535",
+        "textures/modern_ceiling_lamp_01_nor_gl_1k.jpg": "dd75bd21a901581325f5c363bd89b45430b8531cb27dead314cd087196a33c27"
+      },
+      "dims_m": [
+        0.432,
+        0.952,
+        0.432
+      ],
+      "origin": "anclaje de techo (y=0, cuelga hacia -y), centrado en x/z",
+      "source_tris": 5602,
+      "hi_tris": 5602,
+      "lo_tris": 1999,
+      "textures": [
+        {
+          "file": "tex/lampara_techo_nor.ktx2",
+          "kind": "nor",
+          "bytes": 115163,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/lampara_techo_diff.ktx2",
+          "kind": "diff",
+          "bytes": 346584,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/lampara_techo_arm.ktx2",
+          "kind": "arm",
+          "bytes": 232450,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 2097151
+    },
+    {
+      "name": "mesa_auxiliar",
+      "file": "mesa_auxiliar.glb",
+      "bytes": 190112,
+      "polyhaven_id": "side_table_01",
+      "polyhaven_url": "https://polyhaven.com/a/side_table_01",
+      "authors": {
+        "James Ray Cock": "All"
+      },
+      "license": "CC0",
+      "source_resolution": "1k",
+      "source_sha256": {
+        "side_table_01.bin": "b1f2a0519fc61cded1fdeac8169ac5b077836052671cd39a35cb56576c9aa11e",
+        "side_table_01_1k.gltf": "a441125a4f660a23a31601aedd9aa379c6febf2b35171c08814187b5ec5a3309",
+        "textures/side_table_01_arm_1k.jpg": "ebaef894800faa2e09df7001c1536055c97648428410a9de76bb191aec00c014",
+        "textures/side_table_01_diff_1k.jpg": "e0d9f2f91bede592868f9b89d141f5e8542524b8356f1b68f0f5c6bb6447731d",
+        "textures/side_table_01_nor_gl_1k.jpg": "14850c49ae1e06cf8701eac4fed2163c2ad075978d2878fcaa079dffe1fd1195"
+      },
+      "dims_m": [
+        0.55,
+        0.551,
+        0.45
+      ],
+      "origin": "suelo (y=0), centrado en x/z, frente +Z",
+      "source_tris": 2756,
+      "hi_tris": 2756,
+      "lo_tris": 1200,
+      "textures": [
+        {
+          "file": "tex/mesa_auxiliar_nor.ktx2",
+          "kind": "nor",
+          "bytes": 107122,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        },
+        {
+          "file": "tex/mesa_auxiliar_diff.ktx2",
+          "kind": "diff",
+          "bytes": 1126913,
+          "width": 1024,
+          "height": 1024,
+          "gpu_bytes": 1398101
+        },
+        {
+          "file": "tex/mesa_auxiliar_arm.ktx2",
+          "kind": "arm",
+          "bytes": 258993,
+          "width": 512,
+          "height": 512,
+          "gpu_bytes": 349525
+        }
+      ],
+      "texture_gpu_bytes": 2097151
+    }
+  ]
+}

@@ -32,10 +32,23 @@ pub fn spawn_meshy(
     transform: Transform,
     lod_distance: f32,
 ) -> Entity {
-    let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("meshy/{name}.glb")));
+    spawn_model(commands, assets, "meshy", name, transform, lod_distance)
+}
+
+/// Como `spawn_meshy` para cualquier carpeta de modelos hi/lo con la misma
+/// convención (p. ej. `polyhaven`, ver `crate::polyhaven`).
+pub fn spawn_model(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    dir: &str,
+    name: &str,
+    transform: Transform,
+    lod_distance: f32,
+) -> Entity {
+    let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("{dir}/{name}.glb")));
     commands
         .spawn((
-            Name::new(format!("meshy {name}")),
+            Name::new(format!("{dir} {name}")),
             WorldAssetRoot(scene),
             transform,
             Visibility::default(),

@@ -55,3 +55,11 @@ max_structural_nodes = 1280
 # modelos residen siempre en la Plaça d'Espanya). Cambio hi/lo por
 # distancia en city_render::meshy. Lo comprueba `city_tools validate`
 # (comprobación 9) sobre assets/meshy/manifiesto.json.
+
+# Muebles Poly Haven CC0 de la habitación piloto (2026-12-20): LOD0
+# <= 15.000 triángulos, LOD1 <= 4.000, texturas KTX2/BC7 residentes
+# <= 8 MB por modelo y <= 64 MB en total (solo residen los 13 de la
+# habitación piloto de d1_0_m05_14; cambio hi/lo a 25 m en
+# city_render::polyhaven). PROVISIONAL, pendiente de aprobación de Nico.
+# Lo comprueba `city_tools validate` (comprobación 10) sobre
+# assets/polyhaven/manifiesto.json.

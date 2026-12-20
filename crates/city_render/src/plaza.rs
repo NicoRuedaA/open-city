@@ -405,7 +405,13 @@ pub fn spawn_plaza(
     monument(&mut b);
     landmarks(&mut b);
     planting(&mut b);
-    b.raised
+    // Habitación piloto amueblada (Poly Haven CC0) en la planta baja de
+    // d1_0_m05_14, frente sur: colisionadores como el resto de props.
+    let mut raised = b.raised;
+    raised.extend(crate::polyhaven::spawn_habitacion_piloto(
+        commands, meshes, materials, assets,
+    ));
+    raised
 }
 
 fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> {

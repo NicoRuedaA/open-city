@@ -9,6 +9,7 @@ mod glb;
 mod layers;
 mod meshy;
 mod parcel;
+mod polyhaven;
 mod rocketbox;
 
 use clap::{Parser, Subcommand};
@@ -190,6 +191,7 @@ fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
     }
     rocketbox::validate(root, &mut r);
     meshy::validate(root, &mut r);
+    polyhaven::validate(root, &mut r);
     r.print();
     let n = r.errors();
     println!("\n{} parcelas; {n} errores", loaded.len());
