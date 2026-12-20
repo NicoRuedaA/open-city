@@ -14,7 +14,7 @@ Uso:
 
 Ojo con el mapeo: los GLB fuente traen el UV en convención Blender
 (origen abajo) sin voltear a glTF (origen arriba), así que la textura
-salía espejada en vertical en los 8 modelos; aquí se voltea V. Y el
+salía espejada en vertical en los modelos; aquí se voltea V. Y el
 LOD lo de tren, taxi, banco y reloj venía diezmado cruzando costuras
 UV (área UV total 16-67x el atlas): si el área UV del lo supera 1,5,
 se regenera diezmando el hi con Blender (decimate_lo.py).
@@ -36,7 +36,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-MODELS = ["bus", "tren", "taxi", "marquesina", "banco", "farola", "reloj", "estatua"]
+MODELS = ["bus", "tren", "taxi", "marquesina", "banco", "farola", "reloj"]
 
 # Presupuesto (budgets.toml): LOD0/LOD1 y textura residente por modelo.
 MAX_HI_TRIS = 36_000
@@ -368,8 +368,9 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     ktx_bin = ktx_bin_dir(root)
     entries = [import_model(name, src_dir, out_dir, ktx_bin) for name in MODELS]
-    # La estatua a pie se importa aparte (import_laurel.py, fuente FBX);
-    # se conserva su entrada para no perderla al regenerar los otros 8.
+    # Las dos estatuas se importan aparte (import_estatua.py e
+    # import_laurel.py, fuente FBX remesh quad); se conservan sus
+    # entradas para no perderlas al regenerar los otros 7.
     manifest_path = out_dir / "manifiesto.json"
     if manifest_path.exists():
         old = json.loads(manifest_path.read_text())
@@ -383,7 +384,7 @@ def main():
             "max_hi_tris": MAX_HI_TRIS,
             "max_lo_tris": MAX_LO_TRIS,
             "max_texture_gpu_bytes": MAX_TEXTURE_GPU_BYTES,
-            "max_total_texture_gpu_bytes": 33_000_000,  # PROVISIONAL (laurel)
+            "max_total_texture_gpu_bytes": 35_000_000,  # PROVISIONAL (estatuas 2K)
         },
         "models": entries,
     }

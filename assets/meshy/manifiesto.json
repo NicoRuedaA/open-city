@@ -4,7 +4,7 @@
     "max_hi_tris": 36000,
     "max_lo_tris": 12000,
     "max_texture_gpu_bytes": 6000000,
-    "max_total_texture_gpu_bytes": 33000000
+    "max_total_texture_gpu_bytes": 35000000
   },
   "models": [
     {
@@ -155,27 +155,6 @@
       }
     },
     {
-      "name": "estatua",
-      "file": "estatua.glb",
-      "bytes": 1036224,
-      "source_sha256": "89cda089cd98cf85b2cb6be0813fc22e6610a29d0d115881a1243a8b7d2c05ba",
-      "dims_m": [
-        3.065,
-        4.599,
-        2.928
-      ],
-      "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
-      "hi_tris": 34000,
-      "lo_tris": 12000,
-      "texture": {
-        "file": "tex/estatua_color.ktx2",
-        "bytes": 2688171,
-        "width": 1536,
-        "height": 1536,
-        "gpu_bytes": 3145728
-      }
-    },
-    {
       "name": "laurel",
       "file": "laurel.glb",
       "bytes": 676084,
@@ -193,6 +172,29 @@
       "texture": {
         "file": "tex/laurel_color.ktx2",
         "bytes": 4081066,
+        "width": 2048,
+        "height": 2048,
+        "gpu_bytes": 5592405
+      }
+    },
+    {
+      "name": "estatua",
+      "file": "estatua.glb",
+      "bytes": 695652,
+      "source_sha256": "18ef136efa5ec9122813ac6839770f66c0ec6868639ccff81fff46827fca0bc7",
+      "source_albedo_sha256": "06c9e8dc7713a929f196866d711a85e06db93abb6fb7cf7ff44fa8d26e8ff8e6",
+      "dims_m": [
+        3.093,
+        4.599,
+        2.934
+      ],
+      "origin": "base (y=0), caballo en diagonal, cabeza hacia +X/-Z",
+      "hi_tris": 21838,
+      "mid_tris": 7999,
+      "lo_tris": 2999,
+      "texture": {
+        "file": "tex/estatua_color.ktx2",
+        "bytes": 4222404,
         "width": 2048,
         "height": 2048,
         "gpu_bytes": 5592405

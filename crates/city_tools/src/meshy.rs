@@ -12,13 +12,13 @@ use crate::{Report, Status};
 use std::path::Path;
 
 /// Presupuesto Meshy (budgets.toml): LOD0 ≤ 36.000 triángulos, LOD1 ≤
-/// 12.000, textura BC7 residente ≤ 6 MB por modelo y ≤ 33 MB en total
-/// (PROVISIONAL desde la estatua a pie, antes 32 MB; los 9 modelos
-/// residen siempre en la plaza).
+/// 12.000, textura BC7 residente ≤ 6 MB por modelo y ≤ 35 MB en total
+/// (PROVISIONAL desde las estatuas remesheadas a 2K, antes 33 MB;
+/// los 9 modelos residen siempre en la plaza).
 const MAX_HI_TRIS: u64 = 36_000;
 const MAX_LO_TRIS: u64 = 12_000;
 const MAX_TEXTURE_GPU_BYTES: u64 = 6_000_000;
-const MAX_TOTAL_TEXTURE_GPU_BYTES: u64 = 33_000_000;
+const MAX_TOTAL_TEXTURE_GPU_BYTES: u64 = 35_000_000;
 const EXPECTED_MODELS: [&str; 9] = [
     "bus",
     "tren",
@@ -80,7 +80,7 @@ pub fn validate(root: &Path, report: &mut Report) {
     }
     for model in &models {
         let name = model["name"].as_str().unwrap_or("?");
-        // `mid_tris` solo lo trae la estatua a pie (LOD hi/mid/lo).
+        // `mid_tris` solo lo traen las dos estatuas (LOD hi/mid/lo).
         for (key, max) in [
             ("hi_tris", MAX_HI_TRIS),
             ("mid_tris", MAX_LO_TRIS),

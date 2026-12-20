@@ -1,7 +1,7 @@
 //! Modelos Meshy de Nico en la Plaça d'Espanya (plan Pro con permiso
 //! comercial confirmado por él el 2026-12-19; procedencia y presupuestos en
 //! `assets/meshy/README.md` y `manifiesto.json`). Cada GLB trae los nodos
-//! `<nombre>-hi` y `<nombre>-lo` (diezmado) —y la estatua a pie también
+//! `<nombre>-hi` y `<nombre>-lo` (diezmado) —y las dos estatuas también
 //! `<nombre>-mid`—, con textura KTX2/BC7 externa; aquí se instancia la
 //! escena y se alterna el LOD por distancia a cámara con histéresis, como
 //! la multitud Rocketbox pero sin esqueleto.
@@ -98,7 +98,7 @@ pub fn lod_swap(
         if lod.hi.is_none() || lod.lo.is_none() {
             // Recorrido de la escena instanciada hasta dar con los nodos;
             // con hi y lo localizados la escena ya cargó y `mid` puede no
-            // existir (solo la estatua a pie lo trae).
+            // existir (solo las dos estatuas lo traen).
             let mut stack = vec![root];
             while let Some(e) = stack.pop() {
                 if let Ok(name) = names.get(e) {

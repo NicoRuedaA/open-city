@@ -17,10 +17,10 @@ vino como GLB hi/lo procesado, así que aquí se hace todo el pipeline:
 3. Albedo a 2048² KTX2/BC7+zstd externo (`tex/laurel_color.ktx2`),
    como Rocketbox. Normal/metallic-roughness de Meshy se descartan,
    igual que en los otros modelos (material escalar tipo estatua).
-4. Entrada en `manifiesto.json` con hashes de la fuente. La textura
-   2K deja el total residente en ~32,2 MB: el presupuesto total pasa
-   de 32 a 33 MB (PROVISIONAL, pendiente de aprobación de Nico;
-   budgets.toml).
+4. Entrada en `manifiesto.json` con hashes de la fuente. Con la
+   ecuestre remesheada también a 2K el total residente es ~34,6 MB:
+   presupuesto total 35 MB (PROVISIONAL, pendiente de aprobación
+   de Nico; budgets.toml).
 
 Uso:
     python3 tools/meshy/import_laurel.py <laurel.fbx> <albedo.png>
@@ -41,7 +41,7 @@ from pathlib import Path
 NAME = "laurel"
 LODS = ("hi", "mid", "lo")
 TEXTURE_SIZE = 2048
-MAX_TOTAL_TEXTURE_GPU_BYTES = 33_000_000  # PROVISIONAL (antes 32 MB)
+MAX_TOTAL_TEXTURE_GPU_BYTES = 35_000_000  # PROVISIONAL (ecuestre 2K)
 
 
 def parse_glb(path):
