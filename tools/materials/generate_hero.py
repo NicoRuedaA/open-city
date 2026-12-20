@@ -265,6 +265,25 @@ def water_ripple(seed):
         return c, n, 0.42
     return fn
 
+def glass_grid(seed):
+    """Celosía de cristal oscuro de la torre: retícula de paños
+    azul-negros con montantes y reflejo desigual por paño (fotos
+    desde les Avingudes: torre oscura de cristal, no lamas grises)."""
+    def fn(u, v, x, y):
+        cols, rows_n = 10, 8
+        cu, cv = u * cols, v * rows_n
+        iu, iv = int(cu) % cols, int(cv) % rows_n
+        fu, fv = cu - int(cu), cv - int(cv)
+        frame = fu < 0.10 or fu > 0.90 or fv < 0.12 or fv > 0.88
+        refl = hash2(iu, iv, seed)
+        base = mix((7, 11, 17), (64, 86, 108), refl * 0.85)
+        diag = max(0.0, 1.0 - abs((fu + fv) - 0.9) * 3.0) * 0.30
+        c = shade(base, 1.0 + diag)
+        if frame:
+            c = (10, 12, 14)
+        return c, 0.35 if frame else 0.62, 0.38
+    return fn
+
 # ---------- rótulos (fuente bitmap 5x7 propia) ----------
 FONT = {  # 5x7, filas de arriba abajo
  'A':[".###.","#...#","#...#","#####","#...#","#...#","#...#"],
@@ -296,6 +315,15 @@ FONT = {  # 5x7, filas de arriba abajo
  ' ':["....."]*7,
 }
 FONT['À'], FONT['Ó'], FONT['É'], FONT['È'] = FONT['A'], FONT['O'], FONT['E'], FONT['E']
+FONT.update({
+ '0':[".###.","#..##","#.#.#","##..#","#...#","#...#",".###."],
+ '1':["..#..",".##..","..#..","..#..","..#..","..#..",".###."],
+ '2':[".###.","#...#","....#","...#.","..#..",".#...","#####"],
+ '3':["#####","...#.","..#..","...#.","....#","#...#",".###."],
+ '9':[".###.","#...#","#...#",".####","....#","...#.",".##.."],
+ '.':[".....",".....",".....",".....",".....",".##..",".##.."],
+ "'":["..#..","..#..",".#...",".....",".....",".....","....."],
+})
 ACCENT = {'À': [(1,0)], 'Ó': [(3,0)], 'É': [(3,0)], 'È': [(1,0)]}  # píxeles extra
 
 def sign(text, bg, fg, border=None, w=1024, h=192):
@@ -328,6 +356,70 @@ def sign(text, bg, fg, border=None, w=1024, h=192):
         rows.append(row); height.append(hrow); rough.append(rrow)
     return rows, height, rough
 
+def inscription(lines, w=640, h=480):
+    """Inscripción del monumento: letras oscuras en relieve sobre roca
+    clara porosa (primer plano de Nico), varias líneas centradas."""
+    scale = min((w - 80) // max(len(t) * 6 - 1 for t in lines),
+                (h - 80) // (len(lines) * 9 - 2))
+    rows, height, rough = [], [], []
+    for y in range(h):
+        row, hrow, rrow = [], [], []
+        for x in range(w):
+            u, v = x / w, y / h
+            n = fbm(u * 7, v * 7, 73)
+            c = mix((150, 136, 112), (196, 182, 154), n)
+            grain = (hash2(x, y, 76) - 0.5) * 22
+            c = tuple(c[i] + grain for i in range(3))
+            ht = 0.45 + 0.3 * n
+            for li, text in enumerate(lines):
+                tw = (len(text) * 6 - 1) * scale
+                x0 = (w - tw) // 2
+                y0 = (h - (len(lines) * 9 - 2) * scale) // 2 + li * 9 * scale
+                lx, ly = x - x0, y - y0
+                if 0 <= lx < tw and 0 <= ly < 7 * scale:
+                    ci, cx = divmod(lx // scale, 6)
+                    cy = ly // scale
+                    ch = text[ci] if ci < len(text) else ' '
+                    if cx < 5 and FONT.get(ch, FONT[' '])[cy][cx] == '#':
+                        c, ht = (38, 34, 40), 0.95
+            row += [clamp(c[0]), clamp(c[1]), clamp(c[2])]
+            hrow.append(ht); rrow += [235, 235, 235]
+        rows.append(row); height.append(hrow); rough.append(rrow)
+    return rows, height, rough
+
+def shield(w=384, h=512):
+    """Escudo azulado de bronce del monumento: campo oscuro con
+    franjas verticales y corona, sobre fondo de roca clara."""
+    rows, height, rough = [], [], []
+    for y in range(h):
+        row, hrow, rrow = [], [], []
+        for x in range(w):
+            u, v = x / w, y / h
+            n = fbm(u * 7, v * 7, 73)
+            c = mix((150, 136, 112), (196, 182, 154), n)
+            ht = 0.45 + 0.3 * n
+            # silueta: rectángulo con punta inferior
+            inside = 0.18 < u < 0.82 and 0.16 < v < 0.72
+            tip = 0.72 <= v < 0.92 and abs(u - 0.5) < 0.32 * (0.92 - v) / 0.20
+            border = inside and (u < 0.23 or u > 0.77 or v < 0.21)
+            if inside or tip:
+                stripe = int((u - 0.18) / 0.64 * 5) % 2 == 0
+                c = (34, 44, 66) if stripe else (96, 78, 40)
+                ht = 0.92
+            if border:
+                c, ht = (22, 28, 40), 0.98
+            # corona sobre el escudo
+            if 0.06 < v < 0.15 and 0.30 < u < 0.70:
+                tooth = int((u - 0.30) / 0.40 * 5) % 2 == 0
+                if v > 0.11 or tooth:
+                    c, ht = (96, 78, 40), 0.95
+            grain = (hash2(x, y, 77) - 0.5) * 14
+            c = tuple(c[i] + grain for i in range(3))
+            row += [clamp(c[0]), clamp(c[1]), clamp(c[2])]
+            hrow.append(ht); rrow += [170, 170, 170]
+        rows.append(row); height.append(hrow); rough.append(rrow)
+    return rows, height, rough
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     manifest = {}
@@ -341,7 +433,7 @@ def main():
         # Intermodal: celosía metálica clara horizontal
         ("celosia_intermodal", louvers((206, 208, 204), (96, 100, 102), 18, False, 41), 2.6),
         # Torre: celosía vertical oscura
-        ("celosia_torre", louvers((74, 78, 84), (26, 28, 32), 22, True, 43), 2.8),
+        ("celosia_torre", glass_grid(43), 2.8),
         ("persiana_verde", louvers((52, 110, 84), (22, 54, 40), 16, False, 47), 2.4),
         ("persiana_negra", louvers((44, 46, 48), (14, 15, 16), 16, False, 53), 2.4),
         ("teja", roof_tiles(59), 2.6),
@@ -418,6 +510,13 @@ def main():
                              (74, 52, 34), (240, 230, 205), (196, 154, 92))),
         ("rotulo_llibreria", sign("LLIBRERIA",
                                   (38, 58, 52), (235, 232, 214), (170, 146, 96))),
+        # Banda morada de parada «pl. d'Espanya» (foto de las
+        # marquesinas), repetida en cada marquesina del kit.
+        ("banda_morada", sign("PL. D'ESPANYA",
+                              (62, 32, 110), (245, 243, 250), None,
+                              w=1024, h=128)),
+        ("inscripcion", inscription(["JAUME I", "31 DESEMBRE", "1229"])),
+        ("escudo", shield()),
     ]
     for name, (a, h, r) in signs:
         if only and name not in only: continue

@@ -35,6 +35,14 @@
 //! luz de tarde cálida (city_app). Límite: el distrito sigue cortando
 //! el frente sur y la torre queda junto al borde este.
 //! Coordenadas: distrito 1 = x 256..512 (este), z 0..256 (sur).
+//! 5ª iteración (2026-12-20, cinco puntos de vista de Nico): kit modular
+//! propio CC0 de piezas repetibles instanciadas (macetero negro con
+//! ruedas, módulo de seto/buganvilla, parterre de flores rojas,
+//! marquesina con banda morada, farola mástil, banco, caseta) aplicado
+//! a la plaza sin generar la ciudad con IA ni tocar la fidelidad
+//! Catastro (docs/KIT_MODULAR.md); torre oscura de cristal alta con
+//! celosía dominando al este, arbolado denso, inscripción y escudo
+//! legibles en el monumento y franja roja en la explanada.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
@@ -79,7 +87,6 @@ struct Palette {
     rotulo_terminus: Handle<StandardMaterial>,
     rotulo_soller: Handle<StandardMaterial>,
     rotulo_intermodal: Handle<StandardMaterial>,
-    rotulo_torre: Handle<StandardMaterial>,
     // 4ª iteración contra referencias: cubiertas variadas, toldos,
     // terrazas, parque infantil y arbolado de calle.
     teja_oscura: Handle<StandardMaterial>,
@@ -103,6 +110,16 @@ struct Palette {
     rotulo_llibreria: Handle<StandardMaterial>,
     cloud: Handle<StandardMaterial>,
     hoja_platano: Handle<StandardMaterial>,
+    // Kit modular (5ª iteración): buganvilla magenta y flor roja sobre la
+    // misma hoja fina del seto, macetero negro, banda morada de parada,
+    // inscripción/escudo del monumento y franja roja de la explanada.
+    buganvilla: Handle<StandardMaterial>,
+    flor_roja: Handle<StandardMaterial>,
+    macetero: Handle<StandardMaterial>,
+    banda_morada: Handle<StandardMaterial>,
+    inscripcion: Handle<StandardMaterial>,
+    escudo: Handle<StandardMaterial>,
+    franja_roja: Handle<StandardMaterial>,
 }
 
 fn mat(
@@ -167,6 +184,10 @@ struct Builder<'a, 'w, 's> {
     assets: &'a AssetServer,
     pal: Palette,
     raised: Vec<(Vec3, Vec3, Quat)>,
+    /// Mallas compartidas del kit modular: cada pieza repetible se crea
+    /// una vez y se instancia (misma malla + material = instanciado
+    /// automático de Bevy), como las piezas de un kit de maqueta.
+    kit_meshes: std::collections::HashMap<&'static str, Handle<Mesh>>,
 }
 
 impl Builder<'_, '_, '_> {
@@ -214,6 +235,31 @@ impl Builder<'_, '_, '_> {
         self.commands.spawn((
             PlazaPiece,
             Mesh3d(self.meshes.add(mesh)),
+            MeshMaterial3d(material.clone()),
+            tf,
+        ));
+    }
+
+    /// Pieza del kit modular: malla compartida por clave, instanciada en
+    /// cada colocación (docs/KIT_MODULAR.md).
+    fn kit_piece(
+        &mut self,
+        key: &'static str,
+        mesh: Mesh,
+        material: &Handle<StandardMaterial>,
+        tf: Transform,
+    ) {
+        let handle = match self.kit_meshes.get(key) {
+            Some(h) => h.clone(),
+            None => {
+                let h = self.meshes.add(mesh);
+                self.kit_meshes.insert(key, h.clone());
+                h
+            }
+        };
+        self.commands.spawn((
+            PlazaPiece,
+            Mesh3d(handle),
             MeshMaterial3d(material.clone()),
             tf,
         ));
@@ -616,7 +662,7 @@ pub fn spawn_plaza(
         // Junta de planta cada 3,15 m (tile 4 m × 1/0,63, dos juntas por tile).
         crema_tex: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.99, 0.95, 0.87)),
         celosia_i: tex_mat(materials, assets, "celosia_intermodal", Vec2::ONE, Color::WHITE),
-        celosia_t: tex_mat(materials, assets, "celosia_torre", Vec2::ONE, Color::WHITE),
+        celosia_t: tex_mat(materials, assets, "celosia_torre", Vec2::splat(0.30), Color::WHITE),
         // Lamas de persiana de ~7 cm (16 por tile × 3,5).
         persiana_v: tex_mat(materials, assets, "persiana_verde", Vec2::splat(3.5), Color::srgb(0.72, 0.84, 0.76)),
         persiana_n: tex_mat(materials, assets, "persiana_negra", Vec2::splat(3.5), Color::WHITE),
@@ -627,10 +673,10 @@ pub fn spawn_plaza(
         // Seto de parque: misma hoja fina que el del monumento, un
         // punto más verde y oscuro. La UV del barrido va en metros/0,9,
         // así que el ritmo es 1 (antes césped a 2x: grano sin hoja).
-        seto_tex: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.74, 0.84, 0.70)),
-        // Seto claro del monumento (foto): hoja fina salvia a tamaño
-        // real (tile de 0,9 m), sin tinte.
-        seto_claro: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::WHITE),
+        seto_tex: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.46, 0.66, 0.42)),
+        // Seto del monumento (fotos 2026-12-20): verde denso y oscuro,
+        // no salvia pálida; la hoja fina sigue a tamaño real (0,9 m).
+        seto_claro: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.50, 0.72, 0.44)),
         roca_tex: tex_mat(materials, assets, "roca", Vec2::splat(1.4), Color::srgb(1.0, 0.96, 0.88)),
         agua_tex: materials.add(StandardMaterial {
             base_color: Color::srgb(0.03, 0.10, 0.12),
@@ -649,7 +695,6 @@ pub fn spawn_plaza(
         rotulo_terminus: tex_mat(materials, assets, "rotulo_terminus", Vec2::ONE, Color::WHITE),
         rotulo_soller: tex_mat(materials, assets, "rotulo_soller", Vec2::ONE, Color::WHITE),
         rotulo_intermodal: tex_mat(materials, assets, "rotulo_intermodal", Vec2::ONE, Color::WHITE),
-        rotulo_torre: tex_mat(materials, assets, "rotulo_torre", Vec2::ONE, Color::WHITE),
         teja_oscura: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.62, 0.56, 0.52)),
         teja_clara: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.94, 0.84, 0.74)),
         cubierta_gris: tex_mat(materials, assets, "acera_gris", Vec2::splat(0.7), Color::srgb(0.62, 0.60, 0.56)),
@@ -679,6 +724,15 @@ pub fn spawn_plaza(
             ..default()
         }),
         hoja_platano: tex_mat(materials, assets, "cesped", Vec2::splat(6.0), Color::srgb(0.56, 0.50, 0.34)),
+        // Buganvilla magenta y flor roja: la hoja fina del seto teñida,
+        // como las manchas de color sobre el verde de las fotos.
+        buganvilla: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.78, 0.20, 0.52)),
+        flor_roja: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.92, 0.14, 0.12)),
+        macetero: mat(materials, 0.07, 0.07, 0.08, 0.55),
+        banda_morada: tex_mat(materials, assets, "banda_morada", Vec2::ONE, Color::WHITE),
+        inscripcion: tex_mat(materials, assets, "inscripcion", Vec2::ONE, Color::WHITE),
+        escudo: tex_mat(materials, assets, "escudo", Vec2::ONE, Color::WHITE),
+        franja_roja: mat(materials, 0.46, 0.20, 0.15, 0.95),
     };
     let mut b = Builder {
         commands,
@@ -686,6 +740,7 @@ pub fn spawn_plaza(
         assets,
         pal,
         raised: Vec::new(),
+        kit_meshes: std::collections::HashMap::new(),
     };
     ground(&mut b);
     clouds(&mut b);
@@ -831,6 +886,13 @@ fn ground(b: &mut Builder) {
         0.04,
         &pavimento,
     );
+    // Franja roja de ladrillo cruzando la explanada sur en diagonal y
+    // bordeando el anillo del monumento (foto de la explanada: losas
+    // grises con franja roja en primer plano).
+    let franja = b.pal.franja_roja.clone();
+    b.strip((338.0, 238.0), (438.0, 226.5), 0.75, 0.015, 0.035, &franja);
+    b.strip((342.0, 242.0), (434.0, 231.0), 0.55, 0.015, 0.035, &franja);
+    b.strip((352.0, 196.0), (424.0, 196.0), 0.9, 0.015, 0.035, &franja);
     // Bordes de seto recortado en las dos franjas de césped del parque
     // (en la aérea las franjas van delimitadas, no fundidas con el
     // paseo): barrido redondeado, no caja afilada de 84 m. Los tramos
@@ -1078,11 +1140,59 @@ fn monument(b: &mut Builder) {
         );
     }
     b.raised_box(Vec3::new(cx, 8.92, cz), Vec3::new(2.8, 0.34, 2.4), &stone);
-    // Panel de inscripción al sur.
+    // Inscripción en relieve oscuro sobre la roca clara (primer plano
+    // de Nico): panel legible en la cara sur, bajo la ecuestre y sobre
+    // la estatua a pie, y repetida al norte hacia les Avingudes.
+    let inscripcion = b.pal.inscripcion.clone();
+    for sgn in [1.0f32, -1.0] {
+        b.box_at(
+            Vec3::new(cx, 7.05, cz + sgn * 1.42),
+            Vec3::new(2.65, 2.05, 0.55),
+            &rock,
+        );
+    }
+    b.panel(
+        Vec3::new(cx, 7.05, cz + 1.72),
+        2.45,
+        1.85,
+        Quat::IDENTITY,
+        &inscripcion,
+    );
+    b.panel(
+        Vec3::new(cx, 7.05, cz - 1.72),
+        2.45,
+        1.85,
+        Quat::from_rotation_y(std::f32::consts::PI),
+        &inscripcion,
+    );
+    // Escudo azulado de bronce en las caras este y oeste (foto de
+    // frente y primer plano: escudo oscuro sobre la roca).
+    let escudo = b.pal.escudo.clone();
+    b.panel(
+        Vec3::new(cx + 1.62, 5.9, cz),
+        1.05,
+        1.45,
+        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        &escudo,
+    );
+    b.panel(
+        Vec3::new(cx - 1.62, 5.9, cz),
+        1.05,
+        1.45,
+        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        &escudo,
+    );
     b.box_at(
-        Vec3::new(cx, 6.6, cz + 1.24),
-        Vec3::new(1.6, 2.1, 0.08),
-        &stone_dark,
+        Vec3::new(cx + 0.85, 5.35, cz + 1.50),
+        Vec3::new(1.25, 1.60, 0.45),
+        &rock,
+    );
+    b.panel(
+        Vec3::new(cx + 0.85, 5.35, cz + 1.74),
+        1.05,
+        1.40,
+        Quat::IDENTITY,
+        &escudo,
     );
     // Estatua ecuestre Meshy de Nico sobre el plinto, mirando al
     // oeste-suroeste como la procedural que sustituye. El modelo trae el
@@ -1113,8 +1223,9 @@ fn monument(b: &mut Builder) {
     );
     b.meshy(
         "laurel",
-        Transform::from_xyz(cx - 0.60, 3.38, cz + 2.20)
-            .with_rotation(Quat::from_rotation_y(-0.38)),
+        Transform::from_xyz(cx - 0.60, 3.30, cz + 2.25)
+            .with_rotation(Quat::from_rotation_y(-0.38))
+            .with_scale(Vec3::splat(1.18)),
         40.0,
     );
     b.collider(
@@ -1146,7 +1257,27 @@ fn monument(b: &mut Builder) {
         ring_pts.push((cx + 21.3 * a.cos(), cz + 14.0 * a.sin()));
         a += 0.055;
     }
-    b.hedge_sweep(&ring_pts, 2.05, 0.84, 1.7, &seto_claro);
+    b.hedge_sweep(&ring_pts, 2.45, 1.18, 1.7, &seto_claro);
+    // Módulos de buganvilla magenta sobre el anillo (fotos de frente y
+    // explanada: manchas magenta densas sobre el verde) y bolas de
+    // topiaria oscura tras el anillo, pegadas a la lámina.
+    for i in 0..46 {
+        let a = i as f32 * std::f32::consts::TAU / 46.0;
+        if a.sin() < -0.80 {
+            continue; // hueco de acceso norte
+        }
+        let (x, z) = (cx + 21.3 * a.cos(), cz + 14.0 * a.sin());
+        if i % 2 == 0 {
+            kit_bougainvillea(b, x, 0.86, z, 0.80 + ((i * 37) % 3) as f32 * 0.20);
+        }
+        if i % 3 == 0 {
+            let (tx, tz) = (cx + 18.6 * a.cos(), cz + 12.1 * a.sin());
+            kit_topiary(b, tx, tz, 0.95 + ((i * 29) % 3) as f32 * 0.16);
+        }
+    }
+    // Parterre circular de flores rojas y gramíneas en el arco sureste
+    // exterior del anillo (foto de las marquesinas).
+    kit_flower_parterre(b, cx, cz);
     for i in 0..44 {
         let a = i as f32 * std::f32::consts::TAU / 44.0;
         if a.sin() < -0.75 {
@@ -1164,7 +1295,7 @@ fn landmarks(b: &mut Builder) {
     pavilions(b);
     soller_station(b);
     curved_building(b, 316.0, 198.0);
-    louver_tower(b, 492.0, 216.0);
+    louver_tower(b, 478.0, 214.0);
     // Reloj-barómetro Meshy de Nico en la explanada al oeste de la parcela
     // este: su sitio procedural (444, 152) cae dentro del edificio de la
     // parcela y el modelo quedaba empotrado en la fachada (verificado en
@@ -1189,6 +1320,28 @@ fn landmarks(b: &mut Builder) {
         marquesina(b, x, z, yaw);
     }
     south_frontage(b);
+    // Kit modular aplicado (docs/KIT_MODULAR.md): fila de maceteros
+    // negros con ruedas en la explanada sur y este del anillo, como
+    // en las fotos de frente y explanada.
+    for (i, x) in [352.0f32, 361.0, 370.0, 406.0, 415.0, 424.0]
+        .into_iter()
+        .enumerate()
+    {
+        kit_planter(b, x, 228.3, i as f32 * 0.7, i % 2 == 0);
+    }
+    for (i, (x, z)) in [(430.0f32, 222.0f32), (436.0, 213.0), (346.0, 220.0), (342.0, 209.0)]
+        .into_iter()
+        .enumerate()
+    {
+        kit_planter(b, x, z, 1.1 + i as f32 * 0.9, i % 2 == 1);
+    }
+    // Farolas mástil altas junto al monumento y en la explanada.
+    for (x, z) in [(414.0f32, 200.0f32), (362.0, 202.0), (428.0, 230.0), (348.0, 232.0)] {
+        kit_mast_lamp(b, x, z);
+    }
+    // Caseta blanca de teja al noroeste, entre el arbolado de la
+    // avenida (foto desde les Avingudes).
+    kit_caseta(b, 358.0, 156.5, 0.12);
     street_props(b);
 }
 
@@ -1732,35 +1885,43 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     let glass = b.pal.glass_shop.clone();
     let cream = b.pal.crema_tex.clone();
     let persiana = b.pal.persiana_v.clone();
-    // Torre de celosía vertical oscura en todo el fuste (foto a pie), con
-    // junta de planta cada 3,2 m y rótulo rojo en cubierta, sur y oeste.
+    // Torre oscura alta de cristal con celosía en retícula (fotos
+    // desde les Avingudes y las marquesinas: domina a la derecha del
+    // monumento, ~44 m, con la franja ciega negra al oeste y el bloque
+    // claro de balcones adosado al este, más bajo). Sin rótulo: en las
+    // fotos no lleva ninguno.
     let celosia = b.pal.celosia_t.clone();
-    b.raised_box(Vec3::new(cx, 15.0, cz), Vec3::new(19.0, 30.0, 16.0), &celosia);
-    for f in 1..10 {
+    b.raised_box(Vec3::new(cx, 22.0, cz), Vec3::new(19.0, 44.0, 16.0), &celosia);
+    // Franja ciega negra del borde oeste con dos rendijas claras.
+    b.box_at(Vec3::new(cx - 8.2, 22.0, cz + 8.06), Vec3::new(2.6, 44.0, 0.14), &iron);
+    b.box_at(Vec3::new(cx - 9.56, 22.0, cz), Vec3::new(0.14, 44.0, 16.1), &iron);
+    for dy in [36.0f32, 38.2] {
+        b.box_at(
+            Vec3::new(cx - 8.2, dy, cz + 8.16),
+            Vec3::new(0.35, 1.7, 0.06),
+            &b.pal.white.clone(),
+        );
+    }
+    for f in 1..14 {
         let y = f as f32 * 3.2;
         b.box_at(Vec3::new(cx, y, cz + 8.06), Vec3::new(19.1, 0.16, 0.12), &iron);
         b.box_at(Vec3::new(cx - 9.56, y, cz), Vec3::new(0.12, 0.16, 16.1), &iron);
+        b.box_at(Vec3::new(cx, y, cz - 8.06), Vec3::new(19.1, 0.16, 0.12), &iron);
     }
-    b.box_at(Vec3::new(cx, 30.4, cz), Vec3::new(19.6, 0.8, 16.6), &iron);
-    let rotulo = b.pal.rotulo_torre.clone();
-    b.panel(Vec3::new(cx, 28.6, cz + 8.12), 13.0, 2.8, Quat::IDENTITY, &rotulo);
-    b.panel(
-        Vec3::new(cx - 9.62, 28.6, cz),
-        12.0,
-        2.6,
-        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-        &rotulo,
-    );
-    // Bloque bajo adosado con balcones.
+    // Coronación retranqueada y casetón, como en la foto.
+    b.box_at(Vec3::new(cx, 44.4, cz), Vec3::new(19.6, 0.8, 16.6), &iron);
+    b.box_at(Vec3::new(cx + 3.0, 45.6, cz - 2.0), Vec3::new(8.0, 1.7, 7.0), &cream);
+    // Bloque claro adosado al este con balcones y persianas verdes.
     b.raised_box(
-        Vec3::new(cx + 12.0, 11.0, cz + 2.0),
-        Vec3::new(10.0, 22.0, 14.0),
+        Vec3::new(cx + 14.5, 13.0, cz + 2.0),
+        Vec3::new(11.0, 26.0, 14.0),
         &cream,
     );
-    for f in 0..6 {
+    b.box_at(Vec3::new(cx + 14.5, 26.3, cz + 2.0), Vec3::new(11.4, 0.6, 14.4), &iron);
+    for f in 0..7 {
         let y = 3.4 + f as f32 * 3.2;
         for i in 0..4 {
-            let x = cx + 8.5 + i as f32 * 2.4;
+            let x = cx + 10.8 + i as f32 * 2.4;
             b.box_at(
                 Vec3::new(x, y, cz + 9.08),
                 Vec3::new(2.2, 2.2, 0.12),
@@ -1920,11 +2081,15 @@ fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
         let mid = top + (end - top) * 0.55 + Vec3::new(0.0, h * 0.06, 0.0);
         b.limb(top, mid, 0.11, &bark);
         b.limb(mid, end, 0.055, &bark);
-        // Invierno: ramas desnudas con alguna hoja seca; sin motas
-        // flotantes (en captura se leían como discos en palillos).
-        let _ = end;
+        // Copa densa de verano (fotos de Nico): masas de hoja en los
+        // extremos de rama; las ramas desnudas se leían como palillos.
+        b.sphere(
+            end + Vec3::new(0.0, h * 0.05, 0.0),
+            h * 0.12,
+            Vec3::new(1.1, 0.85, 1.1),
+            &seto,
+        );
     }
-    let _ = seto;
     let _ = leaf;
 }
 
@@ -1938,6 +2103,24 @@ fn marquesina(b: &mut Builder, x: f32, z: f32, yaw: f32) {
         Transform::from_xyz(x, 0.0, z).with_rotation(rot),
         40.0,
     );
+    // Banda morada «pl. d'Espanya» bajo las setas planas beige, legible
+    // desde la calzada y desde la acera (foto de las marquesinas): es
+    // la pieza del kit que se repite en cada parada.
+    let banda = b.pal.banda_morada.clone();
+    let (fx, fz) = (-yaw.sin(), yaw.cos());
+    for sgn in [1.0f32, -1.0] {
+        b.panel(
+            Vec3::new(x + fx * 0.68 * sgn, 2.02, z + fz * 0.68 * sgn),
+            9.3,
+            0.52,
+            if sgn > 0.0 {
+                rot
+            } else {
+                rot * Quat::from_rotation_y(std::f32::consts::PI)
+            },
+            &banda,
+        );
+    }
     b.collider_rot(Vec3::new(x, 1.1, z), Vec3::new(9.2, 2.2, 0.6), rot);
 }
 
@@ -2125,7 +2308,7 @@ fn planting(b: &mut Builder) {
         .into_iter()
         .enumerate()
     {
-        plane_tree(b, x, z, 10.0 + i as f32 * 0.7);
+        ficus_s(b, x, z, [1usize, 0, 1][i], 0.92);
     }
     // Palmeras altas: alrededor del monumento, parque y avenida.
     for (x, z, h) in [
@@ -2203,6 +2386,30 @@ fn planting(b: &mut Builder) {
             .collect();
         b.hedge_sweep(&pts, 1.9, 0.82, 7.9 + i as f32 * 1.61, &b.pal.seto_claro.clone());
         b.collider(Vec3::new(x, 0.5, z), Vec3::new(4.2, 1.0, 3.0));
+    }
+    // Pantalla densa de ficus al norte y este del monumento (fotos:
+    // arbolado cerrado tras el monumento y la torre asomando) y
+    // palmeras altísimas del grupo oeste.
+    for (i, (x, z)) in [
+        (360.0f32, 190.0f32),
+        (404.0, 192.0),
+        (424.0, 196.0),
+        (440.0, 224.0),
+        (332.0, 200.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        ficus_s(b, x, z, [0usize, 1, 0, 1, 1][i], 1.08);
+        let _ = v;
+    }
+    for (x, z, h) in [
+        (350.0f32, 202.0f32, 20.5f32),
+        (364.0, 196.0, 21.5),
+        (414.0, 188.0, 20.0),
+        (432.0, 204.0, 19.0),
+    ] {
+        palm(b, x, z, h);
     }
     for (x, z) in [
         (352.0, 158.0),
@@ -2294,6 +2501,201 @@ fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
         20.0,
     );
     b.collider_rot(Vec3::new(x, 0.42, z), Vec3::new(1.9, 0.85, 0.8), rot);
+}
+
+/// --- Kit modular de la plaza (docs/KIT_MODULAR.md) ---
+/// Piezas repetibles propias CC0, instanciadas con malla compartida
+/// (`kit_piece`) y colocadas muchas veces con giro/escala leve: la
+/// idea Karasukami aplicada sin generar la ciudad con IA — el kit
+/// viste la plaza; la planta y las huellas siguen siendo Catastro y
+/// la aérea de Nico, no un kit genérico.
+
+/// Macetero negro grande con ruedas (fotos de frente y explanada:
+/// cuenco ancho oscuro sobre ruedecillas, con arbusto denso dentro).
+/// `flower` añade buganvilla magenta sobre el verde.
+fn kit_planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
+    let black = b.pal.macetero.clone();
+    let rot = Quat::from_rotation_y(yaw);
+    // Cuenco: cilindro ancho y bajo con borde, sobre tres ruedas.
+    b.kit_piece(
+        "macetero_cuenco",
+        Cylinder::new(1.12, 0.62).into(),
+        &black,
+        Transform::from_xyz(x, 0.52, z).with_rotation(rot),
+    );
+    b.kit_piece(
+        "macetero_borde",
+        Torus::new(1.10, 0.09).into(),
+        &black,
+        Transform::from_xyz(x, 0.84, z)
+            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+    );
+    b.kit_piece(
+        "macetero_tierra",
+        Cylinder::new(1.02, 0.08).into(),
+        &b.pal.soil.clone(),
+        Transform::from_xyz(x, 0.82, z),
+    );
+    for i in 0..3 {
+        let a = yaw + i as f32 * std::f32::consts::TAU / 3.0;
+        b.kit_piece(
+            "macetero_rueda",
+            Sphere::new(0.16).into(),
+            &black,
+            Transform::from_xyz(x + 0.78 * a.cos(), 0.16, z + 0.78 * a.sin()),
+        );
+    }
+    // Arbusto denso que desborda el cuenco.
+    b.kit_piece(
+        "macetero_arbusto",
+        Sphere::new(1.0).into(),
+        &b.pal.seto_claro.clone(),
+        Transform::from_xyz(x, 1.18, z)
+            .with_rotation(rot)
+            .with_scale(Vec3::new(1.12, 0.62, 1.12)),
+    );
+    if flower {
+        kit_bougainvillea(b, x, 1.36, z, 0.85);
+    }
+    b.collider(Vec3::new(x, 0.6, z), Vec3::new(2.3, 1.2, 2.3));
+}
+
+/// Mancha de buganvilla magenta: cúpula baja de hoja teñida sobre el
+/// seto, repetida con escala/giro deterministas.
+fn kit_bougainvillea(b: &mut Builder, x: f32, y: f32, z: f32, scale: f32) {
+    b.kit_piece(
+        "buganvilla",
+        Sphere::new(1.0).into(),
+        &b.pal.buganvilla.clone(),
+        Transform::from_xyz(x, y, z)
+            .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
+            .with_scale(Vec3::new(0.92 * scale, 0.34 * scale, 0.78 * scale)),
+    );
+}
+
+/// Bola de topiaria oscura recortada (anillo del monumento, fotos).
+fn kit_topiary(b: &mut Builder, x: f32, z: f32, r: f32) {
+    b.kit_piece(
+        "topiaria",
+        Sphere::new(1.0).into(),
+        &b.pal.seto_tex.clone(),
+        Transform::from_xyz(x, r * 0.82, z)
+            .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
+            .with_scale(Vec3::new(r, r * 0.88, r)),
+    );
+    b.collider(Vec3::new(x, 0.5, z), Vec3::new(r * 1.7, 1.0, r * 1.7));
+}
+
+/// Parterre de flores rojas con gramíneas en el arco sureste del
+/// anillo: cama de tierra baja, puntos de flor roja instanciados y
+/// mechones claros de gramínea (foto de las marquesinas).
+fn kit_flower_parterre(b: &mut Builder, cx: f32, cz: f32) {
+    let soil = b.pal.seto_tex.clone();
+    let red = b.pal.flor_roja.clone();
+    let grass = b.pal.cesped_seco.clone();
+    let mut a = -0.15f32;
+    while a < 1.85 {
+        let (x, z) = (cx + 25.6 * a.cos(), cz + 17.6 * a.sin());
+        b.kit_piece(
+            "parterre_cama",
+            Cylinder::new(1.45, 0.30).into(),
+            &soil,
+            Transform::from_xyz(x, 0.15, z).with_scale(Vec3::new(1.25, 1.0, 0.9)),
+        );
+        for k in 0..7 {
+            let t = k as f32 * 2.39996 + a * 7.0;
+            let r = 0.45 + (k % 3) as f32 * 0.42;
+            b.kit_piece(
+                "parterre_flor",
+                Sphere::new(0.23).into(),
+                &red,
+                Transform::from_xyz(x + r * t.cos(), 0.34, z + r * 0.75 * t.sin())
+                    .with_scale(Vec3::new(1.3, 0.55, 1.3)),
+            );
+        }
+        for k in 0..3 {
+            let t = k as f32 * 2.1 + a * 5.0;
+            b.kit_piece(
+                "parterre_graminea",
+                Sphere::new(0.42).into(),
+                &grass,
+                Transform::from_xyz(x + 0.9 * t.cos(), 0.42, z + 0.65 * t.sin())
+                    .with_scale(Vec3::new(1.15, 0.62, 1.15)),
+            );
+        }
+        a += 0.145;
+    }
+}
+
+/// Farola mástil alta gris con racimo de focos (fotos de frente y
+/// explanada: mástil claro muy alto junto al monumento).
+fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
+    let metal = b.pal.terrace_metal.clone();
+    b.kit_piece(
+        "mastil",
+        Cylinder::new(0.09, 9.5).into(),
+        &metal,
+        Transform::from_xyz(x, 4.75, z),
+    );
+    for (dy, len) in [(8.1f32, 0.9f32), (8.9, 0.7), (9.45, 0.5)] {
+        b.kit_piece(
+            "mastil_brazo",
+            Cylinder::new(0.045, 1.0).into(),
+            &metal,
+            Transform::from_xyz(x, dy, z)
+                .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
+                .with_scale(Vec3::new(1.0, len, 1.0)),
+        );
+        for sgn in [-1.0f32, 1.0] {
+            b.kit_piece(
+                "mastil_foco",
+                Sphere::new(0.13).into(),
+                &b.pal.clock_face.clone(),
+                Transform::from_xyz(x + sgn * len * 0.5, dy - 0.08, z),
+            );
+        }
+    }
+    b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.4, 2.4, 0.4));
+}
+
+/// Caseta blanca con cubierta de teja (foto desde les Avingudes, a la
+/// izquierda entre el arbolado).
+fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
+    let white = b.pal.white.clone();
+    let rot = Quat::from_rotation_y(yaw);
+    b.box_rot(Vec3::new(x, 1.45, z), Vec3::new(4.6, 2.9, 3.6), rot, &white);
+    b.box_rot(
+        Vec3::new(x, 0.25, z),
+        Vec3::new(4.9, 0.5, 3.9),
+        rot,
+        &b.pal.piedra.clone(),
+    );
+    // Cubierta a dos aguas de teja con alero.
+    for sgn in [-1.0f32, 1.0] {
+        let (ox, oz) = (sgn * 1.15 * yaw.cos(), -sgn * 1.15 * yaw.sin());
+        b.box_rot(
+            Vec3::new(x + ox, 3.55, z + oz),
+            Vec3::new(3.1, 0.16, 4.3),
+            rot * Quat::from_rotation_z(-sgn * 0.52),
+            &b.pal.teja_tex.clone(),
+        );
+    }
+    // Puerta y ventanuco redondo en el frente (+Z local girado).
+    let (fx, fz) = (yaw.sin(), yaw.cos());
+    b.box_rot(
+        Vec3::new(x + fx * 1.84, 1.15, z + fz * 1.84),
+        Vec3::new(0.95, 2.1, 0.08),
+        rot,
+        &b.pal.wood.clone(),
+    );
+    b.cylinder_rot(
+        Vec3::new(x + fx * 1.86, 2.45, z + fz * 1.86),
+        0.30,
+        0.08,
+        rot * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        &b.pal.glass_dark.clone(),
+    );
+    b.collider_rot(Vec3::new(x, 1.5, z), Vec3::new(4.8, 3.0, 3.8), rot);
 }
 
 /// Mobiliario urbano: papeleras y bolardos procedurales del proyecto (CC0,

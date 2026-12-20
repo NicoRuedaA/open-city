@@ -17,9 +17,9 @@
     "celosia_intermodal_albedo.png": "551a2652305702c4ece04125b1211a16cd327947d024320ed347e30e9d2adb50",
     "celosia_intermodal_normal.png": "49b9dd36afa21f224fccbd38350590e11594a1aa54b8d510856c93d258bff42d",
     "celosia_intermodal_rough.png": "378a18af46014cbc302935401bf526c1e3e6684e2f2e90dfa9af02b26051a747",
-    "celosia_torre_albedo.png": "2e1744a0cb0133875336425b97778f230ab823724b03a76e4ed75fad4b446c67",
-    "celosia_torre_normal.png": "8ab4fe8eba3a3ffa4132ed66d391b7ca6424718e47005cdba14366f0a8184d6a",
-    "celosia_torre_rough.png": "378a18af46014cbc302935401bf526c1e3e6684e2f2e90dfa9af02b26051a747",
+    "celosia_torre_albedo.png": "253c35fdab997c85ac057103bfcb864743e81212777c2a51ffdd8a94999061cf",
+    "celosia_torre_normal.png": "8abffdde6393015663442ca0ab39491ad34dac8973a43acf6178c77385b58612",
+    "celosia_torre_rough.png": "69ec6fcce01afe39a1afde072e178b9daae7f49a80cae0c78ddbc7fa96a995f0",
     "persiana_verde_albedo.png": "ea40e83c818da8536fed9ad687939705e030c9944989f8c6204c8102150048e8",
     "persiana_verde_normal.png": "fd6162c7ef54f9684f2c940071e6ff2c5352577bf1992a49bb35468582f9ca22",
     "persiana_verde_rough.png": "378a18af46014cbc302935401bf526c1e3e6684e2f2e90dfa9af02b26051a747",
@@ -71,6 +71,15 @@
     "nube_albedo.png": "82cf7baf935234653c7c0451792c5d7240519b10c4ed2a677e6d7c5d3125efa4",
     "seto_claro_albedo.png": "64df44ca2c4bbd03df2b11e46616273cec4793ffe37655bc3aca79d2cc169d5b",
     "seto_claro_normal.png": "56a7c59d9e2a43b7376f14969c93585c3537b415053cce6013e8725ca4e2db9b",
-    "seto_claro_rough.png": "dcb06e132fed932839ad1943e3f2f0188c933370501982949c62a7d12390d121"
+    "seto_claro_rough.png": "dcb06e132fed932839ad1943e3f2f0188c933370501982949c62a7d12390d121",
+    "banda_morada_albedo.png": "86fe2dcb61645dcdc2fef72f92c3faec5bcad1f3616e10f9f12aa1add166bc85",
+    "banda_morada_normal.png": "067abaee4d3a4f71fe6b0d0632e6d9a1d475568eb31ba72d41cd41bdd8e5ad58",
+    "banda_morada_rough.png": "c126dc8792fab8eef75f1d6e84ac69ac0827704e1665d5aee881ac4cbebe3fca",
+    "inscripcion_albedo.png": "99c34d95d904921d7e50efd80e69ccffeb38a5c710ce1b8ac554f6fcceb41fc1",
+    "inscripcion_normal.png": "3f4c6ca8eef115cc2fa4a577dcd4765b3c38ac407f7102d20c76314856537add",
+    "inscripcion_rough.png": "81845758dd915c8d8896c45b99397070861497412afb47ba569abd64da9bfa17",
+    "escudo_albedo.png": "8b96ba63b69cdf0e991bc1fa5e29c84755f60a5df59b2a39efcf90ad617ee2ca",
+    "escudo_normal.png": "23a45b999fb4f060deb5233bdf9519c1963aa081640b986bb73d1040f73b7ddf",
+    "escudo_rough.png": "17e35feddfd970a3ded38e51ca7dcfa4ead6e71f1dc2a095ff190212b3a3e9da"
   }
 }

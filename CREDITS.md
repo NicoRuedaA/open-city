@@ -123,3 +123,16 @@ osciladores, ruido filtrado y envolventes deterministas, PCM mono a
 audio ni samples de terceros. Obra propia del proyecto Open City,
 licencia CC0-1.0. Radio/música: omitida a propósito hasta disponer de
 música CC0 verificada; no se incluye ninguna pista.
+
+## Kit modular y materiales héroe de la plaza (CC0)
+
+Las piezas repetibles del kit modular de la Plaça d'Espanya
+(maceteros con ruedas, módulos de seto/buganvilla, parterre de
+flores, farolas mástil, caseta; `docs/KIT_MODULAR.md`) son geometría
+procedural propia del Proyecto Open City, licencia CC0-1.0. Las
+texturas PBR que las visten (banda morada de marquesina, inscripción
+y escudo del monumento, celosía de cristal de la torre y el resto de
+materiales héroe) también son procedurales propias CC0-1.0,
+generadas por `tools/materials/generate_hero.py`; manifiesto con
+hashes en `assets/materials/hero/manifiesto.json`. Las referencias
+visuales solo guiaron color y ritmo; sin fotos ni assets de terceros.

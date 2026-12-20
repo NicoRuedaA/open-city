@@ -14,7 +14,7 @@ guiaron color y ritmo. Cada material lleva albedo + normal + roughness
 | `piedra_soller` | Piedra de la estación de Sóller y pabellones |
 | `crema_curvo` | Revoco crema del edificio curvo |
 | `celosia_intermodal` | Celosía metálica clara del Intermodal |
-| `celosia_torre` | Celosía vertical oscura de la torre SE |
+| `celosia_torre` | Celosía de cristal oscuro en retícula de la torre SE |
 | `persiana_verde` / `persiana_negra` | Persianas del curvo / del Términus |
 | `teja` | Cubiertas de teja (Sóller, pabellones, rellenos) |
 | `pavimento_oscuro` | Losas oscuras con piezas claras salteadas |
@@ -24,5 +24,7 @@ guiaron color y ritmo. Cada material lleva albedo + normal + roughness
 | `roca` | Pedestal rocoso del monumento |
 | `agua` | Lámina ovalada del monumento |
 | `rotulo_*` | Rótulos legibles Términus / Sóller / Intermodal / torre |
+| `banda_morada` | Banda morada «pl. d'Espanya» de las marquesinas del kit modular |
+| `inscripcion` / `escudo` | Inscripción en relieve y escudo azulado del monumento a Jaume I |
 
 CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
