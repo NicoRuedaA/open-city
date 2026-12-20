@@ -248,7 +248,7 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
     s.push_str(
         "\n## Props y vehículos procedurales\n\n\
          El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, \
-         bolardos, quiosco, vegetación, almogàver y edificios de la plaza) \
+         bolardos, quiosco, almogàver y edificios de la plaza) \
          y los coches del tráfico salvo el taxi son modelos procedurales \
          propios del proyecto, generados por código (`city_render::plaza`, \
          `city_app::traffic`), licencia CC0-1.0.\n",
@@ -260,6 +260,44 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en \
              `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en \
              `assets/rocketbox/README.md`.\n",
+        );
+    }
+    if root.join("assets/quaternius/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Armas del jugador (Quaternius, CC0)\n\n\
+             El rifle y la pistola del jugador son los modelos «Assault Rifle» y \
+             «Pistol» del Ultimate Guns Pack de Quaternius \
+             (https://poly.pizza/bundle/Ultimate-Guns-Pack-cpgUfI4t2F; fichas \
+             https://poly.pizza/m/fpLucho45C y https://poly.pizza/m/J3i9KDQ3kt) y el \
+             lanzamisiles es su «Rocket Launcher» suelto \
+             (https://poly.pizza/m/GCqUvqleqN), recoloreado a verde oliva. Los tres \
+             con licencia CC0-1.0 (dominio público), verificada en cada ficha el \
+             2026-12-20; son modelos de 2021/2022, anteriores al cambio de licencia \
+             de Quaternius a QAL en 2026, y el CC0 concedido es irrevocable. \
+             Atribución no obligatoria. Procedencia, URLs y hashes en \
+             `assets/quaternius/README.md` y `assets/quaternius/manifiesto.json`; \
+             descarga reproducible con `tools/quaternius/import.py`. La empuñadura \
+             delantera del lanzamisiles, el misil en vuelo, el fogonazo, el IK de \
+             brazos y las poses de dedos son procedurales propios del proyecto \
+             (`city_app::weapon`), licencia CC0-1.0. No se incorporó ningún asset ni \
+             código de Handcraft ni de otros repositorios de animación de manos.\n",
+        );
+    }
+    if root.join("assets/vegetation/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Vegetación CC0 de la Plaça d'Espanya\n\n\
+             Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven \
+             (https://polyhaven.com/a/island_tree_01, \
+             https://polyhaven.com/a/island_tree_02, \
+             https://polyhaven.com/a/island_tree_03), licencia CC0-1.0 \
+             (https://creativecommons.org/publicdomain/zero/1.0/): troncos y ramas \
+             diezmados y copa reconstruida con tarjetas de racimos de hojas \
+             escaneadas del propio modelo. Las palmeras datileras son «Date Palm \
+             Tree» de Mint (https://mint.gg/free-3d-models/date-palm-tree), licencia \
+             CC0-1.0, con tronco adelgazado y textura procedural propia. Los setos \
+             recortados son topiaria procedural propia con el atlas de hojas CC0 de \
+             Poly Haven. Procedencia, presupuestos y manifiesto con hashes en \
+             `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.\n",
         );
     }
     match std::fs::write(root.join(out), s) {

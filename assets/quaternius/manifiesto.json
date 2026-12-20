@@ -1,0 +1,59 @@
+{
+  "provenance": "Armas de Quaternius con licencia CC0-1.0 (dominio público), descargadas de Poly Pizza con tools/quaternius/import.py. Licencia verificada en cada ficha el 2026-12-20 («Public Domain (CC0)», modelos de 2021/2022, anteriores al cambio a QAL de Quaternius en 2026; el CC0 concedido es irrevocable y permite redistribuir en este repo abierto). Atribución no obligatoria; queda registrada aquí y en CREDITS.md.",
+  "models": [
+    {
+      "name": "rifle",
+      "file": "rifle.glb",
+      "title": "Assault Rifle",
+      "pack": "Ultimate Guns Pack",
+      "poly_pizza_id": "fpLucho45C",
+      "poly_pizza_url": "https://poly.pizza/m/fpLucho45C",
+      "download_url": "https://static.poly.pizza/db2d564c-63b2-4316-a89e-0f7d7a2416c9.glb",
+      "bundle_url": "https://poly.pizza/bundle/Ultimate-Guns-Pack-cpgUfI4t2F",
+      "source_sha256": "34f9ea1e664444b024e29c3ad5e910912716b570fe803ce965df19c8ce6907a1",
+      "tris": 1388,
+      "modifications": "ninguna (bytes originales)",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 78616,
+      "sha256": "34f9ea1e664444b024e29c3ad5e910912716b570fe803ce965df19c8ce6907a1"
+    },
+    {
+      "name": "pistol",
+      "file": "pistol.glb",
+      "title": "Pistol",
+      "pack": "Ultimate Guns Pack",
+      "poly_pizza_id": "J3i9KDQ3kt",
+      "poly_pizza_url": "https://poly.pizza/m/J3i9KDQ3kt",
+      "download_url": "https://static.poly.pizza/f5a88c73-af97-49ca-8650-4bde579d2f80.glb",
+      "bundle_url": "https://poly.pizza/bundle/Ultimate-Guns-Pack-cpgUfI4t2F",
+      "source_sha256": "4622ab2909aa0f4e88b74a13f52f9e28183a6ff5fca5896fc7e98d44008f2148",
+      "tris": 968,
+      "modifications": "ninguna (bytes originales)",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 53776,
+      "sha256": "4622ab2909aa0f4e88b74a13f52f9e28183a6ff5fca5896fc7e98d44008f2148"
+    },
+    {
+      "name": "launcher",
+      "file": "launcher.glb",
+      "title": "Rocket Launcher",
+      "pack": null,
+      "poly_pizza_id": "GCqUvqleqN",
+      "poly_pizza_url": "https://poly.pizza/m/GCqUvqleqN",
+      "download_url": "https://static.poly.pizza/4b445cbf-38b6-43f3-afd6-32d88e8f074b.glb",
+      "bundle_url": null,
+      "source_sha256": "a72bedf2d0e5da57d71af7a7aea2e97123dbbce3bf26da2b375fd0abed0142e2",
+      "tris": 1228,
+      "modifications": "recoloreo de materiales en el GLB: Red -> verde oliva, Grey -> metal oscuro",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 62624,
+      "sha256": "121d11f22793c397c64868cd6a386950e0822a27b852cc17243e2cf1f6b72d5a"
+    }
+  ]
+}

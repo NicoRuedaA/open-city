@@ -17,8 +17,13 @@
 //! Sirve para las capturas de secuencia con `OC_SCREENSHOT`/`OC_SHOT_FRAME`.
 //!
 //! Agarres por arma (Nico, 2026-12-20): teclas 1/2/3 cambian entre
-//! lanzamisiles al hombro, rifle a dos manos y pistola a dos manos, con
-//! armas provisionales simples. Los brazos se resuelven con IK de dos
+//! lanzamisiles al hombro, rifle a dos manos y pistola a dos manos. Las
+//! armas son modelos de Quaternius con licencia CC0 (`assets/quaternius/`,
+//! procedencia y hashes en su manifiesto; el lanzamisiles va recoloreado
+//! a verde oliva y con empuñadura delantera procedural). El misil en
+//! vuelo —cuerpo, ojiva, aletas, llama y estela de humo— es procedural
+//! propio, igual que el fogonazo de boca de rifle y pistola. Los brazos
+//! se resuelven con IK de dos
 //! huesos sobre el esqueleto Rocketbox del jugador (tras la animación,
 //! antes de propagar transformaciones) y los dedos con poses de curl
 //! propias por tipo de agarre —sin assets externos: se evaluó Handcraft
@@ -28,12 +33,13 @@
 use crate::player::{CameraMode, Driving, MainCamera, Notice, PlayerVisualRoot};
 use avian3d::prelude::*;
 use bevy::app::AnimationSystems;
+use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
-use std::collections::HashMap;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::PlayerCharacter;
 use city_render::destruction::{Puff, Scorch, Shockwave};
+use std::collections::HashMap;
 
 /// Fachada objetivo de la demo de capturas (frente oeste de la plaza, desde
 /// el arranque del jugador). Solo se usa con `OC_WEAPON_DEMO`.
@@ -75,17 +81,29 @@ impl WeaponKind {
     /// frente −Z, derecha +X).
     fn pose(self) -> (Vec3, Vec3, f32) {
         match self {
-            Self::Launcher => (Vec3::new(0.24, 1.46, -0.02), Vec3::new(0.25, 1.36, 0.04), -0.22),
-            Self::Rifle => (Vec3::new(0.15, 1.42, -0.14), Vec3::new(0.17, 1.24, -0.06), -0.48),
-            Self::Pistol => (Vec3::new(0.04, 1.34, -0.30), Vec3::new(0.10, 1.14, -0.20), -0.62),
+            Self::Launcher => (
+                Vec3::new(0.27, 1.46, -0.02),
+                Vec3::new(0.27, 1.36, 0.04),
+                -0.22,
+            ),
+            Self::Rifle => (
+                Vec3::new(0.16, 1.42, -0.24),
+                Vec3::new(0.17, 1.24, -0.14),
+                -0.48,
+            ),
+            Self::Pistol => (
+                Vec3::new(0.04, 1.34, -0.30),
+                Vec3::new(0.10, 1.14, -0.20),
+                -0.62,
+            ),
         }
     }
     /// Puntos de agarre locales al arma: [mano derecha, mano izquierda].
     fn grips(self) -> [Vec3; 2] {
         match self {
-            Self::Launcher => [Vec3::new(0.0, -0.14, 0.02), Vec3::new(0.0, -0.14, -0.18)],
-            Self::Rifle => [Vec3::new(0.0, -0.11, 0.03), Vec3::new(0.0, -0.06, -0.29)],
-            Self::Pistol => [Vec3::new(0.0, -0.06, 0.02), Vec3::new(-0.04, -0.08, 0.01)],
+            Self::Launcher => [Vec3::new(0.0, -0.19, 0.0), Vec3::new(0.0, -0.19, -0.29)],
+            Self::Rifle => [Vec3::new(0.0, -0.10, 0.02), Vec3::new(0.0, -0.05, -0.33)],
+            Self::Pistol => [Vec3::new(0.0, -0.06, 0.02), Vec3::new(-0.035, -0.08, 0.015)],
         }
     }
     /// Dirección muñeca→nudillos deseada por mano, local al arma: los
@@ -93,7 +111,7 @@ impl WeaponKind {
     /// empuñadura de rifle y pistola.
     fn hand_dirs(self) -> [Vec3; 2] {
         match self {
-            Self::Launcher => [Vec3::new(-1.0, 0.15, 0.0), Vec3::new(1.0, 0.15, 0.0)],
+            Self::Launcher => [Vec3::new(0.0, 0.2, -1.0), Vec3::new(0.0, 0.2, -1.0)],
             Self::Rifle => [Vec3::new(0.0, 0.2, -1.0), Vec3::new(1.0, 0.1, -0.2)],
             Self::Pistol => [Vec3::new(0.0, 0.15, -1.0), Vec3::new(0.7, 0.0, -0.5)],
         }
@@ -102,9 +120,40 @@ impl WeaponKind {
     /// explosión (m) y caída del proyectil (m/s²).
     fn ballistics(self) -> (Vec3, f32, f32, f32, f32) {
         match self {
-            Self::Launcher => (Vec3::new(0.0, 0.02, -0.62), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
-            Self::Rifle => (Vec3::new(0.0, 0.0, -0.78), 0.14, 90.0, 0.7, 1.0),
-            Self::Pistol => (Vec3::new(0.0, 0.03, -0.22), 0.32, 70.0, 0.45, 1.0),
+            Self::Launcher => (Vec3::new(0.0, 0.02, -0.68), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
+            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 0.7, 1.0),
+            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 0.45, 1.0),
+        }
+    }
+    /// Modelo CC0 de Quaternius (`assets/quaternius/`): archivo, escala a
+    /// metros y desplazamiento local. Los GLB traen la boca hacia +X y
+    /// escala de autor; al instanciarlos se giran a −Z (frente del grupo)
+    /// y se alinean con los agarres de arriba: rifle de 0,93 m con la
+    /// empuñadura en el origen, pistola de 0,22 m y lanzamisiles de
+    /// 1,08 m adelgazado en Y/Z (el original es un tubo corto y gordo
+    /// que cliparía con la cabeza) con el eje del tubo a y≈0,02.
+    fn model(self) -> (&'static str, Vec3, Vec3, f32) {
+        match self {
+            // El lanzamisiles trae la boca (tres ojivas) hacia −X, al
+            // contrario que rifle y pistola: giro Y negativo.
+            Self::Launcher => (
+                "launcher",
+                Vec3::new(0.83, 0.52, 0.52),
+                Vec3::new(0.0, -0.178, -0.03),
+                -std::f32::consts::FRAC_PI_2,
+            ),
+            Self::Rifle => (
+                "rifle",
+                Vec3::splat(0.17),
+                Vec3::new(0.0, -0.092, 0.029),
+                std::f32::consts::FRAC_PI_2,
+            ),
+            Self::Pistol => (
+                "pistol",
+                Vec3::splat(0.121),
+                Vec3::new(0.0, -0.054, 0.014),
+                std::f32::consts::FRAC_PI_2,
+            ),
         }
     }
 }
@@ -126,7 +175,11 @@ impl Default for GripState {
         let kind = std::env::var("OC_GRIP_DEMO")
             .ok()
             .and_then(|v| WeaponKind::from_name(&v))
-            .or_else(|| std::env::var("OC_WEAPON").ok().and_then(|v| WeaponKind::from_name(&v)))
+            .or_else(|| {
+                std::env::var("OC_WEAPON")
+                    .ok()
+                    .and_then(|v| WeaponKind::from_name(&v))
+            })
             .unwrap_or(WeaponKind::Launcher);
         Self {
             kind,
@@ -139,7 +192,9 @@ impl Default for GripState {
 }
 
 fn grip_demo() -> Option<WeaponKind> {
-    std::env::var("OC_GRIP_DEMO").ok().and_then(|v| WeaponKind::from_name(&v))
+    std::env::var("OC_GRIP_DEMO")
+        .ok()
+        .and_then(|v| WeaponKind::from_name(&v))
 }
 
 /// Modo apuntado activo: cámara al hombro, mira visible, personaje orientado
@@ -162,6 +217,9 @@ struct WeaponGroup(WeaponKind);
 
 #[derive(Component)]
 struct Projectile {
+    kind: WeaponKind,
+    /// Cono de llama del misil (hijo), para el parpadeo en vuelo.
+    flame: Option<Entity>,
     vel: Vec3,
     trail_in: f32,
     age: f32,
@@ -234,7 +292,9 @@ impl Plugin for WeaponPlugin {
             // escriba los huesos y antes de propagar transformaciones.
             .add_systems(
                 PostUpdate,
-                apply_grips.after(AnimationSystems).before(TransformSystems::Propagate),
+                apply_grips
+                    .after(AnimationSystems)
+                    .before(TransformSystems::Propagate),
             );
     }
 }
@@ -277,14 +337,17 @@ fn spawn_hud(mut commands: Commands) {
     ));
 }
 
-/// Armas provisionales simples colgando de la raíz visual del jugador:
-/// lanzamisiles (tubo con asas), rifle y pistola de cajas/cilindros con
-/// forma legible. Solo se ve la equipada; su transform lo pone
-/// `update_aiming` y las manos llegan a sus agarres por IK.
+/// Armas de Quaternius (CC0, `assets/quaternius/`) colgando de la raíz
+/// visual del jugador: solo se ve la equipada; su transform lo pone
+/// `update_aiming` y las manos llegan a sus agarres por IK. El
+/// lanzamisiles lleva además una empuñadura delantera procedural bajo
+/// el tubo, porque el modelo solo trae la trasera y la mano izquierda
+/// quedaría agarrando el aire.
 fn attach_weapons(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    assets: Res<AssetServer>,
     visual: Query<Entity, With<PlayerVisualRoot>>,
     existing: Query<(), With<WeaponGroup>>,
 ) {
@@ -292,37 +355,6 @@ fn attach_weapons(
         return;
     }
     let Ok(root) = visual.single() else { return };
-    let olive = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.16, 0.28, 0.16),
-        ..default()
-    });
-    let dark = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.08, 0.08, 0.09),
-        metallic: 0.4,
-        perceptual_roughness: 0.55,
-        ..default()
-    });
-    let wood = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.32, 0.20, 0.11),
-        ..default()
-    });
-
-    // Pieza caja o cilindro (eje Z) hija del grupo, con giro X opcional.
-    macro_rules! part {
-        ($group:expr, $mesh:expr, $mat:expr, $pos:expr, $rot_x:expr) => {
-            commands.spawn((
-                Mesh3d($mesh),
-                MeshMaterial3d($mat),
-                Transform::from_translation($pos)
-                    .with_rotation(Quat::from_rotation_x($rot_x)),
-                ChildOf($group),
-            ));
-        };
-    }
-    let bx = |m: &mut Assets<Mesh>, x: f32, y: f32, z: f32| m.add(Cuboid::new(x, y, z));
-    let cyl_z = |m: &mut Assets<Mesh>, r: f32, len: f32| m.add(Cylinder::new(r, len));
-    let z90 = std::f32::consts::FRAC_PI_2;
-
     for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol] {
         let (aim_pos, _, _) = kind.pose();
         let group = commands
@@ -334,33 +366,40 @@ fn attach_weapons(
                 ChildOf(root),
             ))
             .id();
-        match kind {
-            WeaponKind::Launcher => {
-                part!(group, cyl_z(&mut meshes, 0.06, 0.95), olive.clone(), Vec3::new(0.0, 0.02, -0.10), z90);
-                for z in [-0.56, 0.36] {
-                    part!(group, cyl_z(&mut meshes, 0.075, 0.12), dark.clone(), Vec3::new(0.0, 0.02, z), z90);
-                }
-                // Asas verticales en los dos agarres y mira sencilla.
-                for grip in kind.grips() {
-                    part!(group, cyl_z(&mut meshes, 0.022, 0.15), dark.clone(), Vec3::new(grip.x, -0.06, grip.z), 0.0);
-                }
-                part!(group, bx(&mut meshes, 0.02, 0.045, 0.07), dark.clone(), Vec3::new(0.05, 0.10, -0.14), 0.0);
-            }
-            WeaponKind::Rifle => {
-                part!(group, bx(&mut meshes, 0.05, 0.07, 0.40), dark.clone(), Vec3::new(0.0, 0.0, -0.18), 0.0);
-                part!(group, cyl_z(&mut meshes, 0.018, 0.38), dark.clone(), Vec3::new(0.0, 0.01, -0.56), z90);
-                part!(group, bx(&mut meshes, 0.05, 0.07, 0.24), wood.clone(), Vec3::new(0.0, -0.01, -0.36), 0.0);
-                part!(group, bx(&mut meshes, 0.05, 0.11, 0.18), wood.clone(), Vec3::new(0.0, -0.02, 0.10), 0.12);
-                part!(group, bx(&mut meshes, 0.045, 0.13, 0.06), dark.clone(), Vec3::new(0.0, -0.10, 0.02), 0.35);
-                part!(group, bx(&mut meshes, 0.035, 0.12, 0.06), dark.clone(), Vec3::new(0.0, -0.11, -0.20), -0.25);
-                part!(group, bx(&mut meshes, 0.02, 0.035, 0.07), dark.clone(), Vec3::new(0.0, 0.055, -0.24), 0.0);
-            }
-            WeaponKind::Pistol => {
-                part!(group, bx(&mut meshes, 0.035, 0.045, 0.22), dark.clone(), Vec3::new(0.0, 0.025, -0.06), 0.0);
-                part!(group, bx(&mut meshes, 0.038, 0.05, 0.16), dark.clone(), Vec3::new(0.0, -0.015, -0.04), 0.0);
-                part!(group, bx(&mut meshes, 0.04, 0.14, 0.055), wood.clone(), Vec3::new(0.0, -0.07, 0.03), 0.30);
-                part!(group, bx(&mut meshes, 0.015, 0.03, 0.02), dark.clone(), Vec3::new(0.0, 0.07, -0.16), 0.0);
-            }
+        let (file, scale, offset, yaw) = kind.model();
+        let scene =
+            assets.load(GltfAssetLabel::Scene(0).from_asset(format!("quaternius/{file}.glb")));
+        commands.spawn((
+            Name::new(format!("quaternius {file}")),
+            WorldAssetRoot(scene),
+            Transform::from_translation(offset)
+                .with_rotation(Quat::from_rotation_y(yaw))
+                .with_scale(scale),
+            Visibility::default(),
+            ChildOf(group),
+        ));
+        if kind == WeaponKind::Launcher {
+            let dark = materials.add(StandardMaterial {
+                base_color: Color::srgb(0.10, 0.11, 0.10),
+                metallic: 0.3,
+                perceptual_roughness: 0.6,
+                ..default()
+            });
+            // Empuñadura delantera: cilindro vertical bajo el tubo, en el
+            // agarre izquierdo, con una abrazadera que lo une al tubo.
+            commands.spawn((
+                Mesh3d(meshes.add(Cylinder::new(0.021, 0.14))),
+                MeshMaterial3d(dark.clone()),
+                Transform::from_translation(Vec3::new(0.0, -0.19, -0.29))
+                    .with_rotation(Quat::from_rotation_x(0.18)),
+                ChildOf(group),
+            ));
+            commands.spawn((
+                Mesh3d(meshes.add(Cuboid::new(0.05, 0.05, 0.07))),
+                MeshMaterial3d(dark),
+                Transform::from_translation(Vec3::new(0.0, -0.115, -0.285)),
+                ChildOf(group),
+            ));
         }
     }
 }
@@ -496,25 +535,183 @@ fn fire(
         + right * aim_pos.x
         + cam_fwd.with_y(0.0).normalize_or_zero() * (-aim_pos.z - muzzle.z);
     let dir = (aim_point - origin).normalize_or_zero();
-    commands.spawn((
-        Name::new("proyectil de prueba"),
-        Projectile {
-            vel: dir * speed,
-            trail_in: 0.0,
-            age: 0.0,
-            radius_m,
-            gravity,
-        },
-        Mesh3d(meshes.add(Sphere::new(0.16))),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(0.9, 0.35, 0.1),
-            emissive: LinearRgba::rgb(3.0, 1.2, 0.3),
-            ..default()
-        })),
-        Transform::from_translation(origin),
-        Visibility::default(),
-    ));
+    let kind = grip.kind;
+    let projectile = commands
+        .spawn((
+            Name::new("proyectil"),
+            Projectile {
+                kind,
+                flame: None,
+                vel: dir * speed,
+                trail_in: 0.0,
+                age: 0.0,
+                radius_m,
+                gravity,
+            },
+            Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
+            Visibility::default(),
+        ))
+        .id();
+    // Forma del proyectil, frente a −Z: misil con cuerpo, ojiva, aletas
+    // y llama para el lanzamisiles; trazadora fina para rifle y pistola.
+    let mut part = |mesh: Handle<Mesh>, mat: Handle<StandardMaterial>, tf: Transform| {
+        commands
+            .spawn((Mesh3d(mesh), MeshMaterial3d(mat), tf, ChildOf(projectile)))
+            .id()
+    };
+    match kind {
+        WeaponKind::Launcher => {
+            let olive = materials.add(StandardMaterial {
+                base_color: Color::srgb(0.23, 0.30, 0.16),
+                metallic: 0.25,
+                perceptual_roughness: 0.55,
+                ..default()
+            });
+            let dark = materials.add(StandardMaterial {
+                base_color: Color::srgb(0.09, 0.09, 0.10),
+                metallic: 0.4,
+                perceptual_roughness: 0.5,
+                ..default()
+            });
+            let z90 = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+            // Cuerpo y banda trasera.
+            part(
+                meshes.add(Cylinder::new(0.045, 0.52)),
+                olive.clone(),
+                Transform::from_translation(Vec3::new(0.0, 0.0, 0.02)).with_rotation(z90),
+            );
+            part(
+                meshes.add(Cylinder::new(0.05, 0.07)),
+                dark.clone(),
+                Transform::from_translation(Vec3::new(0.0, 0.0, 0.24)).with_rotation(z90),
+            );
+            // Ojiva cónica con punta de espoleta.
+            part(
+                meshes.add(Cone::new(0.045, 0.20)),
+                olive,
+                Transform::from_translation(Vec3::new(0.0, 0.0, -0.34))
+                    .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            );
+            part(
+                meshes.add(Cylinder::new(0.012, 0.07)),
+                dark.clone(),
+                Transform::from_translation(Vec3::new(0.0, 0.0, -0.47)).with_rotation(z90),
+            );
+            // Cuatro aletas en cruz en la cola.
+            for i in 0..4 {
+                let a = i as f32 * std::f32::consts::FRAC_PI_2 + std::f32::consts::FRAC_PI_4;
+                part(
+                    meshes.add(Cuboid::new(0.004, 0.11, 0.13)),
+                    dark.clone(),
+                    Transform::from_translation(Vec3::new(a.cos() * 0.055, a.sin() * 0.055, 0.22))
+                        .with_rotation(Quat::from_rotation_z(a - std::f32::consts::FRAC_PI_2)),
+                );
+            }
+            // Llama del motor: cono emisivo hacia atrás, parpadea en vuelo.
+            let flame = part(
+                meshes.add(Cone::new(0.05, 0.42)),
+                materials.add(StandardMaterial {
+                    base_color: Color::srgb(1.0, 0.55, 0.12),
+                    emissive: LinearRgba::rgb(6.0, 2.4, 0.5),
+                    ..default()
+                }),
+                Transform::from_translation(Vec3::new(0.0, 0.0, 0.48)).with_rotation(z90),
+            );
+            commands.entity(projectile).insert(Projectile {
+                kind,
+                flame: Some(flame),
+                vel: dir * speed,
+                trail_in: 0.0,
+                age: 0.0,
+                radius_m,
+                gravity,
+            });
+        }
+        WeaponKind::Rifle | WeaponKind::Pistol => {
+            part(
+                meshes.add(Cuboid::new(0.012, 0.012, 0.16)),
+                materials.add(StandardMaterial {
+                    base_color: Color::srgb(1.0, 0.75, 0.3),
+                    emissive: LinearRgba::rgb(5.0, 3.0, 0.8),
+                    ..default()
+                }),
+                Transform::default(),
+            );
+        }
+    }
+    spawn_muzzle_fx(&mut commands, origin, dir, kind);
     notice.write(Notice("Fuego".into()));
+}
+
+/// Fogonazo de boca (rifle/pistola) y rebufo trasero (lanzamisiles):
+/// bocanadas aditivas brevísimas y humo que se disipa, sin esferas.
+fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: WeaponKind) {
+    let mut rng = FxRng(0x51ab_3f07 ^ (origin.x * 131.0) as u32 ^ ((origin.z * 57.0) as u32) << 8);
+    match kind {
+        WeaponKind::Rifle | WeaponKind::Pistol => {
+            for (size, life, color, alpha) in [
+                (0.42, 0.07, [1.0, 0.62, 0.16], 0.95),
+                (0.24, 0.05, [1.0, 0.88, 0.55], 1.0),
+            ] {
+                let mut flash = Puff::new(dir * 1.6, size, 2.2, life, color, alpha);
+                flash.additive = true;
+                flash.fade_exp = 1.8;
+                flash.seed = rng.u32();
+                commands.spawn((
+                    flash,
+                    Transform::from_translation(origin + dir * 0.08),
+                    Visibility::default(),
+                ));
+            }
+            let mut smoke = Puff::new(
+                dir * 0.7 + Vec3::Y * 0.35,
+                0.22,
+                0.9,
+                0.55,
+                [0.72, 0.70, 0.66],
+                0.30,
+            );
+            smoke.drag = 2.0;
+            smoke.seed = rng.u32();
+            commands.spawn((
+                smoke,
+                Transform::from_translation(origin + dir * 0.12),
+                Visibility::default(),
+            ));
+        }
+        WeaponKind::Launcher => {
+            // Rebufo: chorro de humo y polvo hacia atrás del tubo.
+            for _ in 0..9 {
+                let vel = -dir * rng.range(3.5, 6.5) + rng.dir() * 0.9 + Vec3::Y * 0.4;
+                let grey = rng.range(0.62, 0.78);
+                let mut puff = Puff::new(
+                    vel,
+                    rng.range(0.5, 0.9),
+                    2.6,
+                    rng.range(0.8, 1.3),
+                    [grey, grey * 0.97, grey * 0.92],
+                    0.42,
+                );
+                puff.drag = 2.4;
+                puff.rise = 0.5;
+                puff.seed = rng.u32();
+                commands.spawn((
+                    puff,
+                    Transform::from_translation(origin - dir * 1.05 + rng.dir() * 0.12),
+                    Visibility::default(),
+                ));
+            }
+            let mut flash = Puff::new(-dir * 2.0, 0.8, 3.0, 0.10, [1.0, 0.66, 0.20], 0.9);
+            flash.additive = true;
+            flash.fade_exp = 1.8;
+            flash.seed = rng.u32();
+            commands.spawn((
+                flash,
+                Transform::from_translation(origin - dir * 1.0),
+                Visibility::default(),
+            ));
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -526,6 +723,7 @@ fn step_projectiles(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player: Query<Entity, With<PlayerCharacter>>,
     mut projectiles: Query<(Entity, &mut Projectile, &mut Transform)>,
+    mut flames: Query<&mut Transform, Without<Projectile>>,
     mut explosions: MessageWriter<Explosion>,
 ) {
     let dt = time.delta_secs();
@@ -579,7 +777,13 @@ fn step_projectiles(
             if ground_y < 0.6 {
                 commands.spawn((
                     Name::new("quemado en el suelo"),
-                    Scorch { radius_m: 0.95, seed: ((pos.x * 13.0) as i32).unsigned_abs() ^ ((pos.z * 7.0) as i32).unsigned_abs(), strength: 0.42, color: [0.07, 0.06, 0.05] },
+                    Scorch {
+                        radius_m: 0.95,
+                        seed: ((pos.x * 13.0) as i32).unsigned_abs()
+                            ^ ((pos.z * 7.0) as i32).unsigned_abs(),
+                        strength: 0.42,
+                        color: [0.07, 0.06, 0.05],
+                    },
                     Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
                         .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                     Visibility::default(),
@@ -592,21 +796,32 @@ fn step_projectiles(
             continue;
         }
         t.translation = next;
-        // Estela de humo blando que se disipa.
-        p.trail_in -= dt;
-        if p.trail_in <= 0.0 {
-            p.trail_in = 0.03;
-            let mut puff = Puff::new(
-                Vec3::Y * 0.5,
-                0.40,
-                1.0,
-                0.65,
-                [0.82, 0.76, 0.68],
-                0.38,
-            );
-            puff.drag = 2.2;
-            puff.seed = (from.x * 91.0) as u32 ^ ((from.z * 57.0) as u32) << 8;
-            commands.spawn((puff, Transform::from_translation(from), Visibility::default()));
+        // El proyectil mira hacia su velocidad (el misil, con su llama).
+        if p.vel.length_squared() > 1.0 {
+            t.look_at(next + p.vel, Vec3::Y);
+        }
+        if let Some(flame) = p.flame
+            && let Ok(mut ft) = flames.get_mut(flame)
+        {
+            let flicker = 0.85 + 0.30 * (p.age * 55.0).sin() * (p.age * 23.0).cos();
+            ft.scale = Vec3::new(1.0, flicker, 1.0);
+        }
+        // Estela de humo del misil, desde la cola, que se disipa.
+        if p.kind == WeaponKind::Launcher {
+            p.trail_in -= dt;
+            if p.trail_in <= 0.0 {
+                p.trail_in = 0.025;
+                let tail = from - p.vel.normalize_or_zero() * 0.35;
+                let mut puff = Puff::new(Vec3::Y * 0.45, 0.70, 1.9, 1.25, [0.84, 0.81, 0.76], 0.50);
+                puff.drag = 2.2;
+                puff.rise = 0.35;
+                puff.seed = (from.x * 91.0) as u32 ^ ((from.z * 57.0) as u32) << 8;
+                commands.spawn((
+                    puff,
+                    Transform::from_translation(tail),
+                    Visibility::default(),
+                ));
+            }
         }
     }
 }
@@ -639,7 +854,11 @@ fn spawn_blast_fx(
         flash.delay = delay;
         flash.fade_exp = 1.6;
         flash.seed = rng.u32();
-        commands.spawn((flash, Transform::from_translation(pos), Visibility::default()));
+        commands.spawn((
+            flash,
+            Transform::from_translation(pos),
+            Visibility::default(),
+        ));
     }
     // Bola de fuego: bocanadas aditivas hacia el tirador y hacia arriba,
     // del amarillo casi blanco al naranja quemado.
@@ -670,7 +889,8 @@ fn spawn_blast_fx(
     // Lenguas de fuego subiendo por la fachada tras el fogonazo.
     for _ in 0..7 {
         let side = Vec3::Y.cross(back).normalize_or_zero();
-        let vel = Vec3::Y * rng.range(2.6, 4.2) + back * rng.range(0.4, 1.0)
+        let vel = Vec3::Y * rng.range(2.6, 4.2)
+            + back * rng.range(0.4, 1.0)
             + side * rng.range(-0.8, 0.8);
         let mut puff = Puff::new(
             vel,
@@ -688,14 +908,17 @@ fn spawn_blast_fx(
         puff.spin = rng.range(-1.0, 1.0);
         commands.spawn((
             puff,
-            Transform::from_translation(pos + side * rng.range(-1.2, 1.2) + Vec3::Y * rng.range(-0.4, 0.6)),
+            Transform::from_translation(
+                pos + side * rng.range(-1.2, 1.2) + Vec3::Y * rng.range(-0.4, 0.6),
+            ),
             Visibility::default(),
         ));
     }
     // Bola de humo: gris oscuro cálido (polvo de obra con hollín), nace
     // escalonada, sube, crece a 5-7 m y se disipa en ~3 s sin dejar mancha.
     for _ in 0..18 {
-        let vel = rng.dir() * rng.range(0.7, 1.9) + back * rng.range(0.3, 0.9)
+        let vel = rng.dir() * rng.range(0.7, 1.9)
+            + back * rng.range(0.3, 0.9)
             + Vec3::Y * rng.range(1.2, 2.4);
         let grey = rng.range(0.27, 0.40);
         let mut puff = Puff::new(
@@ -787,7 +1010,10 @@ fn spawn_blast_fx(
         ));
     }
     commands.spawn((
-        BlastLight { age: 0.0, peak: 1_400_000.0 },
+        BlastLight {
+            age: 0.0,
+            peak: 1_400_000.0,
+        },
         PointLight {
             color: Color::srgb(1.0, 0.60, 0.26),
             intensity: 1_400_000.0,
@@ -868,7 +1094,6 @@ fn demo_stats(
     }
 }
 
-
 /// Huesos del brazo de un lado del esqueleto Rocketbox (Bip01).
 struct ArmBones {
     upper: Entity,
@@ -902,7 +1127,11 @@ fn find_arm_bones(
         let mut fingers = [[Entity::PLACEHOLDER; 3]; 5];
         for (f, row) in fingers.iter_mut().enumerate() {
             for (j, slot) in row.iter_mut().enumerate() {
-                let suffix = if j == 0 { format!("{f}") } else { format!("{f}{j}") };
+                let suffix = if j == 0 {
+                    format!("{f}")
+                } else {
+                    format!("{f}{j}")
+                };
                 *slot = get(format!("Bip01 {side} Finger{suffix}"))?;
             }
         }
@@ -938,8 +1167,12 @@ fn apply_grips(
         return;
     }
     let Ok(root) = visual.single() else { return };
-    let Ok(root_gt) = globals.get(root) else { return };
-    let Some(arms) = find_arm_bones(root, &children, &names) else { return };
+    let Ok(root_gt) = globals.get(root) else {
+        return;
+    };
+    let Some(arms) = find_arm_bones(root, &children, &names) else {
+        return;
+    };
     let root_rot = root_gt.rotation();
     let w = grip.grip_weight.clamp(0.0, 1.0);
 

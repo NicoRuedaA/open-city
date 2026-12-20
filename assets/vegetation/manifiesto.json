@@ -1,0 +1,275 @@
+{
+  "provenance": "Vegetación CC0 de la Plaça d'Espanya: ficus Poly Haven island_tree_01/02/03, palmera Mint date-palm-tree y topiaria procedural con atlas CC0; geometría procesada en la recreación web de la plaza (vegetacion.bin) y reempaquetada con tools/vegetation/import.py a GLB hi/lo + KTX2/BC7. Atribución no obligatoria con CC0; queda registrada por modelo.",
+  "budgets": {
+    "nota": "presupuesto propio de vegetación (héroe a pie de plaza, pocas instancias y LOD por distancia); no el de muebles Poly Haven",
+    "max_hi_tris": 20000,
+    "max_lo_tris": 9000,
+    "max_total_texture_gpu_bytes": 32000000
+  },
+  "source_sha256": {
+    "vegetacion.bin": "a377a18a6ede918b4f8ebbc560fc0ff99de81dd4d1eadcd6a48a3e7472c4bfad",
+    "veg-ficus-hojas.webp": "2cc786818db8896485cabeaac12b5017867edceec3f00df41f33bef356cbd535",
+    "veg-ramas.jpg": "8fb23f72702b8544ca828056067f241813d80b446178fa0b83994599c4a00d75",
+    "veg-ramas-nor.jpg": "7533c0b3bc30a77e61e01c757aa4cc2adaf23c7a47bf3b259b9e389b7d026ea6",
+    "veg-tronco0.jpg": "7e538fb1f025ec695fc28c0c12e3d9b1a1a6d261100bda5cd8067d8b5ff030f2",
+    "veg-tronco0-nor.jpg": "45a344f202c7a749f7c0cc97d1c24dab86d4f28ff96dbc373a25079ded996ea3",
+    "veg-tronco1.jpg": "99397e3c78c3d673669704a757899cbf59f289a6959a3ec2b48af81458232ca3",
+    "veg-tronco1-nor.jpg": "7f63509643fd0ad1ec696300263f597393263f3ed793310ba19d7233bc29654d",
+    "veg-tronco2.jpg": "e7f46eaf782605cd6bf55156193ac8e74131ec1dafc6385241e882789abed3b5",
+    "veg-tronco2-nor.jpg": "c8ae048b3076c9acd4575a39a13d1db57869635cf195830a71e305082e254b5a",
+    "veg-palmera.jpg": "b0d323fa97cded200f37f5998f286fe6482d7431fbd14dda9e129229500c716e",
+    "veg-palmera-nor.jpg": "37f2522904ab615f0173c023f00b9f4a03ebfd0dc3232c38a1d7bd7f5d5894a3",
+    "palmera_tronco (procedural)": "962dd74498d20af8a8f1c9f59730c9e9c0b6ac4f0d87d41ef221ffdc09694ee6"
+  },
+  "texture_gpu_bytes_total": 24991059,
+  "textures": [
+    {
+      "file": "tex/ficus_hojas_diff.ktx2",
+      "source": "veg-ficus-hojas.webp",
+      "width": 2048,
+      "height": 2048,
+      "gpu_bytes": 5592405,
+      "bytes": 2258919
+    },
+    {
+      "file": "tex/ficus_ramas_diff.ktx2",
+      "source": "veg-ramas.jpg",
+      "width": 1024,
+      "height": 1024,
+      "gpu_bytes": 1398101,
+      "bytes": 1113342
+    },
+    {
+      "file": "tex/ficus_ramas_nor.ktx2",
+      "source": "veg-ramas-nor.jpg",
+      "width": 512,
+      "height": 512,
+      "gpu_bytes": 349525,
+      "bytes": 322704
+    },
+    {
+      "file": "tex/ficus_tronco0_diff.ktx2",
+      "source": "veg-tronco0.jpg",
+      "width": 1536,
+      "height": 1536,
+      "gpu_bytes": 3145728,
+      "bytes": 2590257
+    },
+    {
+      "file": "tex/ficus_tronco0_nor.ktx2",
+      "source": "veg-tronco0-nor.jpg",
+      "width": 768,
+      "height": 768,
+      "gpu_bytes": 786432,
+      "bytes": 750754
+    },
+    {
+      "file": "tex/ficus_tronco1_diff.ktx2",
+      "source": "veg-tronco1.jpg",
+      "width": 1536,
+      "height": 1536,
+      "gpu_bytes": 3145728,
+      "bytes": 2503181
+    },
+    {
+      "file": "tex/ficus_tronco1_nor.ktx2",
+      "source": "veg-tronco1-nor.jpg",
+      "width": 768,
+      "height": 768,
+      "gpu_bytes": 786432,
+      "bytes": 740732
+    },
+    {
+      "file": "tex/ficus_tronco2_diff.ktx2",
+      "source": "veg-tronco2.jpg",
+      "width": 1536,
+      "height": 1536,
+      "gpu_bytes": 3145728,
+      "bytes": 2506622
+    },
+    {
+      "file": "tex/ficus_tronco2_nor.ktx2",
+      "source": "veg-tronco2-nor.jpg",
+      "width": 768,
+      "height": 768,
+      "gpu_bytes": 786432,
+      "bytes": 718812
+    },
+    {
+      "file": "tex/palmera_diff.ktx2",
+      "source": "veg-palmera.jpg",
+      "width": 1792,
+      "height": 1792,
+      "gpu_bytes": 4281685,
+      "bytes": 3839004
+    },
+    {
+      "file": "tex/palmera_nor.ktx2",
+      "source": "veg-palmera-nor.jpg",
+      "width": 1024,
+      "height": 1024,
+      "gpu_bytes": 1398101,
+      "bytes": 1106676
+    },
+    {
+      "file": "tex/palmera_tronco_diff.ktx2",
+      "source": "procedural",
+      "width": 256,
+      "height": 512,
+      "gpu_bytes": 174762,
+      "bytes": 132503
+    }
+  ],
+  "models": [
+    {
+      "name": "ficus0",
+      "file": "ficus0.glb",
+      "bytes": 1778052,
+      "sha256": "3c933d2f02375c1e3f0d6434c2071b7514012864de90a56204bd63f72629dea9",
+      "source": "Island Tree 01/02/03 (Poly Haven, escaneado)",
+      "urls": [
+        "https://polyhaven.com/a/island_tree_01",
+        "https://polyhaven.com/a/island_tree_02",
+        "https://polyhaven.com/a/island_tree_03"
+      ],
+      "license": "CC0-1.0",
+      "processing": "tronco/ramas diezmados, copa reconstruida con tarjetas de racimos de hojas escaneadas (atlas diffuse+alpha del propio modelo), proporciones de ficus mallorquín; procesado previo en la recreación web de la plaza, aquí reempaquetado a GLB hi/lo",
+      "dims_m": [
+        9.489,
+        9.024,
+        9.516
+      ],
+      "bbox_min_m": [
+        -4.68,
+        0.0,
+        -5.171
+      ],
+      "hi_tris": 19356,
+      "lo_tris": 6889
+    },
+    {
+      "name": "ficus1",
+      "file": "ficus1.glb",
+      "bytes": 1743152,
+      "sha256": "473a776052f9a7ee079b4a5401d6888981e68dbc6278e8d30cf291c916ca47bc",
+      "source": "Island Tree 01/02/03 (Poly Haven, escaneado)",
+      "urls": [
+        "https://polyhaven.com/a/island_tree_01",
+        "https://polyhaven.com/a/island_tree_02",
+        "https://polyhaven.com/a/island_tree_03"
+      ],
+      "license": "CC0-1.0",
+      "processing": "tronco/ramas diezmados, copa reconstruida con tarjetas de racimos de hojas escaneadas (atlas diffuse+alpha del propio modelo), proporciones de ficus mallorquín; procesado previo en la recreación web de la plaza, aquí reempaquetado a GLB hi/lo",
+      "dims_m": [
+        10.236,
+        8.582,
+        10.542
+      ],
+      "bbox_min_m": [
+        -4.982,
+        0.035,
+        -2.875
+      ],
+      "hi_tris": 19276,
+      "lo_tris": 6829
+    },
+    {
+      "name": "ficus2",
+      "file": "ficus2.glb",
+      "bytes": 1802844,
+      "sha256": "2baa4f0339311104e7f44335c56290fe253fc0fb4a8ccda3b39d0afd387e1cbd",
+      "source": "Island Tree 01/02/03 (Poly Haven, escaneado)",
+      "urls": [
+        "https://polyhaven.com/a/island_tree_01",
+        "https://polyhaven.com/a/island_tree_02",
+        "https://polyhaven.com/a/island_tree_03"
+      ],
+      "license": "CC0-1.0",
+      "processing": "tronco/ramas diezmados, copa reconstruida con tarjetas de racimos de hojas escaneadas (atlas diffuse+alpha del propio modelo), proporciones de ficus mallorquín; procesado previo en la recreación web de la plaza, aquí reempaquetado a GLB hi/lo",
+      "dims_m": [
+        9.585,
+        8.653,
+        10.793
+      ],
+      "bbox_min_m": [
+        -2.312,
+        0.033,
+        -5.297
+      ],
+      "hi_tris": 19597,
+      "lo_tris": 6898
+    },
+    {
+      "name": "palmera",
+      "file": "palmera.glb",
+      "bytes": 1684572,
+      "sha256": "580aa226e74fe536090496c585b9a78feb222e361969c79acc9390269a7422ad",
+      "source": "Date Palm Tree (Mint)",
+      "urls": [
+        "https://mint.gg/free-3d-models/date-palm-tree"
+      ],
+      "license": "CC0-1.0",
+      "processing": "resolución útil completa en hi, tronco adelgazado y separado con textura procedural propia de anillos/cicatrices, normalizada a 1 m de alto",
+      "dims_m": [
+        1.24,
+        1.0,
+        1.192
+      ],
+      "bbox_min_m": [
+        -0.62,
+        0.0,
+        -0.594
+      ],
+      "hi_tris": 19602,
+      "lo_tris": 8060
+    },
+    {
+      "name": "seto0",
+      "file": "seto0.glb",
+      "bytes": 280916,
+      "sha256": "f264194d5e6096c8cc8403eb6e6717975edc9caa3a3b764a0ec9e00a6621d574",
+      "source": "Topiaria procedural propia con atlas de hojas Poly Haven CC0",
+      "urls": [
+        "https://polyhaven.com/a/island_tree_01"
+      ],
+      "license": "CC0-1.0",
+      "processing": "núcleo de volumen opaco + tarjetas densas de hojas, teñido de seto recortado",
+      "dims_m": [
+        1.459,
+        1.333,
+        1.493
+      ],
+      "bbox_min_m": [
+        -0.738,
+        -0.019,
+        -0.758
+      ],
+      "hi_tris": 2280,
+      "lo_tris": 746
+    },
+    {
+      "name": "seto1",
+      "file": "seto1.glb",
+      "bytes": 280920,
+      "sha256": "d6db068656ab0443ff2ee261cd13ea42cbc6ea7be7718f308935ac1d62b7e1e1",
+      "source": "Topiaria procedural propia con atlas de hojas Poly Haven CC0",
+      "urls": [
+        "https://polyhaven.com/a/island_tree_01"
+      ],
+      "license": "CC0-1.0",
+      "processing": "núcleo de volumen opaco + tarjetas densas de hojas, teñido de seto recortado",
+      "dims_m": [
+        1.309,
+        1.582,
+        1.298
+      ],
+      "bbox_min_m": [
+        -0.66,
+        -0.025,
+        -0.654
+      ],
+      "hi_tris": 2280,
+      "lo_tris": 746
+    }
+  ]
+}

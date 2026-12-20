@@ -8,7 +8,10 @@
 //! props con modelo propio de Nico (marquesinas de setas, bancos, farolas,
 //! reloj-barómetro y estatua ecuestre) son modelos Meshy suyos, plan Pro con
 //! permiso comercial confirmado el 2026-12-19 (`assets/meshy/`, no CC0); el
-//! resto del mobiliario sigue procedural CC0.
+//! resto del mobiliario sigue procedural CC0. La vegetación (ficus,
+//! palmeras datileras y setos) es CC0 con detalle real: ficus escaneados
+//! Poly Haven, palmera Mint y topiaria procedural con atlas CC0
+//! (`assets/vegetation/`, GLB hi/lo instanciados con LOD por distancia).
 //! Coordenadas: distrito 1 = x 256..512 (este), z 0..256 (sur).
 
 use bevy::asset::RenderAssetUsages;
@@ -33,10 +36,6 @@ struct Palette {
     bronze_dark: Handle<StandardMaterial>,
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
-    trunk: Handle<StandardMaterial>,
-    ficus_a: Handle<StandardMaterial>,
-    ficus_b: Handle<StandardMaterial>,
-    palm_leaf: Handle<StandardMaterial>,
     soil: Handle<StandardMaterial>,
     lawn: Handle<StandardMaterial>,
     hedge: Handle<StandardMaterial>,
@@ -47,7 +46,6 @@ struct Palette {
     terracotta: Handle<StandardMaterial>,
     glass_dark: Handle<StandardMaterial>,
     clock_face: Handle<StandardMaterial>,
-    dates: Handle<StandardMaterial>,
 }
 
 fn mat(
@@ -338,6 +336,21 @@ impl Builder<'_, '_, '_> {
     fn meshy(&mut self, name: &str, transform: Transform, lod_distance: f32) {
         crate::meshy::spawn_meshy(self.commands, self.assets, name, transform, lod_distance);
     }
+
+    /// Instancia vegetación CC0 (`assets/vegetation/<name>.glb`, origen en
+    /// el suelo) con cambio hi/lo a `lod_distance` m de la cámara. Todas
+    /// las instancias comparten escena/mallas/materiales (instanciado
+    /// automático de Bevy por malla+material).
+    fn vegetation(&mut self, name: &str, transform: Transform, lod_distance: f32) {
+        crate::meshy::spawn_model(
+            self.commands,
+            self.assets,
+            "vegetation",
+            name,
+            transform,
+            lod_distance,
+        );
+    }
 }
 
 /// Crea la plaza y devuelve las cajas elevadas (centro, tamaño) para la física.
@@ -372,10 +385,6 @@ pub fn spawn_plaza(
         }),
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
-        trunk: mat(materials, 0.42, 0.34, 0.26, 1.0),
-        ficus_a: mat(materials, 0.20, 0.40, 0.21, 1.0),
-        ficus_b: mat(materials, 0.27, 0.48, 0.26, 1.0),
-        palm_leaf: mat(materials, 0.28, 0.48, 0.26, 1.0),
         soil: mat(materials, 0.34, 0.27, 0.19, 1.0),
         lawn: mat(materials, 0.36, 0.52, 0.30, 1.0),
         hedge: mat(materials, 0.20, 0.38, 0.22, 1.0),
@@ -392,7 +401,6 @@ pub fn spawn_plaza(
         terracotta: mat(materials, 0.46, 0.27, 0.19, 0.95),
         glass_dark: mat(materials, 0.14, 0.20, 0.26, 0.35),
         clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
-        dates: mat(materials, 0.85, 0.50, 0.16, 0.9),
     };
     let mut b = Builder {
         commands,
@@ -619,7 +627,6 @@ fn monument(b: &mut Builder) {
     let rock = b.pal.rock.clone();
     let water = b.pal.water.clone();
     let iron = b.pal.iron.clone();
-    let hedge = b.pal.hedge.clone();
 
     // Murete y lámina ovalada; isla central ovalada.
     b.prism(
@@ -711,11 +718,15 @@ fn monument(b: &mut Builder) {
             continue; // hueco de acceso norte
         }
         let (x, z) = (cx + 27.5 * a.cos(), cz + 18.5 * a.sin());
-        b.sphere(
-            Vec3::new(x, 0.55, z),
-            2.0,
-            Vec3::new(1.35, 0.45, 1.05),
-            &hedge,
+        // Tangente al óvalo: el eje largo del seto sigue el anillo.
+        let (tx, tz) = (-27.5 * a.sin(), 18.5 * a.cos());
+        let yaw = (-tz).atan2(tx);
+        b.vegetation(
+            if i % 2 == 0 { "seto0" } else { "seto1" },
+            Transform::from_xyz(x, -0.10, z) // hundido: sin hueco bajo las tarjetas
+                .with_rotation(Quat::from_rotation_y(yaw))
+                .with_scale(Vec3::new(2.5, 1.0, 1.85)),
+            45.0,
         );
         b.collider(Vec3::new(x, 0.5, z), Vec3::new(3.4, 1.0, 2.6));
     }
@@ -1259,16 +1270,24 @@ fn planting(b: &mut Builder) {
         palm(b, x, z, h);
     }
     // Setos recortados junto a la acera del monumento (foto del bus).
-    let hedge = b.pal.hedge.clone();
-    for (x, z) in [
+    for (i, (x, z)) in [
         (346.0, 200.0),
         (346.0, 212.0),
         (430.0, 200.0),
         (430.0, 214.0),
         (368.0, 232.0),
         (408.0, 232.0),
-    ] {
-        b.sphere(Vec3::new(x, 0.6, z), 2.2, Vec3::new(1.3, 0.45, 1.0), &hedge);
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        b.vegetation(
+            if i % 2 == 0 { "seto1" } else { "seto0" },
+            Transform::from_xyz(x, -0.10, z) // hundido: sin hueco bajo las tarjetas
+                .with_rotation(Quat::from_rotation_y(i as f32 * 0.7))
+                .with_scale(Vec3::new(2.9, 1.1, 2.1)),
+            45.0,
+        );
         b.collider(Vec3::new(x, 0.5, z), Vec3::new(4.2, 1.0, 3.0));
     }
     for (x, z) in [
@@ -1293,138 +1312,49 @@ fn planting(b: &mut Builder) {
         bench(b, x, z, yaw);
     }
 }
-/// Ficus: tronco grueso y copa ancha cerrada de esferas aplastadas solapadas.
-fn ficus(b: &mut Builder, x: f32, z: f32, variant: usize) {
-    let trunk = b.pal.trunk.clone();
-    let soil = b.pal.soil.clone();
-    b.cylinder(Vec3::new(x, 0.10, z), 1.15, 0.20, &soil);
-    // Tronco grueso con contrafuertes.
-    b.cylinder(Vec3::new(x, 1.35, z), 0.46, 2.7, &trunk);
-    for a in [0.4f32, 2.2, 3.9, 5.5] {
-        b.limb(
-            Vec3::new(x, 1.15, z),
-            Vec3::new(x + a.cos() * 0.85, 0.12, z + a.sin() * 0.85),
-            0.20,
-            &trunk,
-        );
-    }
-    b.collider(Vec3::new(x, 1.1, z), Vec3::new(1.0, 2.2, 1.0));
-    let top = Vec3::new(x, 2.9, z);
-    for (dx, dz) in [
-        (1.8, 0.5),
-        (-1.7, -0.7),
-        (0.5, 1.9),
-        (-0.6, -1.9),
-        (1.3, -1.4),
-        (-1.4, 1.3),
-    ] {
-        b.limb(top, Vec3::new(x + dx, 4.15, z + dz), 0.17, &trunk);
-    }
-    let leaf_a = b.pal.ficus_a.clone();
-    let leaf_b = b.pal.ficus_b.clone();
-    let (l1, l2) = if variant % 2 == 0 {
-        (&leaf_a, &leaf_b)
-    } else {
-        (&leaf_b, &leaf_a)
-    };
-    // Copa ancha (Ø ~8-9 m) y cerrada, a 4-7 m de altura.
-    b.sphere(Vec3::new(x, 5.55, z), 2.65, Vec3::new(1.2, 0.85, 1.2), l1);
-    b.sphere(
-        Vec3::new(x + 2.35, 4.95, z + 0.7),
-        1.95,
-        Vec3::new(1.2, 0.82, 1.15),
-        l2,
-    );
-    b.sphere(
-        Vec3::new(x - 2.35, 5.05, z - 0.8),
-        1.9,
-        Vec3::new(1.2, 0.82, 1.15),
-        l2,
-    );
-    b.sphere(
-        Vec3::new(x + 0.7, 4.85, z - 2.35),
-        1.85,
-        Vec3::new(1.15, 0.82, 1.2),
-        l1,
-    );
-    b.sphere(
-        Vec3::new(x - 0.8, 4.9, z + 2.35),
-        1.85,
-        Vec3::new(1.15, 0.82, 1.2),
-        l2,
-    );
-    b.sphere(
-        Vec3::new(x + 1.55, 5.9, z - 1.45),
-        1.55,
-        Vec3::new(1.15, 0.8, 1.1),
-        l2,
-    );
-    b.sphere(
-        Vec3::new(x - 1.6, 5.95, z + 1.4),
-        1.5,
-        Vec3::new(1.15, 0.8, 1.1),
-        l1,
-    );
-    b.sphere(Vec3::new(x, 6.55, z), 1.7, Vec3::new(1.2, 0.78, 1.2), l2);
+/// Giro determinista por posición, para que las instancias repetidas no
+/// se lean como clones alineados.
+fn veg_yaw(x: f32, z: f32) -> f32 {
+    ((x * 12.9898 + z * 78.233).sin() * 43758.5453).fract() * std::f32::consts::TAU
 }
 
-/// Palmera datilera: tronco curvo segmentado y corona de frondas caídas.
+/// Ficus CC0 escaneado (Poly Haven island_tree_01/02/03, tres variantes):
+/// tronco y ramas reales con copa de tarjetas de hojas escaneadas, hi
+/// ~19,5k tris y lo ~6,9k a partir de 65 m. Escala ~0,88 (copa Ø ~8,5 m,
+/// alto ~8 m, como la copa procedural que sustituye); la variante 2 lleva
+/// la copa desplazada y se encoge un poco más en planta.
+fn ficus(b: &mut Builder, x: f32, z: f32, variant: usize) {
+    let soil = b.pal.soil.clone();
+    b.cylinder(Vec3::new(x, 0.04, z), 1.30, 0.08, &soil);
+    b.collider(Vec3::new(x, 1.1, z), Vec3::new(1.0, 2.2, 1.0));
+    let v = variant % 3;
+    let s = 0.84 + (variant % 4) as f32 * 0.035;
+    let sxz = if v == 2 { s * 0.92 } else { s };
+    b.vegetation(
+        ["ficus0", "ficus1", "ficus2"][v],
+        // Hundido 5 cm: las raíces del escaneo quedan asentadas.
+        Transform::from_xyz(x, -0.05, z)
+            .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
+            .with_scale(Vec3::new(sxz, s * 1.04, sxz)),
+        65.0,
+    );
+}
+
+/// Palmera datilera CC0 (Mint): hi 19.602 tris, lo 8.060 a partir de 75 m.
+/// El modelo va normalizado a 1 m de alto; se escala a `height` con la
+/// copa en proporción (Ø ~0,46·alto) y una inclinación leve determinista,
+/// girando sobre la base para que siga asentada.
 fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
-    let trunk = b.pal.trunk.clone();
-    let leaf = b.pal.palm_leaf.clone();
-    let dates = b.pal.dates.clone();
-    let lean = (height * 0.045).min(0.8);
-    let mut prev = Vec3::new(x, 0.0, z);
-    let segs = 7;
-    for i in 1..=segs {
-        let t = i as f32 / segs as f32;
-        let p = Vec3::new(x + lean * t * t * 2.2, height * t, z + lean * t * t);
-        b.limb(prev, p, 0.30 - 0.10 * t, &trunk);
-        // Anillos del tronco.
-        if i < segs {
-            b.cylinder(p, 0.31 - 0.10 * t, 0.10, &trunk);
-        }
-        prev = p;
-    }
     b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.8, 2.2, 0.8));
-    let crown = prev;
-    // Frondas: cápsulas alargadas que suben y caen, en dos pisos.
-    for i in 0..11 {
-        let a = i as f32 * std::f32::consts::TAU / 11.0 + 0.25;
-        let (dx, dz) = (a.cos(), a.sin());
-        let mid = crown + Vec3::new(dx * 1.9, 0.85, dz * 1.9);
-        let tip = crown + Vec3::new(dx * 3.6, -0.75, dz * 3.6);
-        b.limb(crown, mid, 0.13, &leaf);
-        b.limb(mid, tip, 0.085, &leaf);
-        // Hoja: cono aplastado siguiendo la caída de la fronda.
-        let dir = (tip - mid).normalize_or_zero();
-        b.cone(
-            mid + dir * 0.85,
-            0.52,
-            2.5,
-            Quat::from_rotation_arc(Vec3::Y, dir),
-            &leaf,
-        );
-    }
-    for i in 0..7 {
-        let a = i as f32 * std::f32::consts::TAU / 7.0 + 0.7;
-        let tip = crown + Vec3::new(a.cos() * 2.5, 1.55, a.sin() * 2.5);
-        b.limb(crown, tip, 0.10, &leaf);
-    }
-    // Racimos de dátiles.
-    for a in [0.6f32, 2.8, 4.9] {
-        b.sphere(
-            crown + Vec3::new(a.cos() * 0.55, -0.55, a.sin() * 0.55),
-            0.34,
-            Vec3::new(0.8, 1.25, 0.8),
-            &dates,
-        );
-    }
-    b.sphere(
-        crown + Vec3::new(0.0, 0.18, 0.0),
-        0.48,
-        Vec3::new(1.0, 0.8, 1.0),
-        &leaf,
+    let yaw = veg_yaw(x, z);
+    let lean = 0.015 + ((x + z) * 0.37).sin().abs() * 0.035;
+    let rot = Quat::from_rotation_y(yaw) * Quat::from_axis_angle(Vec3::X, lean);
+    b.vegetation(
+        "palmera",
+        Transform::from_xyz(x, -0.03, z)
+            .with_rotation(rot)
+            .with_scale(Vec3::new(height * 0.37, height, height * 0.37)),
+        75.0,
     );
 }
 
