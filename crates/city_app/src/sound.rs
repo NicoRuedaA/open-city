@@ -617,6 +617,7 @@ struct LoopState {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_loops(
     time: Res<Time>,
+    paused: Option<Res<crate::hud::Paused>>,
     bank: Res<SoundBank>,
     driving: Res<Driving>,
     vehicles: Query<(&Vehicle, &VehicleIntent)>,
@@ -628,8 +629,11 @@ fn update_loops(
     mut skid: Query<&mut AudioSink, (With<SkidLoop>, Without<AmbienceLoop>, Without<EngineLoop>)>,
     mut state: Local<LoopState>,
 ) {
-    let dt = time.delta_secs().min(0.05);
-    let gain = bank.gain();
+    // En pausa los bucles se apagan (el reloj virtual va a 0: se usa un
+    // dt fijo para que el suavizado llegue a silencio).
+    let paused = crate::hud::is_paused(&paused);
+    let dt = if paused { 1.0 / 60.0 } else { time.delta_secs().min(0.05) };
+    let gain = if paused { 0.0 } else { bank.gain() };
     let car = driving.0.and_then(|e| vehicles.get(e).ok());
 
     let (rpm_target, engine_target, skid_target) = match car {

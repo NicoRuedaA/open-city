@@ -1,8 +1,9 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
 //! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar,
-//! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar y clic izquierdo disparar. V alterna la cámara libre de depuración
-//! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
+//! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar, clic izquierdo disparar, T recargar. V alterna la cámara libre de depuración
+//! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. Esc/P pausa con menú (continuar/guardar/cargar/salir), F5 guardar partida
+//! (jugador en saves/partida.json + daño de edificios en el ChunkSave), F9 cargar. B romper forjado P1 del piloto.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -120,6 +121,8 @@ fn main() {
         .insert_resource(build_catalog(&assets_dir()))
         .init_resource::<ParcelRoots>()
         .add_message::<city_app::witness::DeltaEvent>()
+        .add_message::<city_app::hud::SaveGameRequest>()
+        .add_message::<city_app::hud::LoadGameRequest>()
         .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions, apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
     if bench {
@@ -128,7 +131,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::wanted::WantedPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin));
     }
     app.run();
 }
@@ -286,8 +289,18 @@ fn save_path(chunk: ChunkCoord) -> PathBuf {
     PathBuf::from("saves").join(format!("chunk_{}_{}.ocsv", chunk.x, chunk.z))
 }
 
+/// Pausa y peticiones del menú (punto 7), agrupadas: `debug_actions`
+/// ya va al límite de parámetros de un sistema.
+#[derive(bevy::ecs::system::SystemParam)]
+struct HudRequests<'w, 's> {
+    paused: Option<Res<'w, city_app::hud::Paused>>,
+    save_req: MessageReader<'w, 's, city_app::hud::SaveGameRequest>,
+    load_req: MessageReader<'w, 's, city_app::hud::LoadGameRequest>,
+}
+
 fn debug_actions(
     keys: Res<ButtonInput<KeyCode>>,
+    mut hud: HudRequests,
     cfg: Res<SimConfig>,
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -302,7 +315,11 @@ fn debug_actions(
     debris: Query<(Entity, &city_stream::Debris, &Transform)>,
     mut debris_cache: ResMut<city_stream::DebrisCache>,
 ) {
-    if keys.just_pressed(KeyCode::KeyB) {
+    // El menú de pausa guarda/carga también el ChunkSave (punto 7): las
+    // peticiones del menú valen como F5/F9. La B no actúa en pausa.
+    let save_pressed = keys.just_pressed(KeyCode::F5) || hud.save_req.read().count() > 0;
+    let load_pressed = keys.just_pressed(KeyCode::F9) || hud.load_req.read().count() > 0;
+    if keys.just_pressed(KeyCode::KeyB) && !city_app::hud::is_paused(&hud.paused) {
         let Some(p) = parcels.0.values_mut().next() else { return };
         let delta = WorldDelta::WallBreached { parcel_id: p.id, node_id: StructuralNodeId(100), impulse: [0.0, -1.0, 0.0] };
         if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
@@ -312,7 +329,7 @@ fn debug_actions(
             notice.write(Notice(format!("Forjado de la planta 1 roto (tick {tick})")));
         }
     }
-    if keys.just_pressed(KeyCode::F5) {
+    if save_pressed {
         st.log.revision += 1;
         let path = save_path(st.log.chunk);
         std::fs::create_dir_all(path.parent().unwrap()).ok();
@@ -335,7 +352,7 @@ fn debug_actions(
             }
         }
     }
-    if keys.just_pressed(KeyCode::F9) {
+    if load_pressed {
         let path = save_path(st.log.chunk);
         let ChunkSave { log, debris: saved_debris } = match std::fs::read(&path).map(|b| decode_chunk_save(&b)) {
             Ok(Ok(s)) => s,

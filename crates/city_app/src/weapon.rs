@@ -61,12 +61,50 @@ pub enum WeaponKind {
 }
 
 impl WeaponKind {
-    fn from_name(v: &str) -> Option<Self> {
+    pub fn from_name(v: &str) -> Option<Self> {
         match v {
             "launcher" | "lanzamisiles" => Some(Self::Launcher),
             "rifle" => Some(Self::Rifle),
             "pistol" | "pistola" => Some(Self::Pistol),
             _ => None,
+        }
+    }
+    /// Nombre corto para HUD y guardado.
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::Launcher => "Lanzamisiles",
+            Self::Rifle => "Rifle",
+            Self::Pistol => "Pistola",
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Launcher => "launcher",
+            Self::Rifle => "rifle",
+            Self::Pistol => "pistol",
+        }
+    }
+    pub fn index(self) -> usize {
+        match self {
+            Self::Launcher => 0,
+            Self::Rifle => 1,
+            Self::Pistol => 2,
+        }
+    }
+    /// Balas por cargador (reserva infinita, declarada en el HUD).
+    pub fn magazine(self) -> u32 {
+        match self {
+            Self::Launcher => 1,
+            Self::Rifle => 30,
+            Self::Pistol => 12,
+        }
+    }
+    /// Tiempo de recarga (s).
+    pub fn reload_s(self) -> f32 {
+        match self {
+            Self::Launcher => 1.6,
+            Self::Rifle => 1.4,
+            Self::Pistol => 1.0,
         }
     }
     fn label(self) -> &'static str {
@@ -216,7 +254,28 @@ pub struct Explosion {
 }
 
 #[derive(Component)]
-struct Crosshair;
+pub struct Crosshair;
+
+/// Munición (punto 7): cargador por arma y recarga en curso
+/// (arma, segundos que quedan). Reserva infinita.
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct Ammo {
+    pub mag: [u32; 3],
+    pub reloading: Option<(WeaponKind, f32)>,
+}
+
+impl Default for Ammo {
+    fn default() -> Self {
+        Self {
+            mag: [
+                WeaponKind::Launcher.magazine(),
+                WeaponKind::Rifle.magazine(),
+                WeaponKind::Pistol.magazine(),
+            ],
+            reloading: None,
+        }
+    }
+}
 
 #[derive(Component)]
 struct WeaponGroup(WeaponKind);
@@ -280,6 +339,7 @@ impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Aiming>()
             .init_resource::<GripState>()
+            .init_resource::<Ammo>()
             .add_message::<Explosion>()
             .add_message::<ShotFired>()
             .add_systems(Startup, spawn_hud)
@@ -293,7 +353,8 @@ impl Plugin for WeaponPlugin {
                     step_fx,
                     demo_stats,
                 )
-                    .chain(),
+                    .chain()
+                    .run_if(crate::hud::not_paused),
             )
             // IK de brazos y curl de dedos: después de que la animación
             // escriba los huesos y antes de propagar transformaciones.
@@ -329,7 +390,7 @@ fn spawn_hud(mut commands: Commands) {
         Visibility::Hidden,
     ));
     commands.spawn((
-        Text::new("1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar"),
+        Text::new("1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar"),
         TextFont {
             font_size: bevy::text::FontSize::Px(15.0),
             ..default()
@@ -419,6 +480,7 @@ fn update_aiming(
     driving: Res<Driving>,
     mut aiming: ResMut<Aiming>,
     mut grip: ResMut<GripState>,
+    mut ammo: ResMut<Ammo>,
     mut crosshair: Query<&mut Visibility, (With<Crosshair>, Without<WeaponGroup>)>,
     mut cam: Query<&mut MainCamera>,
     mut weapons: Query<(&WeaponGroup, &mut Transform, &mut Visibility)>,
@@ -437,6 +499,24 @@ fn update_aiming(
             grip.grip_weight = 0.15;
             notice.write(Notice(kind.label().into()));
         }
+    }
+    // Recarga: automática al vaciar el cargador o manual con T
+    // (la R ya es apuntar). Al terminar, cargador lleno.
+    if let Some((kind, left)) = ammo.reloading {
+        let left = left - time.delta_secs();
+        if left <= 0.0 {
+            ammo.mag[kind.index()] = kind.magazine();
+            ammo.reloading = None;
+        } else {
+            ammo.reloading = Some((kind, left));
+        }
+    }
+    if keys.just_pressed(KeyCode::KeyT)
+        && ammo.reloading.is_none()
+        && ammo.mag[grip.kind.index()] < grip.kind.magazine()
+    {
+        ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
+        notice.write(Notice(format!("Recargando {}", grip.kind.short_label().to_lowercase())));
     }
     let demo = demo_enabled() && time.elapsed_secs() >= 4.0;
     aiming.0 = demo
@@ -498,8 +578,8 @@ fn fire(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player: Query<(Entity, &Transform), With<PlayerCharacter>>,
     cam: Query<&Transform, With<MainCamera>>,
-    mut notice: MessageWriter<Notice>,
     grip: Res<GripState>,
+    mut ammo: ResMut<Ammo>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
     mut shots: MessageWriter<ShotFired>,
 ) {
@@ -517,9 +597,21 @@ fn fire(
     {
         return;
     }
+    // Sin balas o recargando esa arma: no dispara (y arranca recarga).
+    if ammo.reloading.is_some_and(|(k, _)| k == grip.kind) {
+        return;
+    }
+    if ammo.mag[grip.kind.index()] == 0 {
+        ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
+        return;
+    }
     let (Ok((pe, pt)), Ok(ct)) = (player.single(), cam.single()) else {
         return;
     };
+    ammo.mag[grip.kind.index()] -= 1;
+    if ammo.mag[grip.kind.index()] == 0 {
+        ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
+    }
     let (muzzle, cooldown_s, speed, radius_m, gravity) = grip.kind.ballistics();
     *cooldown = cooldown_s;
     // Punto de mira: primer impacto del rayo central de la cámara.
@@ -651,7 +743,6 @@ fn fire(
     spawn_muzzle_fx(&mut commands, origin, dir, kind);
     shots.write(ShotFired { kind });
     crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Shot, pos: pt.translation });
-    notice.write(Notice("Fuego".into()));
 }
 
 /// Fogonazo de boca (rifle/pistola) y rebufo trasero (lanzamisiles):

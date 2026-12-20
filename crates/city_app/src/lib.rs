@@ -2,6 +2,7 @@
 
 pub mod bench;
 pub mod driving;
+pub mod hud;
 pub mod parcel;
 pub mod pedestrian;
 pub mod police;

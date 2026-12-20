@@ -96,7 +96,7 @@ impl Plugin for TrafficPlugin {
         app.init_resource::<TrafficConfig>()
             .add_systems(Startup, spawn_traffic)
             .add_systems(FixedUpdate, (step_traffic, step_train))
-            .add_systems(Update, update_lamps);
+            .add_systems(Update, update_lamps.run_if(crate::hud::not_paused));
     }
 }
 

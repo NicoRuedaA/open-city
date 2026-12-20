@@ -101,20 +101,28 @@ impl Plugin for WantedPlugin {
             .add_message::<Notice>()
             .init_resource::<PendingReports>()
             .add_systems(Startup, spawn_hud)
-            .add_systems(Update, (collect_crimes, pending_reports, stars_hud, wanted_demo).chain());
+            .add_systems(Update, (collect_crimes, pending_reports, stars_hud, wanted_demo).chain().run_if(crate::hud::not_paused));
     }
 }
 
 fn spawn_hud(mut commands: Commands) {
     commands
-        .spawn(Node {
-            position_type: PositionType::Absolute,
-            right: Val::Px(18.0),
-            top: Val::Px(14.0),
-            flex_direction: FlexDirection::Row,
-            column_gap: Val::Px(7.0),
-            ..default()
-        })
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(16.0),
+                top: Val::Px(14.0),
+                flex_direction: FlexDirection::Row,
+                column_gap: Val::Px(7.0),
+                padding: UiRect::all(Val::Px(9.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(8.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.04, 0.06, 0.09, 0.78)),
+            BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.22)),
+            ZIndex(20),
+        ))
         .with_children(|row| {
             for index in 0..MAX_ALERT_LEVEL {
                 row.spawn(Node {

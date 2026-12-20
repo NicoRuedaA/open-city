@@ -100,9 +100,9 @@ impl Plugin for DrivingPlugin {
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, run_over, knocked_down, fleeing, smoke, speed_hud).chain(),
+                (capture_parts, impact_damage, deform, run_over, knocked_down, fleeing, smoke, speed_hud).chain().run_if(crate::hud::not_paused),
             )
-            .add_systems(PostUpdate, drive_demo);
+            .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
     }
 }
 

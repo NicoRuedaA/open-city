@@ -391,7 +391,7 @@ impl Plugin for PedestrianPlugin {
             .add_systems(Startup, start_service)
             .add_systems(PostStartup, spawn_pedestrians)
             // La animación la pone rocketbox::drive_animation según la velocidad real.
-            .add_systems(Update, (sync_world_state, receive_routes, walk).chain());
+            .add_systems(Update, (sync_world_state, receive_routes, walk).chain().run_if(crate::hud::not_paused));
     }
 }
 

@@ -358,7 +358,7 @@ impl Plugin for RocketboxPlugin {
             .add_systems(Startup, load_assets)
             .add_systems(
                 Update,
-                (build_assets, spawn_plaza, ensure_scenes, configure_players, walk_crowd, drive_animation, lod_swap, bench_drive).chain(),
+                (build_assets, spawn_plaza, ensure_scenes, configure_players, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused),
             );
     }
 }

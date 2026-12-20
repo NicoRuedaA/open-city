@@ -77,7 +77,8 @@ impl Plugin for PlayerPlugin {
                     (third_person_camera, fly_camera),
                     update_viewer,
                 )
-                    .chain(),
+                    .chain()
+                    .run_if(crate::hud::not_paused),
             )
             .add_systems(PostUpdate, show_notices);
     }
@@ -335,21 +336,34 @@ fn spawn_notice_text(mut commands: Commands) {
     commands.spawn((
         NoticeText { until: 0.0 },
         Text::new(""),
-        TextFont { font_size: bevy::text::FontSize::Px(20.0), ..default() },
-        Node { position_type: PositionType::Absolute, left: Val::Px(16.0), bottom: Val::Px(16.0), ..default() },
+        TextFont { font_size: bevy::text::FontSize::Px(19.0), ..default() },
+        // Sobre el minimapa (punto 7), con panel para leerse sobre la calle.
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(16.0),
+            bottom: Val::Px(252.0),
+            padding: UiRect::axes(Val::Px(10.0), Val::Px(6.0)),
+            border_radius: BorderRadius::all(Val::Px(7.0)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.04, 0.06, 0.09, 0.78)),
+        ZIndex(20),
+        Visibility::Hidden,
     ));
 }
 
-fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query<(&mut Text, &mut NoticeText)>) {
-    let Ok((mut text, mut n)) = q.single_mut() else { return };
+fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query<(&mut Text, &mut NoticeText, &mut Visibility)>) {
+    let Ok((mut text, mut n, mut vis)) = q.single_mut() else { return };
     let now = time.elapsed_secs();
     if let Some(Notice(msg)) = reader.read().last() {
         info!("{msg}");
         text.0 = msg.clone();
         n.until = now + 3.0;
+        *vis = Visibility::Inherited;
     } else if n.until > 0.0 && now > n.until {
         text.0.clear();
         n.until = 0.0;
+        *vis = Visibility::Hidden;
     }
 }
 
