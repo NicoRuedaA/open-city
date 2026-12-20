@@ -180,6 +180,7 @@ fn enter_exit_vehicle(
     ai_cars: Query<(Entity, &crate::traffic::AiCar, &Transform), Without<PlayerCharacter>>,
     mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
 ) {
     if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyF) {
         return;
@@ -253,6 +254,12 @@ fn enter_exit_vehicle(
             }
             *vis = Visibility::Hidden;
             commands.entity(pe).insert((RigidBodyDisabled, ColliderDisabled));
+            if stolen {
+                crimes.write(crate::wanted::Crime {
+                    kind: crate::wanted::CrimeKind::Theft,
+                    pos: vt.map_or(pt.translation, |t| t.translation),
+                });
+            }
             notice.write(Notice(if stolen {
                 "Coche robado: W acelerar, S frenar/marcha atrás, Espacio derrape, F bajar".into()
             } else {

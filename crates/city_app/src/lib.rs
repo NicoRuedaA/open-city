@@ -8,5 +8,6 @@ pub mod police;
 pub mod rocketbox;
 pub mod player;
 pub mod traffic;
+pub mod wanted;
 pub mod weapon;
 pub mod witness;

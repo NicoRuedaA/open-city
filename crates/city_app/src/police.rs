@@ -23,6 +23,15 @@
 //! embisten: se detienen detrás (el coche del jugador es un obstáculo del tráfico).
 //!
 //! Los agentes usan la navegación y el movimiento de los peatones (`crate::pedestrian`) y avatar Rocketbox de policía (`crate::rocketbox`).
+//!
+//! **Plaza (MVP GTA punto 2).** La respuesta vale en las dos simulaciones de
+//! tráfico: distrito generado (0) y Plaça d'Espanya (1), según dónde esté la
+//! última posición denunciada. En la plaza no hay red peatonal de parcelas,
+//! así que los agentes a pie van en línea recta (búsqueda alrededor del
+//! centro, persecución directa al ver al jugador, vuelta al coche). La línea
+//! de visión en la plaza no la tapan los edificios importados: provisional,
+//! declarado. Con 3+ estrellas los coches apuntan a un punto de
+//! interceptación por delante del sospechoso, no a su posición.
 
 use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
 use crate::player::{Driving, Notice};
@@ -112,6 +121,8 @@ pub enum CarState {
 pub struct PoliceCar {
     /// Vehículo de la simulación de tráfico.
     pub vehicle: u32,
+    /// Simulación en la que circula: 0 distrito, 1 plaza.
+    pub sim: usize,
     pub state: CarState,
     /// Agentes que han bajado y aún no han vuelto.
     pub crew_out: Vec<Entity>,
@@ -161,10 +172,14 @@ fn xz(v: Vec3) -> [f32; 2] {
 
 /// Punto de acera más cercano a la puerta derecha del coche (pies): la calzada no es parte de la
 /// red peatonal (`city_sim::pednav::street_input`).
-fn side_point(t: &Transform) -> [f32; 3] {
+fn side_point(t: &Transform, sim: usize) -> [f32; 3] {
     let right = t.rotation * Vec3::X;
     let p = t.translation + right * (VEHICLE_WIDTH_M / 2.0 + 0.6);
     let p = [p.x, 0.0, p.z];
+    if sim == 1 {
+        // Plaza: sin red peatonal de parcelas; junto al coche.
+        return p;
+    }
     // Margen: radio del agente y 0,2 m.
     city_sim::pednav::nearest_walkway(DistrictCoord::new(0, 0), p, crate::pedestrian::AGENT.radius + 0.2).unwrap_or(p)
 }
@@ -174,7 +189,7 @@ fn recall_crew(car: &PoliceCar, car_t: &Transform, police: &mut Query<(Entity, &
     for e in &car.crew_out {
         if let Ok((_, mut p, ..)) = police.get_mut(*e) {
             release_door(&mut p, holds);
-            p.task = Task::Return { to: side_point(car_t), sent: false };
+            p.task = Task::Return { to: side_point(car_t, car.sim), sent: false };
             p.next = p.route.len();
             p.rest_s = 0.0;
         }
@@ -185,8 +200,8 @@ fn recall_crew(car: &PoliceCar, car_t: &Transform, police: &mut Query<(Entity, &
 fn recall(car: &mut PoliceCar, leave: bool, traffic: &mut Traffic) {
     car.state = if car.crew_out.is_empty() && leave { CarState::Leaving } else { CarState::Recalling { leave } };
     if car.state == CarState::Leaving {
-        traffic.0[0].set_emergency(car.vehicle, false);
-        traffic.0[0].clear_destination(car.vehicle);
+        traffic.0[car.sim].set_emergency(car.vehicle, false);
+        traffic.0[car.sim].clear_destination(car.vehicle);
     }
 }
 
@@ -279,19 +294,28 @@ fn dispatch(
             }
         }
     }
+    // Simulación de la zona denunciada: 0 distrito, 1 plaza (x >= 256).
+    let sim_idx = if center[0] >= 256.0 { 1 } else { 0 };
+    // Coches de la otra zona: se retiran; la respuesta es local.
+    for (_, mut c, t) in &mut cars {
+        if c.sim != sim_idx && staying(&c) {
+            recall_crew(&c, t, &mut police, &mut holds);
+            recall(&mut c, true, &mut traffic);
+        }
+    }
     let wanted = (a.level.min(MAX_ALERT_LEVEL)) as usize;
-    let active: Vec<Entity> = cars.iter().filter(|(_, c, _)| staying(c)).map(|(e, ..)| e).collect();
+    let active: Vec<Entity> = cars.iter().filter(|(_, c, _)| staying(c) && c.sim == sim_idx).map(|(e, ..)| e).collect();
     if active.len() < wanted {
         let mut n = 0;
         for _ in active.len()..wanted {
-            let Some(id) = traffic.0[0].spawn_emergency([center[0], center[2]], radius_m) else { break };
-            traffic.0[0].set_destination(id, [center[0], center[2]]);
-            let v = traffic.0[0].vehicles[traffic.0[0].index_of(id).unwrap()];
-            let (c, d) = traffic.0[0].pose(&v);
+            let Some(id) = traffic.0[sim_idx].spawn_emergency([center[0], center[2]], radius_m) else { break };
+            traffic.0[sim_idx].set_destination(id, [center[0], center[2]]);
+            let v = traffic.0[sim_idx].vehicles[traffic.0[sim_idx].index_of(id).unwrap()];
+            let (c, d) = traffic.0[sim_idx].pose(&v);
             let mut e = commands.spawn((
                 Name::new(format!("coche de policía {id}")),
-                AiCar { sim: 0, id: id as usize, y: CAR_HEIGHT / 2.0, stealable: false },
-                PoliceCar { vehicle: id, state: CarState::Responding, crew_out: Vec::new(), target: Some([center[0], center[2]]) },
+                AiCar { sim: sim_idx, id: id as usize, y: CAR_HEIGHT / 2.0, stealable: false },
+                PoliceCar { vehicle: id, sim: sim_idx, state: CarState::Responding, crew_out: Vec::new(), target: Some([center[0], center[2]]) },
                 RigidBody::Kinematic,
                 Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),
                 Transform::from_xyz(c[0], CAR_HEIGHT / 2.0, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
@@ -326,10 +350,10 @@ fn suspect(
     player: &Query<&Transform, (With<PlayerCharacter>, Without<Police>, Without<Vehicle>, Without<PoliceCar>)>,
     driving: Option<&Driving>,
     vehicles: &Query<(&Transform, Option<&LinearVelocity>), (With<Vehicle>, Without<Police>, Without<PlayerCharacter>, Without<PoliceCar>)>,
-) -> Option<(Vec3, bool, f32)> {
+) -> Option<(Vec3, bool, Vec3)> {
     match driving.and_then(|d| d.0) {
-        Some(v) => vehicles.get(v).ok().map(|(t, vel)| (t.translation, true, vel.map_or(0.0, |v| v.0.length()))),
-        None => player.single().ok().map(|t| (t.translation, false, 0.0)),
+        Some(v) => vehicles.get(v).ok().map(|(t, vel)| (t.translation, true, vel.map_or(Vec3::ZERO, |v| v.0))),
+        None => player.single().ok().map(|t| (t.translation, false, Vec3::ZERO)),
     }
 }
 
@@ -458,30 +482,35 @@ fn drive_cars(
         car.crew_out.retain(|e| police.contains(*e));
         let here = t.translation.with_y(0.0);
         let dist = suspect.map(|(p, ..)| p.with_y(0.0).distance(here));
-        let chasing_car = state.seen && suspect.is_some_and(|(_, in_car, v)| in_car && v >= CAR_STOPPED_MS);
+        let chasing_car = state.seen && suspect.is_some_and(|(_, in_car, v)| in_car && v.length() >= CAR_STOPPED_MS);
         match car.state {
             CarState::Responding => {
                 let target = match (state.seen, suspect) {
+                    // 3+ estrellas: interceptación por delante del sospechoso.
+                    (true, Some((p, _, vel))) if alert.0.level >= 3 => Some(xz(p + vel.with_y(0.0) * 1.6)),
                     (true, Some((p, ..))) => Some(xz(p)),
                     _ => alert.0.last_position.map(|c| [c[0], c[2]]),
                 };
                 if let Some(target) = target {
                     let far = car.target.is_none_or(|c| ((c[0] - target[0]).powi(2) + (c[1] - target[1]).powi(2)).sqrt() > RETARGET_M);
-                    if far && traffic.0[0].set_destination(car.vehicle, target) {
+                    if far && traffic.0[car.sim].set_destination(car.vehicle, target) {
                         car.target = Some(target);
                     }
                 }
-                let Some(i) = traffic.0[0].index_of(car.vehicle) else { continue };
-                let v = traffic.0[0].vehicles[i].v;
-                let arrived = traffic.0[0].to_destination(car.vehicle).is_some_and(|d| d < 4.0) && v < 0.05;
-                let stopped_player = state.seen && dist.is_some_and(|d| d <= DISMOUNT_RANGE_M) && suspect.is_some_and(|(_, in_car, sv)| !in_car || sv < CAR_STOPPED_MS);
-                if (arrived && !chasing_car) || (stopped_player && v < 0.05) {
-                    traffic.0[0].park(car.vehicle);
+                let Some(i) = traffic.0[car.sim].index_of(car.vehicle) else { continue };
+                let v = traffic.0[car.sim].vehicles[i].v;
+                let arrived = traffic.0[car.sim].to_destination(car.vehicle).is_some_and(|d| d < 4.0) && v < 0.05;
+                let stopped_player = state.seen && dist.is_some_and(|d| d <= DISMOUNT_RANGE_M * 1.6) && suspect.is_some_and(|(_, in_car, sv)| !in_car || sv.length() < CAR_STOPPED_MS);
+                // Sospechoso parado a la vista: bajan aunque la patrulla aun ruede
+                // despacio (si esta fuera del carril, el destino nunca se alcanza
+                // y pasarian de largo en bucle, visto en la plaza).
+                if (arrived && !chasing_car) || (stopped_player && v < 6.0) {
+                    traffic.0[car.sim].park(car.vehicle);
                     let center = match (state.seen, suspect) {
                         (true, Some((p, ..))) => [p.x, p.y - FLOAT_HEIGHT_M, p.z],
                         _ => alert.0.last_position.unwrap_or([here.x, 0.0, here.z]),
                     };
-                    let from = side_point(t);
+                    let from = side_point(t, car.sim);
                     for _ in 0..AGENTS_PER_CAR {
                         *spawned += 1;
                         let mut p = Pedestrian::new(0x9_0000 ^ *spawned, Task::Search { center, radius_m, first: true }, POLICE_SPEED);
@@ -502,7 +531,15 @@ fn drive_cars(
                             ));
                         }
                         let id = e.id();
-                        if let Some(req) = p.request(id, Some(from)) {
+                        if car.sim == 1 {
+                            // Plaza: directo al centro buscado, sin navegación
+                            // de parcelas (el hilo solo conoce el distrito 0).
+                            p.placed = true;
+                            p.pending = false;
+                            p.route = vec![from, center];
+                            p.next = 1;
+                            e.insert(Visibility::Inherited);
+                        } else if let Some(req) = p.request(id, Some(from)) {
                             p.pending = true;
                             let _ = service.tx.send(req);
                         }
@@ -532,7 +569,7 @@ fn drive_cars(
             CarState::Leaving => {
                 // Desaparece fuera de la vista del jugador.
                 if dist.is_none_or(|d| d >= radius_m) {
-                    traffic.0[0].remove(car.vehicle);
+                    traffic.0[car.sim].remove(car.vehicle);
                     commands.entity(ce).despawn();
                 }
             }

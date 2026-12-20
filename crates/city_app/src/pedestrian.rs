@@ -543,6 +543,36 @@ fn walk(
                 continue;
             }
             p.rest_s -= dt;
+            if p.rest_s <= 0.0 && t.translation.x >= 256.0 && p.placed {
+                // Plaza (MVP GTA): sin red peatonal de parcelas; los agentes
+                // buscan en línea recta alrededor del centro y vuelven al
+                // coche igual. El hilo de navegación solo conoce el distrito 0
+                // y les daría rutas imposibles (o les haría desaparecer).
+                let from = foot(&t);
+                match p.task {
+                    Task::Search { center, radius_m, .. } => {
+                        let seed = p.next_seed();
+                        let ang = (seed % 628) as f32 / 100.0;
+                        let r = radius_m * 0.45 * ((seed >> 10) % 100) as f32 / 100.0;
+                        let to = [center[0] + ang.cos() * r, center[1], center[2] + ang.sin() * r];
+                        p.route = vec![from, to];
+                        p.next = 1;
+                        p.rest_s = 0.5;
+                    }
+                    Task::Return { to, .. } => {
+                        if (Vec3::from_array(from) - Vec3::from_array(to)).with_y(0.0).length() < 1.2 {
+                            p.done = true;
+                        } else {
+                            p.route = vec![from, to];
+                            p.next = 1;
+                            p.rest_s = 0.5;
+                        }
+                    }
+                    Task::Leave { .. } => p.done = true,
+                    Task::Wander => p.rest_s = 2.0,
+                }
+                continue;
+            }
             if p.rest_s <= 0.0 {
                 p.rest_s = 2.0 + (p.next_seed() % 4000) as f32 / 1000.0;
                 let from = if p.placed { Some(foot(&t)) } else { None };

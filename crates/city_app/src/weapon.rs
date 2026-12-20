@@ -493,6 +493,7 @@ fn fire(
     cam: Query<&Transform, With<MainCamera>>,
     mut notice: MessageWriter<Notice>,
     grip: Res<GripState>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
     let demo_fire = demo_enabled() && !*demo_fired && time.elapsed_secs() >= 5.0;
@@ -640,6 +641,7 @@ fn fire(
         }
     }
     spawn_muzzle_fx(&mut commands, origin, dir, kind);
+    crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Shot, pos: pt.translation });
     notice.write(Notice("Fuego".into()));
 }
 

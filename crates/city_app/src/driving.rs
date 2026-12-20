@@ -230,11 +230,18 @@ fn apply_deformation(dmg: &VehicleDamage, transforms: &mut Query<&mut Transform>
 fn impact_damage(
     mut hits: MessageReader<CollisionStart>,
     mut notice: MessageWriter<Notice>,
-    mut cars: Query<(&mut VehicleDamage, &mut Vehicle, &LinearVelocity)>,
+    driving: Res<Driving>,
+    ai_cars: Query<(), With<AiCar>>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
+    mut cars: Query<(&Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity)>,
 ) {
     for hit in hits.read() {
-        for e in [hit.collider1, hit.collider2] {
-            let Ok((mut dmg, mut vehicle, _)) = cars.get_mut(e) else { continue };
+        for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
+            let Ok((t, mut dmg, mut vehicle, _)) = cars.get_mut(e) else { continue };
+            // Choque fuerte contra un coche del tráfico conduciendo: delito.
+            if driving.0 == Some(e) && ai_cars.contains(other) && dmg.prev_vel.with_y(0.0).length() > 7.0 {
+                crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Collision, pos: t.translation });
+            }
             let impact = dmg.prev_vel.with_y(0.0).length();
             if impact <= DAMAGE_MIN_MS {
                 continue;
@@ -261,7 +268,7 @@ fn impact_damage(
         }
     }
     // Velocidad de este fotograma: será la «previa» del próximo impacto.
-    for (mut dmg, _, vel) in &mut cars {
+    for (_, mut dmg, _, vel) in &mut cars {
         dmg.prev_vel = vel.0;
     }
 }
@@ -303,11 +310,11 @@ fn smoke(
         let grey = 0.55 - dark * 0.4;
         let mut puff = Puff::new(
             vel.0 * 0.35 + Vec3::Y * (1.3 + dark),
-            0.38 + dark * 0.22,
-            1.45,
-            1.35,
+            0.3 + dark * 0.18,
+            1.15,
+            1.2,
             [grey, grey, grey * 1.02],
-            0.46,
+            0.34,
         );
         puff.drag = 1.1;
         puff.rise = 1.6;
@@ -342,7 +349,14 @@ fn run_over(
     driving: Res<Driving>,
     cars: Query<(&Transform, &LinearVelocity), With<Vehicle>>,
     mut peds: Query<
-        (Entity, &mut Transform, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&Fleeing>),
+        (
+            Entity,
+            &mut Transform,
+            Option<&mut Pedestrian>,
+            Option<&mut RocketboxPed>,
+            Option<&Fleeing>,
+            Option<&crate::police::Police>,
+        ),
         (
             Or<(With<Pedestrian>, With<RocketboxPed>)>,
             Without<Vehicle>,
@@ -351,6 +365,7 @@ fn run_over(
         ),
     >,
     mut notice: MessageWriter<Notice>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
 ) {
     let Some(car_e) = driving.0 else { return };
     let Ok((ct, vel)) = cars.get(car_e) else { return };
@@ -359,7 +374,7 @@ fn run_over(
         return;
     }
     let fwd = ct.rotation * Vec3::NEG_Z;
-    for (e, mut t, ped, crowd, fleeing) in &mut peds {
+    for (e, mut t, ped, crowd, fleeing, police) in &mut peds {
         if ped.as_ref().is_some_and(|p| !p.placed) {
             continue;
         }
@@ -379,6 +394,14 @@ fn run_over(
                 spin: if to_ped.dot(ct.rotation * Vec3::X) >= 0.0 { 5.0 } else { -5.0 },
             });
             notice.write(Notice("¡Atropello!".into()));
+            crimes.write(crate::wanted::Crime {
+                kind: if police.is_some() {
+                    crate::wanted::CrimeKind::RunOverPolice
+                } else {
+                    crate::wanted::CrimeKind::RunOver
+                },
+                pos: t.translation,
+            });
             continue;
         }
         // Susto: peatón justo delante de un coche rápido se aparta.

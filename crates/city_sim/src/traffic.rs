@@ -719,6 +719,10 @@ impl TrafficSim {
     /// a `near` (x, z) cuya posición esté a `min_dist_m` o más. Devuelve su identificador.
     pub fn spawn_emergency(&mut self, near: [f32; 2], min_dist_m: f32) -> Option<u32> {
         let clear = VEHICLE_LENGTH_M + IDM_S0 + 6.0;
+        // Se elige por longitud de ruta hasta `near`, no por distancia en
+        // planta: en la plaza el carril mas cercano puede obligar a dar la
+        // vuelta entera al perimetro (visto en la persecucion del MVP GTA).
+        let dest = self.nearest_road_point(near);
         let mut best: Option<(LaneId, f32)> = None;
         for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0) {
             let p = l.pose_at(VEHICLE_LENGTH_M).0;
@@ -727,8 +731,23 @@ impl TrafficSim {
             if d < min_dist_m || self.entry_room(l.id, LaneId(u32::MAX)) < clear {
                 continue;
             }
-            if best.is_none_or(|b| d < b.1) {
-                best = Some((l.id, d));
+            let route = match dest {
+                Some((dl, ds, _)) if dl == l.id && ds >= VEHICLE_LENGTH_M => ds - VEHICLE_LENGTH_M,
+                Some((dl, ds, _)) => match self.shortest_path(l.id, VEHICLE_LENGTH_M, dl) {
+                    Some(path) => {
+                        (l.length - VEHICLE_LENGTH_M)
+                            + path[..path.len().saturating_sub(1)]
+                                .iter()
+                                .map(|id| self.graph.lane(*id).length)
+                                .sum::<f32>()
+                            + ds
+                    }
+                    None => continue,
+                },
+                None => d,
+            };
+            if best.is_none_or(|b| route < b.1) {
+                best = Some((l.id, route));
             }
         }
         let (lane, _) = best?;
