@@ -107,18 +107,19 @@ def materials_for(model):
                 "normalTexture": "palmera_nor",
             },
         }
-    # seto (topiaria): mismo atlas, teñido oscuro de seto recortado; el
-    # núcleo opaco tapa los huecos entre tarjetas (sin papel ni agujeros).
+    # seto (topiaria): mismo atlas, teñido salvia claro como los setos
+    # de la foto (no verde oscuro); el núcleo opaco tapa los huecos
+    # entre tarjetas (sin papel ni agujeros).
     leaf = dict(hojas)
     leaf["name"] = "seto_hojas"
     leaf["pbrMetallicRoughness"] = dict(hojas["pbrMetallicRoughness"])
-    leaf["pbrMetallicRoughness"]["baseColorFactor"] = [0.36, 0.55, 0.35, 1.0]
+    leaf["pbrMetallicRoughness"]["baseColorFactor"] = [0.50, 0.66, 0.48, 1.0]
     leaf["pbrMetallicRoughness"]["roughnessFactor"] = 0.95
     core = {
         "name": "seto_nucleo",
         "pbrMetallicRoughness": {
             "baseColorTexture": "ficus_hojas_diff",
-            "baseColorFactor": [0.25, 0.40, 0.26, 1.0],
+            "baseColorFactor": [0.36, 0.50, 0.38, 1.0],
             "metallicFactor": 0.0,
             "roughnessFactor": 1.0,
         },
@@ -168,7 +169,7 @@ PROVENANCE = {
         "urls": ["https://polyhaven.com/a/island_tree_01"],
         "license": "CC0-1.0",
         "processing": "núcleo de volumen opaco + tarjetas densas de hojas, "
-        "teñido de seto recortado",
+        "teñido salvia claro como los setos de la foto",
     },
 }
 

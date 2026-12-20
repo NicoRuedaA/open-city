@@ -9,10 +9,13 @@
 //! número de partículas vivas tiene techo.
 
 use bevy::asset::RenderAssetUsages;
+use bevy::camera::primitives::Aabb;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use city_stream::{Collapsing, DamageMark, Debris, RubbleMound, StructActive, StructMesh};
+use city_stream::{
+    Collapsing, DamageMark, Debris, ParcelOf, RubbleMound, StructActive, StructMesh,
+};
 use std::collections::HashMap;
 
 /// Techo de partículas de polvo/humo/fuego vivas a la vez.
@@ -408,35 +411,74 @@ pub fn add_debris_visuals(
     }
 }
 
-/// Crujido previo: el nodo se hunde, se desplaza y se inclina unos grados
-/// sobre su centroide mientras dura el retardo, con temblor creciente y
-/// polvo en la base. Nada flota: sigue apoyado hasta romperse.
+/// Crujido previo por paño, no bloque rígido: cada nodo se hunde
+/// acelerando (cae, no se inclina entero), deriva en una dirección propia
+/// según su semilla y sus primitivas se desprenden a distinto ritmo —las
+/// finas horizontales (losa de balcón, barandilla, forjado) caen antes y
+/// más que el paño de fachada—, así que el tramo se abre por partes antes
+/// de fragmentarse en escombros. Si la cola del presupuesto de escombros
+/// lo retrasa pasado su retardo, sigue cayendo en vez de quedarse
+/// congelado inclinado con los balcones intactos (Nico, 2026-12-20).
+#[allow(clippy::too_many_arguments)]
 pub fn animate_collapsing(
     time: Res<Time>,
     mut commands: Commands,
     mut dusted: Local<std::collections::HashSet<Entity>>,
+    mut prim_base: Local<HashMap<Entity, Vec3>>,
     puffs: Query<(), With<Puff>>,
-    mut q: Query<(Entity, &Collapsing, &mut Transform, &GlobalTransform)>,
+    mut q: Query<(Entity, &Collapsing, &Children, &mut Transform)>,
+    mut prims: Query<(&Aabb, &mut Transform), Without<Collapsing>>,
 ) {
     let mut puff_budget = MAX_PUFFS.saturating_sub(puffs.iter().count());
-    for (e, col, mut tf, gt) in &mut q {
-        let u = (col.age / col.delay.max(0.01)).clamp(0.0, 1.0);
-        let ease = u * u;
+    for (e, col, children, mut tf) in &mut q {
+        let u_raw = col.age / col.delay.max(0.01);
+        let u = u_raw.clamp(0.0, 1.0);
+        // Exceso sobre el retardo (cola de escombros): sigue cayendo.
+        let over = (u_raw - 1.0).clamp(0.0, 1.0);
         let mut rng = Rng(col.seed);
         let axis = Vec3::new(rng.range(-1.0, 1.0), 0.0, rng.range(-1.0, 1.0)).normalize_or_zero();
+        let drift_dir = Vec3::new(rng.range(-1.0, 1.0), 0.0, rng.range(-1.0, 1.0))
+            .normalize_or_zero();
+        let drift_amt = rng.range(0.05, 0.20);
         let shudder = (time.elapsed_secs() * 47.0 + col.seed as f32).sin() * 0.0035 * u;
-        let tilt = Quat::from_axis_angle(axis, 0.038 * ease + shudder);
+        // Inclinación mínima: el paño cede hundiéndose, no basculando como
+        // una losa rígida con todo el edificio.
+        let tilt = Quat::from_axis_angle(axis, 0.012 * u * u + 0.010 * over + shudder);
         let base_rot = Quat::from_array(col.base_rot);
         let rot = tilt * base_rot;
         // Rotar sobre el centroide del nodo, no sobre el origen de parcela.
         let pivot = Vec3::from_array(col.pivot);
-        let sink = Vec3::new(axis.z, 0.0, -axis.x) * (0.13 * ease)
-            + Vec3::Y * (-0.17 * ease + shudder * 2.0);
+        let sink = drift_dir * (drift_amt * u * u + 0.08 * over)
+            + Vec3::Y * (-(0.22 * u.powi(3) + 0.35 * over * over) + shudder * 2.0);
         tf.rotation = rot;
         tf.translation = Vec3::from_array(col.base_pos) + base_rot * pivot - rot * pivot + sink;
-        // Polvo al empezar a ceder, en la base del nodo.
+        // Desprendimiento por primitivas: cada color del paño (fachada,
+        // persiana, balcón, cristal; en el interior losa, tabique y
+        // muebles) empieza a caer en un momento distinto; las piezas
+        // finas y horizontales se sueltan antes. Solo traslación: el
+        // origen de la primitiva es el de la parcela y rotarla la
+        // desplazaría metros.
+        for (idx, child) in children.iter().enumerate() {
+            let Ok((aabb, mut ptf)) = prims.get_mut(child) else { continue };
+            let base = *prim_base.entry(child).or_insert(ptf.translation);
+            let half_y = Vec3::from(aabb.half_extents).y.max(0.02);
+            let thin = (0.16 / half_y).clamp(0.0, 1.0);
+            let mut prng = Rng(col.seed ^ (idx as u32).wrapping_mul(0x9e37_79b9));
+            let start = (0.40 + 0.35 * prng.f32() - 0.25 * thin).clamp(0.05, 0.85);
+            let v = ((u - start) / (1.0 - start)).clamp(0.0, 1.0);
+            let drop = (0.08 + 0.26 * thin + 0.08 * prng.f32()) * v * v
+                + 0.22 * over * over * (0.5 + thin);
+            let lat = Vec3::new(prng.range(-1.0, 1.0), 0.0, prng.range(-1.0, 1.0))
+                .normalize_or_zero()
+                * (0.04 + 0.09 * thin)
+                * v;
+            ptf.translation = base + lat + Vec3::Y * (-drop);
+        }
+        // Polvo al empezar a ceder, en la base del nodo. `pivot_world` ya
+        // es mundo: sumarle el transform de la entidad lo desplazaba a
+        // otra parcela.
         if u > 0.25 && puff_budget > 0 && dusted.insert(e) {
-            let base = gt.translation() + Vec3::from_array(col.pivot_world);
+            let base = Vec3::from_array(col.pivot_world);
             for i in 0..3 {
                 if puff_budget == 0 {
                     break;
@@ -455,6 +497,7 @@ pub fn animate_collapsing(
         }
     }
     dusted.retain(|e| q.get(*e).is_ok());
+    prim_base.retain(|e, _| prims.contains(*e));
 }
 
 /// Adjunta visual a partículas nuevas y las anima (billboard a cámara).
@@ -984,23 +1027,69 @@ fn crack_mesh(seed: u32, radius: f32) -> Mesh {
     mesh
 }
 
-/// Si el nodo marcado acaba colapsando, su marca desaparece con él.
+/// Si el nodo marcado acaba colapsando, su marca desaparece con él. Y el
+/// contenido interior suelto (marco de portal y demás nodos de
+/// `interior.glb` que no son estructurales) que quede sobre un tramo
+/// colapsado se retira: sin su paño no puede quedarse flotando en la
+/// fachada. Los muebles y losas de las parcelas importadas van dentro
+/// del nodo estructural interior y caen con él (mismo fotograma que la
+/// fachada, ver `city_physics::debris::step_collapsing`); esto cubre lo
+/// que no cuelga de ningún nodo.
 pub fn cleanup_damage_marks(
     mut commands: Commands,
     marks: Query<(Entity, &DamageMark)>,
-    nodes: Query<(&StructMesh, &StructActive)>,
+    nodes: Query<(&StructMesh, &StructActive, &Children)>,
+    prims: Query<(&Aabb, &GlobalTransform)>,
+    content: Query<(Entity, &ParcelOf, &GlobalTransform), Without<StructMesh>>,
 ) {
-    if marks.is_empty() {
-        return;
-    }
     let collapsed: std::collections::HashSet<(city_types::ParcelId, city_types::StructuralNodeId)> =
         nodes
             .iter()
-            .filter(|(_, a)| !a.0)
-            .map(|(m, _)| (m.parcel, m.node))
+            .filter(|(_, a, _)| !a.0)
+            .map(|(m, _, _)| (m.parcel, m.node))
             .collect();
     for (e, mark) in &marks {
         if collapsed.contains(&(mark.parcel, mark.node)) {
+            commands.entity(e).despawn();
+        }
+    }
+    if collapsed.is_empty() || content.is_empty() {
+        return;
+    }
+    // Cajas de mundo de los tramos colapsados, por parcela.
+    let mut boxes: Vec<(city_types::ParcelId, Vec3, Vec3)> = Vec::new();
+    for (m, active, children) in &nodes {
+        if active.0 {
+            continue;
+        }
+        let mut lo = Vec3::splat(f32::INFINITY);
+        let mut hi = Vec3::splat(f32::NEG_INFINITY);
+        for &child in children {
+            if let Ok((aabb, gt)) = prims.get(child) {
+                let c = gt.transform_point(Vec3::from(aabb.center));
+                let h = Vec3::from(aabb.half_extents);
+                lo = lo.min(c - h);
+                hi = hi.max(c + h);
+            }
+        }
+        if lo.x.is_finite() {
+            boxes.push((m.parcel, lo, hi));
+        }
+    }
+    for (e, of, gt) in &content {
+        let p = gt.translation();
+        let over_collapsed = boxes.iter().any(|(parcel, lo, hi)| {
+            *parcel == of.0
+                && p.x >= lo.x - 0.3
+                && p.x <= hi.x + 0.3
+                && p.y >= lo.y - 0.3
+                && p.y <= hi.y + 0.3
+                && p.z >= lo.z - 0.3
+                && p.z <= hi.z + 0.3
+        });
+        if over_collapsed {
+            // Retirar, no ocultar: la oclusión por habitación podría
+            // volver a mostrarlo al cambiar `RoomVisible`.
             commands.entity(e).despawn();
         }
     }

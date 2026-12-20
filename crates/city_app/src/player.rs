@@ -378,6 +378,7 @@ fn third_person_camera(
     spatial: SpatialQuery,
     driving: Res<Driving>,
     aiming: Res<crate::weapon::Aiming>,
+    grip: Res<crate::weapon::GripState>,
     player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
     vehicles: Query<&Transform, (With<Vehicle>, Without<MainCamera>)>,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
@@ -404,9 +405,24 @@ fn third_person_camera(
     for ev in wheel.read() {
         *zoom = (*zoom * (1.0 - ev.y * 0.08)).clamp(0.45, 2.0);
     }
+    // Apuntando con el lanzamisiles la cámara se aleja y se abre: con
+    // la de rifle/pistola (2,2 m, FOV 0,80) el tubo tapaba la mira.
+    let launcher_aim = aiming.0
+        && driving.0.is_none()
+        && grip.kind == crate::weapon::WeaponKind::Launcher;
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
         Some((v, vt)) => (v, vt.translation, CAM_DISTANCE_VEHICLE_M * *zoom),
-        None => (pe, pt.translation, if aiming.0 { 2.2 } else { CAM_DISTANCE_M * *zoom }),
+        None => (
+            pe,
+            pt.translation,
+            if launcher_aim {
+                3.05
+            } else if aiming.0 {
+                2.2
+            } else {
+                CAM_DISTANCE_M * *zoom
+            },
+        ),
     };
     let Ok((mut c, mut t, mut proj)) = cam.single_mut() else { return };
     if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
@@ -415,13 +431,25 @@ fn third_person_camera(
     }
     // Apuntado: cámara al hombro derecho y FOV más cerrado.
     if let Projection::Perspective(p) = &mut *proj {
-        let want = if aiming.0 { 0.80 } else { std::f32::consts::FRAC_PI_3 };
+        let want = if launcher_aim {
+            0.90
+        } else if aiming.0 {
+            0.80
+        } else {
+            std::f32::consts::FRAC_PI_3
+        };
         p.fov += (want - p.fov) * (1.0 - (-time.delta_secs() * 10.0).exp());
     }
     let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
     // Transición suave al apuntar: distancia y hombro interpolan en vez
     // de saltar (el FOV ya interpolaba).
-    let shoulder_want = if aiming.0 && driving.0.is_none() { Vec3::new(0.75, 0.35, 0.0) } else { Vec3::ZERO };
+    let shoulder_want = if launcher_aim {
+        Vec3::new(0.85, 0.12, 0.0)
+    } else if aiming.0 && driving.0.is_none() {
+        Vec3::new(0.75, 0.35, 0.0)
+    } else {
+        Vec3::ZERO
+    };
     let (dist_now, shoulder_now) = smooth.get_or_insert((distance, shoulder_want));
     let k = 1.0 - (-time.delta_secs() * 9.0).exp();
     *dist_now += (distance - *dist_now) * k;
@@ -434,7 +462,9 @@ fn third_person_camera(
     let dist = Dir3::new(back)
         .ok()
         .and_then(|dir| spatial.cast_ray(target, dir, distance, true, &filter))
-        .map_or(distance, |hit| (hit.distance - 0.2).max(0.3));
+        .map_or(distance, |hit| {
+            (hit.distance - 0.2).max(if launcher_aim { 0.85 } else { 0.3 })
+        });
     *t = Transform::from_translation(target + back * dist).with_rotation(rot);
 }
 

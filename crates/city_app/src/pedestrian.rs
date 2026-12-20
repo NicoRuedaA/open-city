@@ -6,12 +6,35 @@
 //! cerrado, lo cruza y lo suelta al llegar al otro lado ([`DoorHolds`]). Estas aperturas no se
 //! registran en el `ChunkDeltaLog`.
 //!
+//! **Reacciones (MVP GTA punto 4).** Ante disparos, explosiones, atropellos y
+//! choques cercanos ([`Crime`]/[`Explosion`] existentes) y ante un sospechoso
+//! buscado con 3+ estrellas a la vista, los civiles se agachan si están muy
+//! cerca y huyen alejándose de la amenaza: en el distrito por rutas de la red
+//! peatonal ([`NavRequest::Flee`], sin atravesar paredes) y la multitud de la
+//! plaza con su desplazamiento `flee`. Al cabo de unos segundos sin peligro
+//! se calman y vuelven a pasear. La policía no entra en pánico (tarea
+//! distinta de `Wander`; la pareja ambiental de la plaza se reconoce por el
+//! nombre). Al caminar, todo agente evita las cápsulas de los vehículos
+//! conocidos (tráfico, patrullas y coches conducibles/aparcados): nadie
+//! cruza por dentro de un coche.
+//!
 //! Limitaciones de esta versión: los peatones no tienen colisión física; no hay evasión entre
-//! peatones.
+//! peatones. Agacharse es un aplastado vertical del avatar (no hay clip de
+//! agachado en Rocketbox).
 
+use crate::driving::KnockedDown;
+use crate::player::Driving;
+use crate::rocketbox::RocketboxPed;
+use crate::traffic::AiCar;
+use crate::wanted::{Crime, CrimeKind};
+use crate::weapon::Explosion;
+use crate::witness::Alert;
 use bevy::prelude::*;
+use city_physics::character::PlayerCharacter;
+use city_physics::vehicle::{Vehicle, CHASSIS_SIZE_M};
 use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{DistrictNav, DistrictRoute, NavLink, NavPiece, ParcelNav};
+use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use city_sim::witness::{classify, Perception, PerceptionRadii};
 use city_stream::{door_open, DoorHolds, LoadedParcels};
 use city_types::{DistrictCoord, NodeState, ParcelId, ParcelPlacement};
@@ -27,6 +50,18 @@ pub const AGENT: NavAgent = NavAgent { radius: 0.3, height: 1.7, max_climb: 0.2 
 pub const WALK_SPEED: f32 = 1.3;
 /// Espera ante una puerta cerrada mientras se abre (s). Valor provisional de presentación.
 pub const DOOR_OPEN_WAIT_S: f32 = 0.5;
+/// Velocidad de huida de un civil en pánico (m/s). Provisional.
+pub const PANIC_RUN_SPEED: f32 = 3.6;
+/// Radios de reacción (m) y agachado inicial (s). Provisionales: un disparo
+/// se oye y asusta a media manzana; una explosión, más lejos.
+const SHOT_PANIC_RADIUS_M: f32 = 45.0;
+const EXPLOSION_PANIC_RADIUS_M: f32 = 70.0;
+const RUNOVER_PANIC_RADIUS_M: f32 = 28.0;
+const CROUCH_S: f32 = 0.9;
+/// Tiempo en pánico tras la última amenaza (s); luego se calma.
+const PANIC_S: f32 = 8.0;
+/// Margen lateral al rodear un vehículo (m) sobre su semiancho.
+const VEHICLE_CLEARANCE_M: f32 = 0.35;
 
 #[derive(Resource, Clone, Copy)]
 pub struct PedestrianConfig {
@@ -56,6 +91,14 @@ pub enum NavRequest {
     ToStreet { ped: Entity, from: [f32; 3], seed: u64 },
     /// Ruta de `from` a `to`.
     To { ped: Entity, from: [f32; 3], to: [f32; 3] },
+    /// Ruta a `to` o, si no es alcanzable (calzada, interior sin acceso), al
+    /// punto navegable más cercano; nunca `None` (quedarse donde está antes
+    /// que desaparecer). Policía rodeando al sospechoso (`crate::police`).
+    ToNearest { ped: Entity, from: [f32; 3], to: [f32; 3] },
+    /// Huida civil: ruta por la red peatonal a un punto claramente más lejos
+    /// de `threat` que `from` (acera o salida de edificio), sin atravesar
+    /// paredes. Nunca `None`.
+    Flee { ped: Entity, from: [f32; 3], threat: [f32; 3], seed: u64 },
     /// Qué agentes ven al jugador (`crate::police`): a `sight_m` o menos y con línea de visión.
     SeePlayer { target: [f32; 3], sight_m: f32, eyes: Vec<(Entity, [f32; 3])> },
     Collapse { parcel: ParcelId, node: u32 },
@@ -91,6 +134,17 @@ pub struct NavService {
     rx: Mutex<Receiver<NavReply>>,
     pub sight_rx: Mutex<Receiver<Sighting>>,
     pub seen_rx: Mutex<Receiver<PlayerSeen>>,
+}
+
+/// Servicio de navegación de mentira para tests: devuelve también el
+/// receptor para comprobar las peticiones enviadas.
+#[cfg(test)]
+pub(crate) fn test_nav_service() -> (NavService, Receiver<NavRequest>) {
+    let (tx, req_rx) = channel();
+    let (_tx_rep, rx) = channel();
+    let (_tx_sight, sight_rx) = channel();
+    let (_tx_seen, seen_rx) = channel();
+    (NavService { tx, rx: Mutex::new(rx), sight_rx: Mutex::new(sight_rx), seen_rx: Mutex::new(seen_rx) }, req_rx)
 }
 
 /// Fuente de navegación de una parcela: colocación, piezas y enlaces (para rehacerla).
@@ -233,6 +287,55 @@ pub fn run_worker(
                 } else {
                     nav.route(from, to).filter(|r| r.points.len() > 1)
                 };
+                if tx.send(NavReply { ped, route }).is_err() {
+                    return;
+                }
+            }
+            NavRequest::ToNearest { ped, from, to } => {
+                let ok = |r: &DistrictRoute| r.points.len() > 1;
+                let route = nav
+                    .route(from, to)
+                    .filter(ok)
+                    .or_else(|| {
+                        city_sim::pednav::nearest_walkway(DistrictCoord::new(0, 0), to, AGENT.radius + 0.2)
+                            .and_then(|w| nav.route(from, w))
+                            .filter(ok)
+                    })
+                    .or_else(|| nav.locate(to).and_then(|id| nav.street_point(id)).and_then(|s| nav.route(from, s)).filter(ok))
+                    // Sin ruta: quedarse (una ruta vacía haría desaparecer al agente).
+                    .or_else(|| Some(DistrictRoute { points: vec![from, from], length: 0.0, parcels: Vec::new(), links: Vec::new(), doors: Vec::new() }));
+                if tx.send(NavReply { ped, route }).is_err() {
+                    return;
+                }
+            }
+            NavRequest::Flee { ped, from, threat, seed } => {
+                let flat = |a: [f32; 3], b: [f32; 3]| ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+                let d0 = flat(from, threat);
+                // Candidatos: aceras de todas las parcelas. Se prefiere lejos
+                // de la amenaza sin correr media ciudad; el jitter por
+                // semilla evita que toda la multitud elija el mismo punto.
+                let mut cands: Vec<(f32, [f32; 3])> = ids
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, id)| nav.street_point(*id).map(|p| (i, p)))
+                    .map(|(i, p)| {
+                        let jitter = ((seed ^ (i as u64).wrapping_mul(0x9E37_79B9)) % 100) as f32 / 50.0;
+                        (flat(p, threat).min(55.0) - 0.35 * flat(p, from) + jitter, p)
+                    })
+                    .collect();
+                cands.sort_by(|a, b| b.0.total_cmp(&a.0));
+                let mut route = None;
+                for (_, to) in cands.into_iter().take(10) {
+                    // Debe alejarse de verdad, salvo que ya esté lejos.
+                    if flat(to, threat) < d0 + 6.0 && flat(to, threat) < 32.0 {
+                        continue;
+                    }
+                    if let Some(r) = nav.route(from, to).filter(|r| r.points.len() > 1 && r.length < 90.0) {
+                        route = Some(r);
+                        break;
+                    }
+                }
+                let route = route.or_else(|| Some(DistrictRoute { points: vec![from, from], length: 0.0, parcels: Vec::new(), links: Vec::new(), doors: Vec::new() }));
                 if tx.send(NavReply { ped, route }).is_err() {
                     return;
                 }
@@ -382,16 +485,125 @@ impl Pedestrian {
     }
 }
 
+/// Civil en pánico: se agacha si la amenaza está muy cerca y huye
+/// alejándose de ella; al agotarse `t` sin nuevas amenazas se calma.
+/// Vale para peatones del distrito ([`Pedestrian`] `Wander`) y para la
+/// multitud de la plaza ([`RocketboxPed`]).
+#[derive(Component, Debug)]
+pub struct Panic {
+    /// Posición de la amenaza de la que huye.
+    pub threat: Vec3,
+    /// Tiempo que queda en pánico (s).
+    pub t: f32,
+    /// Tiempo que queda agachado (s).
+    pub crouch_s: f32,
+    /// Velocidad a restaurar al calmarse (distrito).
+    orig_speed: f32,
+    /// Aplastado vertical actual (1 = de pie).
+    squash: f32,
+    /// Amenaza para la que ya se pidió ruta de huida (distrito).
+    flee_sent_for: Option<Vec3>,
+    repath_in: f32,
+}
+
+impl Panic {
+    fn new(threat: Vec3, crouch: bool, orig_speed: f32) -> Self {
+        Self {
+            threat,
+            t: PANIC_S,
+            crouch_s: if crouch { CROUCH_S } else { 0.0 },
+            orig_speed: if orig_speed > 2.0 { WALK_SPEED } else { orig_speed },
+            squash: 1.0,
+            flee_sent_for: None,
+            repath_in: 0.0,
+        }
+    }
+}
+
+/// Dirección horizontal de huida: de la amenaza hacia `from`, con una
+/// desviación lateral por semilla para que la multitud no huya en fila.
+pub fn away_dir(from: Vec3, threat: Vec3, seed: u64) -> Vec3 {
+    let away = (from - threat).with_y(0.0);
+    let away = if away.length_squared() < 0.01 {
+        let ang = (seed % 628) as f32 / 100.0;
+        Vec3::new(ang.cos(), 0.0, ang.sin())
+    } else {
+        away.normalize()
+    };
+    let spread = ((seed % 7) as f32 - 3.0) * 0.11;
+    Quat::from_rotation_y(spread) * away
+}
+
+/// Cápsula en planta de un vehículo (eje `a`–`b`, radio = semiancho +
+/// margen), para que nadie lo atraviese caminando.
+#[derive(Debug, Clone, Copy)]
+pub struct VehicleCapsule {
+    a: Vec2,
+    b: Vec2,
+    radius: f32,
+    y: f32,
+}
+
+pub fn vehicle_capsule(t: &Transform, length: f32, width: f32) -> VehicleCapsule {
+    let f = t.rotation * Vec3::NEG_Z;
+    let f = Vec2::new(f.x, f.z).normalize_or_zero() * ((length - width) / 2.0).max(0.0);
+    let c = Vec2::new(t.translation.x, t.translation.z);
+    VehicleCapsule { a: c - f, b: c + f, radius: width / 2.0 + VEHICLE_CLEARANCE_M, y: t.translation.y }
+}
+
+/// Saca `pos` de dentro de cualquier cápsula de vehículo (solo en planta;
+/// otro piso no cuenta). Deslizarse alrededor sale de combinar esto con la
+/// ruta, que sigue tirando hacia el destino.
+pub fn capsule_push(pos: Vec3, capsules: &[VehicleCapsule]) -> Vec3 {
+    let mut p = Vec2::new(pos.x, pos.z);
+    for cap in capsules {
+        if (pos.y - cap.y).abs() > 1.8 {
+            continue;
+        }
+        let ab = cap.b - cap.a;
+        let t = if ab.length_squared() > 0.0 { ((p - cap.a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+        let closest = cap.a + ab * t;
+        let d = p - closest;
+        let len = d.length();
+        if len < cap.radius {
+            let dir = if len > 1e-4 { d / len } else { Vec2::new(-ab.y, ab.x).normalize_or_zero() };
+            // Empuje fuera más un deslizamiento lateral: de frente al morro,
+            // sin tangente se quedaría clavado contra el coche.
+            let side = if ab.perp_dot(d) >= 0.0 { 1.0 } else { -1.0 };
+            let tangent = Vec2::new(-dir.y, dir.x) * side;
+            p = closest + dir * cap.radius + tangent * (cap.radius - len) * 0.7;
+        }
+    }
+    Vec3::new(p.x, pos.y, p.y)
+}
+
+/// Cápsulas de todos los vehículos conocidos: tráfico y patrullas
+/// (`AiCar`) y coches conducibles/aparcados (`Vehicle`).
+fn collect_capsules(
+    ai_cars: &Query<&Transform, (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    vehicles: &Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+) -> Vec<VehicleCapsule> {
+    ai_cars
+        .iter()
+        .map(|t| vehicle_capsule(t, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M))
+        .chain(vehicles.iter().map(|t| vehicle_capsule(t, CHASSIS_SIZE_M.z, CHASSIS_SIZE_M.x)))
+        .collect()
+}
+
 pub struct PedestrianPlugin;
 
 impl Plugin for PedestrianPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PedestrianConfig>()
             .init_resource::<DoorHolds>()
+            // Delitos y explosiones ya existentes (los registra también
+            // quien los emite; `add_message` es idempotente).
+            .add_message::<Crime>()
+            .add_message::<Explosion>()
             .add_systems(Startup, start_service)
             .add_systems(PostStartup, spawn_pedestrians)
             // La animación la pone rocketbox::drive_animation según la velocidad real.
-            .add_systems(Update, (sync_world_state, receive_routes, walk).chain().run_if(crate::hud::not_paused));
+            .add_systems(Update, (sync_world_state, receive_routes, react_to_threats, panic_tick, walk).chain().run_if(crate::hud::not_paused));
     }
 }
 
@@ -536,16 +748,248 @@ fn receive_routes(service: Res<NavService>, mut holds: ResMut<DoorHolds>, mut pe
     }
 }
 
+/// Amenaza que asusta a los civiles: posición, radio de reacción, radio de
+/// agachado y cuánto refresca el pánico.
+struct Threat {
+    pos: Vec3,
+    radius_m: f32,
+    crouch_m: f32,
+    refresh_s: f32,
+}
+
+/// Disparos, explosiones, atropellos y choques cercanos ponen en pánico a
+/// los civiles; también un sospechoso con 3+ estrellas cerca (con 5
+/// estrellas nadie pasea tranquilo junto a él aunque no haya disparado
+/// ahora). La policía no entra en pánico.
+#[allow(clippy::too_many_arguments)]
+fn react_to_threats(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut crimes: MessageReader<Crime>,
+    mut explosions: MessageReader<Explosion>,
+    alert: Option<Res<Alert>>,
+    driving: Option<Res<Driving>>,
+    mut alert_throttle: Local<f32>,
+    player: Query<&Transform, (With<PlayerCharacter>, Without<Pedestrian>, Without<RocketboxPed>)>,
+    vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>)>,
+    mut peds: Query<(Entity, &Pedestrian, &Transform, Option<&mut Panic>), Without<RocketboxPed>>,
+    mut crowd: Query<(Entity, &Transform, Option<&Name>, Option<&mut Panic>), (With<RocketboxPed>, Without<Pedestrian>)>,
+) {
+    let mut threats: Vec<Threat> = Vec::new();
+    for crime in crimes.read() {
+        let (radius_m, crouch_m) = match crime.kind {
+            CrimeKind::Shot => (SHOT_PANIC_RADIUS_M, 14.0),
+            CrimeKind::Destruction => (EXPLOSION_PANIC_RADIUS_M, 22.0),
+            CrimeKind::RunOver | CrimeKind::RunOverPolice => (RUNOVER_PANIC_RADIUS_M, 10.0),
+            CrimeKind::Collision | CrimeKind::Theft => (18.0, 0.0),
+        };
+        threats.push(Threat { pos: crime.pos, radius_m, crouch_m, refresh_s: PANIC_S });
+    }
+    for ex in explosions.read() {
+        threats.push(Threat {
+            pos: ex.pos,
+            radius_m: (ex.radius_m * 10.0).clamp(40.0, EXPLOSION_PANIC_RADIUS_M),
+            crouch_m: (ex.radius_m * 3.0).clamp(14.0, 26.0),
+            refresh_s: PANIC_S,
+        });
+    }
+    // Sospechoso buscado cerca: refresco periódico, sin agachado.
+    *alert_throttle -= time.delta_secs();
+    if *alert_throttle <= 0.0 {
+        *alert_throttle = 1.0;
+        if alert.is_some_and(|a| a.0.level >= 3) {
+            let suspect = driving
+                .as_ref()
+                .and_then(|d| d.0)
+                .and_then(|v| vehicles.get(v).ok())
+                .map(|t| t.translation)
+                .or_else(|| player.single().ok().map(|t| t.translation));
+            if let Some(pos) = suspect {
+                threats.push(Threat { pos, radius_m: 32.0, crouch_m: 0.0, refresh_s: 3.0 });
+            }
+        }
+    }
+    if threats.is_empty() {
+        return;
+    }
+    let nearest = |pos: Vec3| {
+        threats
+            .iter()
+            .filter(|th| pos.with_y(0.0).distance(th.pos.with_y(0.0)) <= th.radius_m)
+            .min_by(|a, b| pos.distance_squared(a.pos).total_cmp(&pos.distance_squared(b.pos)))
+    };
+    for (e, p, t, panic) in &mut peds {
+        // Solo civiles paseando: la policía (Search/Return/Leave) actúa.
+        if !p.placed || !matches!(p.task, Task::Wander) {
+            continue;
+        }
+        let Some(th) = nearest(t.translation) else { continue };
+        let crouch = t.translation.with_y(0.0).distance(th.pos.with_y(0.0)) <= th.crouch_m;
+        match panic {
+            Some(mut panic) => {
+                panic.threat = th.pos;
+                panic.t = panic.t.max(th.refresh_s);
+                if crouch {
+                    panic.crouch_s = panic.crouch_s.max(CROUCH_S);
+                }
+            }
+            None => {
+                commands.entity(e).insert(Panic::new(th.pos, crouch, p.speed));
+            }
+        }
+    }
+    for (e, t, name, panic) in &mut crowd {
+        // Pareja ambiental de policía de la plaza: no huye (sin marcador
+        // propio en rocketbox; se reconoce por el nombre de la identidad).
+        if name.is_some_and(|n| n.as_str().contains("Police")) {
+            continue;
+        }
+        let Some(th) = nearest(t.translation) else { continue };
+        let crouch = t.translation.with_y(0.0).distance(th.pos.with_y(0.0)) <= th.crouch_m;
+        match panic {
+            Some(mut panic) => {
+                panic.threat = th.pos;
+                panic.t = panic.t.max(th.refresh_s);
+                if crouch {
+                    panic.crouch_s = panic.crouch_s.max(CROUCH_S);
+                }
+            }
+            None => {
+                commands.entity(e).insert(Panic::new(th.pos, crouch, WALK_SPEED));
+            }
+        }
+    }
+}
+
+/// Paso de huida de la multitud de la plaza sobre su desplazamiento
+/// `flee`: agachado apenas se mueve; corriendo, compensa el decaimiento
+/// que `walk_crowd` aplica para volver a la ruta (exp(-0,55·dt)), con tope
+/// para no salir de la plaza. Al calmarse, ese decaimiento lo devuelve.
+fn crowd_flee_step(flee: Vec3, away: Vec3, dt: f32, crouching: bool) -> Vec3 {
+    if crouching {
+        return flee + away * 0.6 * dt;
+    }
+    let flee = flee * (0.55 * dt).exp() + away * PANIC_RUN_SPEED * dt;
+    if flee.length() > 24.0 { flee.normalize() * 24.0 } else { flee }
+}
+
+/// Pánico en curso: agachado inicial, huida alejándose de la amenaza y
+/// calma al agotarse el tiempo. Distrito: ruta de huida por la red peatonal
+/// a la carrera. Plaza: desplazamiento `flee` de la multitud (decae solo
+/// al calmarse y vuelve a su ruta), esquivando vehículos.
+#[allow(clippy::too_many_arguments)]
+fn panic_tick(
+    mut commands: Commands,
+    time: Res<Time>,
+    service: Option<Res<NavService>>,
+    mut peds: Query<
+        (Entity, &mut Pedestrian, &mut Transform, &mut Panic),
+        (Without<RocketboxPed>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>),
+    >,
+    mut crowd: Query<
+        (Entity, &mut RocketboxPed, &mut Transform, &mut Panic),
+        (Without<Pedestrian>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>),
+    >,
+    ai_cars: Query<&Transform, (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+) {
+    let dt = time.delta_secs().min(0.05);
+    let capsules = collect_capsules(&ai_cars, &vehicles);
+    for (e, mut p, mut t, mut panic) in &mut peds {
+        panic.t -= dt;
+        panic.crouch_s = (panic.crouch_s - dt).max(0.0);
+        panic.repath_in -= dt;
+        // Agachado: aplastado vertical con los pies en el suelo.
+        let target_squash = if panic.crouch_s > 0.0 { 0.72 } else { 1.0 };
+        let prev = panic.squash;
+        panic.squash += (target_squash - panic.squash) * (dt * 7.0).min(1.0);
+        t.scale.y = panic.squash;
+        t.translation.y += HALF_HEIGHT * (panic.squash - prev);
+        if panic.t <= 0.0 && panic.squash > 0.98 {
+            // Calmado: velocidad normal y a pasear (la ruta de huida se
+            // termina andando y `walk` pedirá un destino nuevo).
+            p.speed = panic.orig_speed;
+            t.scale.y = 1.0;
+            commands.entity(e).remove::<Panic>();
+            continue;
+        }
+        let away = away_dir(t.translation, panic.threat, e.to_bits());
+        if panic.crouch_s > 0.0 {
+            // Agachado mirando hacia donde va a huir.
+            t.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, away);
+            continue;
+        }
+        let dist_threat = t.translation.with_y(0.0).distance(panic.threat.with_y(0.0));
+        p.speed = if dist_threat > 38.0 { panic.orig_speed } else { PANIC_RUN_SPEED };
+        let route_done = p.next >= p.route.len();
+        let threat_moved = panic.flee_sent_for.is_none_or(|sent| sent.with_y(0.0).distance(panic.threat.with_y(0.0)) > 8.0);
+        if dist_threat < 34.0 && (threat_moved || (route_done && panic.repath_in <= 0.0)) && !p.pending {
+            panic.flee_sent_for = Some(panic.threat);
+            panic.repath_in = 2.5;
+            p.rest_s = 0.0;
+            if t.translation.x >= 256.0 {
+                // Plaza (sin red de parcelas): recta alejándose.
+                let from = foot(&t);
+                let to = t.translation + away * 20.0;
+                p.route = vec![from, [to.x, from[1], to.z]];
+                p.doors.clear();
+                p.parcels.clear();
+                p.next = 1;
+            } else if let Some(service) = &service {
+                p.pending = true;
+                let _ = service.tx.send(NavRequest::Flee {
+                    ped: e,
+                    from: foot(&t),
+                    threat: panic.threat.to_array(),
+                    seed: p.next_seed(),
+                });
+            }
+        }
+    }
+    for (e, mut ped, mut t, mut panic) in &mut crowd {
+        panic.t -= dt;
+        panic.crouch_s = (panic.crouch_s - dt).max(0.0);
+        let target_squash = if panic.crouch_s > 0.0 { 0.72 } else { 1.0 };
+        panic.squash += (target_squash - panic.squash) * (dt * 7.0).min(1.0);
+        // La multitud lleva el origen en los pies: aplastar no la hunde.
+        t.scale.y = panic.squash;
+        if panic.t <= 0.0 && panic.squash > 0.98 {
+            t.scale.y = 1.0;
+            commands.entity(e).remove::<Panic>();
+            continue;
+        }
+        let away = away_dir(t.translation, panic.threat, e.to_bits());
+        // La multitud mira a +Z (yaw_offset 0 en rocketbox).
+        t.rotation = Quat::from_rotation_y(away.x.atan2(away.z));
+        ped.flee = crowd_flee_step(ped.flee, away, dt, panic.crouch_s > 0.0);
+        // No huir por dentro de un coche (tráfico, patrullas, aparcados).
+        let corrected = capsule_push(t.translation, &capsules);
+        ped.flee += (corrected - t.translation).with_y(0.0);
+    }
+}
+
 fn walk(
     time: Res<Time>,
     service: Res<NavService>,
     loaded: Option<Res<LoadedParcels>>,
     mut holds: ResMut<DoorHolds>,
-    mut peds: Query<(Entity, &mut Pedestrian, &mut Transform), Without<crate::driving::KnockedDown>>,
+    mut peds: Query<
+        (Entity, &mut Pedestrian, &mut Transform, Option<&Panic>),
+        (Without<KnockedDown>, Without<Vehicle>, Without<AiCar>, Without<RocketboxPed>),
+    >,
+    ai_cars: Query<&Transform, (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
 ) {
     let dt = time.delta_secs();
-    for (e, mut p, mut t) in &mut peds {
-        if p.pending || p.witness.is_some() {
+    let capsules = collect_capsules(&ai_cars, &vehicles);
+    for (e, mut p, mut t, panic) in &mut peds {
+        // Nadie dentro de un coche, ni parado ni esperando ruta.
+        if p.placed {
+            t.translation = capsule_push(t.translation, &capsules);
+        }
+        // Testigo parado mirando, salvo en pánico: huye mientras avisa.
+        // Agachado en pánico: no se mueve hasta levantarse.
+        if p.pending || (p.witness.is_some() && panic.is_none()) || panic.is_some_and(|panic| panic.crouch_s > 0.0) {
             continue;
         }
         if p.door_wait_s > 0.0 {
@@ -590,7 +1034,13 @@ fn walk(
                 continue;
             }
             if p.rest_s <= 0.0 {
-                p.rest_s = 2.0 + (p.next_seed() % 4000) as f32 / 1000.0;
+                // Buscando (policía): pausa breve y a seguir, no quedarse
+                // parado segundos mientras el sospechoso se aleja.
+                p.rest_s = if matches!(p.task, Task::Search { .. }) {
+                    0.4 + (p.next_seed() % 600) as f32 / 1000.0
+                } else {
+                    2.0 + (p.next_seed() % 4000) as f32 / 1000.0
+                };
                 let from = if p.placed { Some(foot(&t)) } else { None };
                 match p.request(e, from) {
                     Some(req) => {
@@ -619,7 +1069,8 @@ fn walk(
                 }
             }
             let target = p.route[p.next];
-            let goal = Vec3::new(target[0], target[1] + HALF_HEIGHT, target[2]);
+            // Con el aplastado de agachado, el centro baja lo mismo.
+            let goal = Vec3::new(target[0], target[1] + HALF_HEIGHT * t.scale.y, target[2]);
             let d = goal - t.translation;
             let len = d.length();
             if len <= budget {
@@ -640,6 +1091,11 @@ fn walk(
                 }
                 budget = 0.0;
             }
+        }
+        // La ruta puede cruzar donde hay un coche aparcado o una patrulla:
+        // se rodea deslizándose por su cápsula, no se atraviesa.
+        if p.placed {
+            t.translation = capsule_push(t.translation, &capsules);
         }
     }
 }
@@ -726,5 +1182,97 @@ mod tests {
             }
         }
         assert!(ok >= 6, "rutas encontradas: {ok} de 8");
+    }
+
+    #[test]
+    fn away_dir_and_capsule_push() {
+        // Huida alejándose de la amenaza, con desviación lateral acotada.
+        let away = away_dir(Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO, 3);
+        assert!(away.x > 0.9 && away.y == 0.0, "away = {away}");
+        // Dentro de un coche: sale fuera de su cápsula; en otro piso, no.
+        let car = vehicle_capsule(&Transform::from_xyz(0.0, 0.75, 0.0), VEHICLE_LENGTH_M, VEHICLE_WIDTH_M);
+        let out = capsule_push(Vec3::new(0.0, HALF_HEIGHT, 0.0), &[car]);
+        assert!(out.x.abs() >= VEHICLE_WIDTH_M / 2.0 || out.z.abs() >= VEHICLE_LENGTH_M / 2.0, "out = {out}");
+        let upstairs = capsule_push(Vec3::new(0.0, 4.0, 0.0), &[car]);
+        assert_eq!(upstairs, Vec3::new(0.0, 4.0, 0.0));
+        // Huida de la multitud: crece alejándose y tiene tope.
+        let mut flee = Vec3::ZERO;
+        for _ in 0..200 {
+            flee = crowd_flee_step(flee, Vec3::X, 0.05, false);
+        }
+        assert!(flee.x > 20.0 && flee.length() <= 24.0, "flee = {flee}");
+        assert!(crowd_flee_step(Vec3::ZERO, Vec3::X, 0.05, true).length() < 0.1);
+    }
+
+    fn panic_app() -> (App, std::sync::mpsc::Receiver<NavRequest>) {
+        use bevy::time::TimeUpdateStrategy;
+        let (service, req_rx) = test_nav_service();
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
+            .insert_resource(service)
+            .init_resource::<DoorHolds>()
+            .add_message::<Crime>()
+            .add_message::<Explosion>()
+            .add_systems(Update, (react_to_threats, panic_tick, walk).chain());
+        (app, req_rx)
+    }
+
+    /// Disparo cercano: se agacha, pide ruta de huida por la red peatonal,
+    /// corre y al cabo de unos segundos se calma. Lejos: ni se inmuta.
+    #[test]
+    fn shot_makes_civilian_crouch_flee_and_calm_down() {
+        let (mut app, req_rx) = panic_app();
+        let ped = Pedestrian { placed: true, pending: false, rest_s: 10.0, ..Pedestrian::new(7, Task::Wander, WALK_SPEED) };
+        let e = app.world_mut().spawn((ped, Transform::from_xyz(10.0, HALF_HEIGHT, 0.0))).id();
+        let far = Pedestrian { placed: true, pending: false, rest_s: 10.0, ..Pedestrian::new(8, Task::Wander, WALK_SPEED) };
+        let far_e = app.world_mut().spawn((far, Transform::from_xyz(200.0, HALF_HEIGHT, 0.0))).id();
+        app.world_mut().write_message(Crime { kind: CrimeKind::Shot, pos: Vec3::new(0.0, 1.0, 0.0) });
+        app.update(); // primer fotograma: dt = 0, entra en pánico
+        assert!(app.world().get::<Panic>(e).is_some(), "pánico al oír el disparo");
+        assert!(app.world().get::<Panic>(far_e).is_none(), "a 200 m no reacciona");
+        for _ in 0..5 {
+            app.update();
+        }
+        let scale_y = app.world().get::<Transform>(e).unwrap().scale.y;
+        assert!(scale_y < 0.85, "agachado: scale.y = {scale_y}");
+        // Tras el agachado (~0,9 s) pide huida y corre.
+        for _ in 0..20 {
+            app.update();
+        }
+        let req = req_rx.try_recv().expect("petición de huida");
+        assert!(matches!(req, NavRequest::Flee { threat, .. } if threat[0] == 0.0), "huida de la amenaza");
+        assert_eq!(app.world().get::<Pedestrian>(e).unwrap().speed, PANIC_RUN_SPEED);
+        // Sin más peligro se calma: velocidad normal y sin pánico.
+        for _ in 0..220 {
+            app.update();
+        }
+        assert!(app.world().get::<Panic>(e).is_none(), "calmado");
+        assert_eq!(app.world().get::<Pedestrian>(e).unwrap().speed, WALK_SPEED);
+        assert!((app.world().get::<Transform>(e).unwrap().scale.y - 1.0).abs() < 0.02);
+    }
+
+    /// La ruta cruza un coche aparcado: lo rodea sin meterse dentro.
+    #[test]
+    fn walk_goes_around_parked_car_not_through_it() {
+        let (mut app, _req_rx) = panic_app();
+        // Coche orientado a -Z en el origen; ruta recta de -8 a +8 en x.
+        app.world_mut().spawn((AiCar { sim: 0, id: 0, y: 0.75, stealable: false }, Transform::from_xyz(0.0, 0.75, 0.0)));
+        let route = vec![[-8.0, 0.0, 0.0], [8.0, 0.0, 0.0]];
+        let ped = Pedestrian { route, next: 1, placed: true, pending: false, rest_s: 10.0, ..Pedestrian::new(9, Task::Wander, WALK_SPEED) };
+        let e = app.world_mut().spawn((ped, Transform::from_xyz(-8.0, HALF_HEIGHT, 0.0))).id();
+        let car = vehicle_capsule(&Transform::from_xyz(0.0, 0.75, 0.0), VEHICLE_LENGTH_M, VEHICLE_WIDTH_M);
+        app.update();
+        let mut max_penetration = 0.0f32;
+        for _ in 0..220 {
+            app.update();
+            let pos = app.world().get::<Transform>(e).unwrap().translation;
+            // Penetración en la cápsula del coche (0 = fuera).
+            let d = capsule_push(pos, &[car]).with_y(0.0).distance(pos.with_y(0.0));
+            max_penetration = max_penetration.max(d);
+        }
+        let pos = app.world().get::<Transform>(e).unwrap().translation;
+        assert!(pos.x > 4.0, "ha pasado al otro lado: {pos}");
+        assert_eq!(max_penetration, 0.0, "nunca dentro de la cápsula del coche");
     }
 }

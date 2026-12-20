@@ -4,7 +4,7 @@
 //! tras `REPORT_DELAY_S`, avisa: la alerta ([`Alert`]) sube un nivel por evento denunciado y baja
 //! con el tiempo (`city_sim::witness`).
 
-use crate::pedestrian::{NavRequest, NavService, Pedestrian, Witnessing};
+use crate::pedestrian::{NavRequest, NavService, Panic, Pedestrian, Witnessing};
 use crate::police::Police;
 use crate::player::Notice;
 use bevy::prelude::*;
@@ -66,17 +66,18 @@ fn send_disturbances(
     }
 }
 
-fn receive_sightings(service: Res<NavService>, mut peds: Query<(&mut Pedestrian, &mut Transform)>) {
+fn receive_sightings(service: Res<NavService>, mut peds: Query<(&mut Pedestrian, &mut Transform, Option<&Panic>)>) {
     let Ok(rx) = service.sight_rx.lock() else { return };
     while let Ok(s) = rx.try_recv() {
         for e in s.witnesses {
-            let Ok((mut p, mut t)) = peds.get_mut(e) else { continue };
+            let Ok((mut p, mut t, panic)) = peds.get_mut(e) else { continue };
             if p.witness.is_some() {
                 continue;
             }
             p.witness = Some(Witnessing { event: s.event, pos: s.pos, report_in_s: REPORT_DELAY_S });
+            // En pánico huye mientras avisa: no girarse a mirar el evento.
             let flat = Vec3::new(s.pos[0] - t.translation.x, 0.0, s.pos[2] - t.translation.z);
-            if flat.length_squared() > 1e-6 {
+            if panic.is_none() && flat.length_squared() > 1e-6 {
                 t.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, flat.normalize());
             }
         }

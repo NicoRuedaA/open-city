@@ -8,7 +8,7 @@ Sóller, celosías del Intermodal y la torre, crema/persianas verdes del
 edificio curvo, pavimento oscuro con piezas claras, teja, césped, roca).
 Uso: python3 tools/materials/generate_hero.py
 """
-import hashlib, json, math, os, struct, sys, zlib
+import hashlib, json, math, os, random, struct, sys, zlib
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "materials", "hero")
 S = 512  # tamaño base de los mapas repetibles
@@ -186,16 +186,51 @@ def paving(dark, light, cols, rows_n, light_cells, seed, joint=(38,38,40)):
     return fn
 
 def pale_hedge(seed):
-    """Seto claro grisáceo del monumento (foto): salvia pálida con grano
-    fino, no el verde oscuro del césped."""
+    """Seto claro grisáceo (foto del monumento): salvia pálida de hoja
+    fina y densa. No es grano de ruido (se leía como papel arrugado):
+    ~15.000 hojitas ovaladas estampadas en capas de sombra a luz, con
+    lomo central y huecos oscuros entre ellas; tileable por envoltura
+    de coordenadas. El tile cubre 0,9 m en la malla de plaza.rs, así
+    que cada hoja mide 1,2-2,3 cm. Determinista (random con semilla)."""
+    rnd = random.Random(seed)
+    alb = [[None]*S for _ in range(S)]
+    hgt = [[0.0]*S for _ in range(S)]
+    for y in range(S):
+        for x in range(S):
+            n = fbm(x/S*10, y/S*10, seed+2)
+            alb[y][x] = mix((38, 50, 36), (62, 78, 54), n)
+            hgt[y][x] = 0.12 + 0.18*n
+    # capas de fondo a superficie: (nº hojas, oscuro, claro, altura)
+    layers = [
+        (5200, (54, 72, 48),   (84, 104, 68),    0.30),
+        (5200, (78, 100, 66),  (116, 136, 94),   0.52),
+        (3400, (108, 128, 92), (152, 166, 128),  0.74),
+        (1100, (140, 156, 118), (182, 192, 158), 0.92),
+    ]
+    for count, dark, light, hbase in layers:
+        for _ in range(count):
+            cx, cy = rnd.random()*S, rnd.random()*S
+            ang = rnd.random()*math.tau
+            ln = 7.0 + rnd.random()*6.0
+            wd = 3.0 + rnd.random()*2.2
+            base = mix(dark, light, rnd.random())
+            if rnd.random() < 0.05:  # hoja seca ocasional
+                base = mix(base, (168, 156, 112), 0.55)
+            ca, sa = math.cos(ang), math.sin(ang)
+            r = int(ln*0.75) + 2
+            for dy in range(-r, r+1):
+                for dx in range(-r, r+1):
+                    u = (dx*ca + dy*sa) / (ln*0.5)    # a lo largo
+                    v = (-dx*sa + dy*ca) / (wd*0.5)   # a lo ancho
+                    wlim = 1.0 - 0.45*max(0.0, u)**2  # punta estrecha
+                    if u*u + (v/wlim)**2 > 1.0:
+                        continue
+                    x, y = int(cx+dx) % S, int(cy+dy) % S
+                    dome = 1.0 - v*v
+                    alb[y][x] = shade(base, 0.78 + 0.34*dome + 0.10*u)
+                    hgt[y][x] = hbase + 0.22*dome
     def fn(u, v, x, y):
-        n = fbm(u*16, v*16, seed)
-        blade = hash2(x//2, y//2, seed+4)
-        dry = max(0.0, fbm(u*5, v*5, seed+8) - 0.62) * 1.4
-        c = mix((82, 104, 70), (124, 142, 104), n)
-        c = mix(c, (168, 164, 132), min(0.45, dry))
-        c = shade(c, 0.80 + 0.40*blade)
-        return c, 0.35 + 0.65*blade, 1.0
+        return alb[y][x], hgt[y][x], 1.0
     return fn
 
 def lawn(seed):
@@ -313,7 +348,7 @@ def main():
         # Pavimento oscuro de losas grandes con piezas claras salteadas
         ("pavimento_oscuro", paving((48, 50, 53), (56, 56, 54), 5, 5,
                                      {(1,0), (3,2), (4,4)}, 61), 1.6),
-        ("seto_claro", pale_hedge(83), 2.4),
+        ("seto_claro", pale_hedge(83), 1.1),
         # Acera de losas grises rectangulares (v8: gris más oscuro)
         ("acera_gris", paving((96, 97, 98), (118, 118, 114), 3, 6,
                                {(2,4)}, 67, joint=(62,63,64)), 1.4),

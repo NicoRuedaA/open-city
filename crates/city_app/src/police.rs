@@ -32,7 +32,24 @@
 //! de visión en la plaza no la tapan los edificios importados: provisional,
 //! declarado. Con 3+ estrellas los coches apuntan a un punto de
 //! interceptación por delante del sospechoso, no a su posición.
+//!
+//! **Reacciones (MVP GTA punto 4).** Con el sospechoso a la vista los
+//! agentes no se dispersan buscando al azar: los dos más cercanos cierran
+//! hasta distancia de detención y el resto le rodea en posiciones repartidas
+//! alrededor, a una distancia que crece con las estrellas
+//! ([`standoff_m`]: con 5 mantienen 9 m en vez de amontonarse encima).
+//! Mirando al sospechoso cuando llegan a su posición. Sin verle, buscan
+//! alrededor de la última posición conocida en un radio acotado
+//! ([`search_radius_m`], antes el radio de vista entero: se alejaban).
+//! Llegar a cada posición es por la red peatonal en el distrito
+//! ([`NavRequest::ToNearest`], sin atravesar paredes; recta solo en el
+//! tramo final con línea de visión) y esquivando vehículos al caminar
+//! (`crate::pedestrian`). Con 3+ estrellas y el sospechoso a pie o parado,
+//! las patrullas también se reparten en anillo alrededor en vez de apuntar
+//! todas al mismo punto. La policía no huye de disparos ni explosiones:
+//! mantiene posiciones y sigue cerrando.
 
+use crate::driving::KnockedDown;
 use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
 use crate::player::{Driving, Notice};
 use crate::traffic::{AiCar, Traffic, CAR_HEIGHT};
@@ -72,8 +89,48 @@ pub const POLICE_SPEED: f32 = 3.0;
 /// [`RECALL_RANGE_M`]; el destino del coche se rehace si el objetivo se mueve más de
 /// [`RETARGET_M`].
 const DISMOUNT_RANGE_M: f32 = 10.0;
-const RECALL_RANGE_M: f32 = 30.0;
+/// Antes 30 m: la dotación tardaba en volver al coche y reanudar la
+/// persecución en coche cuando el sospechoso huía conduciendo.
+const RECALL_RANGE_M: f32 = 20.0;
 const RETARGET_M: f32 = 5.0;
+
+/// Radio de búsqueda a pie alrededor de la última posición conocida (m),
+/// según estrellas. Antes se buscaba en todo el radio de vista (60 m) y
+/// los agentes se alejaban del sospechoso.
+pub fn search_radius_m(level: u8) -> f32 {
+    12.0 + 3.0 * level.min(MAX_ALERT_LEVEL) as f32
+}
+
+/// Distancia del anillo de agentes que cubren alrededor del sospechoso a
+/// la vista (m), según estrellas: a más estrellas, más distancia de
+/// seguridad mantienen mientras los dos más cercanos cierran a detener.
+pub fn standoff_m(level: u8) -> f32 {
+    match level {
+        0 | 1 => 2.5,
+        2 => 3.5,
+        3 => 5.0,
+        4 => 7.0,
+        _ => 9.0,
+    }
+}
+
+/// Posiciones del anillo: repartidas por igual alrededor de `center` a
+/// `radius_m`, en el mismo orden angular que las orientaciones actuales
+/// (`bearings`, rad) para que nadie cruce por delante de otro a su puesto.
+pub fn ring_slots(center: Vec3, radius_m: f32, bearings: &[f32]) -> Vec<Vec3> {
+    if bearings.is_empty() {
+        return Vec::new();
+    }
+    let base = bearings[0];
+    bearings
+        .iter()
+        .enumerate()
+        .map(|(i, _)| {
+            let ang = base + i as f32 * std::f32::consts::TAU / bearings.len() as f32;
+            center + Vec3::new(ang.cos() * radius_m, 0.0, ang.sin() * radius_m)
+        })
+        .collect()
+}
 /// Altura de los ojos de la dotación sobre la calzada (m). Detalle técnico.
 const CAR_EYE_HEIGHT_M: f32 = 1.2;
 /// Periodo del destello de las luces (s). Detalle técnico.
@@ -102,6 +159,11 @@ pub struct Police {
     pub sees_player: bool,
     /// Coche al que pertenece.
     pub car: Option<Entity>,
+    /// Última posición asignada alrededor del sospechoso (pies), para no
+    /// repedir ruta de navegación cada fotograma.
+    slot: Option<[f32; 3]>,
+    /// Espera antes de repedir ruta a su posición (s).
+    repath_in: f32,
 }
 
 /// Fase de un coche de policía.
@@ -153,7 +215,7 @@ impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Notice>()
             .init_resource::<Chase>()
-            .add_systems(Update, (dispatch, look_for_player, chase, drive_cars, arrest, retire, flash).chain().run_if(crate::hud::not_paused));
+            .add_systems(Update, (dispatch, look_for_player, chase, position_agents, drive_cars, arrest, retire, flash).chain().run_if(crate::hud::not_paused));
     }
 }
 
@@ -279,7 +341,7 @@ fn dispatch(
                     for e in &c.crew_out {
                         if let Ok((e, mut p, _, pt)) = police.get_mut(*e) {
                             if searching(&p) {
-                                p.task = Task::Search { center, radius_m, first: true };
+                                p.task = Task::Search { center, radius_m: search_radius_m(a.level), first: true };
                                 if p.placed && !p.pending {
                                     if let Some(req) = p.request(e, Some(foot(pt))) {
                                         p.pending = true;
@@ -404,45 +466,31 @@ fn chase(
     mut holds: ResMut<DoorHolds>,
     mut police: Query<(Entity, &mut Pedestrian, &mut Police, &Transform)>,
 ) {
-    let Some(cfg) = cfg else { return };
-    let radius_m = cfg.0.sight_m;
+    if cfg.is_none() {
+        return;
+    }
     let Ok(rx) = service.seen_rx.lock() else { return };
     while let Ok(r) = rx.try_recv() {
         let was_seen = state.seen;
         state.seen = !r.seen.is_empty() && alert.0.level > 0;
         let target_foot = [r.target[0], r.target[1] - FLOAT_HEIGHT_M, r.target[2]];
-        for (e, mut p, mut pol, t) in &mut police {
+        for (e, mut p, mut pol, _) in &mut police {
             pol.sees_player = r.seen.contains(&e);
             if !searching(&p) {
                 continue;
             }
             if state.seen {
-                // La búsqueda pasa a la posición del jugador.
-                p.task = Task::Search { center: target_foot, radius_m, first: true };
-                if !pol.sees_player {
-                    continue;
-                }
-                pol.arrived = true;
-                let f = foot(t);
-                if (target_foot[1] - f[1]).abs() <= DIRECT_CHASE_DY_M {
-                    // En línea recta hacia el jugador (hay línea de visión).
-                    release_door(&mut p, &mut holds);
-                    p.route = vec![f, target_foot];
-                    p.doors.clear();
-                    p.parcels.clear();
-                    p.next = 1;
-                    // Al llegar espera la siguiente comprobación de visión en vez de pedir búsqueda.
-                    p.rest_s = 2.0 * SEE_PERIOD_S;
-                } else if !p.pending {
-                    if let Some(req) = p.request(e, Some(f)) {
-                        p.pending = true;
-                        let _ = service.tx.send(req);
-                    }
+                // La búsqueda pasa a la posición del jugador; el movimiento
+                // (cerrar, rodear, mantener distancia) lo pone
+                // `position_agents` cada fotograma.
+                p.task = Task::Search { center: target_foot, radius_m: search_radius_m(alert.0.level), first: true };
+                if pol.sees_player {
+                    pol.arrived = true;
                 }
             } else if was_seen {
                 // Le han perdido de vista: todos a la última posición conocida.
                 if let Some(c) = alert.0.last_position {
-                    p.task = Task::Search { center: c, radius_m, first: true };
+                    p.task = Task::Search { center: c, radius_m: search_radius_m(alert.0.level), first: true };
                 }
                 if !p.pending {
                     release_door(&mut p, &mut holds);
@@ -453,6 +501,120 @@ fn chase(
         }
         if state.seen {
             alert.0.sighting(target_foot);
+        }
+    }
+}
+
+/// Con el sospechoso a la vista, posiciones alrededor de él (punto 4):
+/// los dos agentes más cercanos cierran hasta distancia de detención; el
+/// resto le rodea a [`standoff_m`] según estrellas, mirándole al llegar.
+/// Sin verle no toca nada (sigue la búsqueda acotada). Si el sospechoso
+/// huye en coche, los agentes a pie mantienen posición y le miran (la
+/// vuelta al coche y la persecución en coche son de `drive_cars`); la
+/// evitación de vehículos al caminar impide que el coche les atraviese.
+#[allow(clippy::too_many_arguments)]
+fn position_agents(
+    time: Res<Time>,
+    alert: Res<Alert>,
+    state: Res<Chase>,
+    service: Res<NavService>,
+    mut holds: ResMut<DoorHolds>,
+    driving: Option<Res<Driving>>,
+    player: Query<&Transform, (With<PlayerCharacter>, Without<Police>, Without<Vehicle>, Without<PoliceCar>)>,
+    vehicles: Query<(&Transform, Option<&LinearVelocity>), (With<Vehicle>, Without<Police>, Without<PlayerCharacter>, Without<PoliceCar>)>,
+    mut police: Query<(Entity, &mut Pedestrian, &mut Police, &mut Transform), Without<KnockedDown>>,
+) {
+    let level = alert.0.level;
+    if level == 0 || !state.seen {
+        return;
+    }
+    let Some((suspect_pos, in_car, suspect_vel)) = suspect(&player, driving.as_deref(), &vehicles) else { return };
+    let dt = time.delta_secs();
+    let suspect_foot = suspect_pos - Vec3::Y * FLOAT_HEIGHT_M;
+    let driving_fast = in_car && suspect_vel.with_y(0.0).length() >= CAR_STOPPED_MS;
+    // Agentes en búsqueda y colocados, por distancia al sospechoso.
+    let mut agents: Vec<(Entity, f32)> = police
+        .iter()
+        .filter(|(_, p, _, _)| p.placed && searching(p))
+        .map(|(e, _, _, t)| (e, t.translation.with_y(0.0).distance(suspect_pos.with_y(0.0))))
+        .collect();
+    agents.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let arresters = if agents.len() <= 2 { agents.len() } else { 2 };
+    // Anillo: puestos repartidos en orden angular de los agentes que cubren.
+    let mut ring: Vec<(Entity, f32)> = agents[arresters.min(agents.len())..]
+        .iter()
+        .filter_map(|(e, _)| {
+            police.get(*e).ok().map(|(_, _, _, t)| {
+                let d = t.translation - suspect_pos;
+                (*e, d.z.atan2(d.x))
+            })
+        })
+        .collect();
+    ring.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let bearings: Vec<f32> = ring.iter().map(|(_, b)| *b).collect();
+    let slots = ring_slots(suspect_foot, standoff_m(level), &bearings);
+    let speed = (POLICE_SPEED + 0.22 * (level.saturating_sub(1)) as f32).min(4.0);
+    for (i, (e, _)) in agents.iter().enumerate() {
+        let Ok((_, mut p, mut pol, mut t)) = police.get_mut(*e) else { continue };
+        p.speed = speed;
+        pol.repath_in -= dt;
+        let face_suspect = |t: &mut Transform| {
+            let flat = (suspect_pos - t.translation).with_y(0.0);
+            if flat.length_squared() > 0.04 {
+                t.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, flat.normalize());
+            }
+        };
+        if driving_fast {
+            // No perseguir un coche en marcha a pie ni meterse delante:
+            // mantener posición mirándole hasta volver al coche.
+            p.next = p.route.len();
+            p.rest_s = 0.5;
+            face_suspect(&mut t);
+            continue;
+        }
+        let slot = if i < arresters {
+            // Cierre a detención desde su propia orientación (sin cruzar).
+            let bearing = (t.translation - suspect_pos).with_y(0.0).normalize_or_zero();
+            let bearing = if bearing == Vec3::ZERO { Vec3::X } else { bearing };
+            let dist = if in_car { 2.6 } else { 1.1 };
+            suspect_foot + bearing * dist
+        } else {
+            let k = ring.iter().position(|(re, _)| re == e).unwrap_or(0);
+            slots.get(k).copied().unwrap_or(suspect_foot)
+        };
+        let f = foot(&t);
+        let dist_slot = Vec3::from_array(f).with_y(0.0).distance(slot.with_y(0.0));
+        if dist_slot < 0.35 {
+            // En su puesto: quieto, mirando al sospechoso, sin pedir
+            // búsqueda que le aleje.
+            p.next = p.route.len();
+            p.rest_s = 0.5;
+            face_suspect(&mut t);
+            continue;
+        }
+        let plaza = slot.x >= 256.0;
+        let direct = plaza || (pol.sees_player && dist_slot <= 8.0 && (slot.y - f[1]).abs() <= DIRECT_CHASE_DY_M);
+        if direct {
+            // Tramo final con línea de visión (o plaza abierta): recta al
+            // puesto, esquivando coches al caminar (`walk`).
+            release_door(&mut p, &mut holds);
+            p.pending = false;
+            p.route = vec![f, slot.to_array()];
+            p.doors.clear();
+            p.parcels.clear();
+            p.next = 1;
+            p.rest_s = 0.5;
+            pol.slot = Some(slot.to_array());
+        } else if !p.pending && pol.repath_in <= 0.0 {
+            // Por la red peatonal hasta el puesto o lo más cerca posible:
+            // sin atravesar paredes ni quedarse sin ruta.
+            let moved = pol.slot.is_none_or(|s| Vec3::from_array(s).with_y(0.0).distance(slot.with_y(0.0)) > 3.0);
+            if moved || p.next >= p.route.len() {
+                pol.slot = Some(slot.to_array());
+                pol.repath_in = 1.4;
+                p.pending = true;
+                let _ = service.tx.send(NavRequest::ToNearest { ped: *e, from: f, to: slot.to_array() });
+            }
         }
     }
 }
@@ -477,6 +639,10 @@ fn drive_cars(
     let (Some(cfg), Some(mut traffic)) = (cfg, traffic) else { return };
     let radius_m = cfg.0.sight_m;
     let suspect = suspect(&player, driving.as_deref(), &vehicles);
+    // Orden estable de las patrullas en camino, para repartirlas en anillo
+    // alrededor del sospechoso con 3+ estrellas.
+    let mut responding: Vec<Entity> = cars.iter().filter(|(_, c, _)| c.state == CarState::Responding).map(|(e, ..)| e).collect();
+    responding.sort_by_key(|e| e.to_bits());
     for (ce, mut car, t) in &mut cars {
         // Dotación que ya no existe (retirada por otro sistema).
         car.crew_out.retain(|e| police.contains(*e));
@@ -486,8 +652,21 @@ fn drive_cars(
         match car.state {
             CarState::Responding => {
                 let target = match (state.seen, suspect) {
-                    // 3+ estrellas: interceptación por delante del sospechoso.
-                    (true, Some((p, _, vel))) if alert.0.level >= 3 => Some(xz(p + vel.with_y(0.0) * 1.6)),
+                    // 3+ estrellas y sospechoso conduciendo: interceptación
+                    // por delante.
+                    (true, Some((p, true, vel))) if alert.0.level >= 3 && vel.with_y(0.0).length() >= CAR_STOPPED_MS => {
+                        Some(xz(p + vel.with_y(0.0) * 1.6))
+                    }
+                    // 3+ estrellas y sospechoso a pie o parado: las patrullas
+                    // se reparten en anillo alrededor (desde ahí baja la
+                    // dotación y rodea a pie), no todas al mismo punto.
+                    (true, Some((p, ..))) if alert.0.level >= 3 => {
+                        let n = responding.len().max(1);
+                        let k = responding.iter().position(|e| *e == ce).unwrap_or(0);
+                        let ang = 0.6 + k as f32 * std::f32::consts::TAU / n as f32;
+                        let r = 8.0 + alert.0.level as f32;
+                        Some(xz(p + Vec3::new(ang.cos() * r, 0.0, ang.sin() * r)))
+                    }
                     (true, Some((p, ..))) => Some(xz(p)),
                     _ => alert.0.last_position.map(|c| [c[0], c[2]]),
                 };
@@ -513,10 +692,10 @@ fn drive_cars(
                     let from = side_point(t, car.sim);
                     for _ in 0..AGENTS_PER_CAR {
                         *spawned += 1;
-                        let mut p = Pedestrian::new(0x9_0000 ^ *spawned, Task::Search { center, radius_m, first: true }, POLICE_SPEED);
+                        let mut p = Pedestrian::new(0x9_0000 ^ *spawned, Task::Search { center, radius_m: search_radius_m(alert.0.level), first: true }, POLICE_SPEED);
                         let mut e = commands.spawn((
                             Name::new(format!("policía {}", *spawned)),
-                            Police { arrived: true, sees_player: false, car: Some(ce) },
+                            Police { arrived: true, sees_player: false, car: Some(ce), ..default() },
                             Transform::from_xyz(from[0], from[1] + HALF_HEIGHT, from[2]),
                             Visibility::Hidden,
                         ));
@@ -697,6 +876,79 @@ fn flash(
                     m.0 = vis.lamps[k].clone();
                 }
             }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standoff_and_search_radius_scale_with_stars() {
+        assert_eq!(standoff_m(1), 2.5);
+        assert_eq!(standoff_m(5), 9.0);
+        assert!(standoff_m(5) > standoff_m(3) && standoff_m(3) > standoff_m(1));
+        // Buscar ya no es alejarse 60 m: radio acotado según estrellas.
+        assert!(search_radius_m(5) <= 30.0 && search_radius_m(1) < search_radius_m(5));
+        // Anillo: puestos sobre el círculo, repartidos y distintos.
+        let slots = ring_slots(Vec3::new(300.0, 0.0, 0.0), 9.0, &[0.0, 1.0, 2.0, 3.0]);
+        assert_eq!(slots.len(), 4);
+        for s in &slots {
+            assert!((s.with_y(0.0).distance(Vec3::new(300.0, 0.0, 0.0)) - 9.0).abs() < 1e-4);
+        }
+        assert!(slots[0].distance(slots[1]) > 5.0);
+    }
+
+    /// Con 5 estrellas y el sospechoso a la vista (plaza): los dos agentes
+    /// más cercanos cierran a distancia de detención y el resto rodea a
+    /// 9 m, nadie sale buscando al azar lejos.
+    #[test]
+    fn agents_close_in_and_surround_at_five_stars() {
+        use bevy::time::TimeUpdateStrategy;
+        let (service, _req_rx) = crate::pedestrian::test_nav_service();
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
+            .insert_resource(service)
+            .init_resource::<DoorHolds>()
+            .insert_resource(Driving(None))
+            .add_systems(Update, position_agents);
+        let mut alert = Alert::default();
+        alert.0.level = 5;
+        app.insert_resource(alert);
+        app.insert_resource(Chase { seen: true, ..default() });
+        // Sospechoso a pie en la plaza (x >= 256: puestos directos).
+        app.world_mut().spawn((PlayerCharacter, Transform::from_xyz(300.0, FLOAT_HEIGHT_M, 0.0)));
+        let mut agents = Vec::new();
+        for i in 0..6 {
+            let ang = i as f32 * std::f32::consts::TAU / 6.0;
+            let pos = Vec3::new(300.0 + ang.cos() * 20.0, HALF_HEIGHT, ang.sin() * 20.0);
+            let mut ped = Pedestrian::new(i as u64, Task::Search { center: [300.0, 0.0, 0.0], radius_m: search_radius_m(5), first: false }, POLICE_SPEED);
+            ped.placed = true;
+            ped.pending = false;
+            let pol = Police { arrived: true, sees_player: true, ..default() };
+            agents.push(app.world_mut().spawn((ped, pol, Transform::from_translation(pos))).id());
+        }
+        app.update();
+        app.update();
+        let mut slot_dists: Vec<f32> = agents
+            .iter()
+            .map(|e| {
+                let p = app.world().get::<Pedestrian>(*e).unwrap();
+                let slot = *p.route.last().expect("puesto asignado");
+                Vec3::from_array(slot).with_y(0.0).distance(Vec3::new(300.0, 0.0, 0.0))
+            })
+            .collect();
+        slot_dists.sort_by(|a, b| a.total_cmp(b));
+        assert!(slot_dists[0] <= ARREST_RANGE_M && slot_dists[1] <= ARREST_RANGE_M, "dos cierran a detener: {slot_dists:?}");
+        for d in &slot_dists[2..] {
+            assert!((d - standoff_m(5)).abs() < 0.01, "anillo a 9 m: {slot_dists:?}");
+        }
+        // Velocidad según estrellas, sin huir: todos con puesto cerca.
+        for e in &agents {
+            assert!(app.world().get::<Pedestrian>(*e).unwrap().speed > POLICE_SPEED);
         }
     }
 }

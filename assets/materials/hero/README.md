@@ -20,6 +20,7 @@ guiaron color y ritmo. Cada material lleva albedo + normal + roughness
 | `pavimento_oscuro` | Losas oscuras con piezas claras salteadas |
 | `acera_gris` | Aceras y paseo de losas grises |
 | `cesped` | Franjas del Parc de ses Estacions |
+| `seto_claro` | Setos recortados salvia del monumento y el parque (hoja fina estampada, tile de 0,9 m) |
 | `roca` | Pedestal rocoso del monumento |
 | `agua` | Lámina ovalada del monumento |
 | `rotulo_*` | Rótulos legibles Términus / Sóller / Intermodal / torre |

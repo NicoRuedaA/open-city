@@ -91,6 +91,8 @@ fn main() {
             title: format!("Open City — medición {w} × {h}"),
             resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
             resizable: false,
+            // Capturas de fondo: nunca una ventana encima del escritorio.
+            visible: !screenshot,
             // Sin vsync solo midiendo; la captura conserva el modo normal.
             // `OC_NO_VSYNC=1`: bench de la demo de destrucción (weapon.rs).
             present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {

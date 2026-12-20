@@ -37,7 +37,7 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use city_physics::character::PlayerCharacter;
+use city_physics::character::{MoveIntent, PlayerCharacter, RUN_SPEED_MS, WALK_SPEED_MS};
 use city_render::destruction::{Puff, Scorch, Shockwave};
 use std::collections::HashMap;
 
@@ -114,32 +114,38 @@ impl WeaponKind {
             Self::Pistol => "Pistola (3)",
         }
     }
-    /// (posición al apuntar, posición en reposo, inclinación en reposo)
-    /// en el espacio de la raíz visual del jugador (pies en el origen,
-    /// frente −Z, derecha +X).
-    fn pose(self) -> (Vec3, Vec3, f32) {
+    /// (posición al apuntar, posición de transporte, rotación de
+    /// transporte) en el espacio de la raíz visual del jugador (pies
+    /// en el origen, frente −Z, derecha +X). El lanzamisiles se
+    /// transporta en diagonal delante del pecho —boca arriba a la
+    /// izquierda, culata baja a la derecha, fuera de la espalda—;
+    /// rifle y pistola, con la boca baja. Al apuntar la rotación es
+    /// `Rx(pitch)` de la cámara y se interpola (slerp) desde la de
+    /// transporte: antes era `Rx(-pitch)` y el tubo bajaba cuando la
+    /// mira subía.
+    fn pose(self) -> (Vec3, Vec3, Quat) {
         match self {
             Self::Launcher => (
-                Vec3::new(0.27, 1.46, -0.02),
-                Vec3::new(0.27, 1.36, 0.04),
-                -0.22,
+                Vec3::new(0.24, 1.47, -0.08),
+                Vec3::new(0.17, 1.27, -0.10),
+                Quat::from_euler(EulerRot::YXZ, 0.34, 0.40, 0.08),
             ),
             Self::Rifle => (
                 Vec3::new(0.16, 1.42, -0.24),
                 Vec3::new(0.17, 1.24, -0.14),
-                -0.48,
+                Quat::from_rotation_x(-0.48),
             ),
             Self::Pistol => (
                 Vec3::new(0.04, 1.34, -0.30),
                 Vec3::new(0.10, 1.14, -0.20),
-                -0.62,
+                Quat::from_rotation_x(-0.62),
             ),
         }
     }
     /// Puntos de agarre locales al arma: [mano derecha, mano izquierda].
     fn grips(self) -> [Vec3; 2] {
         match self {
-            Self::Launcher => [Vec3::new(0.0, -0.19, 0.0), Vec3::new(0.0, -0.19, -0.29)],
+            Self::Launcher => [Vec3::new(0.0, -0.125, 0.0), Vec3::new(0.0, -0.125, -0.22)],
             Self::Rifle => [Vec3::new(0.0, -0.10, 0.02), Vec3::new(0.0, -0.05, -0.33)],
             Self::Pistol => [Vec3::new(0.0, -0.06, 0.02), Vec3::new(-0.035, -0.08, 0.015)],
         }
@@ -158,7 +164,7 @@ impl WeaponKind {
     /// explosión (m) y caída del proyectil (m/s²).
     fn ballistics(self) -> (Vec3, f32, f32, f32, f32) {
         match self {
-            Self::Launcher => (Vec3::new(0.0, 0.02, -0.68), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
+            Self::Launcher => (Vec3::new(0.0, 0.02, -0.60), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
             Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 0.7, 1.0),
             Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 0.45, 1.0),
         }
@@ -168,16 +174,17 @@ impl WeaponKind {
     /// escala de autor; al instanciarlos se giran a −Z (frente del grupo)
     /// y se alinean con los agarres de arriba: rifle de 0,93 m con la
     /// empuñadura en el origen, pistola de 0,22 m y lanzamisiles de
-    /// 1,08 m adelgazado en Y/Z (el original es un tubo corto y gordo
-    /// que cliparía con la cabeza) con el eje del tubo a y≈0,02.
+    /// 0,94 m con sección de 0,16×0,25 m, adelgazado en Y/Z (el
+    /// original es un tubo corto y gordo que cliparía con la cabeza),
+    /// con el eje del tubo a y≈0,02 y la boca en z≈−0,59.
     fn model(self) -> (&'static str, Vec3, Vec3, f32) {
         match self {
             // El lanzamisiles trae la boca (tres ojivas) hacia −X, al
             // contrario que rifle y pistola: giro Y negativo.
             Self::Launcher => (
                 "launcher",
-                Vec3::new(0.83, 0.52, 0.52),
-                Vec3::new(0.0, -0.178, -0.03),
+                Vec3::new(0.72, 0.34, 0.34),
+                Vec3::new(0.0, -0.11, -0.03),
                 -std::f32::consts::FRAC_PI_2,
             ),
             Self::Rifle => (
@@ -464,14 +471,14 @@ fn attach_weapons(
             commands.spawn((
                 Mesh3d(meshes.add(Cylinder::new(0.021, 0.14))),
                 MeshMaterial3d(dark.clone()),
-                Transform::from_translation(Vec3::new(0.0, -0.19, -0.29))
+                Transform::from_translation(Vec3::new(0.0, -0.125, -0.22))
                     .with_rotation(Quat::from_rotation_x(0.18)),
                 ChildOf(group),
             ));
             commands.spawn((
                 Mesh3d(meshes.add(Cuboid::new(0.05, 0.05, 0.07))),
                 MeshMaterial3d(dark),
-                Transform::from_translation(Vec3::new(0.0, -0.115, -0.285)),
+                Transform::from_translation(Vec3::new(0.0, -0.055, -0.22)),
                 ChildOf(group),
             ));
         }
@@ -490,7 +497,8 @@ fn update_aiming(
     mut crosshair: Query<&mut Visibility, (With<Crosshair>, Without<WeaponGroup>)>,
     mut cam: Query<&mut MainCamera>,
     mut weapons: Query<(&WeaponGroup, &mut Transform, &mut Visibility)>,
-    player: Query<&Transform, (With<PlayerCharacter>, Without<WeaponGroup>)>,
+    player: Query<(&Transform, &MoveIntent), (With<PlayerCharacter>, Without<WeaponGroup>)>,
+    mut bob: Local<(f32, f32)>,
     mut notice: MessageWriter<Notice>,
 ) {
     // Cambio de arma con 1/2/3: el peso de agarre cae y vuelve a subir,
@@ -538,7 +546,7 @@ fn update_aiming(
         };
     }
     // Depuración/capturas: la demo apunta a la fachada objetivo, siempre igual.
-    if demo && let (Ok(mut c), Ok(pt)) = (cam.single_mut(), player.single()) {
+    if demo && let (Ok(mut c), Ok((pt, _))) = (cam.single_mut(), player.single()) {
         let dir = DEMO_TARGET - (pt.translation + Vec3::Y * 1.6);
         c.yaw = (-dir.x).atan2(-dir.z);
         c.pitch = dir.y.atan2(dir.x.hypot(dir.z));
@@ -550,10 +558,40 @@ fn update_aiming(
     grip.grip_weight += (1.0 - grip.grip_weight) * (1.0 - (-dt * 7.0).exp());
     let pitch = cam.single().map(|c| c.pitch).unwrap_or(0.0);
     let kind = grip.kind;
-    let (aim_pos, idle_pos, idle_pitch) = kind.pose();
+    let (aim_pos, carry_pos, carry_rot) = kind.pose();
     let w = grip.aim_weight;
-    let pos = idle_pos.lerp(aim_pos, w);
-    let rot = Quat::from_rotation_x(idle_pitch * (1.0 - w) - pitch * w);
+    let mut pos = carry_pos.lerp(aim_pos, w);
+    let rot = carry_rot.slerp(Quat::from_rotation_x(pitch), w);
+    // Bob de transporte del lanzamisiles: balanceo con la zancada,
+    // con amplitud proporcional a la velocidad y nulo al apuntar,
+    // para que no se transporte como una tabla rígida.
+    let speed = player
+        .single()
+        .map(|(_, intent)| {
+            if intent.direction.length_squared() > 0.01 {
+                if intent.run {
+                    RUN_SPEED_MS
+                } else {
+                    WALK_SPEED_MS
+                }
+            } else {
+                0.0
+            }
+        })
+        .unwrap_or(0.0);
+    let (bob_phase, bob_amp) = &mut *bob;
+    if speed > 0.0 {
+        *bob_phase += dt * (4.0 + speed * 2.2);
+    }
+    let amp_target = if kind == WeaponKind::Launcher {
+        0.006 * speed
+    } else {
+        0.0
+    };
+    *bob_amp += (amp_target - *bob_amp) * (1.0 - (-dt * 6.0).exp());
+    let bob_w = *bob_amp * (1.0 - w);
+    pos.y += bob_phase.sin() * bob_w;
+    pos.x += bob_phase.cos() * bob_w * 0.5;
     for (group, mut t, mut vis) in &mut weapons {
         if group.0 == kind {
             *vis = Visibility::Inherited;
@@ -1309,6 +1347,12 @@ fn apply_grips(
         let l1 = shoulder.distance(elbow).max(0.05);
         let l2 = elbow.distance(wrist).max(0.05);
         let mut target = root_gt.transform_point(grip.grips[i]);
+        // La muñeca va 6 cm por detrás del agarre, contra la dirección
+        // muñeca→nudillos: así la empuñadura queda en la palma y no
+        // más allá de los nudillos, sin manos sobre el tubo.
+        if grip.kind == WeaponKind::Launcher {
+            target -= root_rot * grip.hand_dirs[i] * 0.06;
+        }
         // Objetivo inalcanzable: se acerca al límite del brazo en vez de
         // estirar el hueso o doblar el codo al revés.
         let to_target = target - shoulder;

@@ -21,6 +21,13 @@
 //! `StructActive(true)` a `false`) y si la capa del nodo está visible con
 //! detalle (LOD0 o interior). En la recarga de una partida los nodos ya
 //! llegan colapsados y no se generan escombros (docs/DECISIONES_FASE1.md §2.13).
+//!
+//! La progresión visual (paño a paño, de abajo arriba) vive aquí y en
+//! `city_render::destruction`, no en el grafo: `max_collapses_per_tick`
+//! sigue sin fijar, pendiente de aprobación de Nico (docs/TIRONES.md), y
+//! esta presentación no depende de ese valor ni lo sustituye. Si algún día
+//! se fija, la cascada del grafo ya es BFS desde el daño (planta baja
+//! primero) y estos retardos se suman a ese reparto, no lo violan.
 
 use avian3d::prelude::*;
 use bevy::camera::primitives::Aabb;
@@ -46,15 +53,19 @@ pub const DEBRIS_MAX_PER_FRAME: usize = 192;
 /// Área de superficie (m²) que representa un fragmento típico.
 const AREA_PER_FRAGMENT_M2: f32 = 0.45;
 
-/// Retardo del crujido antes de romperse, según la altura del nodo: la
-/// planta baja cede primero y la cubierta llega ~0,4 s después. Sin
-/// flotación: durante el retardo el nodo sigue visible apoyado (se hunde
-/// unos centímetros, lo anima `city_render`).
-pub fn collapse_delay_s(height_m: f32, seed: u32) -> f32 {
-    // Por partes y con retardo visible: cada planta tarda ~0,14 s más que
-    // la de abajo en romperse, con jitter para que no caiga como una losa.
-    let jitter = (seed % 90) as f32 / 1000.0;
-    0.04 + height_m.clamp(0.0, 18.0) * 0.045 + jitter
+/// Retardo del crujido antes de romperse, según la cota **base** del nodo
+/// (su punto más bajo, no el centroide): la planta baja cede primero y
+/// cada planta tarda ~0,17 s más que la de abajo. Usar la base es lo que
+/// sincroniza las capas del mismo nodo: el interior de un tramo de planta
+/// baja contiene el forjado y los muebles de la planta de arriba, así que
+/// con el centroide su retardo era mayor que el de la fachada y la losa
+/// con los muebles quedaba flotando intacta tras romperse el paño
+/// (Nico, 2026-12-20). Con la base, LOD0/LOD1/interior comparten retardo
+/// (misma semilla por nodo) y además se rompen en el mismo fotograma
+/// (agrupación en `step_collapsing`).
+pub fn collapse_delay_s(base_height_m: f32, seed: u32) -> f32 {
+    let jitter = (seed % 70) as f32 / 1000.0;
+    0.03 + base_height_m.clamp(0.0, 18.0) * 0.055 + jitter
 }
 
 /// Fragmentos para un nodo de superficie `area_m2`, con techo de tanda.
@@ -112,10 +123,13 @@ pub fn mark_collapsing(
             }
         }
         let centroid = if lo.y.is_finite() { (lo + hi) * 0.5 } else { gt.translation() };
+        // Cota base del nodo: sincroniza fachada, losa y muebles del
+        // mismo tramo (ver `collapse_delay_s`).
+        let base_y = if lo.y.is_finite() { lo.y.max(0.0) } else { centroid.y.max(0.0) };
         let seed = seed_of(mesh.parcel, mesh.node);
         commands.entity(e).insert(Collapsing {
             age: 0.0,
-            delay: collapse_delay_s(centroid.y, seed),
+            delay: collapse_delay_s(base_y, seed),
             seed,
             base_pos: tf.translation.to_array(),
             base_rot: tf.rotation.to_array(),
@@ -219,7 +233,7 @@ fn node_surfaces(
 
 /// Avanza el crujido; al vencer el retardo rompe el nodo en fragmentos con
 /// el color de su primitiva y deja el montículo.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn step_collapsing(
     time: Res<Time>,
     mut commands: Commands,
@@ -236,33 +250,145 @@ pub fn step_collapsing(
     parents: Query<&ChildOf>,
     roots: Query<&LayerShown, With<ParcelLayerRoot>>,
     existing: Query<(Entity, &Debris, Has<Sleeping>)>,
+    // Opcional: hay tests ECS sin Avian montado (f1_ecs_collapse).
+    spatial: Option<SpatialQuery>,
+    debris_q: Query<(Entity, &Debris, &Transform, &LinearVelocity, Has<Sleeping>), Without<Collapsing>>,
+    mut still_s: Local<std::collections::HashMap<Entity, f32>>,
+    mut watchdog_s: Local<f32>,
 ) {
     let dt = time.delta_secs();
-    // (entidad, exceso sobre el retardo): los que más llevan esperando, primero.
-    let mut finishing: Vec<(Entity, f32)> = Vec::new();
-    for (e, _, _, mut col, _) in &mut nodes {
+    // Vigilante anti-levitación: un fragmento dormido (o casi parado) en
+    // alto sin nada debajo en 0,3 m se despierta y la gravedad lo baja.
+    // Pasa al guardar/recargar a media caída (`spawn_saved_debris` duerme
+    // en el sitio) y cuando una isla de Avian se duerme encajada contra
+    // la fachada. Apoyado en una repisa o en la pila, el rayo encuentra
+    // apoyo y se queda. Revisión acotada: 2,5 veces por segundo.
+    *watchdog_s += dt;
+    if *watchdog_s >= 0.4 {
+        *watchdog_s = 0.0;
+        for (e, d, tf, vel, sleeping) in &debris_q {
+            let half_diag = Vec3::from_array(d.size).length() * 0.5;
+            let slow = vel.length_squared() < 0.02;
+            if tf.translation.y <= half_diag + 0.15 || (!sleeping && !slow) {
+                still_s.remove(&e);
+                continue;
+            }
+            let t = still_s.entry(e).or_insert(0.0);
+            *t += 0.4;
+            if *t < 0.8 {
+                continue;
+            }
+            let filter = SpatialQueryFilter::from_excluded_entities([e]);
+            let supported = spatial.as_ref().is_none_or(|spatial| {
+                spatial
+                    .cast_ray(tf.translation, Dir3::NEG_Y, half_diag + 0.30, true, &filter)
+                    .is_some()
+            });
+            if !supported {
+                commands
+                    .queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
+                if !sleeping {
+                    // Despierto pero encajado: empujón hacia abajo para
+                    // que no siga suspendido contra la fachada.
+                    commands
+                        .entity(e)
+                        .insert(LinearVelocity(Vec3::new(vel.x, -1.5, vel.z)));
+                }
+                still_s.remove(&e);
+            }
+        }
+        still_s.retain(|e, _| debris_q.contains(*e));
+    }
+    // Nodos cuyo retardo venció, agrupados por (parcela, nodo): todas las
+    // capas del tramo (LOD0, LOD1 e interior con su losa y muebles) se
+    // rompen en el mismo fotograma. Antes cada capa competía por separado
+    // en la cola del presupuesto por fotograma y el interior llegaba
+    // tarde: losas y muebles flotando donde ya no había fachada.
+    struct Group {
+        parcel: city_types::ParcelId,
+        node: city_types::StructuralNodeId,
+        entities: Vec<Entity>,
+        /// Cota del centroide más bajo del grupo: prioridad de rotura.
+        base_y: f32,
+        overdue: f32,
+        debris_exterior: bool,
+        debris_interior: bool,
+    }
+    let mut groups: Vec<Group> = Vec::new();
+    for (e, mesh, children, mut col, _) in &mut nodes {
         col.age += dt;
-        if col.age >= col.delay {
-            finishing.push((e, col.age - col.delay));
+        if col.age < col.delay {
+            continue;
+        }
+        let shown = children.first().is_some_and(|&child| {
+            parents
+                .iter_ancestors(child)
+                .find_map(|a| roots.get(a).ok())
+                .is_some_and(|s| s.0)
+        });
+        let overdue = col.age - col.delay;
+        match groups
+            .iter_mut()
+            .find(|g| g.parcel == mesh.parcel && g.node == mesh.node)
+        {
+            Some(g) => {
+                g.entities.push(e);
+                g.base_y = g.base_y.min(col.pivot_world[1]);
+                g.overdue = g.overdue.max(overdue);
+                g.debris_exterior |= shown && mesh.layer == MeshLayer::ExteriorLod0;
+                g.debris_interior |= shown && mesh.layer == MeshLayer::Interior;
+            }
+            None => groups.push(Group {
+                parcel: mesh.parcel,
+                node: mesh.node,
+                entities: vec![e],
+                base_y: col.pivot_world[1],
+                overdue,
+                debris_exterior: shown && mesh.layer == MeshLayer::ExteriorLod0,
+                debris_interior: shown && mesh.layer == MeshLayer::Interior,
+            }),
         }
     }
-    if finishing.is_empty() {
+    if groups.is_empty() {
         return;
     }
+    // De abajo arriba: la planta baja se fragmenta antes que la cubierta
+    // aunque la cola del presupuesto retrase parte de la cascada; a igual
+    // cota, el que más lleva esperando. Nada de bloque rígido inclinándose
+    // entero: cada paño rompe en su turno por altura.
+    groups.sort_by(|a, b| {
+        a.base_y
+            .total_cmp(&b.base_y)
+            .then_with(|| b.overdue.total_cmp(&a.overdue))
+    });
     // Presupuesto de la tanda: una cascada grande reparte, no multiplica.
-    let budget = (DEBRIS_MAX_PER_BATCH / finishing.len()).clamp(24, DEBRIS_MAX_PER_NODE);
-    // Y presupuesto por fotograma: solo se rompen los nodos que caben; el
-    // resto conserva su `Collapsing` y entra en fotogramas siguientes.
-    finishing.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let per_frame = (DEBRIS_MAX_PER_FRAME / budget).max(1);
-    let finishing: Vec<Entity> = finishing.into_iter().take(per_frame).map(|(e, _)| e).collect();
+    // Cuenta nodos exteriores visibles, no capas: el interior ya tiene su
+    // presupuesto reducido y LOD1 no genera fragmentos.
+    let exterior_groups = groups.iter().filter(|g| g.debris_exterior).count().max(1);
+    let budget = (DEBRIS_MAX_PER_BATCH / exterior_groups).clamp(24, DEBRIS_MAX_PER_NODE);
+    let interior_budget = (budget / 3).clamp(8, 18);
+    // Presupuesto por fotograma sin tocar (docs/TIRONES.md): entran los
+    // grupos que caben en orden de altura; el resto sigue crujiendo y
+    // cayendo (lo anima `city_render`, sin quedarse congelado inclinado).
+    // Un grupo sin escombros (LOD1 o capa oculta) cuesta 0: se oculta ya.
+    let mut finishing: Vec<Entity> = Vec::new();
+    let mut frame_cost = 0usize;
+    for g in &groups {
+        let cost = (if g.debris_exterior { budget } else { 0 })
+            + (if g.debris_interior { interior_budget } else { 0 });
+        if cost > 0 && !finishing.is_empty() && frame_cost + cost > DEBRIS_MAX_PER_FRAME {
+            break;
+        }
+        frame_cost += cost;
+        finishing.extend_from_slice(&g.entities);
+    }
     let mut alive = existing.iter().count();
     // Techo total: fuera los dormidos más viejos antes de crear más.
-    if alive + budget * finishing.len() > DEBRIS_MAX_TOTAL {
+    if alive + frame_cost > DEBRIS_MAX_TOTAL {
         let mut sleeping: Vec<(u32, Entity)> =
             existing.iter().filter(|(_, _, s)| *s).map(|(e, d, _)| (d.seed, e)).collect();
         sleeping.sort_unstable();
-        let excess = alive + budget * finishing.len() - DEBRIS_MAX_TOTAL;
+        let excess = alive + frame_cost - DEBRIS_MAX_TOTAL;
         for (_, e) in sleeping.into_iter().take(excess) {
             commands.entity(e).despawn();
             alive -= 1;
@@ -430,17 +556,22 @@ pub fn step_collapsing(
                     roll * bitangent,
                     normal,
                 ));
-                let mut pos = point - normal * (thick * 0.35);
+                // Centro fuera de la superficie: nacer hundido en el paño
+                // vecino intacto (balcón, losa) lo dejaba encajado y
+                // dormido contra la fachada, suspendido a media altura.
+                let mut pos = point + normal * (thick * 0.55);
                 // Que ningún fragmento nazca hundido en el suelo.
                 pos.y = pos.y.max(0.32 * sx.max(sy) + 0.03);
                 centroid += pos;
                 color_sum += Vec3::from_array(surface.color);
-                // Empujón inicial: hacia fuera y un poco al azar; la gravedad
-                // hace el resto. En forjados (normal vertical) casi solo cae.
+                // Empujón inicial hacia fuera y ya cayendo: nada de
+                // velocidad hacia arriba, que dejaba fragmentos
+                // flotando un instante sobre la brecha. En forjados
+                // (normal vertical) casi solo cae.
                 let outward = if normal.y.abs() > 0.7 { 0.25 } else { 1.0 };
-                let vel = normal * rng.range(0.5, 2.4) * outward
+                let vel = normal * rng.range(0.3, 1.6) * outward
                     + tangent * rng.range(-0.4, 0.4)
-                    + Vec3::Y * rng.range(-0.1, 0.7);
+                    + Vec3::Y * rng.range(-1.2, -0.2);
                 let ang_axis = Vec3::new(
                     rng.range(-1.0, 1.0),
                     rng.range(-1.0, 1.0),
@@ -507,11 +638,18 @@ mod tests {
 
     #[test]
     fn delay_grows_with_height_and_is_capped() {
-        let ground = collapse_delay_s(1.5, 7);
+        // Cota base: planta baja (base 0) casi inmediata; cada planta
+        // (~3 m de base) rompe ~0,17 s después que la de abajo.
+        let ground = collapse_delay_s(0.0, 7);
+        let first = collapse_delay_s(3.0, 7);
         let roof = collapse_delay_s(15.0, 7);
-        assert!(ground < 0.15, "planta baja casi inmediata: {ground}");
-        assert!(roof > ground + 0.25, "la cubierta llega después: {roof}");
-        assert!(collapse_delay_s(60.0, 7) < 0.95, "techo de retardo");
+        assert!(ground < 0.11, "planta baja casi inmediata: {ground}");
+        assert!(first > ground + 0.12, "planta 1 después: {first}");
+        assert!(roof > ground + 0.6, "la cubierta llega después: {roof}");
+        assert!(collapse_delay_s(60.0, 7) < 1.1, "techo de retardo");
+        // Misma semilla y misma base = mismo retardo en todas las capas
+        // del nodo (fachada, losa y muebles rompen a la vez).
+        assert_eq!(collapse_delay_s(3.0, 42), collapse_delay_s(3.0, 42));
     }
 
     #[test]
@@ -520,6 +658,49 @@ mod tests {
         assert_eq!(fragment_count(40.0, DEBRIS_MAX_PER_NODE), 89);
         assert_eq!(fragment_count(1200.0, DEBRIS_MAX_PER_NODE), DEBRIS_MAX_PER_NODE);
         assert_eq!(fragment_count(1200.0, 24), 24, "presupuesto de cascada");
+    }
+
+    /// Un fragmento restaurado dormido a media caída no se queda
+    /// suspendido: el vigilante lo despierta y la gravedad lo asienta.
+    #[test]
+    fn restored_debris_sleeping_mid_air_falls_to_ground() {
+        let mut app = App::new();
+        app.add_plugins((
+                MinimalPlugins,
+                bevy::asset::AssetPlugin::default(),
+                TransformPlugin,
+                bevy::mesh::MeshPlugin,
+                bevy::image::ImagePlugin::default(),
+                bevy::camera::visibility::VisibilityPlugin,
+                PhysicsPlugins::default(),
+            ))
+            .add_plugins((city_stream::CityStreamPlugin, crate::CityPhysicsPlugin))
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+                std::time::Duration::from_secs_f64(1.0 / 60.0),
+            ));
+        app.finish();
+        app.cleanup();
+        app.world_mut()
+            .spawn((RigidBody::Static, Collider::half_space(Vec3::Y)));
+        let record = city_types::DebrisRecord {
+            parcel_id: city_types::ParcelId(1),
+            node_id: city_types::StructuralNodeId(1),
+            pos: [0.0, 6.0, 0.0],
+            rot: [0.0, 0.0, 0.0, 1.0],
+            size: [0.4, 0.4, 0.4],
+            color: [0.7, 0.6, 0.5],
+        };
+        let e = {
+            let w = app.world_mut();
+            let mut c = w.commands();
+            spawn_saved_debris(&mut c, &record)
+        };
+        app.world_mut().flush();
+        for _ in 0..60 * 6 {
+            app.update();
+        }
+        let y = app.world().get::<Transform>(e).unwrap().translation.y;
+        assert!(y < 0.6, "asentado en el suelo, no suspendido: y={y}");
     }
 
     #[test]

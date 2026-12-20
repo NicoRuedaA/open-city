@@ -13,6 +13,11 @@
 //! palmeras datileras y setos) es CC0 con detalle real: ficus escaneados
 //! Poly Haven, palmera Mint y topiaria procedural con atlas CC0
 //! (`assets/vegetation/`, GLB hi/lo instanciados con LOD por distancia).
+//! Los setos recortados en fila (anillo del monumento y bordes del
+//! parque) son un barrido continuo de perfil redondeado con normales
+//! suaves y textura procedural propia de hoja fina salvia
+//! (`seto_claro`, tile de 0,9 m), como los de la foto de Nico; las
+//! bolas facetadas anteriores se leían como papel arrugado.
 //! Materiales héroe (3ª iteración, 2026-12-20): texturas PBR procedurales
 //! propias CC0 en `assets/materials/hero/` (albedo+normal+roughness,
 //! generadas por `tools/materials/generate_hero.py`): marès y persianas
@@ -353,44 +358,99 @@ impl Builder<'_, '_, '_> {
         );
     }
 
-    /// Bola de follaje facetada: esfera baja con radio ruidoso y
-    /// normales planas, para que un seto no se lea como almohada lisa.
-    fn blob(&mut self, center: Vec3, scale: Vec3, seed: f32, material: &Handle<StandardMaterial>) {
-        let (nu, nv) = (18usize, 11usize);
-        let pt = |i: usize, j: usize| -> Vec3 {
-            let u = i as f32 / nu as f32 * std::f32::consts::TAU;
-            let v = j as f32 / nv as f32 * std::f32::consts::PI;
-            let n = ((u * 3.1 + seed).sin() * (v * 4.3 + seed * 1.7).cos()
-                + (u * 7.7 - seed).sin() * 0.45)
-                * 0.16;
-            let r = 1.0 + n;
-            Vec3::new(
-                center.x + r * v.sin() * u.cos() * scale.x,
-                center.y + r * v.cos() * scale.y,
-                center.z + r * v.sin() * u.sin() * scale.z,
-            )
-        };
-        let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for j in 0..nv {
-            for i in 0..nu {
-                let quad = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
-                for tri in [[0usize, 1, 2], [0, 2, 3]] {
-                    let (a, b, c) = (quad[tri[0]], quad[tri[1]], quad[tri[2]]);
-                    let n = (b - a).cross(c - a).normalize_or_zero();
-                    let base = pos.len() as u32;
-                    for p in [a, b, c] {
-                        pos.push(p.to_array());
-                        nor.push(n.to_array());
-                        uv.push([(p.x - center.x) * 0.8 + seed, (p.z - center.z) * 0.8]);
-                    }
-                    idx.extend_from_slice(&[base, base + 1, base + 2]);
-                }
+    /// Seto recortado como barrido continuo: perfil de cúpula (ancho
+    /// `width`, alto `height`) siguiendo la línea central `pts` en
+    /// planta, con ondulación suave de alto/ancho, normales suaves por
+    /// diferencias finitas y AO de vértice (base en sombra, lomo
+    /// claro). Sustituye a las bolas de radio ruidoso y normales
+    /// planas, que dominaban el primer plano como papel arrugado
+    /// facetado; el anillo entero del monumento son ~2k tris en una
+    /// sola malla (antes ~104k en 264 piezas). UV en metros/0,9, el
+    /// tile de hoja fina de `seto_claro`; extremos ahusados para que
+    /// la fila termine en montículo y no en corte.
+    fn hedge_sweep(
+        &mut self,
+        pts: &[(f32, f32)],
+        width: f32,
+        height: f32,
+        seed: f32,
+        material: &Handle<StandardMaterial>,
+    ) {
+        let n = pts.len();
+        if n < 2 {
+            return;
+        }
+        let mut arc = vec![0.0f32; n];
+        for i in 1..n {
+            arc[i] = arc[i - 1]
+                + (pts[i].0 - pts[i - 1].0).hypot(pts[i].1 - pts[i - 1].1);
+        }
+        let total = arc[n - 1];
+        let prof: [f32; 13] = [
+            -102.0, -88.0, -72.0, -54.0, -36.0, -18.0, 0.0, 18.0, 36.0, 54.0, 72.0, 88.0,
+            102.0,
+        ]
+        .map(|d: f32| d.to_radians());
+        let m = prof.len();
+        let mut grid: Vec<Vec3> = Vec::with_capacity(n * m);
+        let (mut uv, mut col) = (Vec::with_capacity(n * m), Vec::with_capacity(n * m));
+        for i in 0..n {
+            let (x, z) = pts[i];
+            let (j0, j1) = (i.saturating_sub(1), (i + 1).min(n - 1));
+            let (tx, tz) = (pts[j1].0 - pts[j0].0, pts[j1].1 - pts[j0].1);
+            let tl = (tx * tx + tz * tz).sqrt().max(1e-4);
+            let (nx, nz) = (-tz / tl, tx / tl);
+            let s = arc[i];
+            let und_h = 1.0 + 0.06 * (s * 0.85 + seed).sin()
+                + 0.035 * (s * 2.2 + seed * 1.7).sin();
+            let und_w = 1.0 + 0.055 * (s * 0.7 + seed * 2.3).sin();
+            let t = (s.min(total - s) / 1.3).clamp(0.0, 1.0);
+            let taper = 0.12 + 0.88 * (t * t * (3.0 - 2.0 * t));
+            let wob = 0.06 * (s * 1.1 + seed).sin();
+            for &phi in &prof {
+                // Relieve bajo y suave: rompe el tubo perfecto sin
+                // crear facetas (la amplitud es de 3 cm).
+                let bump = 0.030 * (s * 3.1 + phi * 2.0 + seed).sin()
+                    * (s * 1.9 - phi * 3.0).cos();
+                let off = phi.sin() * width * 0.5 * und_w * taper + bump * phi.sin();
+                let y = if phi.abs() > std::f32::consts::FRAC_PI_2 {
+                    -0.10
+                } else {
+                    height * und_h * taper * phi.cos().max(0.0).powf(0.75) - 0.06
+                        + bump * phi.cos()
+                };
+                grid.push(Vec3::new(x + nx * (off + wob), y, z + nz * (off + wob)));
+                uv.push([s / 0.9, (phi / std::f32::consts::PI + 0.5) * 2.3]);
+                let ao = 0.45 + 0.55 * phi.cos().max(0.0).powf(0.6);
+                let mot = 0.94 + 0.06 * (s * 2.7 + seed + phi * 3.0).sin();
+                let c = ao * mot;
+                col.push([c, c, c, 1.0]);
             }
         }
+        let mut nor = Vec::with_capacity(n * m);
+        for i in 0..n {
+            for j in 0..m {
+                let d_arc = grid[(i + 1).min(n - 1) * m + j]
+                    - grid[i.saturating_sub(1) * m + j];
+                let d_prof = grid[i * m + (j + 1).min(m - 1)]
+                    - grid[i * m + j.saturating_sub(1)];
+                let nn = d_prof.cross(d_arc).normalize_or_zero();
+                nor.push(if nn == Vec3::ZERO { Vec3::Y } else { nn }.to_array());
+            }
+        }
+        let mut idx = Vec::with_capacity((n - 1) * (m - 1) * 6);
+        for i in 0..n - 1 {
+            for j in 0..m - 1 {
+                let (a, b) = ((i * m + j) as u32, ((i + 1) * m + j) as u32);
+                idx.extend_from_slice(&[a, a + 1, b, b, a + 1, b + 1]);
+            }
+        }
+        let pos: Vec<[f32; 3]> = grid.iter().map(|v| v.to_array()).collect();
         let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, col);
         mesh.insert_indices(Indices::U32(idx));
         self.piece(mesh, material, Transform::default());
     }
@@ -564,10 +624,13 @@ pub fn spawn_plaza(
         pavimento: tex_mat(materials, assets, "pavimento_oscuro", Vec2::splat(0.90), Color::srgb(0.72, 0.72, 0.76)),
         acera: tex_mat(materials, assets, "acera_gris", Vec2::ONE, Color::WHITE),
         cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.52, 0.60, 0.46)),
-        seto_tex: tex_mat(materials, assets, "cesped", Vec2::splat(2.0), Color::srgb(0.58, 0.66, 0.52)),
-        // Seto claro del monumento (foto): mismo atlas a ritmo fino para
-        // que la esfera no se lea lisa ni estirada de cerca.
-        seto_claro: tex_mat(materials, assets, "seto_claro", Vec2::splat(10.0), Color::WHITE),
+        // Seto de parque: misma hoja fina que el del monumento, un
+        // punto más verde y oscuro. La UV del barrido va en metros/0,9,
+        // así que el ritmo es 1 (antes césped a 2x: grano sin hoja).
+        seto_tex: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.74, 0.84, 0.70)),
+        // Seto claro del monumento (foto): hoja fina salvia a tamaño
+        // real (tile de 0,9 m), sin tinte.
+        seto_claro: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::WHITE),
         roca_tex: tex_mat(materials, assets, "roca", Vec2::splat(1.4), Color::srgb(1.0, 0.96, 0.88)),
         agua_tex: materials.add(StandardMaterial {
             base_color: Color::srgb(0.03, 0.10, 0.12),
@@ -769,19 +832,23 @@ fn ground(b: &mut Builder) {
         &pavimento,
     );
     // Bordes de seto recortado en las dos franjas de césped del parque
-    // (en la aérea las franjas van delimitadas, no fundidas con el paseo).
+    // (en la aérea las franjas van delimitadas, no fundidas con el
+    // paseo): barrido redondeado, no caja afilada de 84 m. Los tramos
+    // se solapan en las esquinas para que el ahusado no deje hueco.
     let seto = b.pal.seto_tex.clone();
-    for x in [380.2f32, 401.8, 410.2, 431.8] {
-        b.box_at(Vec3::new(x, 0.32, 53.0), Vec3::new(0.9, 0.65, 84.0), &seto);
+    for (k, x) in [380.2f32, 401.8, 410.2, 431.8].into_iter().enumerate() {
+        let pts: Vec<(f32, f32)> = (0..=28)
+            .map(|i| (x, 8.6 + i as f32 * 3.17))
+            .collect();
+        b.hedge_sweep(&pts, 0.95, 0.68, 3.1 + k as f32 * 1.37, &seto);
         b.collider(Vec3::new(x, 0.4, 53.0), Vec3::new(1.0, 0.8, 84.0));
     }
-    for z in [9.2f32, 96.8] {
-        for (x0, x1) in [(381.0f32, 401.0f32), (411.0, 431.0)] {
-            b.box_at(
-                Vec3::new((x0 + x1) / 2.0, 0.32, z),
-                Vec3::new(x1 - x0, 0.65, 0.9),
-                &seto,
-            );
+    for (k, z) in [9.2f32, 96.8].into_iter().enumerate() {
+        for (x0, x1) in [(380.4f32, 401.6f32), (410.4, 431.6)] {
+            let pts: Vec<(f32, f32)> = (0..=8)
+                .map(|i| (x0 + (x1 - x0) * i as f32 / 8.0, z))
+                .collect();
+            b.hedge_sweep(&pts, 0.95, 0.68, 5.3 + k as f32 * 2.11, &seto);
         }
     }
 
@@ -1066,54 +1133,26 @@ fn monument(b: &mut Builder) {
             b.limb(Vec3::new(x, y, z), Vec3::new(nx, y, nz), 0.035, &iron);
         }
     }
-    // Setos recortados en anillo exterior y macizos en las esquinas.
+    // Seto claro recortado en anillo exterior (foto: montículo
+    // grisáceo continuo pegado a la lámina, hoja fina y densa, no
+    // bolas verdes oscuras): un solo barrido de perfil redondeado
+    // siguiendo el óvalo, con hueco de acceso al norte. Ancho 2,05 m
+    // y alto 0,84 m como el macizo de la foto; los colisionadores
+    // siguen siendo cajas por tramo.
+    let seto_claro = b.pal.seto_claro.clone();
+    let mut ring_pts: Vec<(f32, f32)> = Vec::new();
+    let mut a = std::f32::consts::TAU - 0.848;
+    while a < std::f32::consts::TAU + std::f32::consts::PI + 0.848 {
+        ring_pts.push((cx + 21.3 * a.cos(), cz + 14.0 * a.sin()));
+        a += 0.055;
+    }
+    b.hedge_sweep(&ring_pts, 2.05, 0.84, 1.7, &seto_claro);
     for i in 0..44 {
         let a = i as f32 * std::f32::consts::TAU / 44.0;
         if a.sin() < -0.75 {
             continue; // hueco de acceso norte
         }
         let (x, z) = (cx + 21.3 * a.cos(), cz + 14.0 * a.sin());
-        // Tangente al óvalo: el eje largo del seto sigue el anillo.
-        let (tx, tz) = (-21.3 * a.sin(), 14.0 * a.cos());
-        let yaw = (-tz).atan2(tx);
-        // Montículo claro y redondeado (foto: seto grisáceo pegado a la
-        // lámina, no bola verde oscura del modelo de vegetación): base
-        // baja y racimo de bolas pequeñas a ritmo fino, para que el
-        // borde se lea como follaje recortado y no como donut liso.
-        let _ = yaw;
-        let tl = (tx * tx + tz * tz).sqrt().max(1e-4);
-        let (ux, uz) = (tx / tl, tz / tl);
-        let (nx, nz) = (a.cos(), a.sin());
-        b.blob(
-            Vec3::new(x, 0.20, z),
-            Vec3::new(1.55, 0.52, 1.10),
-            i as f32 * 1.37,
-            &b.pal.seto_claro.clone(),
-        );
-        for (j, (along, out, sc)) in [
-            (-1.35f32, 0.10f32, 0.62f32),
-            (-0.85, -0.28, 0.78),
-            (-0.35, 0.30, 0.70),
-            (0.15, -0.18, 0.86),
-            (0.65, 0.26, 0.72),
-            (1.10, -0.24, 0.80),
-            (1.45, 0.08, 0.58),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let wob = ((i * 7 + j * 13) % 5) as f32 * 0.022;
-            b.blob(
-                Vec3::new(
-                    x + ux * along + nx * out,
-                    0.40 + wob,
-                    z + uz * along + nz * out,
-                ),
-                Vec3::new(0.72 * sc, 0.40 * sc, 0.66 * sc),
-                (i * 7 + j) as f32 * 0.91,
-                &b.pal.seto_claro.clone(),
-            );
-        }
         b.collider(Vec3::new(x, 0.45, z), Vec3::new(3.2, 0.9, 2.1));
     }
 }
@@ -2041,7 +2080,9 @@ fn planting(b: &mut Builder) {
             if i % 2 == 0 { "seto0" } else { "seto1" },
             Transform::from_xyz(x, -0.08, z)
                 .with_rotation(Quat::from_rotation_y(i as f32 * 0.83))
-                .with_scale(Vec3::new(1.7, 0.8, 1.4)),
+                // Casi uniforme: estirar el modelo estira las tarjetas
+                // de hojas y se lee como papel.
+                .with_scale(Vec3::new(1.28, 0.74, 1.28)),
             40.0,
         );
     }
@@ -2139,25 +2180,28 @@ fn planting(b: &mut Builder) {
         ficus(b, x, z, v);
         v += 1;
     }
-    // Setos recortados junto a la acera del monumento (foto del bus).
-    for (i, (x, z)) in [
-        (346.0, 200.0),
-        (346.0, 212.0),
-        (430.0, 200.0),
-        (430.0, 214.0),
-        (368.0, 232.0),
-        (408.0, 232.0),
+    // Setos recortados junto a la acera del monumento (foto del bus):
+    // el mismo barrido claro del anillo. Antes era el modelo GLB
+    // estirado 2,9x en un eje, con las tarjetas de hojas como papel.
+    // (x, z, eje largo en z si true / en x si false)
+    for (i, (x, z, along_z)) in [
+        (346.0, 200.0, true),
+        (346.0, 212.0, true),
+        (430.0, 200.0, true),
+        (430.0, 214.0, true),
+        (368.0, 232.0, false),
+        (408.0, 232.0, false),
     ]
     .into_iter()
     .enumerate()
     {
-        b.vegetation(
-            if i % 2 == 0 { "seto1" } else { "seto0" },
-            Transform::from_xyz(x, -0.10, z) // hundido: sin hueco bajo las tarjetas
-                .with_rotation(Quat::from_rotation_y(i as f32 * 0.7))
-                .with_scale(Vec3::new(2.9, 0.8, 1.9)),
-            45.0,
-        );
+        let pts: Vec<(f32, f32)> = (0..=4)
+            .map(|k| {
+                let d = -2.3 + k as f32 * 1.15;
+                if along_z { (x, z + d) } else { (x + d, z) }
+            })
+            .collect();
+        b.hedge_sweep(&pts, 1.9, 0.82, 7.9 + i as f32 * 1.61, &b.pal.seto_claro.clone());
         b.collider(Vec3::new(x, 0.5, z), Vec3::new(4.2, 1.0, 3.0));
     }
     for (x, z) in [

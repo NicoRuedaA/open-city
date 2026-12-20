@@ -118,6 +118,15 @@ impl StructuralGraph {
 
     /// Resuelve colapsos en cascada (documento 03 §5.3). `budget = None`: sin límite (reproducción).
     /// Devuelve los nodos colapsados en esta llamada, en orden determinista.
+    ///
+    /// `budget` es `max_collapses_per_tick`, que sigue **sin fijar** en
+    /// `budgets.toml`, pendiente de aprobación de Nico (docs/TIRONES.md):
+    /// aquí no se decide ningún valor. La progresión visual del derrumbe
+    /// (paño a paño por altura) no depende de ese presupuesto: la hace la
+    /// presentación con retardos por cota y su propio techo de escombros
+    /// por fotograma. Si Nico fija un valor, la cola FIFO ya reparte la
+    /// cascada desde el daño hacia arriba (planta baja primero) y ningún
+    /// nodo sin apoyo se queda en pie: solo tarda más ticks en caer.
     pub fn resolve_cascades(&mut self, budget: Option<u32>) -> Vec<StructuralNodeId> {
         let mut out = Vec::new();
         while budget.is_none_or(|b| (out.len() as u32) < b) {
@@ -240,6 +249,40 @@ mod tests {
         assert_eq!(
             g.resolve_cascades(None),
             vec![StructuralNodeId(2), StructuralNodeId(3)]
+        );
+    }
+
+    /// Con presupuesto por tick (si Nico fija `max_collapses_per_tick`),
+    /// la cascada se reparte de abajo arriba y ningún nodo sin apoyo se
+    /// queda flotando: solo tarda más ticks. Sin presupuesto, cae de una.
+    #[test]
+    fn budgeted_cascade_spreads_bottom_up_and_leaves_no_floaters() {
+        let build = || {
+            StructuralGraph::new(vec![
+                mk(1, true, &[2]),
+                mk(2, false, &[3]),
+                mk(3, false, &[4]),
+                mk(4, false, &[5]),
+                mk(5, false, &[]),
+            ])
+            .unwrap()
+        };
+        let mut g = build();
+        assert!(g.resolve_cascades(None).is_empty(), "intacto: nada cae");
+        g.set_hp(StructuralNodeId(2), 0.0, 0.5);
+        assert_eq!(g.resolve_cascades(Some(1)), vec![StructuralNodeId(3)]);
+        assert_eq!(g.resolve_cascades(Some(1)), vec![StructuralNodeId(4)]);
+        assert_eq!(g.resolve_cascades(Some(1)), vec![StructuralNodeId(5)]);
+        assert!(g.resolve_cascades(Some(1)).is_empty(), "sin flotantes al final");
+
+        let mut g = build();
+        assert!(g.resolve_cascades(None).is_empty());
+        g.set_hp(StructuralNodeId(2), 0.0, 0.5);
+        assert_eq!(
+            g.resolve_cascades(None),
+            vec![StructuralNodeId(3), StructuralNodeId(4), StructuralNodeId(5)],
+            "sin presupuesto (estado actual): la columna cae en un tick y \
+             la progresión la pone la presentación"
         );
     }
 }
