@@ -84,6 +84,7 @@ fn main() {
     let rb_bench = city_app::rocketbox::bench_count().is_some();
     let bench = city_app::bench::bench_enabled() && !rb_bench;
     let screenshot = std::env::var("OC_SCREENSHOT").is_ok();
+    let perf = city_app::bench::perf_enabled();
     let window = if bench || rb_bench || screenshot {
         let (w, h) = city_app::bench::bench_resolution();
         Window {
@@ -102,7 +103,17 @@ fn main() {
             ..default()
         }
     } else {
-        Window { title: "Open City".into(), ..default() }
+        // Juego normal; `OC_NO_VSYNC=1` (tools/rendimiento.sh) quita el vsync
+        // para ver el coste real jugando, sin cambiar resolución ni ventana.
+        Window {
+            title: "Open City".into(),
+            present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
+                bevy::window::PresentMode::AutoNoVsync
+            } else {
+                bevy::window::PresentMode::AutoVsync
+            },
+            ..default()
+        }
     };
     let mut app = App::new();
     app
@@ -128,6 +139,11 @@ fn main() {
         .add_message::<city_app::wanted::Crime>()
         .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions, apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
+    if perf {
+        // Rendimiento jugable (tools/rendimiento.sh): overlay + log de la
+        // sesión libre; el juego arranca normal, sin rutas ni demos.
+        app.add_plugins(city_app::bench::PerfPlugin);
+    }
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
     } else if rb_bench {

@@ -45,8 +45,11 @@ pub struct FrameStats {
     pub frames: usize,
     pub mean_ms: f64,
     pub p50_ms: f64,
+    pub p95_ms: f64,
     pub p99_ms: f64,
     pub max_ms: f64,
+    /// Fotogramas por encima del presupuesto de 60 FPS (16,7 ms).
+    pub over_budget: usize,
     pub over_max: usize,
 }
 
@@ -63,8 +66,10 @@ impl FrameStats {
             frames: s.len(),
             mean_ms: s.iter().sum::<f64>() / s.len() as f64,
             p50_ms: rank(0.50),
+            p95_ms: rank(0.95),
             p99_ms: rank(0.99),
             max_ms: *s.last().unwrap(),
+            over_budget: s.iter().filter(|&&x| x > P99_LIMIT_MS).count(),
             over_max: s.iter().filter(|&&x| x > MAX_LIMIT_MS).count(),
         })
     }
@@ -198,6 +203,184 @@ fn report(samples: &[f64], w: u32, h: u32, gpu: &str) {
     println!("{txt}Archivos: {}.csv / .txt", base.display());
 }
 
+/// Rendimiento jugable (`tools/rendimiento.sh`): con `OC_PERF=1` el juego
+/// arranca normal, sin rutas ni demos, con un overlay en pantalla (FPS,
+/// fotograma medio, p95/p99 de los últimos ~600 fotogramas y peor de la
+/// sesión; F3 lo oculta/muestra) y graba el resumen de la sesión libre en
+/// `OC_PERF_LOG` (si no se da, `logs/rendimiento-<epoch>.log`). El log se
+/// reescribe cada 5 s y al salir, para que quede aunque se cierre de golpe.
+/// Los 3 primeros segundos no cuentan (carga de la escena).
+pub fn perf_enabled() -> bool {
+    std::env::var("OC_PERF").is_ok_and(|v| v == "1")
+}
+
+const PERF_WARMUP_S: f64 = 3.0;
+const PERF_WINDOW_FRAMES: usize = 600;
+
+#[derive(Component)]
+struct PerfOverlay;
+
+#[derive(Component)]
+struct PerfOverlayText;
+
+#[derive(Resource)]
+struct PerfSession {
+    start: Option<f64>,
+    samples: Vec<f64>,
+    last_flush: f64,
+    last_overlay: f64,
+    visible: bool,
+    written: bool,
+}
+
+impl Default for PerfSession {
+    fn default() -> Self {
+        Self { start: None, samples: Vec::new(), last_flush: 0.0, last_overlay: 0.0, visible: true, written: false }
+    }
+}
+
+pub struct PerfPlugin;
+
+impl Plugin for PerfPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<PerfSession>()
+            .add_systems(Startup, spawn_perf_overlay)
+            .add_systems(Last, drive_perf);
+    }
+}
+
+fn spawn_perf_overlay(mut commands: Commands) {
+    commands
+        .spawn((
+            PerfOverlay,
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Percent(50.0),
+                top: Val::Px(14.0),
+                width: Val::Px(360.0),
+                margin: UiRect::left(Val::Px(-180.0)),
+                padding: UiRect::all(Val::Px(10.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(8.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.04, 0.06, 0.09, 0.78)),
+            BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.22)),
+            ZIndex(30),
+        ))
+        .with_children(|p| {
+            p.spawn((
+                PerfOverlayText,
+                Text::new("Rendimiento: calentando…"),
+                TextFont { font_size: bevy::text::FontSize::Px(17.0), ..default() },
+                TextColor(Color::srgb(0.95, 0.96, 0.94)),
+            ));
+        });
+}
+
+fn perf_log_path() -> std::path::PathBuf {
+    if let Ok(path) = std::env::var("OC_PERF_LOG")
+        && !path.is_empty()
+    {
+        return std::path::PathBuf::from(path);
+    }
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    std::path::PathBuf::from(format!("logs/rendimiento-{ts}.log"))
+}
+
+fn write_perf_log(session: &PerfSession, w: u32, h: u32, gpu: &str, elapsed_s: f64) {
+    let Some(s) = FrameStats::from_ms(&session.samples) else { return };
+    let path = perf_log_path();
+    if let Some(dir) = path.parent()
+        && !dir.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    // El script deja la cabecera (fecha, commit, máquina) en el mismo archivo;
+    // aquí solo se añade/reemplaza el bloque de la sesión entre marcadores.
+    let block = format!(
+        "== Sesión de juego libre ==\n\
+         GPU: {gpu}\nResolución: {w} × {h}\n\
+         Duración medida: {elapsed_s:.0} s (sin los {PERF_WARMUP_S:.0} s de calentamiento)\n\
+         Fotogramas: {}\nFPS medio: {:.1}\n\
+         Fotograma medio: {:.2} ms · p50 {:.2} · p95 {:.2} · p99 {:.2} · peor {:.2} ms\n\
+         Fotogramas > {P99_LIMIT_MS} ms: {} · > {MAX_LIMIT_MS} ms: {}\n\
+         Objetivo 60 FPS (p99 ≤ {P99_LIMIT_MS} ms): {}\n",
+        s.frames,
+        1000.0 / s.mean_ms,
+        s.mean_ms,
+        s.p50_ms,
+        s.p95_ms,
+        s.p99_ms,
+        s.max_ms,
+        s.over_budget,
+        s.over_max,
+        if s.passes() { "CUMPLE" } else { "NO CUMPLE" },
+    );
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let head = existing.split("== Sesión de juego libre ==").next().unwrap_or("");
+    let _ = std::fs::write(&path, format!("{head}{block}"));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drive_perf(
+    mut session: ResMut<PerfSession>,
+    time: Res<Time<Real>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
+    windows: Query<&Window>,
+    mut panel: Query<&mut Visibility, With<PerfOverlay>>,
+    mut overlay: Query<&mut Text, With<PerfOverlayText>>,
+    mut exits: MessageReader<AppExit>,
+) {
+    if keys.just_pressed(KeyCode::F3) {
+        session.visible = !session.visible;
+        if let Ok(mut vis) = panel.single_mut() {
+            *vis = if session.visible { Visibility::Inherited } else { Visibility::Hidden };
+        }
+    }
+    let now = time.elapsed_secs_f64();
+    let t0 = *session.start.get_or_insert(now);
+    let elapsed = now - t0;
+    if elapsed >= PERF_WARMUP_S {
+        let delta_ms = time.delta_secs_f64() * 1000.0;
+        if delta_ms > 0.0 && delta_ms < 1000.0 {
+            session.samples.push(delta_ms);
+        }
+    }
+    let exiting = exits.read().next().is_some();
+    if (exiting && !session.written) || (elapsed - session.last_flush >= 5.0 && !session.samples.is_empty()) {
+        session.last_flush = elapsed;
+        session.written = exiting;
+        let (w, h) = windows.single().map(|win| (win.physical_width(), win.physical_height())).unwrap_or((0, 0));
+        let gpu = adapter.as_ref().map(|a| format!("{} ({:?})", a.name, a.backend)).unwrap_or_else(|| "desconocida".into());
+        write_perf_log(&session, w, h, &gpu, (elapsed - PERF_WARMUP_S).max(0.0));
+    }
+    if elapsed - session.last_overlay < 0.25 {
+        return;
+    }
+    session.last_overlay = elapsed;
+    let Ok(mut text) = overlay.single_mut() else { return };
+    if elapsed < PERF_WARMUP_S {
+        **text = "Rendimiento: calentando…".into();
+        return;
+    }
+    let tail = &session.samples[session.samples.len().saturating_sub(PERF_WINDOW_FRAMES)..];
+    if let Some(win) = FrameStats::from_ms(tail)
+        && let Some(all) = FrameStats::from_ms(&session.samples)
+    {
+        **text = format!(
+            "{:.0} FPS · {:.2} ms · p95 {:.2} · p99 {:.2}\nSesión: peor {:.2} ms · >33,3 ms: {} · F3 ocultar",
+            1000.0 / win.mean_ms,
+            win.mean_ms,
+            win.p95_ms,
+            win.p99_ms,
+            all.max_ms,
+            all.over_max,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,7 +390,8 @@ mod tests {
         let mut v: Vec<f64> = (1..=100).map(f64::from).collect();
         v.reverse();
         let s = FrameStats::from_ms(&v).unwrap();
-        assert_eq!((s.p50_ms, s.p99_ms, s.max_ms, s.frames), (50.0, 99.0, 100.0, 100));
+        assert_eq!((s.p50_ms, s.p95_ms, s.p99_ms, s.max_ms, s.frames), (50.0, 95.0, 99.0, 100.0, 100));
+        assert_eq!(s.over_budget, 84);
         assert_eq!(s.over_max, 67);
         assert!(!s.passes());
         let ok = FrameStats::from_ms(&[8.0; 600]).unwrap();

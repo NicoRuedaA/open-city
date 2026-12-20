@@ -5,3 +5,4 @@ bench/
 assets/generated/
 .cache/
 tools/rocketbox/node_modules/
+logs/
