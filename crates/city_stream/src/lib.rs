@@ -202,11 +202,55 @@ fn node_active(parcels: &LoadedParcels, parcel: ParcelId, node: StructuralNodeId
         .is_none_or(|n| n.state != NodeState::Collapsed)
 }
 
+/// Huella de los nodos colapsados por parcela cargada. `structural_hash`
+/// no sirve de clave: es la huella del manifiesto y no se actualiza al
+/// colapsar. Barrer los nodos (cientos por parcela) es mucho más barato
+/// que barrer todas las entidades de malla/colisión (miles) cada fotograma.
+fn collapsed_fingerprints(parcels: &LoadedParcels, out: &mut BTreeMap<ParcelId, u64>) {
+    out.clear();
+    for (id, p) in &parcels.0 {
+        // FNV-1a sobre los id colapsados en orden de grafo.
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for n in p.graph.nodes() {
+            if n.state == NodeState::Collapsed {
+                h ^= n.id.0 as u64;
+                h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        }
+        out.insert(*id, h);
+    }
+}
+
+/// Estado de barrido de un `sync_struct_active_*`: huellas del último
+/// barrido completo. Sin cambios de colapso ni entidades nuevas, el
+/// resultado sería el mismo y se salta el barrido entero.
+#[derive(Default)]
+pub struct SyncCache {
+    last: Option<BTreeMap<ParcelId, u64>>,
+    current: BTreeMap<ParcelId, u64>,
+}
+
+impl SyncCache {
+    fn needs_sweep(&mut self, parcels: &LoadedParcels, any_added: bool) -> bool {
+        collapsed_fingerprints(parcels, &mut self.current);
+        if !any_added && self.last.as_ref() == Some(&self.current) {
+            return false;
+        }
+        self.last = Some(std::mem::take(&mut self.current));
+        true
+    }
+}
+
 pub fn sync_struct_active_meshes(
     parcels: Res<LoadedParcels>,
     mut commands: Commands,
+    mut cache: Local<SyncCache>,
+    added: Query<(), Added<StructMesh>>,
     q: Query<(Entity, &StructMesh, Option<&StructActive>)>,
 ) {
+    if !cache.needs_sweep(&parcels, !added.is_empty()) {
+        return;
+    }
     for (e, m, cur) in &q {
         let want = StructActive(node_active(&parcels, m.parcel, m.node));
         if cur != Some(&want) {
@@ -218,8 +262,13 @@ pub fn sync_struct_active_meshes(
 pub fn sync_struct_active_colliders(
     parcels: Res<LoadedParcels>,
     mut commands: Commands,
+    mut cache: Local<SyncCache>,
+    added: Query<(), Added<StructCollider>>,
     q: Query<(Entity, &StructCollider, Option<&StructActive>)>,
 ) {
+    if !cache.needs_sweep(&parcels, !added.is_empty()) {
+        return;
+    }
     for (e, c, cur) in &q {
         let want = StructActive(node_active(&parcels, c.parcel, c.node));
         if cur != Some(&want) {
@@ -236,15 +285,20 @@ pub fn select_parcel_layers(
     bounds: Query<&ParcelBounds>,
     mut commands: Commands,
     roots: Query<(Entity, &ParcelLayerRoot, Option<&LayerShown>)>,
+    mut prev: Local<BTreeMap<ParcelId, ParcelStreamState>>,
+    mut states: Local<BTreeMap<ParcelId, ParcelStreamState>>,
 ) {
-    let mut states: BTreeMap<ParcelId, ParcelStreamState> = BTreeMap::new();
+    // Mapas reutilizados entre fotogramas (antes: un BTreeMap nuevo por
+    // fotograma) e histéresis de LOD para no alternar capas en el umbral.
+    states.clear();
     for b in &bounds {
         let Some(p) = parcels.0.get(&b.parcel) else { continue };
         let d = distance_to_parcel(&p.placement, viewer.0, b.height_m as f64);
         // Excepción de LOD2 → LOD1 si hay algún nodo colapsado (documento 04 §1).
         let exterior_collapsed = p.graph.nodes().iter().any(|n| n.state == NodeState::Collapsed);
         let portal_open = p.doors.keys().any(|&uid| door_open(p, holds.as_deref(), uid));
-        states.insert(b.parcel, parcel_stream_state(d, false, portal_open, exterior_collapsed));
+        let st = parcel_stream_state_hysteresis(prev.get(&b.parcel).copied(), d, false, portal_open, exterior_collapsed);
+        states.insert(b.parcel, st);
     }
     for (e, r, cur) in &roots {
         let Some(st) = states.get(&r.parcel) else { continue };
@@ -259,4 +313,5 @@ pub fn select_parcel_layers(
             commands.entity(e).insert(want);
         }
     }
+    std::mem::swap(&mut *prev, &mut *states);
 }

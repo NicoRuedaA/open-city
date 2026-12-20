@@ -4,8 +4,9 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use city_sim::ParcelSim;
-use city_stream::{LayerReady, ParcelBounds, ParcelLayer, ParcelLayerRoot};
+use city_stream::{LayerReady, ParcelBounds, ParcelLayer, ParcelLayerRoot, ViewerPos};
 use city_types::*;
+use std::collections::VecDeque;
 
 /// Altura envolvente del piloto para la distancia de LOD (3 plantas de 3,5 m; tools/blender/pilot_build.py).
 pub const PILOT_HEIGHT_M: f32 = 10.5;
@@ -132,7 +133,22 @@ pub fn load_parcel_sim(assets_root: &std::path::Path, folder: &str) -> Result<Pa
     ParcelSim::from_manifest(&m, folder).map_err(|e| e.to_string())
 }
 
-/// Atiende [`city_stream::LoadParcel`] y [`city_stream::UnloadParcel`].
+/// Parcelas que entran/salen por fotograma como mucho. Cargar una parcela
+/// es trabajo síncrono en el hilo principal (leer y expandir el manifiesto)
+/// más cinco escenas GLB que instanciar y subir a GPU; al cruzar un borde
+/// de chunk pueden pedirse decenas a la vez y eso es un tirón seguro. La
+/// cola las reparte entre fotogramas, las más cercanas primero.
+const MAX_LOADS_PER_FRAME: usize = 2;
+const MAX_UNLOADS_PER_FRAME: usize = 2;
+
+#[derive(Default)]
+pub struct StreamingQueue {
+    loads: VecDeque<ParcelId>,
+    unloads: VecDeque<ParcelId>,
+}
+
+/// Atiende [`city_stream::LoadParcel`] y [`city_stream::UnloadParcel`],
+/// con presupuesto por fotograma (ver [`MAX_LOADS_PER_FRAME`]).
 #[allow(clippy::too_many_arguments)]
 pub fn apply_streaming(
     mut commands: Commands,
@@ -146,8 +162,38 @@ pub fn apply_streaming(
     mut to_unload: MessageReader<city_stream::UnloadParcel>,
     debris: Query<(Entity, &city_stream::Debris, &Transform)>,
     mut debris_cache: ResMut<city_stream::DebrisCache>,
+    viewer: Option<Res<ViewerPos>>,
+    mut queue: Local<StreamingQueue>,
 ) {
+    // `update_streaming` repite la petición cada fotograma hasta que la
+    // parcela consta cargada/descargada: la cola deduplica y una petición
+    // contraria cancela la encolada.
     for city_stream::UnloadParcel(id) in to_unload.read() {
+        queue.loads.retain(|q| q != id);
+        if (loaded.0.contains_key(id) || roots.0.contains_key(id)) && !queue.unloads.contains(id) {
+            queue.unloads.push_back(*id);
+        }
+    }
+    for city_stream::LoadParcel(id) in to_load.read() {
+        queue.unloads.retain(|q| q != id);
+        if !loaded.0.contains_key(id) && !queue.loads.contains(id) {
+            queue.loads.push_back(*id);
+        }
+    }
+    if let Some(viewer) = viewer.as_deref() {
+        let dist2 = |id: &ParcelId| {
+            catalog.0.get(id).map_or(f64::MAX, |e| {
+                let c = e.placement.center_m();
+                (c[0] - viewer.0[0]).powi(2) + (c[1] - viewer.0[2]).powi(2)
+            })
+        };
+        queue.loads.make_contiguous().sort_by(|a, b| dist2(a).total_cmp(&dist2(b)));
+    }
+    let mut unloaded = 0;
+    while unloaded < MAX_UNLOADS_PER_FRAME {
+        let Some(id) = queue.unloads.pop_front() else { break };
+        unloaded += 1;
+        let id = &id;
         if let Some(sim) = loaded.0.remove(id) {
             cache.0.insert(*id, sim);
         }
@@ -167,7 +213,11 @@ pub fn apply_streaming(
         }
         info!("parcela descargada: {id:?}");
     }
-    for city_stream::LoadParcel(id) in to_load.read() {
+    let mut loaded_now = 0;
+    while loaded_now < MAX_LOADS_PER_FRAME {
+        let Some(id) = queue.loads.pop_front() else { break };
+        loaded_now += 1;
+        let id = &id;
         if loaded.0.contains_key(id) {
             continue;
         }

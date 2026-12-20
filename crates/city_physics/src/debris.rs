@@ -37,6 +37,12 @@ pub const DEBRIS_MAX_PER_NODE: usize = 128;
 pub const DEBRIS_MAX_PER_BATCH: usize = 600;
 /// Fragmentos máximos vivos en escena; al superarlo caen los dormidos viejos.
 pub const DEBRIS_MAX_TOTAL: usize = 740;
+/// Fragmentos máximos creados en un solo fotograma. Una cascada puede
+/// vencer el retardo de decenas de nodos a la vez: crear cientos de
+/// cuerpos rígidos (más sus visuales y montículos) en un fotograma es un
+/// tirón; los nodos que no caben siguen crujiendo y se rompen en los
+/// fotogramas siguientes, con el mismo total de fragmentos.
+pub const DEBRIS_MAX_PER_FRAME: usize = 192;
 /// Área de superficie (m²) que representa un fragmento típico.
 const AREA_PER_FRAGMENT_M2: f32 = 0.45;
 
@@ -232,11 +238,12 @@ pub fn step_collapsing(
     existing: Query<(Entity, &Debris, Has<Sleeping>)>,
 ) {
     let dt = time.delta_secs();
-    let mut finishing: Vec<Entity> = Vec::new();
+    // (entidad, exceso sobre el retardo): los que más llevan esperando, primero.
+    let mut finishing: Vec<(Entity, f32)> = Vec::new();
     for (e, _, _, mut col, _) in &mut nodes {
         col.age += dt;
         if col.age >= col.delay {
-            finishing.push(e);
+            finishing.push((e, col.age - col.delay));
         }
     }
     if finishing.is_empty() {
@@ -244,6 +251,11 @@ pub fn step_collapsing(
     }
     // Presupuesto de la tanda: una cascada grande reparte, no multiplica.
     let budget = (DEBRIS_MAX_PER_BATCH / finishing.len()).clamp(24, DEBRIS_MAX_PER_NODE);
+    // Y presupuesto por fotograma: solo se rompen los nodos que caben; el
+    // resto conserva su `Collapsing` y entra en fotogramas siguientes.
+    finishing.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let per_frame = (DEBRIS_MAX_PER_FRAME / budget).max(1);
+    let finishing: Vec<Entity> = finishing.into_iter().take(per_frame).map(|(e, _)| e).collect();
     let mut alive = existing.iter().count();
     // Techo total: fuera los dormidos más viejos antes de crear más.
     if alive + budget * finishing.len() > DEBRIS_MAX_TOTAL {

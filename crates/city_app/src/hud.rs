@@ -441,6 +441,7 @@ fn to_map(center: Vec3, x: f32, z: f32) -> Vec2 {
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn minimap_update(
     time: Res<Time>,
     driving: Res<Driving>,
@@ -462,6 +463,7 @@ fn minimap_update(
         &mut BackgroundColor,
         &mut UiTransform,
     )>,
+    mut dots: Local<Vec<(Vec3, bool)>>,
 ) {
     let Ok(pt) = player.single() else { return };
     let car_t = driving.0.and_then(|e| cars.get(e).ok());
@@ -476,7 +478,8 @@ fn minimap_update(
     };
     let heading = fwd.x.atan2(-fwd.z);
     // Puntos: patrullas primero (grandes, sirena), agentes después.
-    let mut dots: Vec<(Vec3, bool)> = police_cars.iter().map(|t| (t.translation, true)).collect();
+    dots.clear();
+    dots.extend(police_cars.iter().map(|t| (t.translation, true)));
     dots.extend(police.iter().map(|t| (t.translation, false)));
     let siren_blue = (time.elapsed_secs() * 2.5) as u32 % 2 == 0;
     for (feature, grid, dot, arrow, objective, avenue, mut node, mut vis, mut bg, mut tf) in
@@ -487,27 +490,21 @@ fn minimap_update(
             let a = to_map(center, f.0, f.1);
             let b = to_map(center, f.2, f.3);
             let visible = b.x > 0.0 && a.x < MAP_PX && b.y > 0.0 && a.y < MAP_PX;
-            *vis = if visible {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            };
-            node.left = Val::Px(a.x);
-            node.top = Val::Px(a.y);
-            node.width = Val::Px((b.x - a.x).max(1.0));
-            node.height = Val::Px((b.y - a.y).max(1.0));
+            let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
+            if *vis != want_vis { *vis = want_vis; }
+            if node.left != Val::Px(a.x) { node.left = Val::Px(a.x); }
+            if node.top != Val::Px(a.y) { node.top = Val::Px(a.y); }
+            if node.width != Val::Px((b.x - a.x).max(1.0)) { node.width = Val::Px((b.x - a.x).max(1.0)); }
+            if node.height != Val::Px((b.y - a.y).max(1.0)) { node.height = Val::Px((b.y - a.y).max(1.0)); }
         } else if avenue.is_some() {
             // Centro de la banda en (384, 181); rota sobre su centro.
             let c = to_map(center, 384.0, 181.0);
             let visible =
                 c.x > -160.0 && c.x < MAP_PX + 160.0 && c.y > -60.0 && c.y < MAP_PX + 60.0;
-            *vis = if visible {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            };
-            node.left = Val::Px(c.x - 150.0 * MAP_SCALE);
-            node.top = Val::Px(c.y - 11.0 * MAP_SCALE);
+            let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
+            if *vis != want_vis { *vis = want_vis; }
+            if node.left != Val::Px(c.x - 150.0 * MAP_SCALE) { node.left = Val::Px(c.x - 150.0 * MAP_SCALE); }
+            if node.top != Val::Px(c.y - 11.0 * MAP_SCALE) { node.top = Val::Px(c.y - 11.0 * MAP_SCALE); }
         } else if let Some(g) = grid {
             // Calles cada 64 m: líneas en múltiplos de 64 cerca del centro.
             let base = if g.vertical { center.x } else { center.z };
@@ -519,21 +516,18 @@ fn minimap_update(
                 to_map(center, center.x, at).y
             };
             let visible = (0.0..=MAP_PX).contains(&p);
-            *vis = if visible {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            };
+            let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
+            if *vis != want_vis { *vis = want_vis; }
             if g.vertical {
-                node.left = Val::Px(p);
-                node.top = Val::Px(0.0);
-                node.width = Val::Px(1.0);
-                node.height = Val::Px(MAP_PX);
+                if node.left != Val::Px(p) { node.left = Val::Px(p); }
+                if node.top != Val::Px(0.0) { node.top = Val::Px(0.0); }
+                if node.width != Val::Px(1.0) { node.width = Val::Px(1.0); }
+                if node.height != Val::Px(MAP_PX) { node.height = Val::Px(MAP_PX); }
             } else {
-                node.left = Val::Px(0.0);
-                node.top = Val::Px(p);
-                node.width = Val::Px(MAP_PX);
-                node.height = Val::Px(1.0);
+                if node.left != Val::Px(0.0) { node.left = Val::Px(0.0); }
+                if node.top != Val::Px(p) { node.top = Val::Px(p); }
+                if node.width != Val::Px(MAP_PX) { node.width = Val::Px(MAP_PX); }
+                if node.height != Val::Px(1.0) { node.height = Val::Px(1.0); }
             }
         } else if let Some(MapDot(i)) = dot {
             match dots.get(*i) {
@@ -542,12 +536,12 @@ fn minimap_update(
                     let p = to_map(center, pos.x, pos.z);
                     // Fuera de rango: pegado al borde, para saber por dónde viene.
                     let p = p.clamp(Vec2::splat(6.0), Vec2::splat(MAP_PX - 6.0));
-                    *vis = Visibility::Inherited;
-                    node.left = Val::Px(p.x - size / 2.0);
-                    node.top = Val::Px(p.y - size / 2.0);
-                    node.width = Val::Px(size);
-                    node.height = Val::Px(size);
-                    bg.0 = if *is_car {
+                    if *vis != Visibility::Inherited { *vis = Visibility::Inherited; }
+                    if node.left != Val::Px(p.x - size / 2.0) { node.left = Val::Px(p.x - size / 2.0); }
+                    if node.top != Val::Px(p.y - size / 2.0) { node.top = Val::Px(p.y - size / 2.0); }
+                    if node.width != Val::Px(size) { node.width = Val::Px(size); }
+                    if node.height != Val::Px(size) { node.height = Val::Px(size); }
+                    let want_bg = if *is_car {
                         if siren_blue {
                             Color::srgb(0.15, 0.35, 1.0)
                         } else {
@@ -556,8 +550,11 @@ fn minimap_update(
                     } else {
                         Color::srgb(1.0, 0.45, 0.1)
                     };
+                    if bg.0 != want_bg { bg.0 = want_bg; }
                 }
-                None => *vis = Visibility::Hidden,
+                None => {
+                    if *vis != Visibility::Hidden { *vis = Visibility::Hidden; }
+                }
             }
         } else if objective.is_some() {
             match (alert.0.level > 0)
@@ -568,14 +565,17 @@ fn minimap_update(
                 Some(pos) => {
                     let p = to_map(center, pos[0], pos[2])
                         .clamp(Vec2::splat(7.0), Vec2::splat(MAP_PX - 7.0));
-                    *vis = Visibility::Inherited;
-                    node.left = Val::Px(p.x - 5.0);
-                    node.top = Val::Px(p.y - 5.0);
+                    if *vis != Visibility::Inherited { *vis = Visibility::Inherited; }
+                    if node.left != Val::Px(p.x - 5.0) { node.left = Val::Px(p.x - 5.0); }
+                    if node.top != Val::Px(p.y - 5.0) { node.top = Val::Px(p.y - 5.0); }
                 }
-                None => *vis = Visibility::Hidden,
+                None => {
+                    if *vis != Visibility::Hidden { *vis = Visibility::Hidden; }
+                }
             }
         } else if arrow.is_some() {
-            tf.rotation = Rot2::radians(heading);
+            let want = Rot2::radians(heading);
+            if tf.rotation != want { tf.rotation = want; }
         }
     }
 }
@@ -983,14 +983,15 @@ fn hud_update(
         }
     }
     if let Ok((mut node, mut bg)) = fill.single_mut() {
-        node.width = Val::Percent((health.hp / MAX_HEALTH * 100.0).clamp(0.0, 100.0));
-        bg.0 = if health.hp > 50.0 {
+        if node.width != Val::Percent((health.hp / MAX_HEALTH * 100.0).clamp(0.0, 100.0)) { node.width = Val::Percent((health.hp / MAX_HEALTH * 100.0).clamp(0.0, 100.0)); }
+        let want_bg = if health.hp > 50.0 {
             Color::srgb(0.35, 0.85, 0.4)
         } else if health.hp > 25.0 {
             Color::srgb(0.95, 0.75, 0.25)
         } else {
             Color::srgb(0.9, 0.25, 0.2)
         };
+        if bg.0 != want_bg { bg.0 = want_bg; }
     }
     if let Ok(mut bg) = vignette.single_mut() {
         let recent = (1.0 - health.since_damage_s / 0.9).clamp(0.0, 1.0) * 0.30;
@@ -999,7 +1000,8 @@ fn hud_update(
         } else {
             0.0
         };
-        bg.0 = Color::srgba(0.55, 0.02, 0.02, recent.max(low));
+        let want_bg = Color::srgba(0.55, 0.02, 0.02, recent.max(low));
+        if bg.0 != want_bg { bg.0 = want_bg; }
     }
 }
 

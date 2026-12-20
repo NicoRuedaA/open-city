@@ -72,11 +72,26 @@ pub fn update_streaming(
     mut active: ResMut<ActiveChunks>,
     mut load: MessageWriter<LoadParcel>,
     mut unload: MessageWriter<UnloadParcel>,
+    mut last_viewer: Local<Option<[f64; 3]>>,
+    mut chunks: Local<std::collections::BTreeSet<ChunkCoord>>,
+    mut wanted: Local<std::collections::BTreeSet<ChunkCoord>>,
 ) {
-    let chunks: std::collections::BTreeSet<ChunkCoord> = catalog.0.values().map(|e| e.placement.owner_chunk()).collect();
-    let wanted: std::collections::BTreeSet<ChunkCoord> = wanted_chunks(chunks, &active, viewer.0).collect();
-    if wanted != active.0 {
-        active.0 = wanted;
+    // Los radios son de 256/288 m: recomputar los chunks activos (con sus
+    // asignaciones) cada fotograma no aporta nada si el observador apenas
+    // se ha movido. Los mensajes de carga/descarga sí se emiten siempre,
+    // para que una carga fallida se reintente.
+    let moved = last_viewer.is_none_or(|p| {
+        (viewer.0[0] - p[0]).powi(2) + (viewer.0[2] - p[2]).powi(2) >= 1.0
+    });
+    if moved {
+        *last_viewer = Some(viewer.0);
+        chunks.clear();
+        chunks.extend(catalog.0.values().map(|e| e.placement.owner_chunk()));
+        wanted.clear();
+        wanted.extend(wanted_chunks(chunks.iter().copied(), &active, viewer.0));
+        if *wanted != active.0 {
+            active.0.clone_from(&wanted);
+        }
     }
     for (id, e) in &catalog.0 {
         let want = active.0.contains(&e.placement.owner_chunk());

@@ -45,6 +45,43 @@ pub fn parcel_stream_state(
     }
 }
 
+/// Banda de histéresis (m) alrededor de cada umbral de LOD/interior: sin
+/// ella, quedarse justo en 60/150 m alterna la capa visible cada fotograma
+/// (visibilidad de miles de entidades + re-extracción de render).
+pub const LOD_HYSTERESIS_M: f32 = 4.0;
+
+/// Como [`parcel_stream_state`], pero conservando el estado anterior dentro
+/// de la banda de histéresis de cada umbral. Las excepciones (portal visto,
+/// colapso exterior) siguen mandando sobre la banda.
+pub fn parcel_stream_state_hysteresis(
+    prev: Option<ParcelStreamState>,
+    distance_m: f32,
+    sees_open_portal: bool,
+    access_portal_open: bool,
+    exterior_collapsed: bool,
+) -> ParcelStreamState {
+    let base = parcel_stream_state(distance_m, sees_open_portal, access_portal_open, exterior_collapsed);
+    let Some(prev) = prev else { return base };
+    let lod = match prev.lod {
+        Lod::Lod0 if distance_m < LOD0_MAX_DISTANCE_M + LOD_HYSTERESIS_M => Lod::Lod0,
+        Lod::Lod1
+            if !sees_open_portal
+                && distance_m >= LOD0_MAX_DISTANCE_M - LOD_HYSTERESIS_M
+                && (distance_m <= LOD2_MIN_DISTANCE_M + LOD_HYSTERESIS_M || exterior_collapsed) =>
+        {
+            Lod::Lod1
+        }
+        Lod::Lod2 if distance_m > LOD2_MIN_DISTANCE_M - LOD_HYSTERESIS_M && !exterior_collapsed => Lod::Lod2,
+        _ => base.lod,
+    };
+    let interior = if prev.interior {
+        lod == Lod::Lod0 && (distance_m < INTERIOR_LOAD_DISTANCE_M + LOD_HYSTERESIS_M || access_portal_open)
+    } else {
+        base.interior
+    };
+    ParcelStreamState { lod, collision: base.collision, interior }
+}
+
 /// Distancia de un punto (x, z) global a la caja envolvente horizontal de la parcela,
 /// con altura `height_m` sobre la cota base (Fases 1–2: cota 0).
 pub fn distance_to_parcel(p: &ParcelPlacement, cam: [f64; 3], height_m: f64) -> f32 {
@@ -78,6 +115,28 @@ mod tests {
         assert!(parcel_stream_state(29.0, false, false, false).interior);
         assert!(!parcel_stream_state(45.0, false, false, false).interior);
         assert!(parcel_stream_state(45.0, false, true, false).interior);
+    }
+
+    #[test]
+    fn lod_hysteresis_no_flips_on_threshold() {
+        let at = |prev, d| parcel_stream_state_hysteresis(prev, d, false, false, false);
+        // En el umbral de 60 m se conserva el LOD anterior en ambos sentidos.
+        assert_eq!(at(Some(parcel_stream_state(59.0, false, false, false)), 62.0).lod, Lod::Lod0);
+        assert_eq!(at(Some(parcel_stream_state(61.0, false, false, false)), 58.0).lod, Lod::Lod1);
+        // Fuera de la banda sí cambia, también saltando dos niveles.
+        assert_eq!(at(Some(parcel_stream_state(59.0, false, false, false)), 65.0).lod, Lod::Lod1);
+        assert_eq!(at(Some(parcel_stream_state(200.0, false, false, false)), 148.0).lod, Lod::Lod2);
+        assert_eq!(at(Some(parcel_stream_state(200.0, false, false, false)), 145.0).lod, Lod::Lod1);
+        assert_eq!(at(Some(parcel_stream_state(200.0, false, false, false)), 10.0).lod, Lod::Lod0);
+        // La excepción de colapso manda sobre la banda de LOD2.
+        let collapsed = parcel_stream_state_hysteresis(Some(parcel_stream_state(200.0, false, false, false)), 200.0, false, false, true);
+        assert_eq!(collapsed.lod, Lod::Lod1);
+        // Interior: se conserva hasta 34 m si ya estaba cargado.
+        let inside = parcel_stream_state(20.0, false, false, false);
+        assert!(at(Some(inside), 32.0).interior);
+        assert!(!at(Some(inside), 40.0).interior);
+        // Sin estado anterior equivale a la selección sin histéresis.
+        assert_eq!(at(None, 62.0), parcel_stream_state(62.0, false, false, false));
     }
 
     #[test]

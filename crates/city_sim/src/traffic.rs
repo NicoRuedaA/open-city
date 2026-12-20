@@ -658,6 +658,9 @@ pub struct TrafficSim {
     pub tick: u64,
     destinations: std::collections::BTreeMap<u32, Destination>,
     next_id: u32,
+    /// Buffers de trabajo de `step`, reutilizados entre pasos (64 Hz).
+    scratch_acc: Vec<f32>,
+    scratch_lateral: Vec<f32>,
 }
 
 fn idm(a: f32, v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
@@ -689,7 +692,7 @@ impl TrafficSim {
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
-        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id }
+        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new() }
     }
 
     /// Índice del vehículo `id` en [`Self::vehicles`].
@@ -1154,8 +1157,12 @@ impl TrafficSim {
     /// Un paso de simulación de `dt` segundos.
     pub fn step(&mut self, dt: f32, obstacles: &[Obstacle]) {
         self.update_signals(dt);
-        let mut acc = vec![0.0f32; self.vehicles.len()];
-        let mut lateral = vec![0.0f32; self.vehicles.len()];
+        let mut acc = std::mem::take(&mut self.scratch_acc);
+        acc.clear();
+        acc.resize(self.vehicles.len(), 0.0);
+        let mut lateral = std::mem::take(&mut self.scratch_lateral);
+        lateral.clear();
+        lateral.resize(self.vehicles.len(), 0.0);
         for (i, me) in self.vehicles.iter().enumerate() {
             let pull_over = self.should_pull_over(me);
             lateral[i] = if pull_over {
@@ -1250,6 +1257,8 @@ impl TrafficSim {
                 v.next = planned.or_else(|| Self::pick(graph, n, rng));
             }
         }
+        self.scratch_acc = acc;
+        self.scratch_lateral = lateral;
         self.tick += 1;
     }
 

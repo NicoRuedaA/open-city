@@ -221,11 +221,15 @@ const LOD_DIST: [f32; 2] = [18.0, 45.0];
 const MAX_WALK_PLAYBACK: f32 = 2.4;
 
 pub fn bench_count() -> Option<usize> {
-    std::env::var("OC_ROCKETBOX_BENCH").ok()?.parse().ok()
+    // Cacheado: se consulta cada fotograma (lod_swap, bench_drive) y el
+    // entorno no cambia en caliente.
+    static CACHED: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *CACHED.get_or_init(|| std::env::var("OC_ROCKETBOX_BENCH").ok()?.parse().ok())
 }
 
 fn pose_frozen() -> bool {
-    std::env::var("OC_ROCKETBOX_POSE").is_ok_and(|v| v == "1")
+    static CACHED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CACHED.get_or_init(|| std::env::var("OC_ROCKETBOX_POSE").is_ok_and(|v| v == "1"))
 }
 
 fn plaza_enabled() -> bool {
@@ -510,10 +514,18 @@ fn ensure_scenes(
     if !state.ready {
         return;
     }
+    // Presupuesto por fotograma: instanciar una escena esquelética de golpe
+    // (y todas a la vez al arrancar o tras un cambio de LOD en grupo) es un
+    // tirón; el resto entra en los fotogramas siguientes.
+    let mut spawned = 0;
     for (entity, mut avatar) in &mut avatars {
         if avatar.wrapper.is_some() {
             continue;
         }
+        if spawned >= 6 {
+            break;
+        }
+        spawned += 1;
         let wrapper = commands
             .spawn((
                 Name::new(format!("avatar {}", IDENTITIES[avatar.identity].0)),
@@ -546,7 +558,13 @@ fn configure_players(
     if !state.ready {
         return;
     }
+    // Presupuesto por fotograma: configurar clona los materiales de tinte
+    // de cada avatar; en grupo (arranque) eso es un tirón.
+    let mut configured = 0;
     for (entity, mut player) in &mut players {
+        if configured >= 4 {
+            break;
+        }
         // Sube por la jerarquía hasta el dueño del avatar.
         let mut cur = entity;
         let owner = loop {
@@ -565,6 +583,7 @@ fn configure_players(
             continue;
         }
         avatar.configured = true;
+        configured += 1;
         avatar.player_entity = Some(entity);
         let (identity, phase, tint, capsule) = (avatar.identity, avatar.phase, avatar.tint, avatar.capsule_entity);
         commands
@@ -744,6 +763,10 @@ fn lod_swap(
         return;
     }
     let Ok(cam_tf) = cam.single() else { return };
+    // Presupuesto por fotograma: cada intercambio elimina la escena y
+    // reinstancia otra (con sus materiales de tinte); si la cámara cruza
+    // un umbral con mucha gente a la vez, se reparte entre fotogramas.
+    let mut swapped = 0;
     for (gt, mut avatar) in &mut avatars {
         let d = cam_tf.translation.distance(gt.translation());
         let want = if d < LOD_DIST[0] - 2.0 {
@@ -756,6 +779,10 @@ fn lod_swap(
             avatar.lod
         };
         if want != avatar.lod {
+            if swapped >= 2 {
+                continue;
+            }
+            swapped += 1;
             if let Some(wrapper) = avatar.wrapper.take() {
                 commands.entity(wrapper).despawn();
             }

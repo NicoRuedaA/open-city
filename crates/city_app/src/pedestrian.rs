@@ -14,7 +14,7 @@ use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{DistrictNav, DistrictRoute, NavLink, NavPiece, ParcelNav};
 use city_sim::witness::{classify, Perception, PerceptionRadii};
 use city_stream::{door_open, DoorHolds, LoadedParcels};
-use city_types::{DistrictCoord, ParcelId, ParcelPlacement};
+use city_types::{DistrictCoord, NodeState, ParcelId, ParcelPlacement};
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::{BTreeMap, BTreeSet};
@@ -448,6 +448,22 @@ fn sync_world_state(
     let Some(loaded) = loaded else { return };
     let mut changed: BTreeSet<ParcelId> = BTreeSet::new();
     for (id, sim) in &loaded.0 {
+        // Comparación sin asignar: antes se construía un BTreeSet por
+        // parcela cargada en cada fotograma aunque no hubiera colapsos.
+        {
+            let entry = sent.entry(*id).or_default();
+            let mut count = 0usize;
+            let mut subset = true;
+            for n in sim.graph.nodes() {
+                if n.state == NodeState::Collapsed {
+                    count += 1;
+                    subset &= entry.contains(&n.id.0);
+                }
+            }
+            if subset && count == entry.len() {
+                continue;
+            }
+        }
         let now: BTreeSet<u32> = sim.collapsed().iter().map(|n| n.0).collect();
         let entry = sent.entry(*id).or_default();
         if !entry.is_subset(&now) {

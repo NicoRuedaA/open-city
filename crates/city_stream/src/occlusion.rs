@@ -64,9 +64,17 @@ pub fn reachable_rooms(start: Option<u32>, open_edges: &[RoomEdge]) -> BTreeSet<
     seen.into_iter().flatten().collect()
 }
 
+/// Firma de todo lo que decide la visibilidad por habitación: habitación
+/// de la cámara, puertas (guardadas y sujetas) y brecha por parcela, más
+/// el censo de volúmenes/enlaces/contenido. Si no cambia, el resultado es
+/// el mismo y se salta el BFS y el barrido de contenido de cada fotograma.
+type RoomSignature = (Vec<(ParcelId, Option<u32>, u64, bool)>, u64, usize, usize, usize);
+
 /// Calcula las habitaciones visibles y marca [`RoomVisible`] en el contenido interior.
 /// Necesita [`WorldAabb`] en los volúmenes de habitación y en el contenido interior (los calcula
 /// `city_render` a partir de las mallas cargadas).
+
+#[allow(clippy::too_many_arguments)]
 pub fn update_room_visibility(
     viewer: Res<ViewerPos>,
     parcels: Res<LoadedParcels>,
@@ -77,17 +85,56 @@ pub fn update_room_visibility(
     links: Query<(&NavLinkEnd, &WorldPoint)>,
     unassigned: Query<(Entity, &WorldAabb, &ParcelOf), (Without<InRoom>, Without<RoomVolume>)>,
     content: Query<(Entity, &InRoom, Option<&RoomVisible>)>,
+    mut last: Local<Option<RoomSignature>>,
 ) {
     let cam = viewer.0.map(|v| v as f32);
     let room_of = |parcel: ParcelId, p: [f32; 3]| {
         rooms.iter().find(|(r, b)| r.parcel == parcel && b.contains(p)).map(|(r, _)| r.id)
     };
     // Asignar contenido nuevo a su habitación.
+    let mut assigned_any = false;
     for (e, b, of) in &unassigned {
         if let Some(room) = room_of(of.0, b.center()) {
             commands.entity(e).insert(InRoom { parcel: of.0, room });
+            assigned_any = true;
         }
     }
+    let fnv = |mut h: u64, v: u64| {
+        h ^= v;
+        h.wrapping_mul(0x0000_0100_0000_01b3)
+    };
+    let mut holds_hash: u64 = 0xcbf2_9ce4_8422_2325;
+    if let Some(holds) = holds.as_deref() {
+        for ((parcel, uid), n) in &holds.0 {
+            holds_hash = fnv(fnv(fnv(holds_hash, parcel.0), *uid as u64), *n as u64);
+        }
+    }
+    let signature: RoomSignature = (
+        parcels
+            .0
+            .iter()
+            .map(|(id, sim)| {
+                let mut doors_hash: u64 = 0xcbf2_9ce4_8422_2325;
+                for (uid, open) in &sim.doors {
+                    doors_hash = fnv(doors_hash, (*uid as u64) << 1 | *open as u64);
+                }
+                let breached = sim
+                    .graph
+                    .nodes()
+                    .iter()
+                    .any(|n| n.state == city_types::NodeState::Collapsed && !n.is_ground_anchor);
+                (*id, room_of(*id, cam), doors_hash, breached)
+            })
+            .collect(),
+        holds_hash,
+        rooms.iter().count(),
+        links.iter().count(),
+        content.iter().count(),
+    );
+    if !assigned_any && last.as_ref() == Some(&signature) {
+        return;
+    }
+    *last = Some(signature);
     // Aristas abiertas por parcela: portales abiertos y escaleras (siempre abiertas).
     visible.0.clear();
     for (id, sim) in &parcels.0 {

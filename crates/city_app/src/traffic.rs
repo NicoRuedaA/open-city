@@ -369,25 +369,40 @@ fn step_traffic(
     peds: Query<(&Transform, &crate::pedestrian::Pedestrian)>,
     crowd: Query<&Transform, With<crate::rocketbox::RocketboxPed>>,
     mut cars: Query<(&AiCar, &mut Transform), (Without<crate::pedestrian::Pedestrian>, Without<crate::rocketbox::RocketboxPed>)>,
+    mut obstacles: Local<[Vec<Obstacle>; 2]>,
 ) {
-    let mut obstacles: Vec<Obstacle> = Vec::new();
+    // Obstáculos repartidos por zona (0 distrito, 1 plaza) con margen de
+    // 35 m sobre la frontera x=256: cada simulación solo comprueba los
+    // suyos (antes, las dos comprobaban todos, a 64 Hz). El margen cubre
+    // el alcance de `obstacle_gap` (30 m) a ambos lados de la frontera.
+    for v in obstacles.iter_mut() {
+        v.clear();
+    }
+    let mut push = |o: Obstacle| {
+        if o.pos[0] < 256.0 + 35.0 {
+            obstacles[0].push(o);
+        }
+        if o.pos[0] > 256.0 - 35.0 {
+            obstacles[1].push(o);
+        }
+    };
     for t in &player {
-        obstacles.push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4 });
+        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4 });
     }
     for t in &player_cars {
-        obstacles.push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 2.4 });
+        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 2.4 });
     }
     for (t, p) in &peds {
         if p.placed && t.translation.y < 2.0 {
-            obstacles.push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35 });
+            push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35 });
         }
     }
     for t in &crowd {
-        obstacles.push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35 });
+        push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35 });
     }
     let dt = time.delta_secs();
-    for sim in &mut traffic.0 {
-        sim.step(dt, &obstacles);
+    for (i, sim) in traffic.0.iter_mut().enumerate() {
+        sim.step(dt, &obstacles[i.min(1)]);
     }
     // Paradas del bus: al llegar a la marquesina espera unos segundos y
     // sigue a la siguiente (la ruta da la vuelta por el perímetro).

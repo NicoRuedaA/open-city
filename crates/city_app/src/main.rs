@@ -116,6 +116,13 @@ fn main() {
         }
     };
     let mut app = App::new();
+    // Anti-espiral de tirones: con el max_delta por defecto (250 ms), un
+    // fotograma malo de ~144 ms se recupera ejecutando ~9 pasos fijos
+    // (física Avian + Tnua + tráfico + sim) en el fotograma siguiente, que
+    // sale aún peor. Con 50 ms son como mucho 3-4 pasos: bajo un tirón
+    // mayor el juego va un instante a cámara lenta en vez de encadenar
+    // fotogramas malos. A ritmo normal (<= 50 ms/fotograma) no cambia nada.
+    app.insert_resource(Time::<Virtual>::from_max_delta(std::time::Duration::from_millis(50)));
     app
         .add_plugins(
             DefaultPlugins
@@ -471,6 +478,7 @@ fn report_contract(
 /// fija la cámara en cada fotograma (el ratón real no la gira durante
 /// la captura); `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
 /// desplazamiento, mirándolo (para capturas en movimiento).
+#[allow(clippy::too_many_arguments)]
 fn auto_screenshot(
     time: Res<Time>,
     mut frame: Local<u32>,
@@ -480,8 +488,12 @@ fn auto_screenshot(
     player: Query<&Transform, With<city_physics::character::PlayerCharacter>>,
     mut mode: ResMut<CameraMode>,
     mut exit: MessageWriter<AppExit>,
+    mut cached_path: Local<Option<Option<String>>>,
 ) {
-    let Ok(path) = std::env::var("OC_SCREENSHOT") else { return };
+    // El entorno no cambia en caliente: leerlo cada fotograma (con su
+    // asignación) es trabajo inútil en el camino caliente.
+    let path = cached_path.get_or_insert_with(|| std::env::var("OC_SCREENSHOT").ok());
+    let Some(path) = path.clone() else { return };
     *frame += 1;
     // Un fotograma o una lista "270,330,420,900" para secuencias (antes /
     // impacto / colapso / después en la misma partida): cada captura lleva
@@ -576,6 +588,9 @@ fn apply_explosions(
     prims: Query<(&bevy::camera::primitives::Aabb, &GlobalTransform)>,
     marks: Query<&city_stream::DamageMark>,
 ) {
+    if explosions.is_empty() {
+        return; // sin explosión no hay nada que barrer (antes: HashSet por fotograma)
+    }
     use std::collections::{BTreeMap, HashSet};
     let mut marked: HashSet<(ParcelId, StructuralNodeId)> =
         marks.iter().map(|m| (m.parcel, m.node)).collect();
