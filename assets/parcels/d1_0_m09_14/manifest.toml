@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 28608
-generator_version = 8
+generator_version = 10
 place = "Frente sureste, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.652619, 39.574104]
 rotation_deg = 0.00

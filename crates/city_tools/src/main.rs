@@ -10,6 +10,7 @@ mod layers;
 mod meshy;
 mod parcel;
 mod polyhaven;
+mod quaternius;
 mod rocketbox;
 
 use clap::{Parser, Subcommand};
@@ -192,6 +193,7 @@ fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
     rocketbox::validate(root, &mut r);
     meshy::validate(root, &mut r);
     polyhaven::validate(root, &mut r);
+    quaternius::validate(root, &mut r);
     r.print();
     let n = r.errors();
     println!("\n{} parcelas; {n} errores", loaded.len());
@@ -296,6 +298,46 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              brazos y las poses de dedos son procedurales propios del proyecto \
              (`city_app::weapon`), licencia CC0-1.0. No se incorporó ningún asset ni \
              código de Handcraft ni de otros repositorios de animación de manos.\n",
+        );
+    }
+    if root.join("assets/quaternius/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Cocina y baño de los pisos tipo (Quaternius, CC0)\n\n\
+             La nevera, el horno, el fregadero, la bañera, el WC, el lavabo, \
+             la lavadora y el toallero de los pisos tipo héroe de planta baja \
+             del frente de la plaza son modelos del Ultimate House Interior \
+             Pack de Quaternius \
+             (https://quaternius.com/packs/ultimatehomeinterior.html, licencia \
+             CC0 en la ficha del pack), bajados como piezas sueltas de Poly \
+             Pizza porque la descarga directa del pack es una carpeta de \
+             Google Drive con la cuota excedida el 2026-12-20. Cada ficha de \
+             Poly Pizza declara «Public Domain (CC0)», verificado el \
+             2026-12-20; son modelos anteriores al cambio de licencia de \
+             Quaternius a QAL en 2026 y el CC0 concedido es irrevocable. \
+             Atribución no obligatoria. Se normalizaron a metros (la escala \
+             de autor es ~1,8x), con nodos hi/lo y recoloreo a porcelana \
+             clara y tonos apagados; la encimera corrida, los muebles altos, \
+             el azulejo, el mueble del lavabo y el espejo son procedurales \
+             propios (`city_render::interior`), licencia CC0-1.0. \
+             Procedencia, URLs, hashes y dimensiones en \
+             `assets/quaternius/README.md` y `assets/quaternius/manifiesto.json`; \
+             descarga reproducible con `tools/quaternius/import.py`.\n",
+        );
+    }
+    if root.join("assets/polyhaven/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Muebles de la habitación piloto (Poly Haven, CC0)\n\n\
+             El sofá, las mesas, el mueble de TV, la TV, la estantería, las \
+             sillas, la cama, la mesilla, el sillón y las lámparas de la \
+             habitación piloto de la planta baja de `d1_0_m05_14` son modelos \
+             de Poly Haven (https://polyhaven.com), licencia CC0 \
+             (https://polyhaven.com/license), con autoría por modelo en el \
+             manifiesto; atribución no obligatoria. La alfombra y los libros \
+             de la estantería son procedurales propios \
+             (`city_render::polyhaven`), licencia CC0-1.0. Procedencia, \
+             presupuestos y hashes en `assets/polyhaven/README.md` y \
+             `assets/polyhaven/manifiesto.json`; importación reproducible con \
+             `tools/polyhaven/import.py`.\n",
         );
     }
     if root.join("assets/vegetation/manifiesto.json").exists() {

@@ -1,5 +1,5 @@
 {
-  "provenance": "Armas de Quaternius con licencia CC0-1.0 (dominio público), descargadas de Poly Pizza con tools/quaternius/import.py. Licencia verificada en cada ficha el 2026-12-20 («Public Domain (CC0)», modelos de 2021/2022, anteriores al cambio a QAL de Quaternius en 2026; el CC0 concedido es irrevocable y permite redistribuir en este repo abierto). Atribución no obligatoria; queda registrada aquí y en CREDITS.md.",
+  "provenance": "Modelos de Quaternius con licencia CC0-1.0 (dominio público), descargados de Poly Pizza con tools/quaternius/import.py: las armas del Ultimate Guns Pack y la cocina/baño del Ultimate House Interior Pack (https://quaternius.com/packs/ultimatehomeinterior.html, CC0 en la ficha del pack; su descarga directa es una carpeta de Google Drive con la cuota excedida el 2026-12-20, por eso las piezas sueltas de Poly Pizza). Licencia verificada en cada ficha el 2026-12-20 («Public Domain (CC0)», modelos anteriores al cambio a QAL de Quaternius en 2026; el CC0 concedido es irrevocable y permite redistribuir en este repo abierto). Atribución no obligatoria; queda registrada aquí y en CREDITS.md.",
   "models": [
     {
       "name": "rifle",
@@ -54,6 +54,198 @@
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "bytes": 62624,
       "sha256": "121d11f22793c397c64868cd6a386950e0822a27b852cc17243e2cf1f6b72d5a"
+    },
+    {
+      "name": "cocina_nevera",
+      "file": "cocina_nevera.glb",
+      "title": "Kitchen Fridge",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "8sjRm8fnHh",
+      "download_url": "https://static.poly.pizza/f4b6db1d-0eed-48b1-9a59-df879aaee393.glb",
+      "source_sha256": "65437d539065381839fdfdff5ea10b7133d28e762e38ff1b6d7e3723f798e408",
+      "poly_pizza_url": "https://poly.pizza/m/8sjRm8fnHh",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.75,
+        1.912,
+        0.752
+      ],
+      "source_tris": 404,
+      "hi_tris": 404,
+      "lo_tris": 181,
+      "bytes": 26412,
+      "sha256": "f3377bf1739fdae6c9f56fbdabefb34ac4b2369697c37a8324421b74a75c063c"
+    },
+    {
+      "name": "cocina_horno",
+      "file": "cocina_horno.glb",
+      "title": "Oven (Kitchen_Oven_Large)",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "VNjPRwui7t",
+      "download_url": "https://static.poly.pizza/9da28115-a156-414e-ab66-159052279eaf.glb",
+      "source_sha256": "be6d232fd72e4b4177b86717a8fd638c627a122ab0aa1e5dade1132443c60b06",
+      "poly_pizza_url": "https://poly.pizza/m/VNjPRwui7t",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.62,
+        0.843,
+        0.567
+      ],
+      "source_tris": 528,
+      "hi_tris": 528,
+      "lo_tris": 237,
+      "bytes": 32948,
+      "sha256": "9217b565986cc897dc249dac4ff67a14fe19a23e54b4720198b26fe856ab3c65"
+    },
+    {
+      "name": "cocina_fregadero",
+      "file": "cocina_fregadero.glb",
+      "title": "Kitchen Sink",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "VZCFQj3C7Q",
+      "download_url": "https://static.poly.pizza/df5d73a4-4062-465c-8006-d7b691de66cf.glb",
+      "source_sha256": "7111ce2dba2eb97d1fdd1c815b970d427b259bd41c73072bb9a2a73707adf8d3",
+      "poly_pizza_url": "https://poly.pizza/m/VZCFQj3C7Q",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.62,
+        1.18,
+        0.687
+      ],
+      "source_tris": 444,
+      "hi_tris": 444,
+      "lo_tris": 199,
+      "bytes": 39124,
+      "sha256": "a48c410e070b76d3e0bd8a3038915458ae2c5178ae89e25dcae9c216b332e020"
+    },
+    {
+      "name": "bano_wc",
+      "file": "bano_wc.glb",
+      "title": "Toilet (Bathroom_Toilet)",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "WAu50yGFVt",
+      "download_url": "https://static.poly.pizza/e3c404e8-3149-49ca-92dc-a81d972b71b8.glb",
+      "source_sha256": "c81348cadc00f84f8cd5df3db31e872280a6b969feb993f45b385ff491ead29b",
+      "poly_pizza_url": "https://poly.pizza/m/WAu50yGFVt",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.42,
+        0.667,
+        0.594
+      ],
+      "source_tris": 402,
+      "hi_tris": 402,
+      "lo_tris": 180,
+      "bytes": 21400,
+      "sha256": "1145533ced10a245c5df4bc02e09506fe1b9ecc50434d539c7aee543a4742d2f"
+    },
+    {
+      "name": "bano_banera",
+      "file": "bano_banera.glb",
+      "title": "Bathtub (Bathroom_Bathtub)",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "wrOzCX3k48",
+      "download_url": "https://static.poly.pizza/916247c4-bc9f-4dcc-917e-a19f8cab760e.glb",
+      "source_sha256": "13e504cacacbd003bc71615fa07212fcf87dfdf7ef8ff1be7ea7be0a1a810945",
+      "poly_pizza_url": "https://poly.pizza/m/wrOzCX3k48",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        1.7,
+        0.549,
+        0.701
+      ],
+      "source_tris": 248,
+      "hi_tris": 248,
+      "lo_tris": 110,
+      "bytes": 15444,
+      "sha256": "f8cadc402faebd1a49618571810cc649d8da5e00c2e207aece5d7774abce9d48"
+    },
+    {
+      "name": "bano_lavabo",
+      "file": "bano_lavabo.glb",
+      "title": "Bathroom Sink",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "OMCJDgMUui",
+      "download_url": "https://static.poly.pizza/fe1011fc-a48c-4fab-8c96-a97a819a68cf.glb",
+      "source_sha256": "e7ab87e3f6941b8893fc70b88a3ae5e778b47fc8e7851738ca789de074471323",
+      "poly_pizza_url": "https://poly.pizza/m/OMCJDgMUui",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.6,
+        0.625,
+        0.352
+      ],
+      "source_tris": 350,
+      "hi_tris": 350,
+      "lo_tris": 157,
+      "bytes": 18944,
+      "sha256": "646105b00c955447ad3bc75ccab63849a7b98fbc02e9b0c9aa031a126010a0ef"
+    },
+    {
+      "name": "bano_lavadora",
+      "file": "bano_lavadora.glb",
+      "title": "Washing Machine (Bathroom_WashingMachine)",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "UFxsKNSl8W",
+      "download_url": "https://static.poly.pizza/e6b5e36e-6541-47be-992e-9b3bf0196321.glb",
+      "source_sha256": "2fe7f503be82369606da54e2428c57244c8690f3d03592403ad7a60d4610d13a",
+      "poly_pizza_url": "https://poly.pizza/m/UFxsKNSl8W",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.6,
+        0.683,
+        0.615
+      ],
+      "source_tris": 304,
+      "hi_tris": 304,
+      "lo_tris": 136,
+      "bytes": 25860,
+      "sha256": "6b5969c54abdef6514b02b78eee9b518462fdf1027d78d688d8ece7ec693e698"
+    },
+    {
+      "name": "bano_toallero",
+      "file": "bano_toallero.glb",
+      "title": "Towel Rack (Bathroom_Towel)",
+      "pack": "Ultimate House Interior Pack",
+      "poly_pizza_id": "8R9fXwL11r",
+      "download_url": "https://static.poly.pizza/1748df2d-c41a-4815-81ef-a25a3ee29cbe.glb",
+      "source_sha256": "05feb7f40b486b88ddcc9d4702da5184e493fd7b3dd4dcb453695642eac739b5",
+      "poly_pizza_url": "https://poly.pizza/m/8R9fXwL11r",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "escala de autor (~1,8x) normalizada a metros, origen en el suelo, frente +Z, nodos hi/lo (lo diezmado al 45 %), recoloreo a porcelana clara y tonos apagados (INTERIOR_RECOLOR en el importador)",
+      "dims_m": [
+        0.55,
+        0.304,
+        0.075
+      ],
+      "source_tris": 192,
+      "hi_tris": 192,
+      "lo_tris": 86,
+      "bytes": 16124,
+      "sha256": "42897ada63edd31602973a9b702fa5ed9422cd44dfb544d4533aa5b3e57b6990"
     }
   ]
 }

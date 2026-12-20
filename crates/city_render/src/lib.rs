@@ -1,6 +1,7 @@
 //! Render (documento 02 §3, regla 7): observa el estado autoritativo sin mutarlo.
 
 pub mod destruction;
+pub mod interior;
 pub mod meshy;
 pub mod plaza;
 pub mod polyhaven;

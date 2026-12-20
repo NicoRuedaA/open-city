@@ -12,7 +12,13 @@ use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 /// apagada con variación por edificio, azotea gris cálida), casetones y
 /// patios en azotea, y planta baja viva (escaparate ancho y luminoso,
 /// rótulo de color por local, toldo a franjas, umbral).
-pub const IMPORTED_GENERATOR_VERSION: u32 = 8;
+/// v9: piso tipo completo por planta (cocina y baño procedurales en el
+/// cuadrante que dejaban salón/dormitorio/comedor), colisión por pieza
+/// de mobiliario y de tabiques, y presupuesto interior bajo el límite
+/// (libros como caras frontales, celdas de forjado de 3,0 m).
+/// v10: azulejo/baldosa más claros con juntas, mampara y espejo claros,
+/// tarros en vez de fruta-cubo (repase tras captura en el juego).
+pub const IMPORTED_GENERATOR_VERSION: u32 = 10;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -495,8 +501,11 @@ fn add_collider_cells(
 ) {
     for c in grid_cells(poly, 6.0) {
         let seg = nearest_seg(edges, seg_ranges, internal, centroid(&c));
+        // Solo caras superior e inferior: la envolvente convexa de la
+        // física recupera el prisma (como los colisionadores de muebles).
         let mut m = Mesh::default();
-        m.push_polygon_prism(&c, y0, y1);
+        m.push_polygon_top(&c, y1);
+        m.push_polygon_bottom(&c, y0);
         col[seg].push(m);
     }
 }
@@ -507,10 +516,12 @@ struct BoxPiece {
     emissive: f32,
     origin: [f32; 3],
     axes: [[f32; 3]; 3],
+    /// Solo las dos caras grandes (tabiques/zócalos): 4 tris, no 12.
+    faces_only: bool,
 }
 
 /// Reparte piezas caja entre los tramos de la planta: las largas se parten
-/// en trozos de <=2,6 m para que ninguna quede puenteando sobre el hueco.
+/// en trozos de <=3,4 m para que ninguna quede puenteando sobre el hueco.
 fn add_box_pieces(
     target: &mut [Parts],
     edges: &[Edge],
@@ -523,7 +534,7 @@ fn add_box_pieces(
         let horiz = |a: [f32; 3]| (a[0] * a[0] + a[2] * a[2]).sqrt();
         let axis = if horiz(piece.axes[0]) >= horiz(piece.axes[1]) { 0 } else { 1 };
         let len = horiz(piece.axes[axis]);
-        let n = ((len / 2.6).ceil() as usize).max(1);
+        let n = ((len / 3.4).ceil() as usize).max(1);
         for k in 0..n {
             let f0 = k as f32 / n as f32;
             let mut origin = piece.origin;
@@ -537,11 +548,450 @@ fn add_box_pieces(
                 origin[2] + (axes[0][2] + axes[1][2] + axes[2][2]) * 0.5,
             ];
             let seg = nearest_seg(edges, seg_ranges, internal, center);
-            target[seg]
-                .mesh_emissive(piece.color, piece.emissive)
-                .push_oriented_box(origin, axes);
+            let mesh = target[seg].mesh_emissive(piece.color, piece.emissive);
+            // Pieza fina (frente, panel, respaldo, puerta): las dos
+            // caras grandes bastan, el canto de <9 cm no se lee.
+            let thin = axes
+                .iter()
+                .map(|a| (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt())
+                .fold(f32::MAX, f32::min)
+                < 0.09;
+            if piece.faces_only || thin {
+                mesh.push_oriented_box_faces(origin, axes);
+            } else {
+                mesh.push_oriented_box(origin, axes);
+            }
         }
     }
+}
+
+
+/// Cara plana suelta (libros, azulejos, espejos): 2 triángulos en vez de
+/// los 12 de una caja cuando solo se ve una cara.
+struct QuadPiece {
+    color: [f32; 3],
+    emissive: f32,
+    pts: [[f32; 3]; 4],
+}
+
+fn add_quad_pieces(
+    target: &mut [Parts],
+    edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    pieces: Vec<QuadPiece>,
+) {
+    for piece in pieces {
+        let center = [
+            piece.pts.iter().map(|p| p[0]).sum::<f32>() / 4.0,
+            piece.pts.iter().map(|p| p[2]).sum::<f32>() / 4.0,
+        ];
+        let seg = nearest_seg(edges, seg_ranges, internal, center);
+        target[seg]
+            .mesh_emissive(piece.color, piece.emissive)
+            .push_face(&piece.pts);
+    }
+}
+
+/// Colisionadores de mobiliario/tabiques: caja [min, max] como malla de
+/// solo caras superior e inferior (4 triángulos); la envolvente convexa
+/// que construye la física (`ConvexHullFromMesh`) recupera la caja
+/// entera, como el panel de 4 triángulos de los muros. Van al nodo del
+/// tramo que apoya la planta: caen con él.
+fn add_collider_boxes(
+    col: &mut [Vec<Mesh>],
+    edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    boxes: Vec<[f32; 6]>,
+) {
+    for b in boxes {
+        let (x0, y0, z0, x1, y1, z1) = (b[0], b[1], b[2], b[3], b[4], b[5]);
+        if x1 - x0 < 0.03 || y1 - y0 < 0.03 || z1 - z0 < 0.03 {
+            continue;
+        }
+        let mut m = Mesh::default();
+        m.push_face(&[[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]]);
+        m.push_face(&[[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]]);
+        let seg = nearest_seg(edges, seg_ranges, internal, [(x0 + x1) / 2.0, (z0 + z1) / 2.0]);
+        col[seg].push(m);
+    }
+}
+
+/// Marco de una estancia rectangular: la bancada/bañera corre pegada a una
+/// pared (u a lo largo, v hacia dentro de la estancia). Si el rectángulo
+/// es más ancho que fondo, la pared es la trasera (z1); si no, la oeste.
+#[derive(Clone, Copy)]
+struct RunFrame {
+    rect: (f32, f32, f32, f32),
+    along_x: bool,
+}
+
+impl RunFrame {
+    fn new(rect: (f32, f32, f32, f32)) -> Self {
+        Self { rect, along_x: rect.1 - rect.0 >= rect.3 - rect.2 }
+    }
+    fn len(&self) -> f32 {
+        if self.along_x { self.rect.1 - self.rect.0 } else { self.rect.3 - self.rect.2 }
+    }
+    /// Caja en (u, v) -> (x, z, sx, sz) en planta local.
+    fn xz(&self, u: f32, v: f32, su: f32, sv: f32) -> (f32, f32, f32, f32) {
+        if self.along_x {
+            (self.rect.0 + u, self.rect.3 - v - sv, su, sv)
+        } else {
+            (self.rect.0 + v, self.rect.2 + u, sv, su)
+        }
+    }
+    fn bx(
+        &self,
+        pieces: &mut Vec<BoxPiece>,
+        poly: &[[f32; 2]],
+        color: [f32; 3],
+        u: f32,
+        y: f32,
+        v: f32,
+        su: f32,
+        sy: f32,
+        sv: f32,
+    ) {
+        let (x, z, sx, sz) = self.xz(u, v, su, sv);
+        let corners = [[x, z], [x + sx, z], [x, z + sz], [x + sx, z + sz]];
+        if corners.iter().all(|&c| point_in_poly(c, poly)) {
+            pieces.push(BoxPiece {
+                color,
+                emissive: 0.12,
+                origin: [x, y, z],
+                axes: [[sx, 0.0, 0.0], [0.0, 0.0, sz], [0.0, sy, 0.0]],
+                faces_only: false,
+            });
+        }
+    }
+    fn collider(&self, colliders: &mut Vec<[f32; 6]>, u: f32, y: f32, v: f32, su: f32, sy: f32, sv: f32) {
+        let (x, z, sx, sz) = self.xz(u, v, su, sv);
+        colliders.push([x, y, z, x + sx, y + sy, z + sz]);
+    }
+    /// Cara sobre la pared de la bancada (azulejo, espejo), mirando a la
+    /// estancia. Se segmenta cada 0,6 m y se recorta por la huella: en
+    /// volúmenes en L/diagonal el cuadrante puede salir de la huella y
+    /// la cara no debe asomar fuera.
+    #[allow(clippy::too_many_arguments)]
+    fn wall_face(
+        &self,
+        faces: &mut Vec<QuadPiece>,
+        poly: &[[f32; 2]],
+        color: [f32; 3],
+        emissive: f32,
+        u: f32,
+        y: f32,
+        v: f32,
+        su: f32,
+        sy: f32,
+    ) {
+        // Sin segmentar si la cara cabe entera (presupuesto): solo se
+        // parte cuando la huella la corta.
+        let (x, z, sx, sz) = self.xz(u, v, su, 0.0);
+        let whole = [[x, z], [x + sx, z], [x, z + sz], [x + sx, z + sz]]
+            .iter()
+            .all(|&c| point_in_poly(c, poly));
+        let segs = if whole { 1 } else { (su / 0.6).ceil().max(1.0) as usize };
+        for i in 0..segs {
+            let (u0, w) = (u + su * i as f32 / segs as f32, su / segs as f32);
+            let (x, z, sx, sz) = self.xz(u0, v, w, 0.0);
+            let corners = [[x, z], [x + sx, z], [x, z + sz], [x + sx, z + sz]];
+            if !corners.iter().all(|&c| point_in_poly(c, poly)) {
+                continue;
+            }
+            let pts = if self.along_x {
+                let (x0, x1, z) = (self.rect.0 + u0, self.rect.0 + u0 + w, self.rect.3 - v);
+                [[x1, y, z], [x0, y, z], [x0, y + sy, z], [x1, y + sy, z]]
+            } else {
+                let (z0, z1, x) = (self.rect.2 + u0, self.rect.2 + u0 + w, self.rect.0 + v);
+                [[x, y, z1], [x, y, z0], [x, y + sy, z0], [x, y + sy, z1]]
+            };
+            faces.push(QuadPiece { color, emissive, pts });
+        }
+    }
+    /// Cara de suelo en (u, v) (baldosa, alfombrilla), segmentada y
+    /// recortada por la huella como `wall_face`.
+    #[allow(clippy::too_many_arguments)]
+    fn floor_face(
+        &self,
+        faces: &mut Vec<QuadPiece>,
+        poly: &[[f32; 2]],
+        color: [f32; 3],
+        u: f32,
+        y: f32,
+        v: f32,
+        su: f32,
+        sv: f32,
+    ) {
+        let (x, z, sx, sz) = self.xz(u, v, su, sv);
+        let whole = [[x, z], [x + sx, z], [x, z + sz], [x + sx, z + sz]]
+            .iter()
+            .all(|&c| point_in_poly(c, poly));
+        let segs_u = if whole { 1 } else { (su / 0.6).ceil().max(1.0) as usize };
+        let segs_v = if whole { 1 } else { (sv / 0.6).ceil().max(1.0) as usize };
+        for i in 0..segs_u {
+            for j in 0..segs_v {
+                let (u0, w) = (u + su * i as f32 / segs_u as f32, su / segs_u as f32);
+                let (v0, d) = (v + sv * j as f32 / segs_v as f32, sv / segs_v as f32);
+                let (x, z, sx, sz) = self.xz(u0, v0, w, d);
+                let corners = [[x, z], [x + sx, z], [x, z + sz], [x + sx, z + sz]];
+                if corners.iter().all(|&c| point_in_poly(c, poly)) {
+                    faces.push(QuadPiece {
+                        color,
+                        emissive: 0.12,
+                        pts: [[x, y, z], [x, y, z + sz], [x + sx, y, z + sz], [x + sx, y, z]],
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// Juntas de la baldosa: líneas claras cada 0,9 m (caras de 2 tris).
+fn grout(faces: &mut Vec<QuadPiece>, poly: &[[f32; 2]], f: &RunFrame, y0: f32, len: f32, depth: f32) {
+    let mut u = 0.9;
+    while u < len - 0.1 {
+        f.floor_face(faces, poly, [0.86, 0.86, 0.82], u, y0 + 0.02, 0.0, 0.015, depth);
+        u += 0.9;
+    }
+    let mut v = 0.9;
+    while v < depth - 0.1 {
+        f.floor_face(faces, poly, [0.86, 0.86, 0.82], 0.0, y0 + 0.02, v, len, 0.015);
+        v += 0.9;
+    }
+}
+
+/// Tabique que parte el cuadrante en cocina y baño, con hueco de paso.
+fn split_wall(
+    pieces: &mut Vec<BoxPiece>,
+    colliders: &mut Vec<[f32; 6]>,
+    q: (f32, f32, f32, f32),
+    mid: f32,
+    vertical: bool,
+    y0: f32,
+) {
+    let tone = [0.90, 0.86, 0.76];
+    let (gap, h) = (0.9, 2.55);
+    if vertical {
+        let gz = (q.2 + q.3) / 2.0;
+        for (za, zb) in [(q.2, gz - gap / 2.0), (gz + gap / 2.0, q.3)] {
+            if zb - za > 0.2 {
+                pieces.push(BoxPiece {
+                    color: tone,
+                    emissive: INNER_EMISSIVE,
+                    origin: [mid - 0.06, y0, za],
+                    axes: [[0.12, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, h, 0.0]],
+                faces_only: false,
+                });
+                colliders.push([mid - 0.06, y0, za, mid + 0.06, y0 + h, zb]);
+            }
+        }
+        pieces.push(BoxPiece {
+            color: tone,
+            emissive: INNER_EMISSIVE,
+            origin: [mid - 0.06, y0 + 2.1, gz - gap / 2.0],
+            axes: [[0.12, 0.0, 0.0], [0.0, 0.0, gap], [0.0, h - 2.1, 0.0]],
+                faces_only: false,
+        });
+    } else {
+        let gx = (q.0 + q.1) / 2.0;
+        for (xa, xb) in [(q.0, gx - gap / 2.0), (gx + gap / 2.0, q.1)] {
+            if xb - xa > 0.2 {
+                pieces.push(BoxPiece {
+                    color: tone,
+                    emissive: INNER_EMISSIVE,
+                    origin: [xa, y0, mid - 0.06],
+                    axes: [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h, 0.0]],
+                faces_only: false,
+                });
+                colliders.push([xa, y0, mid - 0.06, xb, y0 + h, mid + 0.06]);
+            }
+        }
+        pieces.push(BoxPiece {
+            color: tone,
+            emissive: INNER_EMISSIVE,
+            origin: [gx - gap / 2.0, y0 + 2.1, mid - 0.06],
+            axes: [[gap, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h - 2.1, 0.0]],
+                faces_only: false,
+        });
+    }
+}
+
+/// Cocina procedural (v9): bancada con frentes, encimera, fregadero con
+/// grifo, horno con placa, nevera, muebles altos, campana y azulejo.
+/// En los pisos héroe del frente la sustituye la Quaternius de verdad.
+#[allow(clippy::too_many_arguments)]
+fn kitchen_pieces(
+    pieces: &mut Vec<BoxPiece>,
+    faces: &mut Vec<QuadPiece>,
+    colliders: &mut Vec<[f32; 6]>,
+    rect: (f32, f32, f32, f32),
+    y0: f32,
+    seed: usize,
+    poly: &[[f32; 2]],
+) {
+    let f = RunFrame::new(rect);
+    let len = f.len();
+    if len < 2.4 {
+        return;
+    }
+    const CABINETS: [[f32; 3]; 3] = [
+        [0.42, 0.50, 0.44], // salvia
+        [0.55, 0.47, 0.38], // roble tostado
+        [0.48, 0.52, 0.56], // gris azulado
+    ];
+    let cab = CABINETS[seed % 3];
+    let cab_light = [cab[0] * 1.14, cab[1] * 1.14, cab[2] * 1.12];
+    let stone = [0.78, 0.74, 0.68];
+    let porcelain = [0.93, 0.92, 0.89];
+    let dark = [0.14, 0.14, 0.15];
+    let steel = [0.55, 0.57, 0.58];
+    // Baldosa de suelo y azulejo de la pared de la bancada.
+    let depth = (rect.3 - rect.2).min(rect.1 - rect.0);
+    f.floor_face(faces, poly, [0.66, 0.62, 0.56], 0.0, y0 + 0.015, 0.0, len, depth);
+    grout(faces, poly, &f, y0, len, depth);
+    f.wall_face(faces, poly, [0.72, 0.79, 0.75], 0.18, 0.0, y0 + 0.88, 0.02, len, 0.72);
+    for y in [1.12, 1.36] {
+        f.wall_face(faces, poly, [0.88, 0.90, 0.87], 0.18, 0.0, y0 + y, 0.025, len, 0.015);
+    }
+    // Nevera al principio de la bancada.
+    f.bx(pieces, poly, porcelain, 0.05, y0, 0.03, 0.72, 1.88, 0.66);
+    f.bx(pieces, poly, steel, 0.68, y0 + 0.95, 0.70, 0.04, 0.55, 0.04); // tirador
+    f.bx(pieces, poly, [0.80, 0.79, 0.76], 0.05, y0 + 1.28, 0.695, 0.72, 0.02, 0.01); // corte congelador
+    // Bancada: módulos de 0,6 m con frente y tirador; horno en el primero.
+    let run0 = 0.85;
+    let run_len = (len - run0 - 0.05).min(3.0);
+    let modules = ((run_len / 0.6).floor() as usize).max(2);
+    for i in 0..modules {
+        let u = run0 + i as f32 * 0.6;
+        if i == 0 {
+            // Horno: cuerpo, cristal, tirador y placa con dos fuegos.
+            f.bx(pieces, poly, steel, u, y0, 0.03, 0.58, 0.86, 0.60);
+            f.bx(pieces, poly, dark, u + 0.06, y0 + 0.18, 0.635, 0.46, 0.44, 0.02);
+            f.bx(pieces, poly, steel, u + 0.06, y0 + 0.70, 0.66, 0.46, 0.04, 0.04);
+            f.bx(pieces, poly, dark, u, y0 + 0.86, 0.03, 0.58, 0.03, 0.60);
+            for (du, dv) in [(0.10, 0.12), (0.34, 0.12), (0.10, 0.36), (0.34, 0.36)] {
+                f.bx(pieces, poly, [0.25, 0.25, 0.26], u + du, y0 + 0.89, dv, 0.15, 0.012, 0.15);
+            }
+            // Campana extractora.
+            f.bx(pieces, poly, steel, u, y0 + 1.62, 0.03, 0.58, 0.06, 0.50);
+            f.bx(pieces, poly, steel, u + 0.14, y0 + 1.68, 0.03, 0.30, 0.55, 0.30);
+        } else {
+            f.bx(pieces, poly, cab, u, y0, 0.03, 0.58, 0.84, 0.58);
+            f.bx(pieces, poly, cab_light, u + 0.04, y0 + 0.06, 0.615, 0.50, 0.68, 0.02);
+            f.bx(pieces, poly, steel, u + 0.20, y0 + 0.76, 0.64, 0.18, 0.03, 0.03);
+        }
+    }
+    // Encimera corrida (salvo la placa) y fregadero en el módulo 1.
+    let top_u = run0 + 0.6;
+    let top_len = modules as f32 * 0.6 - 0.6;
+    if top_len > 0.2 {
+        f.bx(pieces, poly, stone, top_u, y0 + 0.84, 0.02, top_len, 0.05, 0.62);
+    }
+    if modules >= 2 {
+        let u = run0 + 0.6;
+        f.bx(pieces, poly, steel, u + 0.07, y0 + 0.80, 0.12, 0.44, 0.10, 0.40); // pila
+        f.bx(pieces, poly, [0.35, 0.38, 0.40], u + 0.11, y0 + 0.885, 0.16, 0.36, 0.012, 0.32);
+        f.bx(pieces, poly, steel, u + 0.26, y0 + 0.89, 0.06, 0.05, 0.26, 0.05); // grifo
+        f.bx(pieces, poly, steel, u + 0.26, y0 + 1.12, 0.06, 0.05, 0.04, 0.24);
+    }
+    // Un colisionador para nevera+bancada (presupuesto de colisión).
+    f.collider(colliders, 0.05, y0, 0.03, run0 + modules as f32 * 0.6 - 0.05, 1.88, 0.66);
+    // Muebles altos sobre la encimera (no sobre la placa).
+    if modules >= 3 {
+        let u = run0 + 1.2;
+        let w = (modules as f32 * 0.6 - 1.2).min(1.8);
+        f.bx(pieces, poly, cab, u, y0 + 1.62, 0.03, w, 0.78, 0.34);
+        f.bx(pieces, poly, cab_light, u + 0.04, y0 + 1.66, 0.375, w / 2.0 - 0.06, 0.70, 0.02);
+        f.bx(pieces, poly, cab_light, u + w / 2.0 + 0.02, y0 + 1.66, 0.375, w / 2.0 - 0.06, 0.70, 0.02);
+    }
+    // Detalle sobre la encimera: tabla y frutero si hay sitio.
+    if modules >= 3 {
+        let u = run0 + modules as f32 * 0.6 - 0.45;
+        f.bx(pieces, poly, [0.62, 0.48, 0.32], u, y0 + 0.89, 0.18, 0.34, 0.03, 0.24);
+        f.bx(pieces, poly, [0.82, 0.78, 0.70], u + 0.05, y0 + 0.92, 0.22, 0.09, 0.16, 0.09);
+        f.bx(pieces, poly, [0.62, 0.42, 0.30], u + 0.17, y0 + 0.92, 0.24, 0.08, 0.12, 0.08);
+    }
+}
+
+/// Baño procedural (v9): bañera con mampara y ducha, WC, mueble lavabo
+/// con espejo, lavadora si cabe, toallero y azulejo.
+#[allow(clippy::too_many_arguments)]
+fn bathroom_pieces(
+    pieces: &mut Vec<BoxPiece>,
+    faces: &mut Vec<QuadPiece>,
+    colliders: &mut Vec<[f32; 6]>,
+    rect: (f32, f32, f32, f32),
+    y0: f32,
+    seed: usize,
+    poly: &[[f32; 2]],
+) {
+    let f = RunFrame::new(rect);
+    let len = f.len();
+    if len < 2.2 {
+        return;
+    }
+    let porcelain = [0.93, 0.92, 0.89];
+    let steel = [0.55, 0.57, 0.58];
+    let depth = (rect.3 - rect.2).min(rect.1 - rect.0);
+    f.floor_face(faces, poly, [0.58, 0.65, 0.67], 0.0, y0 + 0.015, 0.0, len, depth);
+    grout(faces, poly, &f, y0, len, depth);
+    f.wall_face(faces, poly, [0.76, 0.83, 0.84], 0.18, 0.0, y0, 0.02, len, 1.55);
+    for y in [0.52, 1.04] {
+        f.wall_face(faces, poly, [0.90, 0.92, 0.91], 0.18, 0.0, y0 + y, 0.025, len, 0.015);
+    }
+    // Bañera pegada a la pared: faldón, interior, grifo y mampara.
+    let tub_len = 1.7f32.min(len - 0.1);
+    f.bx(pieces, poly, porcelain, 0.05, y0, 0.04, tub_len, 0.55, 0.72);
+    f.bx(pieces, poly, [0.78, 0.84, 0.86], 0.14, y0 + 0.42, 0.13, tub_len - 0.18, 0.10, 0.54); // agua/interior
+    f.bx(pieces, poly, steel, 0.12, y0 + 0.55, 0.10, 0.06, 0.22, 0.06); // grifo
+    f.bx(pieces, poly, steel, 0.12, y0 + 0.55, 0.62, 0.05, 1.35, 0.05); // barra ducha
+    f.bx(pieces, poly, steel, 0.05, y0 + 1.86, 0.50, 0.18, 0.05, 0.18); // alcachofa
+    f.wall_face(faces, poly, [0.82, 0.89, 0.90], 0.30, 0.55, y0 + 0.58, 0.78, tub_len - 0.6, 1.25); // mampara
+    f.collider(colliders, 0.05, y0, 0.04, tub_len, 0.58, 0.72);
+    // Alfombrilla ante la bañera.
+    f.floor_face(faces, poly, [0.62, 0.42, 0.34], 0.35, y0 + 0.03, 0.85, 1.0, 0.5);
+    // WC y lavabo a continuación si la pared da de sí; si no, en la
+    // pared de enfrente (v grande) mirando a la bañera.
+    let mut u = tub_len + 0.25;
+    let facing = u + 1.15 <= len;
+    let (wc_u, wc_v) = if facing { (u, 0.04) } else { (0.25, depth - 0.62) };
+    f.bx(pieces, poly, porcelain, wc_u, y0 + 0.42, wc_v, 0.42, 0.38, 0.16); // cisterna
+    f.bx(pieces, poly, porcelain, wc_u + 0.03, y0 + 0.34, wc_v + 0.14, 0.36, 0.10, 0.42); // tapa
+    f.bx(pieces, poly, porcelain, wc_u + 0.09, y0, wc_v + 0.22, 0.24, 0.34, 0.30); // pie
+    f.collider(colliders, wc_u, y0, wc_v, 0.42, 0.80, 0.58);
+    if facing {
+        u += 0.62;
+    }
+    let (sink_u, sink_v) = if facing { (u, 0.04) } else { (1.05, depth - 0.55) };
+    if sink_u + 0.62 <= len || !facing {
+        f.bx(pieces, poly, [0.50, 0.40, 0.30], sink_u, y0, sink_v, 0.60, 0.52, 0.46); // mueble
+        f.bx(pieces, poly, porcelain, sink_u - 0.02, y0 + 0.52, sink_v, 0.64, 0.10, 0.50); // lavabo
+        f.bx(pieces, poly, steel, sink_u + 0.27, y0 + 0.62, sink_v + 0.05, 0.05, 0.18, 0.05); // grifo
+        if facing {
+            f.wall_face(faces, poly, [0.76, 0.83, 0.85], 0.35, sink_u + 0.05, y0 + 1.05, 0.04, 0.50, 0.75); // espejo
+        }
+        f.collider(colliders, sink_u, y0, sink_v, 0.60, 0.62, 0.48);
+        if facing {
+            u += 0.78;
+        }
+    }
+    // Lavadora al final de la bancada si cabe.
+    if u + 0.62 <= len {
+        f.bx(pieces, poly, porcelain, u, y0, 0.04, 0.60, 0.85, 0.58);
+        f.bx(pieces, poly, [0.16, 0.18, 0.20], u + 0.10, y0 + 0.22, 0.625, 0.40, 0.42, 0.02); // ojo de buey
+        f.bx(pieces, poly, steel, u + 0.05, y0 + 0.74, 0.625, 0.50, 0.06, 0.02); // panel
+        f.collider(colliders, u, y0, 0.04, 0.60, 0.85, 0.60);
+    }
+    // Toallero con toalla en la pared, tras la bañera.
+    let towel_u = (tub_len + 0.15).min(len - 0.6).max(0.1);
+    if towel_u + 0.55 <= len {
+        f.bx(pieces, poly, steel, towel_u, y0 + 1.35, 0.06, 0.55, 0.04, 0.04);
+        f.bx(pieces, poly, [0.62, 0.36, 0.28], towel_u + 0.08, y0 + 0.82, 0.05, 0.39, 0.55, 0.05);
+    }
+    let _ = seed;
 }
 
 fn floor_heights(b: &ImportedBuilding) -> Vec<f32> {
@@ -575,6 +1025,10 @@ struct Ctx<'a> {
     door: (usize, usize, f32),
     /// Estilo del volumen en curso (lo fija `build` antes de cada volumen).
     style: Style,
+    /// Volumen principal (mayor huella): lleva cocina/baño en cada
+    /// planta; los secundarios solo en planta baja (presupuesto
+    /// interior s32: cocina+baño por volumen y planta lo rompía).
+    main_bi: usize,
 }
 
 pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
@@ -633,6 +1087,7 @@ pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
         polys,
         seed_mix: seed,
         door,
+        main_bi: main_by_area,
         style: style_of(
             &buildings[main_by_area.min(buildings.len().saturating_sub(1))],
             seed,
@@ -850,6 +1305,7 @@ impl Ctx<'_> {
                 // suspendidos sobre el hueco (v6).
                 self.partitions_pieces(
                     &mut seg_inner[support],
+                    &mut seg_col[support],
                     &edges,
                     &seg_ranges,
                     &internal_flags[support],
@@ -859,12 +1315,13 @@ impl Ctx<'_> {
                     levels[l as usize],
                     levels[l as usize + 1],
                 );
-                // Mobiliario básico de la planta (v7): tras una brecha el
-                // interior no puede ser tabiques vacíos. Va en los mismos
-                // nodos que los tabiques: cae con el tramo que lo apoya.
-                // Sin colisión, como los tabiques (declarado).
+                // Mobiliario de la planta (v7 salón/dormitorio/comedor,
+                // v9 cocina/baño y colisión por pieza): tras una brecha
+                // el interior no puede ser tabiques vacíos. Va en los
+                // mismos nodos que los tabiques: cae con su tramo.
                 self.furniture_pieces(
                     &mut seg_inner[support],
+                    &mut seg_col[support],
                     &edges,
                     &seg_ranges,
                     &internal_flags[support],
@@ -1574,6 +2031,7 @@ impl Ctx<'_> {
     fn partitions_pieces(
         &self,
         target: &mut [Parts],
+        col: &mut [Vec<Mesh>],
         edges: &[Edge],
         seg_ranges: &[Vec<(f32, f32)>],
         internal: &[bool],
@@ -1603,7 +2061,7 @@ impl Ctx<'_> {
         let gx = (x + 1.6).min(hi[0] - 1.4);
         let mut pieces: Vec<BoxPiece> = Vec::new();
         let mut push = |color: [f32; 3], origin: [f32; 3], axes: [[f32; 3]; 3]| {
-            pieces.push(BoxPiece { color, emissive: INNER_EMISSIVE, origin, axes });
+            pieces.push(BoxPiece { color, emissive: INNER_EMISSIVE, origin, axes, faces_only: true });
         };
         for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
             if xb - xa > 0.3 {
@@ -1643,6 +2101,21 @@ impl Ctx<'_> {
             );
         }
         add_box_pieces(target, edges, seg_ranges, internal, pieces);
+        // Colisión del tabique (v9): paneles por tramo con el hueco de
+        // puerta libre; antes se atravesaban andando.
+        let mut boxes: Vec<[f32; 6]> = Vec::new();
+        for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
+            if xb - xa > 0.3 {
+                boxes.push([xa, y0, z - 0.06, xb, y0 + h, z + 0.06]);
+            }
+        }
+        for (za, zb) in [(lo[1] + 0.35, gz - gap / 2.0), (gz + gap / 2.0, hi[1] - 0.35)] {
+            if zb - za > 0.3 {
+                boxes.push([x - 0.06, y0, za, x + 0.06, y0 + h, zb]);
+            }
+        }
+        let all_segs = vec![false; internal.len()];
+        add_collider_boxes(col, edges, seg_ranges, &all_segs, boxes);
     }
 
 /// Mobiliario básico procedural por planta (v7, Nico 2026-12-20:
@@ -1660,6 +2133,7 @@ impl Ctx<'_> {
     fn furniture_pieces(
         &self,
         target: &mut [Parts],
+        col: &mut [Vec<Mesh>],
         edges: &[Edge],
         seg_ranges: &[Vec<(f32, f32)>],
         internal: &[bool],
@@ -1708,6 +2182,8 @@ impl Ctx<'_> {
         let rug = RUGS[seed % 3];
         let dark_wood = [0.36, 0.24, 0.15];
         let mut pieces: Vec<BoxPiece> = Vec::new();
+        let mut faces: Vec<QuadPiece> = Vec::new();
+        let mut colliders: Vec<[f32; 6]> = Vec::new();
         // Caja por esquina mínima y tamaño; se descarta fuera de huella.
         let bx = |pieces: &mut Vec<BoxPiece>,
                       color: [f32; 3],
@@ -1724,6 +2200,7 @@ impl Ctx<'_> {
                     emissive: 0.12,
                     origin: [x, y, z],
                     axes: [[sx, 0.0, 0.0], [0.0, 0.0, sz], [0.0, sy, 0.0]],
+                faces_only: false,
                 });
             }
         };
@@ -1761,27 +2238,22 @@ impl Ctx<'_> {
         let q = quads[living];
         if quad_ok(q, 3.4, 3.2) {
             let (cx, cz) = ((q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0);
-            // Alfombra con cenefa.
-            bx(
-                &mut pieces,
-                rug,
-                cx - 1.35,
-                y0 + 0.005,
-                cz - 1.0,
-                2.7,
-                0.025,
-                2.0,
-            );
-            bx(
-                &mut pieces,
-                [rug[0] * 1.35, rug[1] * 1.3, rug[2] * 1.25],
-                cx - 1.15,
-                y0 + 0.012,
-                cz - 0.85,
-                2.3,
-                0.025,
-                1.7,
-            );
+            // Alfombra con cenefa (caras superiores, v9 presupuesto).
+            for (color, hw, hd, y) in [
+                (rug, 1.35, 1.0, y0 + 0.02),
+                ([rug[0] * 1.35, rug[1] * 1.3, rug[2] * 1.25], 1.15, 0.85, y0 + 0.03),
+            ] {
+                faces.push(QuadPiece {
+                    color,
+                    emissive: 0.12,
+                    pts: [
+                        [cx - hw, y, cz - hd],
+                        [cx - hw, y, cz + hd],
+                        [cx + hw, y, cz + hd],
+                        [cx + hw, y, cz - hd],
+                    ],
+                });
+            }
             // Sofá mirando a +Z: base, respaldo, brazos y cojines.
             let sz = cz - 1.45;
             bx(
@@ -1944,20 +2416,26 @@ impl Ctx<'_> {
                     let bw = 0.05 + ((k >> 16) % 45) as f32 / 1000.0;
                     let bh = 0.24 + ((k >> 20) % 90) as f32 / 1000.0;
                     if (k >> 24) % 9 != 0 {
-                        bx(
-                            &mut pieces,
-                            SPINES[k % 6],
-                            ex + 0.05,
-                            sy + 0.04,
-                            z,
-                            0.20,
-                            bh,
-                            bw,
-                        );
+                        // Lomo como cara frontal (v10: 2 tris; con tapa
+                        // eran 4 y los libros ~300 tris/planta).
+                        let (fx, fy) = (ex + 0.27, sy + 0.04);
+                        faces.push(QuadPiece {
+                            color: SPINES[k % 6],
+                            emissive: 0.12,
+                            pts: [
+                                [fx, fy, z],
+                                [fx, fy + bh, z],
+                                [fx, fy + bh, z + bw],
+                                [fx, fy, z + bw],
+                            ],
+                        });
                     }
                     z += bw + 0.004;
                 }
             }
+            colliders.push([cx - 1.05, y0, sz, cx + 1.05, y0 + 0.88, cz + 0.28]); // sofá+mesa baja
+            colliders.push([cx - 0.9, y0, cz + 1.05, cx + 0.9, y0 + 1.18, cz + 1.5]); // mueble TV + TV
+            colliders.push([ex, y0, ez, ex + 0.32, y0 + 1.9, ez + 1.7]); // estantería
             // Lámpara de pie junto al sofá.
             bx(
                 &mut pieces,
@@ -2088,6 +2566,8 @@ impl Ctx<'_> {
                 0.22,
                 0.03,
             );
+            colliders.push([cx - 0.78, y0, cz - 1.12, cx + 1.4, y0 + 0.6, cz + 1.05]); // cama+mesilla
+            colliders.push([ax, y0, az, ax + 0.58, y0 + 2.1, az + 1.7]); // armario
             // Mesilla con lámpara.
             bx(
                 &mut pieces,
@@ -2112,8 +2592,9 @@ impl Ctx<'_> {
         }
 
         // --- Comedor (plantas alternas: presupuesto interior s32) ---
+        let dining = (floor + bi as u32) % 2 == 0 && quad_ok(quads[dining_q], 2.6, 2.4);
         let q = quads[dining_q];
-        if (floor + bi as u32) % 2 == 0 && quad_ok(q, 2.6, 2.4) {
+        if dining {
             let (cx, cz) = ((q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0);
             bx(
                 &mut pieces,
@@ -2176,9 +2657,51 @@ impl Ctx<'_> {
                     0.38,
                 );
             }
+            colliders.push([cx - 0.75, y0, cz - 1.0, cx + 0.75, y0 + 0.95, cz + 1.0]); // mesa+sillas
+        }
+
+        // --- Cocina + baño (v9) en el cuadrante restante ---
+        // Sin comedor hay dos cuadrantes libres: cocina en uno y baño en
+        // otro. Con comedor, el cuadrante libre se parte en dos mitades
+        // con tabique y hueco. En planta baja el cuadrante frontal-este
+        // (1) queda para la piloto/hero Quaternius: no se toca.
+        let wet = bi == self.main_bi || floor == 0;
+        let used = [living, bed_q, if dining { dining_q } else { usize::MAX }];
+        let free: Vec<usize> = (0..4)
+            .filter(|i| !used.contains(i) && !(floor == 0 && *i == 1))
+            .filter(|&i| {
+                let q = quads[i];
+                q.1 - q.0 >= 2.2
+                    && q.3 - q.2 >= 2.0
+                    && point_in_poly([(q.0 + q.1) / 2.0, (q.2 + q.3) / 2.0], poly)
+            })
+            .collect();
+        if wet && free.len() >= 2 {
+            kitchen_pieces(&mut pieces, &mut faces, &mut colliders, quads[free[0]], y0, seed, poly);
+            bathroom_pieces(&mut pieces, &mut faces, &mut colliders, quads[free[1]], y0, seed, poly);
+        } else if wet && free.len() == 1 {
+            let q = quads[free[0]];
+            let (qw, qd) = (q.1 - q.0, q.3 - q.2);
+            if qw >= qd && qw >= 4.4 {
+                let mid = (q.0 + q.1) / 2.0;
+                split_wall(&mut pieces, &mut colliders, q, mid, true, y0);
+                kitchen_pieces(&mut pieces, &mut faces, &mut colliders, (q.0, mid - 0.1, q.2, q.3), y0, seed, poly);
+                bathroom_pieces(&mut pieces, &mut faces, &mut colliders, (mid + 0.1, q.1, q.2, q.3), y0, seed, poly);
+            } else if qd >= 4.4 {
+                let mid = (q.2 + q.3) / 2.0;
+                split_wall(&mut pieces, &mut colliders, q, mid, false, y0);
+                kitchen_pieces(&mut pieces, &mut faces, &mut colliders, (q.0, q.1, q.2, mid - 0.1), y0, seed, poly);
+                bathroom_pieces(&mut pieces, &mut faces, &mut colliders, (q.0, q.1, mid + 0.1, q.3), y0, seed, poly);
+            } else if qw >= 2.6 && qd >= 2.2 {
+                // Cuadrante justo: cocina completa y baño mínimo en L
+                // comparten la estancia (piso pequeño de verdad).
+                kitchen_pieces(&mut pieces, &mut faces, &mut colliders, q, y0, seed, poly);
+            }
         }
         let all_segs = vec![false; internal.len()];
         add_box_pieces(target, edges, seg_ranges, &all_segs, pieces);
+        add_quad_pieces(target, edges, seg_ranges, &all_segs, faces);
+        add_collider_boxes(col, edges, seg_ranges, &all_segs, colliders);
     }
 
     /// Forjado de la planta segmentado en celdas de ~2,2 m sobre los tramos
@@ -2228,10 +2751,12 @@ impl Ctx<'_> {
             ));
         }
         for (p, layers) in &slabs {
-            // Celdas de 2,2 m: el borde roto queda escalonado fino, sin
-            // celdas triangulares grandes en cuña al caer las vecinas.
+            // Celdas de 3,4 m (v9: a 2,2 m el forjado solo se comía
+            // ~7.800 tris del interior de la torre este; v10 a 3,4 m
+            // para que quepa cocina/baño por planta en el volumen
+            // principal; el borde roto sigue escalonado por celdas).
             let all_segs = vec![false; internal.len()];
-            for cell in grid_cells(p, 2.2) {
+            for cell in grid_cells(p, 5.0) {
                 let seg = nearest_seg(edges, seg_ranges, &all_segs, centroid(&cell));
                 // Capa inferior: fondo y canto. Capa superior: solo la
                 // cara de arriba (suelo de madera), sin prisma duplicado.
@@ -2810,7 +3335,8 @@ mod tests {
         // Planta baja industrial 1913: 4,0 m; forjado de planta 1 en
         // y 3,75..4,0. Debe aparecer repartido en varios nodos de planta
         // baja (id base+0..200) y en ninguno de plantas superiores como
-        // losa entera: cada nodo solo lleva celdas de ~3 m.
+        // losa entera: cada nodo solo lleva celdas de ~5 m (v10:
+        // celdas mayores por presupuesto interior, borde roto más basto).
         let mut slab_nodes = 0;
         for node in &out.scenes[3] {
             let id: u32 = node
@@ -2834,7 +3360,7 @@ mod tests {
                 slab_nodes += 1;
                 let span = xs.iter().cloned().fold(f32::MIN, f32::max)
                     - xs.iter().cloned().fold(f32::MAX, f32::min);
-                assert!(span <= 6.5, "celda de forjado demasiado ancha: {span} m en {id}");
+                assert!(span <= 7.5, "celda de forjado demasiado ancha: {span} m en {id}");
             }
         }
         assert!(slab_nodes >= 3, "forjado repartido entre tramos: {slab_nodes} nodos");

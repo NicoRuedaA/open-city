@@ -6,8 +6,10 @@ obligatoria (queda registrada abajo y en `manifiesto.json`). Amueblan la
 habitación piloto de la planta baja de la parcela `d1_0_m05_14`
 (`city_render::polyhaven`): salón-comedor con rincón de cama para juzgar
 los muebles en el juego. Poly Haven no tiene cocina, baño ni alfombras:
-cocina/baño quedan pendientes (Meshy) y la alfombra de la habitación es
-procedural.
+la cocina/baño de los pisos tipo héroe del frente son Quaternius CC0
+(`assets/quaternius/`, `city_render::interior`), el resto de plantas
+lleva cocina/baño procedural propio (`city_procgen` v10) y la alfombra
+de la habitación es procedural.
 
 | Modelo | Poly Haven | Autoría | Dims (m, ancho × alto × fondo) | Tris hi / lo | Texturas |
 | :--- | :--- | :--- | :--- | :--- | :--- |

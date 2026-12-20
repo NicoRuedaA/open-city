@@ -63,3 +63,8 @@ max_structural_nodes = 1280
 # city_render::polyhaven). PROVISIONAL, pendiente de aprobación de Nico.
 # Lo comprueba `city_tools validate` (comprobación 10) sobre
 # assets/polyhaven/manifiesto.json.
+
+# Cocina/baño Quaternius CC0 de los pisos tipo héroe (2026-12-20): pieza
+# hi <= 1.000 triángulos, lo <= 500, sin texturas (color plano), cambio
+# hi/lo a 25 m en city_render::interior. Lo comprueba `city_tools
+# validate` (comprobación 11) sobre assets/quaternius/manifiesto.json.

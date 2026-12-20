@@ -591,6 +591,12 @@ pub fn spawn_plaza(
     raised.extend(crate::polyhaven::spawn_habitacion_piloto(
         commands, meshes, materials, assets,
     ));
+    // Pisos tipo héroe de planta baja (cocina/baño Quaternius CC0) en
+    // varios edificios del frente, en el cuadrante que el generador
+    // deja libre en planta baja (city_render::interior).
+    raised.extend(crate::interior::spawn_pisos_hero(
+        commands, meshes, materials, assets,
+    ));
     raised
 }
 

@@ -102,6 +102,30 @@ impl Mesh {
         }
     }
 
+    /// Solo las dos caras perpendiculares al eje más corto de la caja
+    /// orientada (tabiques y zócalos: 4 triángulos en vez de 12; el
+    /// canto apenas se ve y la colisión va aparte).
+    pub fn push_oriented_box_faces(&mut self, origin: [f32; 3], axes: [[f32; 3]; 3]) {
+        let corner = |i: usize, j: usize, k: usize| {
+            [
+                origin[0] + axes[0][0] * i as f32 + axes[1][0] * j as f32 + axes[2][0] * k as f32,
+                origin[1] + axes[0][1] * i as f32 + axes[1][1] * j as f32 + axes[2][1] * k as f32,
+                origin[2] + axes[0][2] * i as f32 + axes[1][2] * j as f32 + axes[2][2] * k as f32,
+            ]
+        };
+        let c = |bits: usize| corner(bits & 1, (bits >> 1) & 1, (bits >> 2) & 1);
+        let len = |a: [f32; 3]| (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+        let thin = (0..3).min_by(|&a, &b| len(axes[a]).partial_cmp(&len(axes[b])).unwrap()).unwrap();
+        let quads: [[usize; 4]; 2] = match thin {
+            0 => [[1, 3, 7, 5], [2, 0, 4, 6]],
+            1 => [[4, 5, 7, 6], [1, 0, 2, 3]],
+            _ => [[2, 6, 7, 3], [0, 1, 5, 4]],
+        };
+        for quad in quads {
+            self.push_face(&quad.map(c));
+        }
+    }
+
     /// Prisma vertical sobre un polígono simple en planta (x, z), de `y0` a `y1`.
     /// Triangulación por recorte de orejas; el polígono puede venir en cualquier sentido.
     pub fn push_polygon_prism(&mut self, poly: &[[f32; 2]], y0: f32, y1: f32) {
@@ -146,6 +170,17 @@ impl Mesh {
         }
         for t in triangulate(&poly) {
             self.push_face(&t.map(|i| [poly[i][0], y, poly[i][1]]).into_iter().rev().collect::<Vec<_>>());
+        }
+    }
+
+    /// Solo la cara inferior de un prisma en planta.
+    pub fn push_polygon_bottom(&mut self, poly: &[[f32; 2]], y: f32) {
+        let poly = ccw_xz(poly);
+        if poly.len() < 3 {
+            return;
+        }
+        for t in triangulate(&poly) {
+            self.push_face(&t.map(|i| [poly[i][0], y, poly[i][1]]));
         }
     }
 
