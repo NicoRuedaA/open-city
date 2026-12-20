@@ -202,6 +202,12 @@ fn grip_demo() -> Option<WeaponKind> {
 #[derive(Resource, Debug, Default, Clone, Copy)]
 pub struct Aiming(pub bool);
 
+/// Disparo efectuado: lo consume el módulo de sonido para cada arma.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct ShotFired {
+    pub kind: WeaponKind,
+}
+
 /// Explosión en un punto: la aplica `city_app` sobre los nodos estructurales.
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Explosion {
@@ -275,6 +281,7 @@ impl Plugin for WeaponPlugin {
         app.init_resource::<Aiming>()
             .init_resource::<GripState>()
             .add_message::<Explosion>()
+            .add_message::<ShotFired>()
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
@@ -494,6 +501,7 @@ fn fire(
     mut notice: MessageWriter<Notice>,
     grip: Res<GripState>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
+    mut shots: MessageWriter<ShotFired>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
     let demo_fire = demo_enabled() && !*demo_fired && time.elapsed_secs() >= 5.0;
@@ -641,6 +649,7 @@ fn fire(
         }
     }
     spawn_muzzle_fx(&mut commands, origin, dir, kind);
+    shots.write(ShotFired { kind });
     crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Shot, pos: pt.translation });
     notice.write(Notice("Fuego".into()));
 }

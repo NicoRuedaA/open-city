@@ -6,6 +6,7 @@ pub mod parcel;
 pub mod pedestrian;
 pub mod police;
 pub mod rocketbox;
+pub mod sound;
 pub mod player;
 pub mod traffic;
 pub mod wanted;

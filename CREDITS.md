@@ -112,3 +112,14 @@ El sofá, las mesas, el mueble de TV, la TV, la estantería, las sillas, la cama
 ## Vegetación CC0 de la Plaça d'Espanya
 
 Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://polyhaven.com/a/island_tree_01, https://polyhaven.com/a/island_tree_02, https://polyhaven.com/a/island_tree_03), licencia CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/): troncos y ramas diezmados y copa reconstruida con tarjetas de racimos de hojas escaneadas del propio modelo. Las palmeras datileras son «Date Palm Tree» de Mint (https://mint.gg/free-3d-models/date-palm-tree), licencia CC0-1.0, con tronco adelgazado y textura procedural propia. Los setos recortados son topiaria procedural propia con el atlas de hojas CC0 de Poly Haven. Procedencia, presupuestos y manifiesto con hashes en `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.
+
+## Sonido sintetizado (CC0)
+
+Todo el sonido del juego —motor según velocidad, derrape, disparos de
+lanzamisiles/rifle/pistola, explosiones, ambiente urbano y pasos— se
+sintetiza por código al arrancar (`crates/city_app/src/sound.rs`:
+osciladores, ruido filtrado y envolventes deterministas, PCM mono a
+44,1 kHz reproducido con el AudioPlugin de Bevy). No hay archivos de
+audio ni samples de terceros. Obra propia del proyecto Open City,
+licencia CC0-1.0. Radio/música: omitida a propósito hasta disponer de
+música CC0 verificada; no se incluye ninguna pista.

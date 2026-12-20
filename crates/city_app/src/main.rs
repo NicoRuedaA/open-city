@@ -2,7 +2,7 @@
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
 //! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar,
 //! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar y clic izquierdo disparar. V alterna la cámara libre de depuración
-//! (WASD, Q/E bajar/subir). B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
+//! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -114,7 +114,7 @@ fn main() {
         .add_systems(Update, (report_contract, auto_screenshot))
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin))
+        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default()))
         .add_systems(Startup, setup)
         .insert_resource(AssetsRoot(assets_dir()))
         .insert_resource(build_catalog(&assets_dir()))
