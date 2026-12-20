@@ -25,6 +25,7 @@ impl Plugin for CityRenderPlugin {
                 meshy::lod_swap,
                 destruction::animate_collapsing,
                 destruction::step_puffs,
+                destruction::step_shockwaves,
                 destruction::debris_dust,
                 destruction::grow_mounds,
                 destruction::cleanup_damage_marks,

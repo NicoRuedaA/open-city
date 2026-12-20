@@ -32,13 +32,13 @@ use city_stream::{
 };
 
 /// Fragmentos máximos por nodo colapsado.
-pub const DEBRIS_MAX_PER_NODE: usize = 110;
+pub const DEBRIS_MAX_PER_NODE: usize = 128;
 /// Fragmentos máximos generados en una misma tanda de colapsos (cascada).
-pub const DEBRIS_MAX_PER_BATCH: usize = 520;
+pub const DEBRIS_MAX_PER_BATCH: usize = 600;
 /// Fragmentos máximos vivos en escena; al superarlo caen los dormidos viejos.
-pub const DEBRIS_MAX_TOTAL: usize = 650;
+pub const DEBRIS_MAX_TOTAL: usize = 740;
 /// Área de superficie (m²) que representa un fragmento típico.
-const AREA_PER_FRAGMENT_M2: f32 = 0.55;
+const AREA_PER_FRAGMENT_M2: f32 = 0.45;
 
 /// Retardo del crujido antes de romperse, según la altura del nodo: la
 /// planta baja cede primero y la cubierta llega ~0,4 s después. Sin
@@ -340,31 +340,47 @@ pub fn step_collapsing(
         for (surface, &n) in surfaces.iter().zip(&per_prim) {
             for _ in 0..n {
                 let (point, normal) = surface.sample(&mut rng);
-                // Tamaño muy dispar (v7): cascote pequeño la mitad de las
-                // veces, bloque mediano, y de vez en cuando una losa
-                // grande. Antes todo salía ~0,5 m crema: montículo de
-                // cajas casi idénticas (Nico, 2026-12-20).
+                // Tamaño muy dispar: cascote pequeño más de la mitad de
+                // las veces, bloque mediano, y rara vez uno grande. Nada
+                // de losas-sábana de 1 m: en captura dominaban como
+                // cartones crema (Nico, 2026-12-20).
                 let roll = rng.f32();
-                let f = if roll < 0.5 {
-                    rng.range(0.18, 0.45)
-                } else if roll < 0.88 {
-                    rng.range(0.45, 0.95)
+                let mut f = if roll < 0.55 {
+                    rng.range(0.15, 0.42)
+                } else if roll < 0.90 {
+                    rng.range(0.42, 0.90)
                 } else {
-                    rng.range(0.95, 1.55)
+                    rng.range(0.90, 1.40)
                 };
-                // Forma variada sin cuñas: ladrillo, losa o bloque, con
-                // grosor mínimo respecto al lado mayor.
-                let sx = (base_size * f * rng.range(0.65, 1.5)).clamp(0.08, 1.05);
-                let sy = (base_size * f * rng.range(0.55, 1.35))
-                    .clamp(sx * 0.38, sx * 2.2)
-                    .clamp(0.08, 0.95);
-                let thick = (base_size * rng.range(0.22, 0.55) * f)
-                    .clamp(0.06, 0.42)
-                    .max(sx.max(sy) * 0.20);
+                // Persiana/cristal (color saturado) no rompe en bloques:
+                // astillas pequeñas y finas, no losas verdes/azules.
+                let sat = surface.color.iter().copied().fold(f32::MIN, f32::max)
+                    - surface.color.iter().copied().fold(f32::MAX, f32::min);
+                let saturated = sat > 0.20;
+                if saturated {
+                    f *= 0.38;
+                }
+                // Forma variada sin cuñas ni sábanas: grosor mínimo del
+                // 34 % del lado mayor (18 % en astillas).
+                let cap = if saturated { 0.45 } else { 0.88 };
+                let sx = (base_size * f * rng.range(0.60, 1.45)).clamp(0.07, cap);
+                let sy = (base_size * f * rng.range(0.50, 1.25))
+                    .clamp(sx * 0.45, sx * 1.7)
+                    .clamp(0.07, cap);
+                let thick = if saturated {
+                    (base_size * rng.range(0.14, 0.30) * f)
+                        .clamp(0.04, 0.18)
+                        .max(sx.max(sy) * 0.18)
+                } else {
+                    (base_size * rng.range(0.30, 0.62) * f)
+                        .clamp(0.05, 0.40)
+                        .max(sx.max(sy) * 0.34)
+                };
                 // Tono por fragmento, cuantizado para acotar la caché de
-                // mallas: fachada aclarada/oscurecida, mortero, ladrillo
-                // o gris de hormigón según el azar.
-                let shade = 0.78 + (rng.next() % 6) as f32 * 0.07;
+                // mallas: solo un tercio conserva el tono de fachada; el
+                // resto es mortero, ladrillo u hormigón, y más oscuro que
+                // en v7 (la pila salía crema casi uniforme).
+                let shade = 0.60 + (rng.next() % 7) as f32 * 0.07;
                 let base_c = surface.color.map(|c| (c * shade).min(1.0));
                 let mix_to = |target: [f32; 3], t: f32| {
                     [
@@ -373,12 +389,22 @@ pub fn step_collapsing(
                         base_c[2] + (target[2] - base_c[2]) * t,
                     ]
                 };
-                let frag_color = match rng.next() % 10 {
-                    0..=4 => base_c,
-                    5..=6 => mix_to([0.52, 0.48, 0.42], 0.55),
-                    7..=8 => mix_to([0.58, 0.34, 0.24], 0.5),
-                    _ => mix_to([0.40, 0.39, 0.38], 0.55),
+                let mut frag_color = match rng.next() % 20 {
+                    0..=7 => base_c,
+                    8..=12 => mix_to([0.48, 0.44, 0.38], 0.6),
+                    13..=15 => mix_to([0.54, 0.35, 0.26], 0.5),
+                    _ => mix_to([0.37, 0.36, 0.35], 0.6),
                 };
+                if saturated {
+                    // Astilla de persiana/cristal apagada hacia gris.
+                    frag_color = frag_color
+                        .iter()
+                        .zip([0.45, 0.46, 0.45])
+                        .map(|(c, g)| c + (g - c) * 0.55)
+                        .collect::<Vec<_>>()
+                        .try_into()
+                        .unwrap_or(frag_color);
+                }
                 // Base local: +Z hacia fuera de la superficie (cara de fachada).
                 let tangent = if normal.y.abs() > 0.9 {
                     Vec3::X
@@ -400,9 +426,9 @@ pub fn step_collapsing(
                 // Empujón inicial: hacia fuera y un poco al azar; la gravedad
                 // hace el resto. En forjados (normal vertical) casi solo cae.
                 let outward = if normal.y.abs() > 0.7 { 0.25 } else { 1.0 };
-                let vel = normal * rng.range(0.4, 1.9) * outward
-                    + tangent * rng.range(-0.35, 0.35)
-                    + Vec3::Y * rng.range(-0.1, 0.45);
+                let vel = normal * rng.range(0.5, 2.4) * outward
+                    + tangent * rng.range(-0.4, 0.4)
+                    + Vec3::Y * rng.range(-0.1, 0.7);
                 let ang_axis = Vec3::new(
                     rng.range(-1.0, 1.0),
                     rng.range(-1.0, 1.0),
@@ -447,13 +473,13 @@ pub fn step_collapsing(
             (hi.z - lo.z).clamp(1.6, 13.0),
         );
         let mean = color_sum / spawned as f32;
-        let mound_color = mean.lerp(Vec3::new(0.50, 0.44, 0.38), 0.30);
+        let mound_color = mean.lerp(Vec3::new(0.47, 0.41, 0.35), 0.42);
         let center = centroid / spawned as f32;
         commands.spawn((
             Name::new("montículo de escombros"),
             RubbleMound {
                 extent: extent.to_array(),
-                height_m: (0.28 + spawned as f32 * 0.0045).clamp(0.32, 0.8),
+                height_m: (0.30 + spawned as f32 * 0.005).clamp(0.34, 0.85),
                 color: mound_color.to_array(),
                 seed: col.seed,
             },
@@ -479,7 +505,7 @@ mod tests {
     #[test]
     fn fragment_count_scales_and_caps() {
         assert_eq!(fragment_count(3.0, DEBRIS_MAX_PER_NODE), 8);
-        assert_eq!(fragment_count(40.0, DEBRIS_MAX_PER_NODE), 73);
+        assert_eq!(fragment_count(40.0, DEBRIS_MAX_PER_NODE), 89);
         assert_eq!(fragment_count(1200.0, DEBRIS_MAX_PER_NODE), DEBRIS_MAX_PER_NODE);
         assert_eq!(fragment_count(1200.0, 24), 24, "presupuesto de cascada");
     }

@@ -16,7 +16,7 @@ use city_stream::{Collapsing, DamageMark, Debris, RubbleMound, StructActive, Str
 use std::collections::HashMap;
 
 /// Techo de partículas de polvo/humo/fuego vivas a la vez.
-pub const MAX_PUFFS: usize = 170;
+pub const MAX_PUFFS: usize = 260;
 
 /// Partícula blanda (polvo, humo o fogonazo): billboard con textura radial
 /// suave. La crea quien sea (arma, escombros, montículo) y la anima este
@@ -32,12 +32,26 @@ pub struct Puff {
     /// Frenado exponencial (1/s) y empuje vertical (m/s², humo que sube).
     pub drag: f32,
     pub rise: f32,
+    /// Retardo antes de aparecer (s): la bola de humo no nace de golpe.
+    pub delay: f32,
+    /// Giro del billboard (rad/s) y semilla: variante de textura y ángulo
+    /// inicial, para que no se vean discos idénticos repetidos.
+    pub spin: f32,
+    pub seed: u32,
+    /// Fuego/fogonazo: mezcla aditiva, brilla sobre la fachada clara.
+    pub additive: bool,
+    /// Exponente de salida del alfa: bajo = humo que aguanta y luego se va.
+    pub fade_exp: f32,
     age: f32,
 }
 
 impl Puff {
     pub fn new(vel: Vec3, size: f32, grow: f32, life: f32, color: [f32; 3], alpha: f32) -> Self {
-        Self { vel, size, grow, life, color, alpha, drag: 1.6, rise: 0.0, age: 0.0 }
+        Self {
+            vel, size, grow, life, color, alpha,
+            drag: 1.6, rise: 0.0, delay: 0.0, spin: 0.0, seed: 0,
+            additive: false, fade_exp: 1.35, age: 0.0,
+        }
     }
     pub fn dust(pos: Vec3, vel: Vec3, size: f32, tint: [f32; 3]) -> (Self, Transform) {
         // Polvo de obra: gris cálido teñido por el material que rompe.
@@ -46,8 +60,16 @@ impl Puff {
             tint[1] * 0.45 + 0.38,
             tint[2] * 0.45 + 0.33,
         ];
+        let seed = ((pos.x * 73.0) as i32 ^ (pos.z * 149.0) as i32 ^ (pos.y * 31.0) as i32) as u32;
         (
-            Self { drag: 1.1, rise: 0.25, ..Self::new(vel, size, size * 1.7, 1.9, color, 0.5) },
+            Self {
+                drag: 1.1,
+                rise: 0.25,
+                seed,
+                spin: ((seed % 100) as f32 / 100.0 - 0.5) * 0.7,
+                fade_exp: 1.1,
+                ..Self::new(vel, size, size * 1.7, 1.9, color, 0.5)
+            },
             Transform::from_translation(pos),
         )
     }
@@ -73,14 +95,35 @@ pub struct Cracks {
     pub seed: u32,
 }
 
+/// Onda de choque por el suelo: anillo de polvo que se expande y se apaga
+/// en menos de un segundo. El transform fija el centro (ya girado plano).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Shockwave {
+    pub delay: f32,
+    pub life: f32,
+    pub max_radius: f32,
+    pub alpha: f32,
+    pub color: [f32; 3],
+    age: f32,
+}
+
+impl Shockwave {
+    pub fn new(delay: f32, life: f32, max_radius: f32, alpha: f32, color: [f32; 3]) -> Self {
+        Self { delay, life, max_radius, alpha, color, age: 0.0 }
+    }
+}
+
 /// Recursos gráficos compartidos del FX, creados a la primera necesidad.
 #[derive(Resource, Default)]
 pub struct FxAssets {
     quad: Option<Handle<Mesh>>,
-    puff_texture: Option<Handle<Image>>,
+    /// Cuatro variantes de grumo: sin esto cada bocanada es el mismo disco.
+    puff_textures: [Option<Handle<Image>>; 4],
     scorch_texture: Option<Handle<Image>>,
-    /// Materiales de partícula por (color, alfa en pasos, textura).
-    puff_materials: HashMap<([u8; 3], u8, bool), Handle<StandardMaterial>>,
+    ring_texture: Option<Handle<Image>>,
+    /// Materiales de partícula por (color, alfa en pasos, tipo): tipo
+    /// 0-3 variante normal, 4 quemado, 8-11 variante aditiva, 12 anillo.
+    puff_materials: HashMap<([u8; 3], u8, u8), Handle<StandardMaterial>>,
     chunk_material: Option<Handle<StandardMaterial>>,
     /// Plantillas de fragmento por (variante, color cuantizado).
     chunk_meshes: HashMap<(u8, [u8; 3]), Handle<Mesh>>,
@@ -92,22 +135,50 @@ fn quantize(c: [f32; 3]) -> [u8; 3] {
     c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-fn radial_texture(images: &mut Assets<Image>, scorch: bool) -> Handle<Image> {
+fn radial_texture(images: &mut Assets<Image>, variant: u8, scorch: bool) -> Handle<Image> {
     // 256 px y grumo suave de baja frecuencia (v7): a 96 px con ruido
     // angular agudo salían manchas negras pixeladas (Nico, 2026-12-20).
+    // Cada variante desplaza las fases: cuatro bocanadas distintas.
+    const N: u32 = 256;
+    let ph = variant as f32 * 1.93;
+    let mut data = Vec::with_capacity((N * N * 4) as usize);
+    for y in 0..N {
+        for x in 0..N {
+            let (dx, dy) = ((x as f32 + 0.5) / N as f32 * 2.0 - 1.0, (y as f32 + 0.5) / N as f32 * 2.0 - 1.0);
+            let r = (dx * dx + dy * dy).sqrt();
+            let blotch = 0.80
+                + 0.13 * (dx * 3.1 + dy * 1.7 + ph).sin()
+                + 0.09 * (dx * 5.3 - dy * 4.1 + 1.3 + ph * 2.1).sin()
+                + 0.05 * (dx * 8.7 + dy * 6.9 + 2.1 + ph * 3.7).sin();
+            let edge = (1.0 - r * blotch).clamp(0.0, 1.0);
+            let smooth = edge * edge * (3.0 - 2.0 * edge);
+            // Núcleo más denso que en v7: la bocanada se lee como masa, no
+            // como velo translúcido (la explosión salía floja, 2026-12-20).
+            let a = if scorch { smooth.powf(1.5) } else { smooth.powf(1.05) };
+            data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
+        }
+    }
+    images.add(Image::new(
+        Extent3d { width: N, height: N, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    ))
+}
+
+fn ring_texture(images: &mut Assets<Image>) -> Handle<Image> {
+    // Anillo de polvo de la onda: alfa con pico en r≈0,8 y grumo angular.
     const N: u32 = 256;
     let mut data = Vec::with_capacity((N * N * 4) as usize);
     for y in 0..N {
         for x in 0..N {
             let (dx, dy) = ((x as f32 + 0.5) / N as f32 * 2.0 - 1.0, (y as f32 + 0.5) / N as f32 * 2.0 - 1.0);
             let r = (dx * dx + dy * dy).sqrt();
-            let blotch = 0.86
-                + 0.08 * (dx * 3.1 + dy * 1.7).sin()
-                + 0.06 * (dx * 5.3 - dy * 4.1 + 1.3).sin()
-                + 0.04 * (dx * 8.7 + dy * 6.9 + 2.1).sin();
-            let edge = (1.0 - r * blotch).clamp(0.0, 1.0);
-            let smooth = edge * edge * (3.0 - 2.0 * edge);
-            let a = if scorch { smooth.powf(1.5) } else { smooth.powf(1.25) };
+            let ang = dy.atan2(dx);
+            let blotch = 0.82 + 0.18 * (ang * 7.0 + 1.1).sin() + 0.10 * (ang * 13.0).sin();
+            let band = (-((r - 0.80) / 0.15).powi(2)).exp();
+            let a = (band * blotch).clamp(0.0, 1.0);
             data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
         }
     }
@@ -127,29 +198,35 @@ impl FxAssets {
         images: &mut Assets<Image>,
         color: [f32; 3],
         alpha: f32,
-        scorch: bool,
+        kind: u8,
     ) -> Handle<StandardMaterial> {
         let step = (alpha.clamp(0.0, 1.0) * 32.0).round() as u8;
-        let key = (quantize(color), step, scorch);
+        let key = (quantize(color), step, kind);
         if let Some(h) = self.puff_materials.get(&key) {
             return h.clone();
         }
-        let texture = if scorch {
-            self.scorch_texture
-                .get_or_insert_with(|| radial_texture(images, true))
-                .clone()
-        } else {
-            self.puff_texture
-                .get_or_insert_with(|| radial_texture(images, false))
-                .clone()
+        let texture = match kind {
+            4 => self
+                .scorch_texture
+                .get_or_insert_with(|| radial_texture(images, 0, true))
+                .clone(),
+            12 => self.ring_texture.get_or_insert_with(|| ring_texture(images)).clone(),
+            k => {
+                let v = (k % 4) as usize;
+                self.puff_textures[v]
+                    .get_or_insert_with(|| radial_texture(images, v as u8, false))
+                    .clone()
+            }
         };
         let h = materials.add(StandardMaterial {
             base_color: Color::srgba(color[0], color[1], color[2], step as f32 / 32.0),
             base_color_texture: Some(texture),
-            alpha_mode: AlphaMode::Blend,
+            // Aditivo para fuego/fogonazo: sobre fachada clara el alfa
+            // normal apenas se veía; sumando, el fuego quema de verdad.
+            alpha_mode: if (8..12).contains(&kind) { AlphaMode::Add } else { AlphaMode::Blend },
             unlit: true,
             cull_mode: None,
-            depth_bias: if scorch { 2.0 } else { 0.0 },
+            depth_bias: if kind == 4 || kind == 12 { 2.0 } else { 0.0 },
             ..default()
         });
         self.puff_materials.insert(key, h.clone());
@@ -179,7 +256,7 @@ impl FxAssets {
                 })
             })
             .clone();
-        let key = (variant % 12, quantize(color));
+        let key = (variant % 24, quantize(color));
         let mesh = self
             .chunk_meshes
             .entry(key)
@@ -224,53 +301,79 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 /// edificios (color plano por primitiva), este es el detalle máximo fiel.
 fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
     let mut rng = Rng(0x1234_5678 ^ (variant as u32).wrapping_mul(0x9e37_79b9));
-    // 8 esquinas de la caja unidad, apenas desplazadas (v6): con ±0,14 y
-    // el desportillado de 0,34 los fragmentos salían cuñas y pináculos
-    // triangulares imposibles, sobre todo escalados finos (Nico,
-    // 2026-12-20). Fragmento creíble = bloque romo con caras de fractura.
+    // 8 esquinas desplazadas con más mano que en v7 (±0,13) y una esquina
+    // desportillada hacia el centro: silueta de cascote, no de caja. Las
+    // cuñas de v6 venían de escalar fino, no del desplazamiento; el grosor
+    // mínimo lo garantiza ahora `city_physics::debris`.
     let mut corner = [[0.0f32; 3]; 8];
     for (i, c) in corner.iter_mut().enumerate() {
         for (axis, v) in c.iter_mut().enumerate() {
             let base = if (i >> axis) & 1 == 1 { 0.5 } else { -0.5 };
-            *v = base + rng.range(-0.07, 0.07);
+            *v = base + rng.range(-0.10, 0.10);
         }
     }
-    // Una esquina de la cara exterior ligeramente desportillada.
     let chip = 4 + (variant as usize % 4);
-    corner[chip][2] -= 0.10;
-    corner[chip][0] *= 0.80;
-    corner[chip][1] *= 0.80;
+    for v in &mut corner[chip] {
+        *v *= 0.74;
+    }
+    corner[chip][2] -= 0.12;
+    // Segunda muesca menor en otra esquina, según variante.
+    let chip2 = (variant as usize * 3 + 1) % 8;
+    if chip2 != chip {
+        for v in &mut corner[chip2] {
+            *v *= 0.86;
+        }
+    }
 
-    // Fractura: mortero oscuro teñido por la pieza, no crema pálida (los
-    // fragmentos salían blancos porque 5 de 6 caras eran casi crema).
-    let fracture = mix(color, [0.46, 0.40, 0.33], 0.58);
-    let inner = mix(color, [0.78, 0.70, 0.58], 0.38);
+    // Caras de fractura oscuras y con material propio por cara: mortero,
+    // ladrillo visto y hormigón gris, rotados por variante. En v7 cinco de
+    // seis caras eran crema casi idéntica: «caja crema» (Nico, 2026-12-20).
+    let fracture = mix(color, [0.38, 0.33, 0.27], 0.62);
+    let inner = mix(color, [0.64, 0.56, 0.45], 0.45);
+    let side = [
+        mix(color, fracture, 0.35),
+        mix(color, [0.52, 0.37, 0.29], 0.30),
+        fracture,
+        mix(fracture, [0.42, 0.41, 0.40], 0.45),
+    ];
+    let rot = variant as usize % 4;
     // Caras (índices de esquina, color): +Z exterior, −Z interior, resto fractura.
     let faces: [([usize; 4], [f32; 3]); 6] = [
         ([4, 5, 7, 6], color),
         ([1, 0, 2, 3], inner),
-        ([5, 1, 3, 7], mix(color, fracture, 0.35)),
-        ([0, 4, 6, 2], mix(color, fracture, 0.35)),
-        ([6, 7, 3, 2], fracture),
-        ([0, 1, 5, 4], mix(fracture, [0.45, 0.42, 0.38], 0.35)),
+        ([5, 1, 3, 7], side[rot]),
+        ([0, 4, 6, 2], side[(rot + 1) % 4]),
+        ([6, 7, 3, 2], side[(rot + 2) % 4]),
+        ([0, 1, 5, 4], side[(rot + 3) % 4]),
     ];
     let (mut pos, mut nor, mut col, mut uv, mut idx) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (quad, face_color) in faces {
         let p: Vec<Vec3> = quad.iter().map(|&i| Vec3::from_array(corner[i])).collect();
         let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-        let base = pos.len() as u32;
-        for (j, v) in p.iter().enumerate() {
-            pos.push(v.to_array());
-            nor.push(n.to_array());
-            // Variación leve por vértice: la fractura no es un color plano.
-            let shade = 0.72 + 0.30 * rng.f32();
-            let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
-            col.push(srgb_to_linear(c));
-            uv.push([0.0, 0.0]);
-            let _ = j;
+        // Vértice central hundido o salido: la cara se facetiza en 4
+        // triángulos de fractura en vez de un plano perfecto de caja.
+        // Desplazamiento corto: con ±0,11 y sombras duras salían
+        // pirámides de origami (captura t5900, 2026-12-20).
+        let center = (p[0] + p[1] + p[2] + p[3]) * 0.25 + n * rng.range(-0.045, 0.035);
+        let center_shade = 0.78 + 0.22 * rng.f32();
+        for j in 0..4 {
+            let (a, b) = (p[j], p[(j + 1) % 4]);
+            let tn = (b - a).cross(center - a).normalize_or_zero();
+            let base = pos.len() as u32;
+            for (v, shade) in [
+                (a, 0.80 + 0.28 * rng.f32()),
+                (b, 0.80 + 0.28 * rng.f32()),
+                (center, center_shade),
+            ] {
+                pos.push(v.to_array());
+                nor.push(tn.to_array());
+                let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
+                col.push(srgb_to_linear(c));
+                uv.push([0.0, 0.0]);
+            }
+            idx.extend_from_slice(&[base, base + 1, base + 2]);
         }
-        idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
@@ -294,7 +397,7 @@ pub fn add_debris_visuals(
         return;
     };
     for (e, d) in &q {
-        let (mesh, mat) = fx.chunk(meshes, materials, (d.seed % 12) as u8, d.color);
+        let (mesh, mat) = fx.chunk(meshes, materials, (d.seed % 24) as u8, d.color);
         commands.spawn((
             Name::new("fragmento"),
             Mesh3d(mesh),
@@ -375,11 +478,16 @@ pub fn step_puffs(
     let dt = time.delta_secs();
     for (e, mut puff, mut tf, material) in &mut q {
         puff.age += dt;
-        if puff.age >= puff.life {
+        if puff.age < puff.delay {
+            tf.scale = Vec3::ZERO;
+            continue;
+        }
+        let age = puff.age - puff.delay;
+        if age >= puff.life {
             commands.entity(e).despawn();
             continue;
         }
-        let u = puff.age / puff.life;
+        let u = age / puff.life;
         let drag = (-puff.drag * dt).exp();
         puff.vel *= drag;
         puff.vel.y += puff.rise * dt;
@@ -389,10 +497,60 @@ pub fn step_puffs(
         }
         let size = puff.size + puff.grow * u;
         tf.scale = Vec3::splat(size);
-        tf.rotation = cam_rot;
-        // Alfa: entra rápido, sale suave. Material compartido por pasos.
-        let fade = (u * 6.0).min(1.0) * (1.0 - u).powf(1.8);
-        let mat = fx.puff_material(materials, images, puff.color, puff.alpha * fade, false);
+        // Ángulo propio + giro lento: ningún disco repite orientación.
+        tf.rotation = cam_rot
+            * Quat::from_rotation_z(puff.seed as f32 * 0.618_034 + puff.spin * age);
+        // Alfa: entra rápido, sale según `fade_exp`. Material por pasos.
+        let fade = (u * 7.0).min(1.0) * (1.0 - u).powf(puff.fade_exp);
+        let kind = (puff.seed % 4) as u8 + if puff.additive { 8 } else { 0 };
+        let mat = fx.puff_material(materials, images, puff.color, puff.alpha * fade, kind);
+        match material {
+            Some(mut m) => {
+                if m.0 != mat {
+                    m.0 = mat;
+                }
+            }
+            None => {
+                let quad = fx.quad(meshes);
+                commands.entity(e).insert((Mesh3d(quad), MeshMaterial3d(mat), bevy::light::NotShadowCaster));
+            }
+        }
+    }
+}
+
+/// Anima la onda de choque: se expande frenando y se apaga.
+#[allow(clippy::too_many_arguments)]
+pub fn step_shockwaves(
+    time: Res<Time>,
+    mut commands: Commands,
+    mut fx: ResMut<FxAssets>,
+    mut meshes: Option<ResMut<Assets<Mesh>>>,
+    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
+    mut images: Option<ResMut<Assets<Image>>>,
+    mut q: Query<(Entity, &mut Shockwave, &mut Transform, Option<&mut MeshMaterial3d<StandardMaterial>>)>,
+) {
+    let (Some(meshes), Some(materials), Some(images)) =
+        (meshes.as_deref_mut(), materials.as_deref_mut(), images.as_deref_mut())
+    else {
+        return;
+    };
+    let dt = time.delta_secs();
+    for (e, mut wave, mut tf, material) in &mut q {
+        wave.age += dt;
+        if wave.age < wave.delay {
+            tf.scale = Vec3::ZERO;
+            continue;
+        }
+        let u = (wave.age - wave.delay) / wave.life;
+        if u >= 1.0 {
+            commands.entity(e).despawn();
+            continue;
+        }
+        // Expansión rápida que frena, como el frente de polvo real.
+        let radius = wave.max_radius * (1.0 - (1.0 - u).powi(3));
+        tf.scale = Vec3::splat((radius * 2.0).max(0.01));
+        let fade = (u * 9.0).min(1.0) * (1.0 - u).powf(1.3);
+        let mat = fx.puff_material(materials, images, wave.color, wave.alpha * fade, 12);
         match material {
             Some(mut m) => {
                 if m.0 != mat {
@@ -419,7 +577,7 @@ pub fn debris_dust(
     debris: Query<(Entity, &Debris, &Transform)>,
 ) {
     let dt = time.delta_secs().max(1e-4);
-    let mut budget = MAX_PUFFS.saturating_sub(puffs.iter().count()).min(5);
+    let mut budget = MAX_PUFFS.saturating_sub(puffs.iter().count()).min(7);
     let mut alive = std::collections::HashSet::new();
     for (e, d, tf) in &debris {
         alive.insert(e);
@@ -447,10 +605,10 @@ pub fn debris_dust(
                     let (mut puff, ptf) = Puff::dust(
                         pos.with_y(0.35),
                         Vec3::new(vel.x * 0.25, 0.55, vel.z * 0.25),
-                        1.15,
+                        1.4,
                         d.color,
                     );
-                    puff.life = 1.1;
+                    puff.life = 1.35;
                     commands.spawn((puff, ptf, Visibility::default()));
                 } else if falling_fast {
                     budget -= 1;
@@ -508,29 +666,29 @@ pub fn add_mound_visuals(
             Transform::from_scale(Vec3::new(mound.extent[0] * 0.5, mound.height_m, mound.extent[1] * 0.5)),
             ChildOf(group),
         ));
-        // Piedras sueltas sobre la superficie (v7): más, de tamaños muy
+        // Piedras sueltas sobre la superficie: muchas, de tamaños muy
         // dispares y tonos mezclados (fachada, mortero, ladrillo, gris),
         // no un montículo de cajas crema casi idénticas (Nico, 2026-12-20).
         let mut rng = Rng(mound.seed ^ 0x77aa);
-        for _ in 0..42 {
+        for _ in 0..72 {
             let (a, r) = (rng.range(0.0, std::f32::consts::TAU), rng.f32().sqrt() * 0.92);
             let (x, z) = (a.cos() * r, a.sin() * r);
             let y = mound_height(r) * mound.height_m;
             let roll = rng.f32();
-            let tint = if roll < 0.40 {
-                let shade = rng.range(0.78, 1.05);
+            let tint = if roll < 0.32 {
+                let shade = rng.range(0.62, 1.02);
                 mound.color.map(|c| (c * shade).min(1.0))
-            } else if roll < 0.65 {
-                mix(mound.color, [0.52, 0.48, 0.42], 0.55)
-            } else if roll < 0.85 {
-                mix(mound.color, [0.58, 0.34, 0.24], 0.5)
+            } else if roll < 0.58 {
+                mix(mound.color, [0.48, 0.44, 0.38], 0.6)
+            } else if roll < 0.80 {
+                mix(mound.color, [0.56, 0.32, 0.22], 0.55)
             } else {
-                mix(mound.color, [0.38, 0.37, 0.36], 0.55)
+                mix(mound.color, [0.36, 0.35, 0.34], 0.6)
             };
             let (stone_mesh, stone_mat) =
-                fx.chunk(meshes, materials, (rng.next() % 12) as u8, tint);
+                fx.chunk(meshes, materials, (rng.next() % 24) as u8, tint);
             // Muchos cascotes pequeños, pocos bloques grandes.
-            let s = 0.06 + rng.f32().powi(2) * 0.42;
+            let s = 0.05 + rng.f32().powi(2) * 0.36;
             commands.spawn((
                 Mesh3d(stone_mesh),
                 MeshMaterial3d(stone_mat),
@@ -550,10 +708,10 @@ pub fn add_mound_visuals(
         commands.spawn((
             Name::new("polvo asentado"),
             Scorch {
-                radius_m: mound.extent[0].max(mound.extent[1]) * 0.62,
+                radius_m: mound.extent[0].max(mound.extent[1]) * 0.72,
                 seed: mound.seed,
-                strength: 0.32,
-                color: [0.62, 0.57, 0.49],
+                strength: 0.50,
+                color: [0.60, 0.54, 0.45],
             },
             Transform::from_xyz(tf.translation.x, 0.02, tf.translation.z)
                 .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
@@ -624,10 +782,15 @@ fn mound_mesh(variant: u8, color: [f32; 3]) -> Mesh {
     };
     for ring in 0..RINGS {
         for seg in 0..SEG {
-            let tint = if rng.f32() < 0.3 {
-                mix(color, [0.60, 0.56, 0.50], 0.65)
-            } else {
+            let roll = rng.f32();
+            let tint = if roll < 0.42 {
                 color
+            } else if roll < 0.66 {
+                mix(color, [0.52, 0.47, 0.40], 0.65)
+            } else if roll < 0.84 {
+                mix(color, [0.55, 0.33, 0.23], 0.5)
+            } else {
+                mix(color, [0.38, 0.37, 0.36], 0.6)
             };
             quad(
                 [
@@ -636,7 +799,7 @@ fn mound_mesh(variant: u8, color: [f32; 3]) -> Mesh {
                     point(ring + 1, seg + 1),
                     point(ring + 1, seg),
                 ],
-                rng.range(0.78, 1.05),
+                rng.range(0.60, 1.02),
                 tint,
             );
         }
@@ -692,7 +855,7 @@ pub fn add_scorch_visuals(
     };
     for (e, scorch) in &q {
         let quad = fx.quad(meshes);
-        let mat = fx.puff_material(materials, images, scorch.color, scorch.strength, true);
+        let mat = fx.puff_material(materials, images, scorch.color, scorch.strength, 4);
         commands.spawn((
             Name::new("quemado"),
             bevy::light::NotShadowCaster,

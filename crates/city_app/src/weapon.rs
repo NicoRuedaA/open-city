@@ -21,7 +21,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::PlayerCharacter;
-use city_render::destruction::{Puff, Scorch};
+use city_render::destruction::{Puff, Scorch, Shockwave};
 
 /// Fachada objetivo de la demo de capturas (frente oeste de la plaza, desde
 /// el arranque del jugador). Solo se usa con `OC_WEAPON_DEMO`.
@@ -65,6 +65,7 @@ struct Projectile {
 #[derive(Component)]
 struct BlastLight {
     age: f32,
+    peak: f32,
 }
 
 /// Chispa incandescente con balística simple.
@@ -87,6 +88,10 @@ impl FxRng {
     }
     fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.f32()
+    }
+    fn u32(&mut self) -> u32 {
+        let _ = self.f32();
+        self.0
     }
     fn dir(&mut self) -> Vec3 {
         Vec3::new(
@@ -397,22 +402,24 @@ fn step_projectiles(
             p.trail_in = 0.03;
             let mut puff = Puff::new(
                 Vec3::Y * 0.5,
-                0.34,
-                0.85,
-                0.55,
+                0.40,
+                1.0,
+                0.65,
                 [0.82, 0.76, 0.68],
-                0.30,
+                0.38,
             );
             puff.drag = 2.2;
+            puff.seed = (from.x * 91.0) as u32 ^ ((from.z * 57.0) as u32) << 8;
             commands.spawn((puff, Transform::from_translation(from), Visibility::default()));
         }
     }
 }
 
-/// Explosión creíble y breve: fogonazo, fuego, humo que sube y se disipa,
-/// onda de polvo por el suelo y chispas. Todo con techo de partículas
-/// (`city_render::destruction::MAX_PUFFS` lo vigila el polvo de escombros;
-/// aquí son ~40 partículas por explosión).
+/// Explosión con presencia (Nico, 2026-12-20: «casi sin fuego ni humo»):
+/// fogonazo aditivo brevísimo, bola de fuego que lame la fachada, bola de
+/// humo oscuro que sube escalonada y se disipa en ~3 s, polvo radial y
+/// anillo de onda por el suelo. Sin esfera-sol y sin humo permanente:
+/// a los 4 s no queda nada en el aire.
 fn spawn_blast_fx(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -422,79 +429,159 @@ fn spawn_blast_fx(
 ) {
     let mut rng = FxRng(0xb00b_1e5 ^ (pos.x * 10.0) as u32 ^ ((pos.z * 10.0) as u32) << 8);
     let back = (-incoming_vel).with_y(0.0).normalize_or_zero();
-    // Fogonazo: grande pero brevísimo (0,16 s), no una esfera-sol.
-    let mut flash = Puff::new(Vec3::ZERO, 1.7, 2.6, 0.16, [1.0, 0.66, 0.30], 0.85);
-    flash.drag = 6.0;
-    commands.spawn((flash, Transform::from_translation(pos), Visibility::default()));
-    let mut core = Puff::new(Vec3::ZERO, 0.9, 1.4, 0.11, [1.0, 0.92, 0.72], 0.95);
-    core.drag = 6.0;
-    commands.spawn((core, Transform::from_translation(pos), Visibility::default()));
-    // Fuego: bocanadas naranjas que salen hacia el tirador y se apagan.
-    for _ in 0..9 {
-        let vel = (rng.dir() * 0.8 + back * 0.7 + Vec3::Y * 0.35).normalize_or_zero()
-            * rng.range(2.5, 5.5);
+    // Fogonazo brevísimo (0,18 s), no una esfera-sol. Mezcla normal con
+    // naranja saturado: el aditivo sobre fachada crema se lavaba a rosa
+    // pálido (captura t5900, 2026-12-20); solo el núcleo suma.
+    for (size, grow, life, color, alpha, delay, additive) in [
+        (3.4, 4.6, 0.20, [1.0, 0.55, 0.14], 0.92, 0.0, false),
+        (2.2, 3.4, 0.24, [1.0, 0.70, 0.24], 0.90, 0.04, false),
+        (1.4, 2.2, 0.12, [1.0, 0.88, 0.55], 1.0, 0.0, true),
+    ] {
+        let mut flash = Puff::new(Vec3::ZERO, size, grow, life, color, alpha);
+        flash.drag = 6.0;
+        flash.additive = additive;
+        flash.delay = delay;
+        flash.fade_exp = 1.6;
+        flash.seed = rng.u32();
+        commands.spawn((flash, Transform::from_translation(pos), Visibility::default()));
+    }
+    // Bola de fuego: bocanadas aditivas hacia el tirador y hacia arriba,
+    // del amarillo casi blanco al naranja quemado.
+    for _ in 0..16 {
+        let vel = (rng.dir() * 0.85 + back * 0.75 + Vec3::Y * 0.45).normalize_or_zero()
+            * rng.range(2.8, 6.0);
+        let heat = rng.f32();
         let mut puff = Puff::new(
             vel,
-            rng.range(0.8, 1.3),
-            rng.range(1.4, 2.2),
-            rng.range(0.32, 0.5),
-            [0.98, rng.range(0.42, 0.58), 0.16],
-            0.62,
+            rng.range(1.2, 2.0),
+            rng.range(2.4, 3.6),
+            rng.range(0.5, 0.9),
+            [1.0, 0.50 + 0.32 * heat, 0.10 + 0.20 * heat],
+            0.85,
         );
-        puff.drag = 3.2;
-        puff.rise = 1.2;
+        puff.drag = 2.6;
+        puff.rise = 2.4;
+        puff.delay = rng.range(0.0, 0.08);
+        puff.fade_exp = 1.5;
+        puff.seed = rng.u32();
+        puff.spin = rng.range(-1.2, 1.2);
         commands.spawn((
             puff,
-            Transform::from_translation(pos + rng.dir() * 0.3),
+            Transform::from_translation(pos + rng.dir() * 0.4),
             Visibility::default(),
         ));
     }
-    // Humo (v7): gris claro de polvo de obra, no nubes negras; sube,
-    // crece y se disipa en ~1,5 s sin dejar mancha (Nico, 2026-12-20).
+    // Lenguas de fuego subiendo por la fachada tras el fogonazo.
     for _ in 0..7 {
-        let vel = rng.dir() * rng.range(0.6, 1.6) + Vec3::Y * rng.range(0.8, 1.5);
-        let grey = rng.range(0.52, 0.66);
+        let side = Vec3::Y.cross(back).normalize_or_zero();
+        let vel = Vec3::Y * rng.range(2.6, 4.2) + back * rng.range(0.4, 1.0)
+            + side * rng.range(-0.8, 0.8);
         let mut puff = Puff::new(
             vel,
-            rng.range(1.0, 1.6),
-            rng.range(3.0, 4.2),
-            rng.range(1.1, 1.6),
-            [grey, grey * 0.97, grey * 0.93],
-            0.22,
+            rng.range(0.9, 1.4),
+            rng.range(1.4, 2.2),
+            rng.range(0.6, 0.95),
+            [0.98, rng.range(0.42, 0.56), 0.10],
+            0.85,
         );
-        puff.drag = 1.0;
-        puff.rise = 0.4;
+        puff.drag = 1.6;
+        puff.rise = 1.6;
+        puff.delay = rng.range(0.10, 0.32);
+        puff.fade_exp = 1.4;
+        puff.seed = rng.u32();
+        puff.spin = rng.range(-1.0, 1.0);
         commands.spawn((
             puff,
-            Transform::from_translation(pos + Vec3::Y * rng.range(0.0, 0.7)),
+            Transform::from_translation(pos + side * rng.range(-1.2, 1.2) + Vec3::Y * rng.range(-0.4, 0.6)),
             Visibility::default(),
         ));
     }
-    // Onda de polvo por el suelo, alejándose del punto de impacto.
-    for i in 0..14 {
-        let a = i as f32 / 14.0 * std::f32::consts::TAU + rng.range(-0.15, 0.15);
+    // Bola de humo: gris oscuro cálido (polvo de obra con hollín), nace
+    // escalonada, sube, crece a 5-7 m y se disipa en ~3 s sin dejar mancha.
+    for _ in 0..18 {
+        let vel = rng.dir() * rng.range(0.7, 1.9) + back * rng.range(0.3, 0.9)
+            + Vec3::Y * rng.range(1.2, 2.4);
+        let grey = rng.range(0.27, 0.40);
+        let mut puff = Puff::new(
+            vel,
+            rng.range(2.0, 3.0),
+            rng.range(4.5, 6.5),
+            rng.range(2.8, 4.0),
+            [grey * 1.08, grey, grey * 0.90],
+            0.58,
+        );
+        puff.drag = 0.55;
+        puff.rise = 1.05;
+        puff.delay = rng.range(0.0, 0.42);
+        puff.fade_exp = 0.85;
+        puff.seed = rng.u32();
+        puff.spin = rng.range(-0.45, 0.45);
+        commands.spawn((
+            puff,
+            Transform::from_translation(pos + Vec3::Y * rng.range(0.0, 1.0) + rng.dir() * 0.5),
+            Visibility::default(),
+        ));
+    }
+    // Humo claro de polvo mezclado, más ligero y rápido en irse.
+    for _ in 0..6 {
+        let vel = rng.dir() * rng.range(1.2, 2.6) + Vec3::Y * rng.range(0.8, 1.6);
+        let grey = rng.range(0.58, 0.70);
+        let mut puff = Puff::new(
+            vel,
+            rng.range(1.4, 2.2),
+            rng.range(3.0, 4.4),
+            rng.range(1.9, 2.7),
+            [grey, grey * 0.96, grey * 0.90],
+            0.45,
+        );
+        puff.drag = 0.8;
+        puff.rise = 0.6;
+        puff.delay = rng.range(0.05, 0.3);
+        puff.fade_exp = 0.95;
+        puff.seed = rng.u32();
+        puff.spin = rng.range(-0.5, 0.5);
+        commands.spawn((
+            puff,
+            Transform::from_translation(pos + Vec3::Y * rng.range(0.0, 0.8)),
+            Visibility::default(),
+        ));
+    }
+    // Onda visible: dos anillos de polvo por el suelo, el segundo detrás.
+    for (delay, life, radius, alpha) in [(0.0, 0.9, 16.0, 0.72), (0.14, 1.05, 12.0, 0.5)] {
+        commands.spawn((
+            Shockwave::new(delay, life, radius, alpha, [0.60, 0.52, 0.42]),
+            Transform::from_xyz(pos.x, 0.14, pos.z)
+                .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            Visibility::default(),
+        ));
+    }
+    // Polvo radial pegado al suelo, alejándose del impacto.
+    for i in 0..18 {
+        let a = i as f32 / 18.0 * std::f32::consts::TAU + rng.range(-0.14, 0.14);
         let dir = Vec3::new(a.cos(), 0.0, a.sin());
         let (mut puff, tf) = Puff::dust(
-            Vec3::new(pos.x, 0.45, pos.z) + dir * 0.8,
-            dir * rng.range(2.6, 4.6) + Vec3::Y * 0.3,
-            rng.range(1.4, 2.1),
-            [0.78, 0.70, 0.60],
+            Vec3::new(pos.x, 0.5, pos.z) + dir * 0.9,
+            dir * rng.range(4.5, 7.5) + Vec3::Y * 0.35,
+            rng.range(1.6, 2.4),
+            [0.68, 0.59, 0.48],
         );
-        puff.life = rng.range(1.3, 1.9);
-        puff.alpha = 0.36;
+        puff.life = rng.range(1.8, 2.6);
+        puff.alpha = 0.55;
+        puff.grow = rng.range(3.0, 4.2);
+        puff.delay = rng.range(0.0, 0.12);
         commands.spawn((puff, tf, Visibility::default()));
     }
     // Chispas y cascotes incandescentes.
     let spark_mesh = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
     let spark_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(1.0, 0.55, 0.18),
-        emissive: LinearRgba::rgb(4.0, 1.6, 0.35),
+        emissive: LinearRgba::rgb(5.0, 2.0, 0.4),
         ..default()
     });
-    for _ in 0..22 {
-        let vel = (rng.dir() + back * 0.8).normalize_or_zero() * rng.range(4.0, 10.0)
-            + Vec3::Y * rng.range(1.0, 3.5);
-        let s = rng.range(0.035, 0.10);
+    for _ in 0..36 {
+        let vel = (rng.dir() + back * 0.85).normalize_or_zero() * rng.range(5.0, 13.0)
+            + Vec3::Y * rng.range(1.0, 4.0);
+        let s = rng.range(0.03, 0.09);
         commands.spawn((
             Spark { vel, age: 0.0 },
             Mesh3d(spark_mesh.clone()),
@@ -504,11 +591,11 @@ fn spawn_blast_fx(
         ));
     }
     commands.spawn((
-        BlastLight { age: 0.0 },
+        BlastLight { age: 0.0, peak: 1_400_000.0 },
         PointLight {
-            color: Color::srgb(1.0, 0.62, 0.28),
-            intensity: 650_000.0,
-            range: 28.0,
+            color: Color::srgb(1.0, 0.60, 0.26),
+            intensity: 1_400_000.0,
+            range: 42.0,
             ..default()
         },
         Transform::from_translation(pos + Vec3::Y * 0.5),
@@ -532,14 +619,14 @@ fn step_fx(
             spark.vel.x *= 0.7;
             spark.vel.z *= 0.7;
         }
-        if spark.age > 0.85 {
+        if spark.age > 1.15 {
             commands.entity(e).despawn();
         }
     }
     for (e, mut light, mut point) in &mut lights {
         light.age += dt;
-        point.intensity = (650_000.0 * (1.0 - light.age / 0.42)).max(0.0);
-        if light.age > 0.42 {
+        point.intensity = (light.peak * (1.0 - light.age / 0.55)).max(0.0);
+        if light.age > 0.55 {
             commands.entity(e).despawn();
         }
     }
