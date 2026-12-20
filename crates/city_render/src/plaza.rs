@@ -2062,6 +2062,7 @@ fn south_frontage(b: &mut Builder) {
 /// Plátano de calle: tronco claro con ramas y copa rala pardo-oliva
 /// (referencias de invierno), alineado en les Avingudes.
 fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
+    assert_off_roadway(x, z, "plátano");
     let bark = b.pal.plane_bark.clone();
     let leaf = b.pal.plane_leaf.clone();
     let seto = b.pal.hoja_platano.clone();
@@ -2233,7 +2234,7 @@ fn planting(b: &mut Builder) {
         (388.0, 64.0),
         (396.0, 86.0),
         (416.0, 38.0),
-        (426.0, 58.0),
+        (422.0, 58.0), // cesped (antes, en el carril N-S)
         (424.0, 20.0),
     ] {
         ficus(b, x, z, v);
@@ -2244,7 +2245,7 @@ fn planting(b: &mut Builder) {
         (399.0, 24.0),
         (390.0, 92.0),
         (413.0, 46.0),
-        (428.0, 40.0),
+        (423.0, 40.0), // cesped (antes, en el carril N-S)
         (415.0, 64.0),
     ]
     .into_iter()
@@ -2257,6 +2258,11 @@ fn planting(b: &mut Builder) {
         let x = 384.0 + ((i * 37) % 45) as f32;
         let z = 14.0 + ((i * 53) % 80) as f32;
         if (401.0..411.0).contains(&x) || (x > 412.0 && z > 80.0) {
+            continue;
+        }
+        // Guarda de calzada: el macizo disperso que caiga en calle
+        // (p. ej. el carril N-S al este del parque) no se planta.
+        if roadway_at(x, z).is_some() {
             continue;
         }
         b.vegetation(
@@ -2277,7 +2283,7 @@ fn planting(b: &mut Builder) {
         (452.0, 168.0),
         (340.0, 224.0),
         (440.0, 226.0),
-        (306.0, 176.0),
+        (306.0, 158.5), // acera norte (antes, en plena calzada)
         (458.0, 132.0),
     ] {
         ficus(b, x, z, v);
@@ -2303,7 +2309,7 @@ fn planting(b: &mut Builder) {
         v += 1;
     }
     ficus_s(b, 376.0, 196.0, 1, 1.05);
-    ficus_s(b, 398.0, 194.0, 0, 0.95);
+    ficus_s(b, 398.0, 197.5, 0, 0.95); // explanada, fuera del bordillo
     for (i, (x, z)) in [(348.0, 194.0), (364.0, 192.0), (380.0, 193.0)]
         .into_iter()
         .enumerate()
@@ -2313,14 +2319,14 @@ fn planting(b: &mut Builder) {
     // Palmeras altas: alrededor del monumento, parque y avenida.
     for (x, z, h) in [
         (358.0, 196.0, 16.5),
-        (418.0, 196.0, 17.5),
+        (418.0, 199.5, 17.5), // explanada (antes, pegada al bordillo)
         (356.0, 226.0, 15.5),
         (420.0, 226.0, 18.0),
-        (352.0, 190.0, 17.0),
+        (340.0, 192.5, 17.0), // explanada (antes, en el acceso del paso)
         (336.0, 214.0, 15.0),
-        (366.0, 186.0, 17.0),
+        (382.0, 165.5, 17.0), // acera norte (antes, en plena calzada)
         (384.0, 16.0, 15.0),
-        (428.0, 18.0, 16.0),
+        (417.0, 15.0, 16.0), // cesped del parque (antes, en el carril N-S)
         (406.0, 58.0, 14.0),
         (316.0, 156.0, 14.0),
         (446.0, 203.5, 15.0), // al sur de la acera (antes, en plena calzada)
@@ -2357,7 +2363,7 @@ fn planting(b: &mut Builder) {
         (440.0, 210.0),
         (300.0, 214.0),
         (472.0, 222.0),
-        (344.0, 182.0),
+        (344.0, 190.5), // acera sur (antes, en plena calzada)
         (328.0, 192.0),
     ] {
         ficus(b, x, z, v);
@@ -2391,9 +2397,9 @@ fn planting(b: &mut Builder) {
     // arbolado cerrado tras el monumento y la torre asomando) y
     // palmeras altísimas del grupo oeste.
     for (i, (x, z)) in [
-        (360.0f32, 190.0f32),
-        (404.0, 192.0),
-        (424.0, 196.0),
+        (360.0f32, 193.0f32), // explanada (antes, sobre el bordillo)
+        (412.0, 198.5), // explanada, fuera del paso (antes, en calzada)
+        (424.0, 200.5), // explanada (antes, en el borde de calzada)
         (440.0, 224.0),
         (332.0, 200.0),
     ]
@@ -2406,7 +2412,7 @@ fn planting(b: &mut Builder) {
     for (x, z, h) in [
         (350.0f32, 202.0f32, 20.5f32),
         (364.0, 196.0, 21.5),
-        (414.0, 188.0, 20.0),
+        (412.0, 169.5, 20.0), // acera norte (antes, en plena calzada)
         (432.0, 204.0, 19.0),
     ] {
         palm(b, x, z, h);
@@ -2433,6 +2439,62 @@ fn planting(b: &mut Builder) {
         bench(b, x, z, yaw);
     }
 }
+
+/// Guarda de calzada (Nico, 2026-12-20: «has puesto árboles en medio de
+/// la carretera»): geometría de calles de `ground` y del grafo de
+/// tráfico (`city_sim::traffic::TrafficGraph::plaza`), con 1,6 m de
+/// margen sobre el asfalto para que tronco, alcorque y colisionador
+/// queden fuera. Devuelve el nombre de la calle si el punto cae en
+/// calzada, paso de peatones o vías de Sóller.
+fn roadway_at(x: f32, z: f32) -> Option<&'static str> {
+    // Les Avingudes: calzada de 22 m en diagonal (eje como en `ground`).
+    let axis = if x < 430.0 {
+        166.0 + (x - 256.0) * (20.0 / 174.0)
+    } else {
+        186.0 + (x - 430.0) * (10.0 / 82.0)
+    };
+    if (z - axis).abs() < 12.6 {
+        return Some("les Avingudes");
+    }
+    // Pasos de peatones de la avenida: ni en el paso ni en su acceso.
+    for cx in [352.0f32, 406.0, 462.0] {
+        if (x - cx).abs() < 4.5 && (z - axis).abs() < 16.0 {
+            return Some("paso de peatones de les Avingudes");
+        }
+    }
+    // Calles rectas de `ground` con el mismo margen.
+    if z < 13.6 || x < 271.6 || x > 498.4 {
+        return Some("calle perimetral");
+    }
+    if (424.4..439.6).contains(&x) && z < 197.6 {
+        return Some("calle N-S al este del parque");
+    }
+    if (338.4..501.6).contains(&x) && (116.4..129.6).contains(&z) {
+        return Some("calle E-W al sur del parque");
+    }
+    if (404.5..419.5).contains(&x) && (116.4..129.6).contains(&z) {
+        return Some("paso de peatones de la calle E-W");
+    }
+    // Vías de Sóller: tres vías N-S que convergen al sur.
+    for (x0, x1) in [(370.0f32, 368.0f32), (374.5, 371.5), (379.0, 375.0)] {
+        let (ax, az) = (x0, -2.0f32);
+        let (dx, dz) = (x1 - ax, 122.0 - az);
+        let t = (((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
+        if (x - (ax + dx * t)).hypot(z - (az + dz * t)) < 2.4 {
+            return Some("vías de Sóller");
+        }
+    }
+    None
+}
+
+/// Todo árbol y prop del kit colocado a mano pasa por aquí: si cae en
+/// calzada, el arranque falla en vez de plantar en medio de la calle.
+fn assert_off_roadway(x: f32, z: f32, what: &str) {
+    if let Some(road) = roadway_at(x, z) {
+        panic!("{what} en calzada ({road}) en ({x:.1}, {z:.1}): moverlo a acera, parterre o explanada");
+    }
+}
+
 /// Giro determinista por posición, para que las instancias repetidas no
 /// se lean como clones alineados.
 fn veg_yaw(x: f32, z: f32) -> f32 {
@@ -2449,6 +2511,7 @@ fn ficus(b: &mut Builder, x: f32, z: f32, variant: usize) {
 }
 
 fn ficus_s(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
+    assert_off_roadway(x, z, "ficus");
     let soil = b.pal.soil.clone();
     b.cylinder(Vec3::new(x, 0.04, z), 1.30, 0.08, &soil);
     b.collider(Vec3::new(x, 1.1, z), Vec3::new(1.0, 2.2, 1.0));
@@ -2471,6 +2534,7 @@ fn ficus_s(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
 /// copa en proporción (Ø ~0,46·alto) y una inclinación leve determinista,
 /// girando sobre la base para que siga asentada.
 fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
+    assert_off_roadway(x, z, "palmera");
     b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.8, 2.2, 0.8));
     let yaw = veg_yaw(x, z);
     let lean = 0.03 + ((x + z) * 0.37).sin().abs() * 0.085;
@@ -2514,6 +2578,7 @@ fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
 /// cuenco ancho oscuro sobre ruedecillas, con arbusto denso dentro).
 /// `flower` añade buganvilla magenta sobre el verde.
 fn kit_planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
+    assert_off_roadway(x, z, "macetero del kit");
     let black = b.pal.macetero.clone();
     let rot = Quat::from_rotation_y(yaw);
     // Cuenco: cilindro ancho y bajo con borde, sobre tres ruedas.
@@ -2563,6 +2628,7 @@ fn kit_planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
 /// Mancha de buganvilla magenta: cúpula baja de hoja teñida sobre el
 /// seto, repetida con escala/giro deterministas.
 fn kit_bougainvillea(b: &mut Builder, x: f32, y: f32, z: f32, scale: f32) {
+    assert_off_roadway(x, z, "buganvilla del kit");
     b.kit_piece(
         "buganvilla",
         Sphere::new(1.0).into(),
@@ -2575,6 +2641,7 @@ fn kit_bougainvillea(b: &mut Builder, x: f32, y: f32, z: f32, scale: f32) {
 
 /// Bola de topiaria oscura recortada (anillo del monumento, fotos).
 fn kit_topiary(b: &mut Builder, x: f32, z: f32, r: f32) {
+    assert_off_roadway(x, z, "topiaria del kit");
     b.kit_piece(
         "topiaria",
         Sphere::new(1.0).into(),
@@ -2596,6 +2663,7 @@ fn kit_flower_parterre(b: &mut Builder, cx: f32, cz: f32) {
     let mut a = -0.15f32;
     while a < 1.85 {
         let (x, z) = (cx + 25.6 * a.cos(), cz + 17.6 * a.sin());
+        assert_off_roadway(x, z, "parterre del kit");
         b.kit_piece(
             "parterre_cama",
             Cylinder::new(1.45, 0.30).into(),
@@ -2630,6 +2698,7 @@ fn kit_flower_parterre(b: &mut Builder, cx: f32, cz: f32) {
 /// Farola mástil alta gris con racimo de focos (fotos de frente y
 /// explanada: mástil claro muy alto junto al monumento).
 fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
+    assert_off_roadway(x, z, "farola mástil del kit");
     let metal = b.pal.terrace_metal.clone();
     b.kit_piece(
         "mastil",
@@ -2661,6 +2730,7 @@ fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
 /// Caseta blanca con cubierta de teja (foto desde les Avingudes, a la
 /// izquierda entre el arbolado).
 fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
+    assert_off_roadway(x, z, "caseta del kit");
     let white = b.pal.white.clone();
     let rot = Quat::from_rotation_y(yaw);
     b.box_rot(Vec3::new(x, 1.45, z), Vec3::new(4.6, 2.9, 3.6), rot, &white);
@@ -2788,4 +2858,32 @@ fn bollard(b: &mut Builder, x: f32, z: f32) {
     b.cylinder(Vec3::new(x, 0.62, z), 0.095, 0.12, &white);
     b.sphere(Vec3::new(x, 0.78, z), 0.09, Vec3::new(1.0, 0.6, 1.0), &iron);
     b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.2, 0.8, 0.2));
+}
+
+#[cfg(test)]
+mod roadway_tests {
+    use super::roadway_at;
+
+    #[test]
+    fn calzada_y_pasos_detectados() {
+        // Eje y carriles de les Avingudes, paso del monumento, calle
+        // N-S, calle E-W y vías de Sóller.
+        assert!(roadway_at(404.0, 192.0).is_some());
+        assert!(roadway_at(306.0, 176.0).is_some());
+        assert!(roadway_at(406.0, 196.0).is_some());
+        assert!(roadway_at(428.0, 40.0).is_some());
+        assert!(roadway_at(460.0, 123.0).is_some());
+        assert!(roadway_at(374.0, 60.0).is_some());
+    }
+
+    #[test]
+    fn aceras_parque_y_explanada_libres() {
+        // Acera sur y norte de la avenida, césped del parque,
+        // explanada del monumento y anillo de setos.
+        assert!(roadway_at(412.0, 198.5).is_none());
+        assert!(roadway_at(412.0, 169.5).is_none());
+        assert!(roadway_at(422.0, 58.0).is_none());
+        assert!(roadway_at(388.0, 198.0).is_none());
+        assert!(roadway_at(453.0, 203.6).is_none());
+    }
 }
