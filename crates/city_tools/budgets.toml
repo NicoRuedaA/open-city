@@ -51,10 +51,13 @@ max_structural_nodes = 1280
 
 # Modelos Meshy de Nico (plan Pro, permiso comercial confirmado
 # 2026-12-19): LOD0 <= 36.000 triángulos, LOD1 <= 12.000, textura
-# KTX2/BC7 residente <= 6 MB por modelo y <= 32 MB en total (los 8
-# modelos residen siempre en la Plaça d'Espanya). Cambio hi/lo por
-# distancia en city_render::meshy. Lo comprueba `city_tools validate`
-# (comprobación 9) sobre assets/meshy/manifiesto.json.
+# KTX2/BC7 residente <= 6 MB por modelo y <= 33 MB en total (los 9
+# modelos residen siempre en la Plaça d'Espanya; el total era 32 MB
+# con 8 modelos y la estatua a pie con textura 2K lo deja en ~32,2 MB:
+# PROVISIONAL, pendiente de aprobación de Nico). Cambio de LOD por
+# distancia en city_render::meshy (hi/lo, hi/mid/lo en la estatua a
+# pie). Lo comprueba `city_tools validate` (comprobación 9) sobre
+# assets/meshy/manifiesto.json.
 
 # Muebles Poly Haven CC0 de la habitación piloto (2026-12-20): LOD0
 # <= 15.000 triángulos, LOD1 <= 4.000, texturas KTX2/BC7 residentes

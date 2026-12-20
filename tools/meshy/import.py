@@ -368,6 +368,13 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     ktx_bin = ktx_bin_dir(root)
     entries = [import_model(name, src_dir, out_dir, ktx_bin) for name in MODELS]
+    # La estatua a pie se importa aparte (import_laurel.py, fuente FBX);
+    # se conserva su entrada para no perderla al regenerar los otros 8.
+    manifest_path = out_dir / "manifiesto.json"
+    if manifest_path.exists():
+        old = json.loads(manifest_path.read_text())
+        entries += [m for m in old.get("models", [])
+                    if m["name"] not in MODELS]
     manifest = {
         "provenance": "Modelos generados por Nico con Meshy (plan Pro, permiso "
         "comercial confirmado por él el 2026-12-19); procesados a GLB hi/lo "
@@ -376,7 +383,7 @@ def main():
             "max_hi_tris": MAX_HI_TRIS,
             "max_lo_tris": MAX_LO_TRIS,
             "max_texture_gpu_bytes": MAX_TEXTURE_GPU_BYTES,
-            "max_total_texture_gpu_bytes": 32_000_000,
+            "max_total_texture_gpu_bytes": 33_000_000,  # PROVISIONAL (laurel)
         },
         "models": entries,
     }

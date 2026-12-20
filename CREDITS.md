@@ -83,11 +83,11 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 
 ## Modelos Meshy de Nico
 
-Las marquesinas de setas, los bancos, las farolas, el reloj-barómetro y la estatua ecuestre de la Plaça d'Espanya, y el bus EMT articulado, el tren de Sóller y el taxi que circulan por ella, son modelos generados por Nico con Meshy, con plan Pro y permiso comercial confirmado por él el 2026-12-19. No son CC0. Procedencia, presupuestos y manifiesto en `assets/meshy/README.md` y `assets/meshy/manifiesto.json`.
+Las marquesinas de setas, los bancos, las farolas, el reloj-barómetro, la estatua ecuestre y la estatua a pie con laurel bajo ella de la Plaça d'Espanya, y el bus EMT articulado, el tren de Sóller y el taxi que circulan por ella, son modelos generados por Nico con Meshy, con plan Pro y permiso comercial confirmado por él el 2026-12-19. No son CC0. Procedencia, presupuestos y manifiesto en `assets/meshy/README.md` y `assets/meshy/manifiesto.json`.
 
 ## Props y vehículos procedurales
 
-El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quiosco, almogàver y edificios de la plaza) y los coches del tráfico salvo el taxi son modelos procedurales propios del proyecto, generados por código (`city_render::plaza`, `city_app::traffic`), licencia CC0-1.0.
+El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quiosco y edificios de la plaza) y los coches del tráfico salvo el taxi son modelos procedurales propios del proyecto, generados por código (`city_render::plaza`, `city_app::traffic`), licencia CC0-1.0.
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 

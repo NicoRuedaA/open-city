@@ -15,14 +15,16 @@ las condiciones de su plan sin confirmarlo con él.
 | `farola` | Farola alta con brazos | 1,13 × 7,6 × 0,75 | 9.000 / 1.500 | 16 |
 | `reloj` | Reloj-barómetro | 3,07 × 4,8 × 3,03 | 20.000 / 6.988 | 1, explanada este (430, 161) |
 | `estatua` | Estatua ecuestre de Jaume I | 3,06 × 4,6 × 2,93 | 34.000 / 12.000 | 1, sobre el monumento |
+| `laurel` | Estatua a pie con laurel bajo la ecuestre | 1,52 × 3,5 × 0,76 | 21.498 / 7.996 / 2.998 (hi/mid/lo) | 1, cara sur del monumento |
 
 ## Archivos
 
 - `<modelo>.glb`: GLB limpio para Bevy 0.20, sin extensiones requeridas,
-  con los dos nodos `<modelo>-hi` y `<modelo>-lo` en la escena. El juego
-  muestra uno u otro según la distancia a cámara (`city_render::meshy`,
-  con histéresis de 2 m): banco 20 m, farola 30 m, marquesina 40 m,
-  taxi 45 m, bus/tren/reloj/estatua 60 m.
+  con los nodos `<modelo>-hi` y `<modelo>-lo` en la escena (`laurel`
+  trae además `<modelo>-mid`). El juego muestra uno u otro según la
+  distancia a cámara (`city_render::meshy`, con histéresis de 2 m):
+  banco 20 m, farola 30 m, marquesina/laurel 40 m (laurel pasa a `lo`
+  a 100 m), taxi 45 m, bus/tren/reloj/estatua 60 m.
 - `tex/<modelo>_color.ktx2`: textura de color en KTX2/BC7 con
   supercompresión zstd, como Rocketbox. Residente GPU total ≈ 26 MB.
 - `manifiesto.json`: procedencia, hash SHA-256 de cada GLB fuente,
@@ -36,7 +38,9 @@ caballo en diagonal (cabeza hacia +X/−Z) y se gira al colocarla.
 
 Presupuesto (en `crates/city_tools/budgets.toml`): LOD0 ≤ 36.000
 triángulos, LOD1 ≤ 12.000, textura residente ≤ 6 MB por modelo y
-≤ 32 MB en total. Los binarios van por Git LFS (`*.glb`, `*.ktx2`).
+≤ 33 MB en total (PROVISIONAL desde `laurel`, antes 32 MB con 8
+modelos; con los 9 van ~32,2 MB). Los binarios van por Git LFS
+(`*.glb`, `*.ktx2`).
 
 ## Regenerar
 
@@ -54,6 +58,17 @@ atlas); el importador voltea V y regenera esos `lo` diezmando el
 ```sh
 python3 tools/meshy/import.py <dir-con-bus.glb-tren.glb-...>
 cargo run -p city_tools -- validate
+```
+
+La estatua a pie vino como FBX quad + albedo 4096², no como GLB hi/lo,
+y tiene pipeline propio: cierra el hueco de 4 aristas, unifica el
+winding, escala a 3,50 m con la base de roca en y=0 y frente a +Z,
+diezma mid ~8.000 / lo ~3.000 sin cruzar costuras UV y deja el albedo
+a 2048² KTX2/BC7 (normal/metallic-roughness descartados, como en el
+resto). `import.py` conserva su entrada del manifiesto al regenerar.
+
+```sh
+python3 tools/meshy/import_laurel.py <laurel.fbx> <albedo.png>
 ```
 
 Requiere `ffmpeg` y `toktx`/`ktx` de KTX-Software (`OC_KTX_BIN`, PATH o

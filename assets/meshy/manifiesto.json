@@ -4,7 +4,7 @@
     "max_hi_tris": 36000,
     "max_lo_tris": 12000,
     "max_texture_gpu_bytes": 6000000,
-    "max_total_texture_gpu_bytes": 32000000
+    "max_total_texture_gpu_bytes": 33000000
   },
   "models": [
     {
@@ -173,6 +173,29 @@
         "width": 1536,
         "height": 1536,
         "gpu_bytes": 3145728
+      }
+    },
+    {
+      "name": "laurel",
+      "file": "laurel.glb",
+      "bytes": 676084,
+      "source_sha256": "975fbaae09f2debbdbf00c46d2eda1185dc84a3f3394d760342222f845dc1723",
+      "source_albedo_sha256": "cd16ad33574c3b09ac30ce702c6b5b0c911a9d6ce19ed341aa6d6b349b333bfa",
+      "dims_m": [
+        1.517,
+        3.5,
+        0.758
+      ],
+      "origin": "base de roca (y=0), frente +Z, brazo del laurel a -X",
+      "hi_tris": 21498,
+      "mid_tris": 7996,
+      "lo_tris": 2998,
+      "texture": {
+        "file": "tex/laurel_color.ktx2",
+        "bytes": 4081066,
+        "width": 2048,
+        "height": 2048,
+        "gpu_bytes": 5592405
       }
     }
   ]

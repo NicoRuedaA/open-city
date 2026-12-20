@@ -239,7 +239,8 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
         s.push_str(
             "\n## Modelos Meshy de Nico\n\n\
              Las marquesinas de setas, los bancos, las farolas, el \
-             reloj-barómetro y la estatua ecuestre de la Plaça d'Espanya, y \
+             reloj-barómetro, la estatua ecuestre y la estatua a pie con \
+             laurel bajo ella de la Plaça d'Espanya, y \
              el bus EMT articulado, el tren de Sóller y el taxi que circulan \
              por ella, son modelos generados por Nico con Meshy, con plan Pro \
              y permiso comercial confirmado por él el 2026-12-19. No son \
@@ -250,7 +251,7 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
     s.push_str(
         "\n## Props y vehículos procedurales\n\n\
          El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, \
-         bolardos, quiosco, almogàver y edificios de la plaza) \
+         bolardos, quiosco y edificios de la plaza) \
          y los coches del tráfico salvo el taxi son modelos procedurales \
          propios del proyecto, generados por código (`city_render::plaza`, \
          `city_app::traffic`), licencia CC0-1.0.\n",

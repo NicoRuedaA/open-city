@@ -6,8 +6,9 @@
 //! Dato propio CC0; referencias visuales de Nico solo como guía, sin texturas
 //! copiadas; huellas Catastro CC BY 4.0 en las parcelas (CREDITS.md). Los
 //! props con modelo propio de Nico (marquesinas de setas, bancos, farolas,
-//! reloj-barómetro y estatua ecuestre) son modelos Meshy suyos, plan Pro con
-//! permiso comercial confirmado el 2026-12-19 (`assets/meshy/`, no CC0); el
+//! reloj-barómetro, estatua ecuestre y estatua a pie bajo ella) son modelos
+//! Meshy suyos, plan Pro con permiso comercial confirmado el 2026-12-19
+//! (`assets/meshy/`, no CC0); el
 //! resto del mobiliario sigue procedural CC0. La vegetación (ficus,
 //! palmeras datileras y setos) es CC0 con detalle real: ficus escaneados
 //! Poly Haven, palmera Mint y topiaria procedural con atlas CC0
@@ -45,9 +46,6 @@ struct Palette {
     line_white: Handle<StandardMaterial>,
     line_yellow: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
-    rock: Handle<StandardMaterial>,
-    bronze: Handle<StandardMaterial>,
-    bronze_dark: Handle<StandardMaterial>,
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
     soil: Handle<StandardMaterial>,
@@ -500,19 +498,6 @@ pub fn spawn_plaza(
         line_white: mat(materials, 0.92, 0.92, 0.90, 0.8),
         line_yellow: mat(materials, 0.85, 0.68, 0.20, 0.8),
         stone: mat(materials, 0.68, 0.62, 0.52, 0.92),
-        rock: mat(materials, 0.50, 0.46, 0.40, 1.0),
-        bronze: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.30, 0.23, 0.15),
-            perceptual_roughness: 0.45,
-            metallic: 0.75,
-            ..default()
-        }),
-        bronze_dark: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.20, 0.16, 0.11),
-            perceptual_roughness: 0.55,
-            metallic: 0.7,
-            ..default()
-        }),
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
         soil: mat(materials, 0.34, 0.27, 0.19, 1.0),
@@ -932,8 +917,32 @@ fn monument(b: &mut Builder) {
         Transform::from_xyz(cx, 7.79, cz).with_rotation(Quat::from_rotation_y(2.75)),
         60.0,
     );
-    // Figura a pie sobre la roca, al sur del pedestal.
-    almogaver(b, Vec3::new(cx - 0.5, 1.35, cz + 2.75));
+    // Estatua a pie (Laurel Bearer, Meshy de Nico) bajo la ecuestre, en
+    // la cara sur como en la foto: base de roca sobre un saliente a
+    // 3,05 m, punta del laurel a 6,55 m bajo la inscripción, frente a
+    // +Z con el brazo alzado a -X (oeste, como en la foto) y el cuerpo
+    // ligeramente al este del eje. Sustituye al almogàver procedural.
+    b.box_rot(
+        Vec3::new(cx + 0.15, 2.72, cz + 1.95),
+        Vec3::new(2.3, 0.85, 1.7),
+        Quat::from_rotation_y(0.06) * Quat::from_rotation_z(0.03),
+        &rock,
+    );
+    b.box_rot(
+        Vec3::new(cx - 0.75, 2.35, cz + 2.25),
+        Vec3::new(1.1, 0.8, 1.1),
+        Quat::from_rotation_y(-0.4) * Quat::from_rotation_z(-0.12),
+        &rock,
+    );
+    b.meshy(
+        "laurel",
+        Transform::from_xyz(cx + 0.15, 3.05, cz + 2.0),
+        40.0,
+    );
+    b.collider(
+        Vec3::new(cx + 0.15, 4.75, cz + 2.0),
+        Vec3::new(1.7, 3.5, 1.0),
+    );
 
     // Barandilla metálica alrededor de la lámina: postes y dos raíles
     // siguiendo el óvalo.
@@ -1725,40 +1734,6 @@ fn marquesina(b: &mut Builder, x: f32, z: f32, yaw: f32) {
         40.0,
     );
     b.collider_rot(Vec3::new(x, 1.1, z), Vec3::new(9.2, 2.2, 0.6), rot);
-}
-
-/// Almogàver a pie al sur del pedestal: lanza, escudo y casco, sobre roca baja.
-fn almogaver(b: &mut Builder, base: Vec3) {
-    let bronze = b.pal.bronze.clone();
-    let dark = b.pal.bronze_dark.clone();
-    let rock = b.pal.rock.clone();
-    b.sphere(
-        base + Vec3::new(0.0, 0.28, 0.0),
-        1.05,
-        Vec3::new(1.25, 0.5, 1.1),
-        &rock,
-    );
-    b.collider(base + Vec3::new(0.0, 0.4, 0.0), Vec3::new(2.0, 0.8, 1.8));
-    let p = |x: f32, y: f32, z: f32| base + Vec3::new(x, y + 0.55, z);
-    // Piernas en paso, torso con cota, cabeza con casco.
-    b.limb(p(-0.16, 0.85, 0.0), p(-0.34, 0.05, -0.18), 0.13, &bronze);
-    b.limb(p(0.16, 0.85, 0.0), p(0.30, 0.42, 0.28), 0.13, &bronze);
-    b.limb(p(0.30, 0.42, 0.28), p(0.26, 0.05, 0.42), 0.11, &bronze);
-    b.limb(p(0.0, 0.85, 0.0), p(-0.05, 1.55, 0.0), 0.27, &bronze);
-    b.sphere(p(-0.06, 1.82, 0.0), 0.21, Vec3::ONE, &bronze);
-    b.cone(p(-0.06, 2.08, 0.0), 0.24, 0.42, Quat::IDENTITY, &dark);
-    // Brazo derecho con lanza vertical; izquierdo con escudo.
-    b.limb(p(-0.28, 1.45, 0.0), p(-0.62, 1.05, -0.1), 0.10, &bronze);
-    b.limb(p(-0.62, 0.0, -0.1), p(-0.62, 2.75, -0.1), 0.035, &dark);
-    b.cone(p(-0.62, 2.92, -0.1), 0.07, 0.34, Quat::IDENTITY, &bronze);
-    b.limb(p(0.24, 1.45, 0.0), p(0.55, 1.12, 0.22), 0.10, &bronze);
-    b.cylinder_rot(
-        p(0.66, 1.12, 0.30),
-        0.42,
-        0.08,
-        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_y(0.5),
-        &dark,
-    );
 }
 
 /// Quiosco de doble cubierta piramidal blanca con reloj (posición aproximada,
