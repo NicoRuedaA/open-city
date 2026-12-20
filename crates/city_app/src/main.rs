@@ -1,7 +1,7 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
 //! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar,
-//! clic derecho/R apuntar y clic izquierdo disparar el lanzamisiles de prueba de destrucción. V alterna la cámara libre de depuración
+//! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar y clic izquierdo disparar. V alterna la cámara libre de depuración
 //! (WASD, Q/E bajar/subir). B romper forjado P1 del piloto, F5 guardar ChunkDeltaLog, F9 recargar.
 
 use avian3d::prelude::*;

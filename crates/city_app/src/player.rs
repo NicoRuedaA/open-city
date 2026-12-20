@@ -300,6 +300,7 @@ fn third_person_camera(
     vehicles: Query<&Transform, (With<Vehicle>, Without<MainCamera>)>,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
     time: Res<Time>,
+    mut smooth: Local<Option<(f32, Vec3)>>,
 ) {
     if *mode != CameraMode::ThirdPerson {
         return;
@@ -336,7 +337,15 @@ fn third_person_camera(
         p.fov += (want - p.fov) * (1.0 - (-time.delta_secs() * 10.0).exp());
     }
     let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
-    let shoulder = if aiming.0 && driving.0.is_none() { rot * Vec3::new(0.75, 0.35, 0.0) } else { Vec3::ZERO };
+    // Transición suave al apuntar: distancia y hombro interpolan en vez
+    // de saltar (el FOV ya interpolaba).
+    let shoulder_want = if aiming.0 && driving.0.is_none() { Vec3::new(0.75, 0.35, 0.0) } else { Vec3::ZERO };
+    let (dist_now, shoulder_now) = smooth.get_or_insert((distance, shoulder_want));
+    let k = 1.0 - (-time.delta_secs() * 9.0).exp();
+    *dist_now += (distance - *dist_now) * k;
+    *shoulder_now = shoulder_now.lerp(shoulder_want, k);
+    let shoulder = rot * *shoulder_now;
+    let distance = *dist_now;
     let target = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M + shoulder;
     let back = rot * Vec3::Z;
     let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]);
@@ -442,7 +451,12 @@ fn smooth_player_facing(
     let dir = Vec3::new(intent.direction.x, 0.0, intent.direction.z);
     if driving.0.is_none() && aiming.0 {
         // Apuntando, el personaje mira a la mira aunque no se mueva.
-        if let Ok(c) = cam.single() {
+        // Depuración de agarres: OC_GRIP_DEMO lo deja mirando al norte
+        // para fotografiar las manos de frente.
+        if std::env::var_os("OC_GRIP_DEMO").is_some() {
+            root.yaw = 0.0;
+            root.placed = true;
+        } else if let Ok(c) = cam.single() {
             root.yaw = c.yaw;
             root.placed = true;
         }

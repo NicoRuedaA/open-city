@@ -15,10 +15,22 @@
 //! plaza, dispara una sola vez a los 5 s y registra el coste de fotograma
 //! de la explosión/colapso (con `OC_NO_VSYNC=1` sale al terminar de medir).
 //! Sirve para las capturas de secuencia con `OC_SCREENSHOT`/`OC_SHOT_FRAME`.
+//!
+//! Agarres por arma (Nico, 2026-12-20): teclas 1/2/3 cambian entre
+//! lanzamisiles al hombro, rifle a dos manos y pistola a dos manos, con
+//! armas provisionales simples. Los brazos se resuelven con IK de dos
+//! huesos sobre el esqueleto Rocketbox del jugador (tras la animación,
+//! antes de propagar transformaciones) y los dedos con poses de curl
+//! propias por tipo de agarre —sin assets externos: se evaluó Handcraft
+//! (MIT) pero no se incorporó ningún archivo suyo—. `OC_WEAPON=<kind>` fija
+//! el arma inicial y `OC_GRIP_DEMO=<kind>` fuerza el apuntado para capturas.
 
 use crate::player::{CameraMode, Driving, MainCamera, Notice, PlayerVisualRoot};
 use avian3d::prelude::*;
+use bevy::app::AnimationSystems;
 use bevy::prelude::*;
+use bevy::transform::TransformSystems;
+use std::collections::HashMap;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::PlayerCharacter;
 use city_render::destruction::{Puff, Scorch, Shockwave};
@@ -33,9 +45,102 @@ fn demo_enabled() -> bool {
 
 /// Radio de daño de la explosión de prueba (m). Provisional.
 pub const BLAST_RADIUS_M: f32 = 5.5;
-/// Velocidad inicial del proyectil (m/s) y cadencia (s). Provisionales.
-const PROJECTILE_SPEED: f32 = 30.0;
-const FIRE_COOLDOWN_S: f32 = 0.8;
+/// Tipo de arma de prueba: cada una con su agarre (posiciones de manos,
+/// orientación de la mano y curl de dedos) y su balística provisional.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WeaponKind {
+    Launcher,
+    Rifle,
+    Pistol,
+}
+
+impl WeaponKind {
+    fn from_name(v: &str) -> Option<Self> {
+        match v {
+            "launcher" | "lanzamisiles" => Some(Self::Launcher),
+            "rifle" => Some(Self::Rifle),
+            "pistol" | "pistola" => Some(Self::Pistol),
+            _ => None,
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Self::Launcher => "Lanzamisiles (1)",
+            Self::Rifle => "Rifle (2)",
+            Self::Pistol => "Pistola (3)",
+        }
+    }
+    /// (posición al apuntar, posición en reposo, inclinación en reposo)
+    /// en el espacio de la raíz visual del jugador (pies en el origen,
+    /// frente −Z, derecha +X).
+    fn pose(self) -> (Vec3, Vec3, f32) {
+        match self {
+            Self::Launcher => (Vec3::new(0.24, 1.46, -0.02), Vec3::new(0.25, 1.36, 0.04), -0.22),
+            Self::Rifle => (Vec3::new(0.15, 1.42, -0.14), Vec3::new(0.17, 1.24, -0.06), -0.48),
+            Self::Pistol => (Vec3::new(0.04, 1.34, -0.30), Vec3::new(0.10, 1.14, -0.20), -0.62),
+        }
+    }
+    /// Puntos de agarre locales al arma: [mano derecha, mano izquierda].
+    fn grips(self) -> [Vec3; 2] {
+        match self {
+            Self::Launcher => [Vec3::new(0.0, -0.14, 0.02), Vec3::new(0.0, -0.14, -0.18)],
+            Self::Rifle => [Vec3::new(0.0, -0.11, 0.03), Vec3::new(0.0, -0.06, -0.29)],
+            Self::Pistol => [Vec3::new(0.0, -0.06, 0.02), Vec3::new(-0.04, -0.08, 0.01)],
+        }
+    }
+    /// Dirección muñeca→nudillos deseada por mano, local al arma: los
+    /// dedos cruzan bajo el tubo/guardamanos y apuntan al frente en la
+    /// empuñadura de rifle y pistola.
+    fn hand_dirs(self) -> [Vec3; 2] {
+        match self {
+            Self::Launcher => [Vec3::new(-1.0, 0.15, 0.0), Vec3::new(1.0, 0.15, 0.0)],
+            Self::Rifle => [Vec3::new(0.0, 0.2, -1.0), Vec3::new(1.0, 0.1, -0.2)],
+            Self::Pistol => [Vec3::new(0.0, 0.15, -1.0), Vec3::new(0.7, 0.0, -0.5)],
+        }
+    }
+    /// Boca del arma local, cadencia (s), velocidad (m/s), radio de
+    /// explosión (m) y caída del proyectil (m/s²).
+    fn ballistics(self) -> (Vec3, f32, f32, f32, f32) {
+        match self {
+            Self::Launcher => (Vec3::new(0.0, 0.02, -0.62), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
+            Self::Rifle => (Vec3::new(0.0, 0.0, -0.78), 0.14, 90.0, 0.7, 1.0),
+            Self::Pistol => (Vec3::new(0.0, 0.03, -0.22), 0.32, 70.0, 0.45, 1.0),
+        }
+    }
+}
+
+/// Arma equipada y estado del agarre que consume el IK en PostUpdate:
+/// objetivos de mano y direcciones en espacio de la raíz visual, con
+/// pesos suavizados de apuntado y de agarre (transición al cambiar).
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct GripState {
+    pub kind: WeaponKind,
+    aim_weight: f32,
+    grip_weight: f32,
+    grips: [Vec3; 2],
+    hand_dirs: [Vec3; 2],
+}
+
+impl Default for GripState {
+    fn default() -> Self {
+        let kind = std::env::var("OC_GRIP_DEMO")
+            .ok()
+            .and_then(|v| WeaponKind::from_name(&v))
+            .or_else(|| std::env::var("OC_WEAPON").ok().and_then(|v| WeaponKind::from_name(&v)))
+            .unwrap_or(WeaponKind::Launcher);
+        Self {
+            kind,
+            aim_weight: 0.0,
+            grip_weight: 0.0,
+            grips: [Vec3::ZERO; 2],
+            hand_dirs: [Vec3::NEG_Z; 2],
+        }
+    }
+}
+
+fn grip_demo() -> Option<WeaponKind> {
+    std::env::var("OC_GRIP_DEMO").ok().and_then(|v| WeaponKind::from_name(&v))
+}
 
 /// Modo apuntado activo: cámara al hombro, mira visible, personaje orientado
 /// a la mira (lo aplican `player::third_person_camera` y `smooth_player_facing`).
@@ -53,13 +158,15 @@ pub struct Explosion {
 struct Crosshair;
 
 #[derive(Component)]
-struct Launcher;
+struct WeaponGroup(WeaponKind);
 
 #[derive(Component)]
 struct Projectile {
     vel: Vec3,
     trail_in: f32,
     age: f32,
+    radius_m: f32,
+    gravity: f32,
 }
 
 #[derive(Component)]
@@ -108,12 +215,13 @@ pub struct WeaponPlugin;
 impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Aiming>()
+            .init_resource::<GripState>()
             .add_message::<Explosion>()
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
                 (
-                    attach_launcher,
+                    attach_weapons,
                     update_aiming,
                     fire,
                     step_projectiles,
@@ -121,6 +229,12 @@ impl Plugin for WeaponPlugin {
                     demo_stats,
                 )
                     .chain(),
+            )
+            // IK de brazos y curl de dedos: después de que la animación
+            // escriba los huesos y antes de propagar transformaciones.
+            .add_systems(
+                PostUpdate,
+                apply_grips.after(AnimationSystems).before(TransformSystems::Propagate),
             );
     }
 }
@@ -148,7 +262,7 @@ fn spawn_hud(mut commands: Commands) {
         Visibility::Hidden,
     ));
     commands.spawn((
-        Text::new("Clic derecho/R: apuntar - Clic izquierdo: disparar (prueba de destruccion)"),
+        Text::new("1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar"),
         TextFont {
             font_size: bevy::text::FontSize::Px(15.0),
             ..default()
@@ -163,52 +277,91 @@ fn spawn_hud(mut commands: Commands) {
     ));
 }
 
-/// Cilindro provisional sobre el hombro derecho del modelo del jugador.
-fn attach_launcher(
+/// Armas provisionales simples colgando de la raíz visual del jugador:
+/// lanzamisiles (tubo con asas), rifle y pistola de cajas/cilindros con
+/// forma legible. Solo se ve la equipada; su transform lo pone
+/// `update_aiming` y las manos llegan a sus agarres por IK.
+fn attach_weapons(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     visual: Query<Entity, With<PlayerVisualRoot>>,
-    existing: Query<(), With<Launcher>>,
+    existing: Query<(), With<WeaponGroup>>,
 ) {
     if !existing.is_empty() {
         return;
     }
     let Ok(root) = visual.single() else { return };
-    let tube = materials.add(StandardMaterial {
+    let olive = materials.add(StandardMaterial {
         base_color: Color::srgb(0.16, 0.28, 0.16),
         ..default()
     });
     let dark = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.08, 0.08, 0.08),
+        base_color: Color::srgb(0.08, 0.08, 0.09),
+        metallic: 0.4,
+        perceptual_roughness: 0.55,
         ..default()
     });
-    let launcher = commands
-        .spawn((
-            Name::new("lanzamisiles provisional"),
-            Launcher,
-            Transform::from_xyz(-0.24, 1.55, -0.35),
-            Visibility::default(),
-            ChildOf(root),
-        ))
-        .id();
-    // Tubo: cilindro con el eje hacia el frente del modelo (−Z).
-    commands.spawn((
-        Mesh3d(meshes.add(Cylinder::new(0.07, 0.95))),
-        MeshMaterial3d(tube),
-        Transform::from_xyz(0.0, 0.0, -0.15)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-        ChildOf(launcher),
-    ));
-    // Boca y culata como anillos cortos más anchos.
-    for z in [-0.60, 0.30] {
-        commands.spawn((
-            Mesh3d(meshes.add(Cylinder::new(0.09, 0.12))),
-            MeshMaterial3d(dark.clone()),
-            Transform::from_xyz(0.0, 0.0, z)
-                .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-            ChildOf(launcher),
-        ));
+    let wood = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.32, 0.20, 0.11),
+        ..default()
+    });
+
+    // Pieza caja o cilindro (eje Z) hija del grupo, con giro X opcional.
+    macro_rules! part {
+        ($group:expr, $mesh:expr, $mat:expr, $pos:expr, $rot_x:expr) => {
+            commands.spawn((
+                Mesh3d($mesh),
+                MeshMaterial3d($mat),
+                Transform::from_translation($pos)
+                    .with_rotation(Quat::from_rotation_x($rot_x)),
+                ChildOf($group),
+            ));
+        };
+    }
+    let bx = |m: &mut Assets<Mesh>, x: f32, y: f32, z: f32| m.add(Cuboid::new(x, y, z));
+    let cyl_z = |m: &mut Assets<Mesh>, r: f32, len: f32| m.add(Cylinder::new(r, len));
+    let z90 = std::f32::consts::FRAC_PI_2;
+
+    for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol] {
+        let (aim_pos, _, _) = kind.pose();
+        let group = commands
+            .spawn((
+                Name::new(kind.label()),
+                WeaponGroup(kind),
+                Transform::from_translation(aim_pos),
+                Visibility::Hidden,
+                ChildOf(root),
+            ))
+            .id();
+        match kind {
+            WeaponKind::Launcher => {
+                part!(group, cyl_z(&mut meshes, 0.06, 0.95), olive.clone(), Vec3::new(0.0, 0.02, -0.10), z90);
+                for z in [-0.56, 0.36] {
+                    part!(group, cyl_z(&mut meshes, 0.075, 0.12), dark.clone(), Vec3::new(0.0, 0.02, z), z90);
+                }
+                // Asas verticales en los dos agarres y mira sencilla.
+                for grip in kind.grips() {
+                    part!(group, cyl_z(&mut meshes, 0.022, 0.15), dark.clone(), Vec3::new(grip.x, -0.06, grip.z), 0.0);
+                }
+                part!(group, bx(&mut meshes, 0.02, 0.045, 0.07), dark.clone(), Vec3::new(0.05, 0.10, -0.14), 0.0);
+            }
+            WeaponKind::Rifle => {
+                part!(group, bx(&mut meshes, 0.05, 0.07, 0.40), dark.clone(), Vec3::new(0.0, 0.0, -0.18), 0.0);
+                part!(group, cyl_z(&mut meshes, 0.018, 0.38), dark.clone(), Vec3::new(0.0, 0.01, -0.56), z90);
+                part!(group, bx(&mut meshes, 0.05, 0.07, 0.24), wood.clone(), Vec3::new(0.0, -0.01, -0.36), 0.0);
+                part!(group, bx(&mut meshes, 0.05, 0.11, 0.18), wood.clone(), Vec3::new(0.0, -0.02, 0.10), 0.12);
+                part!(group, bx(&mut meshes, 0.045, 0.13, 0.06), dark.clone(), Vec3::new(0.0, -0.10, 0.02), 0.35);
+                part!(group, bx(&mut meshes, 0.035, 0.12, 0.06), dark.clone(), Vec3::new(0.0, -0.11, -0.20), -0.25);
+                part!(group, bx(&mut meshes, 0.02, 0.035, 0.07), dark.clone(), Vec3::new(0.0, 0.055, -0.24), 0.0);
+            }
+            WeaponKind::Pistol => {
+                part!(group, bx(&mut meshes, 0.035, 0.045, 0.22), dark.clone(), Vec3::new(0.0, 0.025, -0.06), 0.0);
+                part!(group, bx(&mut meshes, 0.038, 0.05, 0.16), dark.clone(), Vec3::new(0.0, -0.015, -0.04), 0.0);
+                part!(group, bx(&mut meshes, 0.04, 0.14, 0.055), wood.clone(), Vec3::new(0.0, -0.07, 0.03), 0.30);
+                part!(group, bx(&mut meshes, 0.015, 0.03, 0.02), dark.clone(), Vec3::new(0.0, 0.07, -0.16), 0.0);
+            }
+        }
     }
 }
 
@@ -219,13 +372,29 @@ fn update_aiming(
     mode: Res<CameraMode>,
     driving: Res<Driving>,
     mut aiming: ResMut<Aiming>,
-    mut crosshair: Query<&mut Visibility, With<Crosshair>>,
+    mut grip: ResMut<GripState>,
+    mut crosshair: Query<&mut Visibility, (With<Crosshair>, Without<WeaponGroup>)>,
     mut cam: Query<&mut MainCamera>,
-    mut launcher: Query<&mut Transform, With<Launcher>>,
-    player: Query<&Transform, (With<PlayerCharacter>, Without<Launcher>)>,
+    mut weapons: Query<(&WeaponGroup, &mut Transform, &mut Visibility)>,
+    player: Query<&Transform, (With<PlayerCharacter>, Without<WeaponGroup>)>,
+    mut notice: MessageWriter<Notice>,
 ) {
+    // Cambio de arma con 1/2/3: el peso de agarre cae y vuelve a subir,
+    // así los brazos transitan en vez de teletransportarse al nuevo agarre.
+    for (key, kind) in [
+        (KeyCode::Digit1, WeaponKind::Launcher),
+        (KeyCode::Digit2, WeaponKind::Rifle),
+        (KeyCode::Digit3, WeaponKind::Pistol),
+    ] {
+        if keys.just_pressed(key) && grip.kind != kind {
+            grip.kind = kind;
+            grip.grip_weight = 0.15;
+            notice.write(Notice(kind.label().into()));
+        }
+    }
     let demo = demo_enabled() && time.elapsed_secs() >= 4.0;
     aiming.0 = demo
+        || grip_demo().is_some()
         || (*mode == CameraMode::ThirdPerson
             && driving.0.is_none()
             && (mouse.pressed(MouseButton::Right) || keys.pressed(KeyCode::KeyR)));
@@ -242,9 +411,30 @@ fn update_aiming(
         c.yaw = (-dir.x).atan2(-dir.z);
         c.pitch = dir.y.atan2(dir.x.hypot(dir.z));
     }
-    // El tubo sigue la inclinación de la mira.
-    if let (Ok(c), Ok(mut t)) = (cam.single(), launcher.single_mut()) {
-        t.rotation = Quat::from_rotation_x(-c.pitch);
+    // Pesos suavizados: apuntado (reposo→hombro) y agarre (al cambiar).
+    let dt = time.delta_secs().min(0.05);
+    let aim_target = if aiming.0 { 1.0 } else { 0.0 };
+    grip.aim_weight += (aim_target - grip.aim_weight) * (1.0 - (-dt * 9.0).exp());
+    grip.grip_weight += (1.0 - grip.grip_weight) * (1.0 - (-dt * 7.0).exp());
+    let pitch = cam.single().map(|c| c.pitch).unwrap_or(0.0);
+    let kind = grip.kind;
+    let (aim_pos, idle_pos, idle_pitch) = kind.pose();
+    let w = grip.aim_weight;
+    let pos = idle_pos.lerp(aim_pos, w);
+    let rot = Quat::from_rotation_x(idle_pitch * (1.0 - w) - pitch * w);
+    for (group, mut t, mut vis) in &mut weapons {
+        if group.0 == kind {
+            *vis = Visibility::Inherited;
+            t.translation = pos;
+            t.rotation = rot;
+        } else {
+            *vis = Visibility::Hidden;
+        }
+    }
+    // Objetivos de mano para el IK, en espacio de la raíz visual.
+    for i in 0..2 {
+        grip.grips[i] = pos + rot * kind.grips()[i];
+        grip.hand_dirs[i] = (rot * kind.hand_dirs()[i]).normalize_or_zero();
     }
 }
 
@@ -263,6 +453,7 @@ fn fire(
     player: Query<(Entity, &Transform), With<PlayerCharacter>>,
     cam: Query<&Transform, With<MainCamera>>,
     mut notice: MessageWriter<Notice>,
+    grip: Res<GripState>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
     let demo_fire = demo_enabled() && !*demo_fired && time.elapsed_secs() >= 5.0;
@@ -281,7 +472,8 @@ fn fire(
     let (Ok((pe, pt)), Ok(ct)) = (player.single(), cam.single()) else {
         return;
     };
-    *cooldown = FIRE_COOLDOWN_S;
+    let (muzzle, cooldown_s, speed, radius_m, gravity) = grip.kind.ballistics();
+    *cooldown = cooldown_s;
     // Punto de mira: primer impacto del rayo central de la cámara.
     let cam_fwd = ct.forward().as_vec3();
     let filter = SpatialQueryFilter::from_excluded_entities([pe]);
@@ -295,19 +487,23 @@ fn fire(
                 ct.translation + cam_fwd * h.distance
             })
     };
-    // Origen: boca del tubo, aproximada desde el cuerpo del jugador.
+    // Origen: boca del arma, aproximada desde el cuerpo del jugador con
+    // el desplazamiento lateral/frontal de su pose de apuntado.
     let right = cam_fwd.cross(Vec3::Y).normalize_or_zero();
+    let (aim_pos, _, _) = grip.kind.pose();
     let origin = pt.translation
-        + Vec3::Y * 1.45
-        + right * 0.38
-        + cam_fwd.with_y(0.0).normalize_or_zero() * 0.8;
+        + Vec3::Y * (aim_pos.y + muzzle.y - 1.0)
+        + right * aim_pos.x
+        + cam_fwd.with_y(0.0).normalize_or_zero() * (-aim_pos.z - muzzle.z);
     let dir = (aim_point - origin).normalize_or_zero();
     commands.spawn((
         Name::new("proyectil de prueba"),
         Projectile {
-            vel: dir * PROJECTILE_SPEED,
+            vel: dir * speed,
             trail_in: 0.0,
             age: 0.0,
+            radius_m,
+            gravity,
         },
         Mesh3d(meshes.add(Sphere::new(0.16))),
         MeshMaterial3d(materials.add(StandardMaterial {
@@ -335,7 +531,7 @@ fn step_projectiles(
     let dt = time.delta_secs();
     for (e, mut p, mut t) in &mut projectiles {
         p.age += dt;
-        p.vel.y -= 3.0 * dt; // caída leve: es un cohete, no una bala
+        p.vel.y -= p.gravity * dt; // caída leve: es un cohete, no una bala
         let from = t.translation;
         let step = p.vel * dt;
         let dist = step.length();
@@ -359,7 +555,7 @@ fn step_projectiles(
             commands.entity(e).despawn();
             explosions.write(Explosion {
                 pos,
-                radius_m: BLAST_RADIUS_M,
+                radius_m: p.radius_m,
             });
             spawn_blast_fx(&mut commands, &mut meshes, &mut materials, pos, p.vel);
             // Marca de quemado en el suelo, hacia el tirador desde el impacto
@@ -668,6 +864,204 @@ fn demo_stats(
         );
         if std::env::var_os("OC_NO_VSYNC").is_some() {
             exit.write(AppExit::Success);
+        }
+    }
+}
+
+
+/// Huesos del brazo de un lado del esqueleto Rocketbox (Bip01).
+struct ArmBones {
+    upper: Entity,
+    forearm: Entity,
+    hand: Entity,
+    /// Falanges por dedo (pulgar, índice, medio, anular, meñique).
+    fingers: [[Entity; 3]; 5],
+}
+
+/// Localiza los huesos de brazo/mano/dedos del jugador por nombre dentro
+/// de su raíz visual. Se repite cada fotograma: un cambio de LOD recrea
+/// la escena y las entidades de hueso cambian.
+fn find_arm_bones(
+    root: Entity,
+    children: &Query<&Children>,
+    names: &Query<&Name>,
+) -> Option<[ArmBones; 2]> {
+    let mut by_name: HashMap<String, Entity> = HashMap::new();
+    let mut stack = vec![root];
+    while let Some(e) = stack.pop() {
+        if let Ok(name) = names.get(e) {
+            by_name.insert(name.to_string(), e);
+        }
+        if let Ok(kids) = children.get(e) {
+            stack.extend(kids.iter());
+        }
+    }
+    let mut arms = Vec::new();
+    for side in ["R", "L"] {
+        let get = |n: String| by_name.get(&n).copied();
+        let mut fingers = [[Entity::PLACEHOLDER; 3]; 5];
+        for (f, row) in fingers.iter_mut().enumerate() {
+            for (j, slot) in row.iter_mut().enumerate() {
+                let suffix = if j == 0 { format!("{f}") } else { format!("{f}{j}") };
+                *slot = get(format!("Bip01 {side} Finger{suffix}"))?;
+            }
+        }
+        arms.push(ArmBones {
+            upper: get(format!("Bip01 {side} UpperArm"))?,
+            forearm: get(format!("Bip01 {side} Forearm"))?,
+            hand: get(format!("Bip01 {side} Hand"))?,
+            fingers,
+        });
+    }
+    arms.try_into().ok()
+}
+
+/// IK de dos huesos + orientación de mano + curl de dedos, aplicado
+/// sobre la pose animada con el peso de agarre. Los objetivos vienen en
+/// espacio de la raíz visual; las posiciones globales son las del
+/// fotograma anterior (la propagación va después), suficiente para un
+/// agarre estable y sin saltos al apuntar.
+#[allow(clippy::too_many_arguments)]
+fn apply_grips(
+    grip: Res<GripState>,
+    driving: Res<Driving>,
+    visual: Query<Entity, With<PlayerVisualRoot>>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    parents: Query<&ChildOf>,
+    globals: Query<&GlobalTransform>,
+    mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
+    mut debug_frame: Local<u32>,
+) {
+    *debug_frame += 1;
+    if driving.0.is_some() || grip.grip_weight <= 0.01 {
+        return;
+    }
+    let Ok(root) = visual.single() else { return };
+    let Ok(root_gt) = globals.get(root) else { return };
+    let Some(arms) = find_arm_bones(root, &children, &names) else { return };
+    let root_rot = root_gt.rotation();
+    let w = grip.grip_weight.clamp(0.0, 1.0);
+
+    // Primera pasada inmutable: geometría actual y rotaciones deseadas.
+    struct Solved {
+        upper: Entity,
+        forearm: Entity,
+        hand: Entity,
+        upper_local: Quat,
+        forearm_local: Quat,
+        hand_local: Quat,
+        fingers: [[Entity; 3]; 5],
+    }
+    let mut solved = Vec::new();
+    for (i, arm) in arms.iter().enumerate() {
+        let (Ok(s_gt), Ok(e_gt), Ok(w_gt)) = (
+            globals.get(arm.upper),
+            globals.get(arm.forearm),
+            globals.get(arm.hand),
+        ) else {
+            return;
+        };
+        let shoulder = s_gt.translation();
+        let elbow = e_gt.translation();
+        let wrist = w_gt.translation();
+        let l1 = shoulder.distance(elbow).max(0.05);
+        let l2 = elbow.distance(wrist).max(0.05);
+        let mut target = root_gt.transform_point(grip.grips[i]);
+        // Objetivo inalcanzable: se acerca al límite del brazo en vez de
+        // estirar el hueso o doblar el codo al revés.
+        let to_target = target - shoulder;
+        let max_reach = (l1 + l2) * 0.985;
+        if to_target.length() > max_reach {
+            target = shoulder + to_target.normalize_or_zero() * max_reach;
+        }
+        if std::env::var_os("OC_GRIP_DEBUG").is_some() && *debug_frame == 240 {
+            info!(
+                "agarre {}: hombro {:?} objetivo {:?} distancia {:.3} alcance {:.3}",
+                if i == 0 { "R" } else { "L" },
+                shoulder,
+                target,
+                shoulder.distance(target),
+                l1 + l2
+            );
+        }
+        // Codo por ley de cosenos con polo hacia abajo/fuera/atrás.
+        let pole_local = if i == 0 {
+            Vec3::new(0.35, -1.0, 0.35)
+        } else {
+            Vec3::new(-0.35, -1.0, 0.35)
+        };
+        let pole = root_rot * pole_local;
+        let axis = (target - shoulder).normalize_or_zero();
+        let d = shoulder.distance(target).clamp(0.05, max_reach);
+        let a = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d);
+        let h = (l1 * l1 - a * a).max(0.0).sqrt();
+        let bend = (pole - axis * pole.dot(axis)).normalize_or_zero();
+        let elbow_target = shoulder + axis * a + bend * h;
+
+        // Rotaciones mundo deseadas por arco desde la dirección actual.
+        let arc = |from: Vec3, to: Vec3| {
+            Quat::from_rotation_arc(from.normalize_or_zero(), to.normalize_or_zero())
+        };
+        let q1 = arc(elbow - shoulder, elbow_target - shoulder);
+        let upper_world = q1 * s_gt.rotation();
+        let forearm_dir_now = q1 * (wrist - elbow);
+        let q2 = arc(forearm_dir_now, target - elbow_target);
+        let forearm_world = q2 * q1 * e_gt.rotation();
+        // Mano: nudillos (base del dedo medio) hacia la dirección del agarre.
+        let knuckle = globals
+            .get(arm.fingers[2][0])
+            .map(|g| g.translation())
+            .unwrap_or(wrist + Vec3::NEG_Z);
+        let hand_dir_now = q2 * q1 * (knuckle - wrist);
+        let hand_dir_want = root_rot * grip.hand_dirs[i];
+        let q3 = arc(hand_dir_now, hand_dir_want);
+        let hand_world = q3 * q2 * q1 * w_gt.rotation();
+
+        // A locales: padre mundo⁻¹ · deseada mundo. El padre del brazo es
+        // la clavícula (sin tocar); el del antebrazo/mano, el hueso previo
+        // ya resuelto.
+        let parent_world = parents
+            .get(arm.upper)
+            .ok()
+            .and_then(|c| globals.get(c.parent()).ok())
+            .map(|g| g.rotation())
+            .unwrap_or(Quat::IDENTITY);
+        solved.push(Solved {
+            upper: arm.upper,
+            forearm: arm.forearm,
+            hand: arm.hand,
+            upper_local: parent_world.inverse() * upper_world,
+            forearm_local: upper_world.inverse() * forearm_world,
+            hand_local: forearm_world.inverse() * hand_world,
+            fingers: arm.fingers,
+        });
+    }
+
+    // Segunda pasada: mezcla pose animada → agarre y curl de dedos.
+    for (i, s) in solved.iter().enumerate() {
+        for (entity, want) in [
+            (s.upper, s.upper_local),
+            (s.forearm, s.forearm_local),
+            (s.hand, s.hand_local),
+        ] {
+            if let Ok(mut t) = transforms.get_mut(entity) {
+                t.rotation = t.rotation.slerp(want, w);
+            }
+        }
+        // Curl propio por dedo/falange: empuñadura cerrada, índice del
+        // gatillo más abierto en la mano derecha, pulgar envolviendo.
+        for (f, row) in s.fingers.iter().enumerate() {
+            let angles: [f32; 3] = match (i, f) {
+                (_, 0) => [0.45, 0.55, 0.35],
+                (0, 1) => [0.30, 0.50, 0.35],
+                _ => [0.95, 1.15, 0.75],
+            };
+            for (j, &entity) in row.iter().enumerate() {
+                if let Ok(mut t) = transforms.get_mut(entity) {
+                    t.rotation = t.rotation * Quat::from_rotation_z(angles[j] * w);
+                }
+            }
         }
     }
 }

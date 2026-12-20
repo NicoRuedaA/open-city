@@ -92,3 +92,11 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 ## Personajes Rocketbox
 
 Avatares y animaciones de la biblioteca Microsoft Rocketbox, licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en `assets/rocketbox/README.md`.
+
+## Agarres de armas
+
+Las armas provisionales del jugador (lanzamisiles, rifle y pistola de
+cajas/cilindros), el IK de brazos y las poses de dedos por tipo de agarre
+son procedurales propios del proyecto (`city_app::weapon`), licencia
+CC0-1.0. No se incorporó ningún asset ni código de Handcraft ni de otros
+repositorios de animación de manos.
