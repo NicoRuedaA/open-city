@@ -7,10 +7,8 @@ use crate::building::Output;
 use crate::glb::Node;
 use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
-use rand_chacha::rand_core::{Rng, SeedableRng};
-use rand_chacha::ChaCha8Rng;
 
-pub const IMPORTED_GENERATOR_VERSION: u32 = 5;
+pub const IMPORTED_GENERATOR_VERSION: u32 = 6;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -153,6 +151,11 @@ struct Edge {
     dir: [f32; 2],
     out: [f32; 2],
     len: f32,
+    /// Recorte en t al tramo del nodo en curso (v6): todo lo que se dibuja
+    /// pegado a la arista queda dentro del tramo; la crujía que cruza el
+    /// límite se reparte entre los dos nodos y al caer uno el borde roto
+    /// queda a ras, sin cuñas ni medias ventanas en voladizo.
+    clip: Option<(f32, f32)>,
 }
 
 impl Edge {
@@ -174,6 +177,7 @@ impl Edge {
         d0: f32,
         d1: f32,
     ) {
+        let (t0, t1) = self.clamped(t0, t1);
         if t1 - t0 < 0.01 || y1 - y0 < 0.01 || (d1 - d0).abs() < 0.005 {
             return;
         }
@@ -190,6 +194,7 @@ impl Edge {
     /// Panel plano pegado a la arista (2 triángulos): cristal, persianas y marcos no necesitan
     /// caja; con cajas una fachada real de 5 plantas se pasaba del presupuesto de LOD0.
     fn quad(&self, parts: &mut Parts, color: [f32; 3], t0: f32, t1: f32, y0: f32, y1: f32, d: f32) {
+        let (t0, t1) = self.clamped(t0, t1);
         if t1 - t0 < 0.01 || y1 - y0 < 0.01 {
             return;
         }
@@ -227,6 +232,7 @@ impl Edge {
         d: f32,
         emissive: bool,
     ) {
+        let (t0, t1) = self.clamped(t0, t1);
         if t1 - t0 < 0.01 || y1 - y0 < 0.01 {
             return;
         }
@@ -239,6 +245,12 @@ impl Edge {
             parts.mesh_emissive(color, 0.5).push_face(&verts);
         } else {
             parts.mesh(color).push_face(&verts);
+        }
+    }
+    fn clamped(&self, t0: f32, t1: f32) -> (f32, f32) {
+        match self.clip {
+            Some((a, b)) => (t0.max(a), t1.min(b)),
+            None => (t0, t1),
         }
     }
     fn is_front(&self) -> bool {
@@ -260,6 +272,7 @@ fn edges_of(poly: &[[f32; 2]]) -> Vec<Edge> {
                 dir,
                 out: [dir[1], -dir[0]],
                 len,
+                clip: None,
             }
         })
         .collect()
@@ -321,6 +334,178 @@ fn clip(poly: &[[f32; 2]], axis: usize, limit: f32, keep_below: bool) -> Vec<[f3
     out
 }
 
+/// Hash estable de crujía (v6): la misma ventana se dibuja en los dos
+/// tramos que la comparten; su variante (persiana abierta/cerrada, balcón)
+/// no puede depender del RNG secuencial o las mitades no casarían.
+fn bay_hash(bi: usize, floor: u32, c: f32) -> u32 {
+    let mut h = (bi as u32).wrapping_mul(0x9e37_79b9)
+        ^ floor.wrapping_mul(0x85eb_ca6b)
+        ^ ((c * 100.0) as i32 as u32).wrapping_mul(0xc2b2_ae35);
+    h ^= h >> 13;
+    h.wrapping_mul(0x27d4_eb2f)
+}
+
+fn poly_area(poly: &[[f32; 2]]) -> f32 {
+    let mut a = 0.0f32;
+    for i in 0..poly.len() {
+        let p = poly[i];
+        let q = poly[(i + 1) % poly.len()];
+        a += p[0] * q[1] - q[0] * p[1];
+    }
+    (a * 0.5).abs()
+}
+
+/// Celdas de rejilla (~`cell` m) recortadas al polígono: así se segmentan
+/// forjado y cubierta (v6). Antes eran una losa única colgando de un solo
+/// nodo (o de la mayoría de la planta alta) y quedaban suspendidas enteras
+/// sobre el hueco (Nico, 2026-12-20). Cada celda va al nodo del tramo que
+/// la apoya y cae con él.
+fn grid_cells(poly: &[[f32; 2]], cell: f32) -> Vec<Vec<[f32; 2]>> {
+    let (lo, hi) = bbox(poly);
+    let mut out = Vec::new();
+    let mut x = (lo[0] / cell).floor() * cell;
+    while x < hi[0] {
+        let strip = clip(&clip(poly, 0, x, false), 0, x + cell, true);
+        let mut z = (lo[1] / cell).floor() * cell;
+        while z < hi[1] {
+            let c = clip(&clip(&strip, 1, z, false), 1, z + cell, true);
+            if c.len() >= 3 && poly_area(&c) > 0.03 {
+                out.push(c);
+            }
+            z += cell;
+        }
+        x += cell;
+    }
+    out
+}
+
+fn centroid(poly: &[[f32; 2]]) -> [f32; 2] {
+    let n = poly.len().max(1) as f32;
+    [
+        poly.iter().map(|p| p[0]).sum::<f32>() / n,
+        poly.iter().map(|p| p[1]).sum::<f32>() / n,
+    ]
+}
+
+/// Tramo (índice global) más cercano a un punto de planta: el que apoya la
+/// celda de forjado/cubierta o el trozo de tabique. Los tramos enterrados
+/// en otro volumen no cuentan (su nodo no tiene geometría visible y la
+/// celda quedaría flotando sobre la brecha apoyada en un muro invisible).
+fn nearest_seg(
+    edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    p: [f32; 2],
+) -> usize {
+    let any_external = internal.iter().any(|&i| !i);
+    let mut best = (0usize, f32::MAX);
+    let mut g = 0usize;
+    for (ei, e) in edges.iter().enumerate() {
+        for &(t0, t1) in &seg_ranges[ei] {
+            if !any_external || !internal[g] {
+                let a = e.point(t0, 0.0);
+                let b = e.point(t1, 0.0);
+                let ab = [b[0] - a[0], b[1] - a[1]];
+                let len2 = (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-6);
+                let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len2).clamp(0.0, 1.0);
+                let dx = p[0] - (a[0] + ab[0] * t);
+                let dz = p[1] - (a[1] + ab[1] * t);
+                let d = dx * dx + dz * dz;
+                if d < best.1 {
+                    best = (g, d);
+                }
+            }
+            g += 1;
+        }
+    }
+    best.0
+}
+
+/// Prisma segmentado en celdas, cada una en el nodo de su tramo de apoyo.
+#[allow(clippy::too_many_arguments)]
+fn add_prism_cells(
+    targets: &mut [&mut [Parts]],
+    edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    poly: &[[f32; 2]],
+    cell: f32,
+    color: [f32; 3],
+    emissive: f32,
+    y0: f32,
+    y1: f32,
+) {
+    for c in grid_cells(poly, cell) {
+        let seg = nearest_seg(edges, seg_ranges, internal, centroid(&c));
+        for t in targets.iter_mut() {
+            t[seg].mesh_emissive(color, emissive).push_polygon_prism(&c, y0, y1);
+        }
+    }
+}
+
+/// Colisionador de cubierta segmentado igual que su geometría (celdas
+/// mayores: el presupuesto de colisión es el 10 % del de LOD0).
+#[allow(clippy::too_many_arguments)]
+fn add_collider_cells(
+    col: &mut [Vec<Mesh>],
+    edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    poly: &[[f32; 2]],
+    y0: f32,
+    y1: f32,
+) {
+    for c in grid_cells(poly, 6.0) {
+        let seg = nearest_seg(edges, seg_ranges, internal, centroid(&c));
+        let mut m = Mesh::default();
+        m.push_polygon_prism(&c, y0, y1);
+        col[seg].push(m);
+    }
+}
+
+/// Trozo de tabique/casetón antes de asignarlo a su tramo.
+struct BoxPiece {
+    color: [f32; 3],
+    emissive: f32,
+    origin: [f32; 3],
+    axes: [[f32; 3]; 3],
+}
+
+/// Reparte piezas caja entre los tramos de la planta: las largas se parten
+/// en trozos de <=2,6 m para que ninguna quede puenteando sobre el hueco.
+fn add_box_pieces(
+    target: &mut [Parts],
+    edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    pieces: Vec<BoxPiece>,
+) {
+    for piece in pieces {
+        // Eje horizontal más largo (0 o 1 según la orientación de la pieza).
+        let horiz = |a: [f32; 3]| (a[0] * a[0] + a[2] * a[2]).sqrt();
+        let axis = if horiz(piece.axes[0]) >= horiz(piece.axes[1]) { 0 } else { 1 };
+        let len = horiz(piece.axes[axis]);
+        let n = ((len / 2.6).ceil() as usize).max(1);
+        for k in 0..n {
+            let f0 = k as f32 / n as f32;
+            let mut origin = piece.origin;
+            let mut axes = piece.axes;
+            for i in 0..3 {
+                origin[i] += piece.axes[axis][i] * f0;
+                axes[axis][i] /= n as f32;
+            }
+            let center = [
+                origin[0] + (axes[0][0] + axes[1][0] + axes[2][0]) * 0.5,
+                origin[2] + (axes[0][2] + axes[1][2] + axes[2][2]) * 0.5,
+            ];
+            let seg = nearest_seg(edges, seg_ranges, internal, center);
+            target[seg]
+                .mesh_emissive(piece.color, piece.emissive)
+                .push_oriented_box(origin, axes);
+        }
+    }
+}
+
 fn floor_heights(b: &ImportedBuilding) -> Vec<f32> {
     // Planta baja alta si hay comercio/hostelería o es anterior a 1940 (cafetería del Términus).
     let commercial = b.use_.contains("retail")
@@ -347,7 +532,6 @@ fn floor_heights(b: &ImportedBuilding) -> Vec<f32> {
 struct Ctx<'a> {
     buildings: &'a [ImportedBuilding],
     polys: Vec<Vec<[f32; 2]>>,
-    rng: ChaCha8Rng,
     seed_mix: u64,
     /// (edificio, arista, t centro) de la puerta principal.
     door: (usize, usize, f32),
@@ -409,7 +593,6 @@ pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
     let mut ctx = Ctx {
         buildings,
         polys,
-        rng: ChaCha8Rng::seed_from_u64(seed),
         seed_mix: seed,
         door,
         style: style_of(
@@ -492,15 +675,39 @@ impl Ctx<'_> {
                 })
                 .collect();
             let base_id = 10_000 + bi as u32 * 10_000;
-            let roof_id = base_id + 9_000;
             let wall_id = |l: u32, ei: usize, k: usize| {
                 base_id + l * 200 + (seg_offset[ei] + k) as u32
             };
+            // Acumuladores por planta y tramo (v6): forjado, tabiques y
+            // cubierta se segmentan y se reparten entre los nodos de los
+            // tramos que los apoyan, en la capa interior (en LOD0 se
+            // pasaba el presupuesto de triángulos; el interior tiene
+            // holgura y sus superficies horizontales generan escombros).
+            // Sin nodos nuevos:
+            // el presupuesto s32/s64 no se toca. Antes el forjado entero
+            // colgaba del nodo interior del primer tramo y la cubierta de
+            // un nodo único apoyado en la mayoría de la planta alta: losas
+            // blancas suspendidas sin apoyos (Nico, 2026-12-20).
+            let nseg: usize = seg_ranges.iter().map(|r| r.len()).sum();
+            let mk_parts = |floors: u32, nseg: usize| -> Vec<Vec<Parts>> {
+                (0..floors)
+                    .map(|_| (0..nseg).map(|_| Parts::default()).collect())
+                    .collect()
+            };
+            let mut seg_lod0 = mk_parts(floors, nseg);
+            let mut seg_lod1 = mk_parts(floors, nseg);
+            let mut seg_inner = mk_parts(floors, nseg);
+            let mut seg_col: Vec<Vec<Vec<Mesh>>> = (0..floors)
+                .map(|_| (0..nseg).map(|_| Vec::new()).collect())
+                .collect();
+            let mut internal_flags: Vec<Vec<bool>> =
+                (0..floors).map(|_| vec![false; nseg]).collect();
 
             for l in 0..floors {
                 let (y0, y1) = (levels[l as usize], levels[l as usize + 1]);
                 for (ei, e) in edges.iter().enumerate() {
                     for (k, &(t0, t1)) in seg_ranges[ei].iter().enumerate() {
+                        let g = seg_offset[ei] + k;
                         let id = wall_id(l, ei, k);
                         if l == 0 {
                             ground_walls.push(id);
@@ -508,7 +715,9 @@ impl Ctx<'_> {
                         // Apoyos: el tramo de arriba y sus vecinos (también
                         // el de la esquina en la arista contigua). La regla
                         // de peso del DAG decide: dintel con 1 de 3 perdido,
-                        // colapso con la mayoría perdida.
+                        // colapso con la mayoría perdida. La planta alta ya
+                        // no apoya un nodo de cubierta único (v6): la
+                        // cubierta va segmentada en sus propios nodos.
                         let supports = if l + 1 < floors {
                             let mut sup = vec![wall_id(l + 1, ei, k)];
                             if k > 0 {
@@ -525,7 +734,7 @@ impl Ctx<'_> {
                             }
                             sup
                         } else {
-                            vec![roof_id]
+                            Vec::new()
                         };
                         nodes.push(ManifestNode {
                             id,
@@ -542,10 +751,15 @@ impl Ctx<'_> {
                         let internal = self.polys.iter().enumerate().any(|(j, p)| {
                             j != bi && self.buildings[j].floors > l && point_in_poly(mid_out, p)
                         });
+                        internal_flags[l as usize][g] = internal;
                         let is_door_edge = bi == self.door.0 && ei == self.door.1 && l == 0;
+                        // Recorte al tramo: la crujía que cruza el límite se
+                        // reparte entre nodos sin sobresalir (sin cuñas).
+                        let mut ec = *e;
+                        ec.clip = Some((t0, t1));
                         let (p0, p1, col, inner_windows) = self.wall(
                             bi,
-                            e,
+                            &ec,
                             l,
                             y0,
                             y1,
@@ -554,25 +768,20 @@ impl Ctx<'_> {
                             is_door_edge,
                             (t0, t1),
                         );
-                        lod0.push(p0.into_node(format!("struct_{id}_mesh")));
-                        lod1.push(p1.into_node(format!("struct_{id}_mesh")));
-                        collision.push(col_node(id, col));
-                        // Interior: revestimiento del tramo + forjado y
-                        // tabiques de la planta en el primer tramo.
+                        seg_lod0[l as usize][g] = p0;
+                        seg_lod1[l as usize][g] = p1;
+                        seg_col[l as usize][g] = col;
+                        // Interior: revestimiento del tramo.
                         let mut inner = inner_windows;
                         if !internal {
                             let d = -WALL_T / 2.0 - 0.02;
-                            e.quad_inner(&mut inner, inner_color(bi, l), t0, t1, y0, y1, d, true);
+                            ec.quad_inner(&mut inner, inner_color(bi, l), t0, t1, y0, y1, d, true);
                             // Zócalo de madera y cornisa: el revestimiento
                             // deja de leerse como un plano único.
-                            e.quad_inner(&mut inner, WOOD, t0, t1, y0, y0 + 0.14, d - 0.01, true);
-                            e.quad_inner(&mut inner, TRIM, t0, t1, y1 - 0.18, y1, d - 0.01, true);
+                            ec.quad_inner(&mut inner, WOOD, t0, t1, y0, y0 + 0.14, d - 0.01, true);
+                            ec.quad_inner(&mut inner, TRIM, t0, t1, y1 - 0.18, y1, d - 0.01, true);
                         }
-                        if ei == 0 && k == 0 {
-                            self.floor_slab(&mut inner, bi, &poly, l, y0, main);
-                            self.partitions(&mut inner, bi, &poly, l, y0, y1);
-                        }
-                        interior.push(inner.into_node(format!("struct_{id}_mesh")));
+                        seg_inner[l as usize][g] = inner;
                     }
                 }
                 // Volumen de habitación de la planta.
@@ -586,23 +795,53 @@ impl Ctx<'_> {
                 ));
             }
 
-            // Cubierta.
-            nodes.push(ManifestNode {
-                id: roof_id,
-                max_hp: 600.0,
-                is_load_bearing: false,
-                is_ground_anchor: false,
-                supports: Vec::new(),
-                mesh: None,
-                collider: None,
-                fracture_prefab: None,
-            });
-            let (roof_parts, roof_col, roof_top) = roof(&poly, &edges, top, floors, styles[bi]);
+            // Forjado de cada planta sobre los tramos de la planta que lo
+            // apoya (la baja, sobre la cimentación vía planta baja) y
+            // tabiques repartidos entre los tramos de su planta.
+            for l in 0..floors {
+                let support = l.saturating_sub(1) as usize;
+                self.floor_slab_pieces(
+                    &mut seg_inner[support],
+                    &edges,
+                    &seg_ranges,
+                    &internal_flags[support],
+                    bi,
+                    &poly,
+                    l,
+                    levels[l as usize],
+                    main,
+                );
+                // Tabiques en el nodo del tramo que apoya su forjado:
+                // caen con la celda de forjado que los sostiene, no quedan
+                // suspendidos sobre el hueco (v6).
+                self.partitions_pieces(
+                    &mut seg_inner[support],
+                    &edges,
+                    &seg_ranges,
+                    &internal_flags[support],
+                    bi,
+                    &poly,
+                    l,
+                    levels[l as usize],
+                    levels[l as usize + 1],
+                );
+            }
+
+            // Cubierta segmentada sobre los tramos de la planta alta.
+            let top_l = (floors - 1) as usize;
+            let roof_top = roof_pieces(
+                &mut seg_lod0[top_l],
+                &mut seg_lod1[top_l],
+                &mut seg_col[top_l],
+                &edges,
+                &seg_ranges,
+                &internal_flags[top_l],
+                &poly,
+                top,
+                floors,
+                styles[bi],
+            );
             max_top = max_top.max(roof_top);
-            lod0.push(roof_parts.into_node(format!("struct_{roof_id}_mesh")));
-            let (roof1, _, _) = roof(&poly, &edges, top, floors, styles[bi]);
-            lod1.push(roof1.into_node(format!("struct_{roof_id}_mesh")));
-            collision.push(Node::mesh(format!("struct_{roof_id}_col"), roof_col));
             lod2.mesh(facades[bi]).push_polygon_prism(&poly, 0.0, top);
             lod2.mesh(if styles[bi].tile_roof {
                 ROOF
@@ -638,6 +877,31 @@ impl Ctx<'_> {
                             y0 + 0.9,
                             y0 + 2.3,
                             WALL_T / 2.0 + 0.06,
+                        );
+                    }
+                }
+            }
+            // Volcado de los acumuladores a las escenas.
+            for l in 0..floors {
+                for (ei, _) in edges.iter().enumerate() {
+                    for k in 0..seg_ranges[ei].len() {
+                        let g = seg_offset[ei] + k;
+                        let id = wall_id(l, ei, k);
+                        lod0.push(
+                            std::mem::take(&mut seg_lod0[l as usize][g])
+                                .into_node(format!("struct_{id}_mesh")),
+                        );
+                        lod1.push(
+                            std::mem::take(&mut seg_lod1[l as usize][g])
+                                .into_node(format!("struct_{id}_mesh")),
+                        );
+                        collision.push(col_node(
+                            id,
+                            std::mem::take(&mut seg_col[l as usize][g]),
+                        ));
+                        interior.push(
+                            std::mem::take(&mut seg_inner[l as usize][g])
+                                .into_node(format!("struct_{id}_mesh")),
                         );
                     }
                 }
@@ -682,6 +946,30 @@ impl Ctx<'_> {
                 collider: None,
                 fracture_prefab: None,
             });
+            // La escalera se apoya en los tres tramos de planta baja más
+            // cercanos (v6): si caen dos, cae con ellos en vez de quedar
+            // la barandilla flotando en pinchos sobre la brecha.
+            {
+                let edges = edges_of(&self.polys[stair_main]);
+                let base_id = 10_000 + stair_main as u32 * 10_000;
+                let mut segs: Vec<(f32, u32)> = Vec::new();
+                let mut g = 0u32;
+                for e in &edges {
+                    let n = ((e.len / 3.5).ceil() as usize).max(1);
+                    for k in 0..n {
+                        let mid = e.point(e.len * (k as f32 + 0.5) / n as f32, 0.0);
+                        let d = (mid[0] - top_pos[0]).powi(2) + (mid[1] - top_pos[2]).powi(2);
+                        segs.push((d, base_id + g));
+                        g += 1;
+                    }
+                }
+                segs.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for &(_, seg_id) in segs.iter().take(3) {
+                    if let Some(node) = nodes.iter_mut().find(|n| n.id == seg_id) {
+                        node.supports.push(stair_id);
+                    }
+                }
+            }
             interior.push(Node::empty("nav_link_1_a", nav_a));
             interior.push(Node::empty("nav_link_1_b", nav_b));
             // Marco del portal entre plantas en el desembarco.
@@ -832,8 +1120,9 @@ impl Ctx<'_> {
         let bays = (((e.len - 1.0) / self.style.bay_m) as u32).max(1);
         for k in 0..bays {
             let c = e.len * (k as f32 + 0.5) / bays as f32;
-            if c < seg.0 || c >= seg.1 {
-                continue; // la crujía pertenece a otro tramo
+            if c + 1.2 < seg.0 || c - 1.2 > seg.1 {
+                continue; // la crujía no toca este tramo (si lo cruza, se
+                          // dibuja recortada en ambos: sin sobresalir)
             }
             if is_door_edge && (c - door_t).abs() < 1.6 {
                 continue;
@@ -857,7 +1146,7 @@ impl Ctx<'_> {
                 && e.len >= 5.0
                 && c > 1.1
                 && c < e.len - 1.1
-                && (self.rng.next_u32() % 5) != 0
+                && (bay_hash(bi, floor, c) % 5) != 0
             {
                 // Balcón de hierro en la mayoría de crujías del frente viejo, no en todas.
                 self.balcony(e, c, y0, y1, &mut p0, &mut p1, &mut inner);
@@ -875,7 +1164,6 @@ impl Ctx<'_> {
                 );
             }
         }
-        let _ = bi;
         (p0, p1, col, inner)
     }
 
@@ -967,7 +1255,7 @@ impl Ctx<'_> {
         p1: &mut Parts,
     ) {
         let half = WALL_T / 2.0;
-        if self.rng.next_u32() % 3 == 0 {
+        if bay_hash(0, (sill * 10.0) as u32, c) % 3 == 0 {
             for s in [-1.0f32, 1.0] {
                 let (t0, t1) = if s < 0.0 {
                     (c - w / 2.0, c - 0.02)
@@ -1199,22 +1487,37 @@ impl Ctx<'_> {
             e.quad(p0, WOOD, t - 0.035, t + 0.035, sill, head, half + 0.1);
         }
         // Toldo inclinado (proyección 0,75 m: el portal sigue a <1 m de la cara frontal).
-        let o = e.point(c - w / 2.0 - 0.15, half + 0.05);
+        let (ta, tb) = e.clamped(c - w / 2.0 - 0.15, c + w / 2.0 + 0.15);
+        if tb - ta < 0.05 {
+            return;
+        }
+        let o = e.point(ta, half + 0.05);
         p0.mesh(AWNING).push_oriented_box(
             [o[0], head + 0.48, o[1]],
             [
-                [e.dir[0] * (w + 0.3), 0.0, e.dir[1] * (w + 0.3)],
+                [e.dir[0] * (tb - ta), 0.0, e.dir[1] * (tb - ta)],
                 [e.out[0] * 0.75, -0.32, e.out[1] * 0.75],
                 [0.0, 0.05, 0.0],
             ],
         );
     }
 
-    /// Tabiques interiores de la planta (v5): dos particiones perpendiculares
-    /// con hueco de puerta y marco de madera, en tono más oscuro que el
-    /// revestimiento. Dan profundidad y estructura al interior que se ve
-    /// tras una brecha; sin colisión (el cascarón ya la pone la envolvente).
-    fn partitions(&self, inner: &mut Parts, bi: usize, poly: &[[f32; 2]], floor: u32, y0: f32, y1: f32) {
+    /// Tabiques interiores de la planta (v5), segmentados entre los
+    /// tramos de su planta (v6): antes colgaban enteros del primer tramo
+    /// y quedaban como cuñas/pináculos imposibles tras la brecha.
+    #[allow(clippy::too_many_arguments)]
+    fn partitions_pieces(
+        &self,
+        target: &mut [Parts],
+        edges: &[Edge],
+        seg_ranges: &[Vec<(f32, f32)>],
+        internal: &[bool],
+        bi: usize,
+        poly: &[[f32; 2]],
+        floor: u32,
+        y0: f32,
+        y1: f32,
+    ) {
         let (lo, hi) = bbox(poly);
         let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
         if w < 6.0 || d < 6.0 || y1 - y0 < 2.2 {
@@ -1230,90 +1533,112 @@ impl Ctx<'_> {
         let gap = 0.95;
         let door_h = 2.1f32.min(h - 0.2);
         let gx = (x + 1.6).min(hi[0] - 1.4);
+        let mut pieces: Vec<BoxPiece> = Vec::new();
+        let mut push = |color: [f32; 3], origin: [f32; 3], axes: [[f32; 3]; 3]| {
+            pieces.push(BoxPiece { color, emissive: 0.5, origin, axes });
+        };
         for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
             if xb - xa > 0.3 {
-                inner.mesh_emissive(tone, 0.5).push_oriented_box(
-                    [xa, y0, z - 0.06],
-                    [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h, 0.0]],
-                );
+                push(tone, [xa, y0, z - 0.06], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h, 0.0]]);
             }
         }
-        inner.mesh_emissive(tone, 0.5).push_oriented_box(
+        push(
+            tone,
             [gx - gap / 2.0, y0 + door_h, z - 0.06],
             [[gap, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h - door_h, 0.0]],
         );
         let gz = (z + d * 0.28).min(hi[1] - 1.4);
         for (za, zb) in [(lo[1] + 0.35, gz - gap / 2.0), (gz + gap / 2.0, hi[1] - 0.35)] {
             if zb - za > 0.3 {
-                inner.mesh_emissive(tone, 0.5).push_oriented_box(
-                    [x - 0.06, y0, za],
-                    [[0.12, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, h, 0.0]],
-                );
+                push(tone, [x - 0.06, y0, za], [[0.12, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, h, 0.0]]);
             }
         }
-        inner.mesh_emissive(tone, 0.5).push_oriented_box(
+        push(
+            tone,
             [x - 0.06, y0 + door_h, gz - gap / 2.0],
             [[0.12, 0.0, 0.0], [0.0, 0.0, gap], [0.0, h - door_h, 0.0]],
         );
         for sx in [-1.0f32, 1.0] {
-            inner.mesh_emissive(WOOD, 0.5).push_oriented_box(
+            push(
+                WOOD,
                 [gx + sx * gap / 2.0 - 0.04, y0, z - 0.09],
                 [[0.08, 0.0, 0.0], [0.0, 0.0, 0.18], [0.0, door_h, 0.0]],
             );
-            inner.mesh_emissive(WOOD, 0.5).push_oriented_box(
+            push(
+                WOOD,
                 [x - 0.09, y0, gz + sx * gap / 2.0 - 0.04],
                 [[0.18, 0.0, 0.0], [0.0, 0.0, 0.08], [0.0, door_h, 0.0]],
             );
         }
+        add_box_pieces(target, edges, seg_ranges, internal, pieces);
     }
 
-    /// Forjado interior de la planta (con hueco de escalera en el edificio principal).
-    fn floor_slab(
+    /// Forjado de la planta segmentado en celdas de ~2,2 m sobre los tramos
+    /// que lo apoyan (v6), con hueco de escalera en el edificio principal.
+    /// Cada celda cae con su tramo: sin losas flotantes.
+    #[allow(clippy::too_many_arguments)]
+    fn floor_slab_pieces(
         &self,
-        inner: &mut Parts,
+        target: &mut [Parts],
+        edges: &[Edge],
+        seg_ranges: &[Vec<(f32, f32)>],
+        internal: &[bool],
         bi: usize,
         poly: &[[f32; 2]],
         floor: u32,
         y0: f32,
         main: usize,
     ) {
+        // (polígono, capas: color, emisión, y inferior, y superior)
+        type Layer = ([f32; 3], f32, f32, f32);
+        let mut slabs: Vec<(Vec<[f32; 2]>, Vec<Layer>)> = Vec::new();
         if floor == 0 {
-            inner
-                .mesh_emissive(FLOOR_WOOD, 1.4)
-                .push_polygon_prism(poly, 0.0, 0.06);
-            return;
+            slabs.push((poly.to_vec(), vec![(FLOOR_WOOD, 1.4, 0.0, 0.06)]));
+        } else if bi == main
+            && let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0])
+        {
+            // Sin forjado sobre el tramo (z trasera) salvo el desembarco (x final).
+            let below = clip(poly, 1, run.z0, true);
+            let back = clip(poly, 1, run.z0, false);
+            let landing = clip(&back, 0, run.x1, false);
+            for p in [below, landing] {
+                slabs.push((
+                    p,
+                    vec![
+                        (inner_color(bi, floor), 0.5, y0 - 0.25, y0 - 0.06),
+                        (FLOOR_WOOD, 1.4, y0 - 0.06, y0),
+                    ],
+                ));
+            }
+        } else {
+            slabs.push((
+                poly.to_vec(),
+                vec![
+                    (INNER_WALL, 0.5, y0 - 0.25, y0 - 0.06),
+                    (FLOOR_WOOD, 1.4, y0 - 0.06, y0),
+                ],
+            ));
         }
-        if bi == main {
-            if let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0]) {
-                // Sin forjado sobre el tramo (z trasera) salvo el desembarco (x final).
-                let below = clip(poly, 1, run.z0, true);
-                inner.mesh_emissive(inner_color(bi, floor), 0.5).push_polygon_prism(
-                    &below,
-                    y0 - 0.25,
-                    y0 - 0.06,
-                );
-                inner
-                    .mesh_emissive(FLOOR_WOOD, 1.4)
-                    .push_polygon_prism(&below, y0 - 0.06, y0);
-                let back = clip(poly, 1, run.z0, false);
-                let landing = clip(&back, 0, run.x1, false);
-                inner.mesh_emissive(inner_color(bi, floor), 0.5).push_polygon_prism(
-                    &landing,
-                    y0 - 0.25,
-                    y0 - 0.06,
-                );
-                inner
-                    .mesh_emissive(FLOOR_WOOD, 1.4)
-                    .push_polygon_prism(&landing, y0 - 0.06, y0);
-                return;
+        for (p, layers) in &slabs {
+            // Celdas de 2,2 m: el borde roto queda escalonado fino, sin
+            // celdas triangulares grandes en cuña al caer las vecinas.
+            for cell in grid_cells(p, 2.2) {
+                let seg = nearest_seg(edges, seg_ranges, internal, centroid(&cell));
+                // Capa inferior: fondo y canto. Capa superior: solo la
+                // cara de arriba (suelo de madera), sin prisma duplicado.
+                let (color, emissive, ya, _) = layers[0];
+                let y_top = layers.last().unwrap().3;
+                target[seg]
+                    .mesh_emissive(color, emissive)
+                    .push_polygon_prism_open(&cell, ya, y_top);
+                if layers.len() > 1 {
+                    let (color, emissive, _, yb) = layers[1];
+                    target[seg]
+                        .mesh_emissive(color, emissive)
+                        .push_polygon_top(&cell, yb);
+                }
             }
         }
-        inner
-            .mesh_emissive(INNER_WALL, 0.5)
-            .push_polygon_prism(poly, y0 - 0.25, y0 - 0.06);
-        inner
-            .mesh_emissive(FLOOR_WOOD, 1.4)
-            .push_polygon_prism(poly, y0 - 0.06, y0);
     }
 
     fn stair(
@@ -1446,6 +1771,7 @@ impl Ctx<'_> {
             dir: e.dir,
             out: e.out,
             len: DOOR_W,
+            clip: None,
         };
         local.bx(
             &mut leaf,
@@ -1543,73 +1869,130 @@ fn stair_layout(poly: &[[f32; 2]], _ground_h: f32) -> Option<StairRun> {
     None
 }
 
-/// Cubierta: teja a cuatro aguas solo en bajos/históricos; azotea plana con peto en
-/// bloques altos y oficinas (la silueta real del perímetro de la plaza).
-fn roof(
-    poly: &[[f32; 2]],
+/// Cubierta segmentada entre los tramos de la planta alta (v6): teja a
+/// cuatro aguas solo en bajos/históricos; azotea plana con peto en bloques
+/// altos y oficinas. Antes era un nodo único apoyado en la mayoría de la
+/// planta: al caer media fachada quedaba la losa entera suspendida.
+/// Devuelve la cota superior.
+#[allow(clippy::too_many_arguments)]
+fn roof_pieces(
+    lod0: &mut [Parts],
+    lod1: &mut [Parts],
+    col: &mut [Vec<Mesh>],
     edges: &[Edge],
+    seg_ranges: &[Vec<(f32, f32)>],
+    internal: &[bool],
+    poly: &[[f32; 2]],
     top: f32,
     floors: u32,
     style: Style,
-) -> (Parts, Mesh, f32) {
-    let mut parts = Parts::default();
-    let mut col = Mesh::default();
+) -> f32 {
     let (blo, bhi) = bbox(poly);
     let huge = (bhi[0] - blo[0]) * (bhi[1] - blo[1]) > 400.0;
+    // Peto/remate por tramo (nunca la arista entera en un solo nodo).
+    let parapet = |lod0: &mut [Parts], lod1: &mut [Parts], h: f32, cap: bool| {
+        let mut g = 0usize;
+        for (ei, e) in edges.iter().enumerate() {
+            for &(t0, t1) in &seg_ranges[ei] {
+                for target in [&mut *lod0, &mut *lod1] {
+                    e.bx(&mut target[g], style.facade, t0, t1, top, top + h, -0.14, 0.14);
+                    if cap {
+                        e.bx(
+                            &mut target[g],
+                            TRIM,
+                            t0,
+                            t1,
+                            top + h,
+                            top + h + 0.13,
+                            -0.18,
+                            0.18,
+                        );
+                    }
+                }
+                g += 1;
+            }
+        }
+    };
     if !style.tile_roof || huge {
         // Azotea plana con peto (también en volúmenes enormes tipo Caputxins, donde
         // una pirámide de teja sobre toda la huella sería una losa inventada).
-        parts
-            .mesh(FLAT_ROOF)
-            .push_polygon_prism(poly, top, top + 0.16);
-        for e in edges {
-            e.bx(
-                &mut parts,
-                style.facade,
-                0.0,
-                e.len,
-                top,
-                top + 0.85,
-                -0.14,
-                0.14,
-            );
-            e.bx(
-                &mut parts,
-                TRIM,
-                0.0,
-                e.len,
-                top + 0.85,
-                top + 0.98,
-                -0.18,
-                0.18,
-            );
-        }
-        // Casetón de escalera/ático retranqueado.
+        add_prism_cells(
+            &mut [lod0, lod1],
+            edges,
+            seg_ranges,
+            internal,
+            poly,
+            3.0,
+            FLAT_ROOF,
+            0.0,
+            top,
+            top + 0.16,
+        );
+        parapet(lod0, lod1, 0.85, true);
+        // Casetón de escalera/ático retranqueado, en celdas como el resto.
         let (lo, hi) = bbox(poly);
         let (cx, cz) = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0);
         let (w, d) = ((hi[0] - lo[0]) * 0.34, (hi[1] - lo[1]) * 0.4);
         if w > 2.0 && d > 2.0 {
-            parts.mesh(style.facade).push_oriented_box(
-                [cx - w / 2.0, top + 0.16, cz - d / 2.0],
-                [[w, 0.0, 0.0], [0.0, 2.2, 0.0], [0.0, 0.0, d]],
+            let rect = vec![
+                [cx - w / 2.0, cz - d / 2.0],
+                [cx + w / 2.0, cz - d / 2.0],
+                [cx + w / 2.0, cz + d / 2.0],
+                [cx - w / 2.0, cz + d / 2.0],
+            ];
+            add_prism_cells(
+                &mut [lod0, lod1],
+                edges,
+                seg_ranges,
+                internal,
+                &rect,
+                3.0,
+                style.facade,
+                0.0,
+                top + 0.16,
+                top + 2.36,
             );
-            parts.mesh(FLAT_ROOF).push_oriented_box(
-                [cx - w / 2.0 - 0.15, top + 2.36, cz - d / 2.0 - 0.15],
-                [[w + 0.3, 0.0, 0.0], [0.0, 0.14, 0.0], [0.0, 0.0, d + 0.3]],
+            let cap: Vec<[f32; 2]> = rect
+                .iter()
+                .map(|p| {
+                    [
+                        cx + (p[0] - cx) * (w + 0.3) / w,
+                        cz + (p[1] - cz) * (d + 0.3) / d,
+                    ]
+                })
+                .collect();
+            add_prism_cells(
+                &mut [lod0, lod1],
+                edges,
+                seg_ranges,
+                internal,
+                &cap,
+                3.0,
+                FLAT_ROOF,
+                0.0,
+                top + 2.36,
+                top + 2.5,
             );
         }
-        col.push_polygon_prism(poly, top, top + 0.98);
-        return (parts, col, top + 2.5);
+        add_collider_cells(col, edges, seg_ranges, internal, poly, top, top + 0.98);
+        return top + 2.5;
     }
     if floors < 2 {
-        parts
-            .mesh(PAVEMENT)
-            .push_polygon_prism(poly, top, top + 0.14);
-        for e in edges {
-            e.bx(&mut parts, TRIM, 0.0, e.len, top, top + 0.5, -0.09, 0.09);
-        }
-        col.push_polygon_prism(poly, top, top + 0.5);
-        return (parts, col, top + 0.5);
+        add_prism_cells(
+            &mut [lod0, lod1],
+            edges,
+            seg_ranges,
+            internal,
+            poly,
+            3.0,
+            PAVEMENT,
+            0.0,
+            top,
+            top + 0.14,
+        );
+        parapet(lod0, lod1, 0.5, false);
+        add_collider_cells(col, edges, seg_ranges, internal, poly, top, top + 0.5);
+        return top + 0.5;
     }
     let (lo, hi) = bbox(poly);
     let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
@@ -1633,36 +2016,57 @@ fn roof(
             ]
         })
         .collect();
-    // Alero y faldones.
-    parts
-        .mesh(TRIM)
-        .push_polygon_prism(&eave, top - 0.05, top + 0.16);
+    // Alero en celdas y faldones por tramo de su arista: el faldón cae
+    // con el tramo de fachada que lo apoya, sin cuñas triangulares sueltas.
+    add_prism_cells(
+        &mut [lod0, lod1],
+        edges,
+        seg_ranges,
+        internal,
+        &eave,
+        3.0,
+        TRIM,
+        0.0,
+        top - 0.05,
+        top + 0.16,
+    );
     let n = poly.len();
+    let mut g = 0usize;
     for i in 0..n {
         let j = (i + 1) % n;
-        let edge_len =
-            ((eave[j][0] - eave[i][0]).powi(2) + (eave[j][1] - eave[i][1]).powi(2)).sqrt();
-        let segs = ((edge_len / 3.0) as usize).max(1);
-        let lerp =
-            |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        for k in 0..segs {
-            let (t0, t1) = (k as f32 / segs as f32, (k + 1) as f32 / segs as f32);
-            let (e0, e1) = (lerp(eave[i], eave[j], t0), lerp(eave[i], eave[j], t1));
-            let (r0, r1) = (lerp(ridge[i], ridge[j], t0), lerp(ridge[i], ridge[j], t1));
+        let lerp = |a: [f32; 2], b: [f32; 2], t: f32| {
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+        };
+        for (k, &(t0, t1)) in seg_ranges[i].iter().enumerate() {
+            let (f0, f1) = (t0 / edges[i].len, t1 / edges[i].len);
+            let (e0, e1) = (lerp(eave[i], eave[j], f0), lerp(eave[i], eave[j], f1));
+            let (r0, r1) = (lerp(ridge[i], ridge[j], f0), lerp(ridge[i], ridge[j], f1));
             let color = if k % 2 == 0 { ROOF } else { ROOF_TOP };
-            parts.mesh(color).push_face(&[
-                [e0[0], top + 0.16, e0[1]],
-                [r0[0], top + ridge_h, r0[1]],
-                [r1[0], top + ridge_h, r1[1]],
-                [e1[0], top + 0.16, e1[1]],
-            ]);
+            for target in [&mut *lod0, &mut *lod1] {
+                target[g].mesh(color).push_face(&[
+                    [e0[0], top + 0.16, e0[1]],
+                    [r0[0], top + ridge_h, r0[1]],
+                    [r1[0], top + ridge_h, r1[1]],
+                    [e1[0], top + 0.16, e1[1]],
+                ]);
+            }
+            g += 1;
         }
     }
-    parts
-        .mesh(ROOF_TOP)
-        .push_polygon_prism(&ridge, top + ridge_h - 0.12, top + ridge_h);
-    col.push_polygon_prism(&eave, top, top + ridge_h);
-    (parts, col, top + ridge_h)
+    add_prism_cells(
+        &mut [lod0, lod1],
+        edges,
+        seg_ranges,
+        internal,
+        &ridge,
+        3.0,
+        ROOF_TOP,
+        0.0,
+        top + ridge_h - 0.12,
+        top + ridge_h,
+    );
+    add_collider_cells(col, edges, seg_ranges, internal, &eave, top, top + ridge_h);
+    top + ridge_h
 }
 
 fn col_node(id: u32, meshes: Vec<Mesh>) -> Node {
@@ -1720,5 +2124,56 @@ mod tests {
             })
             .collect();
         city_types::validate_structure(&nodes).unwrap();
+    }
+
+    /// v6: ni forjado ni cubierta son una losa única. No hay nodo de
+    /// cubierta (antes base+9000) y las celdas del forjado de la planta 1
+    /// viven en los nodos interiores de la planta baja que las apoya: si un
+    /// tramo cae, su celda cae con él y nada queda suspendido.
+    #[test]
+    fn slab_and_roof_are_segmented_into_supporting_wall_nodes() {
+        let buildings = vec![ImportedBuilding {
+            reference: "0511002DD7801B_part2".into(),
+            floors: 3,
+            use_: "3_industrial".into(),
+            year: Some(1913),
+            polygon: vec![[-17.0, -9.0], [21.0, -9.0], [21.0, 3.0], [-17.0, 3.0]],
+        }];
+        let out = generate(1913, &buildings);
+        assert!(
+            out.nodes.iter().all(|n| n.id % 10_000 != 9_000),
+            "sin nodo de cubierta único"
+        );
+        // Planta baja industrial 1913: 4,0 m; forjado de planta 1 en
+        // y 3,75..4,0. Debe aparecer repartido en varios nodos de planta
+        // baja (id base+0..200) y en ninguno de plantas superiores como
+        // losa entera: cada nodo solo lleva celdas de ~3 m.
+        let mut slab_nodes = 0;
+        for node in &out.scenes[3] {
+            let id: u32 = node
+                .name
+                .trim_start_matches("struct_")
+                .trim_end_matches("_mesh")
+                .parse()
+                .unwrap_or(0);
+            if !(10_000..10_200).contains(&id) {
+                continue;
+            }
+            let mut xs: Vec<f32> = Vec::new();
+            for (mesh, _, _) in &node.colored {
+                for p in &mesh.positions {
+                    if (p[1] - 3.75).abs() < 0.01 && p[2].abs() < 2.0 {
+                        xs.push(p[0]);
+                    }
+                }
+            }
+            if !xs.is_empty() {
+                slab_nodes += 1;
+                let span = xs.iter().cloned().fold(f32::MIN, f32::max)
+                    - xs.iter().cloned().fold(f32::MAX, f32::min);
+                assert!(span <= 6.5, "celda de forjado demasiado ancha: {span} m en {id}");
+            }
+        }
+        assert!(slab_nodes >= 3, "forjado repartido entre tramos: {slab_nodes} nodos");
     }
 }

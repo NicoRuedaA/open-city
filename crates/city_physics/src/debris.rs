@@ -265,11 +265,13 @@ pub fn step_collapsing(
         tf.rotation = Quat::from_array(col.base_rot);
         commands.entity(e).remove::<Collapsing>();
 
-        // Solo LOD0 genera fragmentos: el nodo interior es el mismo paño
-        // (revestimiento/forjado) y duplicaba escombros crema pálidos.
-        if mesh.layer != MeshLayer::ExteriorLod0 {
+        // LOD0 genera los fragmentos del paño; el nodo interior solo los
+        // de sus superficies horizontales (celdas de forjado segmentado,
+        // v6): el revestimiento vertical duplicaba escombros crema.
+        if mesh.layer == MeshLayer::ExteriorLod1 {
             continue;
         }
+        let interior = mesh.layer == MeshLayer::Interior;
         let Some(&child) = children.first() else { continue };
         let shown = parents
             .iter_ancestors(child)
@@ -284,10 +286,32 @@ pub fn step_collapsing(
             meshes.as_deref(),
             materials.as_deref(),
         );
+        let surfaces: Vec<PrimSurface> = if interior {
+            surfaces
+                .into_iter()
+                .filter_map(|s| {
+                    let tris: Vec<Tri> =
+                        s.tris.into_iter().filter(|t| t.normal.y.abs() > 0.7).collect();
+                    if tris.is_empty() {
+                        return None;
+                    }
+                    let mut cumulative = Vec::with_capacity(tris.len());
+                    let mut area = 0.0f32;
+                    for t in &tris {
+                        area += (t.p[1] - t.p[0]).cross(t.p[2] - t.p[0]).length() * 0.5;
+                        cumulative.push(area);
+                    }
+                    (area > 0.05).then_some(PrimSurface { tris, cumulative, area, color: s.color })
+                })
+                .collect()
+        } else {
+            surfaces
+        };
         let total_area: f32 = surfaces.iter().map(|s| s.area).sum();
         if total_area < 0.05 || !lo.x.is_finite() {
             continue;
         }
+        let budget = if interior { (budget / 3).clamp(8, 18) } else { budget };
         let count = fragment_count(total_area, budget).min(DEBRIS_MAX_TOTAL.saturating_sub(alive).max(8));
         let mut rng = Rng(col.seed ^ 0x51ab_cdef);
         // Reparto por primitiva proporcional a su superficie (mínimo 1 si se ve).
@@ -318,9 +342,16 @@ pub fn step_collapsing(
                 let (point, normal) = surface.sample(&mut rng);
                 // Tamaño variado: muchos pequeños, algunos grandes.
                 let f = rng.range(0.45, 1.0) * rng.range(0.7, 1.35);
-                let sx = (base_size * f * rng.range(0.7, 1.3)).clamp(0.14, 1.05);
-                let sy = (base_size * f * rng.range(0.7, 1.3)).clamp(0.14, 1.05);
-                let thick = (base_size * 0.38 * f).clamp(0.08, 0.34);
+                // Sin cuñas: lados parecidos y grosor mínimo respecto al
+                // lado mayor; antes una pieza de 1,05×0,14×0,08 era un
+                // pináculo triangular al girar (Nico, 2026-12-20).
+                let sx = (base_size * f * rng.range(0.8, 1.2)).clamp(0.16, 0.9);
+                let sy = (base_size * f * rng.range(0.8, 1.2))
+                    .clamp(sx * 0.55, sx * 1.8)
+                    .clamp(0.16, 0.9);
+                let thick = (base_size * 0.42 * f)
+                    .clamp(0.10, 0.36)
+                    .max(sx.max(sy) * 0.24);
                 // Base local: +Z hacia fuera de la superficie (cara de fachada).
                 let tangent = if normal.y.abs() > 0.9 {
                     Vec3::X

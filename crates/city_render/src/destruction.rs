@@ -232,19 +232,22 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 /// edificios (color plano por primitiva), este es el detalle máximo fiel.
 fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
     let mut rng = Rng(0x1234_5678 ^ (variant as u32).wrapping_mul(0x9e37_79b9));
-    // 8 esquinas de la caja unidad, desplazadas.
+    // 8 esquinas de la caja unidad, apenas desplazadas (v6): con ±0,14 y
+    // el desportillado de 0,34 los fragmentos salían cuñas y pináculos
+    // triangulares imposibles, sobre todo escalados finos (Nico,
+    // 2026-12-20). Fragmento creíble = bloque romo con caras de fractura.
     let mut corner = [[0.0f32; 3]; 8];
     for (i, c) in corner.iter_mut().enumerate() {
         for (axis, v) in c.iter_mut().enumerate() {
             let base = if (i >> axis) & 1 == 1 { 0.5 } else { -0.5 };
-            *v = base + rng.range(-0.14, 0.14);
+            *v = base + rng.range(-0.035, 0.035);
         }
     }
-    // Una esquina de la cara exterior desportillada hacia dentro.
+    // Una esquina de la cara exterior ligeramente desportillada.
     let chip = 4 + (variant as usize % 4);
-    corner[chip][2] -= 0.34;
-    corner[chip][0] *= 0.72;
-    corner[chip][1] *= 0.72;
+    corner[chip][2] -= 0.05;
+    corner[chip][0] *= 0.88;
+    corner[chip][1] *= 0.88;
 
     // Fractura: mortero oscuro teñido por la pieza, no crema pálida (los
     // fragmentos salían blancos porque 5 de 6 caras eran casi crema).

@@ -120,6 +120,35 @@ impl Mesh {
         }
     }
 
+    /// Prisma sin cara superior (fondo + laterales): forjado segmentado,
+    /// cuya cara de arriba lleva otro color y se añade con
+    /// [`Mesh::push_polygon_top`]. Mitad de triángulos que dos prismas.
+    pub fn push_polygon_prism_open(&mut self, poly: &[[f32; 2]], y0: f32, y1: f32) {
+        let poly = ccw_xz(poly);
+        if poly.len() < 3 || y1 - y0 < 1e-4 {
+            return;
+        }
+        for t in triangulate(&poly) {
+            self.push_face(&t.map(|i| [poly[i][0], y0, poly[i][1]]));
+        }
+        for i in 0..poly.len() {
+            let a = poly[i];
+            let b = poly[(i + 1) % poly.len()];
+            self.push_face(&[[a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]]);
+        }
+    }
+
+    /// Solo la cara superior de un prisma en planta.
+    pub fn push_polygon_top(&mut self, poly: &[[f32; 2]], y: f32) {
+        let poly = ccw_xz(poly);
+        if poly.len() < 3 {
+            return;
+        }
+        for t in triangulate(&poly) {
+            self.push_face(&t.map(|i| [poly[i][0], y, poly[i][1]]).into_iter().rev().collect::<Vec<_>>());
+        }
+    }
+
     /// Cuña de escalera: prisma triangular, sección en el plano X-Y con vértices
     /// (`x_low`, 0), (`x_high`, `h`), (`x_high`, 0), extruido de `z0` a `z1`. Admite `x_high` < `x_low`
     /// (tramo simétrico). Convexo: apto como colisionador (documento 04 §3).

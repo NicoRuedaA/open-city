@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 10605
-generator_version = 5
+generator_version = 6
 place = "Torre este, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.650530, 39.576748]
 rotation_deg = 0.00
