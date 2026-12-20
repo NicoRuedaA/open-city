@@ -375,7 +375,7 @@ fn step_projectiles(
                 .map_or(0.0, |h| pos.y + 6.0 - h.distance);
             commands.spawn((
                 Name::new("quemado en el suelo"),
-                Scorch { radius_m: 2.4, seed: 7, strength: 0.9 },
+                Scorch { radius_m: 1.15, seed: ((pos.x * 13.0) as i32).unsigned_abs() ^ ((pos.z * 7.0) as i32).unsigned_abs(), strength: 0.55 },
                 Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
                     .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                 Visibility::default(),

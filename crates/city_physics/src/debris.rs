@@ -45,8 +45,10 @@ const AREA_PER_FRAGMENT_M2: f32 = 0.85;
 /// flotación: durante el retardo el nodo sigue visible apoyado (se hunde
 /// unos centímetros, lo anima `city_render`).
 pub fn collapse_delay_s(height_m: f32, seed: u32) -> f32 {
-    let jitter = (seed % 50) as f32 / 1000.0;
-    0.05 + height_m.clamp(0.0, 18.0) * 0.022 + jitter
+    // Por partes y con retardo visible: cada planta tarda ~0,14 s más que
+    // la de abajo en romperse, con jitter para que no caiga como una losa.
+    let jitter = (seed % 90) as f32 / 1000.0;
+    0.04 + height_m.clamp(0.0, 18.0) * 0.045 + jitter
 }
 
 /// Fragmentos para un nodo de superficie `area_m2`, con techo de tanda.
@@ -263,7 +265,9 @@ pub fn step_collapsing(
         tf.rotation = Quat::from_array(col.base_rot);
         commands.entity(e).remove::<Collapsing>();
 
-        if !matches!(mesh.layer, MeshLayer::ExteriorLod0 | MeshLayer::Interior) {
+        // Solo LOD0 genera fragmentos: el nodo interior es el mismo paño
+        // (revestimiento/forjado) y duplicaba escombros crema pálidos.
+        if mesh.layer != MeshLayer::ExteriorLod0 {
             continue;
         }
         let Some(&child) = children.first() else { continue };
@@ -385,7 +389,7 @@ pub fn step_collapsing(
             (hi.z - lo.z).clamp(1.6, 13.0),
         );
         let mean = color_sum / spawned as f32;
-        let mound_color = mean.lerp(Vec3::new(0.55, 0.50, 0.44), 0.45);
+        let mound_color = mean.lerp(Vec3::new(0.50, 0.44, 0.38), 0.30);
         let center = centroid / spawned as f32;
         commands.spawn((
             Name::new("montículo de escombros"),
@@ -411,7 +415,7 @@ mod tests {
         let roof = collapse_delay_s(15.0, 7);
         assert!(ground < 0.15, "planta baja casi inmediata: {ground}");
         assert!(roof > ground + 0.25, "la cubierta llega después: {roof}");
-        assert!(collapse_delay_s(60.0, 7) < 0.55, "techo de retardo");
+        assert!(collapse_delay_s(60.0, 7) < 0.95, "techo de retardo");
     }
 
     #[test]

@@ -10,7 +10,7 @@ use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-pub const IMPORTED_GENERATOR_VERSION: u32 = 4;
+pub const IMPORTED_GENERATOR_VERSION: u32 = 5;
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -108,6 +108,18 @@ const IRON: [f32; 3] = [0.16, 0.16, 0.17];
 const AWNING: [f32; 3] = [0.60, 0.23, 0.19];
 const PAVEMENT: [f32; 3] = [0.66, 0.62, 0.55];
 const INNER_WALL: [f32; 3] = [0.89, 0.85, 0.77];
+/// Color interior por planta (v5): tras una brecha se ve el interior y no
+/// puede ser un muro gris plano; cada planta tiene su tono cálido.
+const INNER_PALETTE: [[f32; 3]; 5] = [
+    [0.90, 0.84, 0.72], // crema
+    [0.78, 0.82, 0.70], // salvia
+    [0.88, 0.74, 0.62], // terracota pálida
+    [0.74, 0.79, 0.84], // azul grisáceo
+    [0.86, 0.80, 0.66], // arena
+];
+fn inner_color(bi: usize, floor: u32) -> [f32; 3] {
+    INNER_PALETTE[(bi * 2 + floor as usize) % INNER_PALETTE.len()]
+}
 const FLOOR_WOOD: [f32; 3] = [0.56, 0.41, 0.27];
 
 /// Acumulador de primitivas por color para un nodo.
@@ -456,68 +468,112 @@ impl Ctx<'_> {
                 levels.push(levels.last().unwrap() + h);
             }
             let top = *levels.last().unwrap();
-            let roof_id = 10_000 + bi as u32 * 1000 + 900;
-            let wall_id = |l: u32, e: usize| 10_000 + bi as u32 * 1000 + l * 100 + e as u32;
+            // Paños segmentados (v5): cada arista se parte en tramos de
+            // ~3,5 m con nodo propio. Antes un paño era la fachada entera
+            // (14 m) y las plantas sobre el hueco quedaban suspendidas como
+            // un puente apoyado en las aristas vecinas (Nico, 2026-12-20).
+            // Con segmentos, romper la planta baja deja sin mayoría de
+            // apoyos al tramo de arriba y la columna cae por partes.
+            let seg_ranges: Vec<Vec<(f32, f32)>> = edges
+                .iter()
+                .map(|e| {
+                    let n = ((e.len / 3.5).ceil() as usize).max(1);
+                    (0..n)
+                        .map(|k| (e.len * k as f32 / n as f32, e.len * (k + 1) as f32 / n as f32))
+                        .collect()
+                })
+                .collect();
+            let seg_offset: Vec<usize> = seg_ranges
+                .iter()
+                .scan(0usize, |acc, r| {
+                    let o = *acc;
+                    *acc += r.len();
+                    Some(o)
+                })
+                .collect();
+            let base_id = 10_000 + bi as u32 * 10_000;
+            let roof_id = base_id + 9_000;
+            let wall_id = |l: u32, ei: usize, k: usize| {
+                base_id + l * 200 + (seg_offset[ei] + k) as u32
+            };
 
             for l in 0..floors {
                 let (y0, y1) = (levels[l as usize], levels[l as usize + 1]);
                 for (ei, e) in edges.iter().enumerate() {
-                    let id = wall_id(l, ei);
-                    if l == 0 {
-                        ground_walls.push(id);
-                    }
-                    // Redundancia de apoyos (v4): cada paño sostiene el de
-                    // arriba y sus vecinos; romper un paño de planta baja
-                    // abre un hueco, no tira la columna entera en cascada.
-                    let supports = if l + 1 < floors {
-                        let n = edges.len();
-                        vec![
-                            wall_id(l + 1, ei),
-                            wall_id(l + 1, (ei + 1) % n),
-                            wall_id(l + 1, (ei + n - 1) % n),
-                        ]
-                    } else {
-                        vec![roof_id]
-                    };
-                    nodes.push(ManifestNode {
-                        id,
-                        max_hp: 400.0,
-                        is_load_bearing: true,
-                        is_ground_anchor: false,
-                        supports,
-                        mesh: None,
-                        collider: None,
-                        fracture_prefab: None,
-                    });
-                    // ¿Arista interior (pegada a otro volumen más alto)? Solo paño ciego.
-                    let mid_out = e.point(e.len / 2.0, 0.45);
-                    let internal = self.polys.iter().enumerate().any(|(j, p)| {
-                        j != bi && self.buildings[j].floors > l && point_in_poly(mid_out, p)
-                    });
-                    let is_door_edge = bi == self.door.0 && ei == self.door.1 && l == 0;
-                    let (p0, p1, col, inner_windows) =
-                        self.wall(bi, e, l, y0, y1, facades[bi], internal, is_door_edge);
-                    lod0.push(p0.into_node(format!("struct_{id}_mesh")));
-                    lod1.push(p1.into_node(format!("struct_{id}_mesh")));
-                    collision.push(col_node(id, col));
-                    // Interior: revestimiento + forjado de la planta en la primera arista.
-                    let mut inner = inner_windows;
-                    if !internal {
-                        e.quad_inner(
-                            &mut inner,
-                            INNER_WALL,
-                            0.0,
-                            e.len,
+                    for (k, &(t0, t1)) in seg_ranges[ei].iter().enumerate() {
+                        let id = wall_id(l, ei, k);
+                        if l == 0 {
+                            ground_walls.push(id);
+                        }
+                        // Apoyos: el tramo de arriba y sus vecinos (también
+                        // el de la esquina en la arista contigua). La regla
+                        // de peso del DAG decide: dintel con 1 de 3 perdido,
+                        // colapso con la mayoría perdida.
+                        let supports = if l + 1 < floors {
+                            let mut sup = vec![wall_id(l + 1, ei, k)];
+                            if k > 0 {
+                                sup.push(wall_id(l + 1, ei, k - 1));
+                            } else {
+                                let prev = (ei + edges.len() - 1) % edges.len();
+                                sup.push(wall_id(l + 1, prev, seg_ranges[prev].len() - 1));
+                            }
+                            if k + 1 < seg_ranges[ei].len() {
+                                sup.push(wall_id(l + 1, ei, k + 1));
+                            } else {
+                                let next = (ei + 1) % edges.len();
+                                sup.push(wall_id(l + 1, next, 0));
+                            }
+                            sup
+                        } else {
+                            vec![roof_id]
+                        };
+                        nodes.push(ManifestNode {
+                            id,
+                            max_hp: 400.0,
+                            is_load_bearing: true,
+                            is_ground_anchor: false,
+                            supports,
+                            mesh: None,
+                            collider: None,
+                            fracture_prefab: None,
+                        });
+                        // ¿Tramo interior (pegado a otro volumen más alto)? Solo paño ciego.
+                        let mid_out = e.point((t0 + t1) / 2.0, 0.45);
+                        let internal = self.polys.iter().enumerate().any(|(j, p)| {
+                            j != bi && self.buildings[j].floors > l && point_in_poly(mid_out, p)
+                        });
+                        let is_door_edge = bi == self.door.0 && ei == self.door.1 && l == 0;
+                        let (p0, p1, col, inner_windows) = self.wall(
+                            bi,
+                            e,
+                            l,
                             y0,
                             y1,
-                            -WALL_T / 2.0 - 0.02,
-                            true,
+                            facades[bi],
+                            internal,
+                            is_door_edge,
+                            (t0, t1),
                         );
+                        lod0.push(p0.into_node(format!("struct_{id}_mesh")));
+                        lod1.push(p1.into_node(format!("struct_{id}_mesh")));
+                        collision.push(col_node(id, col));
+                        // Interior: revestimiento del tramo + forjado y
+                        // tabiques de la planta en el primer tramo.
+                        let mut inner = inner_windows;
+                        if !internal {
+                            let d = -WALL_T / 2.0 - 0.02;
+                            e.quad_inner(&mut inner, inner_color(bi, l), t0, t1, y0, y1, d, true);
+                            // Zócalo de madera y cornisa: el revestimiento
+                            // deja de leerse como un plano único.
+                            e.quad_inner(&mut inner, WOOD, t0, t1, y0, y0 + 0.14, d - 0.01, true);
+                            e.quad_inner(&mut inner, TRIM, t0, t1, y1 - 0.18, y1, d - 0.01, true);
+                        }
+                        if ei == 0 && k == 0 {
+                            self.floor_slab(&mut inner, bi, &poly, l, y0, main);
+                            self.partitions(&mut inner, bi, &poly, l, y0, y1);
+                        }
+                        interior.push(inner.into_node(format!("struct_{id}_mesh")));
                     }
-                    if ei == 0 {
-                        self.floor_slab(&mut inner, bi, &poly, l, y0, main);
-                    }
-                    interior.push(inner.into_node(format!("struct_{id}_mesh")));
                 }
                 // Volumen de habitación de la planta.
                 let (lo, hi) = bbox(&poly);
@@ -710,6 +766,7 @@ impl Ctx<'_> {
         facade: [f32; 3],
         internal: bool,
         is_door_edge: bool,
+        seg: (f32, f32),
     ) -> (Parts, Parts, Vec<Mesh>, Parts) {
         let mut p0 = Parts::default();
         let mut p1 = Parts::default();
@@ -723,7 +780,7 @@ impl Ctx<'_> {
             return (p0, p1, col, inner);
         }
         let door_t = self.door.2;
-        // Paño principal (con hueco de puerta si toca) y su colisión.
+        // Paño principal del tramo (con hueco de puerta si toca) y su colisión.
         let spans: Vec<(f32, f32, f32, f32)> = if is_door_edge {
             vec![
                 (0.0, door_t - DOOR_W / 2.0, y0, y1),
@@ -738,9 +795,16 @@ impl Ctx<'_> {
         } else {
             vec![(0.0, e.len, y0, y1)]
         };
+        let spans: Vec<(f32, f32, f32, f32)> = spans
+            .into_iter()
+            .map(|(a, b, ya, yb)| (a.max(seg.0), b.min(seg.1), ya, yb))
+            .filter(|(a, b, _, _)| b - a > 0.01)
+            .collect();
         for &(t0, t1, ya, yb) in &spans {
             e.bx(&mut p0, facade, t0, t1, ya, yb, -half, half);
-            e.bx(&mut p1, facade, t0, t1, ya, yb, -half, half);
+            // LOD1: panel a dos caras, no caja (con paños segmentados las
+            // cajas se pasaban del presupuesto de LOD1).
+            e.quad_double(&mut p1, facade, t0, t1, ya, yb, half);
             // Colisión como panel a dos caras sobre la línea de huella: una caja por
             // paño (12 triángulos) se pasaba del presupuesto de colisión en edificios
             // con muchos paños; el panel (4) basta como barrera para la cápsula.
@@ -758,16 +822,19 @@ impl Ctx<'_> {
         }
         // Zócalo y cornisas.
         if floor == 0 {
-            e.bx(&mut p0, STONE, 0.0, e.len, y0, y0 + 0.55, half, half + 0.07);
-            e.quad(&mut p1, STONE, 0.0, e.len, y0, y0 + 0.55, half + 0.07);
+            e.bx(&mut p0, STONE, seg.0, seg.1, y0, y0 + 0.55, half, half + 0.07);
+            e.quad(&mut p1, STONE, seg.0, seg.1, y0, y0 + 0.55, half + 0.07);
         }
-        e.bx(&mut p0, TRIM, 0.0, e.len, y1 - 0.16, y1, half, half + 0.13);
-        e.quad(&mut p1, TRIM, 0.0, e.len, y1 - 0.16, y1, half + 0.13);
+        e.bx(&mut p0, TRIM, seg.0, seg.1, y1 - 0.16, y1, half, half + 0.13);
+        e.quad(&mut p1, TRIM, seg.0, seg.1, y1 - 0.16, y1, half + 0.13);
 
         // Huecos por crujías de ritmo propio del edificio (2,7-3,4 m).
         let bays = (((e.len - 1.0) / self.style.bay_m) as u32).max(1);
         for k in 0..bays {
             let c = e.len * (k as f32 + 0.5) / bays as f32;
+            if c < seg.0 || c >= seg.1 {
+                continue; // la crujía pertenece a otro tramo
+            }
             if is_door_edge && (c - door_t).abs() < 1.6 {
                 continue;
             }
@@ -1143,6 +1210,63 @@ impl Ctx<'_> {
         );
     }
 
+    /// Tabiques interiores de la planta (v5): dos particiones perpendiculares
+    /// con hueco de puerta y marco de madera, en tono más oscuro que el
+    /// revestimiento. Dan profundidad y estructura al interior que se ve
+    /// tras una brecha; sin colisión (el cascarón ya la pone la envolvente).
+    fn partitions(&self, inner: &mut Parts, bi: usize, poly: &[[f32; 2]], floor: u32, y0: f32, y1: f32) {
+        let (lo, hi) = bbox(poly);
+        let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
+        if w < 6.0 || d < 6.0 || y1 - y0 < 2.2 {
+            return;
+        }
+        let base = inner_color(bi, floor);
+        let tone = [base[0] * 0.82, base[1] * 0.82, base[2] * 0.82];
+        let h = y1 - 0.04 - y0;
+        let fz = 0.38 + 0.09 * ((floor + bi as u32) % 3) as f32;
+        let fx = 0.34 + 0.11 * ((floor * 2 + bi as u32) % 3) as f32;
+        let z = lo[1] + d * fz;
+        let x = lo[0] + w * fx;
+        let gap = 0.95;
+        let door_h = 2.1f32.min(h - 0.2);
+        let gx = (x + 1.6).min(hi[0] - 1.4);
+        for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
+            if xb - xa > 0.3 {
+                inner.mesh_emissive(tone, 0.5).push_oriented_box(
+                    [xa, y0, z - 0.06],
+                    [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h, 0.0]],
+                );
+            }
+        }
+        inner.mesh_emissive(tone, 0.5).push_oriented_box(
+            [gx - gap / 2.0, y0 + door_h, z - 0.06],
+            [[gap, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h - door_h, 0.0]],
+        );
+        let gz = (z + d * 0.28).min(hi[1] - 1.4);
+        for (za, zb) in [(lo[1] + 0.35, gz - gap / 2.0), (gz + gap / 2.0, hi[1] - 0.35)] {
+            if zb - za > 0.3 {
+                inner.mesh_emissive(tone, 0.5).push_oriented_box(
+                    [x - 0.06, y0, za],
+                    [[0.12, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, h, 0.0]],
+                );
+            }
+        }
+        inner.mesh_emissive(tone, 0.5).push_oriented_box(
+            [x - 0.06, y0 + door_h, gz - gap / 2.0],
+            [[0.12, 0.0, 0.0], [0.0, 0.0, gap], [0.0, h - door_h, 0.0]],
+        );
+        for sx in [-1.0f32, 1.0] {
+            inner.mesh_emissive(WOOD, 0.5).push_oriented_box(
+                [gx + sx * gap / 2.0 - 0.04, y0, z - 0.09],
+                [[0.08, 0.0, 0.0], [0.0, 0.0, 0.18], [0.0, door_h, 0.0]],
+            );
+            inner.mesh_emissive(WOOD, 0.5).push_oriented_box(
+                [x - 0.09, y0, gz + sx * gap / 2.0 - 0.04],
+                [[0.18, 0.0, 0.0], [0.0, 0.0, 0.08], [0.0, door_h, 0.0]],
+            );
+        }
+    }
+
     /// Forjado interior de la planta (con hueco de escalera en el edificio principal).
     fn floor_slab(
         &self,
@@ -1163,7 +1287,7 @@ impl Ctx<'_> {
             if let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0]) {
                 // Sin forjado sobre el tramo (z trasera) salvo el desembarco (x final).
                 let below = clip(poly, 1, run.z0, true);
-                inner.mesh_emissive(INNER_WALL, 0.5).push_polygon_prism(
+                inner.mesh_emissive(inner_color(bi, floor), 0.5).push_polygon_prism(
                     &below,
                     y0 - 0.25,
                     y0 - 0.06,
@@ -1173,7 +1297,7 @@ impl Ctx<'_> {
                     .push_polygon_prism(&below, y0 - 0.06, y0);
                 let back = clip(poly, 1, run.z0, false);
                 let landing = clip(&back, 0, run.x1, false);
-                inner.mesh_emissive(INNER_WALL, 0.5).push_polygon_prism(
+                inner.mesh_emissive(inner_color(bi, floor), 0.5).push_polygon_prism(
                     &landing,
                     y0 - 0.25,
                     y0 - 0.06,
@@ -1205,7 +1329,7 @@ impl Ctx<'_> {
         let poly = &self.polys[main];
         let ground_h = floor_heights(b)[0];
         let run = stair_layout(poly, ground_h)?;
-        let id = 50_000;
+        let id = 900_000;
         let mut parts = Parts::default();
         let steps = 23u32;
         let rise = ground_h / steps as f32;

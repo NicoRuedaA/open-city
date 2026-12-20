@@ -104,7 +104,17 @@ impl StructuralGraph {
             if n.state == NodeState::Collapsed || n.is_ground_anchor {
                 continue;
             }
-            let unsupported = self.supported_by[i].iter().all(|&j| self.nodes[j].state == NodeState::Collapsed);
+            // Peso: un nodo no aguanta en voladizo con la mayoría de sus
+            // apoyos caídos (Nico, 2026-12-20: las plantas sobre el hueco
+            // quedaban suspendidas como un puente porque un solo vecino
+            // intacto las sostenía). Con un apoyo de tres perdido hace de
+            // dintel; con dos, cae. Sin apoyos (cubierta procedural) cae.
+            let supporters = &self.supported_by[i];
+            let lost = supporters
+                .iter()
+                .filter(|&&j| self.nodes[j].state == NodeState::Collapsed)
+                .count();
+            let unsupported = lost * 2 > supporters.len();
             if unsupported {
                 self.nodes[i].state = NodeState::Collapsed;
                 out.push(self.nodes[i].id);
@@ -112,5 +122,44 @@ impl StructuralGraph {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use city_types::NodeState;
+
+    fn mk(id: u32, anchor: bool, sup: &[u32]) -> StructuralNode {
+        StructuralNode {
+            id: StructuralNodeId(id),
+            gltf_mesh_node: format!("struct_{id}_mesh"),
+            gltf_collider_node: format!("struct_{id}_col"),
+            hp: 10.0,
+            max_hp: 10.0,
+            is_load_bearing: true,
+            is_ground_anchor: anchor,
+            supports: sup.iter().map(|&s| StructuralNodeId(s)).collect(),
+            state: NodeState::Intact,
+            fracture_prefab: None,
+        }
+    }
+
+    /// Paño superior (4) apoyado en tres paños de planta baja (1 cimentación
+    /// -> 2, 3, 5): con uno caído hace de dintel, con dos cae por peso.
+    #[test]
+    fn cantilever_collapses_when_majority_of_supports_lost() {
+        let mut g = StructuralGraph::new(vec![
+            mk(1, true, &[2, 3, 5]),
+            mk(2, false, &[4]),
+            mk(3, false, &[4]),
+            mk(5, false, &[4]),
+            mk(4, false, &[]),
+        ])
+        .unwrap();
+        g.set_hp(StructuralNodeId(2), 0.0, 0.5);
+        assert!(g.resolve_cascades(None).is_empty(), "un apoyo de tres: dintel");
+        g.set_hp(StructuralNodeId(3), 0.0, 0.5);
+        assert_eq!(g.resolve_cascades(None), vec![StructuralNodeId(4)], "dos de tres: cae");
     }
 }

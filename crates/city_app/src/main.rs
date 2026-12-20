@@ -597,7 +597,7 @@ fn apply_explosions(
                         commands.spawn((
                             Name::new("grietas"),
                             city_render::destruction::Cracks {
-                                radius_m: (2.3 * falloff).clamp(1.1, 2.3),
+                                radius_m: (1.7 * falloff).clamp(0.8, 1.7),
                                 seed: node_id.0.wrapping_mul(0x9e37_79b9),
                             },
                             city_stream::DamageMark { parcel: parcel_id, node: node_id },

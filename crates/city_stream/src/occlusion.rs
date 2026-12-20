@@ -105,7 +105,25 @@ pub fn update_room_visibility(
             }
         }
         edges.extend(ends.values().filter_map(|[a, b]| Some((Some((*a)?), Some((*b)?)))));
-        visible.0.insert(*id, reachable_rooms(room_of(*id, cam), &edges));
+        let mut rooms_visible = reachable_rooms(room_of(*id, cam), &edges);
+        // Brecha en la envolvente (destrucción): el interior se ve desde
+        // fuera por el hueco, así que todas las habitaciones de la parcela
+        // cuentan como alcanzables. Sin esto, tras el hueco solo se veía
+        // la cara trasera lisa del muro del fondo (Nico, 2026-12-20).
+        let breached = sim
+            .graph
+            .nodes()
+            .iter()
+            .any(|n| n.state == city_types::NodeState::Collapsed && !n.is_ground_anchor);
+        if breached {
+            rooms_visible.extend(
+                rooms
+                    .iter()
+                    .filter(|(r, _)| r.parcel == *id)
+                    .map(|(r, _)| r.id),
+            );
+        }
+        visible.0.insert(*id, rooms_visible);
     }
     for (e, r, cur) in &content {
         let want = RoomVisible(visible.0.get(&r.parcel).is_some_and(|s| s.contains(&r.room)));

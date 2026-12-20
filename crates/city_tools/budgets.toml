@@ -25,14 +25,19 @@ interior_max_triangles = 25000
 interior_max_bytes = 8000000
 collision_max_triangles = 2500
 collision_max_bytes = 1000000
-max_structural_nodes = 256
+# PROVISIONAL (2026-12-20, pendiente de aprobación de Nico): 256 -> 512 al
+# segmentar los paños importados en tramos de ~3,5 m para que el colapso
+# caiga por partes y no quede la planta suspendida como un puente.
+max_structural_nodes = 512
 
 [parcel.s64]
 interior_max_triangles = 100000
 interior_max_bytes = 32000000
 collision_max_triangles = 10000
 collision_max_bytes = 4000000
-max_structural_nodes = 1024
+# PROVISIONAL (2026-12-20, pendiente de aprobación de Nico): 1024 -> 1280,
+# mismo motivo que en s32 (paños segmentados).
+max_structural_nodes = 1280
 
 # Personajes Rocketbox (MIT, fases 1-2, 2026-12-19): LOD0 <= 15.000
 # triángulos, LOD1 <= 5.000, LOD2 <= 2.500, texturas KTX2/BC7 residentes

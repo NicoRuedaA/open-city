@@ -103,9 +103,15 @@ fn radial_texture(images: &mut Assets<Image>, scorch: bool) -> Handle<Image> {
                 + 0.18 * (ang * 7.0 + r * 9.0).sin()
                 + 0.10 * (ang * 13.0 - r * 17.0).sin();
             let a = if scorch {
-                // Quemado: centro casi opaco, borde que se apaga con manchas.
-                let edge = (1.0 - r * noise).clamp(0.0, 1.0);
-                (edge * edge * (3.0 - 2.0 * edge)).powf(0.65)
+                // Quemado: mancha difusa con grumos, sin remolino (el ruido
+                // angular anterior dibujaba una espiral). Centro suave,
+                // borde que se apaga a parches.
+                let blotch = 0.72
+                    + 0.16 * (dx * 9.0 + dy * 5.0).sin()
+                    + 0.12 * (dx * 17.0 - dy * 13.0).sin()
+                    + 0.08 * (dx * 29.0 + dy * 23.0).sin();
+                let edge = (1.0 - r * blotch).clamp(0.0, 1.0);
+                (edge * edge * (3.0 - 2.0 * edge)).powf(1.6)
             } else {
                 let edge = (1.0 - r * noise).clamp(0.0, 1.0);
                 edge * edge * (3.0 - 2.0 * edge)
@@ -240,14 +246,16 @@ fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
     corner[chip][0] *= 0.72;
     corner[chip][1] *= 0.72;
 
-    let fracture = mix(color, [0.80, 0.75, 0.67], 0.74);
-    let inner = mix(color, [0.88, 0.84, 0.75], 0.6);
+    // Fractura: mortero oscuro teñido por la pieza, no crema pálida (los
+    // fragmentos salían blancos porque 5 de 6 caras eran casi crema).
+    let fracture = mix(color, [0.46, 0.40, 0.33], 0.58);
+    let inner = mix(color, [0.78, 0.70, 0.58], 0.38);
     // Caras (índices de esquina, color): +Z exterior, −Z interior, resto fractura.
     let faces: [([usize; 4], [f32; 3]); 6] = [
         ([4, 5, 7, 6], color),
         ([1, 0, 2, 3], inner),
-        ([5, 1, 3, 7], fracture),
-        ([0, 4, 6, 2], mix(fracture, color, 0.25)),
+        ([5, 1, 3, 7], mix(color, fracture, 0.35)),
+        ([0, 4, 6, 2], mix(color, fracture, 0.35)),
         ([6, 7, 3, 2], fracture),
         ([0, 1, 5, 4], mix(fracture, [0.45, 0.42, 0.38], 0.35)),
     ];
@@ -261,7 +269,7 @@ fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
             pos.push(v.to_array());
             nor.push(n.to_array());
             // Variación leve por vértice: la fractura no es un color plano.
-            let shade = 0.92 + 0.13 * rng.f32();
+            let shade = 0.84 + 0.14 * rng.f32();
             let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
             col.push(srgb_to_linear(c));
             uv.push([0.0, 0.0]);
@@ -319,13 +327,13 @@ pub fn animate_collapsing(
         let mut rng = Rng(col.seed);
         let axis = Vec3::new(rng.range(-1.0, 1.0), 0.0, rng.range(-1.0, 1.0)).normalize_or_zero();
         let shudder = (time.elapsed_secs() * 47.0 + col.seed as f32).sin() * 0.0035 * u;
-        let tilt = Quat::from_axis_angle(axis, 0.020 * ease + shudder);
+        let tilt = Quat::from_axis_angle(axis, 0.038 * ease + shudder);
         let base_rot = Quat::from_array(col.base_rot);
         let rot = tilt * base_rot;
         // Rotar sobre el centroide del nodo, no sobre el origen de parcela.
         let pivot = Vec3::from_array(col.pivot);
-        let sink = Vec3::new(axis.z, 0.0, -axis.x) * (0.07 * ease)
-            + Vec3::Y * (-0.09 * ease + shudder * 2.0);
+        let sink = Vec3::new(axis.z, 0.0, -axis.x) * (0.13 * ease)
+            + Vec3::Y * (-0.17 * ease + shudder * 2.0);
         tf.rotation = rot;
         tf.translation = Vec3::from_array(col.base_pos) + base_rot * pivot - rot * pivot + sink;
         // Polvo al empezar a ceder, en la base del nodo.
@@ -514,7 +522,7 @@ pub fn add_mound_visuals(
             let tint = if rng.f32() < 0.55 {
                 mound.color
             } else {
-                mix(mound.color, [0.62, 0.58, 0.52], 0.7)
+                mix(mound.color, [0.55, 0.50, 0.44], 0.45)
             };
             let (stone_mesh, stone_mat) =
                 fx.chunk(meshes, materials, (rng.next() % 6) as u8, tint);
@@ -672,7 +680,10 @@ pub fn add_scorch_visuals(
             bevy::light::NotShadowCaster,
             Mesh3d(quad),
             MeshMaterial3d(mat),
-            Transform::from_scale(Vec3::splat(scorch.radius_m * 2.0)),
+            Transform::from_rotation(Quat::from_rotation_z(
+                (scorch.seed % 628) as f32 / 100.0,
+            ))
+            .with_scale(Vec3::splat(scorch.radius_m * 2.0)),
             ChildOf(e),
         ));
     }
@@ -696,13 +707,13 @@ pub fn add_crack_visuals(
     for (e, cracks) in &q {
         // Hollín.
         let quad = fx.quad(meshes);
-        let soot = fx.puff_material(materials, images, [0.07, 0.06, 0.05], 0.3, true);
+        let soot = fx.puff_material(materials, images, [0.07, 0.06, 0.05], 0.12, true);
         commands.spawn((
             bevy::light::NotShadowCaster,
             Mesh3d(quad),
             MeshMaterial3d(soot),
             Transform::from_xyz(0.0, 0.0, 0.015)
-                .with_scale(Vec3::splat(cracks.radius_m * 1.5)),
+                .with_scale(Vec3::splat(cracks.radius_m * 0.9)),
             ChildOf(e),
         ));
         // Cintas de grieta.
@@ -710,7 +721,7 @@ pub fn add_crack_visuals(
             .crack_material
             .get_or_insert_with(|| {
                 materials.add(StandardMaterial {
-                    base_color: Color::srgba(0.09, 0.075, 0.06, 0.62),
+                    base_color: Color::srgba(0.10, 0.085, 0.07, 0.40),
                     alpha_mode: AlphaMode::Blend,
                     perceptual_roughness: 1.0,
                     cull_mode: None,
@@ -725,21 +736,27 @@ pub fn add_crack_visuals(
 }
 
 fn crack_mesh(seed: u32, radius: f32) -> Mesh {
+    // Grietas lineales quebradas, no telaraña radial (Nico, 2026-12-20):
+    // pocas ramas principales con dirección propia —diagonales y hacia
+    // abajo, como rompe un paño cargado—, pasos de longitud variable,
+    // ancho fino que se apaga y ramitas cortas irregulares. La semilla
+    // cambia número, direcciones y longitudes: sin patrón repetido.
     let mut rng = Rng(seed ^ 0xc7ac);
     let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let branches = 9;
-    for b in 0..branches {
-        let mut angle = b as f32 / branches as f32 * std::f32::consts::TAU + rng.range(-0.25, 0.25);
-        let mut p = Vec2::ZERO;
-        let steps = 6;
-        let length = radius * rng.range(0.55, 1.0);
+    let ribbon = |pos: &mut Vec<[f32; 3]>,
+                  nor: &mut Vec<[f32; 3]>,
+                  uv: &mut Vec<[f32; 2]>,
+                  idx: &mut Vec<u32>,
+                  pts: &[(Vec2, f32)]| {
         let mut prev: Option<(Vec2, Vec2)> = None;
-        for s in 0..=steps {
-            let u = s as f32 / steps as f32;
-            let width = 0.030 * (1.0 - u) + 0.004;
-            let dir = Vec2::new(angle.cos(), angle.sin());
-            let perp = Vec2::new(-dir.y, dir.x);
-            let (a, c) = (p + perp * width, p - perp * width);
+        for (i, &(p, w)) in pts.iter().enumerate() {
+            let dir = if i + 1 < pts.len() {
+                (pts[i + 1].0 - p).normalize_or_zero()
+            } else {
+                (p - pts[i - 1].0).normalize_or_zero()
+            };
+            let perp = Vec2::new(-dir.y, dir.x) * w;
+            let (a, c) = (p + perp, p - perp);
             if let Some((pa, pc)) = prev {
                 let base = pos.len() as u32;
                 for v in [pa, pc, c, a] {
@@ -750,22 +767,40 @@ fn crack_mesh(seed: u32, radius: f32) -> Mesh {
                 idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
             }
             prev = Some((a, c));
-            angle += rng.range(-0.45, 0.45);
-            p += dir * (length / steps as f32);
-            // Ramita lateral corta a mitad de camino.
-            if s == 3 && rng.f32() < 0.7 {
-                let side = angle + rng.range(0.6, 1.1) * if rng.f32() < 0.5 { 1.0 } else { -1.0 };
-                let q = p + Vec2::new(side.cos(), side.sin()) * length * 0.3;
-                let perp2 = Vec2::new(-side.sin(), side.cos()) * 0.008;
-                let base = pos.len() as u32;
-                for v in [p + perp2, p - perp2, q - perp2 * 0.3, q + perp2 * 0.3] {
-                    pos.push([v.x, v.y, 0.03]);
-                    nor.push([0.0, 0.0, 1.0]);
-                    uv.push([0.0, 0.0]);
-                }
-                idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    };
+    let branches = 4 + (rng.next() % 3) as usize;
+    for _ in 0..branches {
+        let mut angle = rng.range(-2.6, 0.6);
+        if rng.f32() < 0.25 {
+            angle = rng.range(0.2, 2.9);
+        }
+        let mut p = Vec2::new(rng.range(-0.18, 0.18), rng.range(-0.18, 0.18)) * radius;
+        let length = radius * rng.range(0.7, 1.5);
+        let steps = 5 + (rng.next() % 4) as usize;
+        let mut pts: Vec<(Vec2, f32)> = Vec::new();
+        let mut travelled = 0.0;
+        for s in 0..=steps {
+            let u = travelled / length;
+            pts.push((p, 0.011 * (1.0 - u) + 0.002));
+            if s == steps {
+                break;
+            }
+            let step = length / steps as f32 * rng.range(0.55, 1.5);
+            travelled += step;
+            angle += rng.range(-0.38, 0.38);
+            p += Vec2::new(angle.cos(), angle.sin()) * step;
+            if rng.f32() < 0.35 {
+                let side = angle + rng.range(0.5, 1.2) * if rng.f32() < 0.5 { 1.0 } else { -1.0 };
+                let mid = p + Vec2::new(side.cos(), side.sin()) * length * rng.range(0.10, 0.22);
+                let end = mid
+                    + Vec2::new((side + rng.range(-0.4, 0.4)).cos(), (side + rng.range(-0.4, 0.4)).sin())
+                        * length
+                        * rng.range(0.08, 0.18);
+                ribbon(&mut pos, &mut nor, &mut uv, &mut idx, &[(p, 0.005), (mid, 0.0035), (end, 0.0015)]);
             }
         }
+        ribbon(&mut pos, &mut nor, &mut uv, &mut idx, &pts);
     }
     let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
