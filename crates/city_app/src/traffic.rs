@@ -95,7 +95,7 @@ impl Plugin for TrafficPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TrafficConfig>()
             .add_systems(Startup, spawn_traffic)
-            .add_systems(FixedUpdate, (step_traffic, step_train))
+            .add_systems(FixedUpdate, (step_traffic, step_train).run_if(crate::diag::ia_encendida))
             .add_systems(Update, update_lamps.run_if(crate::hud::not_paused));
     }
 }

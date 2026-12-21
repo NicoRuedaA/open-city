@@ -13,6 +13,8 @@ pub struct CityPhysicsPlugin;
 
 impl Plugin for CityPhysicsPlugin {
     fn build(&self, app: &mut App) {
+        let cfg = debris::DebrisConfig::default();
+        app.insert_resource(cfg).insert_resource(TimeToSleep(cfg.sleep_after_s));
         app.add_systems(
             PostUpdate,
             (

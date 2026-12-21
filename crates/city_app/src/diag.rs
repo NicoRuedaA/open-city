@@ -1,0 +1,589 @@
+//! Panel y escena de depuración de rendimiento (fase 1 de destrucción).
+//!
+//! Teclas (juego normal):
+//! - **F4** muestra/oculta el panel: fps, ms, pasos de física por fotograma,
+//!   cuerpos, colisionadores, entidades, partículas, luces con sombra, NPC y policías.
+//! - **F6** apaga/enciende policía e IA (peatones, multitud, testigos y tráfico).
+//! - **F7** apaga/enciende la física de los escombros (se quedan congelados).
+//! - **F8** apaga/enciende las sombras.
+//! - **F10** apaga/enciende las partículas (humo, fuego, polvo, ondas y chispas).
+//!
+//! Escena de prueba repetible: `OC_PRUEBA=1`. Derriba dos edificios del frente
+//! sur de la plaza con misiles de verdad, mantiene 5 estrellas, espera 60 s
+//! (`OC_PRUEBA_ESPERA=<s>`) y apaga cada sistema unos segundos para ver cuánto
+//! cuesta. Deja `logs/prueba-<epoch>.csv` (una fila por segundo) y `.txt`.
+//! En la escena el jugador no recibe daño ni puede ser detenido: si no, la
+//! alerta volvería a 0 y la medición no sería repetible.
+
+use crate::bench::FrameStats;
+use crate::hud::PlayerHealth;
+use crate::pedestrian::Pedestrian;
+use crate::player::{CameraMode, MainCamera, Notice};
+use crate::police::{Police, PoliceCar};
+use crate::rocketbox::RocketboxPed;
+use crate::weapon::{spawn_test_missile, Spark};
+use crate::witness::Alert;
+use avian3d::dynamics::solver::islands::BodyIslandNode;
+use avian3d::prelude::*;
+use bevy::camera::primitives::Aabb;
+use bevy::ecs::entity::Entities;
+use bevy::prelude::*;
+use city_render::destruction::{Puff, Shockwave};
+use city_stream::{Debris, LoadedParcels, MeshLayer, RubbleMound, StructMesh};
+use city_types::{NodeState, ParcelId, StructuralNodeId};
+
+/// Sistemas apagados a mano (o por la escena de prueba). `true` = apagado.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Apagado {
+    pub ia: bool,
+    pub fisica_escombros: bool,
+    pub sombras: bool,
+    pub particulas: bool,
+}
+
+/// Condición de ejecución de policía, peatones, multitud, testigos y tráfico.
+pub fn ia_encendida(a: Option<Res<Apagado>>) -> bool {
+    a.is_none_or(|a| !a.ia)
+}
+
+/// Presente solo durante la escena de prueba.
+#[derive(Resource)]
+pub struct EscenaPrueba;
+
+pub fn prueba_activa() -> bool {
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1")
+}
+
+/// Arranque del jugador en la escena: al norte de los edificios, sin taparlos.
+pub const INICIO_PRUEBA: Vec3 = Vec3::new(380.0, 0.15, 200.0);
+
+/// Lo medido en el último fotograma.
+#[derive(Resource, Default, Debug, Clone, Copy)]
+struct Medida {
+    pasos: u32,
+    fisica_ms: f64,
+    // Acumuladores del fotograma en curso.
+    pasos_acc: u32,
+    fisica_acc: f64,
+    inicio: Option<std::time::Instant>,
+}
+
+#[derive(Default, Debug, Clone, Copy)]
+struct Censo {
+    activos: usize,
+    dormidos: usize,
+    colliders: usize,
+    entidades: u32,
+    escombros: usize,
+    monticulos: usize,
+    particulas: usize,
+    luces_sombra: usize,
+    npc: usize,
+    policias: usize,
+    patrullas: usize,
+}
+
+#[derive(bevy::ecs::system::SystemParam)]
+struct Contadores<'w, 's> {
+    entidades: &'w Entities,
+    cuerpos: Query<'w, 's, (&'static RigidBody, Has<Sleeping>), Without<RigidBodyDisabled>>,
+    colliders: Query<'w, 's, (), (With<Collider>, Without<ColliderDisabled>)>,
+    escombros: Query<'w, 's, (), With<Debris>>,
+    monticulos: Query<'w, 's, (), With<RubbleMound>>,
+    particulas: Query<'w, 's, (), Or<(With<Puff>, With<Spark>, With<Shockwave>)>>,
+    sol: Query<'w, 's, &'static DirectionalLight>,
+    puntuales: Query<'w, 's, &'static PointLight>,
+    focos: Query<'w, 's, &'static SpotLight>,
+    npc: Query<'w, 's, (), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Police>)>,
+    policias: Query<'w, 's, (), With<Police>>,
+    patrullas: Query<'w, 's, (), With<PoliceCar>>,
+    reposo: Query<
+        'w, 's,
+        (&'static LinearVelocity, &'static AngularVelocity, &'static SleepTimer, &'static BodyIslandNode, &'static Transform, Has<Sleeping>),
+        (With<Debris>, Without<MainCamera>),
+    >,
+}
+
+impl Contadores<'_, '_> {
+    /// Por qué no se duermen los escombros: velocidades de los despiertos y
+    /// tamaño de los grupos en contacto (Avian duerme grupos enteros).
+    fn reposo(&self) -> String {
+        let (mut lin, mut ang, mut listos, mut bajo_suelo, mut n) = ([0; 5], [0; 5], 0, 0, 0);
+        let mut islas = std::collections::HashMap::<_, (u32, u32)>::new();
+        let clase = |v: f32| [0.05, 0.15, 0.4, 1.0].iter().position(|l| v < *l).unwrap_or(4);
+        for (l, a, t, isla, tf, duerme) in &self.reposo {
+            if duerme {
+                continue;
+            }
+            n += 1;
+            lin[clase(l.length())] += 1;
+            ang[clase(a.length())] += 1;
+            listos += (t.0 >= 1.0) as u32;
+            bajo_suelo += (tf.translation.y < 0.0) as u32;
+            let i = islas.entry(isla.island_id().0).or_default();
+            i.0 += 1;
+            i.1 += (t.0 < 1.0) as u32;
+        }
+        let mut v: Vec<_> = islas.into_values().collect();
+        v.sort_unstable_by(|a, b| b.cmp(a));
+        format!(
+            "escombros despiertos {n}: velocidad <0.05|<0.15|<0.4|<1|mas = {lin:?}, giro = {ang:?}, quietos >1 s: {listos}, bajo el suelo: {bajo_suelo}\n\
+             grupos: {}, mayores (trozos, inquietos): {:?}\n",
+            v.len(), &v[..v.len().min(8)]
+        )
+    }
+
+    fn censo(&self) -> Censo {
+        let (mut activos, mut dormidos) = (0, 0);
+        for (rb, duerme) in &self.cuerpos {
+            if *rb == RigidBody::Dynamic {
+                if duerme { dormidos += 1 } else { activos += 1 }
+            }
+        }
+        Censo {
+            activos,
+            dormidos,
+            colliders: self.colliders.iter().count(),
+            entidades: self.entidades.count_spawned(),
+            escombros: self.escombros.iter().count(),
+            monticulos: self.monticulos.iter().count(),
+            particulas: self.particulas.iter().count(),
+            luces_sombra: self.sol.iter().filter(|l| l.shadow_maps_enabled).count()
+                + self.puntuales.iter().filter(|l| l.shadow_maps_enabled).count()
+                + self.focos.iter().filter(|l| l.shadow_maps_enabled).count(),
+            npc: self.npc.iter().count(),
+            policias: self.policias.iter().count(),
+            patrullas: self.patrullas.iter().count(),
+        }
+    }
+}
+
+pub struct DiagPlugin;
+
+impl Plugin for DiagPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Apagado>()
+            .init_resource::<Medida>()
+            .add_message::<Notice>()
+            .add_systems(Startup, crear_panel)
+            .add_systems(FixedLast, contar_paso)
+            // Duración de cada paso de Avian, de su primera fase a la última.
+            .add_systems(
+                PhysicsSchedule,
+                (
+                    inicio_fisica.in_set(PhysicsStepSystems::First),
+                    fin_fisica.in_set(PhysicsStepSystems::Last),
+                ),
+            )
+            .add_systems(Update, (teclas, aplicar_escombros, aplicar_sombras).chain())
+            .add_systems(
+                PostUpdate,
+                quitar_particulas.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            )
+            .add_systems(Last, (cerrar_fotograma, pintar_panel).chain());
+        if prueba_activa() {
+            app.insert_resource(EscenaPrueba).add_systems(Update, escena.before(teclas));
+        }
+    }
+}
+
+fn contar_paso(mut m: ResMut<Medida>) {
+    m.pasos_acc += 1;
+}
+
+fn inicio_fisica(mut m: ResMut<Medida>) {
+    m.inicio = Some(std::time::Instant::now());
+}
+
+fn fin_fisica(mut m: ResMut<Medida>) {
+    if let Some(t) = m.inicio.take() {
+        m.fisica_acc += t.elapsed().as_secs_f64() * 1000.0;
+    }
+}
+
+fn cerrar_fotograma(mut m: ResMut<Medida>) {
+    m.pasos = std::mem::take(&mut m.pasos_acc);
+    m.fisica_ms = std::mem::take(&mut m.fisica_acc);
+}
+
+fn teclas(keys: Res<ButtonInput<KeyCode>>, mut a: ResMut<Apagado>, mut aviso: MessageWriter<Notice>) {
+    let mut n = *a;
+    for (tecla, campo, nombre) in [
+        (KeyCode::F6, &mut n.ia, "Policía e IA"),
+        (KeyCode::F7, &mut n.fisica_escombros, "Física de escombros"),
+        (KeyCode::F8, &mut n.sombras, "Sombras"),
+        (KeyCode::F10, &mut n.particulas, "Partículas"),
+    ] {
+        if keys.just_pressed(tecla) {
+            *campo = !*campo;
+            aviso.write(Notice(format!("{nombre}: {}", if *campo { "NO" } else { "SI" })));
+        }
+    }
+    a.set_if_neq(n);
+}
+
+/// Congela o descongela los escombros (también los que nacen mientras tanto).
+fn aplicar_escombros(
+    mut commands: Commands,
+    a: Res<Apagado>,
+    libres: Query<Entity, (With<Debris>, Without<RigidBodyDisabled>)>,
+    congelados: Query<Entity, (With<Debris>, With<RigidBodyDisabled>)>,
+) {
+    if a.fisica_escombros {
+        for e in &libres {
+            commands.entity(e).insert((RigidBodyDisabled, ColliderDisabled));
+        }
+    } else if a.is_changed() {
+        for e in &congelados {
+            commands.entity(e).remove::<(RigidBodyDisabled, ColliderDisabled)>();
+        }
+    }
+}
+
+fn aplicar_sombras(a: Res<Apagado>, mut sol: Query<&mut DirectionalLight>, mut antes: Local<Option<bool>>) {
+    if antes.replace(a.sombras).unwrap_or(false) == a.sombras {
+        return;
+    }
+    for mut l in &mut sol {
+        l.shadow_maps_enabled = !a.sombras;
+    }
+}
+
+fn quitar_particulas(
+    mut commands: Commands,
+    a: Res<Apagado>,
+    q: Query<Entity, Or<(With<Puff>, With<Spark>, With<Shockwave>)>>,
+) {
+    if a.particulas {
+        for e in &q {
+            commands.entity(e).despawn();
+        }
+    }
+}
+
+#[derive(Component)]
+struct Panel;
+
+fn crear_panel(mut commands: Commands) {
+    commands.spawn((
+        Panel,
+        Text::new(""),
+        TextFont { font_size: bevy::text::FontSize::Px(15.0), ..default() },
+        TextColor(Color::srgb(0.95, 0.96, 0.94)),
+        BackgroundColor(Color::srgba(0.04, 0.06, 0.09, 0.82)),
+        Node {
+            position_type: PositionType::Absolute,
+            right: Val::Px(16.0),
+            top: Val::Px(80.0),
+            padding: UiRect::all(Val::Px(10.0)),
+            ..default()
+        },
+        ZIndex(40),
+        Visibility::Hidden,
+    ));
+}
+
+fn pintar_panel(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time<Real>>,
+    m: Res<Medida>,
+    a: Res<Apagado>,
+    c: Contadores,
+    mut panel: Query<(&mut Text, &mut Visibility), With<Panel>>,
+    mut visible: Local<bool>,
+    mut acc: Local<(f64, u32, u32, u32, f64)>, // s, fotogramas, pasos, pasos máx., física ms
+) {
+    let Ok((mut texto, mut vis)) = panel.single_mut() else { return };
+    if keys.just_pressed(KeyCode::F4) {
+        *visible = !*visible;
+        *vis = if *visible { Visibility::Inherited } else { Visibility::Hidden };
+    }
+    acc.0 += time.delta_secs_f64();
+    acc.1 += 1;
+    acc.2 += m.pasos;
+    acc.3 = acc.3.max(m.pasos);
+    acc.4 += m.fisica_ms;
+    if acc.0 < 0.5 {
+        return;
+    }
+    let (s, f, pasos, pasos_max, fis) = std::mem::take(&mut *acc);
+    if !*visible {
+        return; // oculto no cuesta: el censo solo se hace si se ve
+    }
+    let k = c.censo();
+    let f = f as f64;
+    let si = |apagado: bool| if apagado { "NO" } else { "SI" };
+    **texto = format!(
+        "{:.0} fps | {:.1} ms\nPasos fijos: {:.2} por fotograma (max {pasos_max})\nFisica: {:.2} ms por fotograma\n\
+         Cuerpos: {} activos, {} dormidos\nColliders: {}\nEntidades: {}\nEscombros: {} | monticulos: {}\n\
+         Particulas: {}\nLuces con sombra: {}\nNPC: {} | policias: {} | patrullas: {}\n\
+         F6 IA {} | F7 fis. escombros {}\nF8 sombras {} | F10 particulas {}",
+        f / s, s * 1000.0 / f, pasos as f64 / f, fis / f,
+        k.activos, k.dormidos, k.colliders, k.entidades, k.escombros, k.monticulos,
+        k.particulas, k.luces_sombra, k.npc, k.policias, k.patrullas,
+        si(a.ia), si(a.fisica_escombros), si(a.sombras), si(a.particulas),
+    );
+}
+
+// ------------------------------------------------------------ escena de prueba
+
+/// Parcelas que se derriban: módulos (5,14) y (9,14) del distrito 1.
+const OBJETIVOS: [&str; 2] = ["d1_0_m05_14", "d1_0_m09_14"];
+const CALENTAMIENTO_S: f64 = 10.0;
+const REFERENCIA_S: f64 = 5.0;
+const ENTRE_MISILES_S: f64 = 0.25;
+const MAX_MISILES: u32 = 70;
+const TRAMO_S: f64 = 4.0;
+
+/// Fases: 0 carga, 1 referencia intacta, 2 derribo, 3 espera, 4.. apagados.
+#[derive(Default)]
+struct Guion {
+    fase: usize,
+    t0: f64,
+    muestras: Vec<f64>,
+    pasos: (u32, u32),
+    fisica_ms: f64,
+    misiles: u32,
+    ultimo_misil: f64,
+    csv: String,
+    txt: String,
+    ultimo_s: f64,
+    seg: Vec<f64>,
+    seg_pasos: u32,
+    seg_fis: f64,
+    alerta_id: u64,
+    foto: bool,
+}
+
+const APAGADOS: [(&str, Apagado); 6] = [
+    ("todo encendido", Apagado { ia: false, fisica_escombros: false, sombras: false, particulas: false }),
+    ("sin policía/IA", Apagado { ia: true, fisica_escombros: false, sombras: false, particulas: false }),
+    ("sin sombras", Apagado { ia: false, fisica_escombros: false, sombras: true, particulas: false }),
+    ("sin partículas", Apagado { ia: false, fisica_escombros: false, sombras: false, particulas: true }),
+    ("todo encendido otra vez", Apagado { ia: false, fisica_escombros: false, sombras: false, particulas: false }),
+    // La última: al volver a encenderla todos los trozos se despiertan.
+    ("sin física de escombros", Apagado { ia: false, fisica_escombros: true, sombras: false, particulas: false }),
+];
+
+fn cerrar_fase(g: &mut Guion, nombre: &str, k: Censo) {
+    if let Some(s) = FrameStats::from_ms(&g.muestras) {
+        let bloque = format!(
+            "== {nombre} ==\n{} fotogramas | {:.1} fps | media {:.2} ms | p99 {:.2} | peor {:.2} | >33 ms: {}\n\
+             pasos fijos {:.2} por fotograma (max {}) | fisica {:.2} ms por fotograma\n{k:?}\n",
+            s.frames, 1000.0 / s.mean_ms, s.mean_ms, s.p99_ms, s.max_ms, s.over_max,
+            g.pasos.0 as f64 / s.frames as f64, g.pasos.1, g.fisica_ms / s.frames as f64,
+        );
+        info!("{bloque}");
+        g.txt += &bloque;
+        #[cfg(feature = "perfil")]
+        {
+            g.txt += &crate::perfil::informe(s.frames, 45);
+        }
+        g.txt += "\n";
+    }
+    g.muestras.clear();
+    g.pasos = (0, 0);
+    g.fisica_ms = 0.0;
+    #[cfg(feature = "perfil")]
+    crate::perfil::reiniciar();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn escena(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    m: Res<Medida>,
+    c: Contadores,
+    mut g: Local<Guion>,
+    mut a: ResMut<Apagado>,
+    mut alert: ResMut<Alert>,
+    mut vida: ResMut<PlayerHealth>,
+    mut modo: ResMut<CameraMode>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    parcels: Res<LoadedParcels>,
+    catalog: Res<city_stream::ParcelCatalog>,
+    nodos: Query<(&StructMesh, &Children)>,
+    prims: Query<(&Aabb, &GlobalTransform)>,
+    mut salir: MessageWriter<AppExit>,
+) {
+    let g = &mut *g;
+    let ahora = time.elapsed_secs_f64();
+    let ms = time.delta_secs_f64() * 1000.0;
+    *vida = PlayerHealth::default();
+    if let Ok((mut mc, mut t)) = cam.single_mut() {
+        *modo = CameraMode::Fly;
+        // Al final, vista cercana de los restos para la foto.
+        *t = if g.fase == 4 + APAGADOS.len() {
+            Transform::from_xyz(367.0, 12.0, 227.0).looking_at(Vec3::new(355.0, 0.0, 238.5), Vec3::Y)
+        } else {
+            Transform::from_xyz(384.0, 14.0, 196.0).looking_at(Vec3::new(384.0, 6.0, 245.0), Vec3::Y)
+        };
+        let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
+        (mc.yaw, mc.pitch) = (yaw, pitch);
+    }
+    if g.fase > 0 {
+        g.muestras.push(ms);
+        g.pasos.0 += m.pasos;
+        g.pasos.1 = g.pasos.1.max(m.pasos);
+        g.fisica_ms += m.fisica_ms;
+        g.seg.push(ms);
+        g.seg_pasos += m.pasos;
+        g.seg_fis += m.fisica_ms;
+        if ahora - g.ultimo_s >= 1.0 {
+            g.ultimo_s = ahora;
+            let k = c.censo();
+            let n = g.seg.len() as f64;
+            let peor = g.seg.iter().copied().fold(0.0, f64::max);
+            if g.csv.is_empty() {
+                g.csv = "t_s,fase,fps,peor_ms,pasos_por_fotograma,fisica_ms,activos,dormidos,colliders,entidades,escombros,monticulos,particulas,luces_sombra,npc,policias,patrullas,alerta\n".into();
+            }
+            g.csv += &format!(
+                "{ahora:.1},{},{:.1},{peor:.1},{:.2},{:.2},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+                g.fase, n * 1000.0 / g.seg.iter().sum::<f64>(), g.seg_pasos as f64 / n, g.seg_fis / n,
+                k.activos, k.dormidos, k.colliders, k.entidades, k.escombros, k.monticulos, k.particulas,
+                k.luces_sombra, k.npc, k.policias, k.patrullas, alert.0.level,
+            );
+            g.seg.clear();
+            g.seg_pasos = 0;
+            g.seg_fis = 0.0;
+        }
+    }
+    // Cinco estrellas desde el derribo: se renuevan si bajan.
+    if g.fase >= 2 {
+        while alert.0.level < 5 {
+            g.alerta_id += 1;
+            if !alert.0.report(3_000_000 + g.alerta_id, INICIO_PRUEBA.to_array()) {
+                break;
+            }
+        }
+    }
+    let objetivos: Vec<ParcelId> = catalog
+        .0
+        .iter()
+        .filter(|(_, e)| OBJETIVOS.contains(&e.folder.as_str()))
+        .map(|(id, _)| *id)
+        .collect();
+    let siguiente = |g: &mut Guion, nombre: &str| {
+        g.txt += &c.reposo();
+        cerrar_fase(g, nombre, c.censo());
+        g.fase += 1;
+        g.t0 = ahora;
+    };
+    match g.fase {
+        0 => {
+            if ahora >= CALENTAMIENTO_S && objetivos.iter().all(|p| parcels.0.contains_key(p)) {
+                info!("escena de prueba: objetivos {objetivos:?}");
+                g.ultimo_s = ahora;
+                siguiente(g, "carga");
+            }
+        }
+        1 => {
+            if ahora - g.t0 >= REFERENCIA_S {
+                siguiente(g, "plaza intacta");
+            }
+        }
+        2 => {
+            // Un misil cada 0,25 s contra el tramo de planta baja en pie más
+            // cercano a la cámara; los objetivos se alternan.
+            if ahora - g.ultimo_misil < ENTRE_MISILES_S {
+                return;
+            }
+            g.ultimo_misil = ahora;
+            let mut mejor: Option<(f32, Vec3, Vec3)> = None;
+            for turno in 0..objetivos.len() {
+                let id = objetivos[(g.misiles as usize + turno) % objetivos.len()];
+                let Some(p) = parcels.0.get(&id) else { continue };
+                for (sm, hijos) in &nodos {
+                    if sm.parcel != id || sm.layer != MeshLayer::ExteriorLod0 || sm.node == StructuralNodeId(1) {
+                        continue;
+                    }
+                    if p.graph.node(sm.node).is_none_or(|n| n.state == NodeState::Collapsed || n.is_ground_anchor) {
+                        continue;
+                    }
+                    let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+                    for (aabb, gt) in hijos.iter().filter_map(|h| prims.get(h).ok()) {
+                        let (cen, h) = (gt.transform_point(aabb.center.into()), Vec3::from(aabb.half_extents));
+                        lo = lo.min(cen - h);
+                        hi = hi.max(cen + h);
+                    }
+                    if !lo.is_finite() || lo.y > 1.0 {
+                        continue;
+                    }
+                    let cen = ((lo + hi) * 0.5).with_y(1.5);
+                    let d = cen.distance(Vec3::new(384.0, 1.5, 196.0));
+                    if mejor.is_none_or(|b| d < b.0) {
+                        mejor = Some((d, cen, Vec3::new(384.0, 1.5, 196.0)));
+                    }
+                }
+                if mejor.is_some() {
+                    break;
+                }
+            }
+            match mejor {
+                Some((_, blanco, desde)) if g.misiles < MAX_MISILES => {
+                    g.misiles += 1;
+                    let dir = (blanco - desde).normalize();
+                    spawn_test_missile(&mut commands, blanco - dir * 5.0, dir);
+                }
+                _ => {
+                    for id in &objetivos {
+                        if let Some(p) = parcels.0.get(id) {
+                            let caidos = p.graph.nodes().iter().filter(|n| n.state == NodeState::Collapsed).count();
+                            let linea = format!("{id:?}: {caidos} de {} nodos caidos\n", p.graph.nodes().len());
+                            info!("{linea}");
+                            g.txt += &linea;
+                        }
+                    }
+                    g.txt += &format!("misiles: {}\n", g.misiles);
+                    siguiente(g, "derribo");
+                }
+            }
+        }
+        3 => {
+            let espera = std::env::var("OC_PRUEBA_ESPERA").ok().and_then(|v| v.parse().ok()).unwrap_or(60.0);
+            if ahora - g.t0 >= espera {
+                siguiente(g, "espera con 5 estrellas");
+            }
+        }
+        f => {
+            let i = f - 4;
+            if i > APAGADOS.len() {
+                return;
+            }
+            if i == APAGADOS.len() {
+                if ahora - g.t0 < 2.0 {
+                    return;
+                }
+                if !g.foto {
+                    g.foto = true;
+                    use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+                    let _ = std::fs::create_dir_all("logs");
+                    commands.spawn(Screenshot::primary_window()).observe(save_to_disk("logs/prueba-restos.png"));
+                }
+                if ahora - g.t0 < 5.0 {
+                    return;
+                }
+                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                let _ = std::fs::create_dir_all("logs");
+                let base = format!("logs/prueba-{ts}");
+                let _ = std::fs::write(format!("{base}.csv"), &g.csv);
+                let _ = std::fs::write(format!("{base}.txt"), &g.txt);
+                info!("escena de prueba terminada: {base}.csv y {base}.txt");
+                salir.write(AppExit::Success);
+                g.fase = usize::MAX / 2;
+                return;
+            }
+            a.set_if_neq(APAGADOS[i].1);
+            // Primer segundo de cada tramo: transición, no se cuenta.
+            if ahora - g.t0 < 1.0 {
+                g.muestras.clear();
+                g.pasos = (0, 0);
+                g.fisica_ms = 0.0;
+                #[cfg(feature = "perfil")]
+                crate::perfil::reiniciar();
+            } else if ahora - g.t0 >= TRAMO_S {
+                siguiente(g, APAGADOS[i].0);
+            }
+        }
+    }
+}

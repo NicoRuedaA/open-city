@@ -307,7 +307,7 @@ struct BlastLight {
 
 /// Chispa incandescente con balística simple.
 #[derive(Component)]
-struct Spark {
+pub struct Spark {
     vel: Vec3,
     age: f32,
 }
@@ -858,6 +858,18 @@ fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: Weapo
             ));
         }
     }
+}
+
+/// Misil sin jugador ni cuerpo visible, para la escena de prueba
+/// (`crate::diag`): vuelo, impacto y explosión son los del juego.
+pub fn spawn_test_missile(commands: &mut Commands, origin: Vec3, dir: Vec3) {
+    let (_, _, speed, radius_m, gravity) = WeaponKind::Launcher.ballistics();
+    commands.spawn((
+        Name::new("misil de prueba"),
+        Projectile { kind: WeaponKind::Launcher, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, radius_m, gravity },
+        Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
+        Visibility::default(),
+    ));
 }
 
 #[allow(clippy::too_many_arguments)]

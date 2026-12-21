@@ -1,6 +1,9 @@
 //! Ensamblaje de Open City (documento 02 §3, regla 10).
 
 pub mod bench;
+pub mod diag;
+#[cfg(feature = "perfil")]
+pub mod perfil;
 pub mod driving;
 pub mod hud;
 pub mod parcel;

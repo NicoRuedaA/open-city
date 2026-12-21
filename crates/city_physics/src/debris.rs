@@ -42,8 +42,45 @@ use city_stream::{
 pub const DEBRIS_MAX_PER_NODE: usize = 128;
 /// Fragmentos máximos generados en una misma tanda de colapsos (cascada).
 pub const DEBRIS_MAX_PER_BATCH: usize = 600;
-/// Fragmentos máximos vivos en escena; al superarlo caen los dormidos viejos.
-pub const DEBRIS_MAX_TOTAL: usize = 740;
+
+/// Valores ajustables de los escombros, reunidos para probarlos sin buscar
+/// constantes por el código.
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct DebrisConfig {
+    /// Con más fragmentos vivos que estos, cada tramo nuevo solo suelta 8.
+    pub full_detail_max: usize,
+    /// Fragmentos vivos como máximo; al superarlo se retiran los dormidos
+    /// más viejos. 3.000 conserva los que se veían antes (2.641 medidos al
+    /// derribar dos edificios); bajarlo sí se nota.
+    pub max_total: usize,
+    /// Un fragmento más lento que esto (m/s y rad/s) cuenta como quieto.
+    /// Avian usa 0,15 y duerme por grupos en contacto: el temblor de un solo
+    /// trozo mantenía despierta la pila entera.
+    pub sleep_linear: f32,
+    pub sleep_angular: f32,
+    /// Tiempo quieto antes de dormirse (s). Vale para todos los cuerpos.
+    pub sleep_after_s: f32,
+    /// Empujones a un trozo sin nada debajo antes de darlo por encajado.
+    pub max_nudges: u8,
+    /// Un trozo que no sale de este radio (m) durante este tiempo (s) está
+    /// quieto a la vista, aunque vibre.
+    pub still_radius_m: f32,
+    pub still_after_s: f32,
+}
+
+/// Reposo de un fragmento, para la vigilancia de `step_collapsing`.
+pub struct Rest {
+    at: Vec3,
+    still_s: f32,
+    nudges: u8,
+    relaxed: bool,
+}
+
+impl Default for DebrisConfig {
+    fn default() -> Self {
+        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0 }
+    }
+}
 /// Fragmentos máximos creados en un solo fotograma. Una cascada puede
 /// vencer el retardo de decenas de nodos a la vez: crear cientos de
 /// cuerpos rígidos (más sus visuales y montículos) en un fotograma es un
@@ -238,6 +275,7 @@ pub fn step_collapsing(
     time: Res<Time>,
     mut commands: Commands,
     mut born: Local<u32>,
+    cfg: Res<DebrisConfig>,
     meshes: Option<Res<Assets<Mesh>>>,
     materials: Option<Res<Assets<StandardMaterial>>>,
     mut nodes: Query<(Entity, &StructMesh, &Children, &mut Collapsing, &mut Transform)>,
@@ -254,7 +292,8 @@ pub fn step_collapsing(
     spatial: Option<SpatialQuery>,
     debris_q: Query<(Entity, &Debris, &Transform, &LinearVelocity, Has<Sleeping>), Without<Collapsing>>,
     mut still_s: Local<std::collections::HashMap<Entity, f32>>,
-    mut watchdog_s: Local<f32>,
+    mut watchdog: Local<(f32, u32)>,
+    mut rest: Local<std::collections::HashMap<Entity, Rest>>,
 ) {
     let dt = time.delta_secs();
     // Vigilante anti-levitación: un fragmento dormido (o casi parado) en
@@ -262,11 +301,36 @@ pub fn step_collapsing(
     // Pasa al guardar/recargar a media caída (`spawn_saved_debris` duerme
     // en el sitio) y cuando una isla de Avian se duerme encajada contra
     // la fachada. Apoyado en una repisa o en la pila, el rayo encuentra
-    // apoyo y se queda. Revisión acotada: 2,5 veces por segundo.
-    *watchdog_s += dt;
-    if *watchdog_s >= 0.4 {
-        *watchdog_s = 0.0;
+    // apoyo y se queda. Revisión acotada: cada fragmento 2,5 veces por
+    // segundo, repartidos en 8 turnos para no lanzar miles de rayos en un
+    // mismo fotograma.
+    watchdog.0 += dt;
+    if watchdog.0 >= 0.05 {
+        watchdog.0 = 0.0;
+        watchdog.1 = (watchdog.1 + 1) % 8;
         for (e, d, tf, vel, sleeping) in &debris_q {
+            if (d.seed >> 8) % 8 != watchdog.1 {
+                continue;
+            }
+            // Unos pocos trozos vibran encajados y no dejan dormir a su grupo.
+            // Si no se desplazan, cuentan como quietos aunque vibren.
+            let r = rest.entry(e).or_insert(Rest { at: tf.translation, still_s: 0.0, nudges: 0, relaxed: false });
+            if r.at.distance(tf.translation) > cfg.still_radius_m {
+                if r.at.distance(tf.translation) > 0.3 {
+                    r.nudges = 0;
+                }
+                r.at = tf.translation;
+                r.still_s = 0.0;
+                if std::mem::take(&mut r.relaxed) {
+                    commands.entity(e).insert(SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular });
+                }
+            } else if !sleeping && !r.relaxed {
+                r.still_s += 0.4;
+                if r.still_s >= cfg.still_after_s {
+                    r.relaxed = true;
+                    commands.entity(e).insert(SleepThreshold { linear: 2.0, angular: 12.0 });
+                }
+            }
             let half_diag = Vec3::from_array(d.size).length() * 0.5;
             let slow = vel.length_squared() < 0.02;
             if tf.translation.y <= half_diag + 0.15 || (!sleeping && !slow) {
@@ -284,7 +348,11 @@ pub fn step_collapsing(
                     .cast_ray(tf.translation, Dir3::NEG_Y, half_diag + 0.30, true, &filter)
                     .is_some()
             });
-            if !supported {
+            // Un trozo encajado de lado no tiene nada justo debajo, pero está
+            // apoyado. Empujarlo sin fin mantenía despierto a todo su grupo
+            // (1.000 trozos): tras tres intentos sin moverse, se deja.
+            if !supported && r.nudges < cfg.max_nudges {
+                r.nudges += 1;
                 commands
                     .queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
                 if !sleeping {
@@ -298,6 +366,7 @@ pub fn step_collapsing(
             }
         }
         still_s.retain(|e, _| debris_q.contains(*e));
+        rest.retain(|e, _| debris_q.contains(*e));
     }
     // Nodos cuyo retardo venció, agrupados por (parcela, nodo): todas las
     // capas del tramo (LOD0, LOD1 e interior con su losa y muebles) se
@@ -384,11 +453,11 @@ pub fn step_collapsing(
     }
     let mut alive = existing.iter().count();
     // Techo total: fuera los dormidos más viejos antes de crear más.
-    if alive + frame_cost > DEBRIS_MAX_TOTAL {
+    if alive + frame_cost > cfg.max_total {
         let mut sleeping: Vec<(u32, Entity)> =
             existing.iter().filter(|(_, _, s)| *s).map(|(e, d, _)| (d.seed, e)).collect();
         sleeping.sort_unstable();
-        let excess = alive + frame_cost - DEBRIS_MAX_TOTAL;
+        let excess = alive + frame_cost - cfg.max_total;
         for (_, e) in sleeping.into_iter().take(excess) {
             commands.entity(e).despawn();
             alive -= 1;
@@ -450,7 +519,7 @@ pub fn step_collapsing(
             continue;
         }
         let budget = if interior { (budget / 3).clamp(8, 18) } else { budget };
-        let count = fragment_count(total_area, budget).min(DEBRIS_MAX_TOTAL.saturating_sub(alive).max(8));
+        let count = fragment_count(total_area, budget).min(cfg.full_detail_max.saturating_sub(alive).max(8));
         let mut rng = Rng(col.seed ^ 0x51ab_cdef);
         // Reparto por primitiva proporcional a su superficie (mínimo 1 si se ve).
         let mut per_prim: Vec<usize> = surfaces
@@ -601,6 +670,7 @@ pub fn step_collapsing(
                     LinearDamping(0.04),
                     AngularDamping(0.35),
                     Mass((volume * 900.0).clamp(2.0, 220.0)),
+                    SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular },
                 ));
                 spawned += 1;
             }

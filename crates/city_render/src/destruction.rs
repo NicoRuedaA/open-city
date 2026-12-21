@@ -130,7 +130,6 @@ pub struct FxAssets {
     chunk_material: Option<Handle<StandardMaterial>>,
     /// Plantillas de fragmento por (variante, color cuantizado).
     chunk_meshes: HashMap<(u8, [u8; 3]), Handle<Mesh>>,
-    mound_meshes: HashMap<(u8, [u8; 3]), Handle<Mesh>>,
     crack_material: Option<Handle<StandardMaterial>>,
 }
 
@@ -303,88 +302,113 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 /// pálido teñido) y la trasera tono de interior. Sin texturas en los
 /// edificios (color plano por primitiva), este es el detalle máximo fiel.
 fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
-    let mut rng = Rng(0x1234_5678 ^ (variant as u32).wrapping_mul(0x9e37_79b9));
-    // 8 esquinas desplazadas con más mano que en v7 (±0,13) y una esquina
-    // desportillada hacia el centro: silueta de cascote, no de caja. Las
-    // cuñas de v6 venían de escalar fino, no del desplazamiento; el grosor
-    // mínimo lo garantiza ahora `city_physics::debris`.
-    let mut corner = [[0.0f32; 3]; 8];
-    for (i, c) in corner.iter_mut().enumerate() {
-        for (axis, v) in c.iter_mut().enumerate() {
-            let base = if (i >> axis) & 1 == 1 { 0.5 } else { -0.5 };
-            *v = base + rng.range(-0.10, 0.10);
-        }
-    }
-    let chip = 4 + (variant as usize % 4);
-    for v in &mut corner[chip] {
-        *v *= 0.74;
-    }
-    corner[chip][2] -= 0.12;
-    // Segunda muesca menor en otra esquina, según variante.
-    let chip2 = (variant as usize * 3 + 1) % 8;
-    if chip2 != chip {
-        for v in &mut corner[chip2] {
-            *v *= 0.86;
-        }
+    let mut buf = MeshBuf::default();
+    buf.add_chunk(variant, color, &Transform::IDENTITY);
+    buf.into_mesh(RenderAssetUsages::default())
+}
+
+/// Vértices de varias piezas para una sola malla.
+#[derive(Default)]
+struct MeshBuf {
+    pos: Vec<[f32; 3]>,
+    nor: Vec<[f32; 3]>,
+    col: Vec<[f32; 4]>,
+    uv: Vec<[f32; 2]>,
+    idx: Vec<u32>,
+}
+
+impl MeshBuf {
+    /// Añade un vértice de una pieza colocada con `tf`. La normal se divide
+    /// por la escala para que siga siendo perpendicular a la cara.
+    fn vertex(&mut self, tf: &Transform, p: Vec3, n: Vec3, c: [f32; 4]) {
+        self.pos.push(tf.transform_point(p).to_array());
+        self.nor.push((tf.rotation * (n / tf.scale)).normalize_or_zero().to_array());
+        self.col.push(c);
+        self.uv.push([0.0, 0.0]);
     }
 
-    // Caras de fractura oscuras y con material propio por cara: mortero,
-    // ladrillo visto y hormigón gris, rotados por variante. En v7 cinco de
-    // seis caras eran crema casi idéntica: «caja crema» (Nico, 2026-12-20).
-    let fracture = mix(color, [0.38, 0.33, 0.27], 0.62);
-    let inner = mix(color, [0.64, 0.56, 0.45], 0.45);
-    let side = [
-        mix(color, fracture, 0.35),
-        mix(color, [0.52, 0.37, 0.29], 0.30),
-        fracture,
-        mix(fracture, [0.42, 0.41, 0.40], 0.45),
-    ];
-    let rot = variant as usize % 4;
-    // Caras (índices de esquina, color): +Z exterior, −Z interior, resto fractura.
-    let faces: [([usize; 4], [f32; 3]); 6] = [
-        ([4, 5, 7, 6], color),
-        ([1, 0, 2, 3], inner),
-        ([5, 1, 3, 7], side[rot]),
-        ([0, 4, 6, 2], side[(rot + 1) % 4]),
-        ([6, 7, 3, 2], side[(rot + 2) % 4]),
-        ([0, 1, 5, 4], side[(rot + 3) % 4]),
-    ];
-    let (mut pos, mut nor, mut col, mut uv, mut idx) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (quad, face_color) in faces {
-        let p: Vec<Vec3> = quad.iter().map(|&i| Vec3::from_array(corner[i])).collect();
-        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-        // Vértice central hundido o salido: la cara se facetiza en 4
-        // triángulos de fractura en vez de un plano perfecto de caja.
-        // Desplazamiento corto: con ±0,11 y sombras duras salían
-        // pirámides de origami (captura t5900, 2026-12-20).
-        let center = (p[0] + p[1] + p[2] + p[3]) * 0.25 + n * rng.range(-0.045, 0.035);
-        let center_shade = 0.78 + 0.22 * rng.f32();
-        for j in 0..4 {
-            let (a, b) = (p[j], p[(j + 1) % 4]);
-            let tn = (b - a).cross(center - a).normalize_or_zero();
-            let base = pos.len() as u32;
-            for (v, shade) in [
-                (a, 0.80 + 0.28 * rng.f32()),
-                (b, 0.80 + 0.28 * rng.f32()),
-                (center, center_shade),
-            ] {
-                pos.push(v.to_array());
-                nor.push(tn.to_array());
-                let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
-                col.push(srgb_to_linear(c));
-                uv.push([0.0, 0.0]);
+    fn into_mesh(self, usage: RenderAssetUsages) -> Mesh {
+        let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, usage);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.pos);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.col);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uv);
+        mesh.insert_indices(Indices::U32(self.idx));
+        mesh
+    }
+
+    fn add_chunk(&mut self, variant: u8, color: [f32; 3], tf: &Transform) {
+        let mut rng = Rng(0x1234_5678 ^ (variant as u32).wrapping_mul(0x9e37_79b9));
+        // 8 esquinas desplazadas con más mano que en v7 (±0,13) y una esquina
+        // desportillada hacia el centro: silueta de cascote, no de caja. Las
+        // cuñas de v6 venían de escalar fino, no del desplazamiento; el grosor
+        // mínimo lo garantiza ahora `city_physics::debris`.
+        let mut corner = [[0.0f32; 3]; 8];
+        for (i, c) in corner.iter_mut().enumerate() {
+            for (axis, v) in c.iter_mut().enumerate() {
+                let base = if (i >> axis) & 1 == 1 { 0.5 } else { -0.5 };
+                *v = base + rng.range(-0.10, 0.10);
             }
-            idx.extend_from_slice(&[base, base + 1, base + 2]);
+        }
+        let chip = 4 + (variant as usize % 4);
+        for v in &mut corner[chip] {
+            *v *= 0.74;
+        }
+        corner[chip][2] -= 0.12;
+        // Segunda muesca menor en otra esquina, según variante.
+        let chip2 = (variant as usize * 3 + 1) % 8;
+        if chip2 != chip {
+            for v in &mut corner[chip2] {
+                *v *= 0.86;
+            }
+        }
+
+        // Caras de fractura oscuras y con material propio por cara: mortero,
+        // ladrillo visto y hormigón gris, rotados por variante. En v7 cinco de
+        // seis caras eran crema casi idéntica: «caja crema» (Nico, 2026-12-20).
+        let fracture = mix(color, [0.38, 0.33, 0.27], 0.62);
+        let inner = mix(color, [0.64, 0.56, 0.45], 0.45);
+        let side = [
+            mix(color, fracture, 0.35),
+            mix(color, [0.52, 0.37, 0.29], 0.30),
+            fracture,
+            mix(fracture, [0.42, 0.41, 0.40], 0.45),
+        ];
+        let rot = variant as usize % 4;
+        // Caras (índices de esquina, color): +Z exterior, −Z interior, resto fractura.
+        let faces: [([usize; 4], [f32; 3]); 6] = [
+            ([4, 5, 7, 6], color),
+            ([1, 0, 2, 3], inner),
+            ([5, 1, 3, 7], side[rot]),
+            ([0, 4, 6, 2], side[(rot + 1) % 4]),
+            ([6, 7, 3, 2], side[(rot + 2) % 4]),
+            ([0, 1, 5, 4], side[(rot + 3) % 4]),
+        ];
+        for (quad, face_color) in faces {
+            let p: Vec<Vec3> = quad.iter().map(|&i| Vec3::from_array(corner[i])).collect();
+            let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+            // Vértice central hundido o salido: la cara se facetiza en 4
+            // triángulos de fractura en vez de un plano perfecto de caja.
+            // Desplazamiento corto: con ±0,11 y sombras duras salían
+            // pirámides de origami (captura t5900, 2026-12-20).
+            let center = (p[0] + p[1] + p[2] + p[3]) * 0.25 + n * rng.range(-0.045, 0.035);
+            let center_shade = 0.78 + 0.22 * rng.f32();
+            for j in 0..4 {
+                let (a, b) = (p[j], p[(j + 1) % 4]);
+                let tn = (b - a).cross(center - a).normalize_or_zero();
+                let base = self.pos.len() as u32;
+                for (v, shade) in [
+                    (a, 0.80 + 0.28 * rng.f32()),
+                    (b, 0.80 + 0.28 * rng.f32()),
+                    (center, center_shade),
+                ] {
+                    let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
+                    self.vertex(tf, v, tn, srgb_to_linear(c));
+                }
+                self.idx.extend_from_slice(&[base, base + 1, base + 2]);
+            }
         }
     }
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, col);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
-    mesh.insert_indices(Indices::U32(idx));
-    mesh
 }
 
 /// Visual de cada fragmento: hijo escalado con plantilla reutilizada (el
@@ -688,27 +712,16 @@ pub fn add_mound_visuals(
     let mut puff_budget = MAX_PUFFS.saturating_sub(puffs.iter().count());
     for (e, mound, tf) in &q {
         let variant = (mound.seed % 8) as u8;
-        let mesh = fx
-            .mound_meshes
-            .entry((variant, quantize(mound.color)))
-            .or_insert_with(|| meshes.add(mound_mesh(variant, mound.color)))
-            .clone();
         let (_, mat) = fx.chunk(meshes, materials, 0, mound.color);
-        let group = commands
-            .spawn((
-                Name::new("montículo"),
-                MoundFx { age: 0.0 },
-                Transform::from_scale(Vec3::new(1.0, 0.08, 1.0)),
-                Visibility::default(),
-                ChildOf(e),
-            ))
-            .id();
-        commands.spawn((
-            Mesh3d(mesh),
-            MeshMaterial3d(mat),
-            Transform::from_scale(Vec3::new(mound.extent[0] * 0.5, mound.height_m, mound.extent[1] * 0.5)),
-            ChildOf(group),
-        ));
+        // Base y piedras van en una sola malla: con una entidad por piedra,
+        // dos edificios derribados dejaban unas 27.000 entidades para siempre.
+        let mut buf = MeshBuf::default();
+        mound_mesh(
+            &mut buf,
+            variant,
+            mound.color,
+            &Transform::from_scale(Vec3::new(mound.extent[0] * 0.5, mound.height_m, mound.extent[1] * 0.5)),
+        );
         // Piedras sueltas sobre la superficie: muchas, de tamaños muy
         // dispares y tonos mezclados (fachada, mortero, ladrillo, gris),
         // no un montículo de cajas crema casi idénticas (Nico, 2026-12-20).
@@ -728,24 +741,32 @@ pub fn add_mound_visuals(
             } else {
                 mix(mound.color, [0.36, 0.35, 0.34], 0.6)
             };
-            let (stone_mesh, stone_mat) =
-                fx.chunk(meshes, materials, (rng.next() % 24) as u8, tint);
+            let stone = (rng.next() % 24) as u8;
             // Muchos cascotes pequeños, pocos bloques grandes.
             let s = 0.05 + rng.f32().powi(2) * 0.36;
-            commands.spawn((
-                Mesh3d(stone_mesh),
-                MeshMaterial3d(stone_mat),
-                Transform::from_xyz(x * mound.extent[0] * 0.5, y + s * 0.2, z * mound.extent[1] * 0.5)
-                    .with_rotation(Quat::from_euler(
-                        EulerRot::XYZ,
-                        rng.range(0.0, 3.0),
-                        rng.range(0.0, 3.0),
-                        rng.range(0.0, 3.0),
-                    ))
-                    .with_scale(Vec3::new(s * rng.range(0.7, 1.6), s * rng.range(0.35, 0.8), s * rng.range(0.6, 1.3))),
-                ChildOf(group),
-            ));
+            let stone_tf = Transform::from_xyz(x * mound.extent[0] * 0.5, y + s * 0.2, z * mound.extent[1] * 0.5)
+                .with_rotation(Quat::from_euler(
+                    EulerRot::XYZ,
+                    rng.range(0.0, 3.0),
+                    rng.range(0.0, 3.0),
+                    rng.range(0.0, 3.0),
+                ))
+                .with_scale(Vec3::new(s * rng.range(0.7, 1.6), s * rng.range(0.35, 0.8), s * rng.range(0.6, 1.3)));
+            buf.add_chunk(stone, tint, &stone_tf);
         }
+        // Solo la usa la gráfica: no se guarda copia en memoria, y por eso
+        // la caja envolvente se calcula aquí.
+        let aabb = Aabb::enclosing(buf.pos.iter().map(|p| Vec3::from_array(*p))).unwrap_or_default();
+        let mesh = buf.into_mesh(RenderAssetUsages::RENDER_WORLD);
+        commands.spawn((
+            Name::new("montículo"),
+            MoundFx { age: 0.0 },
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(mat),
+            aabb,
+            Transform::from_scale(Vec3::new(1.0, 0.08, 1.0)),
+            ChildOf(e),
+        ));
         // Polvo asentado: velo claro sobre el suelo alrededor del
         // montículo, como queda tras un derrumbe (v7).
         commands.spawn((
@@ -790,7 +811,7 @@ fn mound_height(r: f32) -> f32 {
 
 /// Montículo unidad (radio 1, altura 1) con ruido y faldón bajo el suelo
 /// para que el borde no flote ni recorte contra el pavimento.
-fn mound_mesh(variant: u8, color: [f32; 3]) -> Mesh {
+fn mound_mesh(buf: &mut MeshBuf, variant: u8, color: [f32; 3], tf: &Transform) {
     let mut rng = Rng(0x51ab ^ (variant as u32).wrapping_mul(0x9e37_79b9));
     const SEG: usize = 30;
     const RINGS: usize = 6;
@@ -810,18 +831,13 @@ fn mound_mesh(variant: u8, color: [f32; 3]) -> Mesh {
         let a = (seg % SEG) as f32 / SEG as f32 * std::f32::consts::TAU;
         Vec3::new(a.cos() * r, heights[ring][seg % SEG], a.sin() * r)
     };
-    let (mut pos, mut nor, mut col, mut uv, mut idx) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut quad = |p: [Vec3; 4], shade: f32, tint: [f32; 3]| {
         let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-        let base = pos.len() as u32;
+        let base = buf.pos.len() as u32;
         for v in p {
-            pos.push(v.to_array());
-            nor.push(n.to_array());
-            col.push(srgb_to_linear(tint.map(|x| (x * shade).clamp(0.0, 1.0))));
-            uv.push([0.0, 0.0]);
+            buf.vertex(tf, v, n, srgb_to_linear(tint.map(|x| (x * shade).clamp(0.0, 1.0))));
         }
-        idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        buf.idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     };
     for ring in 0..RINGS {
         for seg in 0..SEG {
@@ -862,13 +878,6 @@ fn mound_mesh(variant: u8, color: [f32; 3]) -> Mesh {
             mix(color, [0.5, 0.46, 0.4], 0.5),
         );
     }
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, col);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
-    mesh.insert_indices(Indices::U32(idx));
-    mesh
 }
 
 pub fn grow_mounds(time: Res<Time>, mut q: Query<(&mut MoundFx, &mut Transform)>) {

@@ -215,7 +215,7 @@ impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Notice>()
             .init_resource::<Chase>()
-            .add_systems(Update, (dispatch, look_for_player, chase, position_agents, drive_cars, arrest, retire, flash).chain().run_if(crate::hud::not_paused));
+            .add_systems(Update, (dispatch, look_for_player, chase, position_agents, drive_cars, arrest.run_if(not(resource_exists::<crate::diag::EscenaPrueba>)), retire, flash).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
     }
 }
 

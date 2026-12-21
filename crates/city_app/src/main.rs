@@ -45,6 +45,9 @@ const PILOT_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 /// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="32,14"` vuelve a la
 /// parcela piloto antigua). Sin variable se arranca en la plaza, salvo en bench.
 fn player_start() -> Vec3 {
+    if city_app::diag::prueba_activa() {
+        return city_app::diag::INICIO_PRUEBA;
+    }
     // El bench Rocketbox mide en la plaza: arranque de plaza, no del piloto.
     let bench = city_app::bench::bench_enabled() && city_app::rocketbox::bench_count().is_none();
     parse_start(std::env::var("OC_START").ok().as_deref(), bench)
@@ -85,14 +88,15 @@ fn main() {
     let bench = city_app::bench::bench_enabled() && !rb_bench;
     let screenshot = std::env::var("OC_SCREENSHOT").is_ok();
     let perf = city_app::bench::perf_enabled();
-    let window = if bench || rb_bench || screenshot {
+    let prueba = city_app::diag::prueba_activa();
+    let window = if bench || rb_bench || screenshot || prueba {
         let (w, h) = city_app::bench::bench_resolution();
         Window {
             title: format!("Open City — medición {w} × {h}"),
             resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
             resizable: false,
             // Capturas de fondo: nunca una ventana encima del escritorio.
-            visible: !screenshot,
+            visible: !(screenshot || prueba),
             // Sin vsync solo midiendo; la captura conserva el modo normal.
             // `OC_NO_VSYNC=1`: bench de la demo de destrucción (weapon.rs).
             present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
@@ -129,6 +133,7 @@ fn main() {
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin { primary_window: Some(window), ..default() })
+                .set(log_plugin())
                 .set(AssetPlugin { file_path: assets_dir().to_string_lossy().into_owned(), ..default() }),
         )
         .add_observer(on_world_instance_ready)
@@ -159,9 +164,18 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin));
     }
     app.run();
+}
+
+/// Registro normal; con `--features perfil` añade el perfilador por sistema.
+fn log_plugin() -> bevy::log::LogPlugin {
+    bevy::log::LogPlugin {
+        #[cfg(feature = "perfil")]
+        custom_layer: |_| Some(Box::new(city_app::perfil::Perfilador)),
+        ..default()
+    }
 }
 
 fn assets_dir() -> PathBuf {
