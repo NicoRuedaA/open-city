@@ -151,7 +151,7 @@ fn main() {
         // Crime también en bench Rocketbox, que salta WantedPlugin pero
         // conserva arma y jugador escribiendo delitos.
         .add_message::<city_app::wanted::Crime>()
-        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions.after(city_app::weapon::ExplosionSet), apply_streaming, city_app::parcel::despawn_retired))
+        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions.after(city_app::weapon::ExplosionSet), apply_bullets.after(city_app::weapon::ExplosionSet), apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
     if perf {
         // Rendimiento jugable (tools/rendimiento.sh): overlay + log de la
@@ -164,7 +164,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin));
     }
     app.run();
 }
@@ -586,6 +586,32 @@ fn auto_screenshot(
     }
 }
 
+/// Las balas desgastan el paño que tocan, pero no lo derriban solas: le
+/// dejan siempre un resto de vida, así que el siguiente misil sí lo rompe.
+fn apply_bullets(
+    mut bullets: MessageReader<city_app::weapon::BulletHit>,
+    cfg: Res<SimConfig>,
+    mut parcels: ResMut<LoadedParcels>,
+    mut st: ResMut<PilotState>,
+    walls: Query<&city_stream::StructCollider>,
+) {
+    const MIN_HP: f32 = 60.0;
+    for hit in bullets.read() {
+        let Some(w) = hit.target.and_then(|e| walls.get(e).ok()) else { continue };
+        let (parcel_id, node_id) = (w.parcel, w.node);
+        let Some(p) = parcels.0.get_mut(&parcel_id) else { continue };
+        let Some(node) = p.graph.node(node_id) else { continue };
+        if node.state == NodeState::Collapsed || node.hp <= MIN_HP {
+            continue;
+        }
+        let delta = WorldDelta::NodeDamaged { parcel_id, node_id, hp: (node.hp - hit.damage).max(MIN_HP) };
+        if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
+            let (tick, hash) = (st.tick, p.structural_hash);
+            let _ = st.log.push(tick, DeltaOrigin::Local, delta, hash);
+        }
+    }
+}
+
 /// Segundos entre un paño roto por la explosión y el siguiente más lejano.
 const BLAST_STEP_S: f32 = 0.03;
 
@@ -614,6 +640,13 @@ fn apply_explosions(
     use std::collections::{BTreeMap, HashSet};
     let mut marked: HashSet<(ParcelId, StructuralNodeId)> =
         marks.iter().map(|m| (m.parcel, m.node)).collect();
+    // Piezas que solo se ven por dentro (la escalera de planta baja): sin
+    // esto ningún misil las dañaba.
+    let outside: HashSet<(ParcelId, StructuralNodeId)> = meshes
+        .iter()
+        .filter(|(m, _)| m.layer == city_stream::MeshLayer::ExteriorLod0)
+        .map(|(m, _)| (m.parcel, m.node))
+        .collect();
     for ex in explosions.read() {
         // Distancia del impacto al volumen de cada nodo (capa LOD0), con su
         // caja de mundo para colocar grietas si queda en pie.
@@ -624,7 +657,12 @@ fn apply_explosions(
         let mut exact: BTreeMap<(ParcelId, StructuralNodeId), f32> = BTreeMap::new();
         let mut broken: Vec<(f32, (ParcelId, StructuralNodeId))> = Vec::new();
         for (m, children) in &meshes {
-            if m.layer != city_stream::MeshLayer::ExteriorLod0 || m.node.0 == 1 {
+            let counts = match m.layer {
+                city_stream::MeshLayer::ExteriorLod0 => true,
+                city_stream::MeshLayer::Interior => !outside.contains(&(m.parcel, m.node)),
+                _ => false,
+            };
+            if !counts || m.node.0 == 1 {
                 continue; // la cimentación no se destruye en la prueba
             }
             for &child in children {
@@ -669,8 +707,8 @@ fn apply_explosions(
             }
             // Daño con caída cuadrática: en el centro rompe un paño (400 hp)
             // y su forjado; en el borde solo lo daña.
-            let falloff = 1.0 - d / ex.radius_m;
-            let hp = node.hp - 1100.0 * falloff * falloff;
+            let falloff = city_app::blast::falloff(d, ex.radius_m);
+            let hp = node.hp - city_app::blast::damage_at(ex.damage, d, ex.radius_m, 1.0);
             let delta = if hp <= 0.0 {
                 WorldDelta::WallBreached { parcel_id, node_id, impulse: [0.0, 0.0, 0.0] }
             } else {

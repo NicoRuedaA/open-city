@@ -1,0 +1,552 @@
+//! Una explosión que afecta a todo (fase 3 de la destrucción).
+//!
+//! [`Explosion`] lleva posición, radio, daño y fuerza. Este módulo la aplica
+//! a objetos y muebles ([`Breakable`]), escombros, coches y personas; los
+//! paños de los edificios los trata `apply_explosions` (main.rs) porque su
+//! vida se guarda con la partida. La regla es la misma para todos:
+//! distancia al punto MÁS CERCANO, caída al cuadrado, y una pared en medio
+//! deja pasar solo [`COVER_FACTOR`].
+//!
+//! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
+
+use crate::driving::{steal_car, KnockedDown, VehicleDamage};
+use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
+use crate::police::PoliceCar;
+use crate::rocketbox::RocketboxPed;
+use crate::traffic::{AiCar, Traffic};
+use crate::weapon::{BulletHit, Explosion, ExplosionSet};
+use avian3d::dynamics::solver::islands::WakeBody;
+use avian3d::prelude::*;
+use bevy::prelude::*;
+use city_physics::character::PlayerCharacter;
+use city_physics::vehicle::Vehicle;
+use city_render::breakable::{Breakable, Fallen, PropBox, PropKind, Vida};
+use city_render::destruction::Puff;
+use city_stream::{Debris, StructCollider};
+
+/// Parte del daño y del empuje que atraviesa una pared.
+pub const COVER_FACTOR: f32 = 0.35;
+/// El empuje llega algo más lejos que el daño.
+const PUSH_REACH: f32 = 1.4;
+/// Daño que deja un coche a cero.
+const CAR_HP: f32 = 700.0;
+/// Vida que pierde por segundo un coche en llamas (parte de 1).
+const BURN_PER_S: f32 = 0.04;
+/// Por debajo de esta salud, un coche alcanzado arde hasta explotar.
+const BURN_BELOW: f32 = 0.18;
+/// Segundos que humea un coche calcinado.
+const WRECK_SMOKE_S: f32 = 25.0;
+/// Coches calcinados a la vez; al pasarse se retira el más viejo y lejano.
+const MAX_WRECKS: usize = 10;
+
+/// Parte del efecto que llega a `d` metros: 1 en el centro, 0 en el borde.
+pub fn falloff(d: f32, radius_m: f32) -> f32 {
+    (1.0 - d / radius_m).clamp(0.0, 1.0)
+}
+
+/// Daño a `d` metros, con caída cuadrática.
+pub fn damage_at(damage: f32, d: f32, radius_m: f32, cover: f32) -> f32 {
+    let f = falloff(d, radius_m);
+    damage * f * f * cover
+}
+
+/// Cambio de velocidad (m/s) por la onda. `force` en N·s; con tope para que
+/// lo ligero no salga disparado fuera del barrio.
+pub fn push_speed(force: f32, d: f32, radius_m: f32, mass_kg: f32, cover: f32, max: f32) -> f32 {
+    (force * falloff(d, radius_m * PUSH_REACH) * cover / mass_kg.max(1.0)).min(max)
+}
+
+/// Dirección del empuje: hacia fuera y algo hacia arriba.
+fn push_dir(from: Vec3, to: Vec3) -> Vec3 {
+    let flat = (to - from).with_y(0.0).normalize_or(Vec3::X);
+    (flat + Vec3::Y * 0.45).normalize()
+}
+
+/// Número estable en [0, 1) a partir de una posición y un índice.
+fn noise(p: Vec3, i: u32) -> f32 {
+    let mut x = ((p.x * 100.0) as i32 as u32).wrapping_mul(0x85eb_ca6b)
+        ^ ((p.z * 100.0) as i32 as u32).wrapping_mul(0x9e37_79b9)
+        ^ i.wrapping_mul(0xc2b2_ae35);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2c1b_3c6d);
+    x ^= x >> 13;
+    (x >> 8) as f32 / (1 << 24) as f32
+}
+
+/// Mira si hay una pared entre la explosión y el objetivo.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Cover<'w, 's> {
+    spatial: SpatialQuery<'w, 's>,
+    walls: Query<'w, 's, (), With<StructCollider>>,
+    bodies: Query<'w, 's, (&'static RigidBody, Option<&'static Breakable>)>,
+}
+
+impl Cover<'_, '_> {
+    fn factor(&self, ex: &Explosion, target: Entity, at: Vec3) -> f32 {
+        // Desde un poco antes del impacto: el punto exacto está pegado (o
+        // metido) en la superficie que ha tocado el misil.
+        let from = ex.pos - ex.dir * 0.3 + Vec3::Y * 0.3;
+        let to = at + Vec3::Y * 0.3;
+        let d = to - from;
+        let Ok(dir) = Dir3::new(d) else { return 1.0 };
+        let blocks = |e: Entity| {
+            self.walls.contains(e)
+                || self.bodies.get(e).is_ok_and(|(b, prop)| {
+                    *b == RigidBody::Static && prop.is_none_or(|p| matches!(p.kind, PropKind::Panel | PropKind::Shelter))
+                })
+        };
+        let filter = SpatialQueryFilter::from_excluded_entities([target]);
+        match self.spatial.cast_ray_predicate(from, dir, d.length() - 0.25, true, &filter, &blocks) {
+            Some(_) => COVER_FACTOR,
+            None => 1.0,
+        }
+    }
+}
+
+/// Coche alcanzado que arde hasta explotar.
+#[derive(Component)]
+pub struct Burning;
+
+/// Coche calcinado: segundos desde que explotó.
+#[derive(Component)]
+pub struct Wreck(pub f32);
+
+pub struct BlastPlugin;
+
+impl Plugin for BlastPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<Explosion>()
+            .add_message::<BulletHit>()
+            .add_systems(
+                Update,
+                (
+                    (setup_props, setup_people),
+                    burn_cars.in_set(ExplosionSet),
+                    (hit_props, hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    wrecks,
+                )
+                    .run_if(crate::hud::not_paused),
+            );
+    }
+}
+
+fn boxes_collider(boxes: &[PropBox]) -> Option<Collider> {
+    (!boxes.is_empty()).then(|| {
+        Collider::compound(boxes.iter().map(|b| (b.center, b.rot, Collider::cuboid(b.size.x, b.size.y, b.size.z))).collect())
+    })
+}
+
+fn setup_props(mut commands: Commands, q: Query<(Entity, &Breakable), Added<Breakable>>) {
+    for (e, b) in &q {
+        let mut c = commands.entity(e);
+        c.insert(Vida::new(b.kind.max_hp()));
+        if b.solid && let Some(col) = boxes_collider(&b.boxes) {
+            c.insert((RigidBody::Static, col));
+        }
+    }
+}
+
+#[allow(clippy::type_complexity)]
+fn setup_people(mut commands: Commands, q: Query<Entity, (Or<(Added<Pedestrian>, Added<RocketboxPed>)>, Without<Vida>)>) {
+    for e in &q {
+        commands.entity(e).insert(Vida::new(100.0));
+    }
+}
+
+/// Mobiliario, árboles, estatuas y muebles.
+#[allow(clippy::type_complexity)]
+fn hit_props(
+    mut commands: Commands,
+    mut explosions: MessageReader<Explosion>,
+    mut bullets: MessageReader<BulletHit>,
+    cover: Cover,
+    mut props: Query<(
+        Entity,
+        &Transform,
+        &Breakable,
+        &mut Vida,
+        Has<Fallen>,
+        Option<&RigidBody>,
+        Option<&mut LinearVelocity>,
+        Option<&mut AngularVelocity>,
+    )>,
+) {
+    // (objeto, daño, dirección, velocidad de empuje)
+    let mut hits: Vec<(Entity, f32, Vec3, f32)> = Vec::new();
+    {
+        for ex in explosions.read() {
+            for (e, t, b, ..) in &props {
+                if t.translation.distance(ex.pos) > ex.radius_m * PUSH_REACH + b.height_m + 6.0 {
+                    continue; // descarte barato antes de mirar las cajas
+                }
+                let at = b.closest_point(t, ex.pos);
+                let d = at.distance(ex.pos);
+                if d >= ex.radius_m * PUSH_REACH {
+                    continue;
+                }
+                let c = cover.factor(ex, e, at);
+                let speed = push_speed(ex.force, d, ex.radius_m, b.kind.mass_kg(), c, 9.0);
+                hits.push((e, damage_at(ex.damage, d, ex.radius_m, c), push_dir(ex.pos, t.translation + Vec3::Y * 0.1), speed));
+            }
+        }
+        for hit in bullets.read() {
+            if let Some(e) = hit.target.filter(|e| props.contains(*e)) {
+                hits.push((e, hit.damage, push_dir(Vec3::ZERO, hit.dir), 0.0));
+            }
+        }
+    }
+    let mut gone: Vec<Entity> = Vec::new();
+    for (e, damage, dir, speed) in hits {
+        if gone.contains(&e) {
+            continue;
+        }
+        let Ok((_, t, b, mut vida, fallen, body, lv, av)) = props.get_mut(e) else { continue };
+        vida.hp -= damage;
+        if vida.hp <= 0.0 {
+            if b.kind.topples() && !fallen {
+                // Se parte por la base y cae entero hacia fuera.
+                commands.entity(e).insert(Fallen);
+                vida.hp = b.kind.max_hp() * 0.5;
+                topple(&mut commands, e, b, dir);
+            } else {
+                shatter(&mut commands, t, b, dir, speed);
+                commands.entity(e).despawn();
+                gone.push(e);
+            }
+            continue;
+        }
+        if speed < 0.8 {
+            continue;
+        }
+        let kind = b.kind;
+        let vel = dir * speed;
+        let spin = Vec3::Y.cross(dir) * speed * 0.35;
+        if let (Some(RigidBody::Dynamic), Some(mut lv), Some(mut av)) = (body, lv, av) {
+            lv.0 += vel;
+            av.0 += spin;
+            commands.queue_silenced(WakeBody(e));
+        } else if kind.slides() && let Some(col) = boxes_collider(&b.boxes) {
+            commands.entity(e).insert((
+                RigidBody::Dynamic,
+                col,
+                Mass(kind.mass_kg()),
+                Friction::new(0.8),
+                LinearVelocity(vel),
+                AngularVelocity(spin),
+            ));
+        }
+    }
+}
+
+fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
+    let flat = dir.with_y(0.0).normalize_or(Vec3::X);
+    // La estatua conserva sus cajas; árboles y farolas caen como un poste
+    // tan largo como se ven (de pie solo chocaba la base del tronco).
+    let col = if b.kind == PropKind::Statue {
+        boxes_collider(&b.boxes)
+    } else {
+        let len = (b.height_m * 0.9).max(1.0);
+        let w = if b.kind == PropKind::Tree { 0.5 } else { 0.25 };
+        Some(Collider::compound(vec![(Vec3::Y * (0.3 + len / 2.0), Quat::IDENTITY, Collider::cuboid(w, len, w))]))
+    };
+    let Some(col) = col else { return };
+    let omega = 0.9;
+    commands.entity(e).insert((
+        RigidBody::Dynamic,
+        col,
+        Mass(b.kind.mass_kg()),
+        Friction::new(0.9),
+        AngularDamping(0.4),
+        LinearVelocity(flat * omega * b.height_m * 0.5),
+        AngularVelocity(Vec3::Y.cross(flat) * omega),
+    ));
+}
+
+/// Cambia el objeto por trozos y polvo de su color.
+fn shatter(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
+    let volume: f32 = b.boxes.iter().map(|x| x.size.element_product()).sum();
+    let n = ((volume * 6.0) as usize).clamp(6, 16);
+    let color = b.kind.color();
+    for i in 0..n {
+        let bx = b.boxes[i % b.boxes.len()];
+        let r = |k: u32| noise(t.translation, i as u32 * 7 + k);
+        let local = (Vec3::new(r(0), r(1), r(2)) - 0.5) * bx.size * 0.8;
+        let side = (bx.size.max_element() * 0.22).clamp(0.12, 0.5);
+        let size = Vec3::new(side * (0.6 + r(3)), side * (0.3 + 0.4 * r(4)), side * (0.6 + r(5)));
+        let pos = t.transform_point(bx.center + bx.rot * local);
+        let seed = (r(6) * u32::MAX as f32) as u32;
+        let out = (dir + (Vec3::new(r(1), r(3), r(5)) - 0.5) * 0.9) * speed.max(1.5) * (0.5 + r(2));
+        commands.spawn((
+            Name::new("debris"),
+            Debris {
+                size: size.to_array(),
+                // No es de ninguna parcela: ni se guarda ni se retira con ella.
+                parcel: city_types::ParcelId(u64::MAX),
+                node: city_types::StructuralNodeId(0),
+                color,
+                seed,
+            },
+            Transform::from_translation(pos).with_rotation(t.rotation * Quat::from_rotation_y(r(4) * 6.28)),
+            Visibility::default(),
+            RigidBody::Dynamic,
+            Collider::cuboid(size.x * 0.92, size.y * 0.92, size.z * 0.92),
+            Friction::new(0.95),
+            Restitution::new(0.04),
+            LinearVelocity(out),
+            AngularVelocity((Vec3::new(r(5), r(0), r(3)) - 0.5) * 10.0),
+        ));
+        if i % 2 == 0 {
+            let (puff, tf) = Puff::dust(pos, out * 0.25, 0.8, color);
+            commands.spawn((puff, tf, Visibility::default()));
+        }
+    }
+}
+
+/// Escombros sueltos: se despiertan y salen empujados.
+fn hit_bodies(
+    mut commands: Commands,
+    mut explosions: MessageReader<Explosion>,
+    cover: Cover,
+    mut q: Query<(Entity, &Transform, &Debris, &mut LinearVelocity, &mut AngularVelocity), Without<RigidBodyDisabled>>,
+) {
+    for ex in explosions.read() {
+        for (e, t, debris, mut lv, mut av) in &mut q {
+            let size = Vec3::from_array(debris.size);
+            let d = (t.translation.distance(ex.pos) - size.max_element() * 0.5).max(0.0);
+            if d >= ex.radius_m * PUSH_REACH {
+                continue;
+            }
+            let mass = (size.element_product() * 900.0).clamp(2.0, 220.0);
+            let c = cover.factor(ex, e, t.translation);
+            let speed = push_speed(ex.force, d, ex.radius_m, mass, c, 11.0) * falloff(d, ex.radius_m * PUSH_REACH).sqrt();
+            if speed < 0.3 {
+                continue;
+            }
+            let vary = 0.7 + 0.6 * noise(t.translation, debris.seed);
+            lv.0 += push_dir(ex.pos, t.translation) * speed * vary;
+            av.0 += (Vec3::new(noise(t.translation, 1), noise(t.translation, 2), noise(t.translation, 3)) - 0.5) * speed * 1.6;
+            commands.queue_silenced(WakeBody(e));
+        }
+    }
+}
+
+/// Coches, taxis, patrullas y autobús. Un golpe serio saca al coche de la
+/// simulación de tráfico y lo convierte en físico, igual que al robarlo.
+#[allow(clippy::type_complexity)]
+fn hit_cars(
+    mut commands: Commands,
+    mut explosions: MessageReader<Explosion>,
+    mut bullets: MessageReader<BulletHit>,
+    cover: Cover,
+    mut traffic: ResMut<Traffic>,
+    mut q: Query<(
+        Entity,
+        &Transform,
+        &Collider,
+        Option<&AiCar>,
+        Option<&mut VehicleDamage>,
+        &mut LinearVelocity,
+        &mut AngularVelocity,
+    ), Or<(With<AiCar>, With<Vehicle>, With<Wreck>)>>,
+) {
+    // (coche, parte de salud que pierde, dirección, empuje, punto alcanzado)
+    let mut hits: Vec<(Entity, f32, Vec3, f32)> = Vec::new();
+    for ex in explosions.read() {
+        for (e, t, col, ..) in &q {
+            if t.translation.distance(ex.pos) > ex.radius_m * PUSH_REACH + 8.0 {
+                continue;
+            }
+            let (at, _) = col.project_point(t.translation, t.rotation, ex.pos, true);
+            let d = at.distance(ex.pos);
+            if d >= ex.radius_m * PUSH_REACH {
+                continue;
+            }
+            let c = cover.factor(ex, e, at);
+            let mass = if is_bus(col) { 11000.0 } else { city_physics::vehicle::MASS_KG };
+            hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) / CAR_HP, push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, mass, c, 9.0)));
+        }
+    }
+    for hit in bullets.read() {
+        if let Some(e) = hit.target.filter(|e| q.contains(*e)) {
+            hits.push((e, hit.damage / CAR_HP, hit.dir, 0.0));
+        }
+    }
+    let mut converted: Vec<Entity> = Vec::new();
+    for (e, loss, dir, speed) in hits {
+        let Ok((_, t, col, ai, dmg, mut lv, mut av)) = q.get_mut(e) else { continue };
+        let vel = dir * speed;
+        let spin = Vec3::Y.cross(dir) * speed * 0.25;
+        if let Some(mut dmg) = dmg {
+            dmg.hurt(loss);
+            lv.0 += vel;
+            av.0 += spin;
+            commands.queue_silenced(WakeBody(e));
+            if dmg.health < BURN_BELOW {
+                commands.entity(e).insert(Burning);
+            }
+            continue;
+        }
+        // Un roce no saca al coche de su ruta.
+        let Some(ai) = ai else { continue };
+        if loss < 0.12 || converted.contains(&e) {
+            continue;
+        }
+        let (sim, id, bus) = (ai.sim, ai.id, is_bus(col));
+        let mut v0 = 0.0;
+        if bus {
+            traffic.0[sim].remove(id as u32);
+            commands.entity(e).remove::<AiCar>().insert((RigidBody::Dynamic, Mass(11000.0), AngularDamping(0.6)));
+        } else if let Some(v) = steal_car(&mut commands, &mut traffic, e, sim, id, t, f32::INFINITY) {
+            v0 = v;
+        } else {
+            continue;
+        }
+        converted.push(e);
+        let mut dmg = VehicleDamage::default();
+        dmg.hurt(loss);
+        let burning = dmg.health < BURN_BELOW;
+        let forward = t.rotation * Vec3::NEG_Z;
+        commands.entity(e).remove::<PoliceCar>().insert((dmg, LinearVelocity(forward * v0 * 0.6 + vel), AngularVelocity(spin)));
+        if burning {
+            commands.entity(e).insert(Burning);
+        }
+    }
+}
+
+fn is_bus(col: &Collider) -> bool {
+    col.shape_scaled().as_cuboid().is_some_and(|c| c.half_extents.z > 3.5)
+}
+
+/// El coche en llamas pierde salud; a cero, explota y queda calcinado.
+fn burn_cars(
+    time: Res<Time>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut explosions: MessageWriter<Explosion>,
+    mut cars: Query<(Entity, &Transform, &mut VehicleDamage), (With<Burning>, Without<Wreck>)>,
+    children: Query<&Children>,
+    painted: Query<(), With<MeshMaterial3d<StandardMaterial>>>,
+    mut charred: Local<Option<Handle<StandardMaterial>>>,
+) {
+    for (e, t, mut dmg) in &mut cars {
+        dmg.hurt(BURN_PER_S * time.delta_secs());
+        if dmg.health > 0.0 {
+            continue;
+        }
+        let pos = t.translation + Vec3::Y * 0.3;
+        explosions.write(Explosion { pos, dir: Vec3::ZERO, radius_m: 4.5, damage: 700.0, force: 5000.0 });
+        crate::weapon::spawn_blast_fx(&mut commands, &mut meshes, &mut materials, pos, Vec3::NEG_Y);
+        let mat = charred
+            .get_or_insert_with(|| {
+                materials.add(StandardMaterial { base_color: Color::srgb(0.045, 0.04, 0.038), perceptual_roughness: 0.95, ..default() })
+            })
+            .clone();
+        for part in std::iter::once(e).chain(children.iter_descendants(e)).filter(|p| painted.contains(*p)) {
+            commands.entity(part).insert(MeshMaterial3d(mat.clone()));
+        }
+        commands.entity(e).remove::<Burning>().insert(Wreck(0.0));
+    }
+}
+
+/// Los calcinados dejan de humear y, si hay demasiados, se retira el más
+/// viejo que esté lejos del jugador.
+fn wrecks(
+    time: Res<Time>,
+    mut commands: Commands,
+    driving: Res<crate::player::Driving>,
+    player: Query<&Transform, With<PlayerCharacter>>,
+    mut q: Query<(Entity, &Transform, &mut Wreck, &mut VehicleDamage), Without<PlayerCharacter>>,
+) {
+    for (_, _, mut w, mut dmg) in &mut q {
+        w.0 += time.delta_secs();
+        dmg.burnt_out = w.0 > WRECK_SMOKE_S;
+    }
+    if q.iter().len() <= MAX_WRECKS {
+        return;
+    }
+    let Ok(p) = player.single() else { return };
+    let oldest = q
+        .iter()
+        .filter(|(e, t, ..)| driving.0 != Some(*e) && t.translation.distance(p.translation) > 60.0)
+        .max_by(|a, b| a.2.0.total_cmp(&b.2.0));
+    if let Some((e, ..)) = oldest {
+        commands.entity(e).despawn();
+    }
+}
+
+/// Peatones, multitud y policías: salen despedidos, y con vida cero ya no se
+/// levantan. Los que sobreviven huyen (`knocked_down` y `react_to_threats`).
+#[allow(clippy::type_complexity)]
+fn hit_people(
+    mut commands: Commands,
+    mut explosions: MessageReader<Explosion>,
+    mut bullets: MessageReader<BulletHit>,
+    cover: Cover,
+    mut q: Query<(Entity, &Transform, &mut Vida, Option<&Pedestrian>, Has<KnockedDown>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
+) {
+    let mut hits: Vec<(Entity, f32, Vec3)> = Vec::new();
+    for ex in explosions.read() {
+        for (e, t, _, ped, _) in &q {
+            if ped.is_some_and(|p| !p.placed) {
+                continue;
+            }
+            // Punto más cercano del eje del cuerpo, de pies a cabeza.
+            let feet = t.translation.y - if ped.is_some() { HALF_HEIGHT } else { 0.0 };
+            let at = t.translation.with_y(ex.pos.y.clamp(feet, feet + 1.75));
+            let d = (at.distance(ex.pos) - 0.25).max(0.0);
+            if d >= ex.radius_m * PUSH_REACH {
+                continue;
+            }
+            let c = cover.factor(ex, e, at);
+            let speed = push_speed(ex.force, d, ex.radius_m, 75.0, c, 9.0);
+            if speed > 1.0 {
+                hits.push((e, damage_at(ex.damage, d, ex.radius_m, c), push_dir(ex.pos, at) * speed));
+            }
+        }
+    }
+    for hit in bullets.read() {
+        if let Some(e) = hit.target.filter(|e| q.contains(*e)) {
+            hits.push((e, hit.damage * 3.0, hit.dir.with_y(0.0).normalize_or_zero() * 1.2 + Vec3::Y * 0.6));
+        }
+    }
+    for (e, damage, vel) in hits {
+        let Ok((_, t, mut vida, ped, down)) = q.get_mut(e) else { continue };
+        vida.hp -= damage;
+        if !down {
+            commands.entity(e).insert(KnockedDown::thrown(t, vel, ped.is_none()));
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damage_drops_with_distance_and_cover() {
+        assert_eq!(damage_at(1100.0, 0.0, 5.5, 1.0), 1100.0);
+        assert_eq!(damage_at(1100.0, 5.5, 5.5, 1.0), 0.0);
+        assert_eq!(damage_at(1100.0, 9.0, 5.5, 1.0), 0.0);
+        let (near, far) = (damage_at(1100.0, 1.0, 5.5, 1.0), damage_at(1100.0, 3.0, 5.5, 1.0));
+        assert!(near > far && far > 0.0);
+        assert!((damage_at(1100.0, 1.0, 5.5, COVER_FACTOR) / near - COVER_FACTOR).abs() < 1e-5);
+    }
+
+    #[test]
+    fn heavy_things_move_less_and_light_ones_are_capped() {
+        let v = |m| push_speed(6000.0, 1.0, 5.5, m, 1.0, 11.0);
+        assert_eq!(v(2.0), 11.0);
+        assert!(v(1200.0) < v(300.0) || v(300.0) == 11.0);
+        assert!(v(11000.0) < 1.0);
+        assert_eq!(push_speed(6000.0, 20.0, 5.5, 50.0, 1.0, 11.0), 0.0);
+    }
+
+    #[test]
+    fn push_goes_outwards_and_up() {
+        let d = push_dir(Vec3::ZERO, Vec3::new(3.0, 0.0, 0.0));
+        assert!(d.x > 0.5 && d.y > 0.1);
+        assert!(push_dir(Vec3::ONE, Vec3::ONE).is_finite());
+    }
+}

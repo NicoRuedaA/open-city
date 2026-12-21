@@ -15,6 +15,7 @@
 //! la huella de cada parcela (coordenadas locales, fachada a −Z); el
 //! resto de la planta baja lo amuebla el generador sin solaparse.
 
+use crate::breakable::{Breakable, PropBox, PropKind};
 use bevy::prelude::*;
 
 /// Distancia de cambio hi/lo, como la habitación piloto.
@@ -340,15 +341,14 @@ fn layout(flat: &HeroFlat) -> Vec<Placed> {
     out
 }
 
-/// Amuebla los pisos tipo héroe y devuelve las cajas de colisión
-/// (centro, tamaño, rotación) para la física, como los props de la plaza.
+/// Amuebla los pisos tipo héroe. Cada pieza es un [`Breakable`]:
+/// `city_app::blast` le pone la colisión y el daño.
 pub fn spawn_pisos_hero(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     assets: &AssetServer,
-) -> Vec<(Vec3, Vec3, Quat)> {
-    let mut colliders = Vec::new();
+) {
     for flat in FLATS {
         let parcel_rot = Quat::from_rotation_y(flat.yaw_deg.to_radians());
         for p in layout(flat) {
@@ -356,13 +356,13 @@ pub fn spawn_pisos_hero(
             let world = parcel_rot * local;
             let pos = Vec3::new(flat.center.x + world.x, p.pos.y, flat.center.y + world.z);
             let rot = Quat::from_rotation_y((flat.yaw_deg + p.yaw_deg).to_radians());
-            match p.model {
+            let e = match p.model {
                 Some(name) => {
                     crate::meshy::spawn_model(
                         commands, assets, "quaternius", name,
                         Transform::from_translation(pos).with_rotation(rot),
                         LOD_DISTANCE,
-                    );
+                    )
                 }
                 None => {
                     commands.spawn((
@@ -379,17 +379,17 @@ pub fn spawn_pisos_hero(
                             ..default()
                         })),
                         Transform::from_translation(pos).with_rotation(rot),
-                    ));
+                    )).id()
                 }
-            }
-            if p.collider {
-                let center = if p.model.is_some() {
-                    pos + Vec3::new(0.0, p.size.y / 2.0, 0.0)
-                } else {
-                    pos
-                };
-                colliders.push((center, p.size, rot));
-            }
+            };
+            // Los modelos nacen en el suelo; las cajas, en su centro.
+            let lift = if p.model.is_some() { p.size.y / 2.0 } else { 0.0 };
+            // Un tabique llega casi al techo y no se desplaza.
+            let kind = if p.model.is_none() && p.size.y > 1.9 { PropKind::Panel } else { PropKind::Furniture };
+            commands.entity(e).insert(Breakable {
+                solid: p.collider,
+                ..Breakable::new(kind, p.size.y, vec![PropBox { center: Vec3::Y * lift, size: p.size, rot: Quat::IDENTITY }])
+            });
         }
         // Luz cálida del piso, como la de la habitación piloto: el
         // interior solo recibe el ambiente global tras los escaparates.
@@ -408,7 +408,6 @@ pub fn spawn_pisos_hero(
             Transform::from_xyz(flat.center.x + world.x, 2.3, flat.center.y + world.z),
         ));
     }
-    colliders
 }
 
 #[cfg(test)]

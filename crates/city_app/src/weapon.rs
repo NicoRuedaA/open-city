@@ -38,6 +38,8 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::{MoveIntent, PlayerCharacter, RUN_SPEED_MS, WALK_SPEED_MS};
+use crate::pedestrian::Pedestrian;
+use crate::rocketbox::RocketboxPed;
 use city_render::destruction::{Puff, Scorch, Shockwave};
 use std::collections::HashMap;
 
@@ -51,6 +53,9 @@ fn demo_enabled() -> bool {
 
 /// Radio de daño de la explosión de prueba (m). Provisional.
 pub const BLAST_RADIUS_M: f32 = 5.5;
+/// Daño y empuje (N·s) del misil en el centro.
+pub const BLAST_DAMAGE: f32 = 1100.0;
+pub const BLAST_FORCE: f32 = 6000.0;
 /// Tipo de arma de prueba: cada una con su agarre (posiciones de manos,
 /// orientación de la mano y curl de dedos) y su balística provisional.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,8 +170,16 @@ impl WeaponKind {
     fn ballistics(self) -> (Vec3, f32, f32, f32, f32) {
         match self {
             Self::Launcher => (Vec3::new(0.0, 0.02, -0.60), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
-            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 0.7, 1.0),
-            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 0.45, 1.0),
+            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 0.0, 1.0),
+            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 0.0, 1.0),
+        }
+    }
+    /// Daño de una bala; `None` si el arma lanza explosivos.
+    fn bullet_damage(self) -> Option<f32> {
+        match self {
+            Self::Launcher => None,
+            Self::Rifle => Some(16.0),
+            Self::Pistol => Some(11.0),
         }
     }
     /// Modelo CC0 de Quaternius (`assets/quaternius/`): archivo, escala a
@@ -257,8 +270,28 @@ pub struct ShotFired {
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Explosion {
     pub pos: Vec3,
+    /// Hacia dónde iba el proyectil (cero si no lo hubo, como un coche).
+    pub dir: Vec3,
     pub radius_m: f32,
+    /// Daño en el centro (un paño de fachada tiene 400 de vida).
+    pub damage: f32,
+    /// Empuje en el centro (N·s).
+    pub force: f32,
 }
+
+/// Impacto de bala: agujero, polvo y daño solo a lo que toca.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct BulletHit {
+    pub pos: Vec3,
+    pub dir: Vec3,
+    pub target: Option<Entity>,
+    pub damage: f32,
+}
+
+/// Agujero de bala en una superficie; se limita el número total.
+#[derive(Component)]
+struct BulletHole;
+const MAX_BULLET_HOLES: usize = 120;
 
 /// Sistemas que emiten [`Explosion`]. Quien reacciona a ella va detrás para
 /// que luz, sonido, daño y rotura salgan en el mismo fotograma.
@@ -353,6 +386,7 @@ impl Plugin for WeaponPlugin {
             .init_resource::<GripState>()
             .init_resource::<Ammo>()
             .add_message::<Explosion>()
+            .add_message::<BulletHit>()
             .add_message::<ShotFired>()
             .add_systems(Startup, spawn_hud)
             .add_systems(
@@ -877,6 +911,17 @@ pub fn spawn_test_missile(commands: &mut Commands, origin: Vec3, dir: Vec3) {
     ));
 }
 
+/// Bala de rifle para la escena de prueba.
+pub fn spawn_test_bullet(commands: &mut Commands, origin: Vec3, dir: Vec3) {
+    let (_, _, speed, radius_m, gravity) = WeaponKind::Rifle.ballistics();
+    commands.spawn((
+        Name::new("bala de prueba"),
+        Projectile { kind: WeaponKind::Rifle, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, radius_m, gravity },
+        Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
+        Visibility::default(),
+    ));
+}
+
 #[allow(clippy::too_many_arguments)]
 fn step_projectiles(
     time: Res<Time>,
@@ -886,8 +931,13 @@ fn step_projectiles(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player: Query<Entity, With<PlayerCharacter>>,
     mut projectiles: Query<(Entity, &mut Projectile, &mut Transform)>,
-    mut flames: Query<&mut Transform, Without<Projectile>>,
+    mut flames: Query<&mut Transform, (Without<Projectile>, Without<Pedestrian>, Without<RocketboxPed>)>,
+    people: Query<(Entity, &Transform, Option<&Pedestrian>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Projectile>)>,
+    walls: Query<&city_stream::StructCollider>,
+    fixed: Query<&RigidBody, Without<city_render::breakable::Breakable>>,
+    holes: Query<Entity, With<BulletHole>>,
     mut explosions: MessageWriter<Explosion>,
+    mut bullets: MessageWriter<BulletHit>,
 ) {
     let dt = time.delta_secs();
     for (e, mut p, mut t) in &mut projectiles {
@@ -897,6 +947,8 @@ fn step_projectiles(
         let step = p.vel * dt;
         let dist = step.length();
         let mut hit: Option<Vec3> = None;
+        // Lo tocado y la normal de su superficie.
+        let mut touched: (Option<Entity>, Vec3) = (None, Vec3::Y);
         if dist > 1e-5
             && let Ok(dir) = Dir3::new(step / dist)
         {
@@ -906,6 +958,28 @@ fn step_projectiles(
             };
             if let Some(h) = spatial.cast_ray(from, dir, dist, true, &filter) {
                 hit = Some(from + (step / dist) * h.distance);
+                touched = (Some(h.entity), h.normal);
+            }
+            // Las personas no tienen colisionador: se mira el paso de la bala.
+            if p.kind.bullet_damage().is_some() {
+                let reach = hit.map_or(dist, |h| h.distance(from));
+                let body = people
+                    .iter()
+                    .filter(|(_, _, ped)| ped.is_none_or(|p| p.placed))
+                    .filter_map(|(pe, pt, ped)| {
+                        let feet = pt.translation.y - if ped.is_some() { crate::pedestrian::HALF_HEIGHT } else { 0.0 };
+                        let s = (pt.translation - from).with_y(0.0).dot(dir.with_y(0.0)) / dir.with_y(0.0).length_squared().max(1e-4);
+                        let at = from + *dir * s;
+                        let inside = (0.0..=reach).contains(&s)
+                            && at.with_y(0.0).distance(pt.translation.with_y(0.0)) < 0.32
+                            && (feet..=feet + 1.8).contains(&at.y);
+                        inside.then_some((s, pe, at))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, pe, at)) = body {
+                    hit = Some(at);
+                    touched = (Some(pe), -*dir);
+                }
             }
         }
         let next = from + step;
@@ -914,10 +988,23 @@ fn step_projectiles(
         }
         if let Some(pos) = hit {
             commands.entity(e).despawn();
-            explosions.write(Explosion {
-                pos,
-                radius_m: p.radius_m,
-            });
+            let dir = p.vel.normalize_or_zero();
+            if let Some(damage) = p.kind.bullet_damage() {
+                let (target, normal) = touched;
+                bullets.write(BulletHit { pos, dir, target, damage });
+                let on_person = target.is_some_and(|t| people.contains(t));
+                let wall = target.and_then(|t| walls.get(t).ok());
+                debug!("bala en {pos:?}, normal {normal:?}, objeto {target:?}, edificio {:?}", wall.map(|w| w.node));
+                // En algo que se mueve, el agujero quedaría flotando.
+                let still = target.is_none() || wall.is_some() || target.and_then(|t| fixed.get(t).ok()) == Some(&RigidBody::Static);
+                spawn_bullet_fx(&mut commands, pos, normal, wall, still, on_person);
+                // El más viejo deja sitio al nuevo.
+                if holes.iter().len() >= MAX_BULLET_HOLES && let Some(old) = holes.iter().min() {
+                    commands.entity(old).despawn();
+                }
+                continue;
+            }
+            explosions.write(Explosion { pos, dir, radius_m: p.radius_m, damage: BLAST_DAMAGE, force: BLAST_FORCE });
             spawn_blast_fx(&mut commands, &mut meshes, &mut materials, pos, p.vel);
             // Marca de quemado en el suelo, hacia el tirador desde el impacto
             // (sobre la fachada quedaría flotando si el paño colapsa).
@@ -994,7 +1081,7 @@ fn step_projectiles(
 /// humo oscuro que sube escalonada y se disipa en ~3 s, polvo radial y
 /// anillo de onda por el suelo. Sin esfera-sol y sin humo permanente:
 /// a los 4 s no queda nada en el aire.
-fn spawn_blast_fx(
+pub(crate) fn spawn_blast_fx(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
@@ -1185,6 +1272,46 @@ fn spawn_blast_fx(
         },
         Transform::from_translation(pos + Vec3::Y * 0.5),
     ));
+}
+
+/// Impacto de bala: agujero en paredes y suelo, y un poco de polvo.
+fn spawn_bullet_fx(
+    commands: &mut Commands,
+    pos: Vec3,
+    normal: Vec3,
+    wall: Option<&city_stream::StructCollider>,
+    still: bool,
+    on_person: bool,
+) {
+    if on_person {
+        return;
+    }
+    let seed = ((pos.x * 311.0) as i32 ^ (pos.y * 733.0) as i32 ^ (pos.z * 97.0) as i32) as u32;
+    let mut rng = FxRng(seed | 1);
+    for _ in 0..3 {
+        let vel = normal * rng.range(0.8, 2.0) + rng.dir() * 0.5;
+        let (mut puff, tf) = Puff::dust(pos + normal * 0.05, vel, 0.16, [0.66, 0.60, 0.52]);
+        puff.life = 0.55;
+        puff.alpha = 0.4;
+        puff.seed = rng.u32();
+        commands.spawn((puff, tf, Visibility::default()));
+    }
+    if !still {
+        return;
+    }
+    let up = if normal.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
+    let hole = commands
+        .spawn((
+            Name::new("agujero de bala"),
+            BulletHole,
+            Scorch { radius_m: 0.075, seed, strength: 0.95, color: [0.05, 0.045, 0.04] },
+            Transform::from_translation(pos + normal * 0.07).looking_to(-normal, up),
+            Visibility::default(),
+        ))
+        .id();
+    if let Some(w) = wall {
+        commands.entity(hole).insert(city_stream::DamageMark { parcel: w.parcel, node: w.node });
+    }
 }
 
 fn step_fx(

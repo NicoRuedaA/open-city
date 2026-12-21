@@ -53,12 +53,17 @@ pub fn ia_encendida(a: Option<Res<Apagado>>) -> bool {
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
 pub fn prueba_retardo() -> bool {
     std::env::var("OC_PRUEBA").is_ok_and(|v| v == "retardo")
+}
+
+/// Prueba corta de la fase 3: una explosión junto a cada clase de objeto.
+pub fn prueba_explosion() -> bool {
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "explosion")
 }
 
 /// Arranque del jugador en la escena: al norte de los edificios, sin taparlos.
@@ -193,6 +198,8 @@ impl Plugin for DiagPlugin {
                 .init_resource::<Retardo>()
                 .add_systems(Update, lanzar_retardo.before(teclas))
                 .add_systems(Last, medir_retardo);
+        } else if prueba_explosion() {
+            app.insert_resource(EscenaPrueba).init_resource::<Reaccion>().add_systems(Last, contar_explosiones).add_systems(Update, probar_reaccion.before(teclas).before(crate::weapon::ExplosionSet));
         } else if prueba_activa() {
             app.insert_resource(EscenaPrueba).add_systems(Update, escena.before(teclas));
         }
@@ -745,5 +752,210 @@ fn medir_retardo(
         let peor = r.peor_ms;
         r.medidas.push((i.pos.y, i.rotos, Some((f - i.fotograma, (t - i.t) * 1000.0)), peor));
         r.impacto = None;
+    }
+}
+
+/// Un caso: objeto elegido, dónde estaba y cuándo explotó.
+struct Caso {
+    nombre: String,
+    objetivo: Entity,
+    antes: Transform,
+    vida: Option<f32>,
+    ojo: Vec3,
+    punto: Vec3,
+    fase: u8,
+    t: f32,
+}
+
+#[derive(Resource, Default)]
+struct Reaccion {
+    turno: usize,
+    caso: Option<Caso>,
+    texto: String,
+    explosiones: usize,
+}
+
+const CLASES: [&str; 13] = [
+    "Tree", "Lamp", "Bench", "Bin", "Planter", "Statue", "Furniture", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
+];
+
+fn contar_explosiones(mut r: ResMut<Reaccion>, mut e: MessageReader<crate::weapon::Explosion>) {
+    r.explosiones += e.read().count();
+}
+
+/// Por turno: coloca la cámara, hace una foto, explota a 1,2 m del objeto,
+/// espera 3 s de juego, hace otra foto y anota qué le ha pasado.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn probar_reaccion(
+    mut commands: Commands,
+    time: Res<Time>,
+    real: Res<Time<Real>>,
+    mut r: ResMut<Reaccion>,
+    mut vida_jugador: ResMut<PlayerHealth>,
+    mut modo: ResMut<CameraMode>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    cosas: Query<
+        (
+            Entity,
+            &Transform,
+            Option<&Name>,
+            Option<&city_render::breakable::Breakable>,
+            Has<Debris>,
+            Has<crate::traffic::AiCar>,
+            Has<PoliceCar>,
+            Has<RocketboxPed>,
+            Option<&crate::pedestrian::Pedestrian>,
+        ),
+        Without<MainCamera>,
+    >,
+    estado: Query<(
+        &Transform,
+        Option<&city_render::breakable::Vida>,
+        Option<&crate::driving::VehicleDamage>,
+        Has<crate::driving::KnockedDown>,
+        Has<crate::blast::Burning>,
+        Has<crate::blast::Wreck>,
+        Has<city_render::breakable::Fallen>,
+    ), Without<MainCamera>>,
+    mut explosiones: MessageWriter<crate::weapon::Explosion>,
+    mut salir: MessageWriter<AppExit>,
+) {
+    use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+    *vida_jugador = PlayerHealth::default();
+    if real.elapsed_secs_f64() < CALENTAMIENTO_S {
+        return;
+    }
+    let ahora = time.elapsed_secs();
+    let foto = |commands: &mut Commands, n: String| {
+        let _ = std::fs::create_dir_all("logs");
+        commands.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("logs/{n}.png")));
+    };
+    // `OC_PRUEBA_CLASES=Tree,Statue`: solo esos casos, en ese orden.
+    let elegidas = std::env::var("OC_PRUEBA_CLASES").unwrap_or_else(|_| CLASES.join(","));
+    let clases: Vec<&str> = elegidas.split(',').collect();
+    if r.caso.is_none() {
+        if r.turno >= clases.len() {
+            let _ = std::fs::write("logs/explosion.txt", &r.texto);
+            info!("\n{}", r.texto);
+            salir.write(AppExit::Success);
+            return;
+        }
+        let clase = clases[r.turno];
+        r.turno += 1;
+        // Las estatuas del monumento se atacan por el sur, su lado despejado.
+        let centro = Vec3::new(388.0, 0.0, if clase == "Statue" { 235.0 } else { 205.0 });
+        if clase == "bala" {
+            // Ráfaga contra la fachada sur de la parcela piloto.
+            for i in 0..12 {
+                let o = Vec3::new(345.0 + (i % 4) as f32 * 0.5, 3.6 + (i / 4) as f32 * 0.4, 262.0);
+                crate::weapon::spawn_test_bullet(&mut commands, o, Vec3::NEG_Z);
+            }
+            r.caso = Some(Caso {
+                nombre: "bala".into(),
+                objetivo: Entity::PLACEHOLDER,
+                antes: Transform::from_xyz(345.8, 3.0, 253.0),
+                vida: None,
+                ojo: Vec3::new(347.0, 4.2, 257.5),
+                punto: Vec3::ZERO,
+                fase: 3,
+                t: ahora,
+            });
+            return;
+        }
+        let elegido = cosas
+            .iter()
+            .filter(|(_, _, n, b, d, ai, pol, crowd, ped)| match clase {
+                "escombro" => *d,
+                "coche" => *ai && !*pol && !n.is_some_and(|n| n.as_str().contains("bus")),
+                "bus" => n.is_some_and(|n| n.as_str() == "bus EMT"),
+                "patrulla" => *pol,
+                "multitud" => *crowd,
+                "peaton" => ped.is_some_and(|p| p.placed),
+                k => b.is_some_and(|b| format!("{:?}", b.kind) == k),
+            })
+            .min_by(|a, b| a.1.translation.distance(centro).total_cmp(&b.1.translation.distance(centro)));
+        let Some((e, t, _, b, ..)) = elegido else {
+            r.texto += &format!("{clase}: ninguno en la escena\n");
+            return;
+        };
+        // Desde el lado de la plaza, para que la explosión quede a la vista.
+        let lado = (centro - t.translation).with_y(0.0).normalize_or(Vec3::Z);
+        let busca = t.translation + lado * 30.0 + Vec3::Y;
+        let cerca = b.map_or(t.translation, |b| b.closest_point(t, busca));
+        let alto = b.map_or(1.5, |b| b.height_m);
+        r.caso = Some(Caso {
+            nombre: format!("{}-{clase}", r.turno),
+            objetivo: e,
+            antes: *t,
+            vida: estado.get(e).ok().and_then(|x| x.1).map(|v| v.hp),
+            // El árbol se mira desde arriba: a pie lo tapan los vecinos.
+            ojo: if clase == "Tree" {
+                cerca + lado * 14.0 + Vec3::Y * 17.0
+            } else {
+                cerca + lado * (alto * 1.1 + 7.0) + Vec3::Y * (alto * 0.4 + 2.5) + lado.cross(Vec3::Y) * 4.0
+            },
+            punto: cerca + lado * 1.2,
+            fase: 0,
+            t: ahora,
+        });
+    }
+    let c = r.caso.as_mut().expect("recién puesto");
+    if let Ok((mut mc, mut t)) = cam.single_mut() {
+        *modo = CameraMode::Fly;
+        *t = Transform::from_translation(c.ojo).looking_at(c.antes.translation + Vec3::Y, Vec3::Y);
+        let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
+        (mc.yaw, mc.pitch) = (yaw, pitch);
+    }
+    match c.fase {
+        0 if ahora - c.t > 0.3 => {
+            foto(&mut commands, format!("{}-antes", c.nombre));
+            c.fase = 1;
+            c.t = ahora;
+        }
+        1 if ahora - c.t > 0.15 => {
+            // Lo que se mueve solo se vuelve a localizar justo antes.
+            if let Ok((t, vida, ..)) = estado.get(c.objetivo) {
+                c.punto += (t.translation - c.antes.translation).with_y(0.0);
+                c.antes = *t;
+                c.vida = vida.map(|v| v.hp);
+            }
+            let pos = c.punto.with_y(c.punto.y.max(0.3));
+            explosiones.write(crate::weapon::Explosion {
+                pos,
+                dir: Vec3::ZERO,
+                radius_m: crate::weapon::BLAST_RADIUS_M,
+                damage: crate::weapon::BLAST_DAMAGE,
+                force: crate::weapon::BLAST_FORCE,
+            });
+            c.fase = 2;
+            c.t = ahora;
+        }
+        3 if ahora - c.t > 1.0 => {
+            foto(&mut commands, "bala-despues".into());
+            let agujeros = cosas.iter().filter(|c| c.2.is_some_and(|n| n.as_str() == "agujero de bala")).map(|c| c.1.translation).collect::<Vec<_>>();
+            let linea = format!("bala: explosiones tras 12 balas, {}; agujeros {} en {:?}\n", r.explosiones, agujeros.len(), agujeros.first());
+            r.texto += &linea;
+            r.caso = None;
+        }
+        2 if ahora - c.t > 3.0 => {
+            foto(&mut commands, format!("{}-despues", c.nombre));
+            let linea = match estado.get(c.objetivo) {
+                Err(_) => format!("{}: roto en trozos (vida {:?})", c.nombre, c.vida),
+                Ok((t, vida, coche, tendido, arde, calcinado, b)) => format!(
+                    "{}: se mueve {:.2} m, gira {:.0} grados, vida {:?} -> {:?}, coche {:?}, tendido {tendido}, arde {arde}, calcinado {calcinado}, caido {}",
+                    c.nombre,
+                    t.translation.distance(c.antes.translation),
+                    t.rotation.angle_between(c.antes.rotation).to_degrees(),
+                    c.vida,
+                    vida.map(|v| v.hp),
+                    coche.map(|d| d.health),
+                    b,
+                ),
+            };
+            r.texto += &linea;
+            r.texto += "\n";
+            r.caso = None;
+        }
+        _ => {}
     }
 }

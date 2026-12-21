@@ -49,8 +49,18 @@ use bevy::image::{ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageS
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 
+use crate::breakable::{Breakable, PropBox, PropKind};
+
 #[derive(Component)]
 pub struct PlazaPiece;
+
+/// Objeto en construcción: las piezas y cajas que se creen mientras está
+/// abierto cuelgan de su raíz.
+struct Group {
+    root: Entity,
+    base: Vec3,
+    boxes: Vec<PropBox>,
+}
 
 struct Palette {
     cream_dark: Handle<StandardMaterial>,
@@ -184,6 +194,7 @@ struct Builder<'a, 'w, 's> {
     assets: &'a AssetServer,
     pal: Palette,
     raised: Vec<(Vec3, Vec3, Quat)>,
+    group: Option<Group>,
     /// Mallas compartidas del kit modular: cada pieza repetible se crea
     /// una vez y se instancia (misma malla + material = instanciado
     /// automático de Bevy), como las piezas de un kit de maqueta.
@@ -191,6 +202,34 @@ struct Builder<'a, 'w, 's> {
 }
 
 impl Builder<'_, '_, '_> {
+    /// Construye un objeto rompible con origen en `base`: todo lo que cree
+    /// `f` cuelga de una raíz con [`Breakable`].
+    fn prop(&mut self, kind: PropKind, base: Vec3, height_m: f32, f: impl FnOnce(&mut Self)) {
+        let root = self
+            .commands
+            .spawn((Name::new(format!("{kind:?}")), Transform::from_translation(base), Visibility::default()))
+            .id();
+        let outer = self.group.replace(Group { root, base, boxes: Vec::new() });
+        f(self);
+        let g = std::mem::replace(&mut self.group, outer).expect("grupo abierto");
+        self.commands.entity(root).insert(Breakable::new(kind, height_m, g.boxes));
+    }
+
+    /// Cuelga `e` del objeto abierto, si lo hay.
+    fn adopt(&mut self, e: Entity, mut tf: Transform) {
+        if let Some(g) = &self.group {
+            tf.translation -= g.base;
+            self.commands.entity(e).insert((tf, ChildOf(g.root)));
+        }
+    }
+
+    fn push_box(&mut self, center: Vec3, size: Vec3, rot: Quat) {
+        match &mut self.group {
+            Some(g) => g.boxes.push(PropBox { center: center - g.base, size, rot }),
+            None => self.raised.push((center, size, rot)),
+        }
+    }
+
     /// Caja con UV por cara en metros/4: la textura repite cada 4 m sea cual
     /// sea el tamaño de la pieza (sin estirados en fachadas ni suelos).
     fn box_mesh(size: Vec3) -> Mesh {
@@ -232,12 +271,13 @@ impl Builder<'_, '_, '_> {
     }
 
     fn piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
-        self.commands.spawn((
+        let e = self.commands.spawn((
             PlazaPiece,
             Mesh3d(self.meshes.add(mesh)),
             MeshMaterial3d(material.clone()),
             tf,
-        ));
+        )).id();
+        self.adopt(e, tf);
     }
 
     /// Pieza del kit modular: malla compartida por clave, instanciada en
@@ -257,12 +297,13 @@ impl Builder<'_, '_, '_> {
                 h
             }
         };
-        self.commands.spawn((
+        let e = self.commands.spawn((
             PlazaPiece,
             Mesh3d(handle),
             MeshMaterial3d(material.clone()),
             tf,
-        ));
+        )).id();
+        self.adopt(e, tf);
     }
 
     /// Caja con la cara superior a `top` (planta x0..x1, z0..z1).
@@ -344,7 +385,7 @@ impl Builder<'_, '_, '_> {
             material,
             Transform::from_translation(center),
         );
-        self.raised.push((center, size, Quat::IDENTITY));
+        self.push_box(center, size, Quat::IDENTITY);
     }
 
     fn box_at(&mut self, center: Vec3, size: Vec3, material: &Handle<StandardMaterial>) {
@@ -604,19 +645,20 @@ impl Builder<'_, '_, '_> {
     }
 
     fn collider(&mut self, center: Vec3, size: Vec3) {
-        self.raised.push((center, size, Quat::IDENTITY));
+        self.push_box(center, size, Quat::IDENTITY);
     }
 
     /// Colisionador simple girado, para props Meshy en diagonal (marquesinas
     /// de les Avingudes, bancos).
     fn collider_rot(&mut self, center: Vec3, size: Vec3, rot: Quat) {
-        self.raised.push((center, size, rot));
+        self.push_box(center, size, rot);
     }
 
     /// Instancia un modelo Meshy de Nico (`assets/meshy/<name>.glb`, origen
     /// en el suelo) con cambio hi/lo a `lod_distance` m de la cámara.
     fn meshy(&mut self, name: &str, transform: Transform, lod_distance: f32) {
-        crate::meshy::spawn_meshy(self.commands, self.assets, name, transform, lod_distance);
+        let e = crate::meshy::spawn_meshy(self.commands, self.assets, name, transform, lod_distance);
+        self.adopt(e, transform);
     }
 
     /// Instancia vegetación CC0 (`assets/vegetation/<name>.glb`, origen en
@@ -624,7 +666,7 @@ impl Builder<'_, '_, '_> {
     /// las instancias comparten escena/mallas/materiales (instanciado
     /// automático de Bevy por malla+material).
     fn vegetation(&mut self, name: &str, transform: Transform, lod_distance: f32) {
-        crate::meshy::spawn_model(
+        let e = crate::meshy::spawn_model(
             self.commands,
             self.assets,
             "vegetation",
@@ -632,6 +674,7 @@ impl Builder<'_, '_, '_> {
             transform,
             lod_distance,
         );
+        self.adopt(e, transform);
     }
 }
 
@@ -740,6 +783,7 @@ pub fn spawn_plaza(
         assets,
         pal,
         raised: Vec::new(),
+        group: None,
         kit_meshes: std::collections::HashMap::new(),
     };
     ground(&mut b);
@@ -747,18 +791,12 @@ pub fn spawn_plaza(
     monument(&mut b);
     landmarks(&mut b);
     planting(&mut b);
+    let raised = b.raised;
     // Habitación piloto amueblada (Poly Haven CC0) en la planta baja de
-    // d1_0_m05_14, frente sur: colisionadores como el resto de props.
-    let mut raised = b.raised;
-    raised.extend(crate::polyhaven::spawn_habitacion_piloto(
-        commands, meshes, materials, assets,
-    ));
-    // Pisos tipo héroe de planta baja (cocina/baño Quaternius CC0) en
-    // varios edificios del frente, en el cuadrante que el generador
-    // deja libre en planta baja (city_render::interior).
-    raised.extend(crate::interior::spawn_pisos_hero(
-        commands, meshes, materials, assets,
-    ));
+    // d1_0_m05_14, frente sur, y pisos tipo héroe (cocina/baño Quaternius
+    // CC0) en el cuadrante que el generador deja libre en planta baja.
+    crate::polyhaven::spawn_habitacion_piloto(commands, meshes, materials, assets);
+    crate::interior::spawn_pisos_hero(commands, meshes, materials, assets);
     raised
 }
 
@@ -1199,11 +1237,13 @@ fn monument(b: &mut Builder) {
     // caballo en diagonal (cabeza hacia +X/−Z); el giro lo deja en su sitio
     // a escala nativa (4,6 m de alto, huella 3,76 × 2,01 m sobre el plinto
     // de 3,9 × 3,2 m).
-    b.meshy(
-        "estatua",
-        Transform::from_xyz(cx, 9.09, cz).with_rotation(Quat::from_rotation_y(2.25)),
-        60.0,
-    );
+    // Colisión propia: antes los misiles la atravesaban.
+    b.prop(PropKind::Statue, Vec3::new(cx, 9.09, cz), 4.6, |b| {
+        let rot = Quat::from_rotation_y(2.25);
+        b.meshy("estatua", Transform::from_xyz(cx, 9.09, cz).with_rotation(rot), 60.0);
+        b.collider_rot(Vec3::new(cx, 9.09 + 1.5, cz), Vec3::new(3.2, 3.0, 1.1), rot);
+        b.collider_rot(Vec3::new(cx, 9.09 + 3.7, cz), Vec3::new(1.0, 1.7, 0.9), rot);
+    });
     // Estatua a pie (Laurel Bearer, Meshy de Nico) bajo la ecuestre, en
     // la cara sur como en la foto: base de roca sobre un saliente a
     // 3,05 m, punta del laurel a 6,55 m bajo la inscripción, frente a
@@ -1221,17 +1261,19 @@ fn monument(b: &mut Builder) {
         Quat::from_rotation_y(-0.4) * Quat::from_rotation_z(-0.12),
         &rock,
     );
-    b.meshy(
-        "laurel",
-        Transform::from_xyz(cx - 0.60, 3.30, cz + 2.25)
-            .with_rotation(Quat::from_rotation_y(-0.38))
-            .with_scale(Vec3::splat(1.18)),
-        40.0,
-    );
-    b.collider(
-        Vec3::new(cx + 0.15, 5.1, cz + 1.78),
-        Vec3::new(1.7, 3.5, 1.0),
-    );
+    b.prop(PropKind::Statue, Vec3::new(cx - 0.60, 3.30, cz + 2.25), 3.3, |b| {
+        b.meshy(
+            "laurel",
+            Transform::from_xyz(cx - 0.60, 3.30, cz + 2.25)
+                .with_rotation(Quat::from_rotation_y(-0.38))
+                .with_scale(Vec3::splat(1.18)),
+            40.0,
+        );
+        b.collider(
+            Vec3::new(cx + 0.15, 5.1, cz + 1.78),
+            Vec3::new(1.7, 3.5, 1.0),
+        );
+    });
 
     // Barandilla metálica alrededor de la lámina: postes y dos raíles
     // siguiendo el óvalo.
@@ -1301,9 +1343,11 @@ fn landmarks(b: &mut Builder) {
     // parcela y el modelo quedaba empotrado en la fachada (verificado en
     // captura aérea). Base escalonada de ~3 × 3 m y 4,8 m de alto, con
     // colisión de base y columna.
-    b.meshy("reloj", Transform::from_xyz(430.0, 0.0, 161.0), 60.0);
-    b.collider(Vec3::new(430.0, 0.5, 161.0), Vec3::new(2.8, 1.0, 2.8));
-    b.collider(Vec3::new(430.0, 2.4, 161.0), Vec3::new(0.9, 3.8, 0.9));
+    b.prop(PropKind::Clock, Vec3::new(430.0, 0.0, 161.0), 4.8, |b| {
+        b.meshy("reloj", Transform::from_xyz(430.0, 0.0, 161.0), 60.0);
+        b.collider(Vec3::new(430.0, 0.5, 161.0), Vec3::new(2.8, 1.0, 2.8));
+        b.collider(Vec3::new(430.0, 2.4, 161.0), Vec3::new(0.9, 3.8, 0.9));
+    });
     kiosk(b, 432.0, 206.0);
     // Marquesinas de setas Meshy de Nico en las paradas de les Avingudes
     // (9,6 m, con tótem en un extremo): las del norte a 13 m del eje (antes
@@ -1974,34 +2018,36 @@ fn terrace(b: &mut Builder, x: f32, z: f32, yaw: f32, umbrella: bool) {
     let metal = b.pal.terrace_metal.clone();
     let wood = b.pal.wood.clone();
     let (dx, dz) = (yaw.cos(), yaw.sin());
-    b.cylinder(Vec3::new(x, 0.72, z), 0.55, 0.06, &metal);
-    b.cylinder(Vec3::new(x, 0.36, z), 0.05, 0.72, &metal);
-    for s in [-1.0f32, 1.0] {
-        let (cx, cz) = (x + dx * s * 0.95, z + dz * s * 0.95);
-        b.box_rot(
-            Vec3::new(cx, 0.46, cz),
-            Vec3::new(0.46, 0.07, 0.46),
-            Quat::from_rotation_y(-yaw),
-            &wood,
-        );
-        b.box_rot(
-            Vec3::new(cx + dx * s * 0.24, 0.78, cz + dz * s * 0.24),
-            Vec3::new(0.07, 0.62, 0.46),
-            Quat::from_rotation_y(-yaw),
-            &wood,
-        );
-    }
-    if umbrella {
-        b.cylinder(Vec3::new(x, 1.35, z), 0.035, 2.7, &metal);
-        b.cone(
-            Vec3::new(x, 2.45, z),
-            1.45,
-            0.55,
-            Quat::IDENTITY,
-            &b.pal.awning_cream.clone(),
-        );
-    }
-    b.collider(Vec3::new(x, 0.5, z), Vec3::new(1.5, 1.0, 1.5));
+    b.prop(PropKind::Furniture, Vec3::new(x, 0.0, z), if umbrella { 2.7 } else { 1.0 }, |b| {
+        b.cylinder(Vec3::new(x, 0.72, z), 0.55, 0.06, &metal);
+        b.cylinder(Vec3::new(x, 0.36, z), 0.05, 0.72, &metal);
+        for s in [-1.0f32, 1.0] {
+            let (cx, cz) = (x + dx * s * 0.95, z + dz * s * 0.95);
+            b.box_rot(
+                Vec3::new(cx, 0.46, cz),
+                Vec3::new(0.46, 0.07, 0.46),
+                Quat::from_rotation_y(-yaw),
+                &wood,
+            );
+            b.box_rot(
+                Vec3::new(cx + dx * s * 0.24, 0.78, cz + dz * s * 0.24),
+                Vec3::new(0.07, 0.62, 0.46),
+                Quat::from_rotation_y(-yaw),
+                &wood,
+            );
+        }
+        if umbrella {
+            b.cylinder(Vec3::new(x, 1.35, z), 0.035, 2.7, &metal);
+            b.cone(
+                Vec3::new(x, 2.45, z),
+                1.45,
+                0.55,
+                Quat::IDENTITY,
+                &b.pal.awning_cream.clone(),
+            );
+        }
+        b.collider(Vec3::new(x, 0.5, z), Vec3::new(1.5, 1.0, 1.5));
+    });
 }
 
 /// Planta baja viva del frente sur (parcelas m05_14 y m09_14): los
@@ -2067,145 +2113,151 @@ fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
     let leaf = b.pal.plane_leaf.clone();
     let seto = b.pal.hoja_platano.clone();
     b.cylinder(Vec3::new(x, 0.04, z), 1.05, 0.08, &b.pal.soil.clone());
-    b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.7, 2.2, 0.7));
-    let top = Vec3::new(x, h * 0.52, z);
-    b.limb(Vec3::new(x, 0.0, z), top, 0.24, &bark);
-    let yaw0 = veg_yaw(x, z);
-    for i in 0..7 {
-        let a = yaw0 + i as f32 * std::f32::consts::TAU / 7.0;
-        let r = h * (0.20 + 0.05 * ((i * 37) % 3) as f32);
-        let end = Vec3::new(
-            x + r * a.cos(),
-            h * (0.78 + 0.07 * ((i * 53) % 3) as f32),
-            z + r * a.sin(),
-        );
-        let mid = top + (end - top) * 0.55 + Vec3::new(0.0, h * 0.06, 0.0);
-        b.limb(top, mid, 0.11, &bark);
-        b.limb(mid, end, 0.055, &bark);
-        // Copa densa de verano (fotos de Nico): masas de hoja en los
-        // extremos de rama; las ramas desnudas se leían como palillos.
-        b.sphere(
-            end + Vec3::new(0.0, h * 0.05, 0.0),
-            h * 0.12,
-            Vec3::new(1.1, 0.85, 1.1),
-            &seto,
-        );
-    }
-    let _ = leaf;
+    b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), h, |b| {
+        b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.7, 2.2, 0.7));
+        let top = Vec3::new(x, h * 0.52, z);
+        b.limb(Vec3::new(x, 0.0, z), top, 0.24, &bark);
+        let yaw0 = veg_yaw(x, z);
+        for i in 0..7 {
+            let a = yaw0 + i as f32 * std::f32::consts::TAU / 7.0;
+            let r = h * (0.20 + 0.05 * ((i * 37) % 3) as f32);
+            let end = Vec3::new(
+                x + r * a.cos(),
+                h * (0.78 + 0.07 * ((i * 53) % 3) as f32),
+                z + r * a.sin(),
+            );
+            let mid = top + (end - top) * 0.55 + Vec3::new(0.0, h * 0.06, 0.0);
+            b.limb(top, mid, 0.11, &bark);
+            b.limb(mid, end, 0.055, &bark);
+            // Copa densa de verano (fotos de Nico): masas de hoja en los
+            // extremos de rama; las ramas desnudas se leían como palillos.
+            b.sphere(
+                end + Vec3::new(0.0, h * 0.05, 0.0),
+                h * 0.12,
+                Vec3::new(1.1, 0.85, 1.1),
+                &seto,
+            );
+        }
+        let _ = leaf;
+    });
 }
 
 /// Marquesina de setas Meshy de Nico en una parada: instancia el modelo y
 /// deja colisión simple en el plano de postes/paneles (z local ≈ 0), sin
 /// cerrar el frente abierto que mira a la calzada.
 fn marquesina(b: &mut Builder, x: f32, z: f32, yaw: f32) {
-    let rot = Quat::from_rotation_y(-yaw);
-    b.meshy(
-        "marquesina",
-        Transform::from_xyz(x, 0.0, z).with_rotation(rot),
-        40.0,
-    );
-    // Banda morada «pl. d'Espanya» bajo las setas planas beige, legible
-    // desde la calzada y desde la acera (foto de las marquesinas): es
-    // la pieza del kit que se repite en cada parada.
-    let banda = b.pal.banda_morada.clone();
-    let (fx, fz) = (-yaw.sin(), yaw.cos());
-    for sgn in [1.0f32, -1.0] {
-        b.panel(
-            Vec3::new(x + fx * 0.68 * sgn, 2.02, z + fz * 0.68 * sgn),
-            9.3,
-            0.52,
-            if sgn > 0.0 {
-                rot
-            } else {
-                rot * Quat::from_rotation_y(std::f32::consts::PI)
-            },
-            &banda,
+    b.prop(PropKind::Shelter, Vec3::new(x, 0.0, z), 2.8, |b| {
+        let rot = Quat::from_rotation_y(-yaw);
+        b.meshy(
+            "marquesina",
+            Transform::from_xyz(x, 0.0, z).with_rotation(rot),
+            40.0,
         );
-    }
-    b.collider_rot(Vec3::new(x, 1.1, z), Vec3::new(9.2, 2.2, 0.6), rot);
+        // Banda morada «pl. d'Espanya» bajo las setas planas beige, legible
+        // desde la calzada y desde la acera (foto de las marquesinas): es
+        // la pieza del kit que se repite en cada parada.
+        let banda = b.pal.banda_morada.clone();
+        let (fx, fz) = (-yaw.sin(), yaw.cos());
+        for sgn in [1.0f32, -1.0] {
+            b.panel(
+                Vec3::new(x + fx * 0.68 * sgn, 2.02, z + fz * 0.68 * sgn),
+                9.3,
+                0.52,
+                if sgn > 0.0 {
+                    rot
+                } else {
+                    rot * Quat::from_rotation_y(std::f32::consts::PI)
+                },
+                &banda,
+            );
+        }
+        b.collider_rot(Vec3::new(x, 1.1, z), Vec3::new(9.2, 2.2, 0.6), rot);
+    });
 }
 
 /// Quiosco de doble cubierta piramidal blanca con reloj (posición aproximada,
 /// sector sureste de la banda peatonal; no verificada al metro).
 fn kiosk(b: &mut Builder, x: f32, z: f32) {
-    let stone = b.pal.stone.clone();
-    let white = b.pal.white.clone();
-    let glass = b.pal.glass_dark.clone();
-    let wood = b.pal.wood.clone();
-    let face = b.pal.clock_face.clone();
-    let iron = b.pal.iron.clone();
-    b.raised_box(Vec3::new(x, 0.15, z), Vec3::new(6.4, 0.3, 5.4), &stone);
-    b.raised_box(Vec3::new(x, 1.55, z), Vec3::new(4.6, 2.5, 3.8), &white);
-    // Escaparates y puerta.
-    for s in [-1.0f32, 1.0] {
+    b.prop(PropKind::Shelter, Vec3::new(x, 0.0, z), 6.2, |b| {
+        let stone = b.pal.stone.clone();
+        let white = b.pal.white.clone();
+        let glass = b.pal.glass_dark.clone();
+        let wood = b.pal.wood.clone();
+        let face = b.pal.clock_face.clone();
+        let iron = b.pal.iron.clone();
+        b.raised_box(Vec3::new(x, 0.15, z), Vec3::new(6.4, 0.3, 5.4), &stone);
+        b.raised_box(Vec3::new(x, 1.55, z), Vec3::new(4.6, 2.5, 3.8), &white);
+        // Escaparates y puerta.
+        for s in [-1.0f32, 1.0] {
+            b.box_at(
+                Vec3::new(x + s * 1.25, 1.65, z + 1.93),
+                Vec3::new(1.9, 1.7, 0.08),
+                &glass,
+            );
+            b.box_at(
+                Vec3::new(x + s * 1.25, 1.65, z - 1.93),
+                Vec3::new(1.9, 1.7, 0.08),
+                &glass,
+            );
+            b.box_at(
+                Vec3::new(x + s * 2.33, 1.65, z),
+                Vec3::new(0.08, 1.7, 2.6),
+                &glass,
+            );
+        }
         b.box_at(
-            Vec3::new(x + s * 1.25, 1.65, z + 1.93),
-            Vec3::new(1.9, 1.7, 0.08),
-            &glass,
+            Vec3::new(x, 1.35, z + 1.95),
+            Vec3::new(0.95, 2.1, 0.09),
+            &wood,
         );
-        b.box_at(
-            Vec3::new(x + s * 1.25, 1.65, z - 1.93),
-            Vec3::new(1.9, 1.7, 0.08),
-            &glass,
+        // Doble cubierta piramidal blanca.
+        b.pyramid(Vec3::new(x, 2.80, z), 6.1, 5.1, 1.55, &white);
+        b.box_at(Vec3::new(x, 4.32, z), Vec3::new(2.5, 0.28, 2.1), &white);
+        b.pyramid(Vec3::new(x, 4.46, z), 3.3, 2.8, 1.25, &white);
+        // Reloj en la cubierta inferior, cara sur.
+        b.cylinder_rot(
+            Vec3::new(x, 3.62, z + 2.62),
+            0.52,
+            0.10,
+            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            &face,
         );
-        b.box_at(
-            Vec3::new(x + s * 2.33, 1.65, z),
-            Vec3::new(0.08, 1.7, 2.6),
-            &glass,
+        b.cylinder_rot(
+            Vec3::new(x, 3.62, z + 2.58),
+            0.58,
+            0.06,
+            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            &iron,
         );
-    }
-    b.box_at(
-        Vec3::new(x, 1.35, z + 1.95),
-        Vec3::new(0.95, 2.1, 0.09),
-        &wood,
-    );
-    // Doble cubierta piramidal blanca.
-    b.pyramid(Vec3::new(x, 2.80, z), 6.1, 5.1, 1.55, &white);
-    b.box_at(Vec3::new(x, 4.32, z), Vec3::new(2.5, 0.28, 2.1), &white);
-    b.pyramid(Vec3::new(x, 4.46, z), 3.3, 2.8, 1.25, &white);
-    // Reloj en la cubierta inferior, cara sur.
-    b.cylinder_rot(
-        Vec3::new(x, 3.62, z + 2.62),
-        0.52,
-        0.10,
-        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        &face,
-    );
-    b.cylinder_rot(
-        Vec3::new(x, 3.62, z + 2.58),
-        0.58,
-        0.06,
-        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        &iron,
-    );
-    // Xurreria: rótulo amarillo propio, toldo a rayas y mostrador.
-    let rotulo = b.pal.rotulo_xurreria.clone();
-    b.panel(Vec3::new(x, 2.95, z + 2.02), 4.4, 0.85, Quat::IDENTITY, &rotulo);
-    b.panel(
-        Vec3::new(x - 2.62, 2.95, z),
-        3.6,
-        0.85,
-        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-        &rotulo,
-    );
-    for i in 0..6 {
-        let awning = if i % 2 == 0 {
-            b.pal.awning_red.clone()
-        } else {
-            b.pal.awning_cream.clone()
-        };
-        b.box_rot(
-            Vec3::new(x - 2.5 + i as f32, 2.55, z + 2.65),
-            Vec3::new(1.0, 0.09, 1.7),
-            Quat::from_rotation_x(0.34),
-            &awning,
+        // Xurreria: rótulo amarillo propio, toldo a rayas y mostrador.
+        let rotulo = b.pal.rotulo_xurreria.clone();
+        b.panel(Vec3::new(x, 2.95, z + 2.02), 4.4, 0.85, Quat::IDENTITY, &rotulo);
+        b.panel(
+            Vec3::new(x - 2.62, 2.95, z),
+            3.6,
+            0.85,
+            Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+            &rotulo,
         );
-    }
-    b.raised_box(Vec3::new(x, 0.55, z + 2.55), Vec3::new(4.8, 1.1, 0.7), &wood);
-    terrace(b, x - 3.8, z + 4.6, 0.0, true);
-    terrace(b, x + 3.8, z + 4.6, 0.0, false);
-    b.cylinder(Vec3::new(x, 5.85, z), 0.035, 0.55, &iron);
-    b.sphere(Vec3::new(x, 6.16, z), 0.10, Vec3::ONE, &iron);
+        for i in 0..6 {
+            let awning = if i % 2 == 0 {
+                b.pal.awning_red.clone()
+            } else {
+                b.pal.awning_cream.clone()
+            };
+            b.box_rot(
+                Vec3::new(x - 2.5 + i as f32, 2.55, z + 2.65),
+                Vec3::new(1.0, 0.09, 1.7),
+                Quat::from_rotation_x(0.34),
+                &awning,
+            );
+        }
+        b.raised_box(Vec3::new(x, 0.55, z + 2.55), Vec3::new(4.8, 1.1, 0.7), &wood);
+        terrace(b, x - 3.8, z + 4.6, 0.0, true);
+        terrace(b, x + 3.8, z + 4.6, 0.0, false);
+        b.cylinder(Vec3::new(x, 5.85, z), 0.035, 0.55, &iron);
+        b.sphere(Vec3::new(x, 6.16, z), 0.10, Vec3::ONE, &iron);
+    });
 }
 
 fn planting(b: &mut Builder) {
@@ -2514,19 +2566,21 @@ fn ficus_s(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
     assert_off_roadway(x, z, "ficus");
     let soil = b.pal.soil.clone();
     b.cylinder(Vec3::new(x, 0.04, z), 1.30, 0.08, &soil);
-    b.collider(Vec3::new(x, 1.1, z), Vec3::new(1.0, 2.2, 1.0));
-    let v = variant % 3;
-    let s = (0.98 + (variant % 4) as f32 * 0.04) * scale;
-    let sxz = if v == 2 { s * 0.86 } else { s };
-    b.vegetation(
-        ["ficus0", "ficus1", "ficus2"][v],
-        // Hundido: las raíces del escaneo quedan asentadas (la variante
-        // 2 trae raíces rastreras que sin hundir parecen tentáculos).
-        Transform::from_xyz(x, if v == 2 { -0.22 } else { -0.05 }, z)
-            .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
-            .with_scale(Vec3::new(sxz, s * 1.04, sxz)),
-        65.0,
-    );
+    b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), 8.0 * scale, |b| {
+        b.collider(Vec3::new(x, 1.1, z), Vec3::new(1.0, 2.2, 1.0));
+        let v = variant % 3;
+        let s = (0.98 + (variant % 4) as f32 * 0.04) * scale;
+        let sxz = if v == 2 { s * 0.86 } else { s };
+        b.vegetation(
+            ["ficus0", "ficus1", "ficus2"][v],
+            // Hundido: las raíces del escaneo quedan asentadas (la variante
+            // 2 trae raíces rastreras que sin hundir parecen tentáculos).
+            Transform::from_xyz(x, if v == 2 { -0.22 } else { -0.05 }, z)
+                .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
+                .with_scale(Vec3::new(sxz, s * 1.04, sxz)),
+            65.0,
+        );
+    });
 }
 
 /// Palmera datilera CC0 (Mint): hi 19.602 tris, lo 8.060 a partir de 75 m.
@@ -2535,36 +2589,42 @@ fn ficus_s(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
 /// girando sobre la base para que siga asentada.
 fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
     assert_off_roadway(x, z, "palmera");
-    b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.8, 2.2, 0.8));
-    let yaw = veg_yaw(x, z);
-    let lean = 0.03 + ((x + z) * 0.37).sin().abs() * 0.085;
-    let rot = Quat::from_rotation_y(yaw) * Quat::from_axis_angle(Vec3::X, lean);
-    b.vegetation(
-        "palmera",
-        Transform::from_xyz(x, -0.03, z)
-            .with_rotation(rot)
-            .with_scale(Vec3::new(height * 0.26, height, height * 0.26)),
-        75.0,
-    );
+    b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), height, |b| {
+        b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.8, 2.2, 0.8));
+        let yaw = veg_yaw(x, z);
+        let lean = 0.03 + ((x + z) * 0.37).sin().abs() * 0.085;
+        let rot = Quat::from_rotation_y(yaw) * Quat::from_axis_angle(Vec3::X, lean);
+        b.vegetation(
+            "palmera",
+            Transform::from_xyz(x, -0.03, z)
+                .with_rotation(rot)
+                .with_scale(Vec3::new(height * 0.26, height, height * 0.26)),
+            75.0,
+        );
+    });
 }
 
 /// Farola Meshy de Nico (7,6 m, brazos en lo alto) en el sitio de la de
 /// racimo procedural, con colisión simple del poste.
 fn lamp_cluster(b: &mut Builder, x: f32, z: f32) {
-    b.meshy("farola", Transform::from_xyz(x, 0.0, z), 30.0);
-    b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.45, 2.4, 0.45));
+    b.prop(PropKind::Lamp, Vec3::new(x, 0.0, z), 7.6, |b| {
+        b.meshy("farola", Transform::from_xyz(x, 0.0, z), 30.0);
+        b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.45, 2.4, 0.45));
+    });
 }
 
 /// Banco Meshy de Nico (1,9 m, frente a +Z local como el procedural) con
 /// colisión simple girada.
 fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
-    let rot = Quat::from_rotation_y(yaw_deg.to_radians());
-    b.meshy(
-        "banco",
-        Transform::from_xyz(x, 0.0, z).with_rotation(rot),
-        20.0,
-    );
-    b.collider_rot(Vec3::new(x, 0.42, z), Vec3::new(1.9, 0.85, 0.8), rot);
+    b.prop(PropKind::Bench, Vec3::new(x, 0.0, z), 0.85, |b| {
+        let rot = Quat::from_rotation_y(yaw_deg.to_radians());
+        b.meshy(
+            "banco",
+            Transform::from_xyz(x, 0.0, z).with_rotation(rot),
+            20.0,
+        );
+        b.collider_rot(Vec3::new(x, 0.42, z), Vec3::new(1.9, 0.85, 0.8), rot);
+    });
 }
 
 /// --- Kit modular de la plaza (docs/KIT_MODULAR.md) ---
@@ -2579,50 +2639,52 @@ fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
 /// `flower` añade buganvilla magenta sobre el verde.
 fn kit_planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
     assert_off_roadway(x, z, "macetero del kit");
-    let black = b.pal.macetero.clone();
-    let rot = Quat::from_rotation_y(yaw);
-    // Cuenco: cilindro ancho y bajo con borde, sobre tres ruedas.
-    b.kit_piece(
-        "macetero_cuenco",
-        Cylinder::new(1.12, 0.62).into(),
-        &black,
-        Transform::from_xyz(x, 0.52, z).with_rotation(rot),
-    );
-    b.kit_piece(
-        "macetero_borde",
-        Torus::new(1.10, 0.09).into(),
-        &black,
-        Transform::from_xyz(x, 0.84, z)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-    );
-    b.kit_piece(
-        "macetero_tierra",
-        Cylinder::new(1.02, 0.08).into(),
-        &b.pal.soil.clone(),
-        Transform::from_xyz(x, 0.82, z),
-    );
-    for i in 0..3 {
-        let a = yaw + i as f32 * std::f32::consts::TAU / 3.0;
+    b.prop(PropKind::Planter, Vec3::new(x, 0.0, z), 1.8, |b| {
+        let black = b.pal.macetero.clone();
+        let rot = Quat::from_rotation_y(yaw);
+        // Cuenco: cilindro ancho y bajo con borde, sobre tres ruedas.
         b.kit_piece(
-            "macetero_rueda",
-            Sphere::new(0.16).into(),
+            "macetero_cuenco",
+            Cylinder::new(1.12, 0.62).into(),
             &black,
-            Transform::from_xyz(x + 0.78 * a.cos(), 0.16, z + 0.78 * a.sin()),
+            Transform::from_xyz(x, 0.52, z).with_rotation(rot),
         );
-    }
-    // Arbusto denso que desborda el cuenco.
-    b.kit_piece(
-        "macetero_arbusto",
-        Sphere::new(1.0).into(),
-        &b.pal.seto_claro.clone(),
-        Transform::from_xyz(x, 1.18, z)
-            .with_rotation(rot)
-            .with_scale(Vec3::new(1.12, 0.62, 1.12)),
-    );
-    if flower {
-        kit_bougainvillea(b, x, 1.36, z, 0.85);
-    }
-    b.collider(Vec3::new(x, 0.6, z), Vec3::new(2.3, 1.2, 2.3));
+        b.kit_piece(
+            "macetero_borde",
+            Torus::new(1.10, 0.09).into(),
+            &black,
+            Transform::from_xyz(x, 0.84, z)
+                .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+        );
+        b.kit_piece(
+            "macetero_tierra",
+            Cylinder::new(1.02, 0.08).into(),
+            &b.pal.soil.clone(),
+            Transform::from_xyz(x, 0.82, z),
+        );
+        for i in 0..3 {
+            let a = yaw + i as f32 * std::f32::consts::TAU / 3.0;
+            b.kit_piece(
+                "macetero_rueda",
+                Sphere::new(0.16).into(),
+                &black,
+                Transform::from_xyz(x + 0.78 * a.cos(), 0.16, z + 0.78 * a.sin()),
+            );
+        }
+        // Arbusto denso que desborda el cuenco.
+        b.kit_piece(
+            "macetero_arbusto",
+            Sphere::new(1.0).into(),
+            &b.pal.seto_claro.clone(),
+            Transform::from_xyz(x, 1.18, z)
+                .with_rotation(rot)
+                .with_scale(Vec3::new(1.12, 0.62, 1.12)),
+        );
+        if flower {
+            kit_bougainvillea(b, x, 1.36, z, 0.85);
+        }
+        b.collider(Vec3::new(x, 0.6, z), Vec3::new(2.3, 1.2, 2.3));
+    });
 }
 
 /// Mancha de buganvilla magenta: cúpula baja de hoja teñida sobre el
@@ -2642,15 +2704,17 @@ fn kit_bougainvillea(b: &mut Builder, x: f32, y: f32, z: f32, scale: f32) {
 /// Bola de topiaria oscura recortada (anillo del monumento, fotos).
 fn kit_topiary(b: &mut Builder, x: f32, z: f32, r: f32) {
     assert_off_roadway(x, z, "topiaria del kit");
-    b.kit_piece(
-        "topiaria",
-        Sphere::new(1.0).into(),
-        &b.pal.seto_tex.clone(),
-        Transform::from_xyz(x, r * 0.82, z)
-            .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
-            .with_scale(Vec3::new(r, r * 0.88, r)),
-    );
-    b.collider(Vec3::new(x, 0.5, z), Vec3::new(r * 1.7, 1.0, r * 1.7));
+    b.prop(PropKind::Planter, Vec3::new(x, 0.0, z), r * 1.7, |b| {
+        b.kit_piece(
+            "topiaria",
+            Sphere::new(1.0).into(),
+            &b.pal.seto_tex.clone(),
+            Transform::from_xyz(x, r * 0.82, z)
+                .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
+                .with_scale(Vec3::new(r, r * 0.88, r)),
+        );
+        b.collider(Vec3::new(x, 0.5, z), Vec3::new(r * 1.7, 1.0, r * 1.7));
+    });
 }
 
 /// Parterre de flores rojas con gramíneas en el arco sureste del
@@ -2699,73 +2763,77 @@ fn kit_flower_parterre(b: &mut Builder, cx: f32, cz: f32) {
 /// explanada: mástil claro muy alto junto al monumento).
 fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
     assert_off_roadway(x, z, "farola mástil del kit");
-    let metal = b.pal.terrace_metal.clone();
-    b.kit_piece(
-        "mastil",
-        Cylinder::new(0.09, 9.5).into(),
-        &metal,
-        Transform::from_xyz(x, 4.75, z),
-    );
-    for (dy, len) in [(8.1f32, 0.9f32), (8.9, 0.7), (9.45, 0.5)] {
+    b.prop(PropKind::Lamp, Vec3::new(x, 0.0, z), 9.5, |b| {
+        let metal = b.pal.terrace_metal.clone();
         b.kit_piece(
-            "mastil_brazo",
-            Cylinder::new(0.045, 1.0).into(),
+            "mastil",
+            Cylinder::new(0.09, 9.5).into(),
             &metal,
-            Transform::from_xyz(x, dy, z)
-                .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
-                .with_scale(Vec3::new(1.0, len, 1.0)),
+            Transform::from_xyz(x, 4.75, z),
         );
-        for sgn in [-1.0f32, 1.0] {
+        for (dy, len) in [(8.1f32, 0.9f32), (8.9, 0.7), (9.45, 0.5)] {
             b.kit_piece(
-                "mastil_foco",
-                Sphere::new(0.13).into(),
-                &b.pal.clock_face.clone(),
-                Transform::from_xyz(x + sgn * len * 0.5, dy - 0.08, z),
+                "mastil_brazo",
+                Cylinder::new(0.045, 1.0).into(),
+                &metal,
+                Transform::from_xyz(x, dy, z)
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
+                    .with_scale(Vec3::new(1.0, len, 1.0)),
             );
+            for sgn in [-1.0f32, 1.0] {
+                b.kit_piece(
+                    "mastil_foco",
+                    Sphere::new(0.13).into(),
+                    &b.pal.clock_face.clone(),
+                    Transform::from_xyz(x + sgn * len * 0.5, dy - 0.08, z),
+                );
+            }
         }
-    }
-    b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.4, 2.4, 0.4));
+        b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.4, 2.4, 0.4));
+    });
 }
 
 /// Caseta blanca con cubierta de teja (foto desde les Avingudes, a la
 /// izquierda entre el arbolado).
 fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
     assert_off_roadway(x, z, "caseta del kit");
-    let white = b.pal.white.clone();
-    let rot = Quat::from_rotation_y(yaw);
-    b.box_rot(Vec3::new(x, 1.45, z), Vec3::new(4.6, 2.9, 3.6), rot, &white);
-    b.box_rot(
-        Vec3::new(x, 0.25, z),
-        Vec3::new(4.9, 0.5, 3.9),
-        rot,
-        &b.pal.piedra.clone(),
-    );
-    // Cubierta a dos aguas de teja con alero.
-    for sgn in [-1.0f32, 1.0] {
-        let (ox, oz) = (sgn * 1.15 * yaw.cos(), -sgn * 1.15 * yaw.sin());
+    b.prop(PropKind::Shelter, Vec3::new(x, 0.0, z), 4.3, |b| {
+        let white = b.pal.white.clone();
+        let rot = Quat::from_rotation_y(yaw);
+        b.box_rot(Vec3::new(x, 1.45, z), Vec3::new(4.6, 2.9, 3.6), rot, &white);
         b.box_rot(
-            Vec3::new(x + ox, 3.55, z + oz),
-            Vec3::new(3.1, 0.16, 4.3),
-            rot * Quat::from_rotation_z(-sgn * 0.52),
-            &b.pal.teja_tex.clone(),
+            Vec3::new(x, 0.25, z),
+            Vec3::new(4.9, 0.5, 3.9),
+            rot,
+            &b.pal.piedra.clone(),
         );
-    }
-    // Puerta y ventanuco redondo en el frente (+Z local girado).
-    let (fx, fz) = (yaw.sin(), yaw.cos());
-    b.box_rot(
-        Vec3::new(x + fx * 1.84, 1.15, z + fz * 1.84),
-        Vec3::new(0.95, 2.1, 0.08),
-        rot,
-        &b.pal.wood.clone(),
-    );
-    b.cylinder_rot(
-        Vec3::new(x + fx * 1.86, 2.45, z + fz * 1.86),
-        0.30,
-        0.08,
-        rot * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        &b.pal.glass_dark.clone(),
-    );
-    b.collider_rot(Vec3::new(x, 1.5, z), Vec3::new(4.8, 3.0, 3.8), rot);
+        // Cubierta a dos aguas de teja con alero.
+        for sgn in [-1.0f32, 1.0] {
+            let (ox, oz) = (sgn * 1.15 * yaw.cos(), -sgn * 1.15 * yaw.sin());
+            b.box_rot(
+                Vec3::new(x + ox, 3.55, z + oz),
+                Vec3::new(3.1, 0.16, 4.3),
+                rot * Quat::from_rotation_z(-sgn * 0.52),
+                &b.pal.teja_tex.clone(),
+            );
+        }
+        // Puerta y ventanuco redondo en el frente (+Z local girado).
+        let (fx, fz) = (yaw.sin(), yaw.cos());
+        b.box_rot(
+            Vec3::new(x + fx * 1.84, 1.15, z + fz * 1.84),
+            Vec3::new(0.95, 2.1, 0.08),
+            rot,
+            &b.pal.wood.clone(),
+        );
+        b.cylinder_rot(
+            Vec3::new(x + fx * 1.86, 2.45, z + fz * 1.86),
+            0.30,
+            0.08,
+            rot * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            &b.pal.glass_dark.clone(),
+        );
+        b.collider_rot(Vec3::new(x, 1.5, z), Vec3::new(4.8, 3.0, 3.8), rot);
+    });
 }
 
 /// Mobiliario urbano: papeleras y bolardos procedurales del proyecto (CC0,
@@ -2842,22 +2910,26 @@ fn street_props(b: &mut Builder) {
 
 /// Papelera cilíndrica verde oscuro con aro y boca.
 fn litter_bin(b: &mut Builder, x: f32, z: f32) {
-    let iron = b.pal.iron.clone();
-    let green = b.pal.hedge.clone();
-    b.cylinder(Vec3::new(x, 0.38, z), 0.27, 0.76, &green);
-    b.cylinder(Vec3::new(x, 0.78, z), 0.30, 0.07, &iron);
-    b.cylinder(Vec3::new(x, 0.83, z), 0.20, 0.04, &iron);
-    b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.55, 0.8, 0.55));
+    b.prop(PropKind::Bin, Vec3::new(x, 0.0, z), 0.85, |b| {
+        let iron = b.pal.iron.clone();
+        let green = b.pal.hedge.clone();
+        b.cylinder(Vec3::new(x, 0.38, z), 0.27, 0.76, &green);
+        b.cylinder(Vec3::new(x, 0.78, z), 0.30, 0.07, &iron);
+        b.cylinder(Vec3::new(x, 0.83, z), 0.20, 0.04, &iron);
+        b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.55, 0.8, 0.55));
+    });
 }
 
 /// Bolardo de fundición con banda clara.
 fn bollard(b: &mut Builder, x: f32, z: f32) {
-    let iron = b.pal.iron.clone();
-    let white = b.pal.white.clone();
-    b.cylinder(Vec3::new(x, 0.38, z), 0.09, 0.76, &iron);
-    b.cylinder(Vec3::new(x, 0.62, z), 0.095, 0.12, &white);
-    b.sphere(Vec3::new(x, 0.78, z), 0.09, Vec3::new(1.0, 0.6, 1.0), &iron);
-    b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.2, 0.8, 0.2));
+    b.prop(PropKind::Bollard, Vec3::new(x, 0.0, z), 0.8, |b| {
+        let iron = b.pal.iron.clone();
+        let white = b.pal.white.clone();
+        b.cylinder(Vec3::new(x, 0.38, z), 0.09, 0.76, &iron);
+        b.cylinder(Vec3::new(x, 0.62, z), 0.095, 0.12, &white);
+        b.sphere(Vec3::new(x, 0.78, z), 0.09, Vec3::new(1.0, 0.6, 1.0), &iron);
+        b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.2, 0.8, 0.2));
+    });
 }
 
 #[cfg(test)]

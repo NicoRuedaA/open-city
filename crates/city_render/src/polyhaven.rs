@@ -90,22 +90,27 @@ const PIECES: &[Piece] = &[
     Piece { name: "lampara_techo", x: -0.7, z: -10.55, y: 3.05, yaw_deg: 0.0, collider: None },
 ];
 
-/// Amuebla la habitación piloto y devuelve las cajas de colisión
-/// (centro, tamaño, rotación) para la física, como los props de la plaza.
+/// Amuebla la habitación piloto. Cada mueble es un [`crate::breakable::Breakable`]:
+/// `city_app::blast` le pone la colisión y el daño.
 pub fn spawn_habitacion_piloto(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     assets: &AssetServer,
-) -> Vec<(Vec3, Vec3, Quat)> {
-    let mut colliders = Vec::new();
+) {
+    let mut shelf = None;
     for p in PIECES {
         let pos = Vec3::new(PARCEL_CENTER.x - p.x, p.y, PARCEL_CENTER.y - p.z);
         let rot = Quat::from_rotation_y((p.yaw_deg + 180.0).to_radians());
-        spawn_polyhaven(commands, assets, p.name, Transform::from_translation(pos).with_rotation(rot));
-        if let Some(size) = p.collider {
-            let center = pos + Vec3::new(0.0, size.y / 2.0, 0.0);
-            colliders.push((center, size, rot));
+        let tf = Transform::from_translation(pos).with_rotation(rot);
+        let e = spawn_polyhaven(commands, assets, p.name, tf);
+        if p.name == "estanteria" {
+            shelf = Some((e, tf));
+        }
+        // La lámpara de techo cuelga de su origen: no se apoya, se queda.
+        if p.name != "lampara_techo" {
+            let size = p.collider.unwrap_or(Vec3::new(0.3, 0.45, 0.3));
+            commands.entity(e).insert(crate::breakable::Breakable::furniture(size, p.collider.is_some()));
         }
     }
     // Alfombra procedural bajo la mesa baja: base y cenefa, sin colisión.
@@ -151,11 +156,18 @@ pub fn spawn_habitacion_piloto(
                 x += 0.06; // hueco entre grupos
                 continue;
             }
+            // Cuelga de la estantería: si se mueve o se rompe, van con ella.
+            let mut tf = Transform::from_xyz(x + w / 2.0, FLOOR_Y + board_y + h / 2.0, 248.20);
+            let (parent, shelf_tf) = shelf.expect("la estantería está en PIECES");
+            let to_shelf = shelf_tf.rotation.inverse();
+            tf.translation = to_shelf * (tf.translation - shelf_tf.translation);
+            tf.rotation = to_shelf;
             commands.spawn((
+                ChildOf(parent),
                 Name::new("libro piloto"),
                 Mesh3d(meshes.add(Cuboid::new(w, h, 0.20))),
                 MeshMaterial3d(spine_mats[(rnd() * 6.0) as usize % 6].clone()),
-                Transform::from_xyz(x + w / 2.0, FLOOR_Y + board_y + h / 2.0, 248.20),
+                tf,
             ));
             x += w + 0.002;
         }
@@ -176,7 +188,6 @@ pub fn spawn_habitacion_piloto(
             Transform::from_xyz(PARCEL_CENTER.x - x, 2.3, PARCEL_CENTER.y - z),
         ));
     }
-    colliders
 }
 
 #[cfg(test)]

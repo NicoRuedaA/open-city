@@ -30,6 +30,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleIntent, CHASSIS_SIZE_M, MASS_KG};
+use city_render::breakable::Vida;
 use city_render::destruction::Puff;
 
 /// Velocidad mínima (m/s) para atropellar; por debajo el peatón se aparta.
@@ -54,6 +55,8 @@ pub struct VehicleDamage {
     /// solver la frene.
     prev_vel: Vec3,
     smoke_in: f32,
+    /// Calcinado y ya frío: no echa más humo.
+    pub burnt_out: bool,
     /// Transformaciones originales de las piezas visuales (deformación).
     parts: Vec<(Entity, Transform)>,
     captured: bool,
@@ -61,7 +64,15 @@ pub struct VehicleDamage {
 
 impl Default for VehicleDamage {
     fn default() -> Self {
-        Self { health: 1.0, stage: 0, applied_stage: 0, prev_vel: Vec3::ZERO, smoke_in: 0.0, parts: Vec::new(), captured: false }
+        Self { health: 1.0, stage: 0, applied_stage: 0, prev_vel: Vec3::ZERO, smoke_in: 0.0, burnt_out: false, parts: Vec::new(), captured: false }
+    }
+}
+
+impl VehicleDamage {
+    /// Quita salud (parte de 1) y pide la deformación que toque.
+    pub fn hurt(&mut self, loss: f32) {
+        self.health = (self.health - loss).clamp(0.0, 1.0);
+        self.stage = self.stage.max(damage_stage(self.health));
     }
 }
 
@@ -74,8 +85,31 @@ pub struct KnockedDown {
     airborne: bool,
     /// Cota del centro al caminar (para levantarse a la misma altura).
     base_y: f32,
+    /// Cota del origen una vez tendido.
+    floor_y: f32,
     start: Vec3,
     spin: f32,
+}
+
+impl KnockedDown {
+    /// Despedido por una explosión o una bala. `feet_origin`: el origen del
+    /// modelo está en los pies (multitud de la plaza) y no en el centro.
+    pub fn thrown(t: &Transform, vel: Vec3, feet_origin: bool) -> Self {
+        Self {
+            vel,
+            down_s: 3.5,
+            airborne: true,
+            base_y: t.translation.y,
+            floor_y: lying_y(t.translation.y, feet_origin),
+            start: t.translation,
+            spin: 5.0,
+        }
+    }
+}
+
+/// Cota del origen con el cuerpo tendido en el suelo.
+fn lying_y(base_y: f32, feet_origin: bool) -> f32 {
+    if feet_origin { base_y + 0.15 } else { base_y - HALF_HEIGHT + 0.32 }
 }
 
 /// Peatón huyendo tras el susto/atropello: restaura su velocidad al acabar.
@@ -296,7 +330,7 @@ fn smoke(
 ) {
     let dt = time.delta_secs();
     for (t, vel, mut dmg) in &mut cars {
-        if dmg.health > 0.55 {
+        if dmg.health > 0.55 || dmg.burnt_out {
             continue;
         }
         dmg.smoke_in -= dt;
@@ -390,6 +424,7 @@ fn run_over(
                 down_s: 3.5,
                 airborne: true,
                 base_y: t.translation.y,
+                floor_y: lying_y(t.translation.y, crowd.is_some()),
                 start: t.translation,
                 spin: if to_ped.dot(ct.rotation * Vec3::X) >= 0.0 { 5.0 } else { -5.0 },
             });
@@ -438,16 +473,17 @@ fn knocked_down(
     mut commands: Commands,
     driving: Res<Driving>,
     cars: Query<&Transform, With<Vehicle>>,
-    mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>), Without<Vehicle>>,
+    player: Query<&Transform, (With<PlayerCharacter>, Without<KnockedDown>)>,
+    mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Vida>, Has<crate::police::Police>), (Without<Vehicle>, Without<PlayerCharacter>)>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let car_pos = driving.0.and_then(|e| cars.get(e).ok()).map(|t| t.translation);
-    for (e, mut t, mut kd, ped, crowd) in &mut peds {
+    for (e, mut t, mut kd, ped, crowd, vida, police) in &mut peds {
         if kd.airborne {
             kd.vel.y -= 9.81 * dt;
             t.translation += kd.vel * dt;
             t.rotation *= Quat::from_rotation_x(kd.spin * dt);
-            let floor = kd.base_y - HALF_HEIGHT + 0.32;
+            let floor = kd.floor_y;
             if t.translation.y <= floor {
                 t.translation.y = floor;
                 kd.airborne = false;
@@ -463,6 +499,18 @@ fn knocked_down(
         kd.down_s -= dt;
         if kd.down_s > 0.0 {
             continue;
+        }
+        // Muerto: se queda tendido mientras el jugador esté cerca. Al alejarse,
+        // el policía desaparece y el civil vuelve a su paseo como otra persona.
+        if let Some(mut vida) = vida && vida.hp <= 0.0 {
+            if player.single().is_ok_and(|p| p.translation.distance(t.translation) < 45.0) {
+                continue;
+            }
+            if police {
+                commands.entity(e).despawn();
+                continue;
+            }
+            vida.hp = vida.max;
         }
         // Se levanta y huye en dirección contraria al coche (o a donde cayó).
         let away = car_pos

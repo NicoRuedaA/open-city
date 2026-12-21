@@ -1,0 +1,180 @@
+//! Objetos que reaccionan a las explosiones (mobiliario urbano, árboles,
+//! estatuas y muebles). Aquí solo se describen: vida, masa y cajas de
+//! choque. La física y el daño los pone `city_app::blast`.
+//!
+//! La entidad con [`Breakable`] es la raíz del objeto: sus mallas son hijas,
+//! así que mover, tumbar o borrar la raíz mueve el objeto entero.
+
+use bevy::prelude::*;
+
+/// Clase de objeto: decide vida, masa y qué le pasa al romperse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PropKind {
+    /// Árbol o palmera: se parte por la base y cae entero.
+    Tree,
+    /// Farola o mástil: se tumba.
+    Lamp,
+    /// Estatua: aguanta mucho; al vencer, cae del pedestal.
+    Statue,
+    /// Reloj de pie.
+    Clock,
+    Bench,
+    Bin,
+    Bollard,
+    /// Macetero o bola de topiaria.
+    Planter,
+    /// Marquesina, quiosco o caseta: no se mueve, se rompe.
+    Shelter,
+    /// Mueble: se desplaza y se rompe.
+    Furniture,
+    /// Tabique o panel de interior: no se mueve, se rompe.
+    Panel,
+}
+
+impl PropKind {
+    /// Puntos de vida. Referencia: un paño de fachada tiene 400 y un misil
+    /// hace 1.100 en el centro.
+    pub fn max_hp(self) -> f32 {
+        match self {
+            Self::Tree => 450.0,
+            Self::Lamp => 220.0,
+            Self::Statue => 1500.0,
+            Self::Clock => 300.0,
+            Self::Bench => 200.0,
+            Self::Bin => 90.0,
+            Self::Bollard => 300.0,
+            Self::Planter => 260.0,
+            Self::Shelter => 600.0,
+            Self::Furniture => 140.0,
+            Self::Panel => 200.0,
+        }
+    }
+
+    pub fn mass_kg(self) -> f32 {
+        match self {
+            Self::Tree => 900.0,
+            Self::Lamp => 160.0,
+            Self::Statue => 1800.0,
+            Self::Clock => 250.0,
+            Self::Bench => 90.0,
+            Self::Bin => 25.0,
+            Self::Bollard => 60.0,
+            Self::Planter => 300.0,
+            Self::Shelter => 2500.0,
+            Self::Furniture => 45.0,
+            Self::Panel => 200.0,
+        }
+    }
+
+    /// Al quedarse sin vida se tumba entero en vez de romperse en trozos.
+    pub fn topples(self) -> bool {
+        matches!(self, Self::Tree | Self::Lamp | Self::Statue | Self::Clock)
+    }
+
+    /// Un golpe que no lo rompe lo desplaza.
+    pub fn slides(self) -> bool {
+        matches!(self, Self::Bench | Self::Bin | Self::Planter | Self::Furniture)
+    }
+
+    /// Color de los trozos.
+    pub fn color(self) -> [f32; 3] {
+        match self {
+            Self::Tree => [0.36, 0.28, 0.20],
+            Self::Lamp | Self::Bin | Self::Bollard => [0.24, 0.25, 0.26],
+            Self::Statue => [0.22, 0.32, 0.32],
+            Self::Clock => [0.30, 0.31, 0.32],
+            Self::Bench | Self::Furniture => [0.45, 0.32, 0.21],
+            Self::Planter => [0.22, 0.28, 0.16],
+            Self::Shelter => [0.62, 0.60, 0.55],
+            Self::Panel => [0.70, 0.68, 0.63],
+        }
+    }
+}
+
+/// Caja de choque local a la raíz.
+#[derive(Debug, Clone, Copy)]
+pub struct PropBox {
+    pub center: Vec3,
+    pub size: Vec3,
+    pub rot: Quat,
+}
+
+/// Vida común de objetos, muebles y personas. Los paños de edificio la
+/// llevan en su nodo (se guarda con la partida) y los coches en
+/// `VehicleDamage`, que además controla su deformación.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Vida {
+    pub hp: f32,
+    pub max: f32,
+}
+
+impl Vida {
+    pub fn new(max: f32) -> Self {
+        Self { hp: max, max }
+    }
+}
+
+/// Objeto ya tumbado: el siguiente golpe que lo venza lo rompe en trozos.
+#[derive(Component)]
+pub struct Fallen;
+
+#[derive(Component, Debug, Clone)]
+pub struct Breakable {
+    pub kind: PropKind,
+    /// Alto total (m): brazo con el que cae lo que se tumba.
+    pub height_m: f32,
+    pub boxes: Vec<PropBox>,
+    /// `false`: adorno sin colisión hasta que algo lo mueve.
+    pub solid: bool,
+}
+
+impl Breakable {
+    pub fn new(kind: PropKind, height_m: f32, boxes: Vec<PropBox>) -> Self {
+        Self { kind, height_m, boxes, solid: true }
+    }
+
+    /// Mueble de una sola caja apoyada en el origen.
+    pub fn furniture(size: Vec3, solid: bool) -> Self {
+        Self {
+            solid,
+            ..Self::new(
+                PropKind::Furniture,
+                size.y,
+                vec![PropBox { center: Vec3::Y * size.y / 2.0, size, rot: Quat::IDENTITY }],
+            )
+        }
+    }
+
+    /// Punto del objeto más cercano a `p` (mundo), con la raíz en `tf`.
+    pub fn closest_point(&self, tf: &Transform, p: Vec3) -> Vec3 {
+        let local = tf.compute_affine().inverse().transform_point3(p);
+        self.boxes
+            .iter()
+            .map(|b| {
+                let q = b.rot.inverse() * (local - b.center);
+                let h = b.size / 2.0;
+                tf.transform_point(b.center + b.rot * q.clamp(-h, h))
+            })
+            .min_by(|a, b| a.distance_squared(p).total_cmp(&b.distance_squared(p)))
+            .unwrap_or(tf.translation)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closest_point_uses_the_surface_not_the_center() {
+        let b = Breakable::furniture(Vec3::new(2.0, 1.0, 1.0), true);
+        let tf = Transform::from_xyz(10.0, 0.0, 0.0);
+        // A 1 m del canto, aunque el centro esté a 2 m.
+        assert!((b.closest_point(&tf, Vec3::new(12.0, 0.5, 0.0)) - Vec3::new(11.0, 0.5, 0.0)).length() < 1e-4);
+        // Girado 90°: ahora el lado largo va en Z.
+        let tf = tf.with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
+        assert!((b.closest_point(&tf, Vec3::new(12.0, 0.5, 0.0)) - Vec3::new(10.5, 0.5, 0.0)).length() < 1e-4);
+        // Dentro: distancia cero.
+        let inside = Vec3::new(10.0, 0.5, 0.3);
+        assert!(b.closest_point(&tf, inside).distance(inside) < 1e-4);
+    }
+}
