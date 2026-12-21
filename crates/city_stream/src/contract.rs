@@ -66,6 +66,14 @@ pub struct PortalPart {
     pub kind: PortalPartKind,
 }
 
+/// Mueble suelto de un edificio (`prop_<uid>_mesh` / `prop_<uid>_col`).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PropPart {
+    pub parcel: ParcelId,
+    pub uid: u32,
+    pub col: bool,
+}
+
 /// `room_vol_<planta>_<id>`: caja AABB invisible para la oclusión de Etapa 1 (documento 04 §1).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RoomVolume {
@@ -119,6 +127,14 @@ pub fn tag_ready_layers(
                 }
                 ContractNode::NavLink { id, is_b } => {
                     commands.entity(e).insert(NavLinkEnd { parcel, id, is_b });
+                }
+                ContractNode::Prop { uid, col } => {
+                    commands.entity(e).insert(PropPart { parcel, uid, col });
+                    if col {
+                        for d in children.iter_descendants(e) {
+                            commands.entity(d).insert(PropPart { parcel, uid, col });
+                        }
+                    }
                 }
                 ContractNode::StaticCol(_) | ContractNode::Lod2Proxy => {}
             }

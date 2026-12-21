@@ -34,9 +34,42 @@ use bevy::camera::primitives::Aabb;
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
 use city_stream::{
-    BlastBreaks, Collapsing, Debris, LayerShown, MeshLayer, ParcelLayerRoot, RubbleMound, StructActive,
-    StructMesh,
+    BlastBreaks, Collapsing, Debris, LayerShown, LoadedParcels, MeshLayer, ParcelLayerRoot, RubbleMound,
+    StructActive, StructMesh,
 };
+
+/// Trozos creados desde el arranque: orden de nacimiento y semilla.
+#[derive(Resource, Default, Debug)]
+pub struct Born(u32);
+
+/// Trozo encajado que vibraba sin parar y ha quedado fijo. Rebotaba contra la
+/// pila y la despertaba entera cada segundo. Se suelta con [`unfreeze`].
+#[derive(Component, Debug)]
+pub struct Frozen;
+
+/// Devuelve un trozo fijo al movimiento.
+pub fn unfreeze(commands: &mut Commands, e: Entity) {
+    commands.entity(e).remove::<Frozen>().insert(RigidBody::Dynamic);
+}
+
+/// Pieza que ha perdido el apoyo: cae entera, con su aspecto, y se rompe al
+/// chocar. Sus mallas son hijas.
+#[derive(Component, Debug)]
+pub struct FallingPiece {
+    parcel: city_types::ParcelId,
+    node: city_types::StructuralNodeId,
+    seed: u32,
+    age: f32,
+    /// Velocidad vertical máxima alcanzada: el golpe se nota al frenar.
+    fastest: f32,
+    /// Velocidad del fotograma anterior.
+    before: Vec3,
+    interior_only: bool,
+    broken: bool,
+}
+
+/// Frenazo (m/s) que rompe una pieza al chocar.
+const IMPACT_MS: f32 = 1.6;
 
 /// Fragmentos máximos por nodo colapsado.
 pub const DEBRIS_MAX_PER_NODE: usize = 128;
@@ -66,6 +99,8 @@ pub struct DebrisConfig {
     /// quieto a la vista, aunque vibre.
     pub still_radius_m: f32,
     pub still_after_s: f32,
+    /// Si tras este tiempo (s) sigue vibrando en su sitio, queda fijo.
+    pub freeze_after_s: f32,
 }
 
 /// Reposo de un fragmento, para la vigilancia de `step_collapsing`.
@@ -78,7 +113,7 @@ pub struct Rest {
 
 impl Default for DebrisConfig {
     fn default() -> Self {
-        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0 }
+        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, freeze_after_s: 4.0 }
     }
 }
 /// Fragmentos máximos creados en un solo fotograma. Una cascada puede
@@ -142,6 +177,7 @@ fn seed_of(parcel: city_types::ParcelId, node: city_types::StructuralNodeId) -> 
 pub fn mark_collapsing(
     mut commands: Commands,
     mut blast: Option<ResMut<BlastBreaks>>,
+    parcels: Option<Res<LoadedParcels>>,
     nodes: Query<(Entity, Ref<StructActive>, &StructMesh, &Children, &Transform, &GlobalTransform), Without<Collapsing>>,
     prims: Query<(&Aabb, &GlobalTransform)>,
 ) {
@@ -168,7 +204,11 @@ pub fn mark_collapsing(
         let hit = blast.as_ref().and_then(|b| b.0.get(&(mesh.parcel, mesh.node)).copied());
         commands.entity(e).insert(Collapsing {
             age: 0.0,
-            delay: hit.unwrap_or_else(|| collapse_delay_s(base_y, seed)),
+            // Con contactos reales, las oleadas del grafo ya dan el ritmo.
+            delay: hit.unwrap_or_else(|| {
+                let waves = parcels.as_ref().and_then(|p| p.0.get(&mesh.parcel)).is_some_and(|p| !p.graph.boxes(mesh.node).is_empty());
+                if waves { (seed % 60) as f32 / 1000.0 } else { collapse_delay_s(base_y, seed) }
+            }),
             blast: hit.is_some(),
             seed,
             base_pos: tf.translation.to_array(),
@@ -280,7 +320,8 @@ fn node_surfaces(
 pub fn step_collapsing(
     time: Res<Time>,
     mut commands: Commands,
-    mut born: Local<u32>,
+    // En una tupla: un sistema admite 16 parámetros como mucho.
+    (mut born, parcels): (ResMut<Born>, Option<Res<LoadedParcels>>),
     cfg: Res<DebrisConfig>,
     meshes: Option<Res<Assets<Mesh>>>,
     materials: Option<Res<Assets<StandardMaterial>>>,
@@ -292,11 +333,11 @@ pub fn step_collapsing(
         &Aabb,
     )>,
     parents: Query<&ChildOf>,
-    roots: Query<&LayerShown, With<ParcelLayerRoot>>,
-    existing: Query<(Entity, &Debris, Has<Sleeping>)>,
+    roots: Query<(&LayerShown, &GlobalTransform), With<ParcelLayerRoot>>,
+    existing: Query<(Entity, &Debris, Has<Sleeping>, Has<Frozen>)>,
     // Opcional: hay tests ECS sin Avian montado (f1_ecs_collapse).
     spatial: Option<SpatialQuery>,
-    debris_q: Query<(Entity, &Debris, &Transform, &LinearVelocity, Has<Sleeping>), Without<Collapsing>>,
+    debris_q: Query<(Entity, &Debris, &Transform, &LinearVelocity, Has<Sleeping>, Has<Frozen>), Without<Collapsing>>,
     mut still_s: Local<std::collections::HashMap<Entity, f32>>,
     mut watchdog: Local<(f32, u32)>,
     mut rest: Local<std::collections::HashMap<Entity, Rest>>,
@@ -314,7 +355,7 @@ pub fn step_collapsing(
     if watchdog.0 >= 0.05 {
         watchdog.0 = 0.0;
         watchdog.1 = (watchdog.1 + 1) % 8;
-        for (e, d, tf, vel, sleeping) in &debris_q {
+        for (e, d, tf, vel, sleeping, frozen) in &debris_q {
             if (d.seed >> 8) % 8 != watchdog.1 {
                 continue;
             }
@@ -330,15 +371,19 @@ pub fn step_collapsing(
                 if std::mem::take(&mut r.relaxed) {
                     commands.entity(e).insert(SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular });
                 }
-            } else if !sleeping && !r.relaxed {
+            } else if !sleeping && !frozen {
                 r.still_s += 0.4;
-                if r.still_s >= cfg.still_after_s {
+                if r.still_s >= cfg.freeze_after_s {
+                    commands.entity(e).insert((RigidBody::Static, Frozen, LinearVelocity::ZERO, AngularVelocity::ZERO));
+                    continue;
+                }
+                if r.still_s >= cfg.still_after_s && !r.relaxed {
                     r.relaxed = true;
                     commands.entity(e).insert(SleepThreshold { linear: 2.0, angular: 12.0 });
                 }
             }
             let half_diag = Vec3::from_array(d.size).length() * 0.5;
-            let slow = vel.length_squared() < 0.02;
+            let slow = frozen || vel.length_squared() < 0.02;
             if tf.translation.y <= half_diag + 0.15 || (!sleeping && !slow) {
                 still_s.remove(&e);
                 continue;
@@ -359,6 +404,10 @@ pub fn step_collapsing(
             // (1.000 trozos): tras tres intentos sin moverse, se deja.
             if !supported && r.nudges < cfg.max_nudges {
                 r.nudges += 1;
+                r.still_s = 0.0;
+                if frozen {
+                    unfreeze(&mut commands, e);
+                }
                 commands
                     .queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
                 if !sleeping {
@@ -401,7 +450,7 @@ pub fn step_collapsing(
             parents
                 .iter_ancestors(child)
                 .find_map(|a| roots.get(a).ok())
-                .is_some_and(|s| s.0)
+                .is_some_and(|s| s.0.0)
         });
         let overdue = col.age - col.delay;
         match groups
@@ -468,7 +517,7 @@ pub fn step_collapsing(
     // Techo total: fuera los dormidos más viejos antes de crear más.
     if alive + frame_cost > cfg.max_total {
         let mut sleeping: Vec<(u32, Entity)> =
-            existing.iter().filter(|(_, _, s)| *s).map(|(e, d, _)| (d.seed, e)).collect();
+            existing.iter().filter(|x| x.2 || x.3).map(|(e, d, ..)| (small_first(d), e)).collect();
         sleeping.sort_unstable();
         let excess = alive + frame_cost - cfg.max_total;
         for (_, e) in sleeping.into_iter().take(excess) {
@@ -477,6 +526,8 @@ pub fn step_collapsing(
         }
     }
 
+    let mut falling: std::collections::HashMap<(city_types::ParcelId, city_types::StructuralNodeId), (Entity, Transform)> =
+        std::collections::HashMap::new();
     for e in finishing {
         let Ok((_, mesh, children, col, mut tf)) = nodes.get_mut(e) else { continue };
         let (mesh, col) = (*mesh, *col);
@@ -484,6 +535,42 @@ pub fn step_collapsing(
         tf.translation = Vec3::from_array(col.base_pos);
         tf.rotation = Quat::from_array(col.base_rot);
         commands.entity(e).remove::<Collapsing>();
+        // Sin apoyo pero sin impacto: no se rompe aquí, cae entera.
+        if !col.blast && let Some(p) = parcels.as_ref().and_then(|p| p.0.get(&mesh.parcel)) {
+            let boxes = p.graph.boxes(mesh.node);
+            if !boxes.is_empty() {
+                if mesh.layer != MeshLayer::ExteriorLod1 {
+                    let root = children
+                        .first()
+                        .and_then(|&c| parents.iter_ancestors(c).find_map(|a| roots.get(a).ok()))
+                        .filter(|s| s.0.0)
+                        .map(|s| *s.1);
+                    if let Some(root) = root {
+                        let body = *falling.entry((mesh.parcel, mesh.node)).or_insert_with(|| {
+                            alive += 1;
+                            spawn_falling(&mut commands, boxes, &root, mesh.parcel, mesh.node, col.seed)
+                        });
+                        for &c in children {
+                            if let Ok((m, mat, gt, _)) = prims.get(c) {
+                                let mut e = commands.spawn((
+                                    Mesh3d(m.0.clone()),
+                                    Transform::from_matrix((body.1.to_matrix().inverse()) * gt.to_matrix()),
+                                    Visibility::default(),
+                                    ChildOf(body.0),
+                                ));
+                                if let Some(mat) = mat {
+                                    e.insert(MeshMaterial3d(mat.0.clone()));
+                                }
+                            }
+                        }
+                        if mesh.layer == MeshLayer::ExteriorLod0 {
+                            commands.entity(body.0).entry::<FallingPiece>().and_modify(|mut f| f.interior_only = false);
+                        }
+                    }
+                }
+                continue;
+            }
+        }
 
         // LOD0 genera los fragmentos del paño; el nodo interior solo los
         // de sus superficies horizontales (celdas de forjado segmentado,
@@ -496,7 +583,7 @@ pub fn step_collapsing(
         let shown = parents
             .iter_ancestors(child)
             .find_map(|a| roots.get(a).ok())
-            .is_some_and(|s| s.0);
+            .is_some_and(|s| s.0.0);
         if !shown {
             continue;
         }
@@ -506,6 +593,154 @@ pub fn step_collapsing(
             meshes.as_deref(),
             materials.as_deref(),
         );
+        let budget = if interior { (budget / 3).clamp(8, 18) } else { budget };
+        let count = |area: f32| fragment_count(area, budget).min(cfg.full_detail_max.saturating_sub(alive).max(8));
+        alive += shatter(
+            &mut commands, &cfg, &mut born, surfaces, lo, hi, interior, &count, col.seed, mesh.parcel, mesh.node, Vec3::ZERO, true,
+        );
+    }
+}
+
+/// Cuerpo de una pieza que cae, con la forma de sus cajas algo encogidas
+/// para que no se quede encajada entre las vecinas que siguen en pie.
+fn spawn_falling(
+    commands: &mut Commands,
+    boxes: &[city_sim::PieceBox],
+    root: &GlobalTransform,
+    parcel: city_types::ParcelId,
+    node: city_types::StructuralNodeId,
+    seed: u32,
+) -> (Entity, Transform) {
+    let n = boxes.len() as f32;
+    let center = boxes.iter().map(|b| Vec3::new(b[0], b[1], b[2])).sum::<Vec3>() / n;
+    let tf = root.compute_transform() * Transform::from_translation(center);
+    let shrink = |s: f32| (s - 0.24).max(s * 0.6);
+    // Una cubierta puede traer decenas de celdas: con ocho basta.
+    let step = boxes.len().div_ceil(8);
+    let shapes: Vec<(Vec3, Quat, Collider)> = boxes
+        .iter()
+        .step_by(step)
+        .map(|b| {
+            (
+                Vec3::new(b[0], b[1], b[2]) - center,
+                Quat::from_rotation_y(b[6]),
+                Collider::cuboid(shrink(b[3]), shrink(b[4]), shrink(b[5])),
+            )
+        })
+        .collect();
+    let volume: f32 = boxes.iter().map(|b| b[3] * b[4] * b[5]).sum();
+    let mut rng = Rng(seed ^ 0x0fa1_1e4d);
+    // Vuelca un poco hacia un lado al azar: nada cae a plomo.
+    let spin = Vec3::new(rng.range(-0.5, 0.5), rng.range(-0.15, 0.15), rng.range(-0.5, 0.5));
+    let e = commands
+        .spawn((
+            Name::new("pieza que cae"),
+            FallingPiece { parcel, node, seed, age: 0.0, fastest: 0.0, before: Vec3::ZERO, interior_only: true, broken: false },
+            tf,
+            Visibility::default(),
+            RigidBody::Dynamic,
+            Collider::compound(shapes),
+            Mass((volume * 700.0).clamp(80.0, 6000.0)),
+            LinearVelocity(Vec3::new(rng.range(-0.2, 0.2), -0.4, rng.range(-0.2, 0.2))),
+            AngularVelocity(spin),
+            Friction::new(0.8),
+        ))
+        .id();
+    (e, tf)
+}
+
+/// Vigila las piezas que caen y las rompe donde chocan.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn step_falling(
+    time: Res<Time>,
+    mut commands: Commands,
+    cfg: Res<DebrisConfig>,
+    mut born: ResMut<Born>,
+    meshes: Option<Res<Assets<Mesh>>>,
+    materials: Option<Res<Assets<StandardMaterial>>>,
+    mut pieces: Query<(Entity, &mut FallingPiece, &Transform, &mut LinearVelocity, &Children)>,
+    prims: Query<(&Mesh3d, Option<&MeshMaterial3d<StandardMaterial>>, &GlobalTransform, &Aabb)>,
+    existing: Query<(Entity, &Debris, Has<Sleeping>, Has<Frozen>)>,
+) {
+    let dt = time.delta_secs();
+    let mut ready: Vec<(f32, Entity)> = Vec::new();
+    for (e, mut f, t, mut v, _) in &mut pieces {
+        f.age += dt;
+        // Frenazo: iba cayendo y ha perdido velocidad de golpe.
+        f.fastest = f.fastest.max(-v.y);
+        let hit = f.age > 0.08 && (f.before - v.0).length() > IMPACT_MS + 9.81 * dt;
+        let stuck = f.age > 0.7 && v.length() < 0.35;
+        if hit || stuck || f.age > 7.0 || t.translation.y < -3.0 {
+            f.broken = true;
+        }
+        if f.broken {
+            ready.push((t.translation.y, e));
+        } else {
+            // Al desencajarse de sus vecinas, alguna salía disparada hacia
+            // arriba: una losa que cae no sube.
+            if v.y > 0.5 {
+                v.y = 0.5;
+            }
+            f.before = v.0;
+        }
+    }
+    if ready.is_empty() {
+        return;
+    }
+    ready.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut alive = existing.iter().count();
+    let mut made = 0usize;
+    // Cuantas más piezas se rompen a la vez, menos trozos por pieza.
+    let budget = (DEBRIS_MAX_PER_BATCH / ready.len()).clamp(10, 40);
+    for (_, e) in ready {
+        if made >= DEBRIS_MAX_PER_FRAME {
+            break;
+        }
+        let Ok((_, f, t, _, children)) = pieces.get(e) else { continue };
+        let (surfaces, lo, hi) = node_surfaces(children, &prims, meshes.as_deref(), materials.as_deref());
+        let on_ground = t.translation.y < 3.0;
+        let per = if f.interior_only { (budget / 2).max(6) } else { budget };
+        let count = |area: f32| fragment_count(area, per).min(cfg.full_detail_max.saturating_sub(alive).max(8));
+        // Conserva parte de lo que llevaba y lo que no, salpica.
+        let n = shatter(
+            &mut commands, &cfg, &mut born, surfaces, lo, hi, f.interior_only, &count, f.seed, f.parcel, f.node,
+            f.before * Vec3::new(0.7, 0.15, 0.7), on_ground,
+        );
+        alive += n;
+        made += n;
+        commands.entity(e).despawn();
+    }
+    if alive > cfg.max_total {
+        let mut old: Vec<(u32, Entity)> = existing.iter().filter(|x| x.2 || x.3).map(|(e, d, ..)| (small_first(d), e)).collect();
+        old.sort_unstable();
+        for (_, e) in old.into_iter().take(alive - cfg.max_total) {
+            commands.entity(e).despawn();
+        }
+    }
+}
+
+/// Orden de retirada al pasar del tope: primero lo que menos se nota (cm³).
+fn small_first(d: &Debris) -> u32 {
+    (d.size.iter().product::<f32>() * 1.0e6) as u32
+}
+
+/// Rompe unas superficies en trozos y deja su montículo. Devuelve cuántos.
+#[allow(clippy::too_many_arguments)]
+fn shatter(
+    commands: &mut Commands,
+    cfg: &DebrisConfig,
+    born: &mut Born,
+    surfaces: Vec<PrimSurface>,
+    lo: Vec3,
+    hi: Vec3,
+    interior: bool,
+    count: &dyn Fn(f32) -> usize,
+    seed0: u32,
+    parcel: city_types::ParcelId,
+    node: city_types::StructuralNodeId,
+    carried: Vec3,
+    mound: bool,
+) -> usize {
         let surfaces: Vec<PrimSurface> = if interior {
             surfaces
                 .into_iter()
@@ -529,11 +764,10 @@ pub fn step_collapsing(
         };
         let total_area: f32 = surfaces.iter().map(|s| s.area).sum();
         if total_area < 0.05 || !lo.x.is_finite() {
-            continue;
+            return 0;
         }
-        let budget = if interior { (budget / 3).clamp(8, 18) } else { budget };
-        let count = fragment_count(total_area, budget).min(cfg.full_detail_max.saturating_sub(alive).max(8));
-        let mut rng = Rng(col.seed ^ 0x51ab_cdef);
+        let count = count(total_area);
+        let mut rng = Rng(seed0 ^ 0x51ab_cdef);
         // Reparto por primitiva proporcional a su superficie (mínimo 1 si se ve).
         let mut per_prim: Vec<usize> = surfaces
             .iter()
@@ -660,15 +894,15 @@ pub fn step_collapsing(
                     rng.range(-1.0, 1.0),
                 )
                 .normalize_or_zero();
-                *born += 1;
-                let seed = (*born).wrapping_mul(0x9e37_79b9) ^ col.seed;
+                born.0 += 1;
+                let seed = born.0.wrapping_mul(0x9e37_79b9) ^ seed0;
                 let volume = sx * sy * thick;
                 commands.spawn((
                     Name::new("debris"),
                     Debris {
                         size: [sx, sy, thick],
-                        parcel: mesh.parcel,
-                        node: mesh.node,
+                        parcel,
+                        node,
                         color: frag_color,
                         seed,
                     },
@@ -676,7 +910,7 @@ pub fn step_collapsing(
                     Visibility::default(),
                     RigidBody::Dynamic,
                     Collider::cuboid(sx * 0.92, sy * 0.92, thick * 0.92),
-                    LinearVelocity(vel),
+                    LinearVelocity(vel + carried),
                     AngularVelocity(ang_axis * rng.range(0.4, 2.6)),
                     Friction::new(0.95),
                     Restitution::new(0.04),
@@ -688,9 +922,8 @@ pub fn step_collapsing(
                 spawned += 1;
             }
         }
-        alive += spawned;
-        if spawned == 0 {
-            continue;
+        if spawned == 0 || !mound {
+            return spawned;
         }
         // Montículo asentado bajo el nodo: huella del nodo, color medio
         // apagado hacia gris parduzco. Lo hace crecer `city_render`.
@@ -707,12 +940,12 @@ pub fn step_collapsing(
                 extent: extent.to_array(),
                 height_m: (0.30 + spawned as f32 * 0.005).clamp(0.34, 0.85),
                 color: mound_color.to_array(),
-                seed: col.seed,
+                seed: seed0,
             },
-            Transform::from_xyz(center.x, (col.seed % 40) as f32 / 1000.0, center.z),
+            Transform::from_xyz(center.x, (seed0 % 40) as f32 / 1000.0, center.z),
             Visibility::default(),
         ));
-    }
+        spawned
 }
 
 #[cfg(test)]

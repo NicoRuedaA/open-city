@@ -307,10 +307,10 @@ fn hit_bodies(
     mut commands: Commands,
     mut explosions: MessageReader<Explosion>,
     cover: Cover,
-    mut q: Query<(Entity, &Transform, &Debris, &mut LinearVelocity, &mut AngularVelocity), Without<RigidBodyDisabled>>,
+    mut q: Query<(Entity, &Transform, &Debris, &mut LinearVelocity, &mut AngularVelocity, Has<city_physics::debris::Frozen>), Without<RigidBodyDisabled>>,
 ) {
     for ex in explosions.read() {
-        for (e, t, debris, mut lv, mut av) in &mut q {
+        for (e, t, debris, mut lv, mut av, frozen) in &mut q {
             let size = Vec3::from_array(debris.size);
             let d = (t.translation.distance(ex.pos) - size.max_element() * 0.5).max(0.0);
             if d >= ex.radius_m * PUSH_REACH {
@@ -325,6 +325,9 @@ fn hit_bodies(
             let vary = 0.7 + 0.6 * noise(t.translation, debris.seed);
             lv.0 += push_dir(ex.pos, t.translation) * speed * vary;
             av.0 += (Vec3::new(noise(t.translation, 1), noise(t.translation, 2), noise(t.translation, 3)) - 0.5) * speed * 1.6;
+            if frozen {
+                city_physics::debris::unfreeze(&mut commands, e);
+            }
             commands.queue_silenced(WakeBody(e));
         }
     }

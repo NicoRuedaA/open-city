@@ -328,6 +328,15 @@ pub fn generate(seed: u64, size: ManifestSize) -> Output {
             mesh: None,
             collider: None,
             fracture_prefab: None,
+            boxes: e
+                .lod1
+                .iter()
+                .map(|b| {
+                    let c = |i: usize| (b.min[i] + b.max[i]) / 2.0;
+                    let s = |i: usize| b.max[i] - b.min[i];
+                    [c(0), c(1), c(2), s(0), s(1), s(2), 0.0]
+                })
+                .collect(),
         })
         .collect();
     let portals = vec![ManifestPortal {

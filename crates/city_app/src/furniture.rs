@@ -1,0 +1,201 @@
+//! Muebles de los edificios como objetos sueltos (fase 4).
+//!
+//! El generador escribe cada mueble como `prop_<uid>` en `interior.glb`. Al
+//! cargar se desprende del edificio y pasa a ser un [`Breakable`]: una
+//! explosión lo mueve o lo rompe, y si pierde el suelo cae con él.
+
+use avian3d::prelude::*;
+use bevy::camera::primitives::Aabb;
+use bevy::prelude::*;
+use city_render::breakable::{Breakable, PropBox, PropKind};
+use city_sim::PieceBox;
+use city_stream::{LayerShown, LoadedParcels, ParcelLayerRoot, PropPart};
+use city_types::{NodeState, ParcelId, StructuralNodeId};
+
+/// Mueble desprendido.
+#[derive(Component, Debug)]
+pub struct Loose {
+    parcel: ParcelId,
+    /// Capa de interior de la que salió: manda en su visibilidad y su vida.
+    layer: Entity,
+    /// Suelo que lo sostiene.
+    floor: Option<StructuralNodeId>,
+}
+
+pub struct FurniturePlugin;
+
+impl Plugin for FurniturePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, (mute_colliders, detach, follow_floor, follow_layer, settle_props).chain());
+    }
+}
+
+/// La colisión del archivo solo sirve a la navegación: en el juego manda la
+/// del propio mueble, que se mueve con él.
+fn mute_colliders(mut commands: Commands, q: Query<(Entity, &PropPart), Added<PropPart>>) {
+    for (e, p) in &q {
+        if p.col {
+            commands.entity(e).insert(ColliderDisabled);
+        }
+    }
+}
+
+/// Pieza cuya cara de arriba queda justo bajo `at` (coordenadas de parcela).
+pub fn floor_under<'a>(
+    at: Vec3,
+    pieces: impl Iterator<Item = (StructuralNodeId, &'a [PieceBox])>,
+) -> Option<StructuralNodeId> {
+    let mut best: Option<(f32, StructuralNodeId)> = None;
+    for (id, boxes) in pieces {
+        for b in boxes {
+            let drop = at.y - (b[1] + b[4] / 2.0);
+            let local = Quat::from_rotation_y(-b[6]) * Vec3::new(at.x - b[0], 0.0, at.z - b[2]);
+            let inside = local.x.abs() <= b[3] / 2.0 + 0.05 && local.z.abs() <= b[5] / 2.0 + 0.05;
+            if inside && (-0.15..1.5).contains(&drop) && best.is_none_or(|x| drop < x.0) {
+                best = Some((drop, id));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+#[allow(clippy::type_complexity)]
+fn detach(
+    mut commands: Commands,
+    parcels: Res<LoadedParcels>,
+    waiting: Query<(Entity, &PropPart, &GlobalTransform, &Transform, &Children), Without<Loose>>,
+    parents: Query<&ChildOf>,
+    layers: Query<Entity, (With<ParcelLayerRoot>, With<LayerShown>)>,
+    meshes: Query<&Aabb>,
+) {
+    for (e, part, gt, local, children) in &waiting {
+        if part.col {
+            continue;
+        }
+        let Some(p) = parcels.0.get(&part.parcel) else { continue };
+        let Some(layer) = parents.iter_ancestors(e).find(|a| layers.contains(*a)) else { continue };
+        // Las cajas de sus mallas y su sitio en el mundo tardan un fotograma.
+        let boxes: Vec<&Aabb> = children.iter().filter_map(|c| meshes.get(c).ok()).collect();
+        if boxes.is_empty() || boxes.len() < children.len() || *gt == GlobalTransform::IDENTITY {
+            continue;
+        }
+        let lo = boxes.iter().map(|b| Vec3::from(b.min())).reduce(Vec3::min).unwrap();
+        let hi = boxes.iter().map(|b| Vec3::from(b.max())).reduce(Vec3::max).unwrap();
+        let g = &p.graph;
+        let floor = floor_under(local.translation, g.nodes().iter().map(|n| (n.id, g.boxes(n.id))));
+        // Partida cargada con ese suelo ya caído: el mueble cayó entonces.
+        if floor.is_some_and(|f| g.node(f).is_some_and(|n| n.state == NodeState::Collapsed)) {
+            commands.entity(e).despawn();
+            continue;
+        }
+        let size = (hi - lo).max(Vec3::splat(0.04));
+        commands.entity(e).remove::<ChildOf>().insert((
+            Loose { parcel: part.parcel, layer, floor },
+            gt.compute_transform(),
+            Breakable::new(
+                PropKind::Furniture,
+                size.y,
+                vec![PropBox { center: (lo + hi) / 2.0, size, rot: Quat::IDENTITY }],
+            ),
+        ));
+    }
+}
+
+/// Sin suelo, el mueble cae.
+fn follow_floor(
+    mut commands: Commands,
+    parcels: Res<LoadedParcels>,
+    mut q: Query<(Entity, &mut Loose, &Breakable, Option<&RigidBody>)>,
+) {
+    if !parcels.is_changed() {
+        return;
+    }
+    for (e, mut l, b, body) in &mut q {
+        let Some(floor) = l.floor else { continue };
+        let Some(p) = parcels.0.get(&l.parcel) else { continue };
+        if p.graph.node(floor).is_none_or(|n| n.state != NodeState::Collapsed) {
+            continue;
+        }
+        l.floor = None;
+        if body == Some(&RigidBody::Dynamic) {
+            commands.queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
+        } else {
+            commands.entity(e).insert((RigidBody::Dynamic, Mass(b.kind.mass_kg()), Friction::new(0.8)));
+        }
+    }
+}
+
+/// Los objetos movidos se duermen con la misma regla que los escombros: Avian
+/// duerme por grupos en contacto, y un solo mueble vibrando mantenía
+/// despierta la pila entera.
+fn settle_props(
+    mut commands: Commands,
+    time: Res<Time>,
+    cfg: Res<city_physics::debris::DebrisConfig>,
+    q: Query<(Entity, &Transform, &RigidBody, Has<Sleeping>), With<Breakable>>,
+    mut rest: Local<std::collections::HashMap<Entity, (Vec3, f32)>>,
+    mut wait: Local<f32>,
+) {
+    *wait += time.delta_secs();
+    if *wait < 0.4 {
+        return;
+    }
+    let dt = std::mem::take(&mut *wait);
+    let normal = SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular };
+    for (e, t, body, sleeping) in &q {
+        if *body != RigidBody::Dynamic {
+            continue;
+        }
+        let Some(r) = rest.get_mut(&e) else {
+            rest.insert(e, (t.translation, 0.0));
+            commands.entity(e).insert(normal);
+            continue;
+        };
+        if r.0.distance(t.translation) > cfg.still_radius_m {
+            if r.1 >= cfg.still_after_s {
+                commands.entity(e).insert(normal);
+            }
+            *r = (t.translation, 0.0);
+        } else if !sleeping && r.1 < cfg.still_after_s {
+            r.1 += dt;
+            if r.1 >= cfg.still_after_s {
+                commands.entity(e).insert(SleepThreshold { linear: 2.0, angular: 12.0 });
+            }
+        }
+    }
+    rest.retain(|e, _| q.contains(*e));
+}
+
+/// Se ve cuando se ve el interior, salvo que ya se haya movido (puede estar
+/// en la calle); se va con su edificio.
+fn follow_layer(
+    mut commands: Commands,
+    layers: Query<&LayerShown, With<ParcelLayerRoot>>,
+    mut q: Query<(Entity, &Loose, &mut Visibility, Option<&RigidBody>)>,
+) {
+    for (e, l, mut vis, body) in &mut q {
+        let Ok(shown) = layers.get(l.layer) else {
+            commands.entity(e).despawn();
+            continue;
+        };
+        let want = if shown.0 || body == Some(&RigidBody::Dynamic) { Visibility::Inherited } else { Visibility::Hidden };
+        if *vis != want {
+            *vis = want;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn furniture_finds_the_floor_it_stands_on() {
+        let slab = |y: f32| [[0.0, y, 0.0, 5.0, 0.25, 5.0, 0.0]];
+        let (a, b) = (slab(3.0), slab(6.0));
+        let pieces = || [(StructuralNodeId(1), &a[..]), (StructuralNodeId(2), &b[..])].into_iter();
+        assert_eq!(floor_under(Vec3::new(1.0, 3.13, 1.0), pieces()), Some(StructuralNodeId(1)));
+        assert_eq!(floor_under(Vec3::new(1.0, 6.13, 1.0), pieces()), Some(StructuralNodeId(2)));
+        assert_eq!(floor_under(Vec3::new(9.0, 3.13, 1.0), pieces()), None);
+    }
+}

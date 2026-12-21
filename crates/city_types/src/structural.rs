@@ -237,6 +237,8 @@ pub enum ContractNode {
     Room { floor: u32, id: u32 },
     NavLink { id: u32, is_b: bool },
     StaticCol(u32),
+    /// Mueble suelto: `prop_<uid>_mesh` / `prop_<uid>_col`.
+    Prop { uid: u32, col: bool },
     Lod2Proxy,
 }
 
@@ -282,6 +284,15 @@ pub fn classify_node_name(name: &str) -> Option<ContractNode> {
     }
     if let Some(n) = name.strip_prefix("static_col_") {
         return Some(ContractNode::StaticCol(num(n)?));
+    }
+    if let Some(rest) = name.strip_prefix("prop_") {
+        let (uid, part) = rest.split_once('_')?;
+        let col = match part {
+            "mesh" => false,
+            "col" => true,
+            _ => return None,
+        };
+        return Some(ContractNode::Prop { uid: num(uid)?, col });
     }
     (name == "lod2_proxy").then_some(ContractNode::Lod2Proxy)
 }

@@ -164,7 +164,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin));
     }
     app.run();
 }
@@ -429,6 +429,8 @@ fn debug_actions(
             cache.0.remove(id);
             match load_parcel_sim(&root_dir.0, &catalog.0[id].folder) {
                 Ok(s) => {
+                    // Las oleadas se activan tras reproducir el registro: al
+                    // recargar, el derrumbe guardado se resuelve de una vez.
                     parcels.0.insert(*id, s);
                 }
                 Err(e) => error!("{e}"),
@@ -445,7 +447,8 @@ fn debug_actions(
             saved_debris.len()
         )));
         for id in &ids {
-            if let Some(p) = parcels.0.get(id) {
+            if let Some(p) = parcels.0.get_mut(id) {
+                p.graph.set_wave_ticks(6);
                 let entry = &catalog.0[id];
                 roots.0.insert(*id, spawn_parcel_from(&mut commands, &assets, p, &entry.asset_dir, entry.height_m));
             }

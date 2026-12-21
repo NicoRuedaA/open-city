@@ -53,7 +53,7 @@ pub fn ia_encendida(a: Option<Res<Apagado>>) -> bool {
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -64,6 +64,11 @@ pub fn prueba_retardo() -> bool {
 /// Prueba corta de la fase 3: una explosión junto a cada clase de objeto.
 pub fn prueba_explosion() -> bool {
     std::env::var("OC_PRUEBA").is_ok_and(|v| v == "explosion")
+}
+
+/// Prueba corta de la fase 4: quita media planta baja y hace fotos seguidas.
+pub fn prueba_derrumbe() -> bool {
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "derrumbe")
 }
 
 /// Arranque del jugador en la escena: al norte de los edificios, sin taparlos.
@@ -200,6 +205,8 @@ impl Plugin for DiagPlugin {
                 .add_systems(Last, medir_retardo);
         } else if prueba_explosion() {
             app.insert_resource(EscenaPrueba).init_resource::<Reaccion>().add_systems(Last, contar_explosiones).add_systems(Update, probar_reaccion.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if prueba_derrumbe() {
+            app.insert_resource(EscenaPrueba).add_systems(Update, probar_derrumbe.before(teclas));
         } else if prueba_activa() {
             app.insert_resource(EscenaPrueba).add_systems(Update, escena.before(teclas));
         }
@@ -957,5 +964,74 @@ fn probar_reaccion(
             r.caso = None;
         }
         _ => {}
+    }
+}
+
+// --------------------------------------------- prueba de derrumbe con fotos
+
+/// Segundos de juego, tras el corte, de cada foto.
+const FOTOS_DERRUMBE: [f32; 9] = [0.05, 0.3, 0.6, 1.0, 1.5, 2.2, 3.2, 5.0, 12.0];
+
+/// `OC_PRUEBA=derrumbe`: desde la plaza, sin interfaz de por medio, rompe la
+/// mitad este de la planta baja del primer objetivo.
+#[allow(clippy::too_many_arguments)]
+fn probar_derrumbe(
+    mut commands: Commands,
+    time: Res<Time>,
+    real: Res<Time<Real>>,
+    mut vida: ResMut<PlayerHealth>,
+    mut modo: ResMut<CameraMode>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    mut parcels: ResMut<LoadedParcels>,
+    catalog: Res<city_stream::ParcelCatalog>,
+    mut st: Local<(Option<f32>, usize)>,
+    mut salir: MessageWriter<AppExit>,
+) {
+    use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+    *vida = PlayerHealth::default();
+    let Some(id) = catalog.0.iter().find(|(_, e)| e.folder == OBJETIVOS[0]).map(|(id, _)| *id) else { return };
+    let Some(p) = parcels.0.get_mut(&id) else { return };
+    let root = crate::parcel::parcel_transform(&p.placement);
+    if let Ok((mut mc, mut t)) = cam.single_mut() {
+        *modo = CameraMode::Fly;
+        let c = root.translation;
+        *t = Transform::from_xyz(c.x + 12.0, 11.0, c.z - 29.0).looking_at(Vec3::new(c.x + 4.0, 8.0, c.z), Vec3::Y);
+        let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
+        (mc.yaw, mc.pitch) = (yaw, pitch);
+    }
+    if real.elapsed_secs_f64() < CALENTAMIENTO_S {
+        return;
+    }
+    let _ = std::fs::create_dir_all("logs");
+    let ahora = time.elapsed_secs();
+    let Some(t0) = st.0 else {
+        commands.spawn(Screenshot::primary_window()).observe(save_to_disk("logs/derrumbe-00-antes.png"));
+        st.0 = Some(ahora);
+        let corte: Vec<StructuralNodeId> = p
+            .graph
+            .nodes()
+            .iter()
+            .filter(|n| !n.is_ground_anchor)
+            .filter(|n| {
+                p.graph.boxes(n.id).iter().any(|b| {
+                    b[1] - b[4] / 2.0 < 0.3 && b[4] > 0.5 && root.transform_point(Vec3::new(b[0], b[1], b[2])).x > root.translation.x
+                })
+            })
+            .map(|n| n.id)
+            .collect();
+        for node_id in corte {
+            let _ = p.apply(&city_types::WorldDelta::WallBreached { parcel_id: id, node_id, impulse: [0.0; 3] }, 0.5);
+        }
+        return;
+    };
+    if let Some(dt) = FOTOS_DERRUMBE.get(st.1) {
+        if ahora - t0 >= *dt {
+            st.1 += 1;
+            commands.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("logs/derrumbe-{:02}-{dt:.2}s.png", st.1)));
+        }
+    } else if ahora - t0 > FOTOS_DERRUMBE[FOTOS_DERRUMBE.len() - 1] + 1.5 {
+        let caidos = p.graph.nodes().iter().filter(|n| n.state == NodeState::Collapsed).count();
+        let _ = std::fs::write("logs/derrumbe.txt", format!("{caidos} de {} piezas caidas\n", p.graph.nodes().len()));
+        salir.write(AppExit::Success);
     }
 }

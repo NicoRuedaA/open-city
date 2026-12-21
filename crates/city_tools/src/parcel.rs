@@ -213,8 +213,8 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
                 ("exterior_lod0.glb" | "exterior_lod1.glb", ContractNode::StructMesh(_))
                     | ("exterior_lod0.glb" | "exterior_lod1.glb" | "interior.glb", ContractNode::Portal(_, PortalPartKind::Frame | PortalPartKind::Leaf))
                     | ("exterior_lod2.glb", ContractNode::Lod2Proxy)
-                    | ("interior.glb", ContractNode::StructMesh(_) | ContractNode::Room { .. } | ContractNode::NavLink { .. })
-                    | ("collision.glb", ContractNode::StructCol(_) | ContractNode::StructColPart(_) | ContractNode::StaticCol(_))
+                    | ("interior.glb", ContractNode::StructMesh(_) | ContractNode::Room { .. } | ContractNode::NavLink { .. } | ContractNode::Prop { col: false, .. })
+                    | ("collision.glb", ContractNode::StructCol(_) | ContractNode::StructColPart(_) | ContractNode::StaticCol(_) | ContractNode::Prop { col: true, .. })
                     | ("collision.glb", ContractNode::Portal(_, PortalPartKind::Col))
             );
             if !ok {

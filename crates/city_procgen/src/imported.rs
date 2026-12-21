@@ -18,7 +18,79 @@ use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
 /// (libros como caras frontales, celdas de forjado de 3,0 m).
 /// v10: azulejo/baldosa más claros con juntas, mampara y espejo claros,
 /// tarros en vez de fruta-cubo (repase tras captura en el juego).
-pub const IMPORTED_GENERATOR_VERSION: u32 = 11;
+///
+/// v12 (fase 4 de la destrucción): suelos, tabiques y cubierta son piezas
+/// propias con su caja (antes colgaban del paño de fachada más cercano), los
+/// tabiques se recortan al contorno real y cada mueble es un nodo `prop_`.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 12;
+
+/// Rangos de id de las piezas que no son paños de fachada.
+const SLAB_IDS: u32 = 1_000_000;
+const PARTITION_IDS: u32 = 2_000_000;
+const ROOF_IDS: u32 = 3_000_000;
+const PROP_IDS: u32 = 4_000_000;
+
+/// Caja orientada de una pieza: `[cx, cy, cz, sx, sy, sz, giro]`.
+type PieceBox = [f32; 7];
+
+fn box_of(lo: [f32; 3], hi: [f32; 3]) -> PieceBox {
+    let c = |i: usize| (lo[i] + hi[i]) / 2.0;
+    [c(0), c(1), c(2), hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 0.0]
+}
+
+/// Celda de suelo: contorno, malla y caja.
+struct SlabCell {
+    poly: Vec<[f32; 2]>,
+    parts: Parts,
+    y: (f32, f32),
+}
+
+/// Mueble suelto: caja `[x0, y0, z0, x1, y1, z1]` y sus piezas, relativas al
+/// centro de la base para que gire sobre sí mismo.
+struct Prop {
+    size: [f32; 6],
+    parts: Parts,
+}
+
+/// Tramos de una línea que caen dentro del contorno, en trozos de ≤ 3,4 m.
+/// Los tabiques seguían el rectángulo envolvente y en edificios girados o en
+/// L atravesaban la fachada. `void` = `[x, z]`: hueco de escalera sin suelo
+/// (todo lo que queda a menos de `x` y a más de `z`).
+fn runs_inside(poly: &[[f32; 2]], void: Option<[f32; 2]>, a: f32, b: f32, fixed: f32, along_x: bool) -> Vec<(f32, f32)> {
+    let inside = |t: f32| {
+        [-0.3f32, 0.3].iter().all(|d| {
+            [-0.2f32, 0.2].iter().all(|e| {
+                let (u, v) = (t + e, fixed + d);
+                let p = if along_x { [u, v] } else { [v, u] };
+                point_in_poly(p, poly) && void.is_none_or(|h| p[0] > h[0] || p[1] < h[1])
+            })
+        })
+    };
+    let steps = (((b - a) / 0.1).floor() as usize).max(1);
+    let mut runs: Vec<(f32, f32)> = Vec::new();
+    let mut start: Option<f32> = None;
+    for i in 0..=steps {
+        let t = a + (b - a) * i as f32 / steps as f32;
+        match (inside(t), start) {
+            (true, None) => start = Some(t),
+            (false, Some(t0)) => {
+                runs.push((t0, t - (b - a) / steps as f32));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(t0) = start {
+        runs.push((t0, b));
+    }
+    runs.into_iter()
+        .filter(|(p, q)| q - p > 0.3)
+        .flat_map(|(p, q)| {
+            let n = (((q - p) / 3.4).ceil() as usize).max(1);
+            (0..n).map(move |k| (p + (q - p) * k as f32 / n as f32, p + (q - p) * (k + 1) as f32 / n as f32))
+        })
+        .collect()
+}
 
 const WALL_T: f32 = 0.3; // grosor de muro, centrado sobre la línea de huella
 const DOOR_W: f32 = 1.6;
@@ -508,6 +580,17 @@ fn add_collider_cells(
         m.push_polygon_bottom(&c, y0);
         col[seg].push(m);
     }
+}
+
+/// Celda de suelo que contiene el punto, o la más cercana.
+fn cell_at(cells: &[SlabCell], p: [f32; 2]) -> Option<usize> {
+    let d = |c: &SlabCell| {
+        let q = centroid(&c.poly);
+        (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)
+    };
+    (0..cells.len())
+        .find(|&i| point_in_poly(p, &cells[i].poly))
+        .or_else(|| (0..cells.len()).min_by(|&a, &b| d(&cells[a]).total_cmp(&d(&cells[b]))))
 }
 
 /// Trozo de tabique/casetón antes de asignarlo a su tramo.
@@ -1219,6 +1302,18 @@ impl Ctx<'_> {
                         } else {
                             Vec::new()
                         };
+                        // ¿Tramo interior (pegado a otro volumen más alto)? Solo paño ciego.
+                        let mid_out = e.point((t0 + t1) / 2.0, 0.45);
+                        let internal = self.polys.iter().enumerate().any(|(j, p)| {
+                            j != bi && self.buildings[j].floors > l && point_in_poly(mid_out, p)
+                        });
+                        let boxes = if internal {
+                            Vec::new()
+                        } else {
+                            let m = e.point((t0 + t1) / 2.0, 0.0);
+                            let yaw = libm::atan2f(-e.dir[1], e.dir[0]);
+                            vec![[m[0], (y0 + y1) / 2.0, m[1], t1 - t0, y1 - y0, WALL_T, yaw]]
+                        };
                         nodes.push(ManifestNode {
                             id,
                             max_hp: 400.0,
@@ -1228,11 +1323,7 @@ impl Ctx<'_> {
                             mesh: None,
                             collider: None,
                             fracture_prefab: None,
-                        });
-                        // ¿Tramo interior (pegado a otro volumen más alto)? Solo paño ciego.
-                        let mid_out = e.point((t0 + t1) / 2.0, 0.45);
-                        let internal = self.polys.iter().enumerate().any(|(j, p)| {
-                            j != bi && self.buildings[j].floors > l && point_in_poly(mid_out, p)
+                            boxes,
                         });
                         internal_flags[l as usize][g] = internal;
                         let is_door_edge = bi == self.door.0 && ei == self.door.1 && l == 0;
@@ -1284,60 +1375,114 @@ impl Ctx<'_> {
                 ));
             }
 
-            // Forjado de cada planta sobre los tramos de la planta que lo
-            // apoya (la baja, sobre la cimentación vía planta baja) y
-            // tabiques repartidos entre los tramos de su planta.
+            // Suelo de cada planta en celdas con nodo propio, tabiques por
+            // tramos y muebles sueltos. `supports` solo da un orden de
+            // apoyo de reserva: lo que manda son las cajas.
+            let mut extra: Vec<(u32, u32)> = Vec::new(); // (sostiene, sostenida)
+            let mut piece = |nodes: &mut Vec<ManifestNode>, id: u32, below: u32, max_hp: f32, boxes: Vec<PieceBox>| {
+                extra.push((below, id));
+                nodes.push(ManifestNode {
+                    id,
+                    max_hp,
+                    is_load_bearing: true,
+                    is_ground_anchor: false,
+                    supports: Vec::new(),
+                    mesh: None,
+                    collider: None,
+                    fracture_prefab: None,
+                    boxes,
+                });
+            };
+            let wall_of = |l: u32, p: [f32; 2]| {
+                base_id + l * 200 + nearest_seg(&edges, &seg_ranges, &internal_flags[l as usize], p) as u32
+            };
             for l in 0..floors {
-                let support = l.saturating_sub(1) as usize;
-                self.floor_slab_pieces(
-                    &mut seg_inner[support],
-                    &edges,
-                    &seg_ranges,
-                    &internal_flags[support],
-                    bi,
-                    &poly,
-                    l,
-                    levels[l as usize],
-                    main,
-                );
-                // Tabiques en el nodo del tramo que apoya su forjado:
-                // caen con la celda de forjado que los sostiene, no quedan
-                // suspendidos sobre el hueco (v6).
+                let li = l as usize;
+                let mut cells = self.floor_slab_cells(bi, &poly, l, levels[li], main);
+                let mut part_inner: Vec<Parts> = (0..nseg).map(|_| Parts::default()).collect();
+                let mut part_col: Vec<Vec<Mesh>> = vec![Vec::new(); nseg];
+                let mut part_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
+                // Sobre la escalera no hay suelo: tampoco tabique.
+                let void = (bi == main && l > 0)
+                    .then(|| stair_layout(&poly, floor_heights(&self.buildings[bi])[0]))
+                    .flatten()
+                    .map(|r| [r.x1, r.z0]);
                 self.partitions_pieces(
-                    &mut seg_inner[support],
-                    &mut seg_col[support],
+                    &mut part_inner,
+                    &mut part_col,
+                    &mut part_box,
                     &edges,
                     &seg_ranges,
-                    &internal_flags[support],
+                    &internal_flags[li],
                     bi,
                     &poly,
                     l,
-                    levels[l as usize],
-                    levels[l as usize + 1],
+                    levels[li],
+                    levels[li + 1],
+                    void,
                 );
-                // Mobiliario de la planta (v7 salón/dormitorio/comedor,
-                // v9 cocina/baño y colisión por pieza): tras una brecha
-                // el interior no puede ser tabiques vacíos. Va en los
-                // mismos nodos que los tabiques: cae con su tramo.
-                self.furniture_pieces(
-                    &mut seg_inner[support],
-                    &mut seg_col[support],
+                let props = self.furniture_pieces(
+                    &mut cells,
+                    &mut seg_inner[li],
                     &edges,
                     &seg_ranges,
-                    &internal_flags[support],
+                    &internal_flags[li],
                     bi,
                     &poly,
                     l,
-                    if l == 0 { 0.06 } else { levels[l as usize] },
+                    if l == 0 { 0.06 } else { levels[li] },
                 );
+                for (k, cell) in cells.into_iter().enumerate() {
+                    let id = SLAB_IDS + base_id + l * 200 + k as u32;
+                    let (lo, hi) = bbox(&cell.poly);
+                    let b = box_of([lo[0], cell.y.0, lo[1]], [hi[0], cell.y.1, hi[1]]);
+                    let below = if l == 0 { 1 } else { wall_of(l - 1, centroid(&cell.poly)) };
+                    piece(&mut nodes, id, below, 300.0, vec![b]);
+                    let mut m = Mesh::default();
+                    m.push_polygon_top(&cell.poly, cell.y.1);
+                    m.push_polygon_bottom(&cell.poly, cell.y.0);
+                    collision.push(col_node(id, vec![m]));
+                    interior.push(cell.parts.into_node(format!("struct_{id}_mesh")));
+                }
+                for (g, parts) in part_inner.into_iter().enumerate() {
+                    if part_box[g].is_empty() {
+                        continue;
+                    }
+                    let id = PARTITION_IDS + base_id + l * 200 + g as u32;
+                    let b = part_box[g][0];
+                    let below = if l == 0 { 1 } else { wall_of(l - 1, [b[0], b[2]]) };
+                    piece(&mut nodes, id, below, 200.0, std::mem::take(&mut part_box[g]));
+                    collision.push(col_node(id, std::mem::take(&mut part_col[g])));
+                    interior.push(parts.into_node(format!("struct_{id}_mesh")));
+                }
+                for (k, prop) in props.into_iter().enumerate() {
+                    let uid = PROP_IDS + base_id + l * 200 + k as u32;
+                    let [x0, y0, z0, x1, y1, z1] = prop.size;
+                    let at = [(x0 + x1) / 2.0, y0, (z0 + z1) / 2.0];
+                    let (hx, hz, h) = ((x1 - x0) / 2.0, (z1 - z0) / 2.0, y1 - y0);
+                    let mut node = prop.parts.into_node(format!("prop_{uid}_mesh"));
+                    node.translation = Some(at);
+                    interior.push(node);
+                    // La colisión se queda en el archivo para la navegación;
+                    // en el juego la sustituye la del propio mueble.
+                    let mut m = Mesh::default();
+                    m.push_face(&[[-hx, h, -hz], [-hx, h, hz], [hx, h, hz], [hx, h, -hz]]);
+                    m.push_face(&[[-hx, 0.0, hz], [-hx, 0.0, -hz], [hx, 0.0, -hz], [hx, 0.0, hz]]);
+                    let mut col = Node::mesh(format!("prop_{uid}_col"), m);
+                    col.translation = Some(at);
+                    collision.push(col);
+                }
             }
 
-            // Cubierta segmentada sobre los tramos de la planta alta.
+            // Cubierta: una pieza por tramo, apoyada en la planta alta.
             let top_l = (floors - 1) as usize;
+            let mut roof0: Vec<Parts> = (0..nseg).map(|_| Parts::default()).collect();
+            let mut roof1: Vec<Parts> = (0..nseg).map(|_| Parts::default()).collect();
+            let mut roof_col: Vec<Vec<Mesh>> = vec![Vec::new(); nseg];
             let roof_top = roof_pieces(
-                &mut seg_lod0[top_l],
-                &mut seg_lod1[top_l],
-                &mut seg_col[top_l],
+                &mut roof0,
+                &mut roof1,
+                &mut roof_col,
                 &edges,
                 &seg_ranges,
                 &internal_flags[top_l],
@@ -1346,6 +1491,38 @@ impl Ctx<'_> {
                 floors,
                 styles[bi],
             );
+            let mut roof_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
+            for c in grid_cells(&poly, 3.0) {
+                let g = nearest_seg(&edges, &seg_ranges, &internal_flags[top_l], centroid(&c));
+                let (lo, hi) = bbox(&c);
+                roof_box[g].push(box_of([lo[0], top, lo[1]], [hi[0], top + 0.16, hi[1]]));
+            }
+            {
+                // El peto o el faldón sobre su tramo de fachada.
+                let mut g = 0usize;
+                for (ei, e) in edges.iter().enumerate() {
+                    for &(t0, t1) in &seg_ranges[ei] {
+                        let m = e.point((t0 + t1) / 2.0, 0.0);
+                        let yaw = libm::atan2f(-e.dir[1], e.dir[0]);
+                        roof_box[g].push([m[0], top + 0.25, m[1], t1 - t0, 0.5, WALL_T, yaw]);
+                        g += 1;
+                    }
+                }
+            }
+            for g in 0..nseg {
+                let id = ROOF_IDS + base_id + g as u32;
+                piece(&mut nodes, id, base_id + top_l as u32 * 200 + g as u32, 300.0, std::mem::take(&mut roof_box[g]));
+                lod0.push(std::mem::take(&mut roof0[g]).into_node(format!("struct_{id}_mesh")));
+                lod1.push(std::mem::take(&mut roof1[g]).into_node(format!("struct_{id}_mesh")));
+                collision.push(col_node(id, std::mem::take(&mut roof_col[g])));
+            }
+            for (below, id) in extra {
+                if below == 1 {
+                    ground_walls.push(id);
+                } else if let Some(n) = nodes.iter_mut().find(|n| n.id == below) {
+                    n.supports.push(id);
+                }
+            }
             max_top = max_top.max(roof_top);
             lod2.mesh(facades[bi]).push_polygon_prism(&poly, 0.0, top);
             lod2.mesh(if styles[bi].tile_roof {
@@ -1439,6 +1616,11 @@ impl Ctx<'_> {
             }
         }
         let main = stair_main;
+        let stair_box = stair.as_ref().and_then(|_| {
+            let h = floor_heights(&self.buildings[main])[0];
+            let run = stair_layout(&self.polys[main], h)?;
+            Some(box_of([run.x0, 0.0, run.z0], [run.x1, h, run.z1]))
+        });
         if let Some((stair_id, nav_a, nav_b, top_pos)) = stair {
             ground_walls.push(stair_id);
             nodes.push(ManifestNode {
@@ -1450,6 +1632,7 @@ impl Ctx<'_> {
                 mesh: None,
                 collider: None,
                 fracture_prefab: None,
+                boxes: stair_box.into_iter().collect(),
             });
             // La escalera se apoya en los tres tramos de planta baja más
             // cercanos (v6): si caen dos, cae con ellos en vez de quedar
@@ -1502,6 +1685,14 @@ impl Ctx<'_> {
             mesh: None,
             collider: None,
             fracture_prefab: None,
+            boxes: self
+                .polys
+                .iter()
+                .map(|p| {
+                    let (lo, hi) = bbox(p);
+                    box_of([lo[0], -0.5, lo[1]], [hi[0], 0.0, hi[1]])
+                })
+                .collect(),
         });
         nodes.sort_by_key(|n| n.id);
 
@@ -2032,6 +2223,7 @@ impl Ctx<'_> {
         &self,
         target: &mut [Parts],
         col: &mut [Vec<Mesh>],
+        part_box: &mut [Vec<PieceBox>],
         edges: &[Edge],
         seg_ranges: &[Vec<(f32, f32)>],
         internal: &[bool],
@@ -2040,6 +2232,7 @@ impl Ctx<'_> {
         floor: u32,
         y0: f32,
         y1: f32,
+        void: Option<[f32; 2]>,
     ) {
         let (lo, hi) = bbox(poly);
         let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
@@ -2059,62 +2252,76 @@ impl Ctx<'_> {
         let gap = 0.95;
         let door_h = 2.1f32.min(h - 0.2);
         let gx = (x + 1.6).min(hi[0] - 1.4);
+        let gz = (z + d * 0.28).min(hi[1] - 1.4);
         let mut pieces: Vec<BoxPiece> = Vec::new();
         let mut push = |color: [f32; 3], origin: [f32; 3], axes: [[f32; 3]; 3]| {
             pieces.push(BoxPiece { color, emissive: INNER_EMISSIVE, origin, axes, faces_only: true });
         };
         for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
-            if xb - xa > 0.3 {
+            for (xa, xb) in runs_inside(poly, void, xa, xb, z, true) {
                 push(tone, [xa, y0, z - 0.06], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h, 0.0]]);
                 push(wains, [xa, y0, z - 0.075], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.15], [0.0, 0.92, 0.0]]);
                 push(WOOD, [xa, y0 + 0.92, z - 0.085], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.17], [0.0, 0.06, 0.0]]);
             }
         }
-        push(
+        let door_x = !runs_inside(poly, void, gx - gap, gx + gap, z, true).is_empty();
+        let door_z = !runs_inside(poly, void, gz - gap, gz + gap, x, false).is_empty();
+        if door_x {
+            push(
             tone,
             [gx - gap / 2.0, y0 + door_h, z - 0.06],
             [[gap, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h - door_h, 0.0]],
-        );
-        let gz = (z + d * 0.28).min(hi[1] - 1.4);
+            );
+        }
         for (za, zb) in [(lo[1] + 0.35, gz - gap / 2.0), (gz + gap / 2.0, hi[1] - 0.35)] {
-            if zb - za > 0.3 {
+            for (za, zb) in runs_inside(poly, void, za, zb, x, false) {
                 push(tone, [x - 0.06, y0, za], [[0.12, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, h, 0.0]]);
                 push(wains, [x - 0.075, y0, za], [[0.15, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, 0.92, 0.0]]);
                 push(WOOD, [x - 0.085, y0 + 0.92, za], [[0.17, 0.0, 0.0], [0.0, 0.0, zb - za], [0.0, 0.06, 0.0]]);
             }
         }
-        push(
+        if door_z {
+            push(
             tone,
             [x - 0.06, y0 + door_h, gz - gap / 2.0],
             [[0.12, 0.0, 0.0], [0.0, 0.0, gap], [0.0, h - door_h, 0.0]],
-        );
+            );
+        }
         for sx in [-1.0f32, 1.0] {
-            push(
+            if door_x {
+                push(
                 WOOD,
                 [gx + sx * gap / 2.0 - 0.04, y0, z - 0.09],
                 [[0.08, 0.0, 0.0], [0.0, 0.0, 0.18], [0.0, door_h, 0.0]],
-            );
-            push(
+                );
+            }
+            if door_z {
+                push(
                 WOOD,
                 [x - 0.09, y0, gz + sx * gap / 2.0 - 0.04],
                 [[0.18, 0.0, 0.0], [0.0, 0.0, 0.08], [0.0, door_h, 0.0]],
-            );
+                );
+            }
         }
         add_box_pieces(target, edges, seg_ranges, internal, pieces);
         // Colisión del tabique (v9): paneles por tramo con el hueco de
         // puerta libre; antes se atravesaban andando.
         let mut boxes: Vec<[f32; 6]> = Vec::new();
         for (xa, xb) in [(lo[0] + 0.35, gx - gap / 2.0), (gx + gap / 2.0, hi[0] - 0.35)] {
-            if xb - xa > 0.3 {
+            for (xa, xb) in runs_inside(poly, void, xa, xb, z, true) {
                 boxes.push([xa, y0, z - 0.06, xb, y0 + h, z + 0.06]);
             }
         }
         for (za, zb) in [(lo[1] + 0.35, gz - gap / 2.0), (gz + gap / 2.0, hi[1] - 0.35)] {
-            if zb - za > 0.3 {
+            for (za, zb) in runs_inside(poly, void, za, zb, x, false) {
                 boxes.push([x - 0.06, y0, za, x + 0.06, y0 + h, zb]);
             }
         }
         let all_segs = vec![false; internal.len()];
+        for b in &boxes {
+            let g = nearest_seg(edges, seg_ranges, &all_segs, [(b[0] + b[3]) / 2.0, (b[2] + b[5]) / 2.0]);
+            part_box[g].push(box_of([b[0], b[1], b[2]], [b[3], b[4], b[5]]));
+        }
         add_collider_boxes(col, edges, seg_ranges, &all_segs, boxes);
     }
 
@@ -2132,8 +2339,8 @@ impl Ctx<'_> {
     #[allow(clippy::too_many_arguments)]
     fn furniture_pieces(
         &self,
-        target: &mut [Parts],
-        col: &mut [Vec<Mesh>],
+        cells: &mut [SlabCell],
+        lining: &mut [Parts],
         edges: &[Edge],
         seg_ranges: &[Vec<(f32, f32)>],
         internal: &[bool],
@@ -2141,11 +2348,11 @@ impl Ctx<'_> {
         poly: &[[f32; 2]],
         floor: u32,
         y0: f32,
-    ) {
+    ) -> Vec<Prop> {
         let (lo, hi) = bbox(poly);
         let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
         if w < 7.0 || d < 7.0 {
-            return;
+            return Vec::new();
         }
         let fz = 0.38 + 0.09 * ((floor + bi as u32) % 3) as f32;
         let fx = 0.34 + 0.11 * ((floor * 2 + bi as u32) % 3) as f32;
@@ -2698,28 +2905,77 @@ impl Ctx<'_> {
                 kitchen_pieces(&mut pieces, &mut faces, &mut colliders, q, y0, seed, poly);
             }
         }
+        // Cada caja de colisión es un mueble; sus piezas son las que caen
+        // dentro. Lo bajo que sobra (alfombras) va con el suelo y lo alto
+        // (azulejos, armarios colgados) con el revestimiento de la pared.
+        let mut props: Vec<Prop> = colliders
+            .into_iter()
+            .filter(|b| b[3] - b[0] > 0.03 && b[4] - b[1] > 0.03 && b[5] - b[2] > 0.03)
+            .map(|size| Prop { size, parts: Parts::default() })
+            .collect();
+        let owner = |props: &[Prop], c: [f32; 3]| {
+            props.iter().position(|p| {
+                let b = p.size;
+                c[0] > b[0] - 0.12 && c[0] < b[3] + 0.12 && c[2] > b[2] - 0.12 && c[2] < b[5] + 0.12 && c[1] < b[4] + 0.45
+            })
+        };
         let all_segs = vec![false; internal.len()];
-        add_box_pieces(target, edges, seg_ranges, &all_segs, pieces);
-        add_quad_pieces(target, edges, seg_ranges, &all_segs, faces);
-        add_collider_boxes(col, edges, seg_ranges, &all_segs, colliders);
+        for piece in pieces {
+            let mut c = piece.origin;
+            for ax in &piece.axes {
+                for i in 0..3 {
+                    c[i] += ax[i] / 2.0;
+                }
+            }
+            if let Some(k) = owner(&props, c) {
+                let b = props[k].size;
+                let at = [(b[0] + b[3]) / 2.0, b[1], (b[2] + b[5]) / 2.0];
+                let o = piece.origin;
+                let mesh = props[k].parts.mesh_emissive(piece.color, piece.emissive);
+                let origin = [o[0] - at[0], o[1] - at[1], o[2] - at[2]];
+                let thin = piece
+                    .axes
+                    .iter()
+                    .map(|a| (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt())
+                    .fold(f32::MAX, f32::min)
+                    < 0.09;
+                if piece.faces_only || thin {
+                    mesh.push_oriented_box_faces(origin, piece.axes);
+                } else {
+                    mesh.push_oriented_box(origin, piece.axes);
+                }
+            } else if c[1] < y0 + 0.4 && let Some(cell) = cell_at(cells, [c[0], c[2]]) {
+                cells[cell].parts.mesh_emissive(piece.color, piece.emissive).push_oriented_box(piece.origin, piece.axes);
+            } else {
+                add_box_pieces(lining, edges, seg_ranges, &all_segs, vec![piece]);
+            }
+        }
+        for face in faces {
+            let mut c = [0.0f32; 3];
+            for p in &face.pts {
+                for i in 0..3 {
+                    c[i] += p[i] / 4.0;
+                }
+            }
+            if c[1] > y0 + 0.05 && let Some(k) = owner(&props, c) {
+                let b = props[k].size;
+                let at = [(b[0] + b[3]) / 2.0, b[1], (b[2] + b[5]) / 2.0];
+                let pts = face.pts.map(|p| [p[0] - at[0], p[1] - at[1], p[2] - at[2]]);
+                props[k].parts.mesh_emissive(face.color, face.emissive).push_face(&pts);
+            } else if c[1] < y0 + 0.4 && let Some(cell) = cell_at(cells, [c[0], c[2]]) {
+                cells[cell].parts.mesh_emissive(face.color, face.emissive).push_face(&face.pts);
+            } else {
+                add_quad_pieces(lining, edges, seg_ranges, &all_segs, vec![face]);
+            }
+        }
+        props.retain(|p| !p.parts.0.is_empty());
+        props
     }
 
-    /// Forjado de la planta segmentado en celdas de ~2,2 m sobre los tramos
-    /// que lo apoyan (v6), con hueco de escalera en el edificio principal.
-    /// Cada celda cae con su tramo: sin losas flotantes.
-    #[allow(clippy::too_many_arguments)]
-    fn floor_slab_pieces(
-        &self,
-        target: &mut [Parts],
-        edges: &[Edge],
-        seg_ranges: &[Vec<(f32, f32)>],
-        internal: &[bool],
-        bi: usize,
-        poly: &[[f32; 2]],
-        floor: u32,
-        y0: f32,
-        main: usize,
-    ) {
+    /// Suelo de la planta en celdas de hasta 5 m, con hueco de escalera en el
+    /// edificio principal. Cada celda es una pieza propia (v12).
+    fn floor_slab_cells(&self, bi: usize, poly: &[[f32; 2]], floor: u32, y0: f32, main: usize) -> Vec<SlabCell> {
+        let mut out = Vec::new();
         // (polígono, capas: color, emisión, y inferior, y superior)
         type Layer = ([f32; 3], f32, f32, f32);
         let mut slabs: Vec<(Vec<[f32; 2]>, Vec<Layer>)> = Vec::new();
@@ -2755,14 +3011,13 @@ impl Ctx<'_> {
             // ~7.800 tris del interior de la torre este; v10 a 3,4 m
             // para que quepa cocina/baño por planta en el volumen
             // principal; el borde roto sigue escalonado por celdas).
-            let all_segs = vec![false; internal.len()];
             for cell in grid_cells(p, 5.0) {
-                let seg = nearest_seg(edges, seg_ranges, &all_segs, centroid(&cell));
+                let mut parts = Parts::default();
                 // Capa inferior: fondo y canto. Capa superior: solo la
                 // cara de arriba (suelo de madera), sin prisma duplicado.
                 let (color, emissive, ya, _) = layers[0];
                 let y_top = layers.last().unwrap().3;
-                target[seg]
+                parts
                     .mesh_emissive(color, emissive)
                     .push_polygon_prism_open(&cell, ya, y_top);
                 if layers.len() > 1 {
@@ -2779,12 +3034,14 @@ impl Ctx<'_> {
                         (color[1] * shade).min(1.0),
                         (color[2] * shade * 0.98).min(1.0),
                     ];
-                    target[seg]
+                    parts
                         .mesh_emissive(varied, emissive)
                         .push_polygon_top(&cell, yb);
                 }
+                out.push(SlabCell { poly: cell, parts, y: (ya, y_top) });
             }
         }
+        out
     }
 
     fn stair(
@@ -3314,56 +3571,41 @@ mod tests {
         city_types::validate_structure(&nodes).unwrap();
     }
 
-    /// v6: ni forjado ni cubierta son una losa única. No hay nodo de
-    /// cubierta (antes base+9000) y las celdas del forjado de la planta 1
-    /// viven en los nodos interiores de la planta baja que las apoya: si un
-    /// tramo cae, su celda cae con él y nada queda suspendido.
+    /// v12: suelo y cubierta van en piezas propias de ≤ 5 m, con su caja, y
+    /// ningún tabique ni mueble se sale del contorno del edificio.
     #[test]
-    fn slab_and_roof_are_segmented_into_supporting_wall_nodes() {
+    fn slabs_roof_and_partitions_are_own_pieces_inside_the_outline() {
+        let (sin, cos) = (0.35f32.sin(), 0.35f32.cos());
+        let turned: Vec<[f32; 2]> = [[-17.0f32, -9.0f32], [15.0, -9.0], [15.0, 7.0], [-17.0, 7.0]]
+            .iter()
+            .map(|p| [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos])
+            .collect();
         let buildings = vec![ImportedBuilding {
-            reference: "0511002DD7801B_part2".into(),
+            reference: "test_v12".into(),
             floors: 3,
-            use_: "3_industrial".into(),
+            use_: "1_residential".into(),
             year: Some(1913),
-            polygon: vec![[-17.0, -9.0], [21.0, -9.0], [21.0, 3.0], [-17.0, 3.0]],
+            polygon: turned.clone(),
         }];
         let out = generate(1913, &buildings);
-        assert!(
-            out.nodes.iter().all(|n| n.id % 10_000 != 9_000),
-            "sin nodo de cubierta único"
-        );
-        // Planta baja industrial 1913: 4,0 m; forjado de planta 1 en
-        // y 3,75..4,0. Debe aparecer repartido en varios nodos de planta
-        // baja (id base+0..200) y en ninguno de plantas superiores como
-        // losa entera: cada nodo solo lleva celdas de ~5 m (v10:
-        // celdas mayores por presupuesto interior, borde roto más basto).
-        let mut slab_nodes = 0;
-        for node in &out.scenes[3] {
-            let id: u32 = node
-                .name
-                .trim_start_matches("struct_")
-                .trim_end_matches("_mesh")
-                .parse()
-                .unwrap_or(0);
-            if !(10_000..10_200).contains(&id) {
-                continue;
-            }
-            let mut xs: Vec<f32> = Vec::new();
-            for (mesh, _, _) in &node.colored {
-                for p in &mesh.positions {
-                    if (p[1] - 3.75).abs() < 0.01 && p[2].abs() < 2.0 {
-                        xs.push(p[0]);
-                    }
+        let poly = ccw_xz(&turned);
+        let of = |from: u32| out.nodes.iter().filter(move |n| n.id / 1_000_000 == from / 1_000_000).collect::<Vec<_>>();
+        assert!(of(SLAB_IDS).len() >= 3 * 12, "celdas de suelo: {}", of(SLAB_IDS).len());
+        assert!(!of(ROOF_IDS).is_empty());
+        for n in of(SLAB_IDS) {
+            assert!(n.boxes[0][3] <= 5.01 && n.boxes[0][5] <= 5.01, "celda demasiado ancha: {:?}", n.boxes);
+        }
+        assert!(!of(PARTITION_IDS).is_empty());
+        for n in of(PARTITION_IDS) {
+            for b in &n.boxes {
+                for (sx, sz) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)] {
+                    let p = [b[0] + b[3] * sx, b[2] + b[5] * sz];
+                    assert!(point_in_poly(p, &poly), "el tabique {} atraviesa la fachada en {p:?}", n.id);
                 }
             }
-            if !xs.is_empty() {
-                slab_nodes += 1;
-                let span = xs.iter().cloned().fold(f32::MIN, f32::max)
-                    - xs.iter().cloned().fold(f32::MAX, f32::min);
-                assert!(span <= 7.5, "celda de forjado demasiado ancha: {span} m en {id}");
-            }
         }
-        assert!(slab_nodes >= 3, "forjado repartido entre tramos: {slab_nodes} nodos");
+        let props = out.scenes[3].iter().filter(|n| n.name.starts_with("prop_")).count();
+        assert!(props >= 3, "muebles sueltos: {props}");
     }
     /// v7: apoyos por columna (sin dintel lateral que deje la pared
     /// levitando) y mobiliario básico en el interior generado.
@@ -3382,7 +3624,7 @@ mod tests {
                 // Columna + (en planta baja) la escalera, que se apoya
                 // en los tres tramos cercanos con regla de mayoría.
                 let column: Vec<u32> =
-                    n.supports.iter().copied().filter(|&x| x != 900_000).collect();
+                    n.supports.iter().copied().filter(|&x| x < 900_000).collect();
                 assert!(column.len() <= 1, "nodo {} apoya en {column:?}", n.id);
                 if let Some(&sup) = column.first() {
                     assert_eq!(sup, n.id + 200, "apoya solo al tramo de encima");

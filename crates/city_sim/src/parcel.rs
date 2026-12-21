@@ -16,6 +16,8 @@ pub struct ParcelSim {
     /// Habitaciones que une cada portal (`PortalDef::connects_rooms`; `None` = exterior).
     pub portal_rooms: BTreeMap<u32, [Option<u32>; 2]>,
     pub destroyed_props: BTreeSet<u64>,
+    /// Piezas que no tocaban nada al cargar (aviso en el registro).
+    pub loose_nodes: Vec<StructuralNodeId>,
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -39,7 +41,12 @@ pub enum ApplyError {
 impl ParcelSim {
     pub fn from_manifest(m: &ParcelManifest, folder_name: &str) -> Result<Self, ParcelLoadError> {
         let placement = m.validate(folder_name)?;
-        let graph = StructuralGraph::new(m.structural_nodes()?)?;
+        let mut graph = StructuralGraph::new(m.structural_nodes()?)?;
+        let mut loose = Vec::new();
+        if m.nodes.iter().any(|n| !n.boxes.is_empty()) {
+            let boxes = m.nodes.iter().map(|n| (StructuralNodeId(n.id), n.boxes.clone())).collect();
+            loose = graph.enable_stability(&boxes, crate::StabilityConfig::default());
+        }
         Ok(Self {
             id: placement.id(),
             placement,
@@ -49,6 +56,7 @@ impl ParcelSim {
             // `validate` ya ha rechazado los portales sin habitaciones válidas.
             portal_rooms: m.portals.iter().filter_map(|p| Some((p.uid, p.connects_rooms()?))).collect(),
             destroyed_props: BTreeSet::new(),
+            loose_nodes: loose,
         })
     }
 

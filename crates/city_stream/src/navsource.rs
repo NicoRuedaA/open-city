@@ -36,7 +36,7 @@ fn owner_of(name: &str) -> Option<PieceOwner> {
     match classify_node_name(name)? {
         ContractNode::StructCol(n) | ContractNode::StructColPart(n) => Some(PieceOwner::Struct(n.0)),
         ContractNode::Portal(uid, PortalPartKind::Col) => Some(PieceOwner::Door(uid)),
-        ContractNode::StaticCol(_) => Some(PieceOwner::Static),
+        ContractNode::StaticCol(_) | ContractNode::Prop { col: true, .. } => Some(PieceOwner::Static),
         _ => None,
     }
 }

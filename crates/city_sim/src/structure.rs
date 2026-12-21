@@ -1,5 +1,6 @@
 //! Grafo de integridad estructural (documento 03 §5).
 
+use crate::stability::{PieceBox, Stability, StabilityConfig};
 use city_types::{NodeState, StructuralNode, StructuralNodeId};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -15,6 +16,16 @@ pub struct StructuralGraph {
     supports_idx: Vec<Vec<usize>>,
     /// Cola de comprobación de estabilidad.
     pending: VecDeque<usize>,
+    /// Contactos reales, si las piezas declaran su geometría (fase 4). Con
+    /// ellos no se usa la regla de la mitad de los apoyos.
+    stability: Option<Stability>,
+    /// Cajas de cada nodo, en coordenadas de la parcela.
+    boxes: BTreeMap<StructuralNodeId, Vec<PieceBox>>,
+    /// Ha caído algo desde la última comprobación.
+    dirty: bool,
+    /// Pasos entre oleadas del derrumbe; 0 = de una vez (recarga, tests).
+    wave_ticks: u32,
+    cooldown: u32,
 }
 
 impl StructuralGraph {
@@ -51,8 +62,67 @@ impl StructuralGraph {
         // colapsados (recarga de partida) dejaba nodos flotando para
         // siempre porque nadie los encolaba (Nico, 2026-12-20).
         let pending: VecDeque<usize> = (0..nodes.len()).collect();
-        let g = Self { nodes, index, supported_by, supports_idx, pending };
+        let g = Self { nodes, index, supported_by, supports_idx, pending, stability: None, boxes: BTreeMap::new(), dirty: true, wave_ticks: 0, cooldown: 0 };
         Ok(g)
+    }
+
+    /// Activa el cálculo por contactos. `boxes`: cajas de cada nodo.
+    /// Devuelve los nodos que no tocaban nada.
+    pub fn enable_stability(
+        &mut self,
+        boxes: &BTreeMap<StructuralNodeId, Vec<PieceBox>>,
+        cfg: StabilityConfig,
+    ) -> Vec<StructuralNodeId> {
+        let pieces: Vec<(Vec<PieceBox>, bool)> = self
+            .nodes
+            .iter()
+            .map(|n| (boxes.get(&n.id).cloned().unwrap_or_default(), n.is_ground_anchor))
+            .collect();
+        let s = Stability::new(&pieces, cfg);
+        let loose = s.loose().iter().map(|&i| self.nodes[i].id).collect();
+        self.stability = Some(s);
+        self.boxes = boxes.clone();
+        self.dirty = true;
+        loose
+    }
+
+    /// Cajas orientadas de un nodo (vacío si no las declara).
+    pub fn boxes(&self, id: StructuralNodeId) -> &[PieceBox] {
+        self.boxes.get(&id).map_or(&[], |b| b.as_slice())
+    }
+
+    /// Pasos de simulación entre una oleada del derrumbe y la siguiente.
+    pub fn set_wave_ticks(&mut self, ticks: u32) {
+        self.wave_ticks = ticks;
+    }
+
+    /// Una pasada de derrumbe por contactos (o todas, si `wave_ticks` es 0).
+    fn resolve_waves(&mut self, stability: &Stability, budget: Option<u32>) -> Vec<StructuralNodeId> {
+        let mut out = Vec::new();
+        if self.cooldown > 0 {
+            self.cooldown -= 1;
+            return out;
+        }
+        while self.dirty {
+            let gone: Vec<bool> = self.nodes.iter().map(|n| n.state == NodeState::Collapsed).collect();
+            let wave = stability.next_wave(&gone);
+            if wave.is_empty() {
+                self.dirty = false;
+                break;
+            }
+            for i in wave {
+                if budget.is_some_and(|b| out.len() as u32 >= b) {
+                    return out;
+                }
+                self.nodes[i].state = NodeState::Collapsed;
+                out.push(self.nodes[i].id);
+            }
+            if self.wave_ticks > 0 {
+                self.cooldown = self.wave_ticks;
+                break;
+            }
+        }
+        out
     }
 
     /// Huella estructural (documento 03 §5.4).
@@ -88,6 +158,7 @@ impl StructuralGraph {
         n.state = NodeState::from_hp(hp, n.max_hp, damaged_hp_ratio);
         let state = n.state;
         if state == NodeState::Collapsed {
+            self.dirty = true;
             self.enqueue_supports(i);
         }
         Some(state)
@@ -128,6 +199,12 @@ impl StructuralGraph {
     /// cascada desde el daño hacia arriba (planta baja primero) y ningún
     /// nodo sin apoyo se queda en pie: solo tarda más ticks en caer.
     pub fn resolve_cascades(&mut self, budget: Option<u32>) -> Vec<StructuralNodeId> {
+        if let Some(s) = self.stability.take() {
+            let out = self.resolve_waves(&s, budget);
+            self.stability = Some(s);
+            self.pending.clear();
+            return out;
+        }
         let mut out = Vec::new();
         while budget.is_none_or(|b| (out.len() as u32) < b) {
             let Some(i) = self.pending.pop_front() else { break };

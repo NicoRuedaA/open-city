@@ -232,6 +232,12 @@ pub fn apply_streaming(
                 }
             },
         };
+        let mut sim = sim;
+        // Una oleada del derrumbe cada 0,1 s (la simulación va a 64 Hz).
+        sim.graph.set_wave_ticks(6);
+        for n in &sim.loose_nodes {
+            warn!("{}: la pieza {} no toca a ninguna otra; se ata a la más cercana", entry.folder, n.0);
+        }
         roots.0.insert(*id, spawn_parcel_from(&mut commands, &assets, &sim, &entry.asset_dir, entry.height_m));
         loaded.0.insert(*id, sim);
         for r in debris_cache.0.remove(id).unwrap_or_default() {

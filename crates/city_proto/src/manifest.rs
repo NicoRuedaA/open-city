@@ -93,6 +93,11 @@ pub struct ManifestNode {
     pub mesh: Option<String>,
     pub collider: Option<String>,
     pub fracture_prefab: Option<String>,
+    /// Cajas orientadas de la pieza, `[cx, cy, cz, sx, sy, sz, giro]`, en
+    /// coordenadas de la parcela: con ellas se calcula qué sostiene a qué.
+    /// Sin cajas se usa solo la lista `supports`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boxes: Vec<[f32; 7]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
