@@ -509,7 +509,7 @@ impl Plugin for SoundPlugin {
                     update_loops,
                     footsteps,
                     shots,
-                    explosions,
+                    explosions.after(crate::weapon::ExplosionSet),
                     expire_ttl,
                 )
                     .chain(),

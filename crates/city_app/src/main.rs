@@ -151,7 +151,7 @@ fn main() {
         // Crime también en bench Rocketbox, que salta WantedPlugin pero
         // conserva arma y jugador escribiendo delitos.
         .add_message::<city_app::wanted::Crime>()
-        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions, apply_streaming, city_app::parcel::despawn_retired))
+        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions.after(city_app::weapon::ExplosionSet), apply_streaming, city_app::parcel::despawn_retired))
         .add_systems(FixedUpdate, sim_tick);
     if perf {
         // Rendimiento jugable (tools/rendimiento.sh): overlay + log de la
@@ -586,6 +586,9 @@ fn auto_screenshot(
     }
 }
 
+/// Segundos entre un paño roto por la explosión y el siguiente más lejano.
+const BLAST_STEP_S: f32 = 0.03;
+
 /// Explosión del lanzamisiles de prueba → daño a los nodos estructurales
 /// cuyo volumen cae dentro del radio, con caída por distancia. Cada daño
 /// es un `WorldDelta` registrado y enviado a los testigos; el colapso por
@@ -603,6 +606,7 @@ fn apply_explosions(
     meshes: Query<(&city_stream::StructMesh, &Children)>,
     prims: Query<(&bevy::camera::primitives::Aabb, &GlobalTransform)>,
     marks: Query<&city_stream::DamageMark>,
+    mut blast: ResMut<city_stream::BlastBreaks>,
 ) {
     if explosions.is_empty() {
         return; // sin explosión no hay nada que barrer (antes: HashSet por fotograma)
@@ -615,6 +619,10 @@ fn apply_explosions(
         // caja de mundo para colocar grietas si queda en pie.
         let mut nearest: BTreeMap<(ParcelId, StructuralNodeId), (f32, Vec3, Vec3)> =
             BTreeMap::new();
+        // Distancia a la caja sin enderezar: en fachadas giradas las cajas de
+        // mundo se solapan y no dicen cuál es el paño impactado.
+        let mut exact: BTreeMap<(ParcelId, StructuralNodeId), f32> = BTreeMap::new();
+        let mut broken: Vec<(f32, (ParcelId, StructuralNodeId))> = Vec::new();
         for (m, children) in &meshes {
             if m.layer != city_stream::MeshLayer::ExteriorLod0 || m.node.0 == 1 {
                 continue; // la cimentación no se destruye en la prueba
@@ -635,6 +643,10 @@ fn apply_explosions(
                 }
                 let d = (lo - ex.pos).max(ex.pos - hi).max(Vec3::ZERO).length();
                 if d <= ex.radius_m {
+                    let local = gt.affine().inverse().transform_point3(ex.pos);
+                    let near = gt.transform_point(local.clamp(c - h, c + h));
+                    let x = exact.entry((m.parcel, m.node)).or_insert(f32::INFINITY);
+                    *x = x.min(near.distance(ex.pos));
                     let e = nearest
                         .entry((m.parcel, m.node))
                         .or_insert((f32::INFINITY, lo, hi));
@@ -671,6 +683,7 @@ fn apply_explosions(
                 damaged += 1;
                 if hp <= 0.0 {
                     collapsed += 1;
+                    broken.push((exact.get(&(parcel_id, node_id)).copied().unwrap_or(d), (parcel_id, node_id)));
                 } else if marked.insert((parcel_id, node_id)) {
                     // Queda en pie pero dañado: grietas y hollín visibles en
                     // la cara que mira a la explosión. Si luego colapsa, la
@@ -700,6 +713,11 @@ fn apply_explosions(
                     }
                 }
             }
+        }
+        // El impactado rompe ya; los demás, del más cercano al más lejano.
+        broken.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (i, (_, key)) in broken.into_iter().enumerate() {
+            blast.0.insert(key, (i as f32 * BLAST_STEP_S).min(0.4));
         }
         notice.write(Notice(format!(
             "Explosion: {collapsed} panos rotos, {} danados",

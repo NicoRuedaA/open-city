@@ -12,6 +12,8 @@
 //! sur de la plaza con misiles de verdad, mantiene 5 estrellas, espera 60 s
 //! (`OC_PRUEBA_ESPERA=<s>`) y apaga cada sistema unos segundos para ver cuánto
 //! cuesta. Deja `logs/prueba-<epoch>.csv` (una fila por segundo) y `.txt`.
+//! `OC_PRUEBA=retardo` (1 min): misiles sueltos a distintas alturas; anota en
+//! `logs/retardo-<epoch>.txt` cuánto tarda en verse roto el paño impactado.
 //! En la escena el jugador no recibe daño ni puede ser detenido: si no, la
 //! alerta volvería a 0 y la medición no sería repetible.
 
@@ -51,7 +53,12 @@ pub fn ia_encendida(a: Option<Res<Apagado>>) -> bool {
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1")
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo()
+}
+
+/// Prueba corta del retardo entre la luz de la explosión y la rotura.
+pub fn prueba_retardo() -> bool {
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "retardo")
 }
 
 /// Arranque del jugador en la escena: al norte de los edificios, sin taparlos.
@@ -181,7 +188,12 @@ impl Plugin for DiagPlugin {
                 quitar_particulas.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )
             .add_systems(Last, (cerrar_fotograma, pintar_panel).chain());
-        if prueba_activa() {
+        if prueba_retardo() {
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<Retardo>()
+                .add_systems(Update, lanzar_retardo.before(teclas))
+                .add_systems(Last, medir_retardo);
+        } else if prueba_activa() {
             app.insert_resource(EscenaPrueba).add_systems(Update, escena.before(teclas));
         }
     }
@@ -585,5 +597,153 @@ fn escena(
                 siguiente(g, APAGADOS[i].0);
             }
         }
+    }
+}
+
+// --------------------------------------------- prueba de retardo luz → rotura
+
+/// Impacto pendiente: dónde, y fotograma y tiempo de juego de la luz.
+#[derive(Clone, Copy)]
+struct Impacto {
+    pos: Vec3,
+    fotograma: u32,
+    t: f32,
+    /// Paños que rompió directamente esta explosión.
+    rotos: usize,
+}
+
+#[derive(Resource, Default)]
+struct Retardo {
+    fotograma: u32,
+    disparos: u32,
+    ultimo: f32,
+    impacto: Option<Impacto>,
+    /// Trozos que ya existían en el fotograma anterior: no cuentan.
+    viejos: std::collections::HashSet<Entity>,
+    antes_del_impacto: std::collections::HashSet<Entity>,
+    /// (altura, paños rotos, (fotogramas, ms de juego), peor fotograma en ms).
+    medidas: Vec<(f32, usize, Option<(u32, f32)>, f64)>,
+    peor_ms: f64,
+}
+
+const DISPAROS: u32 = 16;
+/// Desde dónde llegan los misiles.
+const PLAZA: Vec3 = Vec3::new(384.0, 0.0, 196.0);
+/// Alturas a las que se apunta, por turno.
+const ALTURAS: [f32; 5] = [1.5, 5.0, 8.0, 11.0, 14.0];
+
+#[allow(clippy::too_many_arguments)]
+fn lanzar_retardo(
+    mut commands: Commands,
+    time: Res<Time>,
+    real: Res<Time<Real>>,
+    mut r: ResMut<Retardo>,
+    mut vida: ResMut<PlayerHealth>,
+    mut modo: ResMut<CameraMode>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    parcels: Res<LoadedParcels>,
+    catalog: Res<city_stream::ParcelCatalog>,
+    nodos: Query<(&StructMesh, &Children)>,
+    prims: Query<(&Aabb, &GlobalTransform)>,
+    mut salir: MessageWriter<AppExit>,
+) {
+    *vida = PlayerHealth::default();
+    if let Ok((mut mc, mut t)) = cam.single_mut() {
+        *modo = CameraMode::Fly;
+        *t = Transform::from_xyz(384.0, 14.0, 196.0).looking_at(Vec3::new(384.0, 6.0, 245.0), Vec3::Y);
+        let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
+        (mc.yaw, mc.pitch) = (yaw, pitch);
+    }
+    let ahora = time.elapsed_secs();
+    let ids: Vec<ParcelId> = catalog.0.iter().filter(|(_, e)| OBJETIVOS.contains(&e.folder.as_str())).map(|(id, _)| *id).collect();
+    if real.elapsed_secs_f64() < CALENTAMIENTO_S || !ids.iter().all(|p| parcels.0.contains_key(p)) {
+        r.ultimo = ahora;
+        return;
+    }
+    // 1,5 s de juego entre misiles: cabe el retardo más largo.
+    if ahora - r.ultimo < 1.5 {
+        return;
+    }
+    r.ultimo = ahora;
+    if let Some(i) = r.impacto.take() {
+        let peor = r.peor_ms;
+        r.medidas.push((i.pos.y, i.rotos, None, peor));
+    }
+    if r.disparos >= DISPAROS {
+        let mut txt = String::from("altura_m panos_rotos fotogramas ms_de_juego peor_fotograma_ms\n");
+        for (y, rotos, m, peor) in &r.medidas {
+            txt += &match m {
+                Some((f, ms)) => format!("{y:.1} {rotos} {f} {ms:.0} {peor:.0}\n"),
+                None => format!("{y:.1} {rotos} sin trozos cerca en 1,5 s ({peor:.0})\n"),
+            };
+        }
+        let _ = std::fs::create_dir_all("logs");
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let _ = std::fs::write(format!("logs/retardo-{ts}.txt"), &txt);
+        info!("{txt}");
+        salir.write(AppExit::Success);
+        return;
+    }
+    // Paño en pie más cercano a la plaza, a la altura que toca.
+    let altura = ALTURAS[r.disparos as usize % ALTURAS.len()];
+    let id = ids[r.disparos as usize % ids.len()];
+    let Some(p) = parcels.0.get(&id) else { return };
+    let mut mejor: Option<(f32, Vec3)> = None;
+    for (sm, hijos) in &nodos {
+        if sm.parcel != id || sm.layer != MeshLayer::ExteriorLod0 || p.graph.node(sm.node).is_none_or(|n| n.state != NodeState::Intact || n.is_ground_anchor) {
+            continue;
+        }
+        let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        for (aabb, gt) in hijos.iter().filter_map(|h| prims.get(h).ok()) {
+            let (cen, h) = (gt.transform_point(aabb.center.into()), Vec3::from(aabb.half_extents));
+            lo = lo.min(cen - h);
+            hi = hi.max(cen + h);
+        }
+        if !lo.is_finite() {
+            continue;
+        }
+        let c = (lo + hi) * 0.5;
+        let coste = (c.y - altura).abs() * 4.0 + c.with_y(0.0).distance(PLAZA);
+        if mejor.is_none_or(|m| coste < m.0) {
+            mejor = Some((coste, c));
+        }
+    }
+    r.disparos += 1;
+    r.peor_ms = 0.0;
+    if let Some((_, c)) = mejor {
+        let dir = (c.with_y(0.0) - PLAZA).normalize();
+        spawn_test_missile(&mut commands, c - dir * 12.0, dir);
+    }
+}
+
+fn medir_retardo(
+    time: Res<Time>,
+    real: Res<Time<Real>>,
+    mut r: ResMut<Retardo>,
+    mut explosiones: MessageReader<crate::weapon::Explosion>,
+    mut deltas: MessageReader<crate::witness::DeltaEvent>,
+    trozos: Query<(Entity, &Transform, &GlobalTransform, Option<&Children>), With<Debris>>,
+) {
+    r.fotograma += 1;
+    let (f, t) = (r.fotograma, time.elapsed_secs());
+    r.peor_ms = r.peor_ms.max(real.delta_secs_f64() * 1000.0);
+    let rotos = deltas.read().filter(|d| matches!(d.0, city_types::WorldDelta::WallBreached { .. })).count();
+    for e in explosiones.read() {
+        r.impacto = Some(Impacto { pos: e.pos, fotograma: f, t, rotos });
+        r.antes_del_impacto = r.viejos.clone();
+    }
+    r.viejos = trozos.iter().map(|(e, ..)| e).collect();
+    let Some(i) = r.impacto else { return };
+    // Roto a la vista: hay trozos junto al impacto, con malla y colocados.
+    let visible = trozos.iter().any(|(e, tf, gt, hijos)| {
+        !r.antes_del_impacto.contains(&e)
+            && hijos.is_some_and(|h| !h.is_empty())
+            && gt.translation().distance(tf.translation) < 0.5
+            && tf.translation.distance(i.pos) < 2.5
+    });
+    if visible {
+        let peor = r.peor_ms;
+        r.medidas.push((i.pos.y, i.rotos, Some((f - i.fotograma, (t - i.t) * 1000.0)), peor));
+        r.impacto = None;
     }
 }

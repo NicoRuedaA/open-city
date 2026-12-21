@@ -101,7 +101,7 @@ impl Plugin for WantedPlugin {
             .add_message::<Notice>()
             .init_resource::<PendingReports>()
             .add_systems(Startup, spawn_hud)
-            .add_systems(Update, (collect_crimes, pending_reports, stars_hud, wanted_demo).chain().run_if(crate::hud::not_paused));
+            .add_systems(Update, (collect_crimes.after(crate::weapon::ExplosionSet), pending_reports, stars_hud, wanted_demo).chain().run_if(crate::hud::not_paused));
     }
 }
 

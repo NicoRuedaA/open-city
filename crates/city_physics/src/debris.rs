@@ -34,7 +34,7 @@ use bevy::camera::primitives::Aabb;
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
 use city_stream::{
-    Collapsing, Debris, LayerShown, MeshLayer, ParcelLayerRoot, RubbleMound, StructActive,
+    BlastBreaks, Collapsing, Debris, LayerShown, MeshLayer, ParcelLayerRoot, RubbleMound, StructActive,
     StructMesh,
 };
 
@@ -141,6 +141,7 @@ fn seed_of(parcel: city_types::ParcelId, node: city_types::StructuralNodeId) -> 
 /// romperse. Los que llegan colapsados (recarga) no crujen: `is_added`.
 pub fn mark_collapsing(
     mut commands: Commands,
+    mut blast: Option<ResMut<BlastBreaks>>,
     nodes: Query<(Entity, Ref<StructActive>, &StructMesh, &Children, &Transform, &GlobalTransform), Without<Collapsing>>,
     prims: Query<(&Aabb, &GlobalTransform)>,
 ) {
@@ -164,15 +165,20 @@ pub fn mark_collapsing(
         // mismo tramo (ver `collapse_delay_s`).
         let base_y = if lo.y.is_finite() { lo.y.max(0.0) } else { centroid.y.max(0.0) };
         let seed = seed_of(mesh.parcel, mesh.node);
+        let hit = blast.as_ref().and_then(|b| b.0.get(&(mesh.parcel, mesh.node)).copied());
         commands.entity(e).insert(Collapsing {
             age: 0.0,
-            delay: collapse_delay_s(base_y, seed),
+            delay: hit.unwrap_or_else(|| collapse_delay_s(base_y, seed)),
+            blast: hit.is_some(),
             seed,
             base_pos: tf.translation.to_array(),
             base_rot: tf.rotation.to_array(),
             pivot: gt.affine().inverse().transform_point3(centroid).to_array(),
             pivot_world: centroid.to_array(),
         });
+    }
+    if let Some(b) = blast.as_mut().filter(|b| !b.0.is_empty()) {
+        b.0.clear();
     }
 }
 
@@ -380,6 +386,8 @@ pub fn step_collapsing(
         /// Cota del centroide más bajo del grupo: prioridad de rotura.
         base_y: f32,
         overdue: f32,
+        /// Retardo si lo rompió la explosión: esos van primero.
+        blast: Option<f32>,
         debris_exterior: bool,
         debris_interior: bool,
     }
@@ -413,6 +421,7 @@ pub fn step_collapsing(
                 entities: vec![e],
                 base_y: col.pivot_world[1],
                 overdue,
+                blast: col.blast.then_some(col.delay),
                 debris_exterior: shown && mesh.layer == MeshLayer::ExteriorLod0,
                 debris_interior: shown && mesh.layer == MeshLayer::Interior,
             }),
@@ -426,8 +435,12 @@ pub fn step_collapsing(
     // cota, el que más lleva esperando. Nada de bloque rígido inclinándose
     // entero: cada paño rompe en su turno por altura.
     groups.sort_by(|a, b| {
-        a.base_y
-            .total_cmp(&b.base_y)
+        // Antes que nada, lo que rompió la explosión, del más cercano al
+        // más lejano: debe verse roto a la vez que la luz.
+        let blast = |g: &Group| g.blast.unwrap_or(f32::INFINITY);
+        blast(a)
+            .total_cmp(&blast(b))
+            .then_with(|| a.base_y.total_cmp(&b.base_y))
             .then_with(|| b.overdue.total_cmp(&a.overdue))
     });
     // Presupuesto de la tanda: una cascada grande reparte, no multiplica.

@@ -94,6 +94,14 @@ pub struct Debris {
     pub seed: u32,
 }
 
+/// Paños rotos directamente por una explosión en este fotograma, con los
+/// segundos que esperan antes de romperse: 0 el impactado y un poco más
+/// cada vecino, del más cercano al más lejano. Lo llena quien aplica la
+/// explosión y lo vacía `city_physics` al marcar el colapso. Lo que cae
+/// después por falta de apoyo no está aquí: sigue su retardo por altura.
+#[derive(Resource, Default, Debug, Clone)]
+pub struct BlastBreaks(pub BTreeMap<(ParcelId, StructuralNodeId), f32>);
+
 /// Nodo colapsado en la simulación pero aún en pie a la vista: cruje, se hunde
 /// y se inclina durante `delay` segundos antes de romperse en escombros
 /// (colapso progresivo, Nico 2026-12-20). Lo inserta `city_physics` al caer
@@ -104,6 +112,8 @@ pub struct Debris {
 pub struct Collapsing {
     pub age: f32,
     pub delay: f32,
+    /// Lo rompió la explosión, no la falta de apoyo: pasa delante en la cola.
+    pub blast: bool,
     pub seed: u32,
     pub base_pos: [f32; 3],
     pub base_rot: [f32; 4],
@@ -172,6 +182,7 @@ pub struct CityStreamPlugin;
 impl Plugin for CityStreamPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LoadedParcels>()
+            .init_resource::<BlastBreaks>()
             .init_resource::<ActiveChunks>()
             .init_resource::<ViewerPos>()
             .init_resource::<VisibleRooms>()

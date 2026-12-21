@@ -25,7 +25,9 @@ impl Plugin for CityPhysicsPlugin {
                 (debris::mark_collapsing, debris::step_collapsing).chain().in_set(CollapseFxSet),
                 debris::sleep_restored_debris,
             )
-                .after(StructSyncSet),
+                .after(StructSyncSet)
+                // Los trozos nacen ya colocados en su sitio este fotograma.
+                .before(TransformSystems::Propagate),
         );
     }
 }

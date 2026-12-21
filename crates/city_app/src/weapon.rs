@@ -260,6 +260,11 @@ pub struct Explosion {
     pub radius_m: f32,
 }
 
+/// Sistemas que emiten [`Explosion`]. Quien reacciona a ella va detrás para
+/// que luz, sonido, daño y rotura salgan en el mismo fotograma.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ExplosionSet;
+
 #[derive(Component)]
 pub struct Crosshair;
 
@@ -356,7 +361,7 @@ impl Plugin for WeaponPlugin {
                     attach_weapons,
                     update_aiming,
                     fire,
-                    step_projectiles,
+                    step_projectiles.in_set(ExplosionSet),
                     step_fx,
                     demo_stats,
                 )

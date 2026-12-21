@@ -47,6 +47,7 @@ impl Plugin for CityRenderPlugin {
             )
                 .after(StructSyncSet)
                 .after(CollapseFxSet)
+                .before(TransformSystems::Propagate)
                 .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
         );
     }

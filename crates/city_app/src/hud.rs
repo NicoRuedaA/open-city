@@ -116,7 +116,7 @@ impl Plugin for HudPlugin {
                     pause_input,
                     apply_pause,
                     save_load,
-                    health_system,
+                    health_system.after(crate::weapon::ExplosionSet),
                     hud_update,
                     minimap_update,
                     hud_demo,
