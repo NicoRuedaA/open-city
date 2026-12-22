@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || crate::prueba_personas::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -202,7 +202,11 @@ impl Plugin for DiagPlugin {
                 quitar_particulas.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )
             .add_systems(Last, (cerrar_fotograma, pintar_panel).chain());
-        if prueba_retardo() {
+        if crate::prueba_personas::activa() {
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<crate::prueba_personas::Personas>()
+                .add_systems(Update, crate::prueba_personas::probar.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if prueba_retardo() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<Retardo>()
                 .add_systems(Update, lanzar_retardo.before(teclas))

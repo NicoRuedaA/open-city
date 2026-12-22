@@ -165,7 +165,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
     }
     app.run();
 }

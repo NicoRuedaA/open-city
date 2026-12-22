@@ -105,12 +105,27 @@ impl KnockedDown {
             spin: 5.0,
         }
     }
+
+    /// Otro golpe estando ya caído: tarda más en levantarse y, si es fuerte
+    /// (una explosión), vuelve a salir despedido.
+    pub fn again(&mut self, vel: Vec3) {
+        self.down_s = self.down_s.max(3.5);
+        if !self.airborne && vel.length() > 2.5 {
+            self.vel = vel;
+            self.airborne = true;
+        }
+    }
 }
 
 /// Cota del origen con el cuerpo tendido en el suelo.
 fn lying_y(base_y: f32, feet_origin: bool) -> f32 {
     if feet_origin { base_y + 0.15 } else { base_y - HALF_HEIGHT + 0.32 }
 }
+
+/// Mancha bajo un muerto; se limita el número total.
+#[derive(Component)]
+struct BloodStain;
+const MAX_STAINS: usize = 30;
 
 /// Peatón huyendo tras el susto/atropello: restaura su velocidad al acabar.
 #[derive(Component, Debug)]
@@ -134,7 +149,7 @@ impl Plugin for DrivingPlugin {
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, run_over, knocked_down, fleeing, smoke, speed_hud).chain().run_if(crate::hud::not_paused),
+                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, speed_hud).chain().run_if(crate::hud::not_paused),
             )
             .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
     }
@@ -260,7 +275,7 @@ fn apply_deformation(dmg: &VehicleDamage, transforms: &mut Query<&mut Transform>
 }
 
 /// Daño por impactos del chasis contra lo que sea (paredes, coches IA,
-/// bordillos duros). El peatón no tiene colisionador: eso es `run_over`.
+/// bordillos duros). El peatón no tiene colisionador: eso es `cars_hit_people`.
 fn impact_damage(
     mut hits: MessageReader<CollisionStart>,
     mut notice: MessageWriter<Notice>,
@@ -372,13 +387,123 @@ fn smoke(
 
 /// ¿Está el peatón dentro de la caja del coche (en planta)?
 pub fn car_hits_ped(car_pos: Vec3, car_rot: Quat, ped_pos: Vec3) -> bool {
-    let local = car_rot.inverse() * (ped_pos - car_pos);
-    local.x.abs() < 1.15 && local.z.abs() < 2.45 && local.y.abs() < 1.6
+    in_car_box(car_pos, car_rot, ped_pos, Vec2::new(1.15, 2.45))
 }
 
-/// Atropellos y sustos del coche conducido.
+/// `half`: medio ancho y medio largo, con el grosor de la persona incluido.
+fn in_car_box(car_pos: Vec3, car_rot: Quat, ped_pos: Vec3, half: Vec2) -> bool {
+    let local = car_rot.inverse() * (ped_pos - car_pos);
+    local.x.abs() < half.x && local.z.abs() < half.y && local.y.abs() < 1.6
+}
+
+/// Un coche en marcha, para los atropellos.
+struct Mover {
+    at: Vec3,
+    rot: Quat,
+    vel: Vec3,
+    half: Vec2,
+    driven: bool,
+    /// Del tráfico: solo atropella con el morro (los peatones pasan rozando).
+    ai: bool,
+}
+
+/// Atropella cualquier coche en marcha: el conducido, uno lanzado por una
+/// explosión o del tráfico. Quita vida según la velocidad.
+#[allow(clippy::type_complexity)]
+fn cars_hit_people(
+    time: Res<Time>,
+    mut commands: Commands,
+    driving: Res<Driving>,
+    mut cars: Query<(Entity, &Transform, &mut LinearVelocity, &Collider, Has<AiCar>, Option<&mut VehicleDamage>), Or<(With<Vehicle>, With<AiCar>)>>,
+    mut peds: Query<
+        (Entity, &Transform, Option<&mut Pedestrian>, &mut Vida, Option<&mut KnockedDown>, Has<HitCooldown>, Has<crate::police::Police>),
+        (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Vehicle>, Without<AiCar>),
+    >,
+    mut before: Local<std::collections::HashMap<Entity, Vec3>>,
+    mut notice: MessageWriter<Notice>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    let mut movers: Vec<(Entity, Mover)> = Vec::new();
+    for (e, t, lv, col, ai, _) in &cars {
+        // Los del tráfico se mueven por posición: su velocidad se deduce.
+        let vel = if ai {
+            before.insert(e, t.translation).map_or(Vec3::ZERO, |p| t.translation - p) / dt
+        } else {
+            lv.0
+        }
+        .with_y(0.0);
+        let speed = vel.length();
+        // Más de 40 m/s en el tráfico es un salto de sitio, no velocidad.
+        if speed < RUNOVER_MIN_MS || (ai && speed > 40.0) {
+            continue;
+        }
+        let half = col.shape_scaled().as_cuboid().map_or(Vec2::new(0.9, 2.2), |c| Vec2::new(c.half_extents.x, c.half_extents.z))
+            // Al peatón se le aparta del coche a esa distancia (`capsule_push`):
+            // el morro tiene que llegar antes, o lo empujaría sin atropellarlo.
+            + Vec2::new(0.25, if ai { 0.25 } else { crate::pedestrian::VEHICLE_CLEARANCE_M + 0.2 });
+        movers.push((e, Mover { at: t.translation, rot: t.rotation, vel, half, driven: driving.0 == Some(e), ai }));
+    }
+    before.retain(|e, _| cars.contains(*e));
+    let mut slowed: Vec<(Entity, f32)> = Vec::new();
+    for (e, t, mut ped, mut vida, down, spared, police) in &mut peds {
+        if ped.as_ref().is_some_and(|p| !p.placed) {
+            continue;
+        }
+        for (ce, m) in &movers {
+            if m.at.distance_squared(t.translation) > 81.0 || !in_car_box(m.at, m.rot, t.translation.with_y(t.translation.y.max(m.at.y - 1.0)), m.half) {
+                continue;
+            }
+            let speed = m.vel.length();
+            // Ya caído y debajo del coche: lo pisa.
+            if let Some(kd) = &down {
+                if !kd.airborne {
+                    vida.hp -= 90.0 * dt;
+                }
+                continue;
+            }
+            let to_ped = t.translation - m.at;
+            let side = to_ped.dot(m.rot * Vec3::X);
+            let nose = (m.rot.inverse() * to_ped).z < -m.half.y * 0.6;
+            if spared || (m.ai && !(nose && speed > 3.5)) {
+                continue;
+            }
+            vida.hp -= crate::people::car_damage(speed);
+            // Despedido en el sentido de la marcha, con algo de lateral.
+            let mut kd = KnockedDown::thrown(t, m.vel * 0.72 + (m.rot * Vec3::X) * side.signum() * 1.2 + Vec3::Y * (2.6 + speed * 0.16), ped.is_none());
+            kd.spin = if side >= 0.0 { 5.0 } else { -5.0 };
+            commands.entity(e).insert(kd);
+            if let Some(ped) = &mut ped {
+                ped.witness = None;
+            }
+            slowed.push((*ce, speed));
+            if m.driven {
+                notice.write(Notice(if vida.hp <= 0.0 { "¡Atropello mortal!" } else { "¡Atropello!" }.into()));
+                crimes.write(crate::wanted::Crime {
+                    kind: if police { crate::wanted::CrimeKind::RunOverPolice } else { crate::wanted::CrimeKind::RunOver },
+                    pos: t.translation,
+                });
+            }
+            break;
+        }
+    }
+    // El golpe frena un poco el coche y le abolla el morro.
+    for (e, speed) in slowed {
+        if let Ok((_, _, mut lv, _, ai, dmg)) = cars.get_mut(e) && !ai {
+            lv.0 *= 0.94;
+            if let Some(mut dmg) = dmg {
+                dmg.hurt(speed * 0.002);
+            }
+        }
+    }
+}
+
+/// Sustos: los peatones se apartan del coche conducido.
 #[allow(clippy::too_many_arguments)]
-fn run_over(
+fn scare_people(
     mut commands: Commands,
     driving: Res<Driving>,
     cars: Query<(&Transform, &LinearVelocity), With<Vehicle>>,
@@ -389,7 +514,6 @@ fn run_over(
             Option<&mut Pedestrian>,
             Option<&mut RocketboxPed>,
             Option<&Fleeing>,
-            Option<&crate::police::Police>,
         ),
         (
             Or<(With<Pedestrian>, With<RocketboxPed>)>,
@@ -398,8 +522,6 @@ fn run_over(
             Without<HitCooldown>,
         ),
     >,
-    mut notice: MessageWriter<Notice>,
-    mut crimes: MessageWriter<crate::wanted::Crime>,
 ) {
     let Some(car_e) = driving.0 else { return };
     let Ok((ct, vel)) = cars.get(car_e) else { return };
@@ -408,7 +530,7 @@ fn run_over(
         return;
     }
     let fwd = ct.rotation * Vec3::NEG_Z;
-    for (e, mut t, ped, crowd, fleeing, police) in &mut peds {
+    for (e, mut t, ped, crowd, fleeing) in &mut peds {
         if ped.as_ref().is_some_and(|p| !p.placed) {
             continue;
         }
@@ -417,27 +539,7 @@ fn run_over(
             continue;
         }
         if car_hits_ped(ct.translation, ct.rotation, t.translation) {
-            // Despedido en el sentido de la marcha, con algo de lateral.
-            let side = (ct.rotation * Vec3::X) * (to_ped.dot(ct.rotation * Vec3::X)).signum() * 1.2;
-            commands.entity(e).insert(KnockedDown {
-                vel: vel.0.with_y(0.0) * 0.72 + side + Vec3::Y * (2.6 + speed * 0.16),
-                down_s: 3.5,
-                airborne: true,
-                base_y: t.translation.y,
-                floor_y: lying_y(t.translation.y, crowd.is_some()),
-                start: t.translation,
-                spin: if to_ped.dot(ct.rotation * Vec3::X) >= 0.0 { 5.0 } else { -5.0 },
-            });
-            notice.write(Notice("¡Atropello!".into()));
-            crimes.write(crate::wanted::Crime {
-                kind: if police.is_some() {
-                    crate::wanted::CrimeKind::RunOverPolice
-                } else {
-                    crate::wanted::CrimeKind::RunOver
-                },
-                pos: t.translation,
-            });
-            continue;
+            continue; // eso es `cars_hit_people`
         }
         // Susto: peatón justo delante de un coche rápido se aparta.
         let local = ct.rotation.inverse() * to_ped;
@@ -474,6 +576,9 @@ fn knocked_down(
     driving: Res<Driving>,
     cars: Query<&Transform, With<Vehicle>>,
     player: Query<&Transform, (With<PlayerCharacter>, Without<KnockedDown>)>,
+    spatial: Option<avian3d::prelude::SpatialQuery>,
+    walls: Query<&RigidBody>,
+    stains: Query<Entity, With<BloodStain>>,
     mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Vida>, Has<crate::police::Police>), (Without<Vehicle>, Without<PlayerCharacter>)>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -481,12 +586,33 @@ fn knocked_down(
     for (e, mut t, mut kd, ped, crowd, vida, police) in &mut peds {
         if kd.airborne {
             kd.vel.y -= 9.81 * dt;
+            // Contra una pared se para: antes la atravesaba.
+            let flat = kd.vel.with_y(0.0);
+            if let (Some(spatial), Ok(dir)) = (&spatial, Dir3::new(flat)) {
+                let from = t.translation.with_y(kd.base_y.max(t.translation.y));
+                let solid = |e: Entity| walls.get(e).is_ok_and(|b| *b == RigidBody::Static);
+                if spatial.cast_ray_predicate(from, dir, flat.length() * dt + 0.35, true, &avian3d::prelude::SpatialQueryFilter::default(), &solid).is_some() {
+                    kd.vel = Vec3::Y * kd.vel.y.min(0.0);
+                }
+            }
             t.translation += kd.vel * dt;
             t.rotation *= Quat::from_rotation_x(kd.spin * dt);
             let floor = kd.floor_y;
             if t.translation.y <= floor {
                 t.translation.y = floor;
                 kd.airborne = false;
+                if vida.as_ref().is_some_and(|v| v.hp <= 0.0) {
+                    if stains.iter().len() >= MAX_STAINS && let Some(old) = stains.iter().min() {
+                        commands.entity(old).despawn();
+                    }
+                    commands.spawn((
+                        Name::new("sangre en el suelo"),
+                        BloodStain,
+                        city_render::destruction::Scorch { radius_m: 0.55, seed: (t.translation.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
+                        Transform::from_xyz(t.translation.x, floor - 0.15 + 0.02, t.translation.z).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                        Visibility::default(),
+                    ));
+                }
                 // Tendido de espaldas, orientado según el vuelo.
                 let flat = kd.vel.with_y(0.0).normalize_or_zero();
                 if flat != Vec3::ZERO {

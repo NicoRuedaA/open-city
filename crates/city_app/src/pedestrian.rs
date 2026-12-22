@@ -61,7 +61,7 @@ const CROUCH_S: f32 = 0.9;
 /// Tiempo en pánico tras la última amenaza (s); luego se calma.
 const PANIC_S: f32 = 8.0;
 /// Margen lateral al rodear un vehículo (m) sobre su semiancho.
-const VEHICLE_CLEARANCE_M: f32 = 0.35;
+pub const VEHICLE_CLEARANCE_M: f32 = 0.35;
 
 #[derive(Resource, Clone, Copy)]
 pub struct PedestrianConfig {
@@ -780,7 +780,7 @@ fn react_to_threats(
         let (radius_m, crouch_m) = match crime.kind {
             CrimeKind::Shot => (SHOT_PANIC_RADIUS_M, 14.0),
             CrimeKind::Destruction => (EXPLOSION_PANIC_RADIUS_M, 22.0),
-            CrimeKind::RunOver | CrimeKind::RunOverPolice => (RUNOVER_PANIC_RADIUS_M, 10.0),
+            CrimeKind::RunOver | CrimeKind::RunOverPolice | CrimeKind::Assault | CrimeKind::AssaultPolice => (RUNOVER_PANIC_RADIUS_M, 10.0),
             CrimeKind::Collision | CrimeKind::Theft => (18.0, 0.0),
         };
         threats.push(Threat { pos: crime.pos, radius_m, crouch_m, refresh_s: PANIC_S });

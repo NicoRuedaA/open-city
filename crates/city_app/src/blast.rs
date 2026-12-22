@@ -10,10 +10,11 @@
 //! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
 
 use crate::driving::{steal_car, KnockedDown, VehicleDamage};
-use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
-use crate::police::PoliceCar;
+use crate::pedestrian::Pedestrian;
+use crate::police::{Police, PoliceCar};
 use crate::rocketbox::RocketboxPed;
 use crate::traffic::{AiCar, Traffic};
+use crate::wanted::{Crime, CrimeKind};
 use crate::weapon::{BulletHit, Explosion, ExplosionSet};
 use avian3d::dynamics::solver::islands::WakeBody;
 use avian3d::prelude::*;
@@ -117,6 +118,7 @@ impl Plugin for BlastPlugin {
         app.init_resource::<crate::config::DestructionConfig>()
             .add_message::<Explosion>()
             .add_message::<BulletHit>()
+            .add_message::<Crime>()
             .add_systems(
                 Update,
                 (
@@ -484,23 +486,26 @@ fn wrecks(
 
 /// Peatones, multitud y policías: salen despedidos, y con vida cero ya no se
 /// levantan. Los que sobreviven huyen (`knocked_down` y `react_to_threats`).
+/// Herir a alguien es delito.
 #[allow(clippy::type_complexity)]
 fn hit_people(
     mut commands: Commands,
     mut explosions: MessageReader<Explosion>,
     mut bullets: MessageReader<BulletHit>,
     cover: Cover,
-    mut q: Query<(Entity, &Transform, &mut Vida, Option<&Pedestrian>, Has<KnockedDown>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
+    mut crimes: MessageWriter<Crime>,
+    mut q: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Option<&mut KnockedDown>, Has<Police>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
 ) {
     let mut hits: Vec<(Entity, f32, Vec3)> = Vec::new();
     for ex in explosions.read() {
-        for (e, t, _, ped, _) in &q {
+        for (e, t, _, ped, ..) in &q {
             if ped.is_some_and(|p| !p.placed) {
                 continue;
             }
             // Punto más cercano del eje del cuerpo, de pies a cabeza.
-            let feet = t.translation.y - if ped.is_some() { HALF_HEIGHT } else { 0.0 };
-            let at = t.translation.with_y(ex.pos.y.clamp(feet, feet + 1.75));
+            let (feet, head) = crate::people::body(t, ped.is_none());
+            let axis = head - feet;
+            let at = feet + axis * ((ex.pos - feet).dot(axis) / axis.length_squared().max(1e-6)).clamp(0.0, 1.0);
             let d = (at.distance(ex.pos) - 0.25).max(0.0);
             if d >= ex.radius_m * PUSH_REACH {
                 continue;
@@ -514,14 +519,25 @@ fn hit_people(
     }
     for hit in bullets.read() {
         if let Some(e) = hit.target.filter(|e| q.contains(*e)) {
-            hits.push((e, hit.damage * 3.0, hit.dir.with_y(0.0).normalize_or_zero() * 1.2 + Vec3::Y * 0.6));
+            hits.push((e, hit.damage * crate::people::BULLET_ON_PERSON * hit.zone, hit.dir.with_y(0.0).normalize_or_zero() * 1.2 + Vec3::Y * 0.6));
         }
     }
     for (e, damage, vel) in hits {
-        let Ok((_, t, mut vida, ped, down)) = q.get_mut(e) else { continue };
+        let Ok((_, t, mut vida, ped, down, police)) = q.get_mut(e) else { continue };
+        if vida.hp > 0.0 {
+            crimes.write(Crime { kind: if police { CrimeKind::AssaultPolice } else { CrimeKind::Assault }, pos: t.translation });
+        }
         vida.hp -= damage;
-        if !down {
-            commands.entity(e).insert(KnockedDown::thrown(t, vel, ped.is_none()));
+        let crowd = ped.is_none();
+        // Un herido deja la llamada a medias.
+        if let Some(mut ped) = ped {
+            ped.witness = None;
+        }
+        match down {
+            Some(mut kd) => kd.again(vel),
+            None => {
+                commands.entity(e).insert(KnockedDown::thrown(t, vel, crowd));
+            }
         }
     }
 }

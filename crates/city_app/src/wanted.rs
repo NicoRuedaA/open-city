@@ -43,6 +43,8 @@ pub enum CrimeKind {
     Collision,
     RunOver,
     RunOverPolice,
+    Assault,
+    AssaultPolice,
     Shot,
     Destruction,
 }
@@ -52,8 +54,8 @@ impl CrimeKind {
     pub fn severity(self) -> u8 {
         match self {
             CrimeKind::Theft | CrimeKind::Collision | CrimeKind::Shot => 1,
-            CrimeKind::RunOver | CrimeKind::Destruction => 2,
-            CrimeKind::RunOverPolice => 3,
+            CrimeKind::RunOver | CrimeKind::Assault | CrimeKind::Destruction => 2,
+            CrimeKind::RunOverPolice | CrimeKind::AssaultPolice => 3,
         }
     }
     /// Se oye sin verlo (radio de oído en vez del de vista).
@@ -66,6 +68,8 @@ impl CrimeKind {
             CrimeKind::Collision => "choque",
             CrimeKind::RunOver => "atropello",
             CrimeKind::RunOverPolice => "atropello a un agente",
+            CrimeKind::Assault => "agresión",
+            CrimeKind::AssaultPolice => "agresión a un agente",
             CrimeKind::Shot => "disparos",
             CrimeKind::Destruction => "destrucción",
         }

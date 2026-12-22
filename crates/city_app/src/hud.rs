@@ -108,6 +108,7 @@ impl Plugin for HudPlugin {
             .init_resource::<Paused>()
             .init_resource::<crate::shake::CameraShake>()
             .add_message::<Notice>()
+            .add_message::<crate::people::PlayerHurt>()
             .add_message::<SaveGameRequest>()
             .add_message::<LoadGameRequest>()
             .add_systems(Startup, spawn_hud)
@@ -816,7 +817,7 @@ fn apply_pause(
 fn health_system(
     time: Res<Time>,
     mut health: ResMut<PlayerHealth>,
-    mut explosions: MessageReader<Explosion>,
+    (mut explosions, mut hurts): (MessageReader<Explosion>, MessageReader<crate::people::PlayerHurt>),
     mut driving: ResMut<Driving>,
     respawn: Option<Res<RespawnPoint>>,
     mut alert: ResMut<Alert>,
@@ -863,6 +864,12 @@ fn health_system(
                 damage = dmg;
                 cause = "explosión";
             }
+        }
+    }
+    for h in hurts.read() {
+        if h.damage > damage {
+            damage = h.damage;
+            cause = h.cause;
         }
     }
     // Caída: velocidad vertical fuerte que se corta de golpe (aterrizaje).

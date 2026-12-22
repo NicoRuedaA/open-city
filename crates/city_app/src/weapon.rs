@@ -165,8 +165,8 @@ impl WeaponKind {
     fn ballistics(self) -> (Vec3, f32, f32, f32) {
         match self {
             Self::Launcher => (Vec3::new(0.0, 0.02, -0.60), 0.8, 30.0, 3.0),
-            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 1.0),
-            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 1.0),
+            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 400.0, 1.0),
+            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 250.0, 1.0),
         }
     }
     /// Daño de una bala; `None` si el arma lanza explosivos.
@@ -281,6 +281,8 @@ pub struct BulletHit {
     pub dir: Vec3,
     pub target: Option<Entity>,
     pub damage: f32,
+    /// En una persona, según dónde da (cabeza, cuerpo, piernas).
+    pub zone: f32,
 }
 
 /// Agujero de bala en una superficie; se limita el número total.
@@ -667,8 +669,8 @@ fn fire(
     cam: Query<&Transform, With<MainCamera>>,
     grip: Res<GripState>,
     mut ammo: ResMut<Ammo>,
-    mut crimes: MessageWriter<crate::wanted::Crime>,
-    mut shots: MessageWriter<ShotFired>,
+    (mut crimes, mut shots): (MessageWriter<crate::wanted::Crime>, MessageWriter<ShotFired>),
+    people: Query<(&Transform, Option<&Pedestrian>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
     let demo_fire = demo_enabled() && !*demo_fired && time.elapsed_secs() >= 5.0;
@@ -680,7 +682,7 @@ fn fire(
         .is_ok_and(|c| c.grab_mode != CursorGrabMode::None);
     if !aiming.0
         || *cooldown > 0.0
-        || !(demo_fire || (grabbed && mouse.just_pressed(MouseButton::Left)))
+        || !(demo_fire || ((grabbed || crate::prueba_personas::activa()) && mouse.just_pressed(MouseButton::Left)))
     {
         return;
     }
@@ -714,6 +716,15 @@ fn fire(
                 ct.translation + cam_fwd * h.distance
             })
     };
+    // La gente no tiene colisionador: sin mirarla aparte, la bala iba hacia la
+    // pared de detrás y, con la cámara al hombro, pasaba al lado.
+    let start = ct.translation + cam_fwd * (pt.translation - ct.translation).dot(cam_fwd).max(0.0);
+    let aim_point = people
+        .iter()
+        .filter(|(_, ped)| ped.is_none_or(|p| p.placed))
+        .filter_map(|(t, ped)| crate::people::hits_body(start, aim_point, crate::people::body(t, ped.is_none()), crate::people::BODY_RADIUS_M))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(aim_point, |(s, _)| start + cam_fwd * s);
     // Origen: boca del arma, aproximada desde el cuerpo del jugador con
     // el desplazamiento lateral/frontal de su pose de apuntado.
     let right = cam_fwd.cross(Vec3::Y).normalize_or_zero();
@@ -951,6 +962,7 @@ fn step_projectiles(
         let mut hit: Option<Vec3> = None;
         // Lo tocado y la normal de su superficie.
         let mut touched: (Option<Entity>, Vec3) = (None, Vec3::Y);
+        let mut zone = 1.0;
         if dist > 1e-5
             && let Ok(dir) = Dir3::new(step / dist)
         {
@@ -962,23 +974,20 @@ fn step_projectiles(
                 hit = Some(from + (step / dist) * h.distance);
                 touched = (Some(h.entity), h.normal);
             }
-            // Las personas no tienen colisionador: se mira el paso de la bala.
-            if p.kind.bullet_damage().is_some() {
+            // Las personas no tienen colisionador: se mira si el proyectil pasa
+            // por su cuerpo, de pie o tumbado. El misil también les explota.
+            {
                 let reach = hit.map_or(dist, |h| h.distance(from));
                 let body = people
                     .iter()
                     .filter(|(_, _, ped)| ped.is_none_or(|p| p.placed))
                     .filter_map(|(pe, pt, ped)| {
-                        let feet = pt.translation.y - if ped.is_some() { crate::pedestrian::HALF_HEIGHT } else { 0.0 };
-                        let s = (pt.translation - from).with_y(0.0).dot(dir.with_y(0.0)) / dir.with_y(0.0).length_squared().max(1e-4);
-                        let at = from + *dir * s;
-                        let inside = (0.0..=reach).contains(&s)
-                            && at.with_y(0.0).distance(pt.translation.with_y(0.0)) < 0.32
-                            && (feet..=feet + 1.8).contains(&at.y);
-                        inside.then_some((s, pe, at))
+                        crate::people::hits_body(from, from + *dir * reach, crate::people::body(pt, ped.is_none()), crate::people::BODY_RADIUS_M)
+                            .map(|(s, h)| (s, pe, from + *dir * s, crate::people::zone(h)))
                     })
                     .min_by(|a, b| a.0.total_cmp(&b.0));
-                if let Some((_, pe, at)) = body {
+                if let Some((_, pe, at, z)) = body {
+                    zone = z;
                     hit = Some(at);
                     touched = (Some(pe), -*dir);
                 }
@@ -993,7 +1002,7 @@ fn step_projectiles(
             let dir = p.vel.normalize_or_zero();
             if let Some(damage) = p.kind.bullet_damage() {
                 let (target, normal) = touched;
-                bullets.write(BulletHit { pos, dir, target, damage });
+                bullets.write(BulletHit { pos, dir, target, damage, zone });
                 let on_person = target.is_some_and(|t| people.contains(t));
                 let wall = target.and_then(|t| walls.get(t).ok());
                 debug!("bala en {pos:?}, normal {normal:?}, objeto {target:?}, edificio {:?}", wall.map(|w| w.node));
@@ -1294,6 +1303,13 @@ fn spawn_bullet_fx(
     on_person: bool,
 ) {
     if on_person {
+        // Salpicadura breve hacia fuera.
+        for i in 0..4 {
+            let side = Vec3::new((i as f32 * 2.4).cos(), 0.35, (i as f32 * 2.4).sin());
+            let mut puff = Puff::new(normal * 0.9 + side * 0.5, 0.07, 1.6, 0.35, [0.30, 0.015, 0.01], 0.85);
+            puff.seed = i;
+            commands.spawn((puff, Transform::from_translation(pos + normal * 0.05), Visibility::default()));
+        }
         return;
     }
     let seed = ((pos.x * 311.0) as i32 ^ (pos.y * 733.0) as i32 ^ (pos.z * 97.0) as i32) as u32;
