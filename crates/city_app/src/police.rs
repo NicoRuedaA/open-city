@@ -53,7 +53,7 @@
 
 use crate::driving::KnockedDown;
 use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
-use crate::player::{Driving, Notice};
+use crate::player::{Driving, MainCamera, Notice};
 use crate::traffic::{AiCar, Traffic, CAR_HEIGHT};
 use crate::witness::{Alert, CooldownHold, WitnessConfig};
 use avian3d::prelude::{Collider, ColliderDisabled, LinearVelocity, RigidBody, RigidBodyDisabled};
@@ -220,6 +220,8 @@ pub struct PoliceCar {
     pub crew_out: Vec<Entity>,
     /// Destino fijado (x, z).
     target: Option<[f32; 2]>,
+    /// Segundos esperando a que vuelva la dotación.
+    recall_s: f32,
 }
 
 /// Luz del puente de luces (azul: `blue`).
@@ -281,6 +283,13 @@ fn door_point(t: &Transform, sim: usize, side: f32) -> [f32; 3] {
     city_sim::pednav::nearest_walkway(DistrictCoord::new(0, 0), p, crate::pedestrian::AGENT.radius + 0.2).unwrap_or(p)
 }
 
+/// A esta distancia de la carrocería el agente que vuelve ya sube (m).
+const BOARD_GAP_M: f32 = 1.6;
+/// Lo que espera la patrulla a quien no consigue volver.
+const RECALL_MAX_S: f32 = 20.0;
+/// Parada tanto tiempo de camino, la patrulla está atascada.
+const PATROL_STUCK_S: f32 = 20.0;
+
 /// Ordena a la dotación de un coche que vuelva a él.
 fn recall_crew(car: &PoliceCar, car_t: &Transform, police: &mut Query<(Entity, &mut Pedestrian, &mut Police, &Transform)>, holds: &mut DoorHolds) {
     for e in &car.crew_out {
@@ -295,6 +304,7 @@ fn recall_crew(car: &PoliceCar, car_t: &Transform, police: &mut Query<(Entity, &
 
 /// Pasa el coche a esperar a su dotación (o a irse, si no hay nadie fuera).
 fn recall(car: &mut PoliceCar, leave: bool, traffic: &mut Traffic) {
+    car.recall_s = 0.0;
     car.state = if car.crew_out.is_empty() && leave { CarState::Leaving } else { CarState::Recalling { leave } };
     if car.state == CarState::Leaving {
         traffic.0[car.sim].set_emergency(car.vehicle, false);
@@ -412,7 +422,7 @@ fn dispatch(
             let mut e = commands.spawn((
                 Name::new(format!("coche de policía {id}")),
                 AiCar { sim: sim_idx, id: id as usize, y: CAR_HEIGHT / 2.0, stealable: false },
-                PoliceCar { vehicle: id, sim: sim_idx, state: CarState::Responding, crew_out: Vec::new(), target: Some([center[0], center[2]]) },
+                PoliceCar { vehicle: id, sim: sim_idx, state: CarState::Responding, crew_out: Vec::new(), target: Some([center[0], center[2]]), recall_s: 0.0 },
                 RigidBody::Kinematic,
                 Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),
                 Transform::from_xyz(c[0], CAR_HEIGHT / 2.0, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
@@ -696,7 +706,8 @@ fn position_agents(
 
 /// Los agentes no se meten unos dentro de otros.
 fn keep_apart(time: Res<Time>, mut police: Query<(&Pedestrian, &mut Transform), (With<Police>, Without<KnockedDown>)>) {
-    let step = 1.6 * time.delta_secs().min(0.05);
+    // Más deprisa de lo que andan, o al llegar varios al mismo puesto se pisan.
+    let step = 4.5 * time.delta_secs().min(0.05);
     let mut pairs = police.iter_combinations_mut();
     while let Some([(pa, mut a), (pb, mut b)]) = pairs.fetch_next() {
         let d = (b.translation - a.translation).with_y(0.0);
@@ -720,6 +731,7 @@ fn drive_cars(
     state: Res<Chase>,
     mut holds: ResMut<DoorHolds>,
     visual: Option<Res<CarVisual>>,
+    (time, cam): (Res<Time>, Query<&Transform, (With<MainCamera>, Without<Police>, Without<PoliceCar>)>),
     mut spawned: Local<u64>,
     driving: Option<Res<Driving>>,
     player: Query<&Transform, (With<PlayerCharacter>, Without<Police>, Without<Vehicle>, Without<PoliceCar>)>,
@@ -769,6 +781,14 @@ fn drive_cars(
                     }
                 }
                 let Some(i) = traffic.0[car.sim].index_of(car.vehicle) else { continue };
+                // Atascada donde no se la ve: entra por otra calle.
+                if traffic.0[car.sim].waiting_s(car.vehicle) > PATROL_STUCK_S
+                    && cam.single().is_ok_and(|c| crate::traffic::unseen(c, t.translation))
+                    && suspect.is_some_and(|(p, ..)| traffic.0[car.sim].relocate(car.vehicle, xz(p), 70.0))
+                {
+                    car.target = None;
+                    continue;
+                }
                 let v = traffic.0[car.sim].vehicles[i].v;
                 let arrived = traffic.0[car.sim].to_destination(car.vehicle).is_some_and(|d| d < 4.0) && v < 0.05;
                 let stopped_player = state.seen && dist.is_some_and(|d| d <= DISMOUNT_RANGE_M * 1.6) && suspect.is_some_and(|(_, in_car, sv)| !in_car || sv.length() < CAR_STOPPED_MS);
@@ -840,6 +860,21 @@ fn drive_cars(
                 }
             }
             CarState::Recalling { leave } => {
+                // Han subido al llegar a la chapa, aunque otro coche tape la puerta. Quien no
+                // consigue volver (caído, encerrado) se da por subido cuando no se le ve.
+                car.recall_s += time.delta_secs();
+                let (a, b) = axis(t, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M);
+                for e in &car.crew_out {
+                    let Ok((_, mut p, _, pt)) = police.get_mut(*e) else { continue };
+                    let gap = point_segment(pt.translation.xz(), a, b) - VEHICLE_WIDTH_M / 2.0;
+                    let late = car.recall_s > RECALL_MAX_S && cam.single().is_ok_and(|c| crate::traffic::unseen(c, pt.translation));
+                    if !p.done && (gap < BOARD_GAP_M || late) {
+                        release_door(&mut p, &mut holds);
+                        p.next = p.route.len();
+                        p.pending = false;
+                        p.done = true;
+                    }
+                }
                 if car.crew_out.is_empty() {
                     if leave {
                         recall(&mut car, true, &mut traffic);

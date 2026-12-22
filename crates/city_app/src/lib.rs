@@ -21,6 +21,7 @@ pub mod shake;
 pub mod sound;
 pub mod player;
 pub mod prueba_personas;
+pub mod prueba_reglas;
 pub mod traffic;
 pub mod wanted;
 pub mod weapon;

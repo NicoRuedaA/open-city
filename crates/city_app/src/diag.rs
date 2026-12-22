@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -222,6 +222,11 @@ impl Plugin for DiagPlugin {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_personas::Personas>()
                 .add_systems(Update, crate::prueba_personas::probar.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if crate::prueba_reglas::activa() {
+            use crate::{boarding::enter_exit_vehicle, player::player_input, prueba_reglas as pr};
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<pr::Reglas>()
+                .add_systems(Update, (pr::probar.before(teclas).before(enter_exit_vehicle).before(crate::weapon::ExplosionSet), pr::andar.after(player_input)));
         } else if prueba_retardo() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<Retardo>()

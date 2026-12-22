@@ -907,4 +907,23 @@ mod tests {
         assert!(d.x > 0.5 && d.y > 0.1);
         assert!(push_dir(Vec3::ONE, Vec3::ONE).is_finite());
     }
+
+    /// El hormigón que cae tumba la palmera y deshace el quiosco; una esquirla, no.
+    #[test]
+    fn falling_concrete_topples_palms_and_breaks_kiosks() {
+        for (kind, mass, survives) in [(PropKind::Tree, 900.0, false), (PropKind::Shelter, 900.0, false), (PropKind::Tree, 2.0, true)] {
+            let mut app = App::new();
+            app.init_resource::<Time>().add_systems(Update, crush_props);
+            let bx = PropBox { center: Vec3::Y * 1.5, size: Vec3::new(0.5, 3.0, 0.5), rot: Quat::IDENTITY };
+            let prop = app.world_mut().spawn((Transform::default(), Breakable::new(kind, 3.0, vec![bx]), Vida::new(kind.max_hp()))).id();
+            let piece = Debris { size: [1.0; 3], parcel: city_types::ParcelId(1), node: city_types::StructuralNodeId(1), color: [0.5; 3], seed: 1 };
+            app.world_mut().spawn((piece, Transform::from_xyz(0.6, 2.0, 0.0), LinearVelocity(Vec3::new(0.0, -9.0, 0.0)), Mass(mass)));
+            for _ in 0..30 {
+                app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_millis(16));
+                app.update();
+            }
+            let stands = app.world().get_entity(prop).is_ok_and(|e| !e.contains::<Fallen>());
+            assert_eq!(stands, survives, "{kind:?} con {mass} kg");
+        }
+    }
 }
