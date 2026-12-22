@@ -1,9 +1,11 @@
 //! Render (documento 02 §3, regla 7): observa el estado autoritativo sin mutarlo.
 
 pub mod breakable;
+pub mod batch;
 pub mod destruction;
 pub mod interior;
 pub mod jagged;
+pub mod pile;
 pub mod meshy;
 pub mod plaza;
 pub mod polyhaven;
@@ -21,6 +23,16 @@ pub struct CityRenderPlugin;
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<destruction::FxAssets>();
+        app.init_resource::<pile::Piles>().add_systems(
+            Update,
+            pile::join_still_debris.run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
+        );
+        app.add_message::<city_stream::RubbleHit>();
+        // En los tests no hay gráfica: sin ella no se registra el material.
+        if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
+            bevy::asset::embedded_asset!(app, "puff.wesl");
+            app.add_plugins(MaterialPlugin::<destruction::PuffMaterial>::default());
+        }
         app.add_systems(
             Update,
             (
@@ -30,7 +42,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::step_puffs,
                 destruction::step_crumbs,
                 destruction::step_shockwaves,
-                destruction::debris_dust,
+                (destruction::rubble_hits, destruction::debris_dust).chain(),
                 destruction::grow_mounds,
                 destruction::cleanup_damage_marks,
             ),
@@ -38,8 +50,11 @@ impl Plugin for CityRenderPlugin {
         app.add_systems(
             PostUpdate,
             (
-                apply_struct_mesh_visibility,
-                hide_after_collapse,
+                (apply_struct_mesh_visibility, hide_after_collapse).chain(),
+                (batch::split_batches, batch::build_batches)
+                    .chain()
+                    .after(hide_after_collapse)
+                    .run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
                 apply_layer_visibility,
                 hide_room_volumes,
                 destruction::add_debris_visuals,

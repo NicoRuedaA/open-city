@@ -12,14 +12,18 @@ use bevy::asset::RenderAssetUsages;
 use bevy::camera::primitives::Aabb;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::pbr::Material;
+use bevy::render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat};
+use bevy::shader::ShaderRef;
 use city_stream::{
-    Collapsing, Crumb, DamageMark, Debris, ParcelOf, RubbleMound, Shard, StructActive, StructMesh,
+    Collapsing, Crumb, DamageMark, Debris, ParcelOf, RubbleHit, RubbleMound, Shard, StructActive, StructMesh,
 };
 use std::collections::HashMap;
 
 /// Techo de partículas de polvo/humo/fuego vivas a la vez.
 pub const MAX_PUFFS: usize = 260;
+/// Bocanadas grandes vivas de la nube de derrumbe.
+pub const MAX_CLOUD: usize = 48;
 
 /// Partícula blanda (polvo, humo o fogonazo): billboard con textura radial
 /// suave. La crea quien sea (arma, escombros, montículo) y la anima este
@@ -78,6 +82,49 @@ impl Puff {
     }
 }
 
+/// Material de humo, polvo y fuego (`puff.wesl`).
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
+pub struct PuffMaterial {
+    #[uniform(0)]
+    pub color: LinearRgba,
+    /// Fundido con el fondo (m), fundido con la cámara (m), 1 = lo ilumina
+    /// la escena, 1 = aditivo.
+    #[uniform(0)]
+    pub params: Vec4,
+    #[texture(1)]
+    #[sampler(2)]
+    pub texture: Handle<Image>,
+}
+
+impl Material for PuffMaterial {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://city_render/puff.wesl".into()
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        if self.params.w > 0.5 { AlphaMode::Add } else { AlphaMode::Blend }
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+    fn specialize(
+        _: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        // El anillo de polvo del suelo se ve también desde abajo.
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// Bocanada de la nube que levanta un derrumbe: avanza a ras de suelo.
+#[derive(Component)]
+pub struct DustCloud;
+
 /// Marca de quemado: disco oscuro irregular sobre una superficie. El
 /// transform de la entidad fija posición y orientación (+Z = normal).
 #[derive(Component, Debug, Clone, Copy)]
@@ -126,7 +173,8 @@ pub struct FxAssets {
     ring_texture: Option<Handle<Image>>,
     /// Materiales de partícula por (color, alfa en pasos, tipo): tipo
     /// 0-3 variante normal, 4 quemado, 8-11 variante aditiva, 12 anillo.
-    puff_materials: HashMap<([u8; 3], u8, u8), Handle<StandardMaterial>>,
+    puff_materials: HashMap<([u8; 3], u8, u8), Handle<PuffMaterial>>,
+    scorch_materials: HashMap<([u8; 3], u8), Handle<StandardMaterial>>,
     chunk_material: Option<Handle<StandardMaterial>>,
     /// Plantillas de fragmento por (variante, color cuantizado).
     chunk_meshes: HashMap<(u8, [u8; 3]), Handle<Mesh>>,
@@ -194,45 +242,71 @@ fn ring_texture(images: &mut Assets<Image>) -> Handle<Image> {
 }
 
 impl FxAssets {
+    /// Material de partícula por color, opacidad y tipo (0-3 humo, 8-11
+    /// fuego, 12 anillo de polvo del suelo).
     fn puff_material(
         &mut self,
-        materials: &mut Assets<StandardMaterial>,
+        materials: &mut Assets<PuffMaterial>,
         images: &mut Assets<Image>,
         color: [f32; 3],
         alpha: f32,
         kind: u8,
-    ) -> Handle<StandardMaterial> {
+    ) -> Handle<PuffMaterial> {
         let step = (alpha.clamp(0.0, 1.0) * 32.0).round() as u8;
         let key = (quantize(color), step, kind);
         if let Some(h) = self.puff_materials.get(&key) {
             return h.clone();
         }
-        let texture = match kind {
-            4 => self
-                .scorch_texture
-                .get_or_insert_with(|| radial_texture(images, 0, true))
-                .clone(),
-            12 => self.ring_texture.get_or_insert_with(|| ring_texture(images)).clone(),
-            k => {
-                let v = (k % 4) as usize;
-                self.puff_textures[v]
-                    .get_or_insert_with(|| radial_texture(images, v as u8, false))
-                    .clone()
-            }
+        let texture = if kind == 12 {
+            self.ring_texture.get_or_insert_with(|| ring_texture(images)).clone()
+        } else {
+            let v = (kind % 4) as usize;
+            self.puff_textures[v]
+                .get_or_insert_with(|| radial_texture(images, v as u8, false))
+                .clone()
         };
-        let h = materials.add(StandardMaterial {
-            base_color: Color::srgba(color[0], color[1], color[2], step as f32 / 32.0),
-            base_color_texture: Some(texture),
-            // Aditivo para fuego/fogonazo: sobre fachada clara el alfa
-            // normal apenas se veía; sumando, el fuego quema de verdad.
-            alpha_mode: if (8..12).contains(&kind) { AlphaMode::Add } else { AlphaMode::Blend },
-            unlit: true,
-            cull_mode: None,
-            depth_bias: if kind == 4 || kind == 12 { 2.0 } else { 0.0 },
-            ..default()
+        let fire = (8..12).contains(&kind);
+        // Lo naranja vivo (bola de fuego sin sumar) también brilla solo.
+        let hot = fire || color[0] - color[2] > 0.5;
+        let h = materials.add(PuffMaterial {
+            color: Color::srgba(color[0], color[1], color[2], step as f32 / 32.0).into(),
+            params: Vec4::new(
+                if kind == 12 { 0.10 } else if hot { 0.35 } else { 0.9 },
+                if hot || kind == 12 { 0.0 } else { 5.0 },
+                if hot { 0.0 } else { 1.0 },
+                if fire { 1.0 } else { 0.0 },
+            ),
+            texture,
         });
         self.puff_materials.insert(key, h.clone());
         h
+    }
+
+    /// Marca pegada al suelo o a la pared: recibe la luz de la escena.
+    fn scorch_material(
+        &mut self,
+        materials: &mut Assets<StandardMaterial>,
+        images: &mut Assets<Image>,
+        color: [f32; 3],
+        alpha: f32,
+    ) -> Handle<StandardMaterial> {
+        let step = (alpha.clamp(0.0, 1.0) * 32.0).round() as u8;
+        let texture = self.scorch_texture.get_or_insert_with(|| radial_texture(images, 0, true)).clone();
+        self.scorch_materials
+            .entry((quantize(color), step))
+            .or_insert_with(|| {
+                materials.add(StandardMaterial {
+                    base_color: Color::srgba(color[0], color[1], color[2], step as f32 / 32.0),
+                    base_color_texture: Some(texture),
+                    alpha_mode: AlphaMode::Blend,
+                    perceptual_roughness: 1.0,
+                    reflectance: 0.05,
+                    cull_mode: None,
+                    depth_bias: 2.0,
+                    ..default()
+                })
+            })
+            .clone()
     }
 
     fn quad(&mut self, meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
@@ -341,6 +415,12 @@ impl MeshBuf {
         mesh
     }
 
+    /// Caja que lo encierra todo: hay que darla aparte, porque la malla no
+    /// se guarda en memoria.
+    pub(crate) fn bounds(&self) -> Aabb {
+        Aabb::enclosing(self.pos.iter().map(|p| Vec3::from_array(*p))).unwrap_or_default()
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.idx.is_empty()
     }
@@ -407,7 +487,7 @@ impl MeshBuf {
         }
     }
 
-    fn add_chunk(&mut self, variant: u8, color: [f32; 3], tf: &Transform) {
+    pub(crate) fn add_chunk(&mut self, variant: u8, color: [f32; 3], tf: &Transform) {
         let mut rng = Rng(0x1234_5678 ^ (variant as u32).wrapping_mul(0x9e37_79b9));
         // 8 esquinas desplazadas con más mano que en v7 (±0,13) y una esquina
         // desportillada hacia el centro: silueta de cascote, no de caja. Las
@@ -624,13 +704,13 @@ pub fn animate_collapsing(
                 }
                 puff_budget -= 1;
                 let mut r = Rng(col.seed ^ (i * 7919));
-                let pos = base.with_y(0.5) + Vec3::new(r.range(-2.5, 2.5), 0.0, r.range(-2.5, 2.5));
-                let (puff, tf) = Puff::dust(
-                    pos,
-                    Vec3::new(r.range(-0.5, 0.5), r.range(0.2, 0.7), r.range(-0.5, 0.5)),
-                    r.range(1.6, 2.6),
-                    [0.75, 0.68, 0.58],
-                );
+                // Polvillo que suelta la junta al ceder. El polvo del suelo
+                // sale al chocar los trozos, no antes.
+                let pos = base + Vec3::new(r.range(-1.2, 1.2), r.range(-0.8, 0.4), r.range(-1.2, 1.2));
+                let (mut puff, tf) = Puff::dust(pos, Vec3::Y * -0.3, r.range(0.5, 0.9), [0.75, 0.68, 0.58]);
+                puff.rise = -0.6;
+                puff.life = 1.1;
+                puff.alpha = 0.3;
                 commands.spawn((puff, tf, Visibility::default()));
             }
         }
@@ -646,10 +726,10 @@ pub fn step_puffs(
     mut commands: Commands,
     mut fx: ResMut<FxAssets>,
     mut meshes: Option<ResMut<Assets<Mesh>>>,
-    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
+    mut materials: Option<ResMut<Assets<PuffMaterial>>>,
     mut images: Option<ResMut<Assets<Image>>>,
     camera: Query<&GlobalTransform, With<Camera3d>>,
-    mut q: Query<(Entity, &mut Puff, &mut Transform, Option<&mut MeshMaterial3d<StandardMaterial>>)>,
+    mut q: Query<(Entity, &mut Puff, &mut Transform, Option<&mut MeshMaterial3d<PuffMaterial>>)>,
 ) {
     let (Some(meshes), Some(materials), Some(images)) =
         (meshes.as_deref_mut(), materials.as_deref_mut(), images.as_deref_mut())
@@ -674,10 +754,8 @@ pub fn step_puffs(
         puff.vel *= drag;
         puff.vel.y += puff.rise * dt;
         tf.translation += puff.vel * dt;
-        if tf.translation.y < 0.25 {
-            tf.translation.y = 0.25;
-        }
         let size = puff.size + puff.grow * u;
+        tf.translation.y = tf.translation.y.max(0.25 + size * 0.18);
         tf.scale = Vec3::splat(size);
         // Ángulo propio + giro lento: ningún disco repite orientación.
         tf.rotation = cam_rot
@@ -707,9 +785,9 @@ pub fn step_shockwaves(
     mut commands: Commands,
     mut fx: ResMut<FxAssets>,
     mut meshes: Option<ResMut<Assets<Mesh>>>,
-    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
+    mut materials: Option<ResMut<Assets<PuffMaterial>>>,
     mut images: Option<ResMut<Assets<Image>>>,
-    mut q: Query<(Entity, &mut Shockwave, &mut Transform, Option<&mut MeshMaterial3d<StandardMaterial>>)>,
+    mut q: Query<(Entity, &mut Shockwave, &mut Transform, Option<&mut MeshMaterial3d<PuffMaterial>>)>,
 ) {
     let (Some(meshes), Some(materials), Some(images)) =
         (meshes.as_deref_mut(), materials.as_deref_mut(), images.as_deref_mut())
@@ -747,62 +825,92 @@ pub fn step_shockwaves(
     }
 }
 
-/// Polvo de los fragmentos: al desprenderse (recién nacidos en alto), al
-/// caer rápido y al impactar contra el suelo. La velocidad se estima del
-/// delta de transform (este crate no depende de Avian). Techo por fotograma
-/// y total de partículas.
+/// Golpes de los trozos contra el suelo o la pila: los detecta por el frenazo
+/// (este crate no depende de Avian) y los publica para el polvo y el sonido.
+pub fn rubble_hits(
+    time: Res<Time>,
+    mut seen: Local<HashMap<Entity, (Vec3, f32)>>,
+    mut hits: MessageWriter<RubbleHit>,
+    debris: Query<(Entity, Ref<Transform>, Option<&Shard>, &Debris)>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    for (e, tf, shard, d) in &debris {
+        if !tf.is_changed() {
+            seen.remove(&e);
+            continue;
+        }
+        let pos = tf.translation;
+        let Some((prev, before)) = seen.insert(e, (pos, 0.0)) else { continue };
+        let vy = (pos.y - prev.y) / dt;
+        seen.insert(e, (pos, vy));
+        if before < -2.5 && vy > before * 0.4 {
+            let volume = shard.map_or(d.size[0] * d.size[1] * d.size[2], |s| {
+                s.outline.iter().zip(s.outline.iter().cycle().skip(1)).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum::<f32>().abs() * 0.5 * s.thick
+            });
+            hits.write(RubbleHit { pos: pos.to_array(), speed: -before, mass_kg: volume * 1500.0, color: d.color, whole: false });
+        }
+    }
+    seen.retain(|e, _| debris.contains(*e));
+}
+
+/// Polvo donde chocan los trozos y, si cae mucho material, una nube que
+/// avanza por la calle y se disipa. Con techo por fotograma y total.
 pub fn debris_dust(
     time: Res<Time>,
     mut commands: Commands,
-    mut seen: Local<HashMap<Entity, (Vec3, f32)>>,
-    puffs: Query<(), With<Puff>>,
-    debris: Query<(Entity, &Debris, &Transform)>,
+    mut hits: MessageReader<RubbleHit>,
+    mut recent: Local<Vec<(Vec3, f32)>>,
+    mut middle: Local<Option<Vec3>>,
+    puffs: Query<Has<DustCloud>, With<Puff>>,
 ) {
-    let dt = time.delta_secs().max(1e-4);
-    let mut budget = MAX_PUFFS.saturating_sub(puffs.iter().count()).min(7);
-    let mut alive = std::collections::HashSet::new();
-    for (e, d, tf) in &debris {
-        alive.insert(e);
-        let pos = tf.translation;
-        match seen.insert(e, (pos, 0.0)) {
-            None => {
-                // Recién desprendido en alto: una bocanada pequeña (no todos).
-                if budget > 0 && pos.y > 1.2 && d.seed % 3 == 0 {
-                    budget -= 1;
-                    let (puff, ptf) = Puff::dust(pos, Vec3::Y * 0.2, 0.9, d.color);
-                    commands.spawn((puff, ptf, Visibility::default()));
-                }
+    let now = time.elapsed_secs();
+    let clouds = puffs.iter().filter(|c| *c).count();
+    let mut budget = MAX_PUFFS.saturating_sub(puffs.iter().count() - clouds).min(8);
+    let mut cloud_budget = MAX_CLOUD.saturating_sub(clouds);
+    recent.retain(|(_, t)| now - t < 0.9);
+    let mut rng = Rng((now * 6101.0) as u32 | 1);
+    for h in hits.read() {
+        let pos = Vec3::from_array(h.pos);
+        // Centro del derrumbe: la nube se aleja de él.
+        let mid = middle.get_or_insert(pos);
+        *mid = if mid.distance(pos) > 40.0 { pos } else { mid.lerp(pos, 0.05) };
+        let energy = h.mass_kg * h.speed * h.speed * 0.5;
+        let size = (energy / 400.0).powf(0.25).clamp(0.5, 3.0);
+        if budget > 0 && (h.whole || rng.f32() < size * 0.4) {
+            budget -= 1;
+            let side = Vec3::new(rng.range(-1.0, 1.0), 0.0, rng.range(-1.0, 1.0));
+            let (mut puff, tf) = Puff::dust(pos, side * size * 0.7 + Vec3::Y * 0.4, size * 0.8, h.color);
+            puff.life = 1.1 + size * 0.5;
+            puff.alpha = 0.42;
+            commands.spawn((puff, tf, Visibility::default()));
+        }
+        if h.whole && cloud_budget > 0 && energy > 8000.0 && recent.iter().all(|(p, _)| p.distance(pos) > 2.6) {
+            cloud_budget -= 1;
+            recent.push((pos, now));
+            let mut out = (pos - *mid).with_y(0.0).normalize_or_zero();
+            let turn = Quat::from_rotation_y(rng.range(-0.9, 0.9));
+            if out == Vec3::ZERO {
+                out = Vec3::X;
             }
-            Some((prev, prev_vy)) => {
-                let vel = (pos - prev) / dt;
-                seen.insert(e, (pos, vel.y));
-                if budget == 0 {
-                    continue;
-                }
-                // Venía cayendo y de golpe deja de caer cerca del suelo.
-                let impact = pos.y < 1.5 && prev_vy < -2.5 && vel.y > -1.0;
-                let falling_fast = vel.length() > 8.0 && (d.seed.wrapping_add(time.elapsed_secs() as u32 * 60) % 23 == 0);
-                if impact && d.seed % 2 == 0 {
-                    budget -= 1;
-                    let (mut puff, ptf) = Puff::dust(
-                        pos.with_y(0.35),
-                        Vec3::new(vel.x * 0.25, 0.55, vel.z * 0.25),
-                        1.4,
-                        d.color,
-                    );
-                    puff.life = 1.35;
-                    commands.spawn((puff, ptf, Visibility::default()));
-                } else if falling_fast {
-                    budget -= 1;
-                    let (mut puff, ptf) = Puff::dust(pos, Vec3::Y * 0.4, 0.8, d.color);
-                    puff.life = 0.9;
-                    puff.alpha = 0.22;
-                    commands.spawn((puff, ptf, Visibility::default()));
-                }
-            }
+            let (mut puff, tf) = Puff::dust(
+                pos.with_y(pos.y.min(2.0)),
+                turn * out * rng.range(2.5, 5.0) + Vec3::Y * rng.range(0.2, 0.9),
+                rng.range(2.4, 3.6),
+                h.color,
+            );
+            puff.grow = rng.range(6.0, 9.0);
+            puff.life = rng.range(5.0, 8.0);
+            puff.drag = 0.32;
+            puff.rise = 0.05;
+            puff.alpha = 0.40;
+            puff.spin *= 0.4;
+            puff.fade_exp = 1.5;
+            commands.spawn((puff, tf, DustCloud, Visibility::default()));
         }
     }
-    seen.retain(|e, _| alive.contains(e));
 }
 
 /// Montículo: crece en ~1,4 s con polvo y piedras sueltas encima; queda
@@ -871,7 +979,7 @@ pub fn add_mound_visuals(
         }
         // Solo la usa la gráfica: no se guarda copia en memoria, y por eso
         // la caja envolvente se calcula aquí.
-        let aabb = Aabb::enclosing(buf.pos.iter().map(|p| Vec3::from_array(*p))).unwrap_or_default();
+        let aabb = buf.bounds();
         let mesh = buf.into_mesh(RenderAssetUsages::RENDER_WORLD);
         commands.spawn((
             Name::new("montículo"),
@@ -1022,7 +1130,7 @@ pub fn add_scorch_visuals(
     };
     for (e, scorch) in &q {
         let quad = fx.quad(meshes);
-        let mat = fx.puff_material(materials, images, scorch.color, scorch.strength, 4);
+        let mat = fx.scorch_material(materials, images, scorch.color, scorch.strength);
         commands.spawn((
             Name::new("quemado"),
             bevy::light::NotShadowCaster,

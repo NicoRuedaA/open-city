@@ -1,0 +1,290 @@
+//! Une las piezas intactas de fachada que comparten material.
+//!
+//! Cada edificio trae miles de mallas pequeñas (una por pieza y color) y la
+//! sombra las recorre todas una vez por cascada: era lo más caro de la
+//! plaza. Aquí se juntan por grupos de piezas vecinas, con los mismos
+//! triángulos y materiales, así que se ve igual. Cuando una pieza cede sale
+//! de su grupo, vuelve a dibujarse suelta y el grupo se rehace sin ella.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::math::{Affine3A, Vec3A};
+use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
+use bevy::prelude::*;
+use city_stream::{Collapsing, LayerTagged, ParcelLayer, ParcelLayerRoot, StructActive, StructMesh};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// Piezas por grupo: pocas mallas que dibujar, pero baratas de rehacer.
+const NODES_PER_GROUP: usize = 32;
+/// Fotogramas que se espera tras cargar la capa: las posiciones de mundo y
+/// el estado de cada pieza tienen que estar ya puestos.
+const SETTLE_FRAMES: u8 = 4;
+
+/// Grupos de una capa exterior ya unida.
+#[derive(Component, Default)]
+pub struct Batches(Vec<Group>);
+
+#[derive(Default)]
+struct Group {
+    nodes: Vec<Entity>,
+    /// Malla unida de cada material.
+    parts: HashMap<AssetId<StandardMaterial>, (Entity, Handle<Mesh>)>,
+}
+
+/// Pieza que ahora mismo se dibuja dentro de un grupo.
+#[derive(Component, Clone, Copy)]
+pub struct InBatch {
+    root: Entity,
+    group: usize,
+}
+
+#[derive(Default)]
+struct Buf {
+    pos: Vec<[f32; 3]>,
+    normal: Vec<[f32; 3]>,
+    uv: Vec<[f32; 2]>,
+    index: Vec<u32>,
+    material: Option<Handle<StandardMaterial>>,
+}
+
+impl Buf {
+    /// Añade una malla colocada en `tf`. `false` si trae algo que no se
+    /// sabe unir (tangentes, color por vértice…).
+    fn add(&mut self, mesh: &Mesh, tf: &Affine3A) -> bool {
+        let known = [Mesh::ATTRIBUTE_POSITION.id, Mesh::ATTRIBUTE_NORMAL.id, Mesh::ATTRIBUTE_UV_0.id];
+        if !mesh.asset_usage.contains(RenderAssetUsages::MAIN_WORLD)
+            || mesh.primitive_topology() != PrimitiveTopology::TriangleList
+            || mesh.attributes().any(|(a, _)| !known.contains(&a.id)) {
+            return false;
+        }
+        let (Some(VertexAttributeValues::Float32x3(pos)), Some(VertexAttributeValues::Float32x3(normal))) =
+            (mesh.attribute(Mesh::ATTRIBUTE_POSITION), mesh.attribute(Mesh::ATTRIBUTE_NORMAL))
+        else {
+            return false;
+        };
+        let base = self.pos.len() as u32;
+        let turn = tf.matrix3.inverse().transpose();
+        self.pos.extend(pos.iter().map(|p| tf.transform_point3(Vec3::from_array(*p)).to_array()));
+        self.normal.extend(normal.iter().map(|n| Vec3::from(turn * Vec3A::from_array(*n)).normalize_or_zero().to_array()));
+        match mesh.attribute(Mesh::ATTRIBUTE_UV_0) {
+            Some(VertexAttributeValues::Float32x2(uv)) => self.uv.extend(uv),
+            _ => self.uv.extend(std::iter::repeat_n([0.0; 2], pos.len())),
+        }
+        let first = self.index.len();
+        match mesh.indices() {
+            Some(i) => self.index.extend(i.iter().map(|i| base + i as u32)),
+            None => self.index.extend(base..base + pos.len() as u32),
+        }
+        // Una escala negativa da la vuelta a los triángulos.
+        if tf.matrix3.determinant() < 0.0 {
+            for t in self.index[first..].chunks_exact_mut(3) {
+                t.swap(1, 2);
+            }
+        }
+        true
+    }
+
+    fn into_mesh(self) -> Mesh {
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normal)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
+            .with_inserted_indices(Indices::U32(self.index))
+    }
+}
+
+type Prims<'w, 's> = Query<'w, 's, (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static GlobalTransform)>;
+
+/// Mallas unidas de unas piezas, por material. `None` si alguna no se puede.
+fn merge(nodes: &[Entity], root: &GlobalTransform, kids: &Query<&Children>, prims: &Prims, meshes: &Assets<Mesh>) -> Option<BTreeMap<AssetId<StandardMaterial>, Buf>> {
+    let inv = root.affine().inverse();
+    let mut out: BTreeMap<AssetId<StandardMaterial>, Buf> = BTreeMap::new();
+    for node in nodes {
+        for c in kids.get(*node).into_iter().flatten() {
+            let Ok((mesh, mat, gt)) = prims.get(*c) else { continue };
+            let buf = out.entry(mat.0.id()).or_default();
+            buf.material.get_or_insert_with(|| mat.0.clone());
+            if !buf.add(meshes.get(&mesh.0)?, &(inv * gt.affine())) {
+                return None;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Enseña o esconde las mallas propias de una pieza.
+fn show(node: Entity, visible: bool, kids: &Query<&Children>, shown: &mut Query<&mut Visibility, With<Mesh3d>>) {
+    let want = if visible { Visibility::Inherited } else { Visibility::Hidden };
+    for c in kids.get(node).into_iter().flatten() {
+        if let Ok(mut v) = shown.get_mut(*c) {
+            *v = want;
+        }
+    }
+}
+
+/// Une las capas exteriores recién cargadas.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn build_batches(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut waiting: Local<HashMap<Entity, u8>>,
+    roots: Query<(Entity, &ParcelLayerRoot, &GlobalTransform), (With<LayerTagged>, Without<Batches>)>,
+    kids: Query<&Children>,
+    nodes: Query<(&StructMesh, &StructActive, Has<Collapsing>), Without<InBatch>>,
+    prims: Prims,
+    mut shown: Query<&mut Visibility, With<Mesh3d>>,
+) {
+    if std::env::var_os("OC_SIN_UNIR").is_some() {
+        return;
+    }
+    waiting.retain(|e, _| roots.contains(*e));
+    let mut done = false;
+    for (root, layer, gt) in &roots {
+        if !matches!(layer.layer, ParcelLayer::Lod0 | ParcelLayer::Lod1) {
+            continue;
+        }
+        let n = waiting.entry(root).or_insert(0);
+        *n = n.saturating_add(1);
+        // Un edificio por fotograma, para no notar la carga.
+        if *n < SETTLE_FRAMES || done {
+            continue;
+        }
+        done = true;
+        let mut list: Vec<(u32, Entity)> = kids
+            .iter_descendants(root)
+            .filter_map(|e| nodes.get(e).ok().filter(|(_, a, falling)| a.0 && !falling).map(|(s, ..)| (s.node.0, e)))
+            .collect();
+        list.sort_unstable();
+        let mut batches = Batches::default();
+        for chunk in list.chunks(NODES_PER_GROUP) {
+            let ids: Vec<Entity> = chunk.iter().map(|x| x.1).collect();
+            let Some(bufs) = merge(&ids, gt, &kids, &prims, &meshes) else { continue };
+            let mut group = Group { nodes: ids, ..default() };
+            for (id, mut buf) in bufs {
+                let Some(mat) = buf.material.take() else { continue };
+                let mesh = meshes.add(buf.into_mesh());
+                let part = commands.spawn((Name::new("fachada unida"), Mesh3d(mesh.clone()), MeshMaterial3d(mat), ChildOf(root))).id();
+                group.parts.insert(id, (part, mesh));
+            }
+            for e in &group.nodes {
+                show(*e, false, &kids, &mut shown);
+                commands.entity(*e).insert(InBatch { root, group: batches.0.len() });
+            }
+            batches.0.push(group);
+        }
+        commands.entity(root).insert(batches);
+    }
+}
+
+/// Saca de su grupo las piezas que ceden y rehace los grupos tocados.
+#[allow(clippy::type_complexity)]
+pub fn split_batches(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut roots: Query<(&mut Batches, &GlobalTransform)>,
+    gone: Query<(Entity, &InBatch, &StructActive, Has<Collapsing>), Or<(Changed<StructActive>, Added<Collapsing>)>>,
+    kids: Query<&Children>,
+    prims: Prims,
+    mut shown: Query<&mut Visibility, With<Mesh3d>>,
+) {
+    let mut dirty: BTreeSet<(Entity, usize)> = BTreeSet::new();
+    for (e, b, active, falling) in &gone {
+        if active.0 && !falling {
+            continue;
+        }
+        show(e, true, &kids, &mut shown);
+        commands.entity(e).remove::<InBatch>();
+        if let Ok((mut batches, _)) = roots.get_mut(b.root) {
+            batches.0[b.group].nodes.retain(|n| *n != e);
+            dirty.insert((b.root, b.group));
+        }
+    }
+    for (root, g) in dirty {
+        let Ok((mut batches, gt)) = roots.get_mut(root) else { continue };
+        let group = &mut batches.0[g];
+        let mut bufs = merge(&group.nodes, gt, &kids, &prims, &meshes).unwrap_or_default();
+        group.parts.retain(|id, (part, mesh)| match bufs.remove(id) {
+            Some(buf) => {
+                let _ = meshes.insert(mesh.id(), buf.into_mesh());
+                true
+            }
+            None => {
+                commands.entity(*part).despawn();
+                false
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn world() -> (App, Entity, Vec<Entity>) {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), TransformPlugin))
+            .init_asset::<Mesh>()
+            .init_asset::<StandardMaterial>()
+            .add_systems(Update, (crate::apply_struct_mesh_visibility, build_batches, split_batches).chain());
+        let mesh = app.world_mut().resource_mut::<Assets<Mesh>>().add(Cuboid::new(1.0, 1.0, 1.0));
+        let mat = app.world_mut().resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial::default());
+        let parcel = city_types::ParcelId(1);
+        let root = app
+            .world_mut()
+            .spawn((ParcelLayerRoot { parcel, layer: ParcelLayer::Lod0 }, LayerTagged, Transform::from_xyz(5.0, 0.0, 0.0), Visibility::default()))
+            .id();
+        let nodes = (0..40u32)
+            .map(|i| {
+                let n = app
+                    .world_mut()
+                    .spawn((
+                        StructMesh { parcel, node: city_types::StructuralNodeId(i), layer: city_stream::MeshLayer::ExteriorLod0 },
+                        StructActive(true),
+                        Transform::from_xyz(i as f32, 0.0, 0.0),
+                        Visibility::default(),
+                        ChildOf(root),
+                    ))
+                    .id();
+                app.world_mut().spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), Transform::default(), Visibility::default(), ChildOf(n)));
+                n
+            })
+            .collect();
+        for _ in 0..8 {
+            app.update();
+        }
+        (app, root, nodes)
+    }
+
+    fn vertices(app: &App, root: Entity) -> Vec<usize> {
+        let meshes = app.world().resource::<Assets<Mesh>>();
+        let b = app.world().get::<Batches>(root).unwrap();
+        b.0.iter().map(|g| g.parts.values().map(|(_, m)| meshes.get(m).unwrap().count_vertices()).sum()).collect()
+    }
+
+    fn own(app: &App, node: Entity) -> Visibility {
+        let mesh = app.world().get::<Children>(node).unwrap()[0];
+        *app.world().get::<Visibility>(mesh).unwrap()
+    }
+
+    #[test]
+    fn intact_pieces_are_merged_and_hidden() {
+        let (app, root, nodes) = world();
+        assert_eq!(vertices(&app, root), vec![32 * 24, 8 * 24]);
+        assert!(nodes.iter().all(|n| own(&app, *n) == Visibility::Hidden));
+    }
+
+    #[test]
+    fn a_falling_piece_leaves_its_group_and_shows_again() {
+        let (mut app, root, nodes) = world();
+        app.world_mut().entity_mut(nodes[3]).insert((
+            StructActive(false),
+            Collapsing {
+                age: 0.0, delay: 1.0, blast: false, impact: None, seed: 1,
+                base_pos: [0.0; 3], base_rot: [0.0, 0.0, 0.0, 1.0], pivot: [0.0; 3], pivot_world: [0.0; 3],
+            },
+        ));
+        app.update();
+        assert_eq!(vertices(&app, root), vec![31 * 24, 8 * 24]);
+        assert_eq!(own(&app, nodes[3]), Visibility::Inherited);
+        assert_eq!(own(&app, nodes[4]), Visibility::Hidden);
+    }
+}

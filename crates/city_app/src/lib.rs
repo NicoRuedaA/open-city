@@ -12,6 +12,7 @@ pub mod parcel;
 pub mod pedestrian;
 pub mod police;
 pub mod rocketbox;
+pub mod shake;
 pub mod sound;
 pub mod player;
 pub mod traffic;

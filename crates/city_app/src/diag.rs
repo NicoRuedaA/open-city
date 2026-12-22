@@ -1131,7 +1131,12 @@ fn censo_sombras(
             continue;
         }
         let Some(mesh) = meshes.get(&m.0) else { continue };
-        let tris = mesh.indices().map_or(mesh.count_vertices(), |i| i.len()) / 3;
+        // Las que solo están en la gráfica cuentan como malla, sin triángulos.
+        let tris = if mesh.asset_usage.contains(bevy::asset::RenderAssetUsages::MAIN_WORLD) {
+            mesh.indices().map_or(mesh.count_vertices(), |i| i.len()) / 3
+        } else {
+            0
+        };
         let cadena: Vec<String> = std::iter::once(e).chain(padres.iter_ancestors(e)).filter_map(|a| nombres.get(a).ok()).map(|n| n.to_string()).collect();
         let clave = cadena.iter().rev().take(2).cloned().collect::<Vec<_>>().join(" / ");
         let v = por.entry(clave).or_default();

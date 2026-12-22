@@ -106,6 +106,7 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerHealth>()
             .init_resource::<Paused>()
+            .init_resource::<crate::shake::CameraShake>()
             .add_message::<Notice>()
             .add_message::<SaveGameRequest>()
             .add_message::<LoadGameRequest>()
@@ -149,6 +150,7 @@ enum MenuAction {
     Save,
     Load,
     Quit,
+    Shake,
 }
 #[derive(Component)]
 struct MenuButton(MenuAction);
@@ -582,10 +584,11 @@ fn minimap_update(
 
 // ------------------------------------------------------------------ pausa
 
-const MENU_ACTIONS: [(MenuAction, &str); 4] = [
+const MENU_ACTIONS: [(MenuAction, &str); 5] = [
     (MenuAction::Resume, "Continuar"),
     (MenuAction::Save, "Guardar partida  (F5)"),
     (MenuAction::Load, "Cargar partida  (F9)"),
+    (MenuAction::Shake, "Sacudida de cámara: sí / no  (K)"),
     (MenuAction::Quit, "Salir al escritorio"),
 ];
 
@@ -675,6 +678,8 @@ fn pause_input(
     mut save_req: MessageWriter<SaveGameRequest>,
     mut load_req: MessageWriter<LoadGameRequest>,
     mut exit: MessageWriter<AppExit>,
+    mut shake: ResMut<crate::shake::CameraShake>,
+    mut notice: MessageWriter<Notice>,
 ) {
     if keys.just_pressed(KeyCode::Escape) || keys.just_pressed(KeyCode::KeyP) {
         paused.active = !paused.active;
@@ -734,6 +739,9 @@ fn pause_input(
         Some(MenuAction::Load) => {
             load_req.write(LoadGameRequest);
             paused.active = false;
+        }
+        Some(MenuAction::Shake) => {
+            notice.write(shake.toggle());
         }
         Some(MenuAction::Quit) => {
             exit.write(AppExit::Success);

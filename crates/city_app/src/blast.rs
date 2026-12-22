@@ -426,6 +426,7 @@ fn burn_cars(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut sparks: ResMut<crate::weapon::SparkAssets>,
     mut explosions: MessageWriter<Explosion>,
     mut cars: Query<(Entity, &Transform, &mut VehicleDamage), (With<Burning>, Without<Wreck>)>,
     children: Query<&Children>,
@@ -439,7 +440,7 @@ fn burn_cars(
         }
         let pos = t.translation + Vec3::Y * 0.3;
         explosions.write(Explosion { pos, dir: Vec3::ZERO, radius_m: 4.5, damage: 700.0, force: 5000.0 });
-        crate::weapon::spawn_blast_fx(&mut commands, &mut meshes, &mut materials, pos, Vec3::NEG_Y);
+        crate::weapon::spawn_blast_fx(&mut commands, &mut meshes, &mut materials, &mut sparks, pos, Vec3::NEG_Y);
         let mat = charred
             .get_or_insert_with(|| {
                 materials.add(StandardMaterial { base_color: Color::srgb(0.045, 0.04, 0.038), perceptual_roughness: 0.95, ..default() })

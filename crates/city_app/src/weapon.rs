@@ -348,7 +348,15 @@ struct BlastLight {
 pub struct Spark {
     vel: Vec3,
     age: f32,
+    life: f32,
+    /// Grosor (m); el largo sale de la velocidad.
+    width: f32,
 }
+
+/// Malla y materiales de chispa, comunes a todas las explosiones: de recién
+/// salida a casi apagada.
+#[derive(Resource, Default)]
+pub struct SparkAssets(Option<(Handle<Mesh>, [Handle<StandardMaterial>; 4])>);
 
 /// RNG determinista pequeño para el FX (misma explosión, mismo aspecto).
 struct FxRng(u32);
@@ -382,7 +390,8 @@ pub struct WeaponPlugin;
 
 impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Aiming>()
+        app.init_resource::<SparkAssets>()
+            .init_resource::<Aiming>()
             .init_resource::<GripState>()
             .init_resource::<Ammo>()
             .add_message::<Explosion>()
@@ -873,9 +882,9 @@ fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: Weapo
                     vel,
                     rng.range(0.5, 0.9),
                     2.6,
-                    rng.range(0.8, 1.3),
+                    rng.range(0.5, 0.9),
                     [grey, grey * 0.97, grey * 0.92],
-                    0.42,
+                    0.32,
                 );
                 puff.drag = 2.4;
                 puff.rise = 0.5;
@@ -928,7 +937,7 @@ fn step_projectiles(
     spatial: SpatialQuery,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    (mut materials, mut sparks): (ResMut<Assets<StandardMaterial>>, ResMut<SparkAssets>),
     player: Query<Entity, With<PlayerCharacter>>,
     mut projectiles: Query<(Entity, &mut Projectile, &mut Transform)>,
     mut flames: Query<&mut Transform, (Without<Projectile>, Without<Pedestrian>, Without<RocketboxPed>)>,
@@ -1005,7 +1014,7 @@ fn step_projectiles(
                 continue;
             }
             explosions.write(Explosion { pos, dir, radius_m: p.radius_m, damage: BLAST_DAMAGE, force: BLAST_FORCE });
-            spawn_blast_fx(&mut commands, &mut meshes, &mut materials, pos, p.vel);
+            spawn_blast_fx(&mut commands, &mut meshes, &mut materials, &mut sparks, pos, p.vel);
             // Marca de quemado en el suelo, hacia el tirador desde el impacto
             // (sobre la fachada quedaría flotando si el paño colapsa).
             let back = (-p.vel).with_y(0.0).normalize_or_zero();
@@ -1062,7 +1071,7 @@ fn step_projectiles(
             if p.trail_in <= 0.0 {
                 p.trail_in = 0.025;
                 let tail = from - p.vel.normalize_or_zero() * 0.35;
-                let mut puff = Puff::new(Vec3::Y * 0.45, 0.70, 1.9, 1.25, [0.84, 0.81, 0.76], 0.50);
+                let mut puff = Puff::new(Vec3::Y * 0.45, 0.70, 1.9, 1.25, [0.84, 0.81, 0.76], 0.34);
                 puff.drag = 2.2;
                 puff.rise = 0.35;
                 puff.seed = (from.x * 91.0) as u32 ^ ((from.z * 57.0) as u32) << 8;
@@ -1078,13 +1087,14 @@ fn step_projectiles(
 
 /// Explosión con presencia (Nico, 2026-12-20: «casi sin fuego ni humo»):
 /// fogonazo aditivo brevísimo, bola de fuego que lame la fachada, bola de
-/// humo oscuro que sube escalonada y se disipa en ~3 s, polvo radial y
+/// humo oscuro que sube escalonada y se disipa en ~2 s, polvo radial y
 /// anillo de onda por el suelo. Sin esfera-sol y sin humo permanente:
 /// a los 4 s no queda nada en el aire.
 pub(crate) fn spawn_blast_fx(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    sparks: &mut SparkAssets,
     pos: Vec3,
     incoming_vel: Vec3,
 ) {
@@ -1166,18 +1176,18 @@ pub(crate) fn spawn_blast_fx(
     }
     // Bola de humo: gris oscuro cálido (polvo de obra con hollín), nace
     // escalonada, sube, crece a 5-7 m y se disipa en ~3 s sin dejar mancha.
-    for _ in 0..18 {
+    for _ in 0..10 {
         let vel = rng.dir() * rng.range(0.7, 1.9)
             + back * rng.range(0.3, 0.9)
             + Vec3::Y * rng.range(1.2, 2.4);
         let grey = rng.range(0.27, 0.40);
         let mut puff = Puff::new(
             vel,
-            rng.range(2.0, 3.0),
-            rng.range(4.5, 6.5),
-            rng.range(2.8, 4.0),
+            rng.range(1.3, 2.1),
+            rng.range(3.2, 4.8),
+            rng.range(1.6, 2.5),
             [grey * 1.08, grey, grey * 0.90],
-            0.58,
+            0.44,
         );
         puff.drag = 0.55;
         puff.rise = 1.05;
@@ -1241,21 +1251,28 @@ pub(crate) fn spawn_blast_fx(
         commands.spawn((puff, tf, Visibility::default()));
     }
     // Chispas y cascotes incandescentes.
-    let spark_mesh = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
-    let spark_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(1.0, 0.55, 0.18),
-        emissive: LinearRgba::rgb(5.0, 2.0, 0.4),
-        ..default()
+    let (spark_mesh, spark_mats) = sparks.0.get_or_insert_with(|| {
+        // De naranja vivo a rojo oscuro: se apagan mientras caen.
+        let mats = [(1.0, 0.62, 0.22, 9.0), (1.0, 0.45, 0.10, 6.0), (0.85, 0.25, 0.04, 3.0), (0.35, 0.08, 0.02, 0.8)]
+            .map(|(r, g, b, k)| {
+                materials.add(StandardMaterial {
+                    base_color: Color::srgb(r, g, b),
+                    emissive: LinearRgba::rgb(r * k, g * g * k, b * b * k),
+                    unlit: true,
+                    ..default()
+                })
+            });
+        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), mats)
     });
-    for _ in 0..36 {
-        let vel = (rng.dir() + back * 0.85).normalize_or_zero() * rng.range(5.0, 13.0)
+    for _ in 0..44 {
+        let vel = (rng.dir() + back * 0.85).normalize_or_zero() * rng.range(5.0, 16.0)
             + Vec3::Y * rng.range(1.0, 4.0);
-        let s = rng.range(0.03, 0.09);
         commands.spawn((
-            Spark { vel, age: 0.0 },
+            Spark { vel, age: 0.0, life: rng.range(0.35, 1.1), width: rng.range(0.010, 0.022) },
             Mesh3d(spark_mesh.clone()),
-            MeshMaterial3d(spark_mat.clone()),
-            Transform::from_translation(pos).with_scale(Vec3::splat(s)),
+            MeshMaterial3d(spark_mats[0].clone()),
+            bevy::light::NotShadowCaster,
+            Transform::from_translation(pos).with_scale(Vec3::ZERO),
             Visibility::default(),
         ));
     }
@@ -1317,22 +1334,36 @@ fn spawn_bullet_fx(
 fn step_fx(
     time: Res<Time>,
     mut commands: Commands,
-    mut sparks: Query<(Entity, &mut Spark, &mut Transform), Without<BlastLight>>,
+    assets: Res<SparkAssets>,
+    mut sparks: Query<(Entity, &mut Spark, &mut Transform, &mut MeshMaterial3d<StandardMaterial>), Without<BlastLight>>,
     mut lights: Query<(Entity, &mut BlastLight, &mut PointLight)>,
 ) {
     let dt = time.delta_secs();
-    for (e, mut spark, mut t) in &mut sparks {
+    for (e, mut spark, mut t, mut mat) in &mut sparks {
         spark.age += dt;
-        spark.vel.y -= 9.8 * dt;
-        t.translation += spark.vel * dt;
-        if t.translation.y < 0.05 {
-            t.translation.y = 0.05;
-            spark.vel.y *= -0.35;
-            spark.vel.x *= 0.7;
-            spark.vel.z *= 0.7;
-        }
-        if spark.age > 1.15 {
+        if spark.age > spark.life {
             commands.entity(e).despawn();
+            continue;
+        }
+        spark.vel.y -= 9.8 * dt;
+        spark.vel *= (-0.9 * dt).exp();
+        t.translation += spark.vel * dt;
+        if t.translation.y < 0.03 {
+            t.translation.y = 0.03;
+            spark.vel *= Vec3::new(0.6, -0.35, 0.6);
+        }
+        // Trazo a lo largo de la velocidad, más corto cuanto más despacio.
+        let u = spark.age / spark.life;
+        let w = spark.width * (1.0 - 0.6 * u);
+        t.scale = Vec3::new(w, w, (spark.vel.length() * 0.028).clamp(w, 0.42));
+        if let Ok(dir) = Dir3::new(spark.vel) {
+            t.rotation = Quat::from_rotation_arc(Vec3::Z, *dir);
+        }
+        if let Some((_, mats)) = &assets.0 {
+            let now = &mats[((u * 4.0) as usize).min(3)];
+            if mat.0 != *now {
+                mat.0 = now.clone();
+            }
         }
     }
     for (e, mut light, mut point) in &mut lights {

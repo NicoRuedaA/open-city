@@ -16,6 +16,7 @@ impl Plugin for CityPhysicsPlugin {
     fn build(&self, app: &mut App) {
         let cfg = debris::DebrisConfig::default();
         app.init_resource::<debris::Born>().insert_resource(cfg).insert_resource(TimeToSleep(cfg.sleep_after_s));
+        app.add_systems(bevy::app::FixedLast, debris::hold_down);
         app.add_systems(PreUpdate, debris::ease_solver.run_if(resource_exists::<SubstepCount>));
         app.add_systems(
             PostUpdate,

@@ -706,6 +706,24 @@ pub fn ease_solver(
     }
 }
 
+/// Trozo recién roto en una caída (segundos que le quedan de vigilancia).
+#[derive(Component)]
+pub struct JustBroken(f32);
+
+/// Al romperse una pieza encajada entre otras, la física separaba los trozos
+/// a empujones y algunos salían volando hacia el cielo. Lo que cae no sube.
+pub fn hold_down(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut JustBroken, &mut LinearVelocity)>) {
+    for (e, mut left, mut v) in &mut q {
+        if v.y > 0.8 {
+            v.y = 0.8;
+        }
+        left.0 -= time.delta_secs();
+        if left.0 <= 0.0 {
+            commands.entity(e).remove::<JustBroken>();
+        }
+    }
+}
+
 /// Vigila las piezas que caen y las rompe donde chocan.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn step_falling(
@@ -718,6 +736,7 @@ pub fn step_falling(
     mut pieces: Query<(Entity, &mut FallingPiece, &Transform, &mut LinearVelocity, &Children)>,
     prims: Query<(&Mesh3d, Option<&MeshMaterial3d<StandardMaterial>>, &GlobalTransform, &Aabb)>,
     existing: Query<(Entity, &Debris, Has<Sleeping>, Has<Frozen>)>,
+    mut hits: MessageWriter<city_stream::RubbleHit>,
 ) {
     let dt = time.delta_secs();
     let mut ready: Vec<(f32, Entity)> = Vec::new();
@@ -755,6 +774,14 @@ pub fn step_falling(
         let (surfaces, lo, hi) = node_surfaces(children, &prims, meshes.as_deref(), materials.as_deref());
         let on_ground = t.translation.y < 3.0;
         let panels: Vec<(Transform, Vec3)> = f.panels.iter().map(|(p, size)| (*t * *p, *size)).collect();
+        let volume: f32 = f.panels.iter().map(|(_, s)| s.x * s.y * s.z).sum();
+        hits.write(city_stream::RubbleHit {
+            pos: t.translation.to_array(),
+            speed: f.fastest,
+            mass_kg: volume * cfg.density,
+            color: surfaces.first().map_or([0.7, 0.66, 0.6], |s| s.color),
+            whole: true,
+        });
         // Conserva parte de lo que llevaba; lo demás se pierde en el golpe.
         let n = shatter_panels(
             &mut commands, &cfg, &mut born, &panels, surfaces, (lo, hi), None,
@@ -953,7 +980,7 @@ fn shatter_panels(
             let Some(collider) = Collider::convex_hull(&hull) else { continue };
             centroid += pos;
             colors += Vec3::from_array(front);
-            commands.spawn((
+            let id = commands.spawn((
                 Name::new("debris"),
                 Debris { size: [extent.x, extent.y, thick], parcel, node, color: front, seed },
                 Shard { outline: cell.outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side },
@@ -967,7 +994,10 @@ fn shatter_panels(
                 LinearDamping(0.04),
                 AngularDamping(0.35),
                 (SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular }, DEBRIS_CCD),
-            ));
+            )).id();
+            if impact.is_none() {
+                commands.entity(id).insert(JustBroken(1.5));
+            }
             spawned += 1;
         }
         // Polvo de ladrillo que salta del punto de impacto.

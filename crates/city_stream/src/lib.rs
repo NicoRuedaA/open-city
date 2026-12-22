@@ -94,6 +94,19 @@ pub struct Debris {
     pub seed: u32,
 }
 
+/// Golpe de un trozo (o de una pieza entera) contra el suelo o la pila.
+/// Alimenta el polvo, el sonido y la sacudida.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct RubbleHit {
+    pub pos: [f32; 3],
+    /// Velocidad de caída al chocar (m/s).
+    pub speed: f32,
+    pub mass_kg: f32,
+    pub color: [f32; 3],
+    /// Pieza entera del edificio (paño, forjado), no un trozo suelto.
+    pub whole: bool,
+}
+
 /// Paños rotos directamente por una explosión en este fotograma, con los
 /// segundos que esperan antes de romperse: 0 el impactado y un poco más
 /// cada vecino, del más cercano al más lejano. Lo llena quien aplica la
@@ -238,6 +251,7 @@ impl Plugin for CityStreamPlugin {
             .init_resource::<DebrisCache>()
             .add_message::<LoadParcel>()
             .add_message::<UnloadParcel>()
+            .add_message::<RubbleHit>()
             .add_systems(PreUpdate, update_streaming)
             .add_systems(
                 PostUpdate,

@@ -172,6 +172,10 @@ fn teeth(buf: &mut MeshBuf, lost: &Panel, edge: u8, from: f32, to: f32, rng: &mu
     }
 }
 
+/// Borde dentado junto a un hueco.
+#[derive(Component)]
+pub struct TornEdge;
+
 /// Edificio vigilado: piezas ya tratadas y cuántas faltaban la última vez.
 #[derive(Default)]
 pub struct Seen {
@@ -191,7 +195,16 @@ pub fn add_torn_edges(
     mut fx: ResMut<FxAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    edges: Query<(Entity, &DamageMark), With<TornEdge>>,
 ) {
+    // Un borde cae con la pieza que lo sujeta. Se mira en el grafo: tabiques
+    // y forjados interiores no siempre tienen malla propia que avise.
+    for (e, m) in &edges {
+        let gone = parcels.0.get(&m.parcel).and_then(|p| p.graph.node(m.node)).is_none_or(|n| n.state == NodeState::Collapsed);
+        if gone {
+            commands.entity(e).despawn();
+        }
+    }
     *wait += time.delta_secs();
     if *wait < EVERY_S {
         return;
@@ -232,6 +245,7 @@ pub fn add_torn_edges(
                 }
                 commands.spawn((
                     Name::new("borde roto"),
+                    TornEdge,
                     DamageMark { parcel: r.parcel, node },
                     Mesh3d(meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD))),
                     MeshMaterial3d(fx.chunk_material(&mut materials)),

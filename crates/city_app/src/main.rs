@@ -164,7 +164,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin));
     }
     app.run();
 }
@@ -294,7 +294,7 @@ fn setup(
     };
     // Exposición EV100 9.35: compensa el sol algo menor y más cálido sin
     // quemar las fachadas claras (antes 9.6 con sol 11_000).
-    commands.spawn((
+    let camera = commands.spawn((
         MainCamera { yaw, pitch },
         Camera3d::default(),
         bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
@@ -311,7 +311,21 @@ fn setup(
             falloff: bevy::pbr::FogFalloff::Linear { start: 150.0, end: 560.0 },
         },
         Transform::default(),
-    ));
+    )).id();
+    // Profundidad de la escena antes de pintar: la usa el humo para fundirse
+    // con paredes y suelo (`puff.wesl`).
+    if std::env::var_os("OC_SIN_PREPASO").is_none() {
+        commands.entity(camera).insert(bevy::core_pipeline::prepass::DepthPrepass);
+    }
+    // Sombra de contacto fina (SSAO), apagada de serie por su coste. Obliga a
+    // cambiar el suavizado de bordes MSAA por FXAA. Probar con `OC_SSAO=1`.
+    if std::env::var_os("OC_SSAO").is_some() {
+        commands.entity(camera).insert((
+            bevy::pbr::ScreenSpaceAmbientOcclusion::default(),
+            bevy::render::view::Msaa::Off,
+            bevy::anti_alias::fxaa::Fxaa::default(),
+        ));
+    }
 }
 
 fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>, mut st: ResMut<PilotState>) {
