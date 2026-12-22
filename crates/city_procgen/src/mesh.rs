@@ -25,12 +25,27 @@ impl Aabb {
     }
 }
 
+/// Material con nombre: el juego lo reconoce y le pone textura.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Look {
+    pub name: &'static str,
+    pub roughness: f32,
+    /// Se recorta por la transparencia de la textura y se ve por las dos caras.
+    pub masked: bool,
+}
+
 /// Malla triangular indexada con normales por vértice.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Mesh {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub indices: Vec<u32>,
+    /// Coordenadas de textura en metros (u a lo largo, v hacia abajo). Vacío
+    /// en las mallas de color liso.
+    pub uvs: Vec<[f32; 2]>,
+    /// Tangentes glTF (xyz, signo). Vacío en las mallas de color liso.
+    pub tangents: Vec<[f32; 4]>,
+    pub look: Option<Look>,
 }
 
 impl Mesh {
@@ -84,6 +99,16 @@ impl Mesh {
             return;
         }
         self.face(verts, [n[0] / len, n[1] / len, n[2] / len]);
+    }
+
+    /// Cara plana con textura: un par de coordenadas por vértice y la misma
+    /// tangente en todos. No se mezcla con caras sin textura en una malla.
+    pub fn push_textured_face(&mut self, verts: &[[f32; 3]], n: [f32; 3], uvs: &[[f32; 2]], tangent: [f32; 4]) {
+        debug_assert_eq!(verts.len(), uvs.len());
+        debug_assert_eq!(self.uvs.len(), self.positions.len());
+        self.face(verts, n);
+        self.uvs.extend_from_slice(uvs);
+        self.tangents.extend(std::iter::repeat_n(tangent, verts.len()));
     }
 
     /// Caja orientada: esquina `origin` y tres aristas `axes` (vectores completos, no unitarios).

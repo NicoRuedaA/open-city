@@ -21,7 +21,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::Vehicle;
-use city_render::breakable::{Breakable, Fallen, PropBox, PropKind, Vida};
+use city_render::breakable::{Breakable, Fallen, PropBox, PropKind, RestsOn, Vida};
 use city_render::destruction::Puff;
 use city_stream::{Debris, StructCollider};
 
@@ -124,7 +124,7 @@ impl Plugin for BlastPlugin {
                 (
                     (setup_props, setup_people),
                     burn_cars.in_set(ExplosionSet),
-                    (hit_props, hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    ((hit_props, drop_unsupported).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
                 )
                     .run_if(crate::hud::not_paused),
@@ -241,11 +241,34 @@ fn hit_props(
     }
 }
 
+/// Lo que ha perdido el apoyo cae, y en los fotogramas siguientes lo que se
+/// apoyaba en ello. Solo trabaja cuando algo se ha roto o tumbado.
+#[allow(clippy::type_complexity)]
+fn drop_unsupported(
+    mut commands: Commands,
+    mut gone: RemovedComponents<Breakable>,
+    tumbled: Query<(), Added<Fallen>>,
+    standing: Query<(), (With<Breakable>, Without<Fallen>)>,
+    q: Query<(Entity, &RestsOn, &Breakable), Without<Fallen>>,
+) {
+    if gone.read().count() == 0 && tumbled.is_empty() {
+        return;
+    }
+    for (e, rests, b) in &q {
+        if !rests.holds(|s| standing.contains(s)) {
+            commands.entity(e).insert(Fallen);
+            // Cada bloque se vence hacia un lado distinto.
+            let turn = noise(Vec3::splat(e.index_u32() as f32), 3) * std::f32::consts::TAU;
+            topple(&mut commands, e, b, Vec3::new(turn.cos(), 0.0, turn.sin()));
+        }
+    }
+}
+
 fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
     let flat = dir.with_y(0.0).normalize_or(Vec3::X);
     // La estatua conserva sus cajas; árboles y farolas caen como un poste
     // tan largo como se ven (de pie solo chocaba la base del tronco).
-    let col = if b.kind == PropKind::Statue {
+    let col = if matches!(b.kind, PropKind::Statue | PropKind::Stone) {
         boxes_collider(&b.boxes)
     } else {
         let len = (b.height_m * 0.9).max(1.0);

@@ -16,6 +16,8 @@ pub enum PropKind {
     Lamp,
     /// Estatua: aguanta mucho; al vencer, cae del pedestal.
     Statue,
+    /// Bloque de piedra: no se mueve, se rompe; si pierde el apoyo, cae.
+    Stone,
     /// Reloj de pie.
     Clock,
     Bench,
@@ -39,6 +41,7 @@ impl PropKind {
             Self::Tree => 450.0,
             Self::Lamp => 220.0,
             Self::Statue => 1500.0,
+            Self::Stone => 650.0,
             Self::Clock => 300.0,
             Self::Bench => 200.0,
             Self::Bin => 90.0,
@@ -55,6 +58,7 @@ impl PropKind {
             Self::Tree => 900.0,
             Self::Lamp => 160.0,
             Self::Statue => 1800.0,
+            Self::Stone => 3000.0,
             Self::Clock => 250.0,
             Self::Bench => 90.0,
             Self::Bin => 25.0,
@@ -82,6 +86,7 @@ impl PropKind {
             Self::Tree => [0.36, 0.28, 0.20],
             Self::Lamp | Self::Bin | Self::Bollard => [0.24, 0.25, 0.26],
             Self::Statue => [0.22, 0.32, 0.32],
+            Self::Stone => [0.62, 0.54, 0.47],
             Self::Clock => [0.30, 0.31, 0.32],
             Self::Bench | Self::Furniture => [0.45, 0.32, 0.21],
             Self::Planter => [0.22, 0.28, 0.16],
@@ -111,6 +116,19 @@ pub struct Vida {
 impl Vida {
     pub fn new(max: f32) -> Self {
         Self { hp: max, max }
+    }
+}
+
+/// Objetos que lo sostienen y cuánto carga en cada uno. Cuando queda en pie
+/// menos de la mitad del apoyo, cae.
+#[derive(Component, Debug, Clone)]
+pub struct RestsOn(pub Vec<(Entity, f32)>);
+
+impl RestsOn {
+    pub fn holds(&self, standing: impl Fn(Entity) -> bool) -> bool {
+        let all: f32 = self.0.iter().map(|x| x.1).sum();
+        let left: f32 = self.0.iter().filter(|x| standing(x.0)).map(|x| x.1).sum();
+        left >= all * 0.5
     }
 }
 
@@ -163,6 +181,16 @@ impl Breakable {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn falls_when_less_than_half_the_support_is_left() {
+        let [a, b, c] = [1, 2, 3].map(|i| Entity::from_raw_u32(i).unwrap());
+        let r = RestsOn(vec![(a, 2.0), (b, 1.0), (c, 1.0)]);
+        assert!(r.holds(|_| true));
+        assert!(r.holds(|e| e == a));
+        assert!(!r.holds(|e| e == b));
+        assert!(!r.holds(|_| false));
+    }
 
     #[test]
     fn closest_point_uses_the_surface_not_the_center() {

@@ -78,6 +78,27 @@ pub struct ImportedBuilding {
     pub year: Option<u32>,
     /// Polígono de huella simplificado, sin repetir el primer punto al final.
     pub polygon: Vec<[f32; 2]>,
+    /// Fachada de máximo detalle en algunas aristas. Sin este campo, el
+    /// edificio sale exactamente igual que siempre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facade: Option<DetailedFacade>,
+}
+
+/// Aristas del polígono que llevan un acabado de máximo detalle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DetailedFacade {
+    pub style: FacadeStyle,
+    /// Índices de arista: la `i` va del punto `i` al `i + 1` del polígono en
+    /// sentido antihorario en (x, z).
+    pub edges: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FacadeStyle {
+    /// Sillería crema, miradores, balcones de forja y persianas mallorquinas.
+    Palma,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

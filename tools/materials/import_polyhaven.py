@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Materiales y cielo CC0 de la Plaça d'Espanya (docs/PLAN_PLAZA_REALISTA.md).
+
+Descarga de Poly Haven (cache en .cache/polyhaven/), prepara y comprime a
+assets/materials/polyhaven/:
+- `caliza`: roca clara del pedestal del monumento.
+- `losas`: losas grandes de pizarra a hiladas, montadas por código con una
+  pizarra continua (cada losa toma un recorte y un tono distintos).
+- `sillar`, `revoco`: sillería y piedra lisa de fachada, sin color.
+- `persiana`, `barandilla`: dibujo propio, sin fuente.
+- `agua_nor`: ondas de la lámina de agua; dibujo propio, sin fuente.
+- `letras_*`: inscripción del monumento; dibujo propio con Noto Serif (OFL).
+- `cielo_*`: cielo con nubes girado para que su sol coincida con el del
+  juego, y la luz que ese cielo da a la escena (difusa y reflejos). El sol se
+  recorta: su luz ya la pone el `DirectionalLight`.
+Escribe `manifiesto.json` con autores, licencia y SHA-256 de las fuentes.
+
+Uso: python3 tools/materials/import_polyhaven.py [caliza losas sillar persiana agua letras cielo]
+Requiere red, numpy, ffmpeg y KTX-Software (OC_KTX_BIN o .cache/rocketbox/).
+"""
+import hashlib, json, os, subprocess, sys, tempfile, urllib.request
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets" / "materials" / "polyhaven"
+CACHE = ROOT / ".cache" / "polyhaven"
+HEADERS = {"User-Agent": "CityAssetFetcher/1.0"}
+# Hacia el sol del juego (`setup` en city_app/src/main.rs).
+SUN = np.array([-95.0, 330.0, 310.0]) / np.linalg.norm([-95.0, 330.0, 310.0])
+LUM = np.array([0.2126, 0.7152, 0.0722])
+
+
+# ---------------------------------------------------------------- fuentes
+def fetch(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=90) as r:
+        return r.read()
+
+
+def cached(path, url):
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(fetch(url))
+    return path
+
+
+def asset(pid, maps):
+    """{mapa: ruta} y la ficha de procedencia. `maps`: {mapa: (res, ext)}."""
+    d = CACHE / pid
+    files = json.loads(cached(d / "files.json", f"https://api.polyhaven.com/files/{pid}").read_text())
+    info = json.loads(cached(d / "info.json", f"https://api.polyhaven.com/info/{pid}").read_text())
+    paths = {}
+    for m, (res, ext) in maps.items():
+        url = files[m][res][ext]["url"]
+        paths[m] = cached(d / url.rsplit("/", 1)[1], url)
+    return paths, {
+        "polyhaven_id": pid, "url": f"https://polyhaven.com/a/{pid}", "license": "CC0",
+        "authors": info.get("authors", {}),
+        "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths.values()},
+    }
+
+
+# ---------------------------------------------------------------- imágenes
+def read_rgb(path, size=None):
+    """Imagen de 8 bits en [0, 1], tal cual (sin quitar la curva sRGB)."""
+    vf = ["-vf", f"scale={size}:{size}:flags=area"] if size else []
+    head = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)],
+                          capture_output=True, text=True, check=True).stdout.strip().split(",")
+    w, h = (size, size) if size else (int(head[0]), int(head[1]))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), *vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(np.float32) / 255.0
+
+
+def write_png(path, img):
+    h, w, ch = img.shape
+    raw = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba" if ch == 4 else "rgb24", "-s", f"{w}x{h}", "-i", "-", str(path)],
+                   input=raw, check=True)
+
+
+def to_linear(c):
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def to_srgb(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def ktx_dir():
+    cands = [Path(os.environ["OC_KTX_BIN"])] if os.environ.get("OC_KTX_BIN") else []
+    cands += sorted((ROOT / ".cache" / "rocketbox").glob("KTX-Software-*/bin"))
+    for c in cands:
+        if (c / "ktx").exists():
+            return c
+    raise SystemExit("sin ktx: instala KTX-Software o pasa OC_KTX_BIN")
+
+
+def bc7(name, images, srgb, tmp):
+    """Una imagen (o seis caras) a BC7 con mipmaps."""
+    ktx = str(ktx_dir() / "ktx")
+    pngs = []
+    for i, im in enumerate(images):
+        pngs.append(str(tmp / f"{name}{i}.png"))
+        write_png(pngs[-1], im)
+    a, b, out = tmp / f"{name}.a.ktx2", tmp / f"{name}.b.ktx2", OUT / f"{name}.ktx2"
+    if images[0].shape[2] == 4:
+        fmt = ["--format", "R8G8B8A8_SRGB", "--assign-tf", "srgb"]
+    else:
+        fmt = ["--format", "R8G8B8_SRGB", "--assign-tf", "srgb"] if srgb else ["--format", "R8G8B8_UNORM", "--assign-tf", "linear"]
+    cube = ["--cubemap"] if len(images) == 6 else []
+    subprocess.run([ktx, "create", *fmt, "--assign-primaries", "bt709", *cube, "--generate-mipmap",
+                    "--encode", "uastc", "--uastc-quality", "1", *pngs, str(a)], check=True)
+    subprocess.run([ktx, "transcode", "--target", "bc7", str(a), str(b)], check=True)
+    subprocess.run([ktx, "deflate", "--zstd", "12", str(b), str(out)], check=True)
+    print(f"  {out.name}: {out.stat().st_size / 1e6:.1f} MB")
+
+
+def rgba16f(name, levels, tmp):
+    """Cubo de coma flotante; `levels[mip][cara]` = (n, n, 3)."""
+    files = []
+    for m, faces in enumerate(levels):
+        for f, im in enumerate(faces):
+            p = tmp / f"{name}_{m}_{f}.raw"
+            p.write_bytes(np.concatenate([im, np.ones_like(im[..., :1])], -1).astype("<f2").tobytes())
+            files.append(str(p))
+    n, out = levels[0][0].shape[0], OUT / f"{name}.ktx2"
+    subprocess.run([str(ktx_dir() / "ktx"), "create", "--raw", "--format", "R16G16B16A16_SFLOAT", "--assign-tf", "linear",
+                    "--assign-primaries", "bt709", "--cubemap", "--width", str(n), "--height", str(n),
+                    "--levels", str(len(levels)), "--zstd", "12", *files, str(out)], check=True)
+    print(f"  {out.name}: {out.stat().st_size / 1e6:.1f} MB")
+
+
+# ---------------------------------------------------------------- piedra
+def caliza(tmp):
+    p, src = asset("worn_rock_natural_01", {"Diffuse": ("2k", "jpg"), "nor_gl": ("2k", "jpg"), "arm": ("1k", "jpg")})
+    lin = to_linear(read_rgb(p["Diffuse"]))
+    # La fuente es arenisca amarilla; la caliza del monumento es rosada y
+    # grisácea. Se conserva el dibujo y se cambia el color medio.
+    lum = (lin @ LUM)[..., None]
+    mean = lin.reshape(-1, 3).mean(0)
+    goal = np.array([0.36, 0.285, 0.23])
+    tex = 0.55 * lin / mean + 0.45 * lum / lum.mean()
+    out = np.clip(tex, 0, None) ** 1.35 * goal  # más contraste: piedra vieja a la intemperie
+    bc7("caliza_albedo", [to_srgb(out)], True, tmp)
+    bc7("caliza_nor", [read_rgb(p["nor_gl"])], False, tmp)
+    bc7("caliza_arm", [read_rgb(p["arm"])], False, tmp)
+    return [src]
+
+
+# ---------------------------------------------------------------- losas
+LOSAS_M = 4.8  # lado de la textura en el suelo
+ROW_M = 0.6
+
+
+def losas(tmp):
+    p, src = asset("slate_floor_03", {"Diffuse": ("2k", "jpg"), "nor_gl": ("2k", "jpg"), "arm": ("2k", "jpg")})
+    dif, nor, arm = (read_rgb(p[k]) for k in ("Diffuse", "nor_gl", "arm"))
+    n, rng = 2048, np.random.default_rng(1229)
+    dif = to_linear(dif) @ LUM
+    dif = dif / dif.mean()
+    px = n / LOSAS_M
+    alb, nrm = np.zeros((n, n, 3), np.float32), np.zeros((n, n, 3), np.float32)
+    rgh, ao = np.zeros((n, n), np.float32), np.ones((n, n), np.float32)
+    joint, bevel = 0.006 * px, 0.012 * px
+    rows = round(LOSAS_M / ROW_M)
+    for r in range(rows):
+        y0, y1 = round(r * n / rows), round((r + 1) * n / rows)
+        # Largos de 0,6 a 1,2 m que suman justo la textura.
+        cuts = [0.0]
+        while LOSAS_M - cuts[-1] > 1.8:
+            cuts.append(cuts[-1] + rng.choice([0.6, 0.8, 0.9, 1.0, 1.2]))
+        rest = LOSAS_M - cuts[-1]
+        cuts += [cuts[-1] + rest / 2, LOSAS_M] if rest > 1.2 else [LOSAS_M]
+        shift = rng.integers(0, n)
+        for a, b in zip(cuts, cuts[1:]):
+            x0, x1 = round(a * px), round(b * px)
+            h, w = y1 - y0, x1 - x0
+            sy, sx = rng.integers(0, dif.shape[0] - h), rng.integers(0, dif.shape[1] - w)
+            cut = np.s_[sy:sy + h, sx:sx + w]
+            xs = (np.arange(x0, x1) + shift) % n
+            tone = np.array([0.070, 0.077, 0.083]) * rng.uniform(0.78, 1.24) * (1 + rng.uniform(-0.05, 0.05, 3))
+            # Contraste de la pizarra rebajado: pisada y pulida.
+            tex = 1 + (np.clip(dif[cut], 0.3, 2.0) - 1) * 0.40
+            yy, xx = np.mgrid[0:h, 0:w]
+            edge = np.minimum(np.minimum(yy, h - 1 - yy), np.minimum(xx, w - 1 - xx))
+            in_joint = edge < joint / 2
+            c = tone * tex[..., None]
+            c[in_joint] = [0.035, 0.034, 0.032]
+            g = (nor[cut] * 2 - 1) * [0.30, 0.30, 1.0]
+            g[..., :2] += rng.uniform(-0.012, 0.012, 2)  # nunca del todo a nivel
+            near = (edge < joint / 2 + bevel) & ~in_joint
+            fall = np.stack([np.where(xx == edge, -1.0, 0) + np.where(w - 1 - xx == edge, 1.0, 0),
+                             np.where(yy == edge, 1.0, 0) + np.where(h - 1 - yy == edge, -1.0, 0)], -1)
+            g[..., :2] += fall * near[..., None] * 0.35
+            g[in_joint] = [0, 0, 1]
+            g /= np.linalg.norm(g, axis=-1, keepdims=True)
+            alb[y0:y1, xs], nrm[y0:y1, xs] = c, g * 0.5 + 0.5
+            ro = 0.42 + rng.uniform(-0.05, 0.07) + (arm[cut][..., 1] - arm[..., 1].mean()) * 0.5
+            ro[in_joint] = 0.95
+            rgh[y0:y1, xs] = np.clip(ro, 0.25, 1.0)
+            ao[y0:y1, xs] = np.where(in_joint, 0.55, 1.0)
+    bc7("losas_albedo", [to_srgb(alb)], True, tmp)
+    bc7("losas_nor", [nrm], False, tmp)
+    bc7("losas_arm", [np.stack([ao, rgh, np.zeros_like(ao)], -1)], False, tmp)
+    return [src]
+
+
+# ---------------------------------------------------------------- fachada
+def bricks(n, side_m, row_m, lengths, rng):
+    """Aparejo a hiladas que casa consigo mismo: (id de pieza, distancia a la
+    junta en metros, vector hacia la junta más cercana)."""
+    px, rows = n / side_m, round(side_m / row_m)
+    ids, edge, out = np.zeros((n, n), int), np.zeros((n, n)), np.zeros((n, n, 2))
+    k = 0
+    for r in range(rows):
+        y0, y1 = round(r * n / rows), round((r + 1) * n / rows)
+        cuts = [0.0]
+        while side_m - cuts[-1] > max(lengths) * 1.5:
+            cuts.append(cuts[-1] + rng.choice(lengths))
+        rest = side_m - cuts[-1]
+        cuts += [cuts[-1] + rest / 2, side_m] if rest > max(lengths) else [side_m]
+        shift = rng.integers(0, n)
+        for a, b in zip(cuts, cuts[1:]):
+            h, w = y1 - y0, round(b * px) - round(a * px)
+            yy, xx = np.mgrid[0:h, 0:w]
+            d = np.stack([xx, w - 1 - xx, yy, h - 1 - yy])
+            near = d.argmin(0)
+            xs = (np.arange(w) + round(a * px) + shift) % n
+            ids[y0:y1, xs], edge[y0:y1, xs] = k, d.min(0) / px
+            out[y0:y1, xs] = np.array([[-1, 0], [1, 0], [0, 1], [0, -1]])[near]
+            k += 1
+    return ids, edge, out
+
+
+def neutral(img, contrast=1.0):
+    """Dibujo sin color, claro: el color lo pone el juego."""
+    lum = to_linear(img) @ LUM
+    return np.clip(0.72 * (lum / lum.mean()) ** contrast, 0, 1)
+
+
+def sillar(tmp):
+    p, src = asset("beige_wall_001", {"Diffuse": ("2k", "jpg"), "nor_gl": ("2k", "jpg"), "arm": ("2k", "jpg")})
+    n, rng = 2048, np.random.default_rng(1902)
+    dif, nor, arm = neutral(read_rgb(p["Diffuse"], n), 1.3), read_rgb(p["nor_gl"], n) * 2 - 1, read_rgb(p["arm"], n)
+    ids, edge, out = bricks(n, 3.2, 0.40, [0.6, 0.8, 0.9], rng)
+    tone = rng.uniform(0.90, 1.08, ids.max() + 1)[ids]
+    joint = np.clip(1 - edge / 0.006, 0, 1)
+    c = dif * tone * (1 - 0.38 * joint)
+    warm = 1 + rng.uniform(-0.025, 0.025, (ids.max() + 1, 3))[ids]
+    bevel = np.where((edge > 0.003) & (edge < 0.012), 0.45, 0.0)
+    nor[..., :2] += out * bevel[..., None]
+    nor /= np.linalg.norm(nor, axis=-1, keepdims=True)
+    bc7("sillar_albedo", [to_srgb(c[..., None] * warm)], True, tmp)
+    bc7("sillar_nor", [nor * 0.5 + 0.5], False, tmp)
+    bc7("sillar_arm", [np.stack([1 - 0.35 * joint, np.clip(arm[..., 1], 0.6, 1), np.zeros((n, n))], -1)], False, tmp)
+    # Molduras y losas: la misma piedra sin despiece.
+    plain = neutral(read_rgb(p["Diffuse"], 1024), 1.3)[..., None].repeat(3, -1)
+    a = read_rgb(p["arm"], 1024)
+    a[..., 2] = 0
+    bc7("revoco_albedo", [to_srgb(plain)], True, tmp)
+    bc7("revoco_nor", [read_rgb(p["nor_gl"], 1024)], False, tmp)
+    bc7("revoco_arm", [a], False, tmp)
+    return [src]
+
+
+def persiana(tmp):
+    """Lamas de persiana mallorquina y barandilla de forja; dibujo propio."""
+    n, rng = 512, np.random.default_rng(3)
+    y = np.arange(n) / n * 16 % 1.0  # 16 lamas por metro
+    tone = rng.uniform(0.88, 1.06, 16)[(np.arange(n) * 16 // n)]
+    dark = np.where(y > 0.86, 0.22, 1.0) * (0.80 + 0.20 * (1 - y))
+    c = np.repeat((0.72 * tone * dark)[:, None], n, 1) * (1 + rng.normal(0, 0.012, (1, n)))
+    ny = np.where(y > 0.86, 0.0, np.where(y < 0.10, 0.6, -0.42))
+    v = np.stack([np.zeros((n, n)), np.repeat(ny[:, None], n, 1), np.ones((n, n))], -1)
+    v /= np.linalg.norm(v, axis=-1, keepdims=True)
+    ao = np.repeat(np.where(y > 0.86, 0.35, 1.0)[:, None], n, 1)
+    bc7("persiana_albedo", [to_srgb(np.repeat(c[..., None], 3, -1))], True, tmp)
+    bc7("persiana_nor", [v * 0.5 + 0.5], False, tmp)
+    bc7("persiana_arm", [np.stack([ao, np.full((n, n), 0.62), np.zeros((n, n))], -1)], False, tmp)
+    # Barandilla: 1 m de ancho por el alto entero. Barrotes, pasamanos y una
+    # voluta entre cada dos barrotes, como en la foto de la plaza.
+    m = 1024
+    yy, xx = np.mgrid[0:m, 0:m] / m
+    cell = (xx * 8) % 1.0
+    iron = (np.abs(cell - 0.5) < 0.055) | (yy < 0.045) | (np.abs(yy - 0.20) < 0.012) | (yy > 0.955)
+    pair = (xx * 4) % 1.0
+    for cy, r in [(0.36, 0.085), (0.74, 0.085)]:
+        rad = np.hypot((pair - 0.5) / 4, yy - cy)
+        iron |= np.abs(rad - r) < 0.009
+        iron |= np.abs(rad - r * 0.45) < 0.008
+    rgba = np.concatenate([np.full((m, m, 3), 0.8), iron[..., None].astype(float)], -1)
+    bc7("barandilla_albedo", [rgba], True, tmp)
+    return []
+
+
+# ---------------------------------------------------------------- agua
+def agua(tmp):
+    n, rng = 512, np.random.default_rng(7)
+    y, x = np.mgrid[0:n, 0:n] / n * 2 * np.pi
+    dx, dy = np.zeros((n, n)), np.zeros((n, n))
+    for _ in range(48):
+        k = rng.integers(-14, 15, 2)
+        m = np.hypot(*k)
+        if m < 2:
+            continue
+        ph, amp = rng.uniform(0, 2 * np.pi), 1.0 / m ** 1.1
+        s = np.cos(k[0] * x + k[1] * y + ph) * amp
+        dx, dy = dx + s * k[0], dy + s * k[1]
+    f = 0.035 / np.hypot(dx, dy).std()
+    v = np.stack([-dx * f, dy * f, np.ones((n, n))], -1)
+    v /= np.linalg.norm(v, axis=-1, keepdims=True)
+    bc7("agua_nor", [v * 0.5 + 0.5], False, tmp)
+    return []
+
+
+# ---------------------------------------------------------------- letras
+def letras(tmp):
+    """Letras de metal del monumento, blancas con transparencia. Textos leídos
+    en las fotos de docs/PLAZA_FASE0.md; de la última línea del sur solo se
+    ve «CONQUIS», el resto es la lectura más probable."""
+    font = os.environ.get("OC_FUENTE_LETRAS", "/usr/share/fonts/noto/NotoSerif-Black.ttf")
+    w, h = 1280, 792  # 4,2 x 2,6 m
+    for name, lines in {"letras_sur": [("MALLORCA", 150, 150), ("AL", 120, 330), ("CONQUISTADOR", 118, 560)],
+                        "letras_norte": [("31", 140, 150), ("DICIEMBRE", 140, 390), ("1229", 140, 620)]}.items():
+        vf = ",".join(f"drawtext=fontfile={font}:text='{t}':fontcolor=white:fontsize={s}:x=(w-text_w)/2:y={y}-text_h/2" for t, s, y in lines)
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=black:s={w}x{h}", "-frames:v", "1", "-vf", vf,
+                              "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.uint8).reshape(h, w, 1).astype(np.float32) / 255
+        bc7(name, [np.concatenate([np.ones((h, w, 3), np.float32), a], -1)], True, tmp)
+    return []
+
+
+# ---------------------------------------------------------------- cielo
+def cube_dirs(n):
+    """Dirección de mundo de cada píxel, caras +X -X +Y -Y +Z -Z. Bevy lee el
+    cubo con la Z cambiada de signo."""
+    t = (np.arange(n) + 0.5) / n * 2 - 1
+    u, v = np.meshgrid(t, t)
+    o = np.ones_like(u)
+    faces = [(o, -v, -u), (-o, -v, u), (u, o, v), (u, -o, -v), (u, -v, o), (-u, -v, -o)]
+    d = np.stack([np.stack([x, y, -z], -1) for x, y, z in faces])
+    return d / np.linalg.norm(d, axis=-1, keepdims=True)
+
+
+def cube_weights(n):
+    t = (np.arange(n) + 0.5) / n * 2 - 1
+    u, v = np.meshgrid(t, t)
+    return np.tile(((2 / n) ** 2 / (1 + u * u + v * v) ** 1.5)[None], (6, 1, 1))
+
+
+def cielo(tmp):
+    p, src = asset("kloofendal_48d_partly_cloudy_puresky", {"hdri": ("4k", "hdr")})
+    w, h = 4096, 2048
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p["hdri"]), "-f", "rawvideo", "-pix_fmt", "gbrpf32le", "-"],
+                         capture_output=True, check=True).stdout
+    sky = np.frombuffer(raw, "<f4").reshape(3, h, w)[[2, 0, 1]].transpose(1, 2, 0)
+    # Azimut del sol en la foto y giro para llevarlo al del juego.
+    small = sky[:h // 2 // 8 * 8].reshape(h // 16, 8, w // 8, 8, 3).mean((1, 3)) @ LUM
+    row, col = np.unravel_index(small.argmax(), small.shape)
+    sun_u, sun_el = (col + 0.5) / (w // 8), 90 - (row + 0.5) / (h // 8) * 180
+    turn = np.arctan2(SUN[0], -SUN[2]) / (2 * np.pi) + 0.5 - sun_u
+    print(f"  sol de la foto a {sun_el:.0f} grados; el del juego, a {np.degrees(np.arcsin(SUN[1])):.0f}")
+
+    def sample(d, box):
+        img = sky if box == 1 else sky.reshape(h // box, box, w // box, box, 3).mean((1, 3))
+        hh, ww, _ = img.shape
+        u = (np.arctan2(d[..., 0], -d[..., 2]) / (2 * np.pi) + 0.5 - turn) % 1.0 * ww - 0.5
+        v = np.clip(np.arccos(np.clip(d[..., 1], -1, 1)) / np.pi * hh - 0.5, 0, hh - 1.001)
+        x0, y0 = np.floor(u).astype(int), np.floor(v).astype(int)
+        fx, fy = (u - x0)[..., None], (v - y0)[..., None]
+        g = lambda yy, xx: img[yy, xx % ww]
+        return (g(y0, x0) * (1 - fx) + g(y0, x0 + 1) * fx) * (1 - fy) + (g(y0 + 1, x0) * (1 - fx) + g(y0 + 1, x0 + 1) * fx) * fy
+
+    # Fuente a baja resolución, sin sol, con la luz del cielo sobre un suelo
+    # horizontal llevada a pi (radiancia media 1): la intensidad la pone el juego.
+    n = 64
+    d, wgt = cube_dirs(n), cube_weights(n)
+    env = sample(d, 8)
+    up = d[..., 1] > 0
+    env = np.minimum(env, np.median((env @ LUM)[up]) * 6)
+    unit = (env * (wgt * np.clip(d[..., 1], 0, 1))[..., None]).sum((0, 1, 2)) @ LUM / np.pi
+    env = env / unit
+    # Por debajo del horizonte, el suelo de la plaza iluminado.
+    ground = np.array([0.50, 0.47, 0.43])
+    t = np.clip(0.5 - d[..., 1:2] / 0.08, 0, 1)
+    env = env * (1 - t) + ground * t
+
+    # Fondo visible: el valor 1 es `clip` veces la radiancia media.
+    clip = 4.0
+    big = cube_dirs(1024)
+    faces = []
+    haze = sample(np.stack([np.cos(np.linspace(0, 6.28, 64)), np.full(64, 0.02), np.sin(np.linspace(0, 6.28, 64))], -1), 8).mean(0) / unit
+    for f in range(6):
+        c = sample(big[f], 1) / unit
+        k = np.clip(-big[f][..., 1:2] / 0.03 + 0.3, 0, 1)
+        faces.append(to_srgb((c * (1 - k) + haze * k) / clip))
+    bc7("cielo_fondo", faces, True, tmp)
+
+    flat, fw, fd = env.reshape(-1, 3), wgt.reshape(-1), d.reshape(-1, 3)
+
+    def convolve(dirs, kernel):
+        out = np.zeros((*dirs.shape[:-1], 3), np.float32).reshape(-1, 3)
+        q = dirs.reshape(-1, 3)
+        for i in range(0, len(q), 1024):
+            k = kernel(q[i:i + 1024] @ fd.T) * fw
+            out[i:i + 1024] = k @ flat / k.sum(1, keepdims=True)
+        return out.reshape(*dirs.shape[:-1], 3)
+
+    rgba16f("cielo_difusa", [list(convolve(cube_dirs(16), lambda c: np.clip(c, 0, 1)))], tmp)
+    mips, count = [], 6
+    for m in range(count):
+        dirs = cube_dirs(128 >> m)
+        if m == 0:
+            c = sample(dirs, 4) / unit
+            k = np.clip(0.5 - dirs[..., 1:2] / 0.08, 0, 1)
+            mips.append(list(np.minimum(c, 6.0) * (1 - k) + ground * k))
+            continue
+        a2 = (m / (count - 1)) ** 4  # rugosidad^4
+
+        def ggx(c):
+            nh2 = (1 + c) / 2  # vista = normal: el vector medio parte el ángulo
+            return np.where(c > 0, c * a2 / (nh2 * (a2 - 1) + 1) ** 2, 0)
+        mips.append(list(convolve(dirs, ggx)))
+    rgba16f("cielo_reflejos", mips, tmp)
+    return [src]
+
+
+def main():
+    jobs = {"caliza": caliza, "losas": losas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "cielo": cielo}
+    names = sys.argv[1:] or list(jobs)
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / "manifiesto.json"
+    old = json.loads(path.read_text())["materials"] if path.exists() else {}
+    for n in names:
+        print(n)
+        with tempfile.TemporaryDirectory() as t:
+            old[n] = {"sources": jobs[n](Path(t))}
+        old[n]["files"] = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(OUT.glob("*.ktx2"))
+                           if f.name.split("_")[0] in {"sillar": ("sillar", "revoco"), "persiana": ("persiana", "barandilla")}.get(n, (n,))}
+    path.write_text(json.dumps({
+        "provenance": "Texturas y cielo de Poly Haven (https://polyhaven.com/license), CC0, preparados con "
+                      "tools/materials/import_polyhaven.py. `agua` es dibujo propio, CC0.",
+        "materials": dict(sorted(old.items())),
+    }, indent=2, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -30,6 +30,10 @@ struct PilotState {
     tick: u64,
 }
 
+/// Brillo medio del cielo (cd/m²), acorde con el sol de `setup`: la sombra
+/// recibe alrededor de un quinto de la luz que hay al sol.
+const SKY_LUMINANCE: f32 = 900.0;
+
 /// Arranque por defecto: Plaça d'Espanya importada (distrito 1), al sur del
 /// monumento a Jaume I (388, 212) mirando al norte, con la plaza, les Avingudes
 /// y los pabellones al fondo (docs/PLAN_IMPORTAR_MAPA.md). El antiguo punto de
@@ -266,14 +270,10 @@ fn setup(
     // Ojo: `AmbientLight` suelto es un componente de cámara y no hace nada;
     // el ambiente de la escena es este recurso (antes seguía al defecto 80
     // y por eso todo salía oscuro pese al «ambiente 900» anterior).
-    commands.insert_resource(bevy::light::GlobalAmbientLight {
-        color: Color::srgb(0.72, 0.80, 0.94),
-        brightness: 860.0,
-        ..default()
-    });
-    // Cielo azul más profundo y apagado: el anterior (0.55, 0.72, 0.90)
-    // competía con las fachadas y daba aire de render de mediodía.
-    commands.insert_resource(ClearColor(Color::srgb(0.22, 0.44, 0.78)));
+    // La luz del cielo la da ahora un mapa del propio cielo (abajo, en la
+    // cámara): ilumina distinto por arriba que por los lados y se refleja.
+    commands.insert_resource(bevy::light::GlobalAmbientLight { brightness: 0.0, ..default() });
+    commands.insert_resource(ClearColor(Color::srgb(0.62, 0.74, 0.90)));
     commands.spawn((
         DirectionalLight {
             color: Color::srgb(1.0, 0.93, 0.82),
@@ -303,6 +303,18 @@ fn setup(
             ..default()
         }),
         bevy::camera::Exposure { ev100: 9.55 },
+        bevy::light::Skybox {
+            image: Some(assets.load("materials/polyhaven/cielo_fondo.ktx2")),
+            // El blanco del fondo vale 4 veces el brillo medio del cielo.
+            brightness: SKY_LUMINANCE * 4.0,
+            ..default()
+        },
+        bevy::light::EnvironmentMapLight {
+            diffuse_map: assets.load("materials/polyhaven/cielo_difusa.ktx2"),
+            specular_map: assets.load("materials/polyhaven/cielo_reflejos.ktx2"),
+            intensity: SKY_LUMINANCE,
+            ..default()
+        },
         // Bruma mediterránea ligera: profundidad entre la plaza y los
         // bloques del fondo sin lavar el primer plano (foto de Nico).
         bevy::pbr::DistanceFog {
@@ -510,6 +522,27 @@ fn report_contract(
     );
 }
 
+/// Vista que toca en el segundo `now`: pasa a la siguiente 0,5 s después de
+/// cada captura.
+fn shot_view(times: &[f32], now: f32, views: usize) -> usize {
+    times.iter().filter(|t| now > **t + 0.5).count().min(views - 1)
+}
+
+#[cfg(test)]
+mod shot_tests {
+    #[test]
+    fn each_shot_gets_its_own_view() {
+        let times = [10.0, 13.0, 16.0];
+        assert_eq!(super::shot_view(&times, 0.0, 3), 0);
+        assert_eq!(super::shot_view(&times, 10.2, 3), 0);
+        assert_eq!(super::shot_view(&times, 12.9, 3), 1);
+        assert_eq!(super::shot_view(&times, 16.0, 3), 2);
+        // Una sola vista sirve para todas las capturas.
+        assert_eq!(super::shot_view(&times, 16.0, 1), 0);
+        assert_eq!(super::shot_view(&[], 5.0, 1), 0);
+    }
+}
+
 /// Captura de comprobación: `OC_SCREENSHOT=<ruta.png>` guarda la imagen de la
 /// ventana tras 240 frames (o `OC_SHOT_FRAME`) y cierra. `OC_CAM="x,y,z;tx,ty,tz"`
 /// fija la cámara en cada fotograma (el ratón real no la gira durante
@@ -544,7 +577,19 @@ fn auto_screenshot(
         let n: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (n.len() == 3).then(|| Vec3::new(n[0], n[1], n[2]))
     };
-    if let Ok(spec) = std::env::var("OC_CAM") {
+    // Secuencia por tiempo (OC_SHOT_TIME, segundos): el fps varia con el
+    // vsync, el reloj no. Sufijo -t<ms> antes de la extension.
+    let shot_times: Vec<f32> = std::env::var("OC_SHOT_TIME")
+        .ok()
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+        .unwrap_or_default();
+    // Varias vistas separadas por `|`: una por instante de `OC_SHOT_TIME`.
+    let views = std::env::var("OC_CAM").ok().map(|spec| {
+        let views: Vec<&str> = spec.split('|').collect();
+        let turn = shot_view(&shot_times, time.elapsed_secs(), views.len());
+        views[turn].to_string()
+    });
+    if let Some(spec) = views {
         if let Some(off) = spec.strip_prefix("follow:").and_then(v) {
             if let (Ok(pt), Ok((mut c, mut tf))) = (player.single(), cam.single_mut()) {
                 *mode = CameraMode::Fly;
@@ -562,12 +607,6 @@ fn auto_screenshot(
             (c.yaw, c.pitch) = (yaw, pitch);
         }
     }
-    // Secuencia por tiempo (OC_SHOT_TIME, segundos): el fps varia con el
-    // vsync, el reloj no. Sufijo -t<ms> antes de la extension.
-    let shot_times: Vec<f32> = std::env::var("OC_SHOT_TIME")
-        .ok()
-        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
-        .unwrap_or_default();
     if shot_done.len() != shot_times.len() {
         *shot_done = vec![false; shot_times.len()];
     }

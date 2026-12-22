@@ -3,7 +3,7 @@
 //! se escribe a mano en un orden fijo y los `f32` con `Display` de Rust (representación decimal más
 //! corta que conserva el valor, independiente de la plataforma).
 
-use crate::mesh::Mesh;
+use crate::mesh::{Look, Mesh};
 use std::fmt::Write as _;
 
 /// Nodo de la escena.
@@ -68,7 +68,7 @@ struct Builder {
     meshes: Vec<String>,
     accessors: Vec<String>,
     views: Vec<String>,
-    materials: Vec<([f32; 4], f32)>,
+    materials: Vec<([f32; 4], f32, Option<Look>)>,
 }
 
 impl Builder {
@@ -84,11 +84,11 @@ impl Builder {
 
     /// Malla sin nombre: Bevy nombra la entidad de la primitiva con el nombre de la malla, y un
     /// nombre del contrato (p. ej. `struct_<id>_mesh`) la etiquetaría dos veces (documento 04 §5).
-    fn material(&mut self, c: [f32; 4], emissive: f32) -> usize {
-        if let Some(i) = self.materials.iter().position(|x| *x == (c, emissive)) {
+    fn material(&mut self, c: [f32; 4], emissive: f32, look: Option<Look>) -> usize {
+        if let Some(i) = self.materials.iter().position(|x| *x == (c, emissive, look)) {
             return i;
         }
-        self.materials.push((c, emissive));
+        self.materials.push((c, emissive, look));
         self.materials.len() - 1
     }
 
@@ -129,9 +129,23 @@ impl Builder {
             if wide { 5125 } else { 5123 },
             m.indices.len()
         ));
+        // Textura y tangentes, solo en las mallas que las traen.
+        let mut extra = String::new();
+        if !m.uvs.is_empty() {
+            debug_assert!(m.uvs.len() == count && m.tangents.len() == count);
+            let bytes = |v: &[f32]| v.iter().flat_map(|c| c.to_le_bytes()).collect::<Vec<u8>>();
+            for (name, kind, data) in [
+                ("TEXCOORD_0", "VEC2", bytes(m.uvs.as_flattened())),
+                ("TANGENT", "VEC4", bytes(m.tangents.as_flattened())),
+            ] {
+                let v = self.view(&data, ARRAY_BUFFER);
+                let _ = write!(extra, ",\"{name}\":{}", self.accessors.len());
+                self.accessors.push(format!("{{\"bufferView\":{v},\"componentType\":5126,\"count\":{count},\"type\":\"{kind}\"}}"));
+            }
+        }
         match material {
-            Some(mi) => format!("{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}}},\"indices\":{},\"material\":{mi},\"mode\":4}}", a0 + 1, a0 + 2),
-            None => format!("{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}}},\"indices\":{},\"mode\":4}}", a0 + 1, a0 + 2),
+            Some(mi) => format!("{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}{extra}}},\"indices\":{},\"material\":{mi},\"mode\":4}}", a0 + 1, a0 + 2),
+            None => format!("{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}{extra}}},\"indices\":{},\"mode\":4}}", a0 + 1, a0 + 2),
         }
     }
 
@@ -152,7 +166,7 @@ impl Builder {
             prims.push(self.primitive(m, None));
         }
         for (m, c, e) in n.colored.iter().filter(|(m, _, _)| !m.indices.is_empty()) {
-            let mi = self.material(*c, *e);
+            let mi = self.material(*c, *e, m.look);
             prims.push(self.primitive(m, Some(mi)));
         }
         if !prims.is_empty() {
@@ -188,9 +202,18 @@ pub fn write(roots: &[Node], generator: &str) -> Vec<u8> {
         );
     }
     if !b.materials.is_empty() {
-        let mats: Vec<String> = b.materials.iter().map(|(c, e)| {
+        let mats: Vec<String> = b.materials.iter().map(|(c, e, look)| {
+            // Sin nombre, el texto es el de siempre, letra por letra.
+            let (name, rough, mode) = match look {
+                Some(l) => (
+                    format!("\"name\":\"{}\",", escape(l.name)),
+                    f(l.roughness),
+                    if l.masked { ",\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5,\"doubleSided\":true" } else { "" },
+                ),
+                None => (String::new(), "0.9".into(), ""),
+            };
             format!(
-                "{{\"pbrMetallicRoughness\":{{\"baseColorFactor\":[{},{},{},{}],\"metallicFactor\":0,\"roughnessFactor\":0.9}},\"emissiveFactor\":[{},{},{}]}}",
+                "{{{name}\"pbrMetallicRoughness\":{{\"baseColorFactor\":[{},{},{},{}],\"metallicFactor\":0,\"roughnessFactor\":{rough}}},\"emissiveFactor\":[{},{},{}]{mode}}}",
                 f(c[0]), f(c[1]), f(c[2]), f(c[3]), f(c[0] * e), f(c[1] * e), f(c[2] * e)
             )
         }).collect();

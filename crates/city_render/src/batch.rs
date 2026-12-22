@@ -42,15 +42,17 @@ struct Buf {
     pos: Vec<[f32; 3]>,
     normal: Vec<[f32; 3]>,
     uv: Vec<[f32; 2]>,
+    /// Solo si las traen todas las mallas de este material.
+    tangent: Vec<[f32; 4]>,
     index: Vec<u32>,
     material: Option<Handle<StandardMaterial>>,
 }
 
 impl Buf {
     /// Añade una malla colocada en `tf`. `false` si trae algo que no se
-    /// sabe unir (tangentes, color por vértice…).
+    /// sabe unir (color por vértice, segunda textura…).
     fn add(&mut self, mesh: &Mesh, tf: &Affine3A) -> bool {
-        let known = [Mesh::ATTRIBUTE_POSITION.id, Mesh::ATTRIBUTE_NORMAL.id, Mesh::ATTRIBUTE_UV_0.id];
+        let known = [Mesh::ATTRIBUTE_POSITION.id, Mesh::ATTRIBUTE_NORMAL.id, Mesh::ATTRIBUTE_UV_0.id, Mesh::ATTRIBUTE_TANGENT.id];
         if !mesh.asset_usage.contains(RenderAssetUsages::MAIN_WORLD)
             || mesh.primitive_topology() != PrimitiveTopology::TriangleList
             || mesh.attributes().any(|(a, _)| !known.contains(&a.id)) {
@@ -69,13 +71,25 @@ impl Buf {
             Some(VertexAttributeValues::Float32x2(uv)) => self.uv.extend(uv),
             _ => self.uv.extend(std::iter::repeat_n([0.0; 2], pos.len())),
         }
+        let mirrored = tf.matrix3.determinant() < 0.0;
+        // Con una sola malla sin tangentes se dejan todas: medio material
+        // con relieve y medio sin él no se puede dibujar junto.
+        match mesh.attribute(Mesh::ATTRIBUTE_TANGENT) {
+            Some(VertexAttributeValues::Float32x4(tangent)) if self.tangent.len() == base as usize => {
+                self.tangent.extend(tangent.iter().map(|t| {
+                    let v = Vec3::from(tf.matrix3 * Vec3A::new(t[0], t[1], t[2])).normalize_or_zero();
+                    [v.x, v.y, v.z, if mirrored { -t[3] } else { t[3] }]
+                }));
+            }
+            _ => self.tangent.clear(),
+        }
         let first = self.index.len();
         match mesh.indices() {
             Some(i) => self.index.extend(i.iter().map(|i| base + i as u32)),
             None => self.index.extend(base..base + pos.len() as u32),
         }
         // Una escala negativa da la vuelta a los triángulos.
-        if tf.matrix3.determinant() < 0.0 {
+        if mirrored {
             for t in self.index[first..].chunks_exact_mut(3) {
                 t.swap(1, 2);
             }
@@ -84,11 +98,13 @@ impl Buf {
     }
 
     fn into_mesh(self) -> Mesh {
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        let tangents = !self.tangent.is_empty() && self.tangent.len() == self.pos.len();
+        let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normal)
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
-            .with_inserted_indices(Indices::U32(self.index))
+            .with_inserted_indices(Indices::U32(self.index));
+        if tangents { mesh.with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, self.tangent) } else { mesh }
     }
 }
 
@@ -263,6 +279,33 @@ mod tests {
     fn own(app: &App, node: Entity) -> Visibility {
         let mesh = app.world().get::<Children>(node).unwrap()[0];
         *app.world().get::<Visibility>(mesh).unwrap()
+    }
+
+    /// Las tangentes giran con la pieza, cambian de signo en espejo y se
+    /// dejan todas si a una malla le faltan.
+    #[test]
+    fn tangents_follow_the_piece_or_are_dropped() {
+        let plain = Mesh::from(Cuboid::new(1.0, 1.0, 1.0));
+        let n = plain.count_vertices();
+        let with = plain.clone().with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, vec![[1.0f32, 0.0, 0.0, 1.0]; n]);
+        let turned = Affine3A::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let mirror = Affine3A::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+
+        let mut buf = Buf::default();
+        assert!(buf.add(&with, &turned) && buf.add(&with, &mirror));
+        let mesh = buf.into_mesh();
+        let Some(VertexAttributeValues::Float32x4(t)) = mesh.attribute(Mesh::ATTRIBUTE_TANGENT) else { panic!("sin tangentes") };
+        assert_eq!(t.len(), 2 * n);
+        assert!(Vec4::from_array(t[0]).distance(Vec4::new(0.0, 0.0, -1.0, 1.0)) < 1e-5, "{:?}", t[0]);
+        assert!(Vec4::from_array(t[n]).distance(Vec4::new(-1.0, 0.0, 0.0, -1.0)) < 1e-5, "{:?}", t[n]);
+
+        for order in [[&with, &plain, &with], [&plain, &with, &with]] {
+            let mut buf = Buf::default();
+            assert!(order.iter().all(|m| buf.add(m, &Affine3A::IDENTITY)));
+            let mesh = buf.into_mesh();
+            assert!(mesh.attribute(Mesh::ATTRIBUTE_TANGENT).is_none());
+            assert_eq!(mesh.count_vertices(), 3 * n);
+        }
     }
 
     #[test]

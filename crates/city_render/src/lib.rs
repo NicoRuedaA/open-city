@@ -3,6 +3,7 @@
 pub mod breakable;
 pub mod batch;
 pub mod destruction;
+pub mod facade_materials;
 pub mod interior;
 pub mod jagged;
 pub mod pile;
@@ -47,6 +48,13 @@ impl Plugin for CityRenderPlugin {
                 destruction::grow_mounds,
                 destruction::cleanup_damage_marks,
             ),
+        );
+        // Antes de unir piezas (PostUpdate, varios fotogramas después de
+        // cargar): los grupos se hacen por material.
+        app.init_resource::<facade_materials::FacadeMaterials>().add_systems(
+            Update,
+            facade_materials::dress_facades
+                .run_if(resource_exists::<Assets<StandardMaterial>>.and_then(resource_exists::<AssetServer>)),
         );
         app.add_systems(
             PostUpdate,

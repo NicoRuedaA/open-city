@@ -26,6 +26,7 @@ floors = 7
 use = "1_residential"
 year = 1890
 polygon = [[14.68, -8.78], [14.56, -7.09], [11.47, -1.84], [9.25, -1.15], [7.32, -1.17], [7.24, -4.85], [1.63, -4.71], [-2.64, -3.10], [-1.25, 0.14], [-3.27, 0.82], [-10.78, -4.06], [0.58, -8.78]]
+facade = { style = "palma", edges = [2, 3] }
 
 [[source.buildings]]
 reference = "0208608DD7800G_part2"
@@ -40,6 +41,7 @@ floors = 1
 use = "1_residential"
 year = 1890
 polygon = [[-0.37, 2.87], [-1.25, 0.14], [0.51, -0.42], [0.68, 0.17], [7.26, -0.33], [7.24, 1.16], [2.08, 1.54]]
+facade = { style = "palma", edges = [4, 5] }
 
 [[source.buildings]]
 reference = "0208608DD7800G_part6"
@@ -47,3 +49,4 @@ floors = 7
 use = "1_residential"
 year = 1890
 polygon = [[-0.24, -3.95], [1.63, -4.71], [7.24, -4.85], [7.32, -1.17], [1.22, -0.67]]
+facade = { style = "palma", edges = [3] }

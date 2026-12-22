@@ -1,0 +1,931 @@
+//! Fachada de máximo detalle al estilo de Palma: sillería crema, miradores
+//! acristalados, balcones de forja con persianas y bajo comercial con toldo.
+//!
+//! Solo dibuja: todo va a la malla del paño que lo sostiene, así que cae con
+//! él, y ni los nodos ni la colisión cambian.
+//!
+//! Medidas en metros. Cada punto se da como `(t, y, d)`: `t` a lo largo de la
+//! arista, `y` en altura y `d` hacia la calle desde la línea de huella.
+
+use super::{lin, Edge, Parts, WALL_T};
+use crate::mesh::{Look, Mesh};
+
+type P3 = [f32; 3];
+
+/// Color (sRGB) y, si lo tiene, material con textura.
+#[derive(Clone, Copy)]
+struct Finish {
+    color: P3,
+    look: Option<Look>,
+}
+
+const fn named(name: &'static str, color: P3, roughness: f32) -> Finish {
+    Finish { color, look: Some(Look { name, roughness, masked: false }) }
+}
+
+// Las texturas son gris claro: el color de aquí las tiñe, y tiñe también los
+// cascotes cuando la pieza cae.
+const ASHLAR: Finish = named("palma_sillar", [0.90, 0.81, 0.66], 0.9);
+const STONE: Finish = named("palma_piedra", [0.93, 0.85, 0.70], 0.85);
+const SHUTTER: Finish = named("palma_persiana", [0.20, 0.42, 0.33], 0.65);
+const TIMBER: Finish = named("palma_madera", [0.36, 0.22, 0.13], 0.6);
+const IRON: Finish = Finish {
+    color: [0.12, 0.12, 0.13],
+    look: Some(Look { name: "palma_hierro", roughness: 0.55, masked: true }),
+};
+const GLASS: Finish = named("palma_cristal", [0.16, 0.20, 0.22], 0.08);
+const AWNING: Finish = named("palma_toldo", [0.10, 0.10, 0.11], 0.95);
+/// Carpintería oscura del bajo: color liso, sin textura.
+const SHOP_FRAME: Finish = Finish { color: [0.13, 0.12, 0.11], look: None };
+
+/// Cara exterior del muro.
+const FACE: f32 = WALL_T / 2.0;
+/// Profundidad del cristal: el hueco se mete 20 cm en el muro.
+const PANE: f32 = FACE - 0.2;
+
+const BAY_W: f32 = 2.4;
+const BAY_OUT: f32 = 0.6;
+const SLAB_OUT: f32 = 0.9;
+const RAIL_H: f32 = 0.95;
+pub(super) const AWNING_OUT: f32 = 1.4;
+
+/// Caras de una caja que se dibujan.
+const F: u8 = 1; // frente
+const K: u8 = 2; // fondo
+const L: u8 = 4; // lado de t menor
+const R: u8 = 8; // lado de t mayor
+const T: u8 = 16; // arriba
+const B: u8 = 32; // abajo
+/// Caja apoyada en un plano: todo menos la cara oculta.
+const RAISED: u8 = F | L | R | T | B;
+
+/// De dónde salen las coordenadas de textura de una cara.
+#[derive(Clone, Copy)]
+enum Uv {
+    /// Metros sobre la parcela: sigue sin saltos de una pieza a la vecina.
+    Metres,
+    /// Un punto liso de la textura (largueros, pasamanos).
+    Fixed([f32; 2]),
+    /// Metros a lo largo y de 0 a 1 en altura desde `top`.
+    Rail { top: f32, height: f32 },
+}
+
+/// Plano de trabajo: el mismo dibujo sirve para el frente de un mirador y
+/// para sus costados.
+#[derive(Clone, Copy)]
+enum Plane {
+    /// Paralelo al muro, a esta distancia.
+    Front(f32),
+    /// Perpendicular al muro en esta `t`; el signo dice hacia dónde mira.
+    Side(f32, f32),
+}
+
+impl Plane {
+    fn at(self, a: f32, y: f32, out: f32) -> P3 {
+        match self {
+            Plane::Front(d) => [a, y, d + out],
+            Plane::Side(t, s) => [t + s * out, y, a],
+        }
+    }
+    fn along(self, v: f32) -> P3 {
+        match self {
+            Plane::Front(_) => [v, 0.0, 0.0],
+            Plane::Side(..) => [0.0, 0.0, v],
+        }
+    }
+    fn normal(self, v: f32) -> P3 {
+        match self {
+            Plane::Front(_) => [0.0, 0.0, v],
+            Plane::Side(_, s) => [s * v, 0.0, 0.0],
+        }
+    }
+}
+
+/// Rectángulo en un plano: a lo largo y en altura.
+#[derive(Clone, Copy)]
+struct Rect {
+    a: (f32, f32),
+    y: (f32, f32),
+}
+
+fn rect(a0: f32, a1: f32, y0: f32, y1: f32) -> Rect {
+    Rect { a: (a0, a1), y: (y0, y1) }
+}
+
+fn around(c: f32, w: f32, y0: f32, y1: f32) -> Rect {
+    rect(c - w / 2.0, c + w / 2.0, y0, y1)
+}
+
+struct Pen<'a> {
+    e: &'a Edge,
+    parts: &'a mut Parts,
+}
+
+fn dot(a: P3, b: P3) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: P3, b: P3) -> P3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+fn unit(a: P3) -> Option<P3> {
+    let l = libm::sqrtf(dot(a, a));
+    (l > 1e-7).then(|| [a[0] / l, a[1] / l, a[2] / l])
+}
+
+impl Pen<'_> {
+    fn mesh(&mut self, f: Finish) -> &mut Mesh {
+        let c = lin(f.color);
+        let i = self.parts.0.iter().position(|(m, x, e)| m.look == f.look && *x == c && *e == 0.0).unwrap_or_else(|| {
+            self.parts.0.push((Mesh { look: f.look, ..Mesh::default() }, c, 0.0));
+            self.parts.0.len() - 1
+        });
+        &mut self.parts.0[i].0
+    }
+
+    /// Cara plana que mira hacia `facing`; el orden de los vértices da igual,
+    /// salvo que el primero es el vértice común de los triángulos.
+    fn face(&mut self, f: Finish, verts: &[P3], facing: P3, uv: Uv) {
+        let e = *self.e;
+        let mut w: Vec<P3> = verts
+            .iter()
+            .map(|v| {
+                let q = e.point(v[0], v[2]);
+                [q[0], v[1], q[1]]
+            })
+            .collect();
+        let toward = [
+            e.dir[0] * facing[0] + e.out[0] * facing[2],
+            facing[1],
+            e.dir[1] * facing[0] + e.out[1] * facing[2],
+        ];
+        let sub = |a: P3, b: P3| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        let Some(mut n) = unit(cross(sub(w[1], w[0]), sub(w[2], w[0]))) else { return };
+        if dot(n, toward) < 0.0 {
+            w[1..].reverse();
+            n = [-n[0], -n[1], -n[2]];
+        }
+        if f.look.is_none() {
+            self.mesh(f).push_face(&w);
+            return;
+        }
+        // Tangente = derecha de quien mira la cara; la v baja.
+        let tan = if n[1].abs() < 0.9 { [n[2], 0.0, -n[0]] } else { [-e.dir[0], 0.0, -e.dir[1]] };
+        let k = dot(tan, n);
+        let Some(tan) = unit([tan[0] - n[0] * k, tan[1] - n[1] * k, tan[2] - n[2] * k]) else { return };
+        let up = cross(n, tan);
+        let uvs: Vec<[f32; 2]> = w
+            .iter()
+            .map(|p| match uv {
+                Uv::Metres => [dot(*p, tan), -dot(*p, up)],
+                Uv::Fixed(c) => c,
+                Uv::Rail { top, height } => [dot(*p, tan), ((top - p[1]) / height).clamp(0.0, 1.0)],
+            })
+            .collect();
+        self.mesh(f).push_textured_face(&w, n, &uvs, [tan[0], tan[1], tan[2], 1.0]);
+    }
+
+    /// Rectángulo en un plano, separado `out` de él.
+    fn quad(&mut self, f: Finish, pl: Plane, r: Rect, out: f32) {
+        let v = [pl.at(r.a.0, r.y.0, out), pl.at(r.a.1, r.y.0, out), pl.at(r.a.1, r.y.1, out), pl.at(r.a.0, r.y.1, out)];
+        self.face(f, &v, pl.normal(1.0), Uv::Metres);
+    }
+
+    /// Caja sobre un plano, de `o.0` a `o.1`. `miter` alarga cada extremo en
+    /// proporción a lo que sobresale, para que las molduras casen en la esquina.
+    #[allow(clippy::too_many_arguments)]
+    fn block_uv(&mut self, f: Finish, pl: Plane, r: Rect, o: (f32, f32), faces: u8, miter: (f32, f32), uv: Uv) {
+        let p = |i: usize, j: usize, k: usize| {
+            let out = if k == 0 { o.0 } else { o.1 };
+            let y = if j == 0 { r.y.0 } else { r.y.1 };
+            let depth = out + if let Plane::Front(d) = pl { d } else { 0.0 };
+            pl.at(if i == 0 { r.a.0 - miter.0 * depth } else { r.a.1 + miter.1 * depth }, y, out)
+        };
+        let up = [0.0, 1.0, 0.0];
+        for (bit, facing, q) in [
+            (F, pl.normal(1.0), [p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)]),
+            (K, pl.normal(-1.0), [p(0, 0, 0), p(1, 0, 0), p(1, 1, 0), p(0, 1, 0)]),
+            (L, pl.along(-1.0), [p(0, 0, 0), p(0, 0, 1), p(0, 1, 1), p(0, 1, 0)]),
+            (R, pl.along(1.0), [p(1, 0, 0), p(1, 0, 1), p(1, 1, 1), p(1, 1, 0)]),
+            (T, up, [p(0, 1, 0), p(1, 1, 0), p(1, 1, 1), p(0, 1, 1)]),
+            (B, [0.0, -1.0, 0.0], [p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)]),
+        ] {
+            if faces & bit != 0 {
+                self.face(f, &q, facing, uv);
+            }
+        }
+    }
+
+    fn block(&mut self, f: Finish, pl: Plane, r: Rect, o: (f32, f32), faces: u8) {
+        self.block_uv(f, pl, r, o, faces, (0.0, 0.0), Uv::Metres);
+    }
+
+    /// Marco plano: el rectángulo `r` menos el hueco `h`.
+    fn ring(&mut self, f: Finish, pl: Plane, r: Rect, h: Rect, out: f32) {
+        for q in [
+            rect(r.a.0, h.a.0, r.y.0, r.y.1),
+            rect(h.a.1, r.a.1, r.y.0, r.y.1),
+            rect(h.a.0, h.a.1, r.y.0, h.y.0),
+            rect(h.a.0, h.a.1, h.y.1, r.y.1),
+        ] {
+            if q.a.1 - q.a.0 > 0.005 && q.y.1 - q.y.0 > 0.005 {
+                self.quad(f, pl, q, out);
+            }
+        }
+    }
+
+    /// Los cuatro cantos de un hueco, desde el plano hasta `depth` hacia dentro.
+    fn reveal(&mut self, f: Finish, pl: Plane, h: Rect, depth: f32) {
+        let p = |a: f32, y: f32, i: bool| pl.at(a, y, if i { -depth } else { 0.0 });
+        let ((a0, a1), (y0, y1)) = (h.a, h.y);
+        for (facing, q) in [
+            (pl.along(1.0), [p(a0, y0, false), p(a0, y1, false), p(a0, y1, true), p(a0, y0, true)]),
+            (pl.along(-1.0), [p(a1, y0, false), p(a1, y1, false), p(a1, y1, true), p(a1, y0, true)]),
+            ([0.0, 1.0, 0.0], [p(a0, y0, false), p(a1, y0, false), p(a1, y0, true), p(a0, y0, true)]),
+            ([0.0, -1.0, 0.0], [p(a0, y1, false), p(a1, y1, false), p(a1, y1, true), p(a0, y1, true)]),
+        ] {
+            self.face(f, &q, facing, Uv::Metres);
+        }
+    }
+
+    /// Cristal con su carpintería: cerco, montantes y travesaño.
+    #[allow(clippy::too_many_arguments)]
+    fn glazing(&mut self, f: Finish, pl: Plane, h: Rect, depth: f32, lights: u32, transom: Option<f32>, bar: f32) {
+        self.quad(GLASS, pl, h, -depth);
+        let front = -depth + 0.045;
+        let ((a0, a1), (y0, y1)) = (h.a, h.y);
+        self.ring(f, pl, h, rect(a0 + bar, a1 - bar, y0 + bar, y1 - bar), front);
+        for i in 1..lights {
+            let a = a0 + (a1 - a0) * i as f32 / lights as f32;
+            self.block(f, pl, around(a, bar, y0 + bar, y1 - bar), (-depth, front), F | L | R);
+        }
+        if let Some(y) = transom {
+            self.quad(f, pl, rect(a0 + bar, a1 - bar, y - bar / 2.0, y + bar / 2.0), front + 0.012);
+        }
+    }
+
+    /// Ménsula tallada: perfil en voluta extruido a lo ancho.
+    fn bracket(&mut self, c: f32, top: f32, out: f32, drop: f32) {
+        const W: f32 = 0.16;
+        let prof = [
+            (0.0, 0.0), (1.0, 0.0), (1.0, 0.24), (0.88, 0.42), (0.66, 0.46), (0.44, 0.52), (0.30, 0.74), (0.20, 1.0), (0.0, 1.0),
+        ]
+        .map(|(d, y)| (FACE + d * out, top - y * drop));
+        for s in [-1.0f32, 1.0] {
+            let side = prof.map(|(d, y)| [c + s * W / 2.0, y, d]);
+            self.face(STONE, &side, [s, 0.0, 0.0], Uv::Metres);
+        }
+        for i in 1..prof.len() - 2 {
+            let ((d0, y0), (d1, y1)) = (prof[i], prof[i + 1]);
+            let q = [[c - W / 2.0, y0, d0], [c + W / 2.0, y0, d0], [c + W / 2.0, y1, d1], [c - W / 2.0, y1, d1]];
+            self.face(STONE, &q, [0.0, -(d0 - d1), y0 - y1], Uv::Metres);
+        }
+    }
+
+    /// Hoja de persiana con la bisagra en `t`. `side` dice a qué lado del
+    /// hueco está y `open` va de 0 (cerrada) a 1 (plegada contra el muro).
+    fn shutter(&mut self, t: f32, side: f32, y: (f32, f32), w: f32, open: f32) {
+        const THICK: f32 = 0.04;
+        const STILE: f32 = 0.055;
+        let hinge = FACE + 0.09;
+        let ang = core::f32::consts::PI * (1.0 - open);
+        let (c, s) = (libm::cosf(ang), libm::sinf(ang));
+        // Eje de la hoja y normal de su cara buena, en (t, d).
+        let (ax, nx) = ([side * c, s], [-side * s, c]);
+        let at = |a: f32, y: f32, n: f32| [t + ax[0] * a + nx[0] * n, y, hinge + ax[1] * a + nx[1] * n];
+        let (n_out, n_in) = ([nx[0], 0.0, nx[1]], [-nx[0], 0.0, -nx[1]]);
+        let flat = Uv::Fixed([0.5, 0.5 / 16.0]);
+        let quad = |a: (f32, f32), y: (f32, f32), n: f32| [at(a.0, y.0, n), at(a.1, y.0, n), at(a.1, y.1, n), at(a.0, y.1, n)];
+        let (a0, a1) = (0.01, w);
+        let (i0, i1) = (a0 + STILE, a1 - STILE);
+        let h = THICK / 2.0;
+        // Largueros y travesaños por delante, lamas 1,2 cm más adentro.
+        for (a, yy) in [
+            ((a0, i0), y),
+            ((i1, a1), y),
+            ((i0, i1), (y.0, y.0 + 0.09)),
+            ((i0, i1), (y.1 - 0.07, y.1)),
+        ] {
+            self.face(SHUTTER, &quad(a, yy, h), n_out, flat);
+        }
+        self.face(SHUTTER, &quad((i0, i1), (y.0 + 0.09, y.1 - 0.07), h - 0.012), n_out, Uv::Metres);
+        if open < 0.95 {
+            self.face(SHUTTER, &quad((a0, a1), y, -h), n_in, Uv::Metres);
+        }
+        let edge = |a: f32| [at(a, y.0, -h), at(a, y.0, h), at(a, y.1, h), at(a, y.1, -h)];
+        self.face(SHUTTER, &edge(a0), [-ax[0], 0.0, -ax[1]], flat);
+        self.face(SHUTTER, &edge(a1), [ax[0], 0.0, ax[1]], flat);
+        for (yy, v) in [(y.0, -1.0), (y.1, 1.0)] {
+            self.face(SHUTTER, &[at(a0, yy, -h), at(a1, yy, -h), at(a1, yy, h), at(a0, yy, h)], [0.0, v, 0.0], flat);
+        }
+    }
+
+    /// Guarnición de piedra de un hueco: jambas, dintel, clave y guardapolvo.
+    fn surround(&mut self, h: Rect) {
+        let wall = Plane::Front(FACE);
+        let ((a0, a1), (y0, y1)) = (h.a, h.y);
+        let c = (a0 + a1) / 2.0;
+        self.block(STONE, wall, rect(a0 - 0.13, a0, y0, y1), (0.0, 0.05), F | L | R);
+        self.block(STONE, wall, rect(a1, a1 + 0.13, y0, y1), (0.0, 0.05), F | L | R);
+        self.block(STONE, wall, rect(a0 - 0.13, a1 + 0.13, y1, y1 + 0.22), (0.0, 0.05), F | L | R | B);
+        self.block(STONE, wall, rect(a0 - 0.22, a1 + 0.22, y1 + 0.22, y1 + 0.30), (0.0, 0.17), RAISED);
+        // Clave: más ancha arriba.
+        let key = |s: f32, top: bool, d: f32| {
+            let (half, y) = if top { (0.10, y1 + 0.22) } else { (0.07, y1 - 0.02) };
+            [c + s * half, y, d]
+        };
+        let (d0, d1) = (FACE + 0.05, FACE + 0.10);
+        self.face(STONE, &[key(-1.0, false, d1), key(1.0, false, d1), key(1.0, true, d1), key(-1.0, true, d1)], [0.0, 0.0, 1.0], Uv::Metres);
+        for s in [-1.0f32, 1.0] {
+            self.face(STONE, &[key(s, false, d0), key(s, false, d1), key(s, true, d1), key(s, true, d0)], [s, 0.0, 0.0], Uv::Metres);
+        }
+        self.face(STONE, &[key(-1.0, false, d0), key(1.0, false, d0), key(1.0, false, d1), key(-1.0, false, d1)], [0.0, -1.0, 0.0], Uv::Metres);
+    }
+
+    /// Balaustre de cuatro caras con panza.
+    fn baluster(&mut self, t: f32, d: f32, y: (f32, f32)) {
+        let mid = y.0 + (y.1 - y.0) * 0.38;
+        let levels = [(y.0, 0.035), (mid, 0.065), (y.1, 0.03)];
+        for w in levels.windows(2) {
+            let ((ya, ra), (yb, rb)) = (w[0], w[1]);
+            for (dt, dd) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                let p = |y: f32, r: f32, s: f32| [t + dt * r + dd * r * s, y, d + dd * r + dt * r * s];
+                self.face(STONE, &[p(ya, ra, -1.0), p(ya, ra, 1.0), p(yb, rb, 1.0), p(yb, rb, -1.0)], [dt, 0.0, dd], Uv::Metres);
+            }
+        }
+    }
+}
+
+/// Paño de una planta y tramo.
+pub(super) struct Panel {
+    pub t0: f32,
+    pub t1: f32,
+    pub y0: f32,
+    pub y1: f32,
+    pub floor: u32,
+    pub floors: u32,
+    /// Alarga los extremos que dan a una esquina (0 entre tramos seguidos).
+    pub miter: (f32, f32),
+    /// Tiene otro edificio delante a menos de un metro.
+    pub hidden: bool,
+    /// Lugar del tramo en la arista y cuántos tiene.
+    pub index: usize,
+    pub count: usize,
+    /// Número estable del paño, para variar persianas.
+    pub pick: u32,
+}
+
+/// Qué lleva el paño.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Blank,
+    Shop,
+    Bay,
+    /// Balcón de forja.
+    Balcony,
+    /// Terraza de piedra sobre el último mirador.
+    Terrace,
+    Window,
+}
+
+impl Panel {
+    fn width(&self) -> f32 {
+        self.t1 - self.t0
+    }
+    fn centre(&self) -> f32 {
+        (self.t0 + self.t1) / 2.0
+    }
+    fn top_floor(&self) -> bool {
+        self.floors > 1 && self.floor + 1 == self.floors
+    }
+    fn kind(&self) -> Kind {
+        if self.hidden || self.width() < 2.2 {
+            Kind::Blank
+        } else if self.floor == 0 {
+            if self.count > 1 { Kind::Shop } else { Kind::Window }
+        } else if self.width() < 2.9 {
+            Kind::Window
+        } else if self.index % 2 == 1 {
+            // Visto desde la calle, `t` crece hacia la izquierda.
+            Kind::Balcony
+        } else if self.top_floor() {
+            Kind::Terrace
+        } else {
+            Kind::Bay
+        }
+    }
+    /// Hueco del muro. En el mirador, el muro entero queda detrás.
+    fn hole(&self) -> Option<Rect> {
+        let (c, y0) = (self.centre(), self.y0);
+        // Arriba del todo la cornisa baja: las ventanas son más cortas.
+        let head = y0 + if self.top_floor() { 2.22 } else { 2.48 };
+        match self.kind() {
+            Kind::Blank => None,
+            Kind::Shop => Some(around(c, 1.95, y0 + 0.02, y0 + 3.0)),
+            Kind::Bay => Some(around(c, BAY_W, y0, self.y1)),
+            Kind::Balcony => Some(around(c, 1.1, y0 + 0.08, head)),
+            Kind::Terrace => Some(around(c, 1.1, y0 + 0.16, head)),
+            Kind::Window => Some(around(c, 1.0, y0 + 0.95, head)),
+        }
+    }
+    /// Hueco visto desde dentro: centro, antepecho, dintel y ancho.
+    pub(super) fn inner_opening(&self) -> Option<(f32, f32, f32, f32)> {
+        let c = self.centre();
+        match self.kind() {
+            Kind::Bay => Some((c, self.y0 + 0.92, self.y0 + 2.8, 2.0)),
+            _ => self.hole().map(|h| (c, h.y.0, h.y.1, h.a.1 - h.a.0)),
+        }
+    }
+    /// Extremos de una moldura corrida: a los lados del mirador si lo hay.
+    fn bands(&self) -> Vec<(Rect, (f32, f32))> {
+        let (t0, t1) = (self.t0, self.t1);
+        if self.kind() == Kind::Bay {
+            let h = around(self.centre(), BAY_W, self.y0, self.y1);
+            vec![
+                (rect(t0, h.a.0, 0.0, 0.0), (self.miter.0, 0.0)),
+                (rect(h.a.1, t1, 0.0, 0.0), (0.0, self.miter.1)),
+            ]
+        } else {
+            vec![(rect(t0, t1, 0.0, 0.0), self.miter)]
+        }
+    }
+}
+
+/// Dibuja el paño en LOD0 (`p0`) y LOD1 (`p1`).
+pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
+    let mut near = Pen { e, parts: p0 };
+    masonry(&mut near, s);
+    match s.kind() {
+        Kind::Blank => {}
+        Kind::Shop => shop(&mut near, s),
+        Kind::Bay => bay(&mut near, s),
+        Kind::Balcony => balcony(&mut near, s),
+        Kind::Terrace => terrace(&mut near, s),
+        Kind::Window => window(&mut near, s),
+    }
+    far(&mut Pen { e, parts: p1 }, s);
+}
+
+/// Muro con su hueco y molduras corridas.
+fn masonry(p: &mut Pen, s: &Panel) {
+    let base = Plane::Front(0.0);
+    let full = rect(s.t0, s.t1, s.y0, s.y1);
+    let (l, r) = (s.t0 - s.miter.0 * FACE, s.t1 + s.miter.1 * FACE);
+    match s.hole() {
+        Some(h) => p.ring(ASHLAR, base, rect(l, r, s.y0, s.y1), h, FACE),
+        None => p.quad(ASHLAR, base, rect(l, r, s.y0, s.y1), FACE),
+    }
+    // Fondo, cantos y coronación: se ven cuando cae el paño vecino.
+    p.block_uv(ASHLAR, base, full, (-FACE, FACE), K | L | R | T, s.miter, Uv::Metres);
+    let strip = |p: &mut Pen, y: (f32, f32), out: f32, faces: u8| {
+        for (r, m) in s.bands() {
+            p.block_uv(STONE, base, Rect { y, ..r }, (FACE, FACE + out), faces, m, Uv::Metres);
+        }
+    };
+    if s.floor == 0 && !s.hidden && s.kind() != Kind::Shop {
+        strip(p, (s.y0, s.y0 + 0.6), 0.06, F | L | R | T);
+    }
+    if !s.top_floor() {
+        // Imposta entre plantas.
+        strip(p, (s.y1 - 0.20, s.y1 - 0.07), 0.07, F | L | R | B);
+        strip(p, (s.y1 - 0.07, s.y1), 0.13, RAISED);
+        return;
+    }
+    // Cornisa: listel, modillones y dos vuelos.
+    let y = s.y1;
+    strip(p, (y - 0.62, y - 0.54), 0.06, RAISED);
+    let n = (s.width() / 0.5).ceil().max(1.0) as u32;
+    for i in 0..n {
+        let t = s.t0 + s.width() * (i as f32 + 0.5) / n as f32;
+        p.block(STONE, base, around(t, 0.15, y - 0.44, y - 0.26), (FACE, FACE + 0.30), F | L | R | B);
+    }
+    strip(p, (y - 0.26, y - 0.14), 0.38, F | L | R | B);
+    strip(p, (y - 0.14, y), 0.50, RAISED);
+}
+
+/// Balconera: cristal metido en el muro, carpintería y guarnición.
+fn french_window(p: &mut Pen, h: Rect, transom: bool) {
+    let wall = Plane::Front(FACE);
+    p.reveal(STONE, wall, h, FACE - PANE);
+    p.glazing(TIMBER, wall, h, FACE - PANE, 2, transom.then_some(h.y.1 - 0.5), 0.06);
+    p.surround(h);
+}
+
+/// Hojas según el paño: abiertas, una entornada o una cerrada.
+fn shutters(p: &mut Pen, s: &Panel, h: Rect) {
+    let w = (h.a.1 - h.a.0) / 2.0 - 0.005;
+    let y = (h.y.0 + 0.03, h.y.1 - 0.02);
+    let (a, b) = match s.pick % 4 {
+        0 => (1.0, 1.0),
+        1 => (1.0, 0.36),
+        2 => (0.0, 1.0),
+        _ => (0.42, 1.0),
+    };
+    p.shutter(h.a.0, -1.0, y, w, a);
+    p.shutter(h.a.1, 1.0, y, w, b);
+}
+
+fn balcony(p: &mut Pen, s: &Panel) {
+    let Some(h) = s.hole() else { return };
+    let (c, y0) = (s.centre(), s.y0);
+    french_window(p, h, true);
+    shutters(p, s, h);
+    let wall = Plane::Front(FACE);
+    // Losa moldurada sobre dos ménsulas.
+    p.block(STONE, wall, around(c, 2.3, y0 - 0.03, y0 + 0.08), (0.0, SLAB_OUT), RAISED);
+    p.block(STONE, wall, around(c, 2.18, y0 - 0.12, y0 - 0.03), (0.0, SLAB_OUT - 0.06), F | L | R | B);
+    for k in [-0.8f32, 0.8] {
+        p.bracket(c + k, y0 - 0.12, 0.66, 0.40);
+    }
+    railing(p, c, 2.2, y0 + 0.08, SLAB_OUT - 0.06);
+}
+
+/// Baranda de forja: paneles recortados y pasamanos macizo.
+fn railing(p: &mut Pen, c: f32, w: f32, y: f32, out: f32) {
+    let uv = Uv::Rail { top: y + RAIL_H, height: RAIL_H };
+    let (t0, t1, d) = (c - w / 2.0, c + w / 2.0, FACE + out);
+    let front = [[t0, y, d], [t1, y, d], [t1, y + RAIL_H, d], [t0, y + RAIL_H, d]];
+    p.face(IRON, &front, [0.0, 0.0, 1.0], uv);
+    for (t, s) in [(t0, -1.0), (t1, 1.0)] {
+        let side = [[t, y, FACE], [t, y, d], [t, y + RAIL_H, d], [t, y + RAIL_H, FACE]];
+        p.face(IRON, &side, [s, 0.0, 0.0], uv);
+    }
+    // El borde alto de la textura es hierro macizo.
+    let solid = Uv::Fixed([0.5, 0.02]);
+    let top = (y + RAIL_H - 0.015, y + RAIL_H + 0.02);
+    p.block_uv(IRON, Plane::Front(0.0), rect(t0 - 0.025, t1 + 0.025, top.0, top.1), (d - 0.025, d + 0.025), F | K | T | B | L | R, (0.0, 0.0), solid);
+    for t in [t0, t1] {
+        p.block_uv(IRON, Plane::Front(0.0), around(t, 0.05, top.0, top.1), (FACE, d - 0.025), L | R | T | B, (0.0, 0.0), solid);
+    }
+}
+
+/// Mirador: caja de piedra con ventanas de madera en el frente y los lados.
+fn bay(p: &mut Pen, s: &Panel) {
+    let (c, y0, y1) = (s.centre(), s.y0, s.y1);
+    let wall = Plane::Front(FACE);
+    let (sill, head) = (y0 + 0.92, y0 + 2.80);
+    bay_base(p, c, y0);
+    if s.floor == 1 {
+        for k in [-0.95f32, 0.95] {
+            p.bracket(c + k, y0, 0.52, 0.55);
+        }
+    }
+    // Frente y costados: el mismo dibujo en tres planos.
+    let out = FACE + BAY_OUT;
+    let front = (Plane::Front(out), around(c, BAY_W, y0, y1), around(c, BAY_W - 0.36, sill, head), 4);
+    let side = |sg: f32| (Plane::Side(c + sg * BAY_W / 2.0, sg), rect(FACE, out, y0, y1), rect(FACE + 0.09, out - 0.16, sill, head), 1);
+    for (pl, all, hole, lights) in [front, side(-1.0), side(1.0)] {
+        p.ring(STONE, pl, all, hole, 0.0);
+        p.reveal(STONE, pl, hole, 0.10);
+        p.glazing(TIMBER, pl, hole, 0.10, lights, Some(head - 0.48), 0.05);
+    }
+    // Recuadros del antepecho.
+    for k in [-0.5f32, 0.5] {
+        p.block(STONE, Plane::Front(out), around(c + k * 1.04, 0.86, y0 + 0.32, y0 + 0.74), (0.0, 0.025), RAISED);
+    }
+    // Alféizar y moldura sobre las ventanas, en vuelta por los tres lados.
+    for (y, o) in [((sill - 0.08, sill), 0.06), ((head + 0.16, head + 0.24), 0.07)] {
+        p.block(STONE, wall, around(c, BAY_W + 2.0 * o, y.0, y.1), (0.0, BAY_OUT + o), RAISED);
+    }
+    p.face(
+        STONE,
+        &[[c - BAY_W / 2.0, y1, FACE], [c + BAY_W / 2.0, y1, FACE], [c + BAY_W / 2.0, y1, out], [c - BAY_W / 2.0, y1, out]],
+        [0.0, 1.0, 0.0],
+        Uv::Metres,
+    );
+}
+
+/// Peana del mirador, en dos vuelos.
+fn bay_base(p: &mut Pen, c: f32, y0: f32) {
+    let wall = Plane::Front(FACE);
+    p.block(STONE, wall, around(c, BAY_W + 0.18, y0, y0 + 0.16), (0.0, BAY_OUT + 0.09), RAISED);
+    p.block(STONE, wall, around(c, BAY_W + 0.08, y0 + 0.16, y0 + 0.22), (0.0, BAY_OUT + 0.04), F | L | R | T);
+}
+
+/// Última planta: balconera a la terraza que cubre los miradores.
+fn terrace(p: &mut Pen, s: &Panel) {
+    let Some(h) = s.hole() else { return };
+    let (c, y0) = (s.centre(), s.y0);
+    french_window(p, h, true);
+    shutters(p, s, h);
+    let wall = Plane::Front(FACE);
+    p.block(STONE, wall, around(c, BAY_W + 0.18, y0, y0 + 0.16), (0.0, BAY_OUT + 0.09), RAISED);
+    let (base, cap) = (y0 + 0.16, y0 + 0.92);
+    let d = FACE + BAY_OUT - 0.09;
+    let edge = BAY_W / 2.0 - 0.09;
+    for k in [-1.0f32, 1.0] {
+        p.block(STONE, Plane::Front(0.0), around(c + k * edge, 0.18, base, cap), (d - 0.09, d + 0.09), F | K | L | R);
+        p.baluster(c + k * edge, FACE + 0.12, (base, cap));
+        p.baluster(c + k * edge, FACE + 0.30, (base, cap));
+        p.block(STONE, Plane::Front(0.0), around(c + k * edge, 0.20, cap, cap + 0.10), (FACE, d - 0.11), L | R | T | B);
+    }
+    let n = 9;
+    for i in 0..n {
+        let t = c - edge + 0.09 + (2.0 * edge - 0.18) * (i as f32 + 0.5) / n as f32;
+        p.baluster(t, d, (base, cap));
+    }
+    p.block(STONE, Plane::Front(0.0), around(c, BAY_W + 0.04, cap, cap + 0.10), (d - 0.11, d + 0.11), F | K | L | R | T | B);
+}
+
+fn window(p: &mut Pen, s: &Panel) {
+    let Some(h) = s.hole() else { return };
+    french_window(p, h, false);
+    p.block(STONE, Plane::Front(FACE), rect(h.a.0 - 0.18, h.a.1 + 0.18, h.y.0 - 0.10, h.y.0), (0.0, 0.14), RAISED);
+    if s.floor > 0 {
+        shutters(p, s, h);
+    }
+}
+
+/// Alturas del toldo: arranque, borde y bajo del faldón.
+fn awning_y(y0: f32) -> (f32, f32, f32) {
+    (y0 + 3.28, y0 + 2.76, y0 + 2.50)
+}
+
+/// Bajo comercial: pilastras de piedra, escaparate oscuro y toldo negro.
+fn shop(p: &mut Pen, s: &Panel) {
+    let Some(h) = s.hole() else { return };
+    let (c, y0) = (s.centre(), s.y0);
+    let wall = Plane::Front(FACE);
+    p.reveal(STONE, wall, h, FACE - PANE);
+    let depth = FACE - PANE;
+    let transom = y0 + 2.35;
+    if s.index.is_multiple_of(2) {
+        // Escaparate sobre zócalo.
+        let riser = y0 + 0.5;
+        p.quad(SHOP_FRAME, wall, rect(h.a.0, h.a.1, h.y.0, riser), -depth + 0.06);
+        p.quad(SHOP_FRAME, wall, rect(h.a.0 + 0.12, h.a.1 - 0.12, h.y.0 + 0.1, riser - 0.1), -depth + 0.075);
+        p.glazing(SHOP_FRAME, wall, Rect { y: (riser, h.y.1), ..h }, depth, 2, Some(transom), 0.07);
+    } else {
+        // Puerta acristalada entre dos cristales fijos.
+        p.glazing(SHOP_FRAME, wall, h, depth, 1, Some(transom), 0.08);
+        for k in [-1.0f32, 1.0] {
+            p.block(SHOP_FRAME, wall, around(c + k * 0.48, 0.09, h.y.0, transom), (-depth, -depth + 0.07), F | L | R);
+            let fixed = around(c + k * 0.75, 0.40, h.y.0 + 0.08, y0 + 0.5);
+            p.quad(SHOP_FRAME, wall, fixed, -depth + 0.045);
+        }
+        p.quad(SHOP_FRAME, wall, around(c, 0.86, h.y.0 + 0.08, y0 + 0.32), -depth + 0.045);
+        p.block(SHOP_FRAME, wall, around(c + 0.36, 0.035, y0 + 0.85, y0 + 1.35), (-depth + 0.06, -depth + 0.10), F | L | R);
+    }
+    // Basas e impostas de las pilastras.
+    for (a, m) in [((s.t0, h.a.0), (s.miter.0, 0.0)), ((h.a.1, s.t1), (0.0, s.miter.1))] {
+        for (y, o) in [((y0, y0 + 0.55), 0.06), ((y0 + 2.88, y0 + 3.0), 0.05)] {
+            p.block_uv(STONE, Plane::Front(0.0), Rect { a, y }, (FACE, FACE + o), RAISED, m, Uv::Metres);
+        }
+    }
+    // Rótulo liso sobre el toldo.
+    let (t0, t1) = ends(s);
+    p.block(SHOP_FRAME, wall, rect(t0, t1, y0 + 3.34, y0 + 3.70), (0.0, 0.06), RAISED);
+    awning(p, s, true);
+}
+
+/// Extremos de lo que corre entre tramos: solo se retira en las esquinas.
+fn ends(s: &Panel) -> (f32, f32) {
+    (
+        s.t0 + if s.index == 0 { 0.12 } else { 0.0 },
+        s.t1 - if s.index + 1 == s.count { 0.12 } else { 0.0 },
+    )
+}
+
+/// Toldo inclinado con faldón, corrido entre tramos.
+fn awning(p: &mut Pen, s: &Panel, underside: bool) {
+    let (high, low, hem) = awning_y(s.y0);
+    let (d0, d1) = (FACE + 0.02, FACE + AWNING_OUT);
+    let ends = ends(s);
+    let slope = |dy: f32| [[ends.0, high + dy, d0], [ends.1, high + dy, d0], [ends.1, low + dy, d1], [ends.0, low + dy, d1]];
+    let skirt = |d: f32| [[ends.0, hem, d], [ends.1, hem, d], [ends.1, low, d], [ends.0, low, d]];
+    p.face(AWNING, &slope(0.0), [0.0, 1.0, 0.0], Uv::Metres);
+    p.face(AWNING, &skirt(d1), [0.0, 0.0, 1.0], Uv::Metres);
+    if underside {
+        p.face(AWNING, &slope(-0.02), [0.0, -1.0, 0.0], Uv::Metres);
+        p.face(AWNING, &skirt(d1 - 0.02), [0.0, 0.0, -1.0], Uv::Metres);
+        // Brazos de hierro bajo la lona.
+        for t in [ends.0 + 0.05, ends.1 - 0.05] {
+            for f in [-1.0f32, 1.0] {
+                let arm = [[t, high - 0.05, d0], [t, high - 0.10, d0], [t, low - 0.07, d1 - 0.03], [t, low - 0.02, d1 - 0.03]];
+                p.face(SHOP_FRAME, &arm, [f, 0.0, 0.0], Uv::Metres);
+            }
+        }
+    }
+}
+
+/// LOD1: los mismos bultos y materiales, sin relieve menudo.
+fn far(p: &mut Pen, s: &Panel) {
+    let base = Plane::Front(0.0);
+    let wall = Plane::Front(FACE);
+    let (c, y0, y1) = (s.centre(), s.y0, s.y1);
+    let m = s.miter;
+    let all = rect(s.t0, s.t1, y0, y1);
+    p.block_uv(ASHLAR, base, all, (-FACE, FACE), F | K, m, Uv::Metres);
+    if s.top_floor() {
+        p.block_uv(STONE, base, Rect { y: (y1 - 0.26, y1), ..all }, (FACE, FACE + 0.44), RAISED, m, Uv::Metres);
+    } else {
+        p.block_uv(STONE, base, Rect { y: (y1 - 0.18, y1), ..all }, (FACE, FACE + 0.10), F | T | B, m, Uv::Metres);
+    }
+    let Some(h) = s.hole() else { return };
+    let leaves = |p: &mut Pen| {
+        let w = (h.a.1 - h.a.0) / 2.0;
+        for a in [(h.a.0 - w, h.a.0), (h.a.1, h.a.1 + w)] {
+            p.quad(SHUTTER, wall, Rect { a, y: h.y }, 0.06);
+        }
+    };
+    match s.kind() {
+        Kind::Blank => {}
+        Kind::Shop => {
+            p.quad(GLASS, wall, h, 0.03);
+            awning(p, s, false);
+        }
+        Kind::Bay => {
+            let box_ = around(c, BAY_W, y0, y1);
+            p.block(STONE, wall, box_, (0.0, BAY_OUT), RAISED);
+            let y = (y0 + 0.92, y0 + 2.8);
+            p.quad(GLASS, Plane::Front(FACE + BAY_OUT), Rect { y, ..around(c, BAY_W - 0.36, 0.0, 0.0) }, 0.02);
+            for k in [-1.0f32, 1.0] {
+                p.quad(GLASS, Plane::Side(c + k * BAY_W / 2.0, k), rect(FACE + 0.09, FACE + BAY_OUT - 0.16, y.0, y.1), 0.02);
+            }
+            p.block(STONE, wall, around(c, BAY_W + 0.18, y0, y0 + 0.18), (0.0, BAY_OUT + 0.09), F | L | R | T);
+        }
+        Kind::Balcony => {
+            p.quad(GLASS, wall, h, 0.03);
+            leaves(p);
+            p.block(STONE, wall, around(c, 2.3, y0 - 0.1, y0 + 0.08), (0.0, SLAB_OUT), RAISED);
+            let (y, d) = (y0 + 0.08, FACE + SLAB_OUT - 0.06);
+            let uv = Uv::Rail { top: y + RAIL_H, height: RAIL_H };
+            p.block_uv(IRON, base, around(c, 2.2, y, y + RAIL_H), (FACE, d), F | L | R, (0.0, 0.0), uv);
+        }
+        Kind::Terrace => {
+            p.quad(GLASS, wall, h, 0.03);
+            leaves(p);
+            p.block(STONE, wall, around(c, BAY_W + 0.1, y0, y0 + 1.02), (BAY_OUT - 0.15, BAY_OUT + 0.02), F | K | L | R | T);
+        }
+        Kind::Window => {
+            p.quad(GLASS, wall, h, 0.03);
+            if s.floor > 0 {
+                leaves(p);
+            }
+        }
+    }
+}
+
+/// Remate de azotea sobre un tramo: balaustrada si es alto, pretil si es bajo.
+/// Ocupa lo mismo que el peto normal, que es lo que marca su colisión.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn parapet(e: &Edge, parts: &mut Parts, t: (f32, f32), y: f32, h: f32, cap: bool, miter: (f32, f32), near: bool) {
+    let p = &mut Pen { e, parts };
+    let base = Plane::Front(0.0);
+    let full = rect(t.0, t.1, y, y + h);
+    let sides = F | K | L | R;
+    let topped = if cap { h } else { h - 0.10 };
+    if cap && near {
+        p.block_uv(STONE, base, Rect { y: (y, y + 0.16), ..full }, (-0.14, 0.14), sides | T, miter, Uv::Metres);
+        for (c, w) in [(t.0 + 0.13, 0.26), (t.1 - 0.13, 0.26)] {
+            p.block(STONE, base, around(c, w, y + 0.16, y + h), (-0.13, 0.13), sides);
+        }
+        let (a, b) = (t.0 + 0.26, t.1 - 0.26);
+        let n = ((b - a) / 0.21).round().max(1.0) as u32;
+        for i in 0..n {
+            p.baluster(a + (b - a) * (i as f32 + 0.5) / n as f32, 0.0, (y + 0.16, y + h));
+        }
+    } else {
+        p.block_uv(ASHLAR, base, Rect { y: (y, y + topped), ..full }, (-0.14, 0.14), sides, miter, Uv::Metres);
+    }
+    p.block_uv(STONE, base, Rect { y: (y + topped, y + h + if cap { 0.13 } else { 0.0 }), ..full }, (-0.18, 0.18), sides | T | B, miter, Uv::Metres);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::building::Output;
+    use crate::imported::{edges_of, generate};
+    use city_proto::{ImportedBuilding, ManifestSource, ParcelManifest};
+
+    const DIGESTS: [u64; 5] = [0x34b50cca8909b9d9, 0x5b3cc162afaa21ab, 0x9e1a56c59987f907, 0xc1a3a472f92c512f, 0x22794dba9c17db48];
+
+    /// La parcela de la fase 0 (frente sureste de la plaza).
+    fn parcel() -> (u64, Vec<ImportedBuilding>) {
+        let text = include_str!("../../../../assets/parcels/d1_0_m09_14/manifest.toml");
+        match ParcelManifest::from_toml(text).unwrap().source {
+            ManifestSource::Imported { seed, buildings, .. } => (seed, buildings),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn both() -> (Output, Output) {
+        let (seed, buildings) = parcel();
+        assert!(buildings.iter().any(|b| b.facade.is_some()), "la parcela ya no lleva fachada de detalle");
+        let plain: Vec<_> = buildings.iter().cloned().map(|b| ImportedBuilding { facade: None, ..b }).collect();
+        (generate(seed, &buildings), generate(seed, &plain))
+    }
+
+    fn meshes(out: &Output, scene: usize) -> impl Iterator<Item = (&str, &Mesh)> {
+        out.scenes[scene].iter().flat_map(|n| n.mesh.iter().chain(n.colored.iter().map(|c| &c.0)).map(|m| (n.name.as_str(), m)))
+    }
+
+    #[test]
+    fn detail_changes_neither_structure_nor_collision() {
+        let (detail, plain) = both();
+        assert_eq!(detail.nodes, plain.nodes);
+        assert_eq!(detail.portals, plain.portals);
+        assert_eq!(detail.scenes[4], plain.scenes[4]);
+        let names = |o: &Output, s: usize| o.scenes[s].iter().map(|n| n.name.clone()).collect::<Vec<_>>();
+        for s in 0..2 {
+            assert_eq!(names(&detail, s), names(&plain, s));
+        }
+    }
+
+    /// Sin el campo `facade` la salida es la de siempre, byte a byte. Los
+    /// valores son de antes de existir este módulo; si cambia el generador a
+    /// propósito, hay que subir `IMPORTED_GENERATOR_VERSION` y rehacerlos.
+    #[test]
+    fn plain_output_is_untouched() {
+        let (_, plain) = both();
+        let digests = plain.scenes.each_ref().map(|s| xxhash_rust::xxh64::xxh64(&crate::glb::write(s, "city_procgen importado v12 seed=28608"), 0));
+        assert_eq!(digests, DIGESTS);
+    }
+
+    #[test]
+    fn triangles_stay_in_budget() {
+        let (detail, _) = both();
+        let count = |s: usize| meshes(&detail, s).map(|(_, m)| m.triangles()).sum::<usize>();
+        assert!(count(0) <= 24_800, "LOD0: {}", count(0));
+        assert!(count(1) <= 7_500, "LOD1: {}", count(1));
+    }
+
+    #[test]
+    fn textured_parts_carry_exact_uvs_and_tangents() {
+        let (detail, _) = both();
+        for scene in 0..2 {
+            let mut names = std::collections::BTreeSet::new();
+            let mut prims = 0;
+            for (node, m) in meshes(&detail, scene).filter(|(_, m)| !m.indices.is_empty()) {
+                let Some(look) = m.look else {
+                    assert!(m.uvs.is_empty() && m.tangents.is_empty(), "{node}: textura en una malla lisa");
+                    continue;
+                };
+                names.insert(look.name);
+                prims += 1;
+                assert_eq!(m.uvs.len(), m.positions.len(), "{node} {}", look.name);
+                assert_eq!(m.tangents.len(), m.positions.len(), "{node} {}", look.name);
+                for t in m.indices.chunks(3) {
+                    let [a, b, c] = [t[0], t[1], t[2]].map(|i| m.positions[i as usize]);
+                    let sub = |p: P3, q: P3| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+                    let (i, n) = (t[0] as usize, m.normals[t[0] as usize]);
+                    if let Some(face) = unit(cross(sub(b, a), sub(c, a))) {
+                        assert!(dot(face, n) > 0.99, "{node} {}: cara del revés", look.name);
+                    }
+                    let tan = [m.tangents[i][0], m.tangents[i][1], m.tangents[i][2]];
+                    assert!((dot(tan, tan) - 1.0).abs() < 1e-3 && dot(tan, n).abs() < 1e-3);
+                    // La u avanza un metro por metro en el sentido de la tangente.
+                    let uv = |k: u32| m.uvs[k as usize];
+                    if uv(t[0]) != uv(t[1]) {
+                        assert!((uv(t[1])[0] - uv(t[0])[0] - dot(sub(b, a), tan)).abs() < 1e-3, "{node} {}", look.name);
+                    }
+                }
+            }
+            let glb = crate::glb::write(&detail.scenes[scene], "t");
+            let json = String::from_utf8_lossy(&glb).into_owned();
+            assert_eq!(json.matches("\"TEXCOORD_0\"").count(), prims);
+            assert_eq!(json.matches("\"TANGENT\"").count(), prims);
+            for name in &names {
+                assert_eq!(json.matches(&format!("\"name\":\"{name}\"")).count(), 1, "{name}");
+            }
+            if scene == 0 {
+                let all = ["palma_cristal", "palma_hierro", "palma_madera", "palma_persiana", "palma_piedra", "palma_sillar", "palma_toldo"];
+                assert_eq!(names.into_iter().collect::<Vec<_>>(), all);
+            }
+        }
+    }
+
+    /// Se pasa andando bajo el toldo y los balcones: nada sobresale del muro
+    /// más de 20 cm (un alféizar) por debajo de 2,3 m.
+    #[test]
+    fn people_walk_under_awning_and_balconies() {
+        let (detail, _) = both();
+        let (_, buildings) = parcel();
+        let (mut awning, mut slabs) = (0, 0);
+        for (bi, b) in buildings.iter().enumerate() {
+            let edges = edges_of(&b.polygon);
+            for &ei in b.facade.iter().flat_map(|f| &f.edges) {
+                let e = &edges[ei as usize];
+                let first = edges[..ei as usize].iter().map(|e| (e.len / 3.5).ceil() as u32).sum::<u32>();
+                let segments = (e.len / 3.5).ceil() as u32;
+                for floor in 0..b.floors {
+                    for k in 0..segments {
+                        let name = format!("struct_{}_mesh", 10_000 + bi as u32 * 10_000 + floor * 200 + first + k);
+                        for (_, m) in meshes(&detail, 0).filter(|(n, _)| *n == name) {
+                            for p in &m.positions {
+                                let d = (p[0] - e.a[0]) * e.out[0] + (p[2] - e.a[1]) * e.out[1];
+                                if d > FACE + 0.20 {
+                                    assert!(p[1] >= 2.3, "{name}: algo a {d:.2} m del muro y {:.2} m del suelo", p[1]);
+                                    awning += (floor == 0 && d > 1.3) as u32;
+                                    slabs += (floor > 0 && d > 0.9) as u32;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(awning > 0 && slabs > 0, "no se ha encontrado el toldo o los balcones");
+    }
+}

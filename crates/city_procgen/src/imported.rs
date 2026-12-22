@@ -6,7 +6,9 @@
 use crate::building::Output;
 use crate::glb::Node;
 use crate::mesh::{ccw_xz, Mesh};
-use city_proto::{ImportedBuilding, ManifestNode, ManifestPortal};
+use city_proto::{FacadeStyle, ImportedBuilding, ManifestNode, ManifestPortal};
+
+mod palma;
 
 /// v8: paleta apagada (fachadas desaturadas/oscurecidas, teja marrón
 /// apagada con variación por edificio, azotea gris cálida), casetones y
@@ -249,7 +251,7 @@ impl Parts {
         if let Some(i) = self
             .0
             .iter()
-            .position(|(_, x, e)| *x == c && *e == emissive)
+            .position(|(m, x, e)| m.look.is_none() && *x == c && *e == emissive)
         {
             return &mut self.0[i].0;
         }
@@ -392,6 +394,29 @@ fn edges_of(poly: &[[f32; 2]]) -> Vec<Edge> {
             }
         })
         .collect()
+}
+
+/// Aristas con fachada de detalle. El valor dice cuánto se alarga cada
+/// extremo por metro de vuelo para que las molduras casen en la esquina.
+fn detailed_edges(b: &ImportedBuilding, edges: &[Edge]) -> Vec<Option<(f32, f32)>> {
+    let n = edges.len();
+    let miter = |a: &Edge, b: &Edge| {
+        let sin = a.dir[0] * b.dir[1] - a.dir[1] * b.dir[0];
+        let cos = a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1];
+        libm::tanf(libm::atan2f(sin, cos) / 2.0).clamp(-1.0, 1.0)
+    };
+    (0..n)
+        .map(|i| {
+            let f = b.facade.as_ref()?;
+            let FacadeStyle::Palma = f.style;
+            f.edges.contains(&(i as u32)).then(|| (miter(&edges[(i + n - 1) % n], &edges[i]), miter(&edges[i], &edges[(i + 1) % n])))
+        })
+        .collect()
+}
+
+/// Solo los tramos de los extremos llegan a la esquina.
+fn end_miters(miter: (f32, f32), k: usize, count: usize) -> (f32, f32) {
+    (if k == 0 { miter.0 } else { 0.0 }, if k + 1 == count { miter.1 } else { 0.0 })
 }
 
 fn point_in_poly(p: [f32; 2], poly: &[[f32; 2]]) -> bool {
@@ -1219,6 +1244,7 @@ impl Ctx<'_> {
             self.style = styles[bi];
             let poly = self.polys[bi].clone();
             let edges = edges_of(&poly);
+            let detailed = detailed_edges(b, &edges);
             let heights = floor_heights(b);
             let floors = heights.len() as u32;
             max_floors = max_floors.max(floors);
@@ -1331,6 +1357,24 @@ impl Ctx<'_> {
                         // reparte entre nodos sin sobresalir (sin cuñas).
                         let mut ec = *e;
                         ec.clip = Some((t0, t1));
+                        let palma = detailed[ei].filter(|_| !is_door_edge).map(|miter| {
+                            let front = e.point((t0 + t1) / 2.0, 1.0);
+                            palma::Panel {
+                                t0,
+                                t1,
+                                y0,
+                                y1,
+                                floor: l,
+                                floors,
+                                miter: end_miters(miter, k, seg_ranges[ei].len()),
+                                hidden: self.polys.iter().enumerate().any(|(j, p)| {
+                                    j != bi && self.buildings[j].floors > l && point_in_poly(front, p)
+                                }),
+                                index: k,
+                                count: seg_ranges[ei].len(),
+                                pick: bay_hash(bi, l, t0 + 1.0),
+                            }
+                        });
                         let (p0, p1, col, inner_windows) = self.wall(
                             bi,
                             &ec,
@@ -1341,6 +1385,7 @@ impl Ctx<'_> {
                             internal,
                             is_door_edge,
                             (t0, t1),
+                            palma,
                         );
                         seg_lod0[l as usize][g] = p0;
                         seg_lod1[l as usize][g] = p1;
@@ -1490,6 +1535,7 @@ impl Ctx<'_> {
                 top,
                 floors,
                 styles[bi],
+                &detailed,
             );
             let mut roof_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
             for c in grid_cells(&poly, 3.0) {
@@ -1751,6 +1797,7 @@ impl Ctx<'_> {
         internal: bool,
         is_door_edge: bool,
         seg: (f32, f32),
+        palma: Option<palma::Panel>,
     ) -> (Parts, Parts, Vec<Mesh>, Parts) {
         let mut p0 = Parts::default();
         let mut p1 = Parts::default();
@@ -1785,10 +1832,12 @@ impl Ctx<'_> {
             .filter(|(a, b, _, _)| b - a > 0.01)
             .collect();
         for &(t0, t1, ya, yb) in &spans {
-            e.bx(&mut p0, facade, t0, t1, ya, yb, -half, half);
-            // LOD1: panel a dos caras, no caja (con paños segmentados las
-            // cajas se pasaban del presupuesto de LOD1).
-            e.quad_double(&mut p1, facade, t0, t1, ya, yb, half);
+            if palma.is_none() {
+                e.bx(&mut p0, facade, t0, t1, ya, yb, -half, half);
+                // LOD1: panel a dos caras, no caja (con paños segmentados las
+                // cajas se pasaban del presupuesto de LOD1).
+                e.quad_double(&mut p1, facade, t0, t1, ya, yb, half);
+            }
             // Colisión como panel a dos caras sobre la línea de huella: una caja por
             // paño (12 triángulos) se pasaba del presupuesto de colisión en edificios
             // con muchos paños; el panel (4) basta como barrera para la cápsula.
@@ -1800,6 +1849,13 @@ impl Ctx<'_> {
             m.push_face(&[q(t0, ya), q(t0, yb), q(t1, yb), q(t1, ya)]);
             m.push_face(&[q(t0, ya), q(t1, ya), q(t1, yb), q(t0, yb)]);
             col.push(m);
+        }
+        if let Some(panel) = palma {
+            palma::wall(e, &panel, &mut p0, &mut p1);
+            if let Some((c, sill, head, w)) = panel.inner_opening() {
+                self.inner_window(e, &mut inner, c, sill, head, w);
+            }
+            return (p0, p1, col, inner);
         }
         if e.len < 2.2 {
             return (p0, p1, col, inner);
@@ -3289,6 +3345,7 @@ fn roof_pieces(
     top: f32,
     floors: u32,
     style: Style,
+    detailed: &[Option<(f32, f32)>],
 ) -> f32 {
     let (blo, bhi) = bbox(poly);
     let huge = (bhi[0] - blo[0]) * (bhi[1] - blo[1]) > 400.0;
@@ -3296,7 +3353,14 @@ fn roof_pieces(
     let parapet = |lod0: &mut [Parts], lod1: &mut [Parts], h: f32, cap: bool| {
         let mut g = 0usize;
         for (ei, e) in edges.iter().enumerate() {
-            for &(t0, t1) in &seg_ranges[ei] {
+            for (k, &(t0, t1)) in seg_ranges[ei].iter().enumerate() {
+                if let Some(miter) = detailed[ei] {
+                    let miter = end_miters(miter, k, seg_ranges[ei].len());
+                    palma::parapet(e, &mut lod0[g], (t0, t1), top, h, cap, miter, true);
+                    palma::parapet(e, &mut lod1[g], (t0, t1), top, h, cap, miter, false);
+                    g += 1;
+                    continue;
+                }
                 for target in [&mut *lod0, &mut *lod1] {
                     e.bx(&mut target[g], style.facade, t0, t1, top, top + h, -0.14, 0.14);
                     if cap {
@@ -3543,6 +3607,7 @@ mod tests {
             use_: "3_industrial".into(),
             year: Some(1913),
             polygon: vec![[-17.0, -9.0], [21.0, -9.0], [21.0, 3.0], [-17.0, 3.0]],
+            facade: None,
         }];
         let a = generate(1913, &buildings);
         let b = generate(1913, &buildings);
@@ -3586,6 +3651,7 @@ mod tests {
             use_: "1_residential".into(),
             year: Some(1913),
             polygon: turned.clone(),
+            facade: None,
         }];
         let out = generate(1913, &buildings);
         let poly = ccw_xz(&turned);
@@ -3617,6 +3683,7 @@ mod tests {
             use_: "1_residential".into(),
             year: Some(1962),
             polygon: vec![[-12.0, -8.0], [12.0, -8.0], [12.0, 8.0], [-12.0, 8.0]],
+            facade: None,
         }];
         let out = generate(7, &buildings);
         for n in &out.nodes {

@@ -1,0 +1,119 @@
+{
+  "provenance": "Texturas y cielo de Poly Haven (https://polyhaven.com/license), CC0, preparados con tools/materials/import_polyhaven.py. `agua` es dibujo propio, CC0.",
+  "materials": {
+    "agua": {
+      "sources": [],
+      "files": {
+        "agua_nor.ktx2": "86698f1a62bb490c43cd97b466d13e37404995049b6762887a46ffc1c0bb3233"
+      }
+    },
+    "caliza": {
+      "sources": [
+        {
+          "polyhaven_id": "worn_rock_natural_01",
+          "url": "https://polyhaven.com/a/worn_rock_natural_01",
+          "license": "CC0",
+          "authors": {
+            "Rob Tuytel": "Processing",
+            "Dimitrios Savva": "Photography"
+          },
+          "source_sha256": {
+            "worn_rock_natural_01_diff_2k.jpg": "084e528a8b63684cf6cd9c9c1d44cef32a8f4c9e8404394a4a1a40c70cbf000d",
+            "worn_rock_natural_01_nor_gl_2k.jpg": "51fb7b64eda0d68babd621c43a06d89300d789f27fbe63d917cd7b6ab93365cb",
+            "worn_rock_natural_01_arm_1k.jpg": "ff0fe650f528379766f96fe874980839bbe6ba55d1cf94ba7d2e3bf2302ca572"
+          }
+        }
+      ],
+      "files": {
+        "caliza_albedo.ktx2": "b0051465d17a61f6835f79e272a91fc2dc6d3ae6decdc86fd9c6ac2f1a7da10a",
+        "caliza_arm.ktx2": "6653d835769e115cdf2e1004ea4e1c0abffbabbd1018798583dbd2d12b2d3a01",
+        "caliza_nor.ktx2": "ed1d2dc25726d91455773a5dc0a210187e2d34126aa162306168b7355f4f9767"
+      }
+    },
+    "cielo": {
+      "sources": [
+        {
+          "polyhaven_id": "kloofendal_48d_partly_cloudy_puresky",
+          "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+          "license": "CC0",
+          "authors": {
+            "Greg Zaal": "Original",
+            "Jarod Guest": "Sky edits"
+          },
+          "source_sha256": {
+            "kloofendal_48d_partly_cloudy_puresky_4k.hdr": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88"
+          }
+        }
+      ],
+      "files": {
+        "cielo_difusa.ktx2": "7888c4bb204b782fc6e56b591827dec8c7a73dd8b0cb4f38ab4d85e853d2c1a5",
+        "cielo_fondo.ktx2": "f752f80f5a6c6c6c467eee11b60d17714fd03f72216873d595e605a65cbc6fd5",
+        "cielo_reflejos.ktx2": "69f481664fb0f2e698fa7d872f8cc660671e560c72e0f9952ca2bed57981d816"
+      }
+    },
+    "letras": {
+      "sources": [],
+      "files": {
+        "letras_norte.ktx2": "428b8ff9686bf8c83950b6e6d4108eff0ef4fa70ab5fba731dc8bd7175af3fa1",
+        "letras_sur.ktx2": "caed85b2788fc8bf49d6f7a9b42998b3c3b377dc156a78ca8c20506a817cdfbd"
+      }
+    },
+    "losas": {
+      "sources": [
+        {
+          "polyhaven_id": "slate_floor_03",
+          "url": "https://polyhaven.com/a/slate_floor_03",
+          "license": "CC0",
+          "authors": {
+            "Dimitrios Savva": "All"
+          },
+          "source_sha256": {
+            "slate_floor_03_diff_2k.jpg": "56ebdc31a53c596fcde2f0288e2b4028e5eadb56c4ecf2e0efb9f51f03bdee5b",
+            "slate_floor_03_nor_gl_2k.jpg": "1a450cdcb0032f394426889dcbb08dc5e844fba0177364cbad3d4f6998ac538d",
+            "slate_floor_03_arm_2k.jpg": "50485fdaf783bb61794bf7e2bb7c4ab1c0b4389f982853b2c63e7afc50ab0c2d"
+          }
+        }
+      ],
+      "files": {
+        "losas_albedo.ktx2": "888ff001575397e5734e8b8d2477d0951766d17ef822b921c7b69f8ed7f587ad",
+        "losas_arm.ktx2": "af9e2e3d3a35ce2b482819b993a8f6dd38d43316c2f99ea5ab62ccd4ab8ff644",
+        "losas_nor.ktx2": "31b2975a570a8a0cb5f2e0cf4e1e7c218bc1a2c43f9f7e70433f2d13c0cfc643"
+      }
+    },
+    "persiana": {
+      "sources": [],
+      "files": {
+        "barandilla_albedo.ktx2": "5f32de09da20ce48580ccab9d8789eeef9a53c402e6e3073fdca940fc85b1198",
+        "persiana_albedo.ktx2": "6192db3a5dc912096497c8981ea7f3c569361d966d2a9e1218e0d4059ffc1e39",
+        "persiana_arm.ktx2": "e9fa41494aef748b9c0eae2ec916fc9c9766a319465b3ccc3a311c91d3a53ab1",
+        "persiana_nor.ktx2": "f55292fb58127234127344645c4325f2af7cd984e60cbeb024ca5b0d0f9114ba"
+      }
+    },
+    "sillar": {
+      "sources": [
+        {
+          "polyhaven_id": "beige_wall_001",
+          "url": "https://polyhaven.com/a/beige_wall_001",
+          "license": "CC0",
+          "authors": {
+            "Dimitrios Savva": "Photography",
+            "Rico Cilliers": "Processing"
+          },
+          "source_sha256": {
+            "beige_wall_001_diff_2k.jpg": "222d4d2e7d5c425c97e5a66790852388cec7706714d773f769fba6bfe08cea4e",
+            "beige_wall_001_nor_gl_2k.jpg": "7f5cbecd6766f44034f3b78b4addb1559e12bdd5a77501bd418a736609e7cedc",
+            "beige_wall_001_arm_2k.jpg": "a86cfe132a80195833f7d1e5e330960c9690860ab5b752eeb5623081e71c3431"
+          }
+        }
+      ],
+      "files": {
+        "revoco_albedo.ktx2": "f2fc00a819463743189340f0652a2297980b96f13f4f9d98ae2b9d12983af0b3",
+        "revoco_arm.ktx2": "20142d693655f2b91592b82c940c1b6380cf11e7f16877129108f73e3e0d0357",
+        "revoco_nor.ktx2": "8ebf8c263a7c02c720a95be273188407a625e414181ed3c5beca9bef4703f081",
+        "sillar_albedo.ktx2": "bd3280a63f5dd017aaf3ad0f8e417bb5553ed0fbf6ee54ecfb2f80280382e72a",
+        "sillar_arm.ktx2": "4cf1985e1a1d0111cb173244895120e0e691c15ce0fedd496820501af2f24e1f",
+        "sillar_nor.ktx2": "4162a537c6f289e6f7c7caf2df04761c7a42b431d7ea993e5dc1522e075a199f"
+      }
+    }
+  }
+}

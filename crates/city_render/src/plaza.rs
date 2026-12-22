@@ -51,6 +51,10 @@ use bevy::prelude::*;
 
 use crate::breakable::{Breakable, PropBox, PropKind};
 
+use crate::facade_materials::polyhaven_texture;
+
+mod monument;
+
 #[derive(Component)]
 pub struct PlazaPiece;
 
@@ -91,7 +95,12 @@ struct Palette {
     cesped: Handle<StandardMaterial>,
     seto_tex: Handle<StandardMaterial>,
     seto_claro: Handle<StandardMaterial>,
-    roca_tex: Handle<StandardMaterial>,
+    /// Caliza del monumento en tres tonos (Poly Haven, CC0).
+    caliza: [Handle<StandardMaterial>; 3],
+    /// Letras de metal: cara sur y cara norte.
+    letras: [Handle<StandardMaterial>; 2],
+    /// Losas grandes de pizarra alrededor del monumento.
+    losas: Handle<StandardMaterial>,
     agua_tex: Handle<StandardMaterial>,
     glass_shop: Handle<StandardMaterial>,
     rotulo_terminus: Handle<StandardMaterial>,
@@ -118,17 +127,14 @@ struct Palette {
     rotulo_xurreria: Handle<StandardMaterial>,
     rotulo_forn: Handle<StandardMaterial>,
     rotulo_llibreria: Handle<StandardMaterial>,
-    cloud: Handle<StandardMaterial>,
     hoja_platano: Handle<StandardMaterial>,
     // Kit modular (5ª iteración): buganvilla magenta y flor roja sobre la
     // misma hoja fina del seto, macetero negro, banda morada de parada,
-    // inscripción/escudo del monumento y franja roja de la explanada.
+    // y franja roja de la explanada.
     buganvilla: Handle<StandardMaterial>,
     flor_roja: Handle<StandardMaterial>,
     macetero: Handle<StandardMaterial>,
     banda_morada: Handle<StandardMaterial>,
-    inscripcion: Handle<StandardMaterial>,
-    escudo: Handle<StandardMaterial>,
     franja_roja: Handle<StandardMaterial>,
 }
 
@@ -188,6 +194,23 @@ fn tex_mat(
     })
 }
 
+/// Material con color, relieve y rugosidad de Poly Haven. El relieve solo se
+/// ve en mallas con tangentes.
+fn ktx_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name: &str, uv_scale: f32, tint: Color) -> Handle<StandardMaterial> {
+    let arm = polyhaven_texture(assets, &format!("{name}_arm"), false);
+    materials.add(StandardMaterial {
+        base_color: tint,
+        base_color_texture: Some(polyhaven_texture(assets, &format!("{name}_albedo"), true)),
+        normal_map_texture: Some(polyhaven_texture(assets, &format!("{name}_nor"), false)),
+        metallic_roughness_texture: Some(arm.clone()),
+        occlusion_texture: Some(arm),
+        perceptual_roughness: 1.0,
+        metallic: 0.0,
+        uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(uv_scale)),
+        ..default()
+    })
+}
+
 struct Builder<'a, 'w, 's> {
     commands: &'a mut Commands<'w, 's>,
     meshes: &'a mut Assets<Mesh>,
@@ -204,7 +227,7 @@ struct Builder<'a, 'w, 's> {
 impl Builder<'_, '_, '_> {
     /// Construye un objeto rompible con origen en `base`: todo lo que cree
     /// `f` cuelga de una raíz con [`Breakable`].
-    fn prop(&mut self, kind: PropKind, base: Vec3, height_m: f32, f: impl FnOnce(&mut Self)) {
+    fn prop(&mut self, kind: PropKind, base: Vec3, height_m: f32, f: impl FnOnce(&mut Self)) -> Entity {
         let root = self
             .commands
             .spawn((Name::new(format!("{kind:?}")), Transform::from_translation(base), Visibility::default()))
@@ -213,6 +236,7 @@ impl Builder<'_, '_, '_> {
         f(self);
         let g = std::mem::replace(&mut self.group, outer).expect("grupo abierto");
         self.commands.entity(root).insert(Breakable::new(kind, height_m, g.boxes));
+        root
     }
 
     /// Cuelga `e` del objeto abierto, si lo hay.
@@ -333,21 +357,38 @@ impl Builder<'_, '_, '_> {
         thickness: f32,
         material: &Handle<StandardMaterial>,
     ) {
+        self.piece(Self::prism_mesh(pts, top, thickness), material, Transform::default());
+    }
+
+    /// Prisma para materiales con relieve: la malla lleva tangentes.
+    fn prism_relief(&mut self, pts: &[(f32, f32)], top: f32, thickness: f32, material: &Handle<StandardMaterial>) {
+        let mesh = Self::prism_mesh(pts, top, thickness).with_generated_tangents().expect("malla con normales y UV");
+        self.piece(mesh, material, Transform::default());
+    }
+
+    fn prism_mesh(pts: &[(f32, f32)], top: f32, thickness: f32) -> Mesh {
         let n = pts.len();
+        // Mismo sentido de giro sea cual sea el orden de los puntos: si no,
+        // la cara de arriba queda mirando al suelo.
+        let area: f32 = (0..n).map(|i| pts[i].0 * pts[(i + 1) % n].1 - pts[(i + 1) % n].0 * pts[i].1).sum();
+        let mut pts = pts.to_vec();
+        if area < 0.0 {
+            pts.reverse();
+        }
         let mut pos: Vec<[f32; 3]> = Vec::new();
         let mut nor: Vec<[f32; 3]> = Vec::new();
         let mut idx: Vec<u32> = Vec::new();
-        for &(x, z) in pts {
+        for &(x, z) in &pts {
             pos.push([x, top, z]);
             nor.push([0.0, 1.0, 0.0]);
         }
-        for &(x, z) in pts {
+        for &(x, z) in &pts {
             pos.push([x, top - thickness, z]);
             nor.push([0.0, -1.0, 0.0]);
         }
         for i in 1..n - 1 {
-            idx.extend_from_slice(&[0, i as u32, i as u32 + 1]);
-            idx.extend_from_slice(&[n as u32, n as u32 + i as u32 + 1, n as u32 + i as u32]);
+            idx.extend_from_slice(&[0, i as u32 + 1, i as u32]);
+            idx.extend_from_slice(&[n as u32, n as u32 + i as u32, n as u32 + i as u32 + 1]);
         }
         for i in 0..n {
             let j = (i + 1) % n;
@@ -376,7 +417,7 @@ impl Builder<'_, '_, '_> {
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
         mesh.insert_indices(Indices::U32(idx));
-        self.piece(mesh, material, Transform::default());
+        mesh
     }
 
     fn raised_box(&mut self, center: Vec3, size: Vec3, material: &Handle<StandardMaterial>) {
@@ -720,12 +761,25 @@ pub fn spawn_plaza(
         // Seto del monumento (fotos 2026-12-20): verde denso y oscuro,
         // no salvia pálida; la hoja fina sigue a tamaño real (0,9 m).
         seto_claro: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.50, 0.72, 0.44)),
-        roca_tex: tex_mat(materials, assets, "roca", Vec2::splat(1.4), Color::srgb(1.0, 0.96, 0.88)),
+        caliza: [Color::srgb(1.0, 0.97, 0.94), Color::srgb(0.93, 0.88, 0.84), Color::srgb(0.86, 0.83, 0.80)]
+            .map(|tint| ktx_mat(materials, assets, "caliza", 1.0, tint)),
+        letras: ["letras_sur", "letras_norte"].map(|name| {
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(0.10, 0.09, 0.08),
+                base_color_texture: Some(polyhaven_texture(assets, name, true)),
+                alpha_mode: AlphaMode::Mask(0.5),
+                metallic: 0.6,
+                perceptual_roughness: 0.55,
+                ..default()
+            })
+        }),
+        // Las UV del suelo van a 4 m por vuelta; la textura cubre 4,8 m.
+        losas: ktx_mat(materials, assets, "losas", 4.0 / 4.8, Color::WHITE),
         agua_tex: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.03, 0.10, 0.12),
-            perceptual_roughness: 0.18,
-            reflectance: 0.22,
-            cull_mode: None,
+            base_color: Color::srgb(0.10, 0.16, 0.15),
+            perceptual_roughness: 0.07,
+            normal_map_texture: Some(polyhaven_texture(assets, "agua_nor", false)),
+            uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(0.8)),
             ..default()
         }),
         glass_shop: materials.add(StandardMaterial {
@@ -757,15 +811,6 @@ pub fn spawn_plaza(
         rotulo_xurreria: tex_mat(materials, assets, "rotulo_xurreria", Vec2::ONE, Color::WHITE),
         rotulo_forn: tex_mat(materials, assets, "rotulo_forn", Vec2::ONE, Color::WHITE),
         rotulo_llibreria: tex_mat(materials, assets, "rotulo_llibreria", Vec2::ONE, Color::WHITE),
-        cloud: materials.add(StandardMaterial {
-            base_color: Color::srgba(1.0, 1.0, 1.0, 0.96),
-            base_color_texture: Some(assets.load("materials/hero/nube_albedo.png")),
-            alpha_mode: AlphaMode::Blend,
-            unlit: true,
-            fog_enabled: false,
-            cull_mode: None,
-            ..default()
-        }),
         hoja_platano: tex_mat(materials, assets, "cesped", Vec2::splat(6.0), Color::srgb(0.56, 0.50, 0.34)),
         // Buganvilla magenta y flor roja: la hoja fina del seto teñida,
         // como las manchas de color sobre el verde de las fotos.
@@ -773,8 +818,6 @@ pub fn spawn_plaza(
         flor_roja: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.92, 0.14, 0.12)),
         macetero: mat(materials, 0.07, 0.07, 0.08, 0.55),
         banda_morada: tex_mat(materials, assets, "banda_morada", Vec2::ONE, Color::WHITE),
-        inscripcion: tex_mat(materials, assets, "inscripcion", Vec2::ONE, Color::WHITE),
-        escudo: tex_mat(materials, assets, "escudo", Vec2::ONE, Color::WHITE),
         franja_roja: mat(materials, 0.46, 0.20, 0.15, 0.95),
     };
     let mut b = Builder {
@@ -787,8 +830,8 @@ pub fn spawn_plaza(
         kit_meshes: std::collections::HashMap::new(),
     };
     ground(&mut b);
-    clouds(&mut b);
-    monument(&mut b);
+    monument::monument(&mut b);
+    monument_garden(&mut b);
     landmarks(&mut b);
     planting(&mut b);
     let raised = b.raised;
@@ -798,31 +841,6 @@ pub fn spawn_plaza(
     crate::polyhaven::spawn_habitacion_piloto(commands, meshes, materials, assets);
     crate::interior::spawn_pisos_hero(commands, meshes, materials, assets);
     raised
-}
-
-/// Nubes blancas de cúmulos (foto de Nico): racimos de esferas aplastadas
-/// muy por encima de las cubiertas, sin colisión ni sombra útil.
-fn clouds(b: &mut Builder) {
-    let cloud = b.pal.cloud.clone();
-    // Sprites suaves al este/noreste, donde mira la foto (antes esferas
-    // aplastadas que se leían como platillos blancos de cerca).
-    for (cx, cy, cz, w, h) in [
-        (720.0, 175.0, -120.0, 105.0, 36.0),
-        (880.0, 210.0, 30.0, 130.0, 44.0),
-        (650.0, 150.0, 120.0, 78.0, 28.0),
-        (960.0, 235.0, -200.0, 150.0, 50.0),
-        (600.0, 140.0, -240.0, 88.0, 30.0),
-        (820.0, 160.0, 240.0, 95.0, 32.0),
-        (520.0, 125.0, -340.0, 80.0, 27.0),
-    ] {
-        b.panel(
-            Vec3::new(cx, cy, cz),
-            w,
-            h,
-            Quat::from_rotation_y(-0.72),
-            &cloud,
-        );
-    }
 }
 
 fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> {
@@ -912,17 +930,19 @@ fn ground(b: &mut Builder) {
         0.04,
         &pavimento,
     );
-    b.prism(
+    // Hasta el pie del frente sur: antes quedaba la base desnuda.
+    let losas = b.pal.losas.clone();
+    b.prism_relief(
         &[
             (296.0, 182.0),
             (448.0, 198.0),
-            (448.0, 234.0),
-            (336.0, 234.0),
+            (448.0, 246.0),
+            (336.0, 246.0),
             (300.0, 210.0),
         ],
         -0.01,
         0.04,
-        &pavimento,
+        &losas,
     );
     // Franja roja de ladrillo cruzando la explanada sur en diagonal y
     // bordeando el anillo del monumento (foto de la explanada: losas
@@ -1074,218 +1094,9 @@ fn playground(b: &mut Builder) {
 /// Monumento a Jaume I al sur de les Avingudes: pedestal rocoso alto sobre
 /// isla, lámina de agua ovalada alrededor, barandilla metálica perimetral,
 /// setos recortados y palmeras (foto a pie del monumento).
-fn monument(b: &mut Builder) {
-    let (cx, cz) = (388.0, 212.0);
-    let stone = b.pal.piedra.clone();
-    let stone_dark = b.pal.piedra.clone();
-    let rock = b.pal.roca_tex.clone();
-    let water = b.pal.agua_tex.clone();
-    let iron = b.pal.iron.clone();
-
-    // Murete y lámina ovalada alargada (foto: óvalo largo E-W, agua
-    // oscura reflectante, sin borde blanco de piscina); isla menor.
-    b.prism(
-        &ellipse_pts(cx, cz, 16.4, 10.0, 32),
-        0.34,
-        0.36,
-        &stone_dark,
-    );
-    b.prism(
-        &ellipse_pts(cx, cz, 15.9, 9.6, 32),
-        0.38,
-        0.10,
-        &stone,
-    );
-    b.prism(&ellipse_pts(cx, cz, 15.4, 9.2, 32), 0.40, 0.10, &water);
-    b.prism(&ellipse_pts(cx, cz, 6.4, 4.2, 28), 0.58, 0.62, &stone);
-    b.prism(&ellipse_pts(cx, cz, 5.9, 3.8, 28), 0.62, 0.10, &b.pal.soil.clone());
-    b.collider(Vec3::new(cx, 0.5, cz - 11.0), Vec3::new(35.0, 1.0, 1.2));
-    b.collider(Vec3::new(cx, 0.5, cz + 11.0), Vec3::new(35.0, 1.0, 1.2));
-    b.collider(Vec3::new(cx - 17.6, 0.5, cz), Vec3::new(1.2, 1.0, 18.0));
-    b.collider(Vec3::new(cx + 17.6, 0.5, cz), Vec3::new(1.2, 1.0, 18.0));
-
-    // Pedestal rocoso alto y estrecho (foto: torre de roca de ~8 m con
-    // la estatua encima, no montículo bajo con bolas lisas): capas
-    // retranqueadas con desplazamiento y bloques angulares adosados.
-    let layers = [
-        (0.95, 5.6, 4.5, 0.05, 0.08, -0.05),
-        (1.90, 4.4, 3.6, -0.08, -0.12, 0.08),
-        (2.85, 4.0, 3.3, 0.10, 0.14, 0.03),
-        (3.80, 3.6, 3.0, -0.06, -0.09, -0.10),
-        (4.75, 3.25, 2.7, 0.08, 0.07, 0.08),
-        (5.70, 2.95, 2.45, -0.05, -0.05, -0.03),
-        (6.65, 2.7, 2.25, 0.06, 0.04, 0.05),
-        (7.55, 2.5, 2.1, -0.04, -0.03, -0.02),
-        (8.35, 2.05, 1.70, 0.03, 0.02, 0.03),
-    ];
-    for (y, sx, sz, yaw, dx, dz) in layers {
-        b.box_rot(
-            Vec3::new(cx + dx, y, cz + dz),
-            Vec3::new(sx, 0.99, sz),
-            Quat::from_rotation_y(yaw),
-            &rock,
-        );
-        b.collider(Vec3::new(cx, y, cz), Vec3::new(sx, 0.99, sz));
-    }
-    // Bloques de roca angulares (cajas giradas en los tres ejes, sin
-    // esferas): base ancha y frente sur escalonado como en la foto.
-    for (dx, dz, y, sx, sy, sz, yaw, tilt) in [
-        (-2.7, -1.7, 0.85, 1.7, 1.1, 1.3, 0.4, 0.18),
-        (2.6, -1.8, 1.0, 1.5, 1.3, 1.2, -0.3, -0.12),
-        (-2.5, 1.8, 1.15, 1.6, 1.4, 1.25, -0.5, 0.10),
-        (2.7, 1.7, 0.8, 1.8, 1.0, 1.35, 0.25, -0.20),
-        (-1.9, -1.9, 2.2, 1.25, 1.2, 1.0, 0.7, 0.14),
-        (2.0, 1.6, 2.5, 1.15, 1.25, 0.95, -0.6, 0.08),
-        (0.2, -2.25, 0.7, 1.5, 0.9, 1.1, 0.15, 0.22),
-        (-3.0, 0.1, 1.7, 1.3, 1.5, 1.4, 0.9, -0.10),
-        (3.0, -0.2, 2.0, 1.25, 1.6, 1.3, -0.8, 0.12),
-        (-1.6, 1.85, 3.4, 1.05, 1.15, 0.9, 0.45, -0.16),
-        (1.7, -1.55, 3.9, 0.95, 1.2, 0.85, -0.35, 0.10),
-        (-0.9, 1.75, 4.9, 0.9, 1.05, 0.8, 0.6, 0.14),
-        (1.25, 1.45, 5.6, 0.8, 1.0, 0.75, -0.5, -0.08),
-        (-1.35, -1.3, 5.2, 0.85, 1.1, 0.8, 0.3, 0.18),
-        (0.0, 2.15, 1.5, 1.6, 1.2, 1.0, 0.05, 0.24),
-    ] {
-        b.box_rot(
-            Vec3::new(cx + dx, y, cz + dz),
-            Vec3::new(sx, sy, sz),
-            Quat::from_rotation_y(yaw) * Quat::from_rotation_z(tilt),
-            &rock,
-        );
-    }
-    // Bloques extra deterministas pegados a las caras: la torre se lee
-    // como roca continua, no como escalera de cajas (foto).
-    for k in 0..72 {
-        let f = k as f32;
-        let y = 0.8 + (f * 0.61803).fract() * 7.6;
-        let t = (y - 0.8) / 7.6;
-        let hx = 2.45 - t * 1.25;
-        let hz = 2.0 - t * 1.0;
-        let side = k % 4;
-        let along = ((f * 2.39996).sin()) * 0.82;
-        let (dx, dz) = match side {
-            0 => (along * hx, hz + 0.20),
-            1 => (along * hx, -hz - 0.20),
-            2 => (hx + 0.20, along * hz),
-            _ => (-hx - 0.20, along * hz),
-        };
-        let sc = 0.45 + ((k * 29) % 7) as f32 * 0.17;
-        b.box_rot(
-            Vec3::new(cx + dx, y, cz + dz),
-            Vec3::new(sc * 1.25, sc, sc),
-            Quat::from_rotation_y(f * 0.7) * Quat::from_rotation_z((f * 1.3).sin() * 0.35),
-            &rock,
-        );
-    }
-    b.raised_box(Vec3::new(cx, 8.92, cz), Vec3::new(2.8, 0.34, 2.4), &stone);
-    // Inscripción en relieve oscuro sobre la roca clara (primer plano
-    // de Nico): panel legible en la cara sur, bajo la ecuestre y sobre
-    // la estatua a pie, y repetida al norte hacia les Avingudes.
-    let inscripcion = b.pal.inscripcion.clone();
-    for sgn in [1.0f32, -1.0] {
-        b.box_at(
-            Vec3::new(cx, 7.05, cz + sgn * 1.42),
-            Vec3::new(2.65, 2.05, 0.55),
-            &rock,
-        );
-    }
-    b.panel(
-        Vec3::new(cx, 7.05, cz + 1.72),
-        2.45,
-        1.85,
-        Quat::IDENTITY,
-        &inscripcion,
-    );
-    b.panel(
-        Vec3::new(cx, 7.05, cz - 1.72),
-        2.45,
-        1.85,
-        Quat::from_rotation_y(std::f32::consts::PI),
-        &inscripcion,
-    );
-    // Escudo azulado de bronce en las caras este y oeste (foto de
-    // frente y primer plano: escudo oscuro sobre la roca).
-    let escudo = b.pal.escudo.clone();
-    b.panel(
-        Vec3::new(cx + 1.62, 5.9, cz),
-        1.05,
-        1.45,
-        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        &escudo,
-    );
-    b.panel(
-        Vec3::new(cx - 1.62, 5.9, cz),
-        1.05,
-        1.45,
-        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-        &escudo,
-    );
-    b.box_at(
-        Vec3::new(cx + 0.85, 5.35, cz + 1.50),
-        Vec3::new(1.25, 1.60, 0.45),
-        &rock,
-    );
-    b.panel(
-        Vec3::new(cx + 0.85, 5.35, cz + 1.74),
-        1.05,
-        1.40,
-        Quat::IDENTITY,
-        &escudo,
-    );
-    // Estatua ecuestre Meshy de Nico sobre el plinto, mirando al
-    // oeste-suroeste como la procedural que sustituye. El modelo trae el
-    // caballo en diagonal (cabeza hacia +X/−Z); el giro lo deja en su sitio
-    // a escala nativa (4,6 m de alto, huella 3,76 × 2,01 m sobre el plinto
-    // de 3,9 × 3,2 m).
-    // Colisión propia: antes los misiles la atravesaban.
-    b.prop(PropKind::Statue, Vec3::new(cx, 9.09, cz), 4.6, |b| {
-        let rot = Quat::from_rotation_y(2.25);
-        b.meshy("estatua", Transform::from_xyz(cx, 9.09, cz).with_rotation(rot), 60.0);
-        b.collider_rot(Vec3::new(cx, 9.09 + 1.5, cz), Vec3::new(3.2, 3.0, 1.1), rot);
-        b.collider_rot(Vec3::new(cx, 9.09 + 3.7, cz), Vec3::new(1.0, 1.7, 0.9), rot);
-    });
-    // Estatua a pie (Laurel Bearer, Meshy de Nico) bajo la ecuestre, en
-    // la cara sur como en la foto: base de roca sobre un saliente a
-    // 3,05 m, punta del laurel a 6,55 m bajo la inscripción, frente a
-    // +Z con el brazo alzado a -X (oeste, como en la foto) y el cuerpo
-    // ligeramente al este del eje. Sustituye al almogàver procedural.
-    b.box_rot(
-        Vec3::new(cx + 0.15, 3.02, cz + 1.72),
-        Vec3::new(2.3, 0.85, 1.7),
-        Quat::from_rotation_y(0.06) * Quat::from_rotation_z(0.03),
-        &rock,
-    );
-    b.box_rot(
-        Vec3::new(cx - 0.75, 2.62, cz + 1.98),
-        Vec3::new(1.1, 0.8, 1.1),
-        Quat::from_rotation_y(-0.4) * Quat::from_rotation_z(-0.12),
-        &rock,
-    );
-    b.prop(PropKind::Statue, Vec3::new(cx - 0.60, 3.30, cz + 2.25), 3.3, |b| {
-        b.meshy(
-            "laurel",
-            Transform::from_xyz(cx - 0.60, 3.30, cz + 2.25)
-                .with_rotation(Quat::from_rotation_y(-0.38))
-                .with_scale(Vec3::splat(1.18)),
-            40.0,
-        );
-        b.collider(
-            Vec3::new(cx + 0.15, 5.1, cz + 1.78),
-            Vec3::new(1.7, 3.5, 1.0),
-        );
-    });
-
-    // Barandilla metálica alrededor de la lámina: postes y dos raíles
-    // siguiendo el óvalo.
-    let ring = ellipse_pts(cx, cz, 17.6, 11.2, 36);
-    for i in 0..ring.len() {
-        let (x, z) = ring[i];
-        let (nx, nz) = ring[(i + 1) % ring.len()];
-        b.cylinder(Vec3::new(x, 0.55, z), 0.045, 1.1, &iron);
-        for y in [0.62f32, 1.08] {
-            b.limb(Vec3::new(x, y, z), Vec3::new(nx, y, nz), 0.035, &iron);
-        }
-    }
+/// Setos, buganvilla y parterre alrededor del monumento.
+fn monument_garden(b: &mut Builder) {
+    let (cx, cz) = (monument::CENTER.x, monument::CENTER.y);
     // Seto claro recortado en anillo exterior (foto: montículo
     // grisáceo continuo pegado a la lámina, hoja fina y densa, no
     // bolas verdes oscuras): un solo barrido de perfil redondeado
@@ -2066,6 +1877,15 @@ fn south_frontage(b: &mut Builder) {
         .into_iter()
         .enumerate()
     {
+        // Aquí ya hay fachada y tiendas de verdad detrás (parcela d1_0_m09_14).
+        let real_facade_behind = (400.0..420.0).contains(&x);
+        if i >= 2 {
+            terrace(b, x - 2.4, 222.9, 0.0, i % 2 == 0);
+            terrace(b, x + 2.4, 222.9, 0.0, false);
+        }
+        if real_facade_behind {
+            continue;
+        }
         let z = 226.7;
         b.box_at(
             Vec3::new(x, 2.8, z + 0.35),
@@ -2098,10 +1918,6 @@ fn south_frontage(b: &mut Builder) {
             Quat::from_rotation_y(std::f32::consts::PI),
             &signs[i % signs.len()],
         );
-        if i >= 2 {
-            terrace(b, x - 2.4, 222.9, 0.0, i % 2 == 0);
-            terrace(b, x + 2.4, 222.9, 0.0, false);
-        }
     }
 }
 
@@ -2930,6 +2746,27 @@ fn bollard(b: &mut Builder, x: f32, z: f32) {
         b.sphere(Vec3::new(x, 0.78, z), 0.09, Vec3::new(1.0, 0.6, 1.0), &iron);
         b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.2, 0.8, 0.2));
     });
+}
+
+#[cfg(test)]
+mod prism_tests {
+    use super::*;
+
+    #[test]
+    fn prism_faces_look_the_way_their_normals_say() {
+        let square = [(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (0.0, 2.0)];
+        let reversed: Vec<_> = square.iter().rev().copied().collect();
+        for pts in [&square[..], &reversed] {
+            let mesh = Builder::prism_mesh(pts, 1.0, 0.5);
+            let at = |id: bevy::mesh::MeshVertexAttribute| mesh.attribute(id).and_then(|a| a.as_float3()).unwrap().to_vec();
+            let (pos, nor) = (at(Mesh::ATTRIBUTE_POSITION), at(Mesh::ATTRIBUTE_NORMAL));
+            let idx: Vec<usize> = mesh.indices().unwrap().iter().collect();
+            for t in idx.chunks_exact(3) {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(pos[i]));
+                assert!((b - a).cross(c - a).dot(Vec3::from(nor[t[0]])) > 0.0);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

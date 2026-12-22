@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || crate::prueba_personas::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -73,6 +73,16 @@ pub fn prueba_explosion() -> bool {
 /// Prueba corta de la fase 4: quita media planta baja y hace fotos seguidas.
 pub fn prueba_derrumbe() -> bool {
     std::env::var("OC_PRUEBA").is_ok_and(|v| v == "derrumbe" || v == "impacto")
+}
+
+/// Prueba corta del monumento: misiles a la base hasta que cae.
+pub fn prueba_monumento() -> bool {
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "monumento")
+}
+
+/// Prueba corta de paso: el jugador recorre andando la zona nueva.
+pub fn prueba_paseo() -> bool {
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "paseo")
 }
 
 /// Arranque del jugador en la escena: al norte de los edificios, sin taparlos.
@@ -213,6 +223,10 @@ impl Plugin for DiagPlugin {
                 .add_systems(Last, medir_retardo);
         } else if prueba_explosion() {
             app.insert_resource(EscenaPrueba).init_resource::<Reaccion>().add_systems(Last, contar_explosiones).add_systems(Update, probar_reaccion.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if prueba_paseo() {
+            app.insert_resource(EscenaPrueba).add_systems(Update, probar_paseo.after(crate::player::player_input).before(teclas));
+        } else if prueba_monumento() {
+            app.insert_resource(EscenaPrueba).add_systems(Update, probar_monumento.before(teclas));
         } else if prueba_derrumbe() {
             app.insert_resource(EscenaPrueba).add_systems(Update, probar_derrumbe.before(teclas));
         } else if prueba_activa() {
@@ -1032,7 +1046,8 @@ fn probar_reaccion(
 const FOTOS_DERRUMBE: [f32; 9] = [0.05, 0.3, 0.6, 1.0, 1.5, 2.2, 3.2, 5.0, 12.0];
 
 /// `OC_PRUEBA=derrumbe`: desde la plaza, sin interfaz de por medio, rompe la
-/// mitad este de la planta baja del primer objetivo.
+/// mitad este de la planta baja del primer objetivo; con `OC_PRUEBA_FACHADA=1`,
+/// la mitad oeste del segundo, donde está la fachada de detalle.
 #[allow(clippy::too_many_arguments)]
 fn probar_derrumbe(
     mut commands: Commands,
@@ -1048,7 +1063,8 @@ fn probar_derrumbe(
 ) {
     use bevy::render::view::screenshot::{save_to_disk, Screenshot};
     *vida = PlayerHealth::default();
-    let Some(id) = catalog.0.iter().find(|(_, e)| e.folder == OBJETIVOS[0]).map(|(id, _)| *id) else { return };
+    let fachada = std::env::var_os("OC_PRUEBA_FACHADA").is_some();
+    let Some(id) = catalog.0.iter().find(|(_, e)| e.folder == OBJETIVOS[usize::from(fachada)]).map(|(id, _)| *id) else { return };
     let Some(p) = parcels.0.get_mut(&id) else { return };
     let root = crate::parcel::parcel_transform(&p.placement);
     // `OC_PRUEBA=impacto`: un misil a un segundo piso, visto de cerca.
@@ -1072,6 +1088,9 @@ fn probar_derrumbe(
         *modo = CameraMode::Fly;
         let c = root.translation;
         *t = Transform::from_xyz(c.x + 12.0, 11.0, c.z - 29.0).looking_at(Vec3::new(c.x + 4.0, 8.0, c.z), Vec3::Y);
+        if fachada {
+            *t = Transform::from_xyz(c.x - 14.0, 9.0, c.z - 27.0).looking_at(Vec3::new(c.x - 4.0, 9.5, c.z), Vec3::Y);
+        }
         if let Some((at, n)) = impacto {
             *t = Transform::from_translation(at + n * 9.0 + n.cross(Vec3::Y) * 7.5 + Vec3::Y * 2.2).looking_at(at, Vec3::Y);
         }
@@ -1099,7 +1118,7 @@ fn probar_derrumbe(
             .filter(|n| !n.is_ground_anchor)
             .filter(|n| {
                 p.graph.boxes(n.id).iter().any(|b| {
-                    b[1] - b[4] / 2.0 < 0.3 && b[4] > 0.5 && root.transform_point(Vec3::new(b[0], b[1], b[2])).x > root.translation.x
+                    b[1] - b[4] / 2.0 < 0.3 && b[4] > 0.5 && (root.transform_point(Vec3::new(b[0], b[1], b[2])).x > root.translation.x) != fachada
                 })
             })
             .map(|n| n.id)
@@ -1118,6 +1137,123 @@ fn probar_derrumbe(
         let caidos = p.graph.nodes().iter().filter(|n| n.state == NodeState::Collapsed).count();
         let _ = std::fs::write("logs/derrumbe.txt", format!("{caidos} de {} piezas caidas\n", p.graph.nodes().len()));
         salir.write(AppExit::Success);
+    }
+}
+
+/// `OC_PRUEBA=monumento`: un misil cada medio segundo a la base del pedestal,
+/// fotos cada dos segundos y recuento de lo que queda en pie.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn probar_monumento(
+    mut commands: Commands,
+    time: Res<Time>,
+    real: Res<Time<Real>>,
+    mut vida: ResMut<PlayerHealth>,
+    mut modo: ResMut<CameraMode>,
+    mut cam: Query<(&mut MainCamera, &mut Transform)>,
+    piezas: Query<(&city_render::breakable::Breakable, &GlobalTransform, Has<city_render::breakable::Fallen>)>,
+    mut st: Local<(Option<f32>, usize, usize, String)>,
+    mut salir: MessageWriter<AppExit>,
+) {
+    use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+    use city_render::breakable::PropKind;
+    const MISILES: usize = 10;
+    *vida = PlayerHealth::default();
+    let centro = Vec3::new(388.0, 0.0, 212.0);
+    if let Ok((mut mc, mut t)) = cam.single_mut() {
+        *modo = CameraMode::Fly;
+        *t = Transform::from_xyz(374.0, 6.5, 228.0).looking_at(centro + Vec3::Y * 5.0, Vec3::Y);
+        let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
+        (mc.yaw, mc.pitch) = (yaw, pitch);
+    }
+    if real.elapsed_secs_f64() < CALENTAMIENTO_S {
+        return;
+    }
+    let ahora = time.elapsed_secs();
+    let t0 = *st.0.get_or_insert(ahora);
+    let dt = ahora - t0;
+    if dt >= st.2 as f32 * 2.0 {
+        let _ = std::fs::create_dir_all("logs");
+        let (mut en_pie, mut caidas, mut estatuas) = (0, 0, String::new());
+        for (b, gt, caida) in &piezas {
+            let p = gt.translation();
+            if p.xz().distance(centro.xz()) > 40.0 {
+                continue;
+            }
+            match b.kind {
+                PropKind::Stone if p.xz().distance(centro.xz()) < 6.0 && !caida => en_pie += 1,
+                PropKind::Stone if caida => caidas += 1,
+                PropKind::Statue => estatuas += &format!(" y={:.1}{}", p.y, if caida { " caida" } else { "" }),
+                _ => {}
+            }
+        }
+        st.3 += &format!("{dt:5.1} s: {en_pie} piedras en pie, {caidas} caidas enteras; estatuas:{estatuas}\n");
+        let _ = std::fs::write("logs/monumento.txt", &st.3);
+        commands.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("logs/monumento-{:02}.png", st.2)));
+        st.2 += 1;
+    }
+    if st.1 < MISILES && dt > 1.0 + st.1 as f32 * 0.5 {
+        // Reparte los disparos por el frente y los lados, a la primera hilada.
+        let a = 0.3 + st.1 as f32 * 0.62;
+        let lejos = centro + Vec3::new(a.cos() * 9.0, 1.3, a.sin() * 9.0);
+        spawn_test_missile(&mut commands, lejos, (centro + Vec3::Y * 1.2 - lejos).normalize());
+        st.1 += 1;
+    }
+    if dt > 13.0 {
+        salir.write(AppExit::Success);
+    }
+}
+
+/// Puntos (x, z) del paseo: rodea el estanque por fuera, pasa pegado a la
+/// tienda y la fachada y vuelve al norte. El último está dentro del agua: ahí
+/// no se debe poder llegar.
+const PASEO: [(f32, f32); 17] = [
+    (372.0, 197.0), (364.0, 203.0), (361.0, 214.0), (359.5, 223.5), (376.5, 226.8), (377.0, 234.0), (388.0, 235.0), (404.0, 235.5),
+    (409.5, 236.8), (414.0, 236.6), (410.0, 229.0), (410.0, 221.0), (415.0, 214.0), (412.0, 203.0), (401.0, 194.5), (388.0, 195.0),
+    (388.0, 206.0),
+];
+
+/// `OC_PRUEBA=paseo`: corre de punto en punto. Si tarda demasiado lo anota,
+/// se coloca en el punto y sigue.
+#[allow(clippy::type_complexity)]
+fn probar_paseo(
+    mut commands: Commands,
+    time: Res<Time>,
+    real: Res<Time<Real>>,
+    mut vida: ResMut<PlayerHealth>,
+    mut jugador: Query<(&mut city_physics::character::MoveIntent, &mut Transform), With<city_physics::character::PlayerCharacter>>,
+    mut st: Local<(usize, f32, String)>,
+    mut salir: MessageWriter<AppExit>,
+) {
+    use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+    const LIMITE_S: f32 = 9.0;
+    *vida = PlayerHealth::default();
+    let Ok((mut intent, mut t)) = jugador.single_mut() else { return };
+    if real.elapsed_secs_f64() < CALENTAMIENTO_S {
+        return;
+    }
+    let ahora = time.elapsed_secs();
+    let Some(&(x, z)) = PASEO.get(st.0) else {
+        let _ = std::fs::write("logs/paseo.txt", &st.2);
+        salir.write(AppExit::Success);
+        return;
+    };
+    if st.1 == 0.0 {
+        st.1 = ahora;
+    }
+    let falta = Vec2::new(x, z) - t.translation.xz();
+    *intent = city_physics::character::MoveIntent { direction: Vec3::new(falta.x, 0.0, falta.y).normalize_or_zero(), run: true, jump: false };
+    let tarda = ahora - st.1 > LIMITE_S;
+    if falta.length() < 0.8 || tarda {
+        let _ = std::fs::create_dir_all("logs");
+        let p = t.translation;
+        let linea = format!("{:2} ({x:.1}, {z:.1}): {} en {:.1} s; esta en ({:.1}, {:.1}, {:.1})\n", st.0, if tarda { "NO LLEGA" } else { "llega" }, ahora - st.1, p.x, p.y, p.z);
+        st.2 += &linea;
+        commands.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("logs/paseo-{:02}.png", st.0)));
+        if tarda {
+            t.translation = Vec3::new(x, 1.0, z);
+        }
+        st.0 += 1;
+        st.1 = ahora;
     }
 }
 
