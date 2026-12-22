@@ -422,7 +422,6 @@ impl Plugin for WeaponPlugin {
 fn spawn_hud(mut commands: Commands) {
     // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1` (la mira
     // sigue existiendo para quien la consulta, pero oculta y sin ayuda).
-    let hide = std::env::var_os("OC_HIDE_HUD").is_some();
     commands.spawn((
         Crosshair,
         Text::new("+"),
@@ -443,23 +442,6 @@ fn spawn_hud(mut commands: Commands) {
             ..default()
         },
         Visibility::Hidden,
-    ));
-    if hide {
-        return;
-    }
-    commands.spawn((
-        Text::new("1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar"),
-        TextFont {
-            font_size: bevy::text::FontSize::Px(15.0),
-            ..default()
-        },
-        TextColor(Color::srgba(1.0, 1.0, 1.0, 0.75)),
-        Node {
-            position_type: PositionType::Absolute,
-            right: Val::Px(16.0),
-            bottom: Val::Px(16.0),
-            ..default()
-        },
     ));
 }
 

@@ -137,6 +137,11 @@ enum HudText {
     Zone,
     MenuSummary,
     MenuStatus,
+    MenuShake,
+    /// Velocidad y estado del vehículo; oculto a pie.
+    Speed,
+    /// Controles de lo que se está haciendo.
+    Hints,
 }
 
 #[derive(Component)]
@@ -214,7 +219,7 @@ fn spawn_hud(mut commands: Commands) {
     // Vida + arma, arriba a la izquierda (las estrellas van a la derecha).
     commands
         .spawn((
-            panel_node(16.0, 14.0, 216.0),
+            panel_node(16.0, 14.0, 250.0),
             BackgroundColor(PANEL_BG),
             BorderColor::all(PANEL_BORDER),
             ZIndex(20),
@@ -247,13 +252,40 @@ fn spawn_hud(mut commands: Commands) {
             });
             p.spawn((
                 HudText::Weapon,
-                text_node("", 19.0, Color::srgb(1.0, 0.9, 0.55)),
+                text_node("", 17.0, Color::srgb(1.0, 0.9, 0.55)),
+                TextLayout::linebreak(LineBreak::NoWrap),
             ));
             p.spawn(text_node(
                 "Esc/P: pausa\nF5 guardar - F9 cargar",
                 13.0,
                 Color::srgba(1.0, 1.0, 1.0, 0.62),
             ));
+        });
+    // Abajo a la derecha: velocidad (al conducir) sobre los controles, cada una en su pastilla
+    // oscura para que se lean sobre la piedra clara.
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(16.0),
+                bottom: Val::Px(16.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexEnd,
+                row_gap: Val::Px(6.0),
+                ..default()
+            },
+            ZIndex(20),
+        ))
+        .with_children(|p| {
+            for (marker, size, color) in [(HudText::Speed, 22.0, Color::srgb(0.96, 0.96, 0.93)), (HudText::Hints, 15.0, Color::srgba(1.0, 1.0, 1.0, 0.85))] {
+                p.spawn((
+                    marker,
+                    text_node("", size, color),
+                    TextLayout::linebreak(LineBreak::NoWrap),
+                    Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() },
+                    BackgroundColor(PANEL_BG),
+                ));
+            }
         });
     spawn_minimap(&mut commands);
     spawn_pause_menu(&mut commands);
@@ -595,7 +627,7 @@ const MENU_ACTIONS: [(MenuAction, &str); 5] = [
     (MenuAction::Resume, "Continuar"),
     (MenuAction::Save, "Guardar partida  (F5)"),
     (MenuAction::Load, "Cargar partida  (F9)"),
-    (MenuAction::Shake, "Sacudida de cámara: sí / no  (K)"),
+    (MenuAction::Shake, ""),
     (MenuAction::Quit, "Salir al escritorio"),
 ];
 
@@ -654,7 +686,10 @@ fn spawn_pause_menu(commands: &mut Commands) {
                         BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.16)),
                     ))
                     .with_children(|b| {
-                        b.spawn(text_node(label, 20.0, Color::srgb(0.96, 0.96, 0.94)));
+                        let mut text = b.spawn(text_node(label, 20.0, Color::srgb(0.96, 0.96, 0.94)));
+                        if action == MenuAction::Shake {
+                            text.insert(HudText::MenuShake);
+                        }
                     });
                 }
                 p.spawn((
@@ -964,8 +999,10 @@ fn hud_update(
     grip: Res<GripState>,
     ammo: Res<Ammo>,
     alert: Res<Alert>,
+    (driving, shake): (Res<Driving>, Res<crate::shake::CameraShake>),
+    cars: Query<(&Vehicle, &VehicleDamage)>,
     player: Query<&Transform, With<PlayerCharacter>>,
-    mut texts: Query<(&HudText, &mut Text)>,
+    mut texts: Query<(&HudText, &mut Text, &mut Node), Without<HealthFill>>,
     mut fill: Query<(&mut Node, &mut BackgroundColor), With<HealthFill>>,
     mut vignette: Query<&mut BackgroundColor, (With<DamageVignette>, Without<HealthFill>)>,
     mut last: Local<HashMap<&'static str, String>>,
@@ -973,10 +1010,10 @@ fn hud_update(
     let hp = health.hp.round() as i32;
     let weapon = match ammo.reloading {
         Some((kind, _)) if kind == grip.kind => {
-            format!("{}  recargando...", grip.kind.short_label())
+            format!("{}  cargando", grip.kind.short_label())
         }
         _ => format!(
-            "{}  {} / inf",
+            "{}  {} / ∞",
             grip.kind.short_label(),
             ammo.mag[grip.kind.index()]
         ),
@@ -997,7 +1034,20 @@ fn hud_update(
         ammo.mag[grip.kind.index()],
         alert.0.level
     );
-    let wanted: [(&'static str, HudText, String); 4] = [
+    let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg)| {
+        let drift = if v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
+        format!("{:.0} km/h | estado {:.0}%{drift}", v.speed_ms.abs() * 3.6, dmg.health * 100.0)
+    });
+    let hints = if driving.0.is_some() {
+        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - F: bajar"
+    } else {
+        "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo"
+    };
+    let shake = format!("Sacudida de cámara: {}  (K)", if shake.enabled { "sí" } else { "no" });
+    let wanted: [(&'static str, HudText, String); 7] = [
+        ("speed", HudText::Speed, speed),
+        ("hints", HudText::Hints, hints.into()),
+        ("shake", HudText::MenuShake, shake),
         ("health", HudText::Health, format!("Vida {hp}")),
         ("weapon", HudText::Weapon, weapon),
         ("zone", HudText::Zone, zone),
@@ -1006,9 +1056,11 @@ fn hud_update(
     for (key, marker, value) in wanted {
         if last.get(key) != Some(&value) {
             last.insert(key, value.clone());
-            for (m, mut t) in &mut texts {
+            for (m, mut t, mut node) in &mut texts {
                 if *m == marker {
                     t.0 = value.clone();
+                    // Sin texto no queda la pastilla vacía.
+                    node.display = if value.is_empty() { Display::None } else { Display::Flex };
                 }
             }
         }

@@ -143,36 +143,17 @@ struct Fleeing {
 #[derive(Component, Debug)]
 struct HitCooldown(f32);
 
-#[derive(Component)]
-struct SpeedHud;
-
 pub struct DrivingPlugin;
 
 impl Plugin for DrivingPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Notice>()
-            .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, speed_hud).chain().run_if(crate::hud::not_paused),
+                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke).chain().run_if(crate::hud::not_paused),
             )
             .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
     }
-}
-
-fn spawn_hud(mut commands: Commands) {
-    commands.spawn((
-        SpeedHud,
-        Text::new(""),
-        TextFont { font_size: bevy::text::FontSize::Px(22.0), ..default() },
-        TextColor(Color::srgb(0.95, 0.95, 0.92)),
-        Node {
-            position_type: PositionType::Absolute,
-            right: Val::Px(18.0),
-            bottom: Val::Px(44.0),
-            ..default()
-        },
-    ));
 }
 
 /// Medidas físicas de un vehículo del tráfico, por su caja de choque.
@@ -690,24 +671,6 @@ fn fleeing(
             commands.entity(e).remove::<HitCooldown>();
         }
     }
-}
-
-/// Velocímetro y estado de la carrocería mientras se conduce.
-fn speed_hud(
-    driving: Res<Driving>,
-    cars: Query<(&Vehicle, &VehicleDamage)>,
-    mut hud: Query<&mut Text, With<SpeedHud>>,
-) {
-    let Ok(mut text) = hud.single_mut() else { return };
-    let Some((vehicle, dmg)) = driving.0.and_then(|e| cars.get(e).ok()) else {
-        if !text.0.is_empty() {
-            text.0.clear();
-        }
-        return;
-    };
-    let kmh = (vehicle.speed_ms.abs() * 3.6).round() as i32;
-    let drift = if vehicle.slip_ms.abs() > 2.6 { "  derrape!" } else { "" };
-    text.0 = format!("{kmh} km/h | estado {}%{drift}", (dmg.health * 100.0).round() as i32);
 }
 
 /// Piloto automático de capturas (`OC_DRIVE_DEMO=1`, ver cabecera del módulo).
