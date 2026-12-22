@@ -412,7 +412,7 @@ impl Plugin for WeaponPlugin {
             // escriba los huesos y antes de propagar transformaciones.
             .add_systems(
                 PostUpdate,
-                apply_grips
+                (apply_grips, hold_sidearms)
                     .after(AnimationSystems)
                     .before(TransformSystems::Propagate),
             );
@@ -1485,6 +1485,94 @@ fn apply_grips(
     let Some(arms) = find_arm_bones(root, &children, &names) else {
         return;
     };
+    pose_arms(root_gt, &grip, &arms, &parents, &globals, &mut transforms, *debug_frame == 240);
+}
+
+/// Pistola de los agentes: en la mano con la boca baja y, si toca, apuntando
+/// al frente. Usa los mismos agarres que el jugador.
+#[derive(Component)]
+pub struct Sidearm {
+    pub drawn: bool,
+    pub aim: bool,
+    /// Altura de los pies respecto al origen del agente (m).
+    feet_y: f32,
+    grip: GripState,
+    group: Option<Entity>,
+}
+
+impl Sidearm {
+    pub fn new(feet_y: f32) -> Self {
+        let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2] };
+        Self { drawn: false, aim: false, feet_y, grip, group: None }
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn hold_sidearms(
+    time: Res<Time>,
+    mut commands: Commands,
+    assets: Option<Res<AssetServer>>,
+    mut agents: Query<(Entity, &mut Sidearm, Has<crate::driving::KnockedDown>), Without<PlayerVisualRoot>>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    parents: Query<&ChildOf>,
+    globals: Query<&GlobalTransform>,
+    mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
+) {
+    let Some(assets) = assets else { return };
+    let dt = time.delta_secs().min(0.05);
+    let kind = WeaponKind::Pistol;
+    for (e, mut arm, down) in &mut agents {
+        let held = arm.drawn && !down;
+        let ease = |now: f32, to: f32, k: f32| now + (to - now) * (1.0 - (-dt * k).exp());
+        arm.grip.grip_weight = if down { 0.0 } else { ease(arm.grip.grip_weight, held as u8 as f32, 6.0) };
+        arm.grip.aim_weight = ease(arm.grip.aim_weight, (held && arm.aim) as u8 as f32, 7.0);
+        let group = match arm.group {
+            Some(g) => g,
+            None if held => {
+                let (file, scale, offset, yaw) = kind.model();
+                let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("quaternius/{file}.glb")));
+                let g = commands
+                    .spawn((Name::new("pistola del agente"), Transform::default(), Visibility::Hidden, ChildOf(e)))
+                    .with_child((WorldAssetRoot(scene), Transform::from_translation(offset).with_rotation(Quat::from_rotation_y(yaw)).with_scale(scale), Visibility::default()))
+                    .id();
+                arm.group = Some(g);
+                continue;
+            }
+            None => continue,
+        };
+        let (aim_pos, carry_pos, carry_rot) = kind.pose();
+        let w = arm.grip.aim_weight;
+        let pos = carry_pos.lerp(aim_pos, w) + Vec3::Y * arm.feet_y;
+        let rot = carry_rot.slerp(Quat::IDENTITY, w);
+        if let Ok(mut t) = transforms.get_mut(group) {
+            *t = Transform::from_translation(pos).with_rotation(rot);
+        }
+        let shown = arm.grip.grip_weight > 0.35;
+        commands.entity(group).insert(if shown { Visibility::Inherited } else { Visibility::Hidden });
+        if arm.grip.grip_weight < 0.02 {
+            continue;
+        }
+        for i in 0..2 {
+            arm.grip.grips[i] = pos + rot * kind.grips()[i];
+            arm.grip.hand_dirs[i] = (rot * kind.hand_dirs()[i]).normalize_or_zero();
+        }
+        if let (Ok(gt), Some(arms)) = (globals.get(e), find_arm_bones(e, &children, &names)) {
+            pose_arms(gt, &arm.grip, &arms, &parents, &globals, &mut transforms, false);
+        }
+    }
+}
+
+/// Lleva los brazos `arms` del cuerpo situado en `root_gt` a los agarres.
+fn pose_arms(
+    root_gt: &GlobalTransform,
+    grip: &GripState,
+    arms: &[ArmBones; 2],
+    parents: &Query<&ChildOf>,
+    globals: &Query<&GlobalTransform>,
+    transforms: &mut Query<&mut Transform, Without<PlayerVisualRoot>>,
+    report: bool,
+) {
     let root_rot = root_gt.rotation();
     let w = grip.grip_weight.clamp(0.0, 1.0);
 
@@ -1526,7 +1614,7 @@ fn apply_grips(
         if to_target.length() > max_reach {
             target = shoulder + to_target.normalize_or_zero() * max_reach;
         }
-        if std::env::var_os("OC_GRIP_DEBUG").is_some() && *debug_frame == 240 {
+        if report && std::env::var_os("OC_GRIP_DEBUG").is_some() {
             info!(
                 "agarre {}: hombro {:?} objetivo {:?} distancia {:.3} alcance {:.3}",
                 if i == 0 { "R" } else { "L" },

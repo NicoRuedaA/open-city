@@ -15,6 +15,7 @@ pub mod parcel;
 pub mod pedestrian;
 pub mod people;
 pub mod police;
+pub mod ragdoll;
 pub mod rocketbox;
 pub mod shake;
 pub mod sound;

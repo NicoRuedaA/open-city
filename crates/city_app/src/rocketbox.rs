@@ -281,6 +281,8 @@ pub struct RocketboxAvatar {
     speed_smooth: f32,
     ground_y: f32,
     air: f32,
+    /// Tiempo sin subir ni bajar (s).
+    level_s: f32,
 }
 
 impl RocketboxAvatar {
@@ -304,6 +306,7 @@ impl RocketboxAvatar {
             speed_smooth: 0.0,
             ground_y: f32::NAN,
             air: 0.0,
+            level_s: 0.0,
         }
     }
 
@@ -702,7 +705,10 @@ fn drive_animation(
         // En el aire si sube/cae rápido o está claramente sobre su cota de
         // suelo (en el ápice vy ≈ 0 pero sigue en el aire). Las escaleras
         // de los peatones suben despacio y no disparan esto.
-        if avatar.ground_y.is_nan() || (vy.abs() < 0.5 && pos.y <= avatar.ground_y + 0.05) {
+        // Quien lleva un rato sin subir ni bajar está en el suelo, a la cota que
+        // sea: recién creado, la primera cota leída es la del origen del mundo.
+        avatar.level_s = if vy.abs() < 0.05 { avatar.level_s + dt } else { 0.0 };
+        if avatar.ground_y.is_nan() || avatar.level_s > 0.3 || (vy.abs() < 0.5 && pos.y <= avatar.ground_y + 0.05) {
             avatar.ground_y = pos.y;
         }
         let air_target = if pos.y > avatar.ground_y + 0.12 && (vy.abs() > 0.8 || pos.y > avatar.ground_y + 0.2) { 1.0 } else { 0.0 };

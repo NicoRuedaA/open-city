@@ -891,6 +891,8 @@ struct Caso {
     punto: Vec3,
     fase: u8,
     t: f32,
+    /// Ya se ha hecho la foto en pleno vuelo.
+    volando: bool,
 }
 
 #[derive(Resource, Default)]
@@ -986,6 +988,7 @@ fn probar_reaccion(
                 ojo: Vec3::new(347.0, 4.2, 257.5),
                 punto: Vec3::ZERO,
                 fase: 3,
+                volando: false,
                 t: ahora,
             });
             return;
@@ -1024,6 +1027,7 @@ fn probar_reaccion(
             },
             punto: cerca + lado * 1.2,
             fase: 0,
+            volando: false,
             t: ahora,
         });
     }
@@ -1031,6 +1035,14 @@ fn probar_reaccion(
     if let Ok((mut mc, mut t)) = cam.single_mut() {
         *modo = CameraMode::Fly;
         *t = Transform::from_translation(c.ojo).looking_at(c.antes.translation + Vec3::Y, Vec3::Y);
+        // A una persona se la sigue de cerca: interesa cómo cae.
+        if c.fase == 2
+            && ["multitud", "peaton"].iter().any(|k| c.nombre.ends_with(k))
+            && let Ok((p, ..)) = estado.get(c.objetivo)
+        {
+            let lado = (c.ojo - c.antes.translation).with_y(0.0).normalize_or(Vec3::Z);
+            *t = Transform::from_translation(p.translation + lado * 2.6 + Vec3::Y * 1.7).looking_at(p.translation, Vec3::Y);
+        }
         let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
         (mc.yaw, mc.pitch) = (yaw, pitch);
     }
@@ -1064,6 +1076,10 @@ fn probar_reaccion(
             let linea = format!("bala: explosiones tras 12 balas, {}; agujeros {} en {:?}\n", r.explosiones, agujeros.len(), agujeros.first());
             r.texto += &linea;
             r.caso = None;
+        }
+        2 if ahora - c.t > 0.45 && !c.volando => {
+            c.volando = true;
+            foto(&mut commands, format!("{}-durante", c.nombre));
         }
         2 if ahora - c.t > 3.0 => {
             foto(&mut commands, format!("{}-despues", c.nombre));

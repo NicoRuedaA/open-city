@@ -93,6 +93,8 @@ pub struct KnockedDown {
     spin: f32,
     /// Ya ha dejado su mancha.
     bled: bool,
+    /// Veces que otro golpe lo ha vuelto a lanzar.
+    pushes: u32,
 }
 
 impl KnockedDown {
@@ -108,7 +110,18 @@ impl KnockedDown {
             start: t.translation,
             spin: 5.0,
             bled: false,
+            pushes: 0,
         }
+    }
+
+    /// Cuántas veces lo han lanzado y a qué velocidad va (`crate::ragdoll`).
+    pub fn push(&self) -> (u32, Vec3) {
+        (self.pushes, self.vel)
+    }
+
+    /// Cota del suelo bajo el cuerpo.
+    pub fn ground_y(&self) -> f32 {
+        self.floor_y - 0.15
     }
 
     /// Otro golpe estando ya caído: tarda más en levantarse y, si es fuerte
@@ -118,6 +131,7 @@ impl KnockedDown {
         if !self.airborne && vel.length() > 2.5 {
             self.vel = vel;
             self.airborne = true;
+            self.pushes += 1;
         }
     }
 }

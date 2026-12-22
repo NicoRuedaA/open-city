@@ -96,7 +96,7 @@ impl Plugin for TrafficPlugin {
         app.init_resource::<TrafficConfig>()
             .add_systems(Startup, spawn_traffic)
             .add_systems(FixedUpdate, (step_traffic, step_train).run_if(crate::diag::ia_encendida))
-            .add_systems(Update, update_lamps.run_if(crate::hud::not_paused));
+            .add_systems(Update, (update_lamps, clear_jams.run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
     }
 }
 
@@ -292,11 +292,13 @@ fn step_traffic(
     mut traffic: ResMut<Traffic>,
     mut bus: ResMut<BusState>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
-    player_cars: Query<(&GlobalTransform, &city_physics::vehicle::VehicleSpec)>,
+    player_cars: Query<(Entity, &GlobalTransform, &city_physics::vehicle::VehicleSpec, Option<&LinearVelocity>)>,
+    driving: Option<Res<crate::player::Driving>>,
     peds: Query<(&Transform, &crate::pedestrian::Pedestrian)>,
     crowd: Query<&Transform, With<crate::rocketbox::RocketboxPed>>,
     mut cars: Query<(&AiCar, &mut Transform), (Without<crate::pedestrian::Pedestrian>, Without<crate::rocketbox::RocketboxPed>)>,
     mut obstacles: Local<[Vec<Obstacle>; 2]>,
+    mut swerve: Local<std::collections::HashMap<(usize, usize), (f32, f32)>>,
 ) {
     // Obstáculos repartidos por zona (0 distrito, 1 plaza) con margen de
     // 35 m sobre la frontera x=256: cada simulación solo comprueba los
@@ -314,24 +316,26 @@ fn step_traffic(
         }
     };
     for t in &player {
-        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4 });
+        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4, fixed: false });
     }
     // Los vehículos físicos ocupan lo que miden: una fila de círculos a lo largo.
-    for (t, spec) in &player_cars {
+    for (e, t, spec, vel) in &player_cars {
+        // Quemado o abandonado: no se va a mover, hay que rodearlo.
+        let fixed = driving.as_ref().is_none_or(|d| d.0 != Some(e)) && vel.is_none_or(|v| v.0.length() < 0.3);
         let half = spec.size_m / 2.0;
         let n = ((half.z - half.x) / half.x).ceil().max(1.0) as i32;
         for i in -n..=n {
             let p = t.transform_point(Vec3::Z * (half.z - half.x) * i as f32 / n as f32);
-            push(Obstacle { pos: [p.x, p.z], radius: half.x });
+            push(Obstacle { pos: [p.x, p.z], radius: half.x, fixed });
         }
     }
     for (t, p) in &peds {
         if p.placed && t.translation.y < 2.0 {
-            push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35 });
+            push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false });
         }
     }
     for t in &crowd {
-        push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35 });
+        push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false });
     }
     let dt = time.delta_secs();
     for (i, sim) in traffic.0.iter_mut().enumerate() {
@@ -360,7 +364,44 @@ fn step_traffic(
         let v = &sim.vehicles[i];
         let (c, d) = sim.pose(v);
         t.translation = Vec3::new(c[0], car.y, c[1]);
+        // Al cambiar de lado gira el morro hacia donde va.
+        let (lateral, yaw) = swerve.entry((car.sim, car.id)).or_insert((v.lateral, 0.0));
+        let side = (v.lateral - *lateral) / dt.max(1e-4);
+        *lateral = v.lateral;
+        let want = if v.v > 0.2 && side.abs() < 10.0 { side.atan2(v.v.max(1.5)).clamp(-0.45, 0.45) } else { 0.0 };
+        *yaw += (want - *yaw) * (dt * 5.0).min(1.0);
         t.look_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y);
+        t.rotate_y(-*yaw);
+    }
+}
+
+/// Lejos y a la espalda de la cámara (o muy lejos): se puede quitar o mover
+/// algo sin que se note.
+pub fn unseen(cam: &Transform, p: Vec3) -> bool {
+    let to = p - cam.translation;
+    let d = to.length();
+    d > 130.0 || (d > 18.0 && cam.forward().dot(to / d.max(0.1)) < 0.3)
+}
+
+/// Más que la espera de cualquier semáforo.
+const STUCK_S: f32 = 50.0;
+
+/// Atasco sin salida: el coche que lleva mucho parado pasa a otra calle libre,
+/// cuando no se le ve. El autobús, que va por su ruta, se queda.
+fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic>, cam: Query<&Transform, With<crate::player::MainCamera>>, cars: Query<(&AiCar, &Transform), Without<crate::police::PoliceCar>>) {
+    *wait -= time.delta_secs();
+    let Ok(cam) = cam.single() else { return };
+    if *wait > 0.0 {
+        return;
+    }
+    *wait = 0.7;
+    let at = [cam.translation.x, cam.translation.z];
+    for (car, t) in &cars {
+        let sim = &mut traffic.0[car.sim];
+        let id = car.id as u32;
+        if sim.waiting_s(id) > STUCK_S && unseen(cam, t.translation) && sim.index_of(id).is_some_and(|i| sim.vehicles[i].length < 6.0) && sim.relocate(id, at, 70.0) {
+            return;
+        }
     }
 }
 

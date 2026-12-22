@@ -785,18 +785,26 @@ fn burn_cars(
     }
 }
 
-/// Los calcinados dejan de humear y, si hay demasiados, se retira el más
-/// viejo que esté lejos del jugador.
+/// Tiempo tras el que la grúa se lleva un calcinado, si nadie lo ve (s).
+const TOWED_S: f32 = 80.0;
+
+/// Los calcinados dejan de humear y se retiran al rato, cuando no se les ve. Si
+/// hay demasiados, antes: el más viejo que esté lejos del jugador.
 fn wrecks(
     time: Res<Time>,
     mut commands: Commands,
     driving: Res<crate::player::Driving>,
     player: Query<&Transform, With<PlayerCharacter>>,
+    cam: Query<&Transform, With<crate::player::MainCamera>>,
     mut q: Query<(Entity, &Transform, &mut Wreck, &mut VehicleDamage), Without<PlayerCharacter>>,
 ) {
-    for (_, _, mut w, mut dmg) in &mut q {
+    for (e, t, mut w, mut dmg) in &mut q {
         w.0 += time.delta_secs();
         dmg.burnt_out = w.0 > WRECK_SMOKE_S;
+        if w.0 > TOWED_S && driving.0 != Some(e) && cam.single().is_ok_and(|c| crate::traffic::unseen(c, t.translation)) {
+            commands.entity(e).despawn();
+            return;
+        }
     }
     if q.iter().len() <= MAX_WRECKS {
         return;

@@ -53,6 +53,9 @@ pub struct Lane {
     pub from: Option<LaneId>,
     /// Tramos (s inicial y final) donde no se para una cola: pasos de peatones.
     pub keep_clear: Vec<[f32; 2]>,
+    /// Cuánto puede salirse del eje un coche para rodear algo, a izquierda y a
+    /// derecha (m), sin pisar bordillo ni mediana.
+    pub room: [f32; 2],
 }
 
 impl Lane {
@@ -63,7 +66,7 @@ impl Lane {
             cum.push(cum.last().unwrap() + d);
         }
         let length = *cum.last().unwrap();
-        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, keep_clear: Vec::new() }
+        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] } }
     }
 
     /// Punto y dirección unitaria a la distancia `s` del inicio (acotada al carril).
@@ -369,6 +372,11 @@ impl LaneGraph {
                         let p1 = [pt[0] - h[0] * trim_to + right[0] * off, pt[1] - h[1] * trim_to + right[1] * off];
                         let id = lanes.len();
                         let mut lane = Lane::new(id as u32, LaneKind::Road, vec![p0, p1], st.speed);
+                        lane.room = match (si, k) {
+                            (0, 0) => [0.9, 4.2],
+                            (0, _) => [4.4, 0.8],
+                            _ => [off + 2.9, 0.8],
+                        };
                         if si == 0 {
                             for x in PLAZA_CROSSINGS_X {
                                 let s = (x - p0[0]) / h[0];
@@ -660,7 +668,13 @@ struct Destination {
 pub struct Obstacle {
     pub pos: [f32; 2],
     pub radius: f32,
+    /// No se va a quitar solo (coche quemado o abandonado): se rodea.
+    pub fixed: bool,
 }
+
+/// Hasta dónde mira un coche para rodear un obstáculo y hueco que le deja (m).
+const DODGE_AHEAD_M: f32 = 26.0;
+const DODGE_GAP_M: f32 = 0.3;
 
 /// Parámetros del IDM (Treiber et al., 2000, tabla I, tráfico urbano). Valores provisionales.
 pub const IDM_A: f32 = 1.0;
@@ -683,6 +697,14 @@ pub struct TrafficSim {
     /// Buffers de trabajo de `step`, reutilizados entre pasos (64 Hz).
     scratch_acc: Vec<f32>,
     scratch_lateral: Vec<f32>,
+    /// Coches rodeando algo y a qué distancia del eje van (m).
+    dodges: std::collections::BTreeMap<u32, f32>,
+    /// Tiempo que lleva parado cada vehículo (s).
+    waiting: std::collections::BTreeMap<u32, f32>,
+    /// Aparcados en su carril ([`Self::park`]): los demás los rodean.
+    parked: std::collections::BTreeSet<u32>,
+    /// Obstáculos fijos del último paso.
+    fixed: Vec<Obstacle>,
 }
 
 fn idm(a: f32, v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
@@ -714,7 +736,7 @@ impl TrafficSim {
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
-        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new() }
+        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), fixed: Vec::new() }
     }
 
     /// Índice del vehículo `id` en [`Self::vehicles`].
@@ -753,7 +775,7 @@ impl TrafficSim {
             let p = l.pose_at(VEHICLE_LENGTH_M).0;
             let d = ((p[0] - near[0]).powi(2) + (p[1] - near[1]).powi(2)).sqrt();
             // Sin vehículos al inicio del carril ni entrando en él desde un cruce.
-            if d < min_dist_m || self.entry_room(l.id, LaneId(u32::MAX)) < clear {
+            if d < min_dist_m || self.entry_room(l.id, LaneId(u32::MAX)) < clear || self.start_blocked(l) {
                 continue;
             }
             let route = match dest {
@@ -794,6 +816,50 @@ impl TrafficSim {
     pub fn remove(&mut self, id: u32) {
         self.vehicles.retain(|v| v.id != id);
         self.destinations.remove(&id);
+        self.dodges.remove(&id);
+        self.waiting.remove(&id);
+        self.parked.remove(&id);
+    }
+
+    /// Hay algo fijo (un coche quemado) donde aparecería un vehículo.
+    fn start_blocked(&self, l: &Lane) -> bool {
+        [0.5, 2.5, 4.5, 7.0].iter().any(|s| {
+            let p = l.pose_at(*s).0;
+            self.fixed.iter().any(|o| (o.pos[0] - p[0]).hypot(o.pos[1] - p[1]) < o.radius + VEHICLE_WIDTH_M / 2.0 + 0.4)
+        })
+    }
+
+    /// Segundos que lleva parado el vehículo `id`.
+    pub fn waiting_s(&self, id: u32) -> f32 {
+        self.waiting.get(&id).copied().unwrap_or(0.0)
+    }
+
+    /// Lleva el vehículo `id` al inicio del carril libre más apartado de
+    /// `away_from` (x, z), a `min_dist_m` como poco. `false` si no hay sitio.
+    pub fn relocate(&mut self, id: u32, away_from: [f32; 2], min_dist_m: f32) -> bool {
+        let Some(i) = self.index_of(id) else { return false };
+        let start = self.vehicles[i].length.max(VEHICLE_LENGTH_M);
+        let clear = start + IDM_S0 + 6.0;
+        let far = |l: &Lane| {
+            let p = l.pose_at(start).0;
+            (p[0] - away_from[0]).hypot(p[1] - away_from[1])
+        };
+        let best = self
+            .graph
+            .lanes
+            .iter()
+            .filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0 && far(l) >= min_dist_m)
+            .filter(|l| self.entry_room(l.id, LaneId(u32::MAX)) >= clear && !self.start_blocked(l))
+            .max_by(|a, b| far(a).total_cmp(&far(b)))
+            .map(|l| l.id);
+        let Some(lane) = best else { return false };
+        let next = Self::pick(&self.graph, lane, &mut self.rng);
+        let v = &mut self.vehicles[i];
+        (v.lane, v.s, v.v, v.next, v.lateral) = (lane, start, 0.0, next, 0.0);
+        self.destinations.remove(&id);
+        self.dodges.remove(&id);
+        self.waiting.remove(&id);
+        true
     }
 
     /// Ruta mínima (Dijkstra; longitud de carril) desde la posición `s` de `from` hasta entrar en
@@ -859,6 +925,7 @@ impl TrafficSim {
             self.vehicles[i].next = Some(*first);
         }
         self.destinations.insert(id, Destination { lane, s, path });
+        self.parked.remove(&id);
         true
     }
 
@@ -867,6 +934,7 @@ impl TrafficSim {
         if let Some(i) = self.index_of(id) {
             let v = self.vehicles[i];
             self.destinations.insert(id, Destination { lane: v.lane, s: v.s, path: Vec::new() });
+            self.parked.insert(id);
         }
     }
 
@@ -897,12 +965,14 @@ impl TrafficSim {
             self.vehicles[i].next = Some(*first);
         }
         self.destinations.insert(id, Destination { lane, s, path });
+        self.parked.remove(&id);
         true
     }
 
     /// Quita el destino del vehículo `id` (vuelve a elegir carriles al azar).
     pub fn clear_destination(&mut self, id: u32) {
         self.destinations.remove(&id);
+        self.parked.remove(&id);
     }
 
     /// Distancia que le queda al frontal hasta su destino (m), si tiene destino.
@@ -1117,7 +1187,7 @@ impl TrafficSim {
         let shared = |l: &Lane| matches!(l.kind, LaneKind::Connector { .. } | LaneKind::UTurn);
         for o in &self.vehicles {
             // El prioritario que adelanta no tiene por líder a un vehículo apartado.
-            if o.id == me.id || (passing(me) && aside(o)) {
+            if o.id == me.id || (passing(me) && aside(o)) || (o.v < 0.1 && self.parked.contains(&o.id) && !self.parked.contains(&me.id)) {
                 continue;
             }
             let ol = self.graph.lane(o.lane);
@@ -1139,41 +1209,103 @@ impl TrafficSim {
         best
     }
 
+    /// Punto a `d` metros por delante del frontal (negativo: por detrás), por su
+    /// carril y el siguiente, a `lateral` metros del eje.
+    fn path_point(&self, me: &Vehicle, d: f32, lateral: f32) -> Option<[f32; 2]> {
+        let lane = self.graph.lane(me.lane);
+        let s = me.s + d;
+        let (p, h) = if s < 0.0 {
+            let (p, h) = lane.pose_at(0.0);
+            ([p[0] + h[0] * s, p[1] + h[1] * s], h)
+        } else if s <= lane.length {
+            lane.pose_at(s)
+        } else {
+            self.graph.lane(me.next?).pose_at(s - lane.length)
+        };
+        Some([p[0] - h[1] * lateral, p[1] + h[0] * lateral])
+    }
+
+    /// Círculos que ocupa un vehículo en planta.
+    fn footprint(&self, v: &Vehicle) -> impl Iterator<Item = [f32; 2]> + '_ {
+        let (v, r) = (*v, v.width / 2.0);
+        let n = ((v.length / v.width).ceil() as usize).max(2);
+        (0..n).map(move |k| self.point_behind(&v, r + (v.length - 2.0 * r) * k as f32 / (n - 1) as f32).0)
+    }
+
     /// Obstáculo externo más cercano en el recorrido de los próximos metros.
+    /// Quien rodea algo mira también a los coches del carril que pisa, y estos a él.
     fn obstacle_gap(&self, me: &Vehicle, obstacles: &[Obstacle]) -> Option<f32> {
-        if obstacles.is_empty() {
+        let half = me.width / 2.0;
+        let mut near: Vec<([f32; 2], f32)> = Vec::new();
+        let here = self.path_point(me, 0.0, me.lateral)?;
+        let mut add = |p: [f32; 2], r: f32| {
+            if (p[0] - here[0]).hypot(p[1] - here[1]) < 32.0 + r {
+                near.push((p, (r + half).powi(2)));
+            }
+        };
+        obstacles.iter().for_each(|o| add(o.pos, o.radius));
+        if !self.dodges.is_empty() {
+            let mine = self.dodges.contains_key(&me.id);
+            for o in self.vehicles.iter().filter(|o| o.id != me.id && o.lane != me.lane && Some(o.lane) != me.next && (mine || self.dodges.contains_key(&o.id))) {
+                self.footprint(o).for_each(|p| add(p, o.width / 2.0 + 0.1));
+            }
+        }
+        if near.is_empty() {
             return None;
         }
-        let lane = self.graph.lane(me.lane);
-        let mut best: Option<f32> = None;
-        let step = 1.0;
-        let mut d = 0.0;
-        while d < 30.0 {
-            let s = me.s + d;
-            let p = if s <= lane.length {
-                lane.pose_at(s).0
-            } else if let Some(n) = me.next {
-                self.graph.lane(n).pose_at(s - lane.length).0
-            } else {
-                break;
-            };
-            for o in obstacles {
-                let dx = p[0] - o.pos[0];
-                let dz = p[1] - o.pos[1];
-                let r = o.radius + me.width / 2.0;
-                if dx * dx + dz * dz < r * r {
-                    let g = (d - 0.5).max(0.0);
-                    if best.is_none_or(|b| g < b) {
-                        best = Some(g);
-                    }
+        (0..30).map(|d| d as f32).find_map(|d| {
+            let p = self.path_point(me, d, me.lateral)?;
+            near.iter().any(|(o, r2)| (p[0] - o[0]).powi(2) + (p[1] - o[1]).powi(2) < *r2).then_some((d - 0.5).max(0.0))
+        })
+    }
+
+    /// Desplazamiento con el que `me` rodea lo que le corta el paso; `None` si no
+    /// tiene nada fijo delante. Sin hueco, se queda como está y espera.
+    fn dodge(&self, me: &Vehicle, obstacles: &[Obstacle]) -> Option<f32> {
+        let here = self.path_point(me, 0.0, 0.0)?;
+        let fixed: Vec<&Obstacle> = obstacles.iter().filter(|o| o.fixed && (o.pos[0] - here[0]).hypot(o.pos[1] - here[1]) < DODGE_AHEAD_M + me.length + 4.0).collect();
+        if fixed.is_empty() {
+            return None;
+        }
+        let half = me.width / 2.0 + DODGE_GAP_M;
+        let back = me.length + 1.0;
+        let samples = (0..=(DODGE_AHEAD_M + back) as usize).map(|k| k as f32 - back);
+        // Primer y último punto cortados yendo a `lateral` del eje.
+        let blocked = |lateral: f32| {
+            let mut span: Option<(f32, f32)> = None;
+            for d in samples.clone() {
+                let Some(p) = self.path_point(me, d, lateral) else { break };
+                if fixed.iter().any(|o| (p[0] - o.pos[0]).hypot(p[1] - o.pos[1]) < o.radius + half) {
+                    span = Some((span.map_or(d, |s| s.0), d));
                 }
             }
-            if best.is_some() {
-                break;
-            }
-            d += step;
-        }
-        best
+            span
+        };
+        let (_, last) = blocked(0.0)?;
+        let lane = self.graph.lane(me.lane);
+        let room = if me.s + last > lane.length { me.next.map_or(lane.room, |n| self.graph.lane(n).room) } else { lane.room };
+        // Otros coches que estarán en ese hueco mientras se pasa.
+        let others: Vec<([f32; 2], f32)> = self
+            .vehicles
+            .iter()
+            .filter(|o| o.id != me.id && o.lane != me.lane && Some(o.lane) != me.next)
+            .flat_map(|o| {
+                let ahead = (o.v * 3.5).ceil() as usize;
+                let r = o.width / 2.0 + half;
+                self.footprint(o).map(move |p| (p, r)).chain((1..=ahead).filter_map(move |d| Some((self.path_point(o, d as f32, o.lateral)?, r))))
+            })
+            .filter(|(p, _)| (p[0] - here[0]).hypot(p[1] - here[1]) < last.max(0.0) + 14.0)
+            .collect();
+        let free = |lateral: f32| {
+            blocked(lateral).is_none()
+                && samples.clone().filter(|d| *d <= last + 5.0).all(|d| {
+                    self.path_point(me, d, lateral).is_none_or(|p| !others.iter().any(|(o, r)| (p[0] - o[0]).hypot(p[1] - o[1]) < *r))
+                })
+        };
+        // Primero el que ya llevaba; luego, lo menos posible, y antes por la derecha.
+        let current = self.dodges.get(&me.id).copied();
+        let steps = (1..=16).flat_map(|k| [0.4 * k as f32, -0.4 * k as f32]).filter(|l| *l <= room[1] && *l >= -room[0]);
+        Some(current.into_iter().chain(steps).find(|l| free(*l)).unwrap_or(me.lateral))
     }
 
     /// Un paso de simulación de `dt` segundos.
@@ -1185,9 +1317,34 @@ impl TrafficSim {
         let mut lateral = std::mem::take(&mut self.scratch_lateral);
         lateral.clear();
         lateral.resize(self.vehicles.len(), 0.0);
+        self.fixed.clear();
+        // Los aparcados cuentan como obstáculos fijos para los demás.
+        let parked: Vec<Obstacle> = self
+            .vehicles
+            .iter()
+            .filter(|v| self.parked.contains(&v.id) && v.v < 0.1)
+            .flat_map(|v| self.footprint(v).map(|pos| Obstacle { pos, radius: v.width / 2.0, fixed: true }))
+            .collect();
+        let with_parked: Vec<Obstacle>;
+        let obstacles = if parked.is_empty() {
+            obstacles
+        } else {
+            with_parked = obstacles.iter().copied().chain(parked).collect();
+            &with_parked
+        };
+        self.fixed.extend(obstacles.iter().filter(|o| o.fixed));
+        let dodges = if self.fixed.is_empty() {
+            Default::default()
+        } else {
+            self.vehicles.iter().filter(|me| !self.parked.contains(&me.id)).filter_map(|me| Some((me.id, self.dodge(me, obstacles)?))).collect()
+        };
+        self.dodges = dodges;
         for (i, me) in self.vehicles.iter().enumerate() {
-            let pull_over = self.should_pull_over(me);
-            lateral[i] = if pull_over {
+            let dodge = self.dodges.get(&me.id).copied();
+            let pull_over = dodge.is_none() && self.should_pull_over(me);
+            lateral[i] = if let Some(l) = dodge {
+                l
+            } else if pull_over {
                 PULL_OVER_OFFSET_M
             } else if self.should_pass(me) {
                 -PASS_OFFSET_M
@@ -1196,7 +1353,7 @@ impl TrafficSim {
             };
             // No vuelve hacia el eje con otro vehículo al lado desplazado hacia el lado contrario
             // (centros a menos de una longitud y 1 m).
-            if lateral[i].abs() < me.lateral.abs() {
+            if dodge.is_none() && lateral[i].abs() < me.lateral.abs() {
                 let c = self.pose(me).0;
                 let beside = self.vehicles.iter().any(|o| {
                     let oc = self.pose(o).0;
@@ -1230,7 +1387,8 @@ impl TrafficSim {
                     }
                 }
             }
-            if let Some(gap) = self.obstacle_gap(me, obstacles) {
+            // Un aparcado no se mira a sí mismo.
+            if let Some(gap) = self.obstacle_gap(me, obstacles).filter(|_| !self.parked.contains(&me.id)) {
                 a = a.min(idm(v0, gap, me.v));
             }
             // Destino: se detiene en él.
@@ -1267,10 +1425,13 @@ impl TrafficSim {
         }
         let (graph, rng, destinations) = (&self.graph, &mut self.rng, &mut self.destinations);
         for (i, v) in self.vehicles.iter_mut().enumerate() {
-            let step = LATERAL_SPEED_MS * dt;
+            // Rodeando, se desplaza según avanza: nadie se mueve de lado parado.
+            let step = if self.dodges.contains_key(&v.id) || v.lateral.abs() > PULL_OVER_OFFSET_M + 0.05 { 0.25 + 0.4 * v.v } else { LATERAL_SPEED_MS } * dt;
             v.lateral += (lateral[i] - v.lateral).clamp(-step, step);
             v.v = (v.v + acc[i] * dt).max(0.0);
             v.s += v.v * dt;
+            let wait = self.waiting.entry(v.id).or_default();
+            *wait = if v.v < 0.3 { *wait + dt } else { 0.0 };
             while v.s > graph.lane(v.lane).length {
                 let Some(n) = v.next else {
                     v.s = graph.lane(v.lane).length;
@@ -1538,7 +1699,7 @@ mod tests {
         let lane = sim.graph.lane(v.lane).clone();
         let target = (v.s + 25.0).min(lane.length - 1.0);
         let (p, _) = lane.pose_at(target);
-        let obs = [Obstacle { pos: p, radius: 0.5 }];
+        let obs = [Obstacle { pos: p, radius: 0.5, fixed: false }];
         for _ in 0..64 * 30 {
             sim.step(1.0 / 64.0, &obs);
         }
@@ -1603,6 +1764,93 @@ mod tests {
         for seed in [0, 1, 7, 9] {
             plaza_run(seed);
         }
+    }
+
+    /// Fila de círculos de un coche de 4,5 m atravesado en `p` con rumbo `yaw`.
+    fn wreck(p: [f32; 2], yaw: f32) -> [Obstacle; 3] {
+        [-1.35f32, 0.0, 1.35].map(|k| Obstacle { pos: [p[0] + yaw.cos() * k, p[1] + yaw.sin() * k], radius: 0.9, fixed: true })
+    }
+
+    /// Un coche quemado en un carril no corta la calle: el tráfico lo rodea,
+    /// sin tocarlo ni chocar con los del carril de al lado.
+    #[test]
+    fn traffic_goes_around_a_wreck() {
+        let runs: Vec<_> = [(0usize, 1u64), (1, 7), (2, 9), (3, 0), (4, 1), (9, 7)]
+            .into_iter()
+            .map(|(lane, seed)| std::thread::spawn(move || (lane, wreck_run(lane, seed))))
+            .collect();
+        for r in runs {
+            let (lane, passed) = r.join().unwrap();
+            println!("carril {lane}: pasan {passed}");
+            assert!(passed >= 3, "carril {lane}: solo pasan {passed}");
+        }
+    }
+
+    fn wreck_run(lane: usize, seed: u64) -> usize {
+        let mut sim = TrafficSim::new(LaneGraph::plaza(), 30, seed);
+        let l = sim.graph.lane(LaneId(lane as u32));
+        let (at, len) = (l.length * 0.5, l.length);
+        let (p, d) = l.pose_at(at);
+        let obs = wreck(p, d[1].atan2(d[0]) + 0.25);
+        // Nadie empieza encima del coche quemado.
+        sim.vehicles.retain(|v| v.lane.0 as usize != lane || (v.s - at).abs() > 12.0);
+        let mut before = std::collections::BTreeSet::new();
+        let mut passed = std::collections::BTreeSet::new();
+        for t in 0..16_000 {
+            sim.step(1.0 / 64.0, &obs);
+            let hits = sim.collisions();
+            assert!(hits.is_empty(), "carril {lane}, tick {t}: chocan {hits:?}");
+            for v in &sim.vehicles {
+                if v.lane.0 as usize == lane {
+                    if v.s < at - 4.0 {
+                        before.insert(v.id);
+                    } else if v.s - v.length > at + 3.0 && v.s < len && before.remove(&v.id) {
+                        passed.insert((v.id, t));
+                    }
+                }
+                for c in sim.footprint(v) {
+                    for o in &obs {
+                        let gap = (c[0] - o.pos[0]).hypot(c[1] - o.pos[1]) - o.radius - v.width / 2.0;
+                        assert!(gap > -0.1, "carril {lane}, tick {t}: {} toca el coche quemado ({gap:.2} m)", v.id);
+                    }
+                }
+            }
+        }
+        passed.len()
+    }
+
+    /// Una patrulla aparcada en mitad de la avenida no deja a las demás detrás.
+    #[test]
+    fn traffic_goes_around_a_parked_patrol() {
+        let mut sim = TrafficSim::new(LaneGraph::plaza(), 24, 7);
+        let near = [400.0, 189.0];
+        let id = sim.spawn_emergency(near, 40.0).unwrap();
+        assert!(sim.set_destination(id, near));
+        let mut parked_at = None;
+        let mut passed = std::collections::BTreeSet::new();
+        for t in 0..16_000 {
+            sim.step(1.0 / 64.0, &[]);
+            assert!(sim.collisions().is_empty(), "tick {t}: {:?}", sim.collisions());
+            let me = sim.vehicles[sim.index_of(id).unwrap()];
+            if parked_at.is_none() && me.v < 0.05 && sim.to_destination(id).is_some_and(|d| d < 4.0) {
+                sim.park(id);
+                parked_at = Some(t);
+            }
+            if parked_at.is_some() {
+                passed.extend(sim.vehicles.iter().filter(|v| v.lane == me.lane && v.s - v.length > me.s + 1.0 && v.lateral.abs() > 0.5).map(|v| v.id));
+            }
+        }
+        assert!(parked_at.is_some() && passed.len() >= 3, "aparca {parked_at:?}, la rodean {passed:?}");
+    }
+
+    #[test]
+    fn stuck_vehicles_can_be_moved_away() {
+        let mut sim = TrafficSim::new(LaneGraph::plaza(), 10, 3);
+        let id = sim.vehicles[0].id;
+        assert!(sim.relocate(id, [388.0, 180.0], 60.0));
+        let p = sim.pose(&sim.vehicles[0]).0;
+        assert!((p[0] - 388.0).hypot(p[1] - 180.0) > 55.0);
+        assert!(sim.collisions().is_empty());
     }
 
     fn plaza_run(seed: u64) {

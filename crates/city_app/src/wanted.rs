@@ -280,7 +280,8 @@ fn wanted_demo(
     time: Res<Time>,
     mut done: Local<bool>,
     mut log_in: Local<f32>,
-    police_cars: Query<&Transform, With<crate::police::PoliceCar>>,
+    police_cars: Query<(&Transform, &crate::police::PoliceCar)>,
+    agents: Query<&Transform, With<Police>>,
     mut alert: ResMut<Alert>,
     mut pending: ResMut<PendingReports>,
     mut notice: MessageWriter<Notice>,
@@ -302,14 +303,18 @@ fn wanted_demo(
                 if let Some(pos) = pos {
                     let nearest = police_cars
                         .iter()
-                        .map(|t| t.translation.with_y(0.0).distance(pos.with_y(0.0)))
+                        .map(|(t, _)| t.translation.with_y(0.0).distance(pos.with_y(0.0)))
                         .fold(f32::INFINITY, f32::min);
+                    let mut each: Vec<String> = police_cars.iter().map(|(t, c)| format!("{:?}@{:.0},{:.0}", c.state, t.translation.x, t.translation.z)).collect();
+                    each.sort();
                     info!(
-                        "OC_WANTED_DEMO: t={:.0} nivel={} patrullas={} mas_cercana={:.0} m",
+                        "OC_WANTED_DEMO: t={:.0} nivel={} patrullas={} mas_cercana={:.0} m agentes={} {}",
                         time.elapsed_secs(),
                         alert.0.level,
                         police_cars.iter().count(),
-                        nearest
+                        nearest,
+                        agents.iter().count(),
+                        each.join(" ")
                     );
                 }
             }
