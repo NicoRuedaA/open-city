@@ -208,7 +208,7 @@ fn setup(
     let mut raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(0, 0));
     raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(1, 0)));
     // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
-    commands.spawn((Name::new("ground"), RigidBody::Static, Collider::half_space(Vec3::Y), Transform::default()));
+    commands.spawn(city_physics::ground());
     for (c, size, rot) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
     }

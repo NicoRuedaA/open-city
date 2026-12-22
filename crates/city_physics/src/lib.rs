@@ -53,6 +53,15 @@ pub fn apply_struct_collider_state(
     }
 }
 
+/// Suelo a cota 0: una losa maciza de 60 m de grueso, que nada atraviesa.
+///
+/// No es un plano infinito (`Collider::half_space`) a propósito: su caja sin
+/// límites estropeaba el índice de colisionadores fijos y, en un derrumbe,
+/// buscar qué toca a qué costaba ocho veces más (1,1 ms por paso en vez de 0,14).
+pub fn ground() -> impl Bundle {
+    (Name::new("ground"), RigidBody::Static, Collider::cuboid(4000.0, 60.0, 4000.0), Transform::from_xyz(0.0, -30.0, 0.0))
+}
+
 /// Componentes de la raíz de `collision.glb`: cuerpo estático y una envolvente convexa por malla
 /// (las piezas ya son convexas: documento 04 §3).
 pub fn collision_layer_components() -> impl Bundle {
@@ -91,6 +100,37 @@ pub fn apply_door_state(
                 _ => {}
             },
             PortalPartKind::Frame => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Los trozos se posan en la cota 0 sin hundirse ni temblar, también lejos
+    /// del origen, y el suelo tiene una caja finita.
+    #[test]
+    fn debris_rests_on_the_ground() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()));
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 64.0)));
+        app.finish();
+        let ground = app.world_mut().spawn(ground()).id();
+        let boxes: Vec<Entity> = (0..40)
+            .map(|i| {
+                let tf = Transform::from_xyz(20.0 * i as f32, 1.0 + i as f32 * 0.4, 13.0 * i as f32).with_rotation(Quat::from_rotation_x(i as f32));
+                app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(0.6, 0.2, 0.4), Friction::new(0.95), Restitution::new(0.04), debris::DEBRIS_CCD, tf)).id()
+            })
+            .collect();
+        for _ in 0..64 * 8 {
+            app.update();
+        }
+        let aabb = app.world().get::<ColliderAabb>(ground).unwrap();
+        assert!(aabb.max.max_element() < 1.0e4 && aabb.max.y.abs() < 0.1, "{aabb:?}");
+        for b in boxes {
+            let (y, v) = (app.world().get::<Position>(b).unwrap().y, app.world().get::<LinearVelocity>(b).unwrap().length());
+            assert!((0.08..0.32).contains(&y) && v < 0.05, "altura {y}, velocidad {v}");
         }
     }
 }

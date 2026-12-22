@@ -14,7 +14,7 @@ fn app() -> App {
         .add_plugins((PhysicsPlugins::default(), VehiclePlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / HZ)))
         .add_systems(Startup, |mut commands: Commands| {
-            commands.spawn((RigidBody::Static, Collider::half_space(Vec3::Y)));
+            commands.spawn(city_physics::ground());
             // Orientado hacia +X (yaw −90°).
             spawn_vehicle(&mut commands, Transform::from_xyz(0.0, 1.2, 0.0).with_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)));
         });

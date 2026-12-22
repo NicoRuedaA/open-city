@@ -43,7 +43,7 @@ fn app_with_player(feet: Vec3) -> App {
               mut cfg: ResMut<Assets<CharacterSchemeConfig>>| {
             spawn_parcel(&mut commands, &assets, &sim, PILOT_HEIGHT_M);
             parcels.0.insert(sim.id, sim.clone());
-            commands.spawn((RigidBody::Static, Collider::half_space(Vec3::Y)));
+            commands.spawn(city_physics::ground());
             // Acera norte de la manzana (módulo vial mz = 0): z 13..16, 0,15 m.
             commands.spawn((RigidBody::Static, Collider::cuboid(64.0, 0.15, 3.0), Transform::from_xyz(32.0, 0.075, 14.5)));
             spawn_player(&mut commands, &mut cfg, feet);

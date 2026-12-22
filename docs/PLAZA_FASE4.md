@@ -47,30 +47,42 @@ más de 2 m libres por debajo.
 | :--- | :--- | :--- |
 | Rodear el monumento | `OC_PRUEBA=paseo` | Llega a los 17 puntos |
 | Andar por las calles | `OC_PRUEBA=paseo OC_PRUEBA_CALLES=1` | Llega a los 18 puntos |
-| Romper el mobiliario | `OC_PRUEBA=explosion OC_PRUEBA_CLASES=Bin,Furniture,Lamp,Shelter,Bollard,Planter,Bench` | Todo se rompe en trozos, salvo el mástil, que cae entero |
-| Tests | `cargo test --release --workspace` | 182 pasan y 11 fallan: los mismos 11 de antes |
+| Romper el mobiliario | `OC_PRUEBA=explosion OC_PRUEBA_CLASES=Bin,Furniture,Lamp,Shelter,Bollard,Planter,Bench,Facade` | Todo se rompe en trozos, salvo el mástil, que cae entero |
+| Tests | `cargo test --release --workspace` | 183 pasan y 11 fallan: los mismos 11 de antes |
 
 ### Fluidez
 
-RTX 4060, `OC_PRUEBA=1` en 4K (`OC_BENCH_RES=3840x2160`), cuatro pasadas de cada versión, alternadas,
-con el equipo retransmitiendo la pantalla. El antes es la fase 3. Se listan todas las pasadas.
+RTX 4060, `OC_PRUEBA=1`, con el equipo retransmitiendo la pantalla. El antes es la fase 3.
 
-| Medida | Antes | Ahora |
+El derrumbe no lo frenaban los gráficos: a 1280x720 el segundo más lento era casi igual (62 fps).
+El suelo era un plano infinito, y su caja sin límites estropeaba el índice que usa la física para
+saber qué toca a qué. Ahora es una losa maciza de 60 m de grueso (`city_physics::ground`): esa
+búsqueda baja de 1,1 a 0,14 ms por paso. No se ha recortado ni un trozo de escombro.
+
+A 1920x1080, la resolución del plan. Diez pasadas seguidas de la versión final, registrando a la vez
+la carga del equipo:
+
+| Medida | Mínimo del plan | 8 pasadas sin carga ajena | 2 con carga ajena |
+| :--- | :--- | :--- | :--- |
+| Plaza intacta | | 192-202 fps | 198 / 124 fps |
+| Derribo, segundo más lento | 60 fps | 74,3-79,8 fps | 34,4 / 3,6 fps |
+| Fotogramas de más de 33 ms | 0 | 1 en total, de 33,9 ms | 39 / 151 |
+
+En las dos malas, decenas de procesos `omarchy-agent-usage`, ajenos al juego, ocupaban el procesador
+en ese momento.
+
+Antes y ahora, en pasadas alternas:
+
+| Segundo más lento del derribo | Antes | Ahora |
 | :--- | :--- | :--- |
-| Plaza intacta, fps | 90,6 / 92,5 / 87,6 / 95,0 | 92,5 / 90,4 / 89,7 / 88,7 |
-| Derribo, media de fps | 71,8 / 72,3 / 44,3 / 72,9 | 71,4 / 68,1 / 71,9 / 72,8 |
-| Derribo, segundo más lento, fps | 57,7 / 58,4 / 4,5 / 60,5 | 58,7 / 29,9 / 58,8 / 58,7 |
-| Derribo, fotogramas de más de 33 ms | 0 / 0 / 62 / 0 | 0 / 13 / 2 / 0 |
+| 1920x1080 | 65,1 / 56,6 / 54,9 / 24,9 | 74,1 / 79,3 / 75,3 / 2,9 |
+| 3840x2160 | 52,8 / 55,7 | 64,7 / 70,3 |
 
-La fase 4 cuesta alrededor de un 1 % con la plaza intacta, menos de lo que varía una pasada a otra.
-Una pasada de cada versión tuvo tirones de más de 100 ms. Como salen en las dos, no parecen cosa de
-esta fase, pero la causa no está confirmada.
+La última pareja a 1920x1080 (24,9 y 2,9) salió con tirones en las dos versiones. Ahí no se registró
+la carga, así que la causa es probable, no segura.
 
-Estas cifras no se comparan con las de la fase 3 (unos 78 fps con el mismo programa): el equipo
-estaba entonces más cargado.
-
-**Pendiente:** el mínimo del plan (60 fps en el segundo más lento y nada por encima de 33 ms) no se
-cumple de forma fiable: las pasadas buenas se quedan en 58-60 fps. Falta medirlo sin retransmisión.
+Se cumple el mínimo de 60 fps cuando el equipo no está ocupado con otra cosa. El de 33 ms se cumple
+en siete de ocho pasadas; en la otra, un solo fotograma se pasó por 0,9 ms.
 
 ## Lo que sigue desentonando
 

@@ -70,7 +70,7 @@ pub struct FallingPiece {
     broken: bool,
 }
 
-/// Los trozos, muebles y objetos rotos no usan detección continua: el suelo es un semiespacio macizo y
+/// Los trozos, muebles y objetos rotos no usan detección continua: el suelo es una losa maciza (`ground`) y
 /// no se puede atravesar. Con la de serie de Avian se iba más de la mitad del
 /// paso de física (23 de 44 ms con 3.000 trozos).
 pub const DEBRIS_CCD: SweptCcd = SweptCcd::new().with_filter(CcdFilter::NONE);
