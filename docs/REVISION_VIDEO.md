@@ -48,9 +48,26 @@ minutos, y deja lo medido en `logs/reglas.txt`.
 | Coches atascados | A los 50 s pasan a otra calle, sin verse ni antes ni después |
 | Policía con cinco estrellas | Hasta 8 de 10 agentes tras un coche; ninguno encima de otro |
 
-Fallo encontrado con esta prueba y corregido: las patrullas que debían irse se
-quedaban más de un minuto paradas si otro coche tapaba su puerta, y las demás
-se amontonaban detrás. Ahora los agentes suben al llegar a la carrocería.
+| Diez toneladas de hormigón sobre una palmera | Cae y se queda tendida |
+| Lo mismo sobre una marquesina | Se rompe en trozos |
+| Agente alcanzado por una explosión | Vuela y cae con el cuerpo suelto |
+
+Fallos encontrados con esta prueba y corregidos:
+
+- **Patrullas que no se iban.** Se quedaban más de un minuto paradas si otro
+  coche tapaba su puerta, y las demás se amontonaban detrás. Ahora los agentes
+  suben al llegar a la carrocería.
+- **Agentes invisibles.** En la plaza, cada delito nuevo les pedía una ruta por
+  el mapa del otro barrio; al no existir, el juego los ocultaba.
+- **Palmera que se esfumaba.** El hormigón la tumbaba y la borraba en menos de
+  un segundo.
+- **Pared lisa tras el derrumbe.** El edificio de detrás no tenía nada dibujado
+  en ese lado. Ahora enseña la huella de los pisos: pinturas, azulejos,
+  forjados cortados, tabiques y escalera.
+- **Cubos verdes al romper maceteros.** Los trozos son de barro; el verde sale
+  solo en hojas.
+- **Bloques con sombras en diagonal.** Cada cara se rompía en cuatro triángulos
+  desde el centro, como papel doblado. Ahora la luz pasa suave por toda la cara.
 
 ## Fluidez
 
@@ -64,10 +81,14 @@ rama tras corregir los fallos y antes de los cambios gráficos.
 | Derribo, segundo más lento (fps) | 79 | 66 | 68 | 62 |
 | Derribo, peor fotograma (ms) | 23 | 34 | 26 | 40 |
 
-Cinco pasadas más a 1080p con la versión final: media entre 81 y 91 fps; el
-segundo más lento, entre 52 y 70. En dos de las cinco hubo un segundo por
-debajo de 60. La versión anterior de la rama no bajó de 65 en cuatro pasadas,
-con la misma media: no está claro si es casualidad o un coste pequeño.
+Con la versión final a 1080p, tres pasadas: media entre 85 y 87 fps y el segundo
+más lento entre 67 y 68, sin ningún segundo por debajo de 60. Con el edificio
+entero, 130 o más. Antes, en 3 de 8 pasadas, hubo un segundo entre 52 y 60; con
+solo cuatro núcleos del procesador el derribo baja a 26-28 en el peor segundo.
+Es decir: si otro programa ocupa el procesador, el juego lo nota.
+
+Se probó a simplificar la física cuando el juego va lento. No mejoró (81-84 fps
+de media, 59-64 en el peor segundo) y se quitó.
 
 Los dos momentos del vídeo, a 1440p: unos 130 fps mirando la plaza y 73 o más
 por segundo mientras cae el monumento.

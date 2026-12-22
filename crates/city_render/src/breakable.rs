@@ -106,7 +106,9 @@ impl PropKind {
             Self::Bench | Self::Furniture => [0.45, 0.32, 0.21],
             Self::Chair => [0.55, 0.56, 0.57],
             Self::Parasol => [0.80, 0.77, 0.70],
-            Self::Planter | Self::Hedge => [0.16, 0.25, 0.10],
+            // Barro y tierra: el verde sale en hojas.
+            Self::Planter => [0.30, 0.22, 0.16],
+            Self::Hedge => [0.16, 0.25, 0.10],
             Self::Shelter => [0.62, 0.60, 0.55],
             Self::Panel => [0.70, 0.68, 0.63],
             Self::Facade => [0.80, 0.71, 0.57],

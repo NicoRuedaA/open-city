@@ -735,25 +735,34 @@ impl MeshBuf {
         for (quad, face_color) in faces {
             let p: Vec<Vec3> = quad.iter().map(|&i| Vec3::from_array(corner[i])).collect();
             let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-            // Vértice central hundido o salido: la cara se facetiza en 4
-            // triángulos de fractura en vez de un plano perfecto de caja.
-            // Desplazamiento corto: con ±0,11 y sombras duras salían
-            // pirámides de origami (captura t5900, 2026-12-20).
-            let center = (p[0] + p[1] + p[2] + p[3]) * 0.25 + n * rng.range(-0.045, 0.035);
-            let center_shade = 0.78 + 0.22 * rng.f32();
-            for j in 0..4 {
-                let (a, b) = (p[j], p[(j + 1) % 4]);
-                let tn = (b - a).cross(center - a).normalize_or_zero();
-                let base = self.pos.len() as u32;
-                for (v, shade) in [
-                    (a, 0.80 + 0.28 * rng.f32()),
-                    (b, 0.80 + 0.28 * rng.f32()),
-                    (center, center_shade),
-                ] {
-                    let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
-                    self.vertex(tf, v, tn, srgb_to_linear(c));
+            // Rotura: la cara se reparte en una rejilla con los puntos de dentro algo hundidos o
+            // salidos, y la luz pasa suave de uno a otro. Con una luz por triángulo parecía papel doblado.
+            const CUTS: usize = 4;
+            let mut grid = [[Vec3::ZERO; CUTS + 1]; CUTS + 1];
+            for (i, row) in grid.iter_mut().enumerate() {
+                for (k, g) in row.iter_mut().enumerate() {
+                    let (u, v) = (i as f32 / CUTS as f32, k as f32 / CUTS as f32);
+                    let inside = i % CUTS != 0 && k % CUTS != 0;
+                    let depth = if inside { rng.range(-0.022, 0.014) } else { 0.0 };
+                    *g = p[0].lerp(p[1], u).lerp(p[3].lerp(p[2], u), v) + n * depth;
                 }
-                self.idx.extend_from_slice(&[base, base + 1, base + 2]);
+            }
+            let base = self.pos.len() as u32;
+            for i in 0..=CUTS {
+                for k in 0..=CUTS {
+                    let du = grid[(i + 1).min(CUTS)][k] - grid[i.saturating_sub(1)][k];
+                    let dv = grid[i][(k + 1).min(CUTS)] - grid[i][k.saturating_sub(1)];
+                    let shade = rng.range(0.94, 1.04);
+                    let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
+                    self.vertex(tf, grid[i][k], du.cross(dv).normalize_or(n), srgb_to_linear(c));
+                }
+            }
+            let at = |i: usize, k: usize| base + (i * (CUTS + 1) + k) as u32;
+            for i in 0..CUTS {
+                for k in 0..CUTS {
+                    let (a, b, c, d) = (at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1));
+                    self.idx.extend_from_slice(&[a, b, c, a, c, d]);
+                }
             }
         }
     }

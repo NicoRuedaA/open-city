@@ -1144,6 +1144,11 @@ fn block_fillers(b: &mut Builder) {
                     let id = b.new_front();
                     let next = b.facade_from(&look, &part(364.0, 382.2), seed, (id, 0));
                     b.facade_from(&Look { style: Balcones, tone: Blanco, ..look }, &part(382.2, 401.0), seed + 1, (id, next));
+                    // Detrás de las parcelas, lo que se verá si caen.
+                    let mut floors = vec![3.1; 6];
+                    floors[0] = 3.3;
+                    b.party_wall((337.0, 364.0), front.mid.y, &floors, seed + 2);
+                    b.party_wall((401.0, 429.0), front.mid.y, &floors, seed + 3);
                 }
                 _ => b.facade_far(&look, &front, seed),
             }

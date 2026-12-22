@@ -52,7 +52,7 @@
 //! Depuración declarada: `OC_SIN_DETENCION=1` no detiene, para capturas.
 
 use crate::driving::KnockedDown;
-use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
+use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT, PLAZA_X};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::traffic::{AiCar, Traffic, CAR_HEIGHT};
 use crate::witness::{Alert, CooldownHold, WitnessConfig};
@@ -387,7 +387,12 @@ fn dispatch(
                         if let Ok((e, mut p, _, pt)) = police.get_mut(*e) {
                             if searching(&p) {
                                 p.task = Task::Search { center, radius_m: search_radius_m(a.level), first: true };
-                                if p.placed && !p.pending {
+                                if p.placed && pt.translation.x >= PLAZA_X {
+                                    // Plaza: van en línea recta (`walk`). El hilo de rutas solo conoce el
+                                    // otro distrito: sin respuesta suya, se quedaban invisibles.
+                                    p.next = p.route.len();
+                                    p.rest_s = 0.0;
+                                } else if p.placed && !p.pending {
                                     if let Some(req) = p.request(e, Some(foot(pt))) {
                                         p.pending = true;
                                         let _ = service.tx.send(req);

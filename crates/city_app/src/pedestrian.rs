@@ -715,6 +715,9 @@ pub fn foot(t: &Transform) -> [f32; 3] {
     [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z]
 }
 
+/// Desde esta x empieza la plaza, sin red peatonal: allí se anda en línea recta.
+pub const PLAZA_X: f32 = 256.0;
+
 /// Suelta la puerta que sujeta el peatón, si sujeta alguna.
 pub fn release_door(p: &mut Pedestrian, holds: &mut DoorHolds) {
     if let Some((parcel, uid, _)) = p.holding.take() {
@@ -741,6 +744,11 @@ fn receive_routes(service: Res<NavService>, mut holds: ResMut<DoorHolds>, mut pe
                 p.parcels = r.parcels;
                 p.doors = r.doors;
                 p.next = 1;
+            }
+            // En la plaza no hay red de rutas: sigue donde está, a la vista.
+            None if p.placed && t.translation.x >= PLAZA_X => {
+                p.next = p.route.len();
+                p.rest_s = 0.5;
             }
             None => {
                 // Sin ruta (p. ej., su planta se ha derrumbado): reaparece en una acera.

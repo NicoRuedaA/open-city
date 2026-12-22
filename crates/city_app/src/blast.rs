@@ -376,6 +376,10 @@ fn crush_props(
         if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Panel | PropKind::Hedge) {
             continue;
         }
+        // Lo que ya ha caído se queda tendido: si no, el tronco desaparecía al instante.
+        if fallen {
+            continue;
+        }
         let (mut load, mut push) = (0.0, Vec3::ZERO);
         for (p, v, mass) in &heavy {
             if (p.xz() - t.translation.xz()).length_squared() > 16.0 || p.y > t.translation.y + b.height_m + 1.0 {
@@ -399,7 +403,7 @@ fn crush_props(
             continue;
         }
         let dir = push.with_y(0.0).normalize_or(Vec3::X);
-        if b.kind.topples() && !fallen {
+        if b.kind.topples() {
             commands.entity(e).insert(Fallen);
             vida.hp = b.kind.max_hp() * 0.5;
             topple(&mut commands, e, b, dir);
@@ -922,6 +926,8 @@ mod tests {
                 app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_millis(16));
                 app.update();
             }
+            // La palmera no se esfuma: queda tendida.
+            assert!(kind != PropKind::Tree || app.world().get_entity(prop).is_ok());
             let stands = app.world().get_entity(prop).is_ok_and(|e| !e.contains::<Fallen>());
             assert_eq!(stands, survives, "{kind:?} con {mass} kg");
         }

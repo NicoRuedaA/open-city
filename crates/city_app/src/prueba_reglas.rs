@@ -38,6 +38,7 @@ pub struct Reglas {
     texto: String,
     avisos: Vec<String>,
     coche: Option<Entity>,
+    cosa: Option<Entity>,
     bus: Option<Entity>,
     quemado_en: Option<f32>,
     retirado: bool,
@@ -101,11 +102,11 @@ pub fn probar(
     mut jugador: Query<(&mut Transform, &mut LinearVelocity), (With<PlayerCharacter>, Without<Vehicle>)>,
     ai: Query<(Entity, &Transform, &AiCar, &Name, Has<PoliceCar>), (Without<PlayerCharacter>, Without<Vehicle>)>,
     mut fisicos: Query<(&mut Transform, &mut LinearVelocity, &mut VehicleDamage, Has<Wreck>), (With<Vehicle>, Without<PlayerCharacter>)>,
-    cosas: Query<(&Transform, &Breakable), (Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
+    cosas: Query<(&Transform, &Breakable, Entity), (Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
     escombros: Query<&Transform, (With<Debris>, Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
-    agentes: Query<(&Transform, &Pedestrian), (With<Police>, Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
+    agentes: Query<(&Transform, &Pedestrian, Entity), (With<Police>, Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
     patrullas: Query<&PoliceCar>,
-    (spatial, tapan): (SpatialQuery, Query<(), Or<(With<Vehicle>, With<PoliceCar>)>>),
+    (spatial, tapan, vistos): (SpatialQuery, Query<(), Or<(With<Vehicle>, With<PoliceCar>)>>, Query<&InheritedVisibility>),
 ) {
     if real.elapsed_secs_f64() < 12.0 {
         return;
@@ -118,6 +119,8 @@ pub fn probar(
     r.avisos.extend(avisos.read().map(|n| n.0.clone()));
     if r.t == 0.0 {
         r.t = ahora;
+        // `OC_PRUEBA_CASOS=10`: empieza en ese paso.
+        r.paso = std::env::var("OC_PRUEBA_CASOS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
         *modo = CameraMode::ThirdPerson;
     }
     let pasa = ahora - r.t;
@@ -271,8 +274,8 @@ pub fn probar(
             vel.0 = Vec3::ZERO;
             match r.n {
                 0 => {
-                    let seto = cosas.iter().filter(|(_, b)| b.kind == PropKind::Hedge && b.height_m > 0.6).min_by(|a, b| a.0.translation.distance(CALLE).total_cmp(&b.0.translation.distance(CALLE)));
-                    let Some((t, b)) = seto else { return };
+                    let seto = cosas.iter().filter(|(_, b, _)| b.kind == PropKind::Hedge && b.height_m > 0.6).min_by(|a, b| a.0.translation.distance(CALLE).total_cmp(&b.0.translation.distance(CALLE)));
+                    let Some((t, b, _)) = seto else { return };
                     yo.translation = t.translation.with_y(b.height_m + FLOAT_HEIGHT_M + 0.1);
                     let linea = format!("seto de {:.2} m en ({:.0}, {:.0})", b.height_m, t.translation.x, t.translation.z);
                     r.anota(linea);
@@ -367,8 +370,73 @@ pub fn probar(
                 r.sigue(ahora);
             }
         }
+        // Diez toneladas de hormigón sobre una palmera y sobre un quiosco.
+        10 | 11 => {
+            *modo = CameraMode::Fly;
+            let palmera = r.paso == 10;
+            let nombre = if palmera { "palmera" } else { "quiosco" };
+            let kind = if palmera { PropKind::Tree } else { PropKind::Shelter };
+            if r.n == 0 {
+                // La palmera, sin otro árbol al lado que la tape.
+                let arboles: Vec<Vec3> = cosas.iter().filter(|c| c.1.kind == PropKind::Tree).map(|c| c.0.translation).collect();
+                let t_libre = |p: Vec3| arboles.iter().filter(|a| a.distance(p) < 9.0).count() <= 1;
+                let cosa = cosas
+                    .iter()
+                    .filter(|(t, b, _)| b.kind == kind && (!palmera || (b.height_m > 9.0 && t_libre(t.translation))))
+                    .min_by(|a, b| a.0.translation.distance(CALLE).total_cmp(&b.0.translation.distance(CALLE)));
+                let Some((t, b, e)) = cosa else {
+                    r.anota(format!("{nombre}: no hay en la escena"));
+                    return r.sigue(ahora);
+                };
+                (r.cosa, r.donde, r.vida) = (Some(e), t.translation, b.height_m);
+                r.n = 1;
+                r.otra = ahora + 1.0;
+            }
+            let lejos = r.vida.max(5.0);
+            *ojo = Transform::from_translation(r.donde + Vec3::new(lejos * 0.9 + 4.0, lejos * 0.55 + 1.5, lejos * 0.9 + 4.0)).looking_at(r.donde + Vec3::Y * lejos * 0.35, Vec3::Y);
+            (mc.yaw, mc.pitch, _) = ojo.rotation.to_euler(EulerRot::YXZ);
+            if r.n == 1 && ahora > r.otra {
+                foto(&mut commands, &format!("5-{nombre}-antes"));
+                r.n = 2;
+                r.otra = ahora + 0.3;
+            } else if r.n == 2 && ahora > r.otra {
+                for i in 0..12u32 {
+                    let a = i as f32 * 2.4;
+                    let lado = Vec3::new(1.1, 0.7, 0.9);
+                    commands.spawn((
+                        Name::new("debris"),
+                        Debris { size: lado.to_array(), parcel: city_types::ParcelId(u64::MAX), node: city_types::StructuralNodeId(0), color: [0.6, 0.58, 0.55], seed: i },
+                        Transform::from_translation(r.donde + Vec3::new(a.cos() * 0.9, r.vida * 0.8 + 2.0 + i as f32 * 0.8, a.sin() * 0.9)),
+                        Visibility::default(),
+                        RigidBody::Dynamic,
+                        Collider::cuboid(lado.x, lado.y, lado.z),
+                        Mass(900.0),
+                        LinearVelocity(Vec3::new(1.0, -7.0, 0.5)),
+                        city_physics::debris::DEBRIS_CCD,
+                    ));
+                }
+                r.n = 3;
+                r.otra = ahora;
+            }
+            for (k, s) in [1.6, 5.0].into_iter().enumerate() {
+                if r.n == 3 + k as u32 && ahora - r.otra > s {
+                    r.n += 1;
+                    foto(&mut commands, &format!("5-{nombre}-{s}s"));
+                }
+            }
+            if r.n == 5 && ahora - r.otra > 5.3 {
+                let queda = r.cosa.and_then(|e| cosas.get(e).ok()).map(|(t, ..)| t.up().y);
+                let linea = match queda {
+                    None => format!("{nombre}: se deshace bajo el hormigon"),
+                    Some(y) if y < 0.7 => format!("{nombre}: cae, tumbada (vertical {y:.2})"),
+                    Some(y) => format!("{nombre}: SIGUE EN PIE (vertical {y:.2})"),
+                };
+                r.anota(linea);
+                r.sigue(ahora);
+            }
+        }
         // Cinco estrellas en la calle: cobertura y separación.
-        10 => {
+        12 => {
             if r.n == 0 {
                 yo.translation = suelo(CALLE);
                 vel.0 = Vec3::ZERO;
@@ -382,7 +450,7 @@ pub fn probar(
             mira(&mut mc, &mut ojo);
             if ahora > r.otra + 1.0 {
                 r.otra = ahora;
-                let gente: Vec<Vec3> = agentes.iter().filter(|(_, p)| p.placed).map(|(t, _)| t.translation).collect();
+                let gente: Vec<Vec3> = agentes.iter().filter(|(_, p, _)| p.placed).map(|(t, ..)| t.translation).collect();
                 let pecho = yo.translation.with_y(0.75);
                 let tapados = gente
                     .iter()
@@ -418,6 +486,35 @@ pub fn probar(
                     fin.iter().map(|m| (m.0, m.1, (m.2 * 100.0).round() / 100.0)).collect::<Vec<_>>()
                 );
                 r.anota(linea);
+                r.sigue(ahora);
+            }
+        }
+        // Un agente alcanzado por una explosión: cómo cae.
+        13 => {
+            if r.n == 0 {
+                let Some((t, _, e)) = agentes.iter().filter(|a| a.1.placed).min_by(|a, b| a.0.translation.distance(CALLE).total_cmp(&b.0.translation.distance(CALLE))) else {
+                    r.anota("agente: ninguno".into());
+                    return r.sigue(ahora);
+                };
+                r.cosa = Some(e);
+                r.donde = t.translation;
+                explosiones.write(misil(t.translation + Vec3::new(1.6, -0.6, 0.8)));
+                r.n = 1;
+            }
+            if let Some((t, ..)) = r.cosa.and_then(|e| agentes.get(e).ok()) {
+                r.donde = t.translation;
+            }
+            *ojo = Transform::from_translation(r.donde + Vec3::new(-3.4, 2.6, 2.6)).looking_at(r.donde, Vec3::Y);
+            (mc.yaw, mc.pitch, _) = ojo.rotation.to_euler(EulerRot::YXZ);
+            for (k, s) in [0.35, 0.8, 3.0].into_iter().enumerate() {
+                if r.n == k as u32 + 1 && pasa > s {
+                    r.n += 1;
+                    foto(&mut commands, &format!("6-agente-{s}s"));
+                    let linea = format!("agente: a los {s} s en {:.1}, visible {:?}", r.donde, r.cosa.map(|e| vistos.get(e).map(|v| v.get())));
+                    r.anota(linea);
+                }
+            }
+            if pasa > 3.4 {
                 r.sigue(ahora);
             }
         }

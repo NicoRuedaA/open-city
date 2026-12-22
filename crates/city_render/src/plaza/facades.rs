@@ -245,8 +245,114 @@ impl Builder<'_, '_, '_> {
         self.collider_rot(base + rot * Vec3::new(-w / 2.0 + 0.05, top / 2.0, mid), Vec3::new(0.10, top, depth), rot);
     }
 
+    /// Medianera: el muro del vecino que queda a la vista cuando cae el edificio pegado a él, con
+    /// la huella de sus pisos (pinturas, azulejo, forjados cortados, tabiques y escalera). Mira al
+    /// norte, entre `x.0` y `x.1`, en la cara `z`; `floors` son las alturas de planta.
+    pub(super) fn party_wall(&mut self, x: (f32, f32), z: f32, floors: &[f32], seed: u32) {
+        let mut k = seed.wrapping_mul(131);
+        let mut rnd = || {
+            k += 1;
+            super::monument::rand01(k)
+        };
+        // Por material: 0 hormigón, 1-4 pinturas, 5 madera, 7 hueco, 8 ladrillo, 9 azulejo, 10 mortero.
+        let mut parts: Vec<(usize, Vec3, Vec3)> = Vec::new();
+        // Pieza pegada a la cara: `u` a lo largo, alturas y lo que sobresale.
+        let mut stick = |m: usize, u: (f32, f32), y: (f32, f32), out: f32| {
+            if u.1 - u.0 > 0.01 && y.1 - y.0 > 0.01 {
+                parts.push((m, Vec3::new((u.0 + u.1) / 2.0, (y.0 + y.1) / 2.0, z - out / 2.0), Vec3::new(u.1 - u.0, y.1 - y.0, out)));
+            }
+        };
+        let top: f32 = floors.iter().sum();
+        stick(8, x, (0.0, top), 0.02);
+        // La caja de la escalera ocupa el mismo sitio en todas las plantas.
+        let stair = x.0 + (x.1 - x.0) * (0.35 + 0.3 * rnd());
+        let mut y = 0.0;
+        for (floor, h) in floors.iter().enumerate() {
+            let ceil = y + h - 0.26;
+            let mut u = x.0;
+            while u < x.1 - 0.2 {
+                let on_stair = u >= stair && u < stair + 0.05;
+                let mut end = if on_stair { u + 2.6 } else { u + 2.6 + 2.0 * rnd() };
+                if u < stair && end > stair - 1.2 {
+                    end = stair;
+                }
+                if end > x.1 - 1.4 {
+                    end = x.1;
+                }
+                let bath = !on_stair && rnd() < 0.28;
+                let paint = 1 + (rnd() * 4.0) as usize % 4;
+                // El enlucido ha saltado a trozos por los bordes y deja ver el ladrillo.
+                let mut c = u;
+                while c < end {
+                    let next = (c + 0.18 + 0.4 * rnd()).min(end);
+                    let near = (c - u).min(end - next) < 0.3;
+                    let low = y + if near { 0.9 } else { 0.35 } * rnd() * rnd();
+                    let high = ceil - if near { 0.9 } else { 0.4 } * rnd() * rnd();
+                    let wall = if bath { y + 2.1 - 0.15 * (rnd() * 3.0).floor() * rnd().round() } else { low };
+                    if bath {
+                        stick(9, (c, next), (low, wall), 0.05);
+                    }
+                    stick(10, (c, next), (low.max(y), (high + 0.06).min(ceil)), 0.03);
+                    stick(paint, (c, next), (wall, high), 0.04);
+                    c = next;
+                }
+                if on_stair {
+                    // Zancas de dos tramos, en zigzag.
+                    for step in 0..14 {
+                        let t = step as f32 / 14.0;
+                        let along = if t < 0.5 { t * 2.0 } else { 2.0 - t * 2.0 };
+                        let at = u + 0.2 + along * 1.9;
+                        stick(0, (at, at + 0.36), (y + t * h, y + t * h + 0.24), 0.10);
+                    }
+                } else if bath {
+                    let pipe = u + 0.4 + (end - u - 0.8) * rnd();
+                    stick(7, (pipe, pipe + 0.09), (y, ceil), 0.12);
+                } else if end - u > 2.8 {
+                    // Rodapié y la marca clara de un cuadro o un armario.
+                    stick(5, (u + 0.3, u + 0.3 + (end - u - 0.6) * (0.4 + 0.6 * rnd())), (y + 0.0, y + 0.1), 0.06);
+                    let (w, tall) = (0.7 + 0.9 * rnd(), rnd() < 0.5);
+                    let at = u + 0.5 + (end - u - 1.0 - w).max(0.0) * rnd();
+                    stick(10, (at, at + w), if tall { (y + 0.1, y + 1.95) } else { (y + 1.25, y + 1.95) }, 0.045);
+                }
+                // El tabique, partido a distinta altura.
+                if end < x.1 {
+                    let full = rnd() < 0.5;
+                    stick(8, (end - 0.06, end + 0.06), (y, if full { ceil } else { y + h * (0.25 + 0.5 * rnd()) }), 0.10 + 0.12 * rnd());
+                }
+                u = end;
+            }
+            // Canto del forjado, arrancado a mordiscos.
+            if floor + 1 < floors.len() {
+                let mut c = x.0;
+                while c < x.1 {
+                    let next = (c + 0.25 + 0.7 * rnd()).min(x.1);
+                    stick(0, (c, next), (ceil + 0.05 * rnd(), y + h - 0.04 * rnd()), 0.07 + 0.16 * rnd());
+                    if rnd() < 0.4 {
+                        stick(7, (c + 0.08, c + 0.10), (y + h - 0.10, y + h - 0.08), 0.32 + 0.2 * rnd());
+                    }
+                    c = next;
+                }
+            }
+            y += h;
+        }
+        let materials = self.room_materials();
+        let mut merged: Vec<Option<Mesh>> = vec![None; materials.len()];
+        for (m, c, size) in parts {
+            let mesh = Self::box_mesh(size).transformed_by(Transform::from_translation(c));
+            match &mut merged[m] {
+                Some(all) => all.merge(&mesh).expect("mismos atributos"),
+                none => *none = Some(mesh),
+            }
+        }
+        for (mesh, material) in merged.into_iter().zip(materials) {
+            if let Some(mesh) = mesh {
+                self.piece(mesh, &material, Transform::IDENTITY);
+            }
+        }
+    }
+
     fn room_materials(&mut self) -> Vec<Handle<StandardMaterial>> {
-        const TINTS: [(&str, [f32; 3], f32); 8] = [
+        const TINTS: [(&str, [f32; 3], f32); 11] = [
             ("hormigon", [0.52, 0.51, 0.48], 0.95),
             ("pintura1", [0.80, 0.76, 0.68], 0.9),
             ("pintura2", [0.62, 0.72, 0.72], 0.9),
@@ -255,6 +361,9 @@ impl Builder<'_, '_, '_> {
             ("madera", [0.42, 0.29, 0.19], 0.7),
             ("tela", [0.33, 0.38, 0.47], 1.0),
             ("hueco", [0.05, 0.045, 0.04], 1.0),
+            ("ladrillo", [0.55, 0.33, 0.25], 0.95),
+            ("azulejo", [0.76, 0.84, 0.86], 0.35),
+            ("mortero", [0.70, 0.66, 0.59], 0.95),
         ];
         TINTS
             .iter()
