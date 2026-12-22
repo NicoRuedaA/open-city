@@ -304,9 +304,9 @@ fn spawn_traffic(
                 // tras el carril exterior, en la acera.
                 let side = [-d[1], d[0]];
                 let off = if sim_idx == 1 && l.speed_limit > 10.0 {
-                    10.6
+                    6.6
                 } else if sim_idx == 1 {
-                    4.2
+                    2.9
                 } else {
                     5.5
                 };

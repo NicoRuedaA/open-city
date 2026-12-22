@@ -8,12 +8,12 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Fuente | Qué se usa | Licencia / condiciones | Entra |
 | :--- | :--- | :--- | :--- |
 | Catastro INSPIRE BU (D. G. del Catastro) | Huella de edificios y partes (`Building`/`BuildingPart`), plantas sobre rasante, uso, año | Datos no protegidos reutilizables con atribución a la Dirección General del Catastro; metadatos CC BY 4.0 | **Sí** |
-| Ortofoto IGN/PNOA | Solo referencia visual del importador | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
+| Ortofoto IGN/PNOA | Solo referencia visual: importador y trazado de calles de la plaza (isletas, pasos y marcas; ver [PLAZA_FASE1.md](PLAZA_FASE1.md)) | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
 | OpenStreetMap | Nada | ODbL (share-alike): una base derivada distribuida quedaría bajo ODbL y rompería el esquema CC0/CC-BY de assets | **No** |
 | Modelos Meshy de Nico (bus, tren, taxi, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Generados por Nico con Meshy, plan Pro con permiso comercial confirmado por él el 2026-12-19; no son CC0 | **Sí** |
-| Texturas y cielo de Poly Haven | Piedra, losas, revoco y cielo de la Plaça d'Espanya (`assets/materials/polyhaven/`; lista, autores y huellas SHA-256 en su `manifiesto.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
+| Texturas y cielo de Poly Haven | Piedra, losas, revoco, asfalto, acera y cielo de la Plaça d'Espanya (`assets/materials/polyhaven/`; lista, autores y huellas SHA-256 en su `manifiesto.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
 | Wikimedia Commons (fotos de la plaza) | Solo se miran para comparar forma, proporciones y color; no se copia ni se distribuye ninguna. Lista en [PLAZA_FASE0.md](PLAZA_FASE0.md) | CC0, CC BY y CC BY-SA, según la foto | Referencia; no se distribuye |
-| Tipo de letra Noto Serif | Dibuja las letras de metal del monumento (`letras_*.ktx2`); el archivo de la fuente no se distribuye | SIL OFL 1.1 | **Sí** |
+| Tipos de letra Noto Serif y Noto Sans | Dibujan las letras de metal del monumento (`letras_*.ktx2`) y el «BUS» de la calzada (`bus_albedo.ktx2`); el archivo de la fuente no se distribuye | SIL OFL 1.1 | **Sí** |
 | Fachadas, interiores y geometría generados | Todo lo demás | CC0 (procgen propio, `city_procgen`) | Sí |
 
 ## Atribución

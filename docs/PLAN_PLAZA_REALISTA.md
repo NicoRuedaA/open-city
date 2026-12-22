@@ -1,6 +1,6 @@
 # Plan: Plaça d'Espanya más realista, transitable y destruible
 
-Fecha: 2026-12-22. Estado: **fase 0 hecha y aprobada** ([resultado](PLAZA_FASE0.md)); el resto está pendiente.
+Fecha: 2026-12-22. Estado: **fase 0 hecha y aprobada** ([resultado](PLAZA_FASE0.md)); **fase 1 hecha y aprobada** ([resultado](PLAZA_FASE1.md)); el resto está pendiente.
 
 ## Índice
 
@@ -97,6 +97,7 @@ sin confirmar.
 ## 8. Pendiente de Nico
 
 - [x] Aprobar la fase 0.
+- [x] Aprobar la fase 1.
 - [ ] Fotos propias de las fachadas: de frente, con el día nublado y una por fachada.
 
 ## 9. Referencias

@@ -6,6 +6,10 @@ assets/materials/polyhaven/:
 - `caliza`: roca clara del pedestal del monumento.
 - `losas`: losas grandes de pizarra a hiladas, montadas por código con una
   pizarra continua (cada losa toma un recorte y un tono distintos).
+- `asfalto`: asfalto de calle con parches y rodadas suaves.
+- `acera`: baldosa de 40 cm sobre un hormigón continuo.
+- `pintura`, `bus`, `tactil`, `tapa`: marcas viales gastadas, pavimento táctil y
+  tapa de registro; dibujo propio, sin fuente.
 - `sillar`, `revoco`: sillería y piedra lisa de fachada, sin color.
 - `persiana`, `barandilla`: dibujo propio, sin fuente.
 - `agua_nor`: ondas de la lámina de agua; dibujo propio, sin fuente.
@@ -15,7 +19,7 @@ assets/materials/polyhaven/:
   recorta: su luz ya la pone el `DirectionalLight`.
 Escribe `manifiesto.json` con autores, licencia y SHA-256 de las fuentes.
 
-Uso: python3 tools/materials/import_polyhaven.py [caliza losas sillar persiana agua letras cielo]
+Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras cielo]
 Requiere red, numpy, ffmpeg y KTX-Software (OC_KTX_BIN o .cache/rocketbox/).
 """
 import hashlib, json, os, subprocess, sys, tempfile, urllib.request
@@ -206,6 +210,105 @@ def losas(tmp):
     bc7("losas_nor", [nrm], False, tmp)
     bc7("losas_arm", [np.stack([ao, rgh, np.zeros_like(ao)], -1)], False, tmp)
     return [src]
+
+
+# ---------------------------------------------------------------- calles
+def tile_noise(n, cells, rng):
+    """Ruido suave en [0, 1] que casa consigo mismo."""
+    g = rng.random((cells, cells))
+    t = np.arange(n) * cells / n
+    i, f = t.astype(int), t % 1
+    f = f * f * (3 - 2 * f)
+    j = (i + 1) % cells
+    a = g[np.ix_(i, i)] * (1 - f) + g[np.ix_(i, j)] * f
+    b = g[np.ix_(j, i)] * (1 - f) + g[np.ix_(j, j)] * f
+    return a * (1 - f[:, None]) + b * f[:, None]
+
+
+def bumps(height, step):
+    """Relieve a partir de alturas en metros (`step` = metros por píxel)."""
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * step)
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * step)
+    v = np.stack([-dx, dy, np.ones_like(dx)], -1)
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def asfalto(tmp):
+    # 8 m por vuelta: la fuente (4 m) dos veces, con variación grande encima
+    # para que no se note la repetición en la avenida.
+    p, a = asset("asphalt_04", {"Diffuse": ("2k", "jpg"), "nor_gl": ("2k", "jpg"), "arm": ("1k", "jpg")})
+    n, rng = 2048, np.random.default_rng(71)
+    twice = lambda im: np.tile(im, (2, 2, 1))
+    lum = to_linear(twice(read_rgb(p["Diffuse"], n // 2))) @ LUM
+    lum = (lum / lum.mean()) ** 1.25
+    macro = 0.6 * tile_noise(n, 5, rng) + 0.4 * tile_noise(n, 13, rng)
+    c = lum * (0.78 + 0.44 * macro)
+    bc7("asfalto_albedo", [to_srgb(c[..., None] * np.array([0.078, 0.077, 0.076]))], True, tmp)
+    bc7("asfalto_nor", [twice(read_rgb(p["nor_gl"], n // 2))], False, tmp)
+    arm = twice(read_rgb(p["arm"], 512))
+    arm[..., 1] = np.clip(0.80 + 0.15 * macro[::2, ::2], 0, 1)
+    arm[..., 2] = 0
+    bc7("asfalto_arm", [arm], False, tmp)
+    # Acera: 8 x 8 baldosas de 40 cm.
+    p, b = asset("concrete_floor_worn_001", {"Diffuse": ("2k", "jpg"), "nor_gl": ("2k", "jpg"), "arm": ("1k", "jpg")})
+    lum = to_linear(read_rgb(p["Diffuse"], n)) @ LUM
+    nor = read_rgb(p["nor_gl"], n) * 2 - 1
+    t = np.arange(n) * 8 / n
+    k, f = t.astype(int), t % 1
+    d = np.minimum(f, 1 - f) * 0.4
+    edge = np.minimum(d[:, None], d[None, :])
+    tone = rng.uniform(0.86, 1.10, (8, 8))[np.ix_(k, k)]
+    joint = np.clip(1 - edge / 0.005, 0, 1)
+    grime = 0.86 + 0.28 * (0.5 * tile_noise(n, 4, rng) + 0.5 * tile_noise(n, 11, rng))
+    c = 0.27 * (lum / lum.mean()) ** 0.9 * tone * grime * (1 - 0.6 * joint)
+    nor = nor * np.array([0.6, 0.6, 1.0]) + bumps(-0.004 * joint, 3.2 / n) - np.array([0, 0, 1.0])
+    nor /= np.linalg.norm(nor, axis=-1, keepdims=True)
+    bc7("acera_albedo", [to_srgb(c[..., None] * np.array([1.0, 0.965, 0.92]))], True, tmp)
+    bc7("acera_nor", [nor * 0.5 + 0.5], False, tmp)
+    bc7("acera_arm", [np.stack([1 - 0.4 * joint, 0.70 + 0.2 * joint, np.zeros((n, n))], -1)[::2, ::2]], False, tmp)
+    return [a, b]
+
+
+def marcas(tmp):
+    n, rng = 1024, np.random.default_rng(12)
+    # Pintura: se pierde a manchas y en el grano, como en una calle con uso.
+    wear = 0.5 * tile_noise(n, 9, rng) + 0.3 * tile_noise(n, 37, rng) + 0.2 * tile_noise(n, 150, rng)
+    grain = tile_noise(n, 512, rng)
+    alpha = np.clip((wear - 0.24) * 7 + (grain - 0.5) * 1.8, 0, 1)
+    tone = 0.62 + 0.16 * tile_noise(n, 21, rng)
+    white = np.repeat(to_srgb(tone)[..., None], 3, -1)
+    bc7("pintura_albedo", [np.concatenate([white, alpha[..., None]], -1)], True, tmp)
+    font = os.environ.get("OC_FUENTE_MARCAS", "/usr/share/fonts/noto/NotoSans-Bold.ttf")
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:s=512x1024", "-frames:v", "1", "-vf",
+                          f"drawtext=fontfile={font}:text=BUS:fontcolor=white:fontsize=236:x=(w-text_w)/2:y=(h-text_h)/2,"
+                          "crop=512:230:0:397,scale=512:1024", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         capture_output=True, check=True).stdout
+    text = np.frombuffer(raw, np.uint8).reshape(1024, 512) / 255.0
+    bc7("bus_albedo", [np.concatenate([white[:, :512], (text * alpha[:, :512])[..., None]], -1)], True, tmp)
+    # Botones del pavimento táctil: 8 x 8 en una baldosa de 40 cm.
+    m = 256
+    t = (np.arange(m) + 0.5) * 8 / m % 1 - 0.5
+    r = np.hypot(t[:, None], t[None, :])
+    dome = np.clip((0.30 - r) / 0.10, 0, 1)
+    rim = np.minimum(np.arange(m), m - 1 - np.arange(m))
+    joint = np.clip(1 - np.minimum(rim[:, None], rim[None, :]) / 2.5, 0, 1)
+    c = (0.62 + 0.22 * dome) * (1 - 0.5 * joint)
+    bc7("tactil_albedo", [to_srgb(np.repeat(c[..., None], 3, -1))], True, tmp)
+    bc7("tactil_nor", [bumps(0.004 * dome - 0.003 * joint, 0.4 / m) * 0.5 + 0.5], False, tmp)
+    bc7("tactil_arm", [np.stack([1 - 0.4 * joint, np.full((m, m), 0.8), np.zeros((m, m))], -1)], False, tmp)
+    # Tapa de registro redonda con dibujo antideslizante.
+    q = 512
+    u = (np.arange(q) + 0.5) / q * 2 - 1
+    x, y = np.meshgrid(u, u)
+    r = np.hypot(x, y)
+    a, b = np.abs((x + y) * 7 % 1 - 0.5), np.abs((x - y) * 7 % 1 - 0.5)
+    ribs = ((a < 0.17) | (b < 0.17)) & (r < 0.78)
+    high = np.where(ribs | ((r > 0.84) & (r < 0.97)), 1.0, 0.0)
+    c = 0.055 + 0.075 * high
+    cover = np.concatenate([to_srgb(np.repeat(c[..., None], 3, -1)), (r < 0.98)[..., None].astype(float)], -1)
+    bc7("tapa_albedo", [cover], True, tmp)
+    bc7("tapa_nor", [bumps(0.004 * high, 0.7 / q) * 0.5 + 0.5], False, tmp)
+    return []
 
 
 # ---------------------------------------------------------------- fachada
@@ -429,7 +532,7 @@ def cielo(tmp):
 
 
 def main():
-    jobs = {"caliza": caliza, "losas": losas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "cielo": cielo}
+    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "cielo": cielo}
     names = sys.argv[1:] or list(jobs)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "manifiesto.json"
@@ -439,7 +542,8 @@ def main():
         with tempfile.TemporaryDirectory() as t:
             old[n] = {"sources": jobs[n](Path(t))}
         old[n]["files"] = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(OUT.glob("*.ktx2"))
-                           if f.name.split("_")[0] in {"sillar": ("sillar", "revoco"), "persiana": ("persiana", "barandilla")}.get(n, (n,))}
+                           if f.name.split("_")[0] in {"sillar": ("sillar", "revoco"), "persiana": ("persiana", "barandilla"),
+                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa")}.get(n, (n,))}
     path.write_text(json.dumps({
         "provenance": "Texturas y cielo de Poly Haven (https://polyhaven.com/license), CC0, preparados con "
                       "tools/materials/import_polyhaven.py. `agua` es dibujo propio, CC0.",

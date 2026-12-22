@@ -153,10 +153,10 @@ fn plaza_routes() -> Vec<Route> {
         .collect();
     vec![
         // Aceras de les Avingudes con cruces por los pasos 352 y 462 y pausas
-        // en las marquesinas (348/420 norte, 372/452 sur) y la seta EMT.
+        // en las marquesinas (341/416 norte, 372/452 sur) y la seta EMT.
         Route {
             pts: vec![
-                (352.0, 163.4), (329.0, 160.6), (348.0, 163.9), (406.0, 169.6),
+                (352.0, 163.4), (329.0, 160.6), (341.0, 163.0), (406.0, 169.6),
                 (420.0, 171.4), (462.0, 176.3), (462.0, 203.5), (452.0, 200.9),
                 (406.0, 196.8), (372.0, 191.3), (352.0, 190.6),
             ],
@@ -181,7 +181,7 @@ fn plaza_routes() -> Vec<Route> {
         Route {
             pts: vec![
                 (404.5, 98.0), (404.5, 14.0), (407.5, 14.0), (407.5, 53.2),
-                (424.0, 53.2), (424.0, 50.8), (407.5, 50.8), (407.5, 98.0),
+                (420.5, 53.2), (420.5, 50.8), (407.5, 50.8), (407.5, 98.0),
             ],
             pauses: vec![],
         },
@@ -189,7 +189,7 @@ fn plaza_routes() -> Vec<Route> {
         // frente del Intermodal.
         Route {
             pts: vec![
-                (368.0, 158.5), (434.0, 158.5), (434.0, 161.5), (413.2, 161.5),
+                (368.0, 158.5), (422.0, 158.5), (422.0, 161.5), (413.2, 161.5),
                 (413.2, 116.0), (410.8, 116.0), (410.8, 161.5), (368.0, 161.5),
             ],
             pauses: vec![(4, 6.0, std::f32::consts::PI)],
@@ -957,7 +957,10 @@ mod route_tests {
                             p.z
                         );
                     }
-                    for px in [382.0f32, 402.0, 422.0] {
+                    if (p.x - 429.5).abs() < 4.0 && p.z < axis(p.x) {
+                        assert!((170.4..174.0).contains(&p.z), "cruce de la calle del parque fuera de paso en ({:.1}, {:.1})", p.x, p.z);
+                    }
+                    for px in [379.0f32, 399.0, 419.0] {
                         assert!(
                             !((p.x - px).abs() < 5.5 && (p.z - 140.0).abs() < 9.5),
                             "ruta dentro de pabellón en ({:.1}, {:.1})",
@@ -972,7 +975,7 @@ mod route_tests {
                         p.z
                     );
                     assert!(
-                        !((p.x - 406.0).abs() < 13.0 && (p.z - 108.0).abs() < 6.0),
+                        !((p.x - 402.5).abs() < 13.0 && (p.z - 108.0).abs() < 6.0),
                         "ruta dentro de la boca del Intermodal en ({:.1}, {:.1})",
                         p.x,
                         p.z

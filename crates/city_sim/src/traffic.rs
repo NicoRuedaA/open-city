@@ -51,6 +51,8 @@ pub struct Lane {
     pub signal: Option<(u16, u8)>,
     /// Carril del que parte (conectores): los conectores con el mismo origen comparten su inicio.
     pub from: Option<LaneId>,
+    /// Tramos (s inicial y final) donde no se para una cola: pasos de peatones.
+    pub keep_clear: Vec<[f32; 2]>,
 }
 
 impl Lane {
@@ -61,7 +63,7 @@ impl Lane {
             cum.push(cum.last().unwrap() + d);
         }
         let length = *cum.last().unwrap();
-        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None }
+        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, keep_clear: Vec::new() }
     }
 
     /// Punto y dirección unitaria a la distancia `s` del inicio (acotada al carril).
@@ -79,6 +81,14 @@ impl Lane {
         ([a[0] + d[0] * t, a[1] + d[1] * t], [d[0] / n, d[1] / n])
     }
 }
+
+/// Distancia al eje de los dos carriles por sentido de les Avingudes (m). Deja
+/// mediana en el centro y a los edificios del norte fuera de los coches.
+pub const PLAZA_AVENUE_LANES_M: [f32; 2] = [3.15, 6.7];
+
+/// Pasos de peatones de les Avingudes: x del centro y media anchura (m).
+pub const PLAZA_CROSSINGS_X: [f32; 3] = [352.0, 406.0, 462.0];
+pub const PLAZA_CROSSING_HALF_M: f32 = 2.6;
 
 /// Velocidad máxima urbana: 50 km/h (RD 1428/2003, Reglamento General de Circulación, art. 50).
 pub const URBAN_LIMIT_MS: f32 = 50.0 / 3.6;
@@ -281,32 +291,29 @@ impl LaneGraph {
         Self { lanes, intersections, conflicts, bus_stops: Vec::new() }
     }
 
-    /// Grafo de la Plaça d'Espanya (distrito 1, x 256..512, z 0..256, norte = −z),
-    /// calcado de la geometría de `city_render::plaza::ground`: les Avingudes en
-    /// diagonal con dos carriles por sentido (interior a 2,75 m del eje, exterior
-    /// —bus— a 8,25 m; calzada de 22 m), calle N-S al este del parque (x 432),
-    /// E-W al sur del parque (z 123, desde x 386 para no cruzar las vías de
-    /// Sóller) y perímetro norte/oeste/este, un carril por sentido a 3 m del eje.
-    /// Conducción por la derecha. Semáforos en Avingudes × x 432, E-W × x 432,
-    /// extremos de la avenida, x 432 × norte y E-W × este; esquinas NW/NE sin
-    /// semáforo. Disciplina de carril en la avenida: el exterior sigue recto o
-    /// gira a la derecha (a la izquierda solo en los extremos, para el bus), el
-    /// interior recto, a la izquierda o cambio de sentido en los extremos.
-    /// Fondos de saco (sur del perímetro, oeste de la E-W) con cambio de sentido.
+    /// Grafo de la Plaça d'Espanya (distrito 1, x 256..512, z 0..256, norte = −z).
+    /// La calzada y las marcas de `city_render::plaza::streets` salen de aquí:
+    /// les Avingudes en diagonal con dos carriles por sentido
+    /// ([`PLAZA_AVENUE_LANES_M`]) y mediana; calle junto al parque (x 429,5),
+    /// calle E-W hacia el este (z 121), norte y oeste, con un carril por sentido.
+    /// Las calles solo van por donde caben entre los edificios. Semáforos en
+    /// los tres cruces de la calle del parque y en Avingudes × oeste; la esquina
+    /// NW y los finales de calle, sin semáforo. Disciplina de carril en la
+    /// avenida: el exterior sigue recto o gira a la derecha (a la izquierda solo
+    /// al oeste, para el bus); el interior, recto o a la izquierda. Al final de
+    /// la avenida cada carril da la vuelta por el suyo.
     pub fn plaza() -> Self {
         // Nodos: (posición, semaforizado).
-        let nodes: [([f32; 2], bool); 11] = [
+        let nodes: [([f32; 2], bool); 9] = [
             ([266.0, 167.15], true),  // 0 Avingudes × oeste
-            ([432.0, 186.24], true),  // 1 Avingudes × x432
-            ([506.0, 195.27], true),  // 2 Avingudes × este
+            ([429.5, 185.94], true),  // 1 Avingudes × parque
+            ([506.0, 195.27], false), // 2 fin de la avenida
             ([266.0, 6.0], false),    // 3 esquina NW
-            ([432.0, 6.0], true),     // 4 norte × x432
-            ([506.0, 6.0], false),    // 5 esquina NE
-            ([432.0, 123.0], true),   // 6 E-W × x432
-            ([506.0, 123.0], true),   // 7 E-W × este
-            ([386.0, 123.0], false),  // 8 fondo de saco E-W (antes de las vías)
-            ([266.0, 240.0], false),  // 9 fondo de saco oeste
-            ([506.0, 240.0], false),  // 10 fondo de saco este
+            ([429.5, 6.0], true),     // 4 norte × parque
+            ([496.0, 6.0], false),    // 5 fondo de saco norte
+            ([429.5, 121.0], true),   // 6 E-W × parque
+            ([474.0, 121.0], false),  // 7 fondo de saco E-W
+            ([266.0, 240.0], false),  // 8 fondo de saco oeste
         ];
         // Calles: nodos en orden con el recorte del carril ante cada nodo (m),
         // distancias de los carriles al eje por sentido y límite (m/s).
@@ -316,12 +323,11 @@ impl LaneGraph {
             speed: f32,
         }
         let streets = [
-            Street { nodes: &[(0, 9.0), (1, 9.0), (2, 9.0)], offsets: &[2.75, 8.25], speed: 12.5 }, // Avingudes
-            Street { nodes: &[(4, 7.0), (6, 6.0), (1, 12.0)], offsets: &[3.0], speed: 8.3 },       // x432
-            Street { nodes: &[(8, 0.0), (6, 7.0), (7, 7.0)], offsets: &[3.0], speed: 8.3 },        // E-W z123
-            Street { nodes: &[(3, 7.0), (4, 7.0), (5, 7.0)], offsets: &[3.0], speed: 8.3 },        // norte z6
-            Street { nodes: &[(3, 7.0), (0, 12.0), (9, 0.0)], offsets: &[3.0], speed: 8.3 },       // oeste x266
-            Street { nodes: &[(5, 7.0), (7, 6.0), (2, 12.0), (10, 0.0)], offsets: &[3.0], speed: 8.3 }, // este x506
+            Street { nodes: &[(0, 9.0), (1, 9.0), (2, 9.0)], offsets: &PLAZA_AVENUE_LANES_M, speed: 12.5 }, // Avingudes
+            Street { nodes: &[(4, 7.0), (6, 12.0), (1, 17.0)], offsets: &[2.0], speed: 8.3 }, // junto al parque
+            Street { nodes: &[(6, 7.0), (7, 0.0)], offsets: &[2.0], speed: 8.3 },             // E-W
+            Street { nodes: &[(3, 7.0), (4, 7.0), (5, 0.0)], offsets: &[3.0], speed: 8.3 },   // norte
+            Street { nodes: &[(3, 7.0), (0, 18.0), (8, 0.0)], offsets: &[2.3], speed: 8.3 },  // oeste
         ];
         #[derive(Clone, Copy)]
         struct End {
@@ -362,7 +368,16 @@ impl LaneGraph {
                         let p0 = [pf[0] + h[0] * trim_from + right[0] * off, pf[1] + h[1] * trim_from + right[1] * off];
                         let p1 = [pt[0] - h[0] * trim_to + right[0] * off, pt[1] - h[1] * trim_to + right[1] * off];
                         let id = lanes.len();
-                        lanes.push(Lane::new(id as u32, LaneKind::Road, vec![p0, p1], st.speed));
+                        let mut lane = Lane::new(id as u32, LaneKind::Road, vec![p0, p1], st.speed);
+                        if si == 0 {
+                            for x in PLAZA_CROSSINGS_X {
+                                let s = (x - p0[0]) / h[0];
+                                if s > 0.0 && s < lane.length {
+                                    lane.keep_clear.push([s - PLAZA_CROSSING_HALF_M - 1.6, s + PLAZA_CROSSING_HALF_M]);
+                                }
+                            }
+                        }
+                        lanes.push(lane);
                         seg_lane.insert((si, seg, dir, k), id);
                         let term = |node: usize| st.nodes.first().unwrap().0 == node || st.nodes.last().unwrap().0 == node;
                         outgoing[from].push(End { lane: id, street: si, dir, k, heading: h, terminal: term(from) });
@@ -413,7 +428,10 @@ impl LaneGraph {
                         // extremos de la avenida, a la izquierda (bus). En
                         // esquinas sin semáforo no: cruzaría el giro contrario
                         // sin línea de detención que lo serialice.
-                        e_in.terminal && e_in.k == 0 && e_out.k == 0 && (signalized || incoming[node].len() == 1)
+                        // Donde solo llega esta calle, cada carril vuelve por
+                        // el suyo (arcos concéntricos, no se cruzan).
+                        let only = incoming[node].iter().all(|e| e.street == e_in.street);
+                        e_in.terminal && e_in.k == e_out.k && (only || (signalized && e_in.k == 0))
                     } else if multi && curb_in {
                         // Exterior: derecha (al carril exterior saliente) o, en
                         // extremo de avenida, izquierda (al interior saliente).
@@ -458,8 +476,8 @@ impl LaneGraph {
             }
         }
         // Paradas EMT en el carril exterior de les Avingudes, en orden de ruta:
-        // este (372 sur, 452 sur), vuelta por el perímetro este, oeste (420
-        // norte, 348 norte), vuelta por el perímetro oeste. El frontal se
+        // este (372 sur, 452 sur), vuelta al final de la avenida, oeste (416
+        // norte, 341 norte), vuelta por el perímetro oeste. El frontal se
         // detiene 6 m tras la marquesina para centrar el bus (12 m) en ella,
         // más los 2 m de equilibrio del IDM ante el destino (IDM_S0).
         let stop = |seg: usize, dir: usize, shelter: [f32; 2]| -> BusStop {
@@ -473,8 +491,8 @@ impl LaneGraph {
         let bus_stops = vec![
             stop(0, 0, [372.0, 192.0]),
             stop(1, 0, [452.0, 201.5]),
-            stop(0, 1, [420.0, 171.0]),
-            stop(0, 1, [348.0, 163.5]),
+            stop(0, 1, [416.5, 173.9]),
+            stop(0, 1, [341.0, 165.0]),
         ];
         let conflicts = compute_conflicts(&lanes);
         Self { lanes, intersections, conflicts, bus_stops }
@@ -527,7 +545,11 @@ fn compute_conflicts(lanes: &[Lane]) -> Vec<Vec<LaneId>> {
                 continue;
             }
             let ends = [*a.waypoints.first().unwrap(), *a.waypoints.last().unwrap(), *b.waypoints.first().unwrap(), *b.waypoints.last().unwrap()];
-            let hit = a.waypoints.windows(2).any(|wa| {
+            // Dos carriles contiguos que acaban en el mismo: se juntan aunque sus
+            // trazados no lleguen a cruzarse.
+            let near = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) < 0.01;
+            let merge = near(ends[1], ends[3]);
+            let hit = merge || a.waypoints.windows(2).any(|wa| {
                 b.waypoints.windows(2).any(|wb| match seg_hit(wa[0], wa[1], wb[0], wb[1]) {
                     Some(p) => ends.iter().all(|e| (p[0] - e[0]).powi(2) + (p[1] - e[1]).powi(2) > 6.25),
                     None => false,
@@ -1196,6 +1218,17 @@ impl TrafficSim {
             let mut a = idm(v0, f32::INFINITY, 0.0);
             if let Some((gap, vl)) = self.leader(me) {
                 a = a.min(idm(v0, gap, me.v - vl));
+                // Cola parada tras un paso de peatones: si no cabe entero al
+                // otro lado, espera antes de pisarlo.
+                // Cuenta con que el de delante puede pararse a frenada cómoda.
+                let tail = me.s + gap;
+                let rest = tail + vl * vl / (2.0 * IDM_B);
+                for [from, to] in &lane.keep_clear {
+                    let ahead = from - me.s;
+                    if tail > *from && rest < to + me.length + IDM_S0 && ahead > -0.2 && me.v * me.v / (2.0 * IDM_B) <= ahead.max(0.0) + 0.5 {
+                        a = a.min(idm(v0, ahead.max(0.0) + IDM_S0, me.v));
+                    }
+                }
             }
             if let Some(gap) = self.obstacle_gap(me, obstacles) {
                 a = a.min(idm(v0, gap, me.v));
@@ -1537,9 +1570,9 @@ mod tests {
             g.lanes.iter().filter(|l| l.kind == LaneKind::Road).all(|l| seen[l.id.0 as usize]),
             "todos los tramos alcanzables"
         );
-        // Semáforos: Avingudes × x432, E-W × x432 y extremos, mínimo.
+        // Semáforos: los tres cruces con la calle del parque y el del oeste.
         let sig: Vec<[f32; 2]> = g.intersections.iter().filter(|i| i.signalized).map(|i| i.center).collect();
-        for c in [[432.0, 186.24], [432.0, 123.0], [266.0, 167.15], [506.0, 195.27]] {
+        for c in [[429.5, 185.94], [429.5, 121.0], [429.5, 6.0], [266.0, 167.15]] {
             assert!(sig.iter().any(|p| (p[0] - c[0]).abs() < 0.1 && (p[1] - c[1]).abs() < 0.1), "semáforo en {c:?}");
         }
         // Conducción derecha en la avenida: la parada este (372) va por el lado
@@ -1566,18 +1599,31 @@ mod tests {
     /// varias paradas (incluye vueltas por el perímetro).
     #[test]
     fn plaza_traffic_and_bus_flow_without_collisions() {
+        // Con otras semillas el bus puede nacer encima de un coche.
+        for seed in [0, 1, 7, 9] {
+            plaza_run(seed);
+        }
+    }
+
+    fn plaza_run(seed: u64) {
         let g = LaneGraph::plaza();
         let stops = g.bus_stops.clone();
-        let mut sim = TrafficSim::new(g, 36, 7);
+        let mut sim = TrafficSim::new(g, 36, seed);
         let bus = sim.add_vehicle(stops[0].lane, 15.0, 12.0, 2.55, 8.0);
         let mut next_stop = 0usize;
         assert!(sim.set_destination_lane(bus, stops[0].lane, stops[0].s));
         let dt = 1.0 / 64.0;
-        let (mut arrivals, mut moved_late) = (0, 0.0f32);
+        let (mut arrivals, mut moved_late, mut on_crossing) = (0, 0.0f32, 0usize);
         for t in 0..24_000 {
             sim.step(dt, &[]);
+            for v in sim.vehicles.iter().filter(|v| v.length < 6.0) {
+                let zones = &sim.graph.lane(v.lane).keep_clear;
+                if v.v < 0.05 && zones.iter().any(|z| v.s > z[0] + 1.6 && v.s - v.length < z[1]) {
+                    on_crossing += 1;
+                }
+            }
             let hits = sim.collisions();
-            assert!(hits.is_empty(), "tick {t}: colisiones {hits:?} poses {:?}", hits.iter().map(|(a, b)| {
+            assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?} poses {:?}", hits.iter().map(|(a, b)| {
                 let pa = sim.pose(&sim.vehicles[sim.index_of(*a).unwrap()]);
                 let pb = sim.pose(&sim.vehicles[sim.index_of(*b).unwrap()]);
                 (pa, pb, sim.vehicles[sim.index_of(*a).unwrap()].lane, sim.vehicles[sim.index_of(*b).unwrap()].lane)
@@ -1592,7 +1638,9 @@ mod tests {
                 assert!(sim.set_destination_lane(bus, stops[next_stop].lane, stops[next_stop].s), "ruta a parada {next_stop}");
             }
         }
-        println!("paradas del bus: {arrivals}; recorrido últimos 1000 ticks: {moved_late:.0} m");
+        println!("semilla {seed}: paradas del bus: {arrivals}; recorrido últimos 1000 ticks: {moved_late:.0} m");
+        println!("coche·tick parado sobre un paso: {on_crossing}");
+        assert!(on_crossing < 2_500, "los coches dejan libres los pasos: {on_crossing}");
         assert!(arrivals >= 4, "el bus para en marquesinas: {arrivals}");
         assert!(moved_late > 400.0, "sin atasco permanente: {moved_late} m");
     }

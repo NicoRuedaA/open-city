@@ -924,6 +924,8 @@ fn probar_reaccion(
         r.turno += 1;
         // Las estatuas del monumento se atacan por el sur, su lado despejado.
         let centro = Vec3::new(388.0, 0.0, if clase == "Statue" { 235.0 } else { 205.0 });
+        // Con `OC_PRUEBA_CALLES`, lo de la mediana de la avenida.
+        let centro = if std::env::var_os("OC_PRUEBA_CALLES").is_some() { Vec3::new(379.0, 0.0, 180.0) } else { centro };
         if clase == "bala" {
             // Ráfaga contra la fachada sur de la parcela piloto.
             for i in 0..12 {
@@ -1212,6 +1214,14 @@ const PASEO: [(f32, f32); 17] = [
     (388.0, 206.0),
 ];
 
+/// Paseo por las calles (`OC_PRUEBA_CALLES=1`): cruza la avenida por dos
+/// pasos y por un hueco de la mediana, y sigue la calle junto al parque.
+const PASEO_CALLES: [(f32, f32); 18] = [
+    (352.0, 191.5), (352.0, 164.0), (366.0, 166.0), (378.5, 169.0), (378.5, 191.4), (391.0, 193.6), (404.0, 194.6), (406.0, 170.5),
+    (412.0, 161.0), (424.6, 160.0), (425.2, 140.0), (425.0, 110.0), (424.8, 75.0), (424.8, 45.0), (424.8, 80.0), (425.2, 115.0),
+    (425.2, 130.0), (436.0, 130.0),
+];
+
 /// `OC_PRUEBA=paseo`: corre de punto en punto. Si tarda demasiado lo anota,
 /// se coloca en el punto y sigue.
 #[allow(clippy::type_complexity)]
@@ -1232,7 +1242,9 @@ fn probar_paseo(
         return;
     }
     let ahora = time.elapsed_secs();
-    let Some(&(x, z)) = PASEO.get(st.0) else {
+    let calles = std::env::var_os("OC_PRUEBA_CALLES").is_some();
+    let puntos: &[(f32, f32)] = if calles { &PASEO_CALLES } else { &PASEO };
+    let Some(&(x, z)) = puntos.get(st.0) else {
         let _ = std::fs::write("logs/paseo.txt", &st.2);
         salir.write(AppExit::Success);
         return;

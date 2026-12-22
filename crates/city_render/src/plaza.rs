@@ -54,6 +54,9 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 use crate::facade_materials::polyhaven_texture;
 
 mod monument;
+mod streets;
+
+use streets::{avenue, axis};
 
 #[derive(Component)]
 pub struct PlazaPiece;
@@ -67,11 +70,7 @@ struct Group {
 }
 
 struct Palette {
-    cream_dark: Handle<StandardMaterial>,
     sand: Handle<StandardMaterial>,
-    asphalt: Handle<StandardMaterial>,
-    line_white: Handle<StandardMaterial>,
-    line_yellow: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
@@ -90,7 +89,18 @@ struct Palette {
     persiana_v: Handle<StandardMaterial>,
     persiana_n: Handle<StandardMaterial>,
     teja_tex: Handle<StandardMaterial>,
-    pavimento: Handle<StandardMaterial>,
+    asfalto: Handle<StandardMaterial>,
+    /// Parches: asfalto más nuevo (oscuro) y más gastado (claro).
+    asfalto_parche: [Handle<StandardMaterial>; 2],
+    baldosa: Handle<StandardMaterial>,
+    /// Hiladas oscuras que dividen las explanadas.
+    baldosa_oscura: Handle<StandardMaterial>,
+    bordillo: Handle<StandardMaterial>,
+    tactil: Handle<StandardMaterial>,
+    /// Marcas viales: blanca y amarilla.
+    pintura: [Handle<StandardMaterial>; 2],
+    pintura_bus: Handle<StandardMaterial>,
+    tapa: Handle<StandardMaterial>,
     acera: Handle<StandardMaterial>,
     cesped: Handle<StandardMaterial>,
     seto_tex: Handle<StandardMaterial>,
@@ -207,6 +217,17 @@ fn ktx_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name:
         perceptual_roughness: 1.0,
         metallic: 0.0,
         uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(uv_scale)),
+        ..default()
+    })
+}
+
+/// Pintura de calle: la transparencia de la textura es el desgaste.
+fn paint_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name: &str, tint: Color) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: tint,
+        base_color_texture: Some(polyhaven_texture(assets, &format!("{name}_albedo"), true)),
+        alpha_mode: AlphaMode::Mask(0.5),
+        perceptual_roughness: 0.75,
         ..default()
     })
 }
@@ -727,11 +748,7 @@ pub fn spawn_plaza(
     assets: &AssetServer,
 ) -> Vec<(Vec3, Vec3, Quat)> {
     let pal = Palette {
-        cream_dark: mat(materials, 0.40, 0.39, 0.36, 0.95),
         sand: mat(materials, 0.52, 0.46, 0.36, 1.0),
-        asphalt: mat(materials, 0.16, 0.16, 0.18, 0.92),
-        line_white: mat(materials, 0.92, 0.92, 0.90, 0.8),
-        line_yellow: mat(materials, 0.85, 0.68, 0.20, 0.8),
         stone: mat(materials, 0.78, 0.73, 0.63, 0.92),
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
@@ -751,7 +768,23 @@ pub fn spawn_plaza(
         persiana_v: tex_mat(materials, assets, "persiana_verde", Vec2::splat(3.5), Color::srgb(0.72, 0.84, 0.76)),
         persiana_n: tex_mat(materials, assets, "persiana_negra", Vec2::splat(3.5), Color::WHITE),
         teja_tex: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.80, 0.74, 0.70)),
-        pavimento: tex_mat(materials, assets, "pavimento_oscuro", Vec2::splat(0.90), Color::srgb(0.72, 0.72, 0.76)),
+        // Suelos con UV en metros ya divididos por el tamaño de cada textura.
+        asfalto: ktx_mat(materials, assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89)),
+        asfalto_parche: [Color::srgb(0.70, 0.70, 0.72), Color::srgb(0.97, 0.96, 0.95)].map(|tint| ktx_mat(materials, assets, "asfalto", 1.6, tint)),
+        baldosa: ktx_mat(materials, assets, "acera", 1.0, Color::srgb(0.84, 0.83, 0.82)),
+        baldosa_oscura: ktx_mat(materials, assets, "acera", 1.0, Color::srgb(0.56, 0.55, 0.56)),
+        bordillo: ktx_mat(materials, assets, "acera", 1.0, Color::srgb(1.0, 0.99, 0.97)),
+        tactil: ktx_mat(materials, assets, "tactil", 1.0, Color::srgb(0.66, 0.46, 0.40)),
+        pintura: [Color::srgb(0.96, 0.96, 0.95), Color::srgb(0.95, 0.72, 0.16)].map(|tint| paint_mat(materials, assets, "pintura", tint)),
+        pintura_bus: paint_mat(materials, assets, "bus", Color::srgb(0.96, 0.96, 0.95)),
+        tapa: materials.add(StandardMaterial {
+            base_color_texture: Some(polyhaven_texture(assets, "tapa_albedo", true)),
+            normal_map_texture: Some(polyhaven_texture(assets, "tapa_nor", false)),
+            alpha_mode: AlphaMode::Mask(0.5),
+            metallic: 0.5,
+            perceptual_roughness: 0.55,
+            ..default()
+        }),
         acera: tex_mat(materials, assets, "acera_gris", Vec2::ONE, Color::WHITE),
         cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.52, 0.60, 0.46)),
         // Seto de parque: misma hoja fina que el del monumento, un
@@ -818,7 +851,7 @@ pub fn spawn_plaza(
         flor_roja: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.92, 0.14, 0.12)),
         macetero: mat(materials, 0.07, 0.07, 0.08, 0.55),
         banda_morada: tex_mat(materials, assets, "banda_morada", Vec2::ONE, Color::WHITE),
-        franja_roja: mat(materials, 0.46, 0.20, 0.15, 0.95),
+        franja_roja: ktx_mat(materials, assets, "acera", 1.25, Color::srgb(0.74, 0.47, 0.40)),
     };
     let mut b = Builder {
         commands,
@@ -858,34 +891,18 @@ fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> 
 /// WNW-ESE cruzando el centro y jardín del monumento al sur de la avenida.
 /// Pavimento de losas grises grandes (fotos a pie), no crema.
 fn ground(b: &mut Builder) {
-    let cream_dark = b.pal.cream_dark.clone();
-    let asphalt = b.pal.asphalt.clone();
-    let white = b.pal.line_white.clone();
-    let yellow = b.pal.line_yellow.clone();
     let sand = b.pal.sand.clone();
-    // 3ª iteración contra la aérea/fotos: pavimento oscuro de losas grandes
-    // con piezas claras en las explanadas (antes crema casi blanco), acera
-    // gris en paseo y aceras, césped texturizado en las franjas del parque.
     let cream = b.pal.acera.clone();
     let lawn = b.pal.cesped.clone();
-    let pavimento = b.pal.pavimento.clone();
-
-    // Base de manzana y calles perimetrales.
-    b.slab(256.0, 0.0, 512.0, 256.0, -0.09, 0.05, &cream_dark);
-    b.slab(256.0, 0.0, 512.0, 12.0, -0.05, 0.04, &asphalt); // norte
-    b.slab(256.0, 0.0, 270.0, 256.0, -0.05, 0.04, &asphalt); // oeste
-    b.slab(500.0, 0.0, 512.0, 256.0, -0.05, 0.04, &asphalt); // este
-    // Calle N-S al este del parque y de los pabellones.
-    b.slab(426.0, 0.0, 438.0, 196.0, -0.05, 0.04, &asphalt);
-    // Calle E-W al norte de los pabellones / sur del parque.
-    b.slab(340.0, 118.0, 500.0, 128.0, -0.05, 0.04, &asphalt);
+    // Calzadas, aceras y mediana; encima van el parque y las explanadas.
+    streets::streets(b);
 
     // Parc de ses Estacions: dos franjas de césped N-S, paseo central y
     // caminos diagonales como en la aérea.
-    b.slab(378.0, 6.0, 434.0, 100.0, -0.02, 0.04, &sand);
-    b.slab(381.0, 10.0, 401.0, 96.0, 0.0, 0.04, &lawn);
-    b.slab(411.0, 10.0, 431.0, 96.0, 0.0, 0.04, &lawn);
-    b.slab(401.0, 6.0, 411.0, 104.0, 0.01, 0.04, &cream);
+    b.slab(378.0, 12.6, 424.9, 100.0, 0.0, 0.04, &sand);
+    b.slab(381.0, 14.0, 401.0, 96.0, 0.006, 0.04, &lawn);
+    b.slab(411.0, 14.0, LAWN_EAST, 96.0, 0.006, 0.04, &lawn);
+    b.slab(401.0, 12.3, 411.0, 102.0, 0.01, 0.04, &cream);
     // Caminos irregulares según la aérea: diagonales quebradas y un
     // transversal ondulado, no la X simétrica de la iteración anterior.
     let paths: &[&[(f32, f32)]] = &[
@@ -899,7 +916,7 @@ fn ground(b: &mut Builder) {
     ];
     for path in paths {
         for w in path.windows(2) {
-            b.strip(w[0], w[1], 2.4, 0.015, 0.03, &cream);
+            b.strip(park_x(w[0]), park_x(w[1]), 2.4, 0.015, 0.03, &cream);
         }
     }
     // Manchas de césped seco y tierra que rompen el verde plano.
@@ -911,36 +928,30 @@ fn ground(b: &mut Builder) {
         (vec![(384.0, 72.0), (396.0, 74.0), (398.0, 86.0), (388.0, 92.0), (382.0, 84.0)], &soil),
         (vec![(415.0, 16.0), (427.0, 20.0), (428.0, 32.0), (417.0, 36.0), (412.0, 26.0)], &soil),
     ] {
-        b.prism(&pts, 0.008, 0.03, m);
+        let pts: Vec<_> = pts.into_iter().map(park_x).collect();
+        b.prism(&pts, 0.010, 0.03, m);
     }
     playground(b);
-    // Explanada pavimentada al sur del parque, bajo el abanico y pabellones.
-    b.slab(338.0, 96.0, 438.0, 176.0, -0.01, 0.04, &pavimento);
-    // Explanada oeste ante el Términus y la estación (antes base desnuda).
-    b.slab(270.0, 62.0, 342.0, 120.0, -0.015, 0.04, &pavimento);
-    // Plaza pavimentada oeste (frente a la estación) y sur (monumento).
-    b.prism(
-        &[
-            (270.0, 118.0),
-            (338.0, 118.0),
-            (338.0, 176.0),
-            (270.0, 158.0),
-        ],
-        -0.01,
-        0.04,
-        &pavimento,
-    );
-    // Hasta el pie del frente sur: antes quedaba la base desnuda.
+    // Hiladas oscuras en las explanadas del Intermodal, los pabellones y la
+    // estación: en la ortofoto el suelo claro va partido en paños grandes.
+    let dark = b.pal.baldosa_oscura.clone();
+    for (x0, z0, x1, z1) in [
+        (341.0, 126.0, 425.0, 126.6),
+        (341.0, 152.0, 425.0, 152.6),
+        (272.0, 90.0, 341.0, 90.6),
+        (341.0, 62.0, 341.6, 160.0),
+        (366.0, 124.0, 366.6, 164.0),
+        (389.7, 124.0, 390.3, 166.0),
+        (409.0, 124.0, 409.6, 168.0),
+        (306.0, 62.0, 306.6, 98.0),
+    ] {
+        b.prism_relief(&[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], 0.0, 0.03, &dark);
+    }
+    // Losas grandes de la explanada del monumento, tras la acera.
     let losas = b.pal.losas.clone();
     b.prism_relief(
-        &[
-            (296.0, 182.0),
-            (448.0, 198.0),
-            (448.0, 246.0),
-            (336.0, 246.0),
-            (300.0, 210.0),
-        ],
-        -0.01,
+        &[avenue(297.0, 12.0), avenue(430.0, 12.0), avenue(449.0, 12.0), (448.0, 246.0), (336.0, 246.0), (300.0, 210.0)],
+        0.002,
         0.04,
         &losas,
     );
@@ -948,90 +959,38 @@ fn ground(b: &mut Builder) {
     // bordeando el anillo del monumento (foto de la explanada: losas
     // grises con franja roja en primer plano).
     let franja = b.pal.franja_roja.clone();
-    b.strip((338.0, 238.0), (438.0, 226.5), 0.75, 0.015, 0.035, &franja);
-    b.strip((342.0, 242.0), (434.0, 231.0), 0.55, 0.015, 0.035, &franja);
-    b.strip((352.0, 196.0), (424.0, 196.0), 0.9, 0.015, 0.035, &franja);
+    b.strip((338.0, 238.0), (438.0, 226.5), 0.75, -0.005, 0.03, &franja);
+    b.strip((342.0, 242.0), (434.0, 231.0), 0.55, -0.005, 0.03, &franja);
+    // Remate entre la acera de la avenida y las losas.
+    b.strip(avenue(340.0, 12.2), avenue(428.0, 12.2), 0.6, -0.005, 0.03, &franja);
     // Bordes de seto recortado en las dos franjas de césped del parque
     // (en la aérea las franjas van delimitadas, no fundidas con el
     // paseo): barrido redondeado, no caja afilada de 84 m. Los tramos
     // se solapan en las esquinas para que el ahusado no deje hueco.
     let seto = b.pal.seto_tex.clone();
-    for (k, x) in [380.2f32, 401.8, 410.2, 431.8].into_iter().enumerate() {
+    for (k, x) in [380.2f32, 401.8, 410.2, LAWN_EAST + 0.4].into_iter().enumerate() {
         let pts: Vec<(f32, f32)> = (0..=28)
-            .map(|i| (x, 8.6 + i as f32 * 3.17))
+            .map(|i| (x, 13.6 + i as f32 * 2.99))
             .collect();
         b.hedge_sweep(&pts, 0.95, 0.68, 3.1 + k as f32 * 1.37, &seto);
-        b.collider(Vec3::new(x, 0.4, 53.0), Vec3::new(1.0, 0.8, 84.0));
+        b.collider(Vec3::new(x, 0.4, 55.5), Vec3::new(1.0, 0.8, 79.0));
     }
-    for (k, z) in [9.2f32, 96.8].into_iter().enumerate() {
-        for (x0, x1) in [(380.4f32, 401.6f32), (410.4, 431.6)] {
+    for (k, z) in [14.2f32, 96.8].into_iter().enumerate() {
+        for (x0, x1) in [(380.4f32, 401.6f32), (410.4, LAWN_EAST + 0.2)] {
             let pts: Vec<(f32, f32)> = (0..=8)
                 .map(|i| (x0 + (x1 - x0) * i as f32 / 8.0, z))
                 .collect();
             b.hedge_sweep(&pts, 0.95, 0.68, 5.3 + k as f32 * 2.11, &seto);
         }
     }
+}
 
-    // Les Avingudes en diagonal WNW-ESE con quiebro al este, anchas.
-    b.prism(
-        &[
-            (256.0, 155.0),
-            (430.0, 175.0),
-            (512.0, 185.0),
-            (512.0, 207.0),
-            (430.0, 197.0),
-            (256.0, 177.0),
-        ],
-        -0.04,
-        0.04,
-        &asphalt,
-    );
-    // Aceras de la avenida.
-    b.strip((256.0, 153.0), (430.0, 173.0), 3.4, 0.01, 0.05, &cream);
-    b.strip((430.0, 173.0), (512.0, 183.0), 3.4, 0.01, 0.05, &cream);
-    b.strip((256.0, 179.0), (430.0, 199.0), 3.4, 0.01, 0.05, &cream);
-    b.strip((430.0, 199.0), (512.0, 209.0), 3.4, 0.01, 0.05, &cream);
-    // Carriles discontinuos siguiendo la diagonal.
-    for i in 0..30 {
-        let x = 262.0 + i as f32 * 8.6;
-        if x > 506.0 {
-            break;
-        }
-        let zc = if x < 430.0 {
-            166.0 + (x - 256.0) * (20.0 / 174.0)
-        } else {
-            186.0 + (x - 430.0) * (10.0 / 82.0)
-        };
-        let dz = if x < 430.0 { 1.0 } else { 1.05 };
-        for off in [-5.5f32, 0.0, 5.5] {
-            let m = if off == 0.0 { &yellow } else { &white };
-            b.strip(
-                (x, zc + off),
-                (x + 3.4, zc + off + dz),
-                0.18,
-                -0.02,
-                0.02,
-                m,
-            );
-        }
-    }
-    // Pasos de peatones cruzando la avenida (pabellones y monumento).
-    for cx in [352.0f32, 406.0, 462.0] {
-        let zc = if cx < 430.0 {
-            166.0 + (cx - 256.0) * (20.0 / 174.0)
-        } else {
-            186.0 + (cx - 430.0) * (10.0 / 82.0)
-        };
-        for i in 0..8 {
-            let z = zc - 9.0 + i as f32 * 2.4;
-            b.strip((cx - 3.0, z), (cx + 3.0, z + 0.7), 1.0, -0.02, 0.02, &white);
-        }
-    }
-    // Paso sobre la calle E-W en el eje Intermodal–hueco de pabellones (x 412).
-    for i in 0..5 {
-        let z = 119.0 + i as f32 * 2.2;
-        b.strip((409.0, z), (415.0, z), 1.0, -0.02, 0.02, &white);
-    }
+/// Borde este del césped: después van el seto, la acera y la calle.
+const LAWN_EAST: f32 = 423.0;
+
+/// Encaja en la franja este del parque lo dibujado para una de 20 m.
+fn park_x((x, z): (f32, f32)) -> (f32, f32) {
+    (if x > 411.0 { 411.0 + (x - 411.0) * (LAWN_EAST - 411.0) / 20.0 } else { x }, z)
 }
 
 /// Zona infantil al sur de la franja este del parque (aérea: superficie
@@ -1043,48 +1002,48 @@ fn playground(b: &mut Builder) {
     let rust = b.pal.playground_rust.clone();
     let iron = b.pal.iron.clone();
     let wood = b.pal.wood.clone();
-    b.slab(414.0, 82.0, 431.0, 97.0, 0.03, 0.05, &rubber);
-    b.slab(414.0, 82.0, 422.5, 97.0, 0.035, 0.05, &rust);
+    b.slab(411.6, 82.0, LAWN_EAST, 96.2, 0.03, 0.05, &rubber);
+    b.slab(411.6, 82.0, 417.2, 96.2, 0.035, 0.05, &rust);
     // Torre con tejadillo y tobogán hacia el sur.
-    b.raised_box(Vec3::new(418.0, 0.75, 86.0), Vec3::new(2.2, 1.5, 2.2), &wood);
-    b.pyramid(Vec3::new(418.0, 1.5, 86.0), 3.0, 3.0, 1.0, &teal);
+    b.raised_box(Vec3::new(414.4, 0.75, 86.0), Vec3::new(2.2, 1.5, 2.2), &wood);
+    b.pyramid(Vec3::new(414.4, 1.5, 86.0), 3.0, 3.0, 1.0, &teal);
     b.box_rot(
-        Vec3::new(418.0, 0.75, 89.6),
+        Vec3::new(414.4, 0.75, 89.6),
         Vec3::new(0.8, 0.12, 3.6),
         Quat::from_rotation_x(0.62),
         &rust,
     );
     for dx in [-0.9f32, 0.9] {
-        b.cylinder(Vec3::new(418.0 + dx, 0.75, 84.9), 0.06, 1.5, &iron);
+        b.cylinder(Vec3::new(414.4 + dx, 0.75, 84.9), 0.06, 1.5, &iron);
     }
     // Columpios: pórtico y dos asientos colgando.
     for dx in [-2.2f32, 2.2] {
-        b.limb(Vec3::new(426.5 + dx, 0.0, 84.6), Vec3::new(426.5 + dx * 0.82, 2.5, 86.0), 0.06, &iron);
-        b.limb(Vec3::new(426.5 + dx, 0.0, 87.4), Vec3::new(426.5 + dx * 0.82, 2.5, 86.0), 0.06, &iron);
+        b.limb(Vec3::new(420.2 + dx, 0.0, 84.6), Vec3::new(420.2 + dx * 0.82, 2.5, 86.0), 0.06, &iron);
+        b.limb(Vec3::new(420.2 + dx, 0.0, 87.4), Vec3::new(420.2 + dx * 0.82, 2.5, 86.0), 0.06, &iron);
     }
-    b.limb(Vec3::new(424.2, 2.5, 86.0), Vec3::new(428.8, 2.5, 86.0), 0.055, &iron);
+    b.limb(Vec3::new(417.9, 2.5, 86.0), Vec3::new(422.5, 2.5, 86.0), 0.055, &iron);
     for dx in [-1.2f32, 1.2] {
         for s in [-0.22f32, 0.22] {
             b.limb(
-                Vec3::new(426.5 + dx + s, 2.5, 86.0),
-                Vec3::new(426.5 + dx + s, 0.85, 86.0),
+                Vec3::new(420.2 + dx + s, 2.5, 86.0),
+                Vec3::new(420.2 + dx + s, 0.85, 86.0),
                 0.02,
                 &iron,
             );
         }
-        b.box_at(Vec3::new(426.5 + dx, 0.8, 86.0), Vec3::new(0.62, 0.07, 0.34), &rust);
+        b.box_at(Vec3::new(420.2 + dx, 0.8, 86.0), Vec3::new(0.62, 0.07, 0.34), &rust);
     }
-    b.collider(Vec3::new(426.5, 1.0, 86.0), Vec3::new(4.8, 2.0, 2.6));
+    b.collider(Vec3::new(420.2, 1.0, 86.0), Vec3::new(4.8, 2.0, 2.6));
     // Balancines de muelle y valla baja perimetral con hueco al paseo.
-    for (x, z) in [(416.5, 93.5), (420.5, 94.5), (428.5, 92.5)] {
+    for (x, z) in [(413.4, 93.5), (416.4, 94.5), (421.0, 92.5)] {
         b.cylinder(Vec3::new(x, 0.3, z), 0.16, 0.6, &iron);
         b.box_at(Vec3::new(x, 0.72, z), Vec3::new(0.9, 0.16, 0.4), &teal);
         b.collider(Vec3::new(x, 0.45, z), Vec3::new(0.9, 0.9, 0.6));
     }
     for (a, c) in [
-        ((414.0, 82.0), (431.0, 82.0)),
-        ((431.0, 82.0), (431.0, 97.0)),
-        ((431.0, 97.0), (420.0, 97.0)),
+        ((411.6, 82.0), (LAWN_EAST, 82.0)),
+        ((LAWN_EAST, 82.0), (LAWN_EAST, 96.2)),
+        ((LAWN_EAST, 96.2), (416.0, 96.2)),
     ] {
         b.strip(a, c, 0.08, 0.45, 0.08, &iron);
         b.strip(a, c, 0.06, 0.12, 0.06, &iron);
@@ -1144,7 +1103,7 @@ fn monument_garden(b: &mut Builder) {
 fn landmarks(b: &mut Builder) {
     block_fillers(b);
     terminus_facade(b);
-    intermodal_fan(b, 406.0, 104.0);
+    intermodal_fan(b, 402.5, 104.0);
     pavilions(b);
     soller_station(b);
     curved_building(b, 316.0, 198.0);
@@ -1154,25 +1113,18 @@ fn landmarks(b: &mut Builder) {
     // parcela y el modelo quedaba empotrado en la fachada (verificado en
     // captura aérea). Base escalonada de ~3 × 3 m y 4,8 m de alto, con
     // colisión de base y columna.
-    b.prop(PropKind::Clock, Vec3::new(430.0, 0.0, 161.0), 4.8, |b| {
-        b.meshy("reloj", Transform::from_xyz(430.0, 0.0, 161.0), 60.0);
-        b.collider(Vec3::new(430.0, 0.5, 161.0), Vec3::new(2.8, 1.0, 2.8));
-        b.collider(Vec3::new(430.0, 2.4, 161.0), Vec3::new(0.9, 3.8, 0.9));
+    b.prop(PropKind::Clock, Vec3::new(420.5, 0.0, 165.2), 4.8, |b| {
+        b.meshy("reloj", Transform::from_xyz(420.5, 0.0, 165.2), 60.0);
+        b.collider(Vec3::new(420.5, 0.5, 165.2), Vec3::new(2.8, 1.0, 2.8));
+        b.collider(Vec3::new(420.5, 2.4, 165.2), Vec3::new(0.9, 3.8, 0.9));
     });
     kiosk(b, 432.0, 206.0);
     // Marquesinas de setas Meshy de Nico en las paradas de les Avingudes
-    // (9,6 m, con tótem en un extremo): las del norte a 13 m del eje (antes
-    // caían dentro de la calzada, sobre los carriles sentido oeste) y las
-    // del sur giradas π para abrir hacia la calzada, no de espaldas a ella.
-    // El frente abierto del modelo mira a +Z local.
-    for (x, z, yaw) in [
-        (348.0, 163.5, 0.115f32),
-        (420.0, 171.0, 0.115),
-        (372.0, 192.0, 0.115 + std::f32::consts::PI),
-        (452.0, 201.5, 0.12 + std::f32::consts::PI),
-        (330.0, 161.8, 0.115),
-    ] {
-        marquesina(b, x, z, yaw);
+    // (9,6 m, con tótem en un extremo), a 2 m del bordillo y abiertas hacia la
+    // calzada; por detrás queda la acera. El frente del modelo mira a +Z local.
+    for (x, side) in [(341.0, -1.0f32), (416.5, -1.0), (328.0, -1.0), (372.0, 1.0), (452.0, 1.0)] {
+        let (px, pz) = avenue(x, side * 10.7);
+        marquesina(b, px, pz, if side < 0.0 { 0.115 } else { 0.12 + std::f32::consts::PI });
     }
     south_frontage(b);
     // Kit modular aplicado (docs/KIT_MODULAR.md): fila de maceteros
@@ -1362,6 +1314,8 @@ fn block_fillers(b: &mut Builder) {
 /// Gran marquesina en abanico del Intermodal al sur del parque: cubierta
 /// semicircular con nervios radiales sobre pilares, boca de acceso acristalada.
 fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
+    // Entre las vías y la calle del parque, sin pilares en ninguna de las dos.
+    const R: f32 = 21.8;
     let white = b.pal.white.clone();
     let stone_dark = b.pal.iron.clone();
     let glass = b.pal.glass_shop.clone();
@@ -1385,16 +1339,16 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
     let rotulo = b.pal.rotulo_intermodal.clone();
     b.panel(Vec3::new(cx + 5.0, 5.5, cz + 10.1), 15.0, 1.9, Quat::IDENTITY, &rotulo);
     // Cubierta: sector de elipse (mitad sur) a 6,5 m, con borde cerámico.
-    let mut pts = vec![(cx - 30.0, cz - 4.0), (cx + 30.0, cz - 4.0)];
+    let mut pts = vec![(cx - R, cz - 4.0), (cx + R, cz - 4.0)];
     for i in 0..=20 {
         let a = i as f32 * std::f32::consts::PI / 20.0;
-        pts.push((cx + 30.0 * a.cos(), cz - 4.0 + 24.0 * a.sin()));
+        pts.push((cx + R * a.cos(), cz - 4.0 + 24.0 * a.sin()));
     }
     b.prism(&pts, 6.7, 0.35, &celosia);
     // Nervios radiales y pilares perimetrales.
-    for i in 0..=12 {
-        let a = i as f32 * std::f32::consts::PI / 12.0;
-        let (ex, ez) = (cx + 30.0 * a.cos(), cz - 4.0 + 24.0 * a.sin());
+    for i in 0..=10 {
+        let a = i as f32 * std::f32::consts::PI / 10.0;
+        let (ex, ez) = (cx + R * a.cos(), cz - 4.0 + 24.0 * a.sin());
         b.limb(
             Vec3::new(cx, 7.05, cz - 4.0),
             Vec3::new(ex, 6.85, ez),
@@ -1408,7 +1362,7 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
         let ring: Vec<(f32, f32)> = (0..=20)
             .map(|i| {
                 let a = i as f32 * std::f32::consts::PI / 20.0;
-                (cx + 30.0 * r * a.cos(), cz - 4.0 + 24.0 * r * a.sin())
+                (cx + R * r * a.cos(), cz - 4.0 + 24.0 * r * a.sin())
             })
             .collect();
         for w in ring.windows(2) {
@@ -1422,13 +1376,16 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
     }
 }
 
+/// Centros (x) de los pabellones: el último deja acera hasta la calle.
+const PAVILIONS: [f32; 3] = [379.0, 399.0, 419.0];
+
 /// Pabellones al sur del abanico: tres de teja orientados N-S y uno gris,
 /// como se ven en la aérea entre la marquesina y les Avingudes.
 fn pavilions(b: &mut Builder) {
     let stone = b.pal.piedra.clone();
     let terracotta = b.pal.teja_tex.clone();
     let glass = b.pal.glass_shop.clone();
-    for x in [382.0f32, 402.0, 422.0].iter() {
+    for x in PAVILIONS.iter() {
         // Los tres con teja, como en la aérea (antes el tercero iba gris).
         let roof = &terracotta;
         b.raised_box(
@@ -1451,7 +1408,7 @@ fn pavilions(b: &mut Builder) {
             b.pal.rotulo_forn.clone(),
             b.pal.rotulo_llibreria.clone(),
         ];
-        let si = ((*x as usize) / 20) % signs.len();
+        let si = ((*x as usize + 3) / 20) % signs.len();
         b.panel(
             Vec3::new(*x, 3.85, 149.62),
             6.4,
@@ -2102,8 +2059,8 @@ fn planting(b: &mut Builder) {
         (388.0, 64.0),
         (396.0, 86.0),
         (416.0, 38.0),
-        (422.0, 58.0), // cesped (antes, en el carril N-S)
-        (424.0, 20.0),
+        (421.0, 58.0), // césped
+        (421.0, 34.0),
     ] {
         ficus(b, x, z, v);
         v += 1;
@@ -2204,16 +2161,9 @@ fn planting(b: &mut Builder) {
     }
     // Plátanos alineados en les Avingudes (ambas aceras, fuera de pasos,
     // marquesinas y del anillo del monumento) y ficus de sombra al sur.
-    let axis = |x: f32| {
-        if x < 430.0 {
-            166.0 + (x - 256.0) * (20.0 / 174.0)
-        } else {
-            186.0 + (x - 430.0) * (10.0 / 82.0)
-        }
-    };
     let mut px = 286.0f32;
     while px < 492.0 {
-        let near_crossing = [352.0f32, 406.0, 462.0]
+        let near_crossing = streets::CROSSINGS
             .iter()
             .any(|c| (px - c).abs() < 7.0);
         if !near_crossing {
@@ -2310,38 +2260,30 @@ fn planting(b: &mut Builder) {
 
 /// Guarda de calzada (Nico, 2026-12-20: «has puesto árboles en medio de
 /// la carretera»): geometría de calles de `ground` y del grafo de
-/// tráfico (`city_sim::traffic::TrafficGraph::plaza`), con 1,6 m de
+/// tráfico (`city_sim::traffic::LaneGraph::plaza`), con 1,6 m de
 /// margen sobre el asfalto para que tronco, alcorque y colisionador
 /// queden fuera. Devuelve el nombre de la calle si el punto cae en
 /// calzada, paso de peatones o vías de Sóller.
 fn roadway_at(x: f32, z: f32) -> Option<&'static str> {
     // Les Avingudes: calzada de 22 m en diagonal (eje como en `ground`).
-    let axis = if x < 430.0 {
-        166.0 + (x - 256.0) * (20.0 / 174.0)
-    } else {
-        186.0 + (x - 430.0) * (10.0 / 82.0)
-    };
-    if (z - axis).abs() < 12.6 {
+    use streets::*;
+    const MARGIN: f32 = 1.6;
+    let off = (z - axis(x)).abs();
+    if off < AVENUE_HALF + MARGIN {
         return Some("les Avingudes");
     }
     // Pasos de peatones de la avenida: ni en el paso ni en su acceso.
-    for cx in [352.0f32, 406.0, 462.0] {
-        if (x - cx).abs() < 4.5 && (z - axis).abs() < 16.0 {
-            return Some("paso de peatones de les Avingudes");
-        }
+    if off < AVENUE_HALF + 5.0 && CROSSINGS.iter().any(|cx| (x - cx).abs() < 4.5) {
+        return Some("paso de peatones de les Avingudes");
     }
-    // Calles rectas de `ground` con el mismo margen.
-    if z < 13.6 || x < 271.6 || x > 498.4 {
+    if z < NORTH_EDGE + MARGIN || x < WEST_EDGE + MARGIN {
         return Some("calle perimetral");
     }
-    if (424.4..439.6).contains(&x) && z < 197.6 {
-        return Some("calle N-S al este del parque");
+    if (x - PARK_X).abs() < STREET_HALF + MARGIN && z < axis(x) {
+        return Some("calle junto al parque");
     }
-    if (338.4..501.6).contains(&x) && (116.4..129.6).contains(&z) {
-        return Some("calle E-W al sur del parque");
-    }
-    if (404.5..419.5).contains(&x) && (116.4..129.6).contains(&z) {
-        return Some("paso de peatones de la calle E-W");
+    if x > PARK_X && x < EAST_END + MARGIN && (z - EAST_Z).abs() < STREET_HALF + MARGIN {
+        return Some("calle E-W");
     }
     // Vías de Sóller: tres vías N-S que convergen al sur.
     for (x0, x1) in [(370.0f32, 368.0f32), (374.5, 371.5), (379.0, 375.0)] {
@@ -2656,39 +2598,28 @@ fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
 /// ver CREDITS.md) y bancos y farolas Meshy de Nico en aceras, paseo del
 /// parque y frentes de pabellones/estación.
 fn street_props(b: &mut Builder) {
-    // Eje de les Avingudes para situar el mobiliario en las aceras (±13 m).
-    let axis = |x: f32| {
-        if x < 430.0 {
-            166.0 + (x - 256.0) * (20.0 / 174.0)
-        } else {
-            186.0 + (x - 430.0) * (10.0 / 82.0)
-        }
-    };
-    // Bolardos en las esquinas de los tres pasos de la avenida y del paso E-W.
-    for cx in [352.0f32, 406.0, 462.0] {
+    // Bolardos en las esquinas de los tres pasos de la avenida.
+    for cx in streets::CROSSINGS {
         for dx in [-3.8f32, 3.8] {
-            for side in [-12.1f32, 12.1] {
-                bollard(b, cx + dx, axis(cx) + side);
+            for side in [-9.3f32, 9.3] {
+                let (x, z) = avenue(cx + dx, side);
+                bollard(b, x, z);
             }
         }
-    }
-    for dx in [-3.8f32, 3.8] {
-        bollard(b, 412.0 + dx, 116.8);
-        bollard(b, 412.0 + dx, 129.2);
     }
     // Papeleras junto a marquesinas, bancos, reloj, quiosco y paseo.
     for (x, z) in [
         (343.0, 163.0),
-        (425.0, 170.5),
+        (413.5, 172.0),
         (377.0, 192.5),
         (447.0, 202.0),
         (334.0, 161.5),
-        (432.5, 162.5),
+        (423.4, 163.0),
         (428.0, 202.5),
         (402.5, 24.0),
         (409.5, 78.0),
         (370.0, 156.0),
-        (438.0, 156.0),
+        (423.8, 157.0),
         (362.0, 108.0),
     ] {
         litter_bin(b, x, z);
@@ -2701,7 +2632,7 @@ fn street_props(b: &mut Builder) {
         (402.3, 84.0, 90.0),
         (380.0, axis(380.0) - 13.6, 0.0),
         (392.0, axis(392.0) + 13.6, 180.0),
-        (438.0, axis(438.0) - 13.6, 0.0),
+        (445.0, axis(445.0) - 13.6, 0.0),
         (386.0, 156.5, 180.0),
         (420.0, 156.5, 180.0),
         (362.0, 132.0, 90.0),
@@ -2717,7 +2648,7 @@ fn street_props(b: &mut Builder) {
         (394.0, axis(394.0) + 14.0),
         (452.0, axis(452.0) - 14.0),
         (372.0, 150.0),
-        (433.0, 154.0), // fuera del edificio de la parcela este
+        (424.4, 126.5),
         (340.0, 120.0),
     ] {
         lamp_cluster(b, x, z);
@@ -2794,5 +2725,54 @@ mod roadway_tests {
         assert!(roadway_at(422.0, 58.0).is_none());
         assert!(roadway_at(388.0, 198.0).is_none());
         assert!(roadway_at(453.0, 203.6).is_none());
+    }
+}
+
+#[cfg(test)]
+mod obstacle_tests {
+    use super::*;
+    use city_sim::traffic::{LaneGraph, LaneKind};
+
+    fn build(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, assets: Res<AssetServer>, mut out: ResMut<Solids>) {
+        out.0 = spawn_plaza(&mut commands, &mut meshes, &mut materials, &assets);
+    }
+
+    #[derive(Resource, Default)]
+    struct Solids(Vec<(Vec3, Vec3, Quat)>);
+
+    /// Nada con choque en el recorrido de los coches: ni edificios, ni
+    /// pilares, ni mobiliario. La mediana solo tiene que quedar fuera.
+    #[test]
+    fn nothing_solid_on_the_lanes() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin, bevy::image::ImagePlugin::default()))
+            .init_asset::<StandardMaterial>()
+            .init_asset::<bevy::world_serialization::WorldAsset>()
+            .init_resource::<Solids>()
+            .add_systems(Startup, build);
+        app.update();
+        let mut solids: Vec<(String, Vec3, Vec3, Quat)> =
+            app.world().resource::<Solids>().0.iter().map(|s| ("fijo".to_string(), s.0, s.1, s.2)).collect();
+        let world = app.world_mut();
+        for (prop, tf) in world.query::<(&Breakable, &Transform)>().iter(world) {
+            solids.extend(prop.boxes.iter().map(|x| (format!("{:?}", prop.kind), tf.translation + x.center, x.size, x.rot)));
+        }
+        assert!(solids.len() > 200, "plaza sin montar: {}", solids.len());
+        let graph = LaneGraph::plaza();
+        let mut bad = std::collections::BTreeSet::new();
+        for lane in &graph.lanes {
+            let clear = if lane.kind == LaneKind::Road { 1.0 } else { 0.9 };
+            for k in 0..=(lane.length / 0.5) as usize {
+                let (p, _) = lane.pose_at(k as f32 * 0.5);
+                for (name, c, size, rot) in &solids {
+                    let q = rot.inverse() * (Vec3::new(p[0], c.y, p[1]) - *c);
+                    let gap = Vec2::new((q.x.abs() - size.x / 2.0).max(0.0), (q.z.abs() - size.z / 2.0).max(0.0));
+                    if gap.length() < clear && c.y - size.y / 2.0 < 3.0 {
+                        bad.insert(format!("{name} en ({:.1}, {:.1}), {:.1} x {:.1}", c.x, c.z, size.x, size.z));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "en la calzada: {bad:#?}");
     }
 }

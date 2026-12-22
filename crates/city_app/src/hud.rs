@@ -281,17 +281,16 @@ struct MapAvenue;
 /// las coordenadas de `city_render::plaza::ground`. Norte = -z (arriba).
 const FEATURES: &[(f32, f32, f32, f32, (f32, f32, f32, f32))] = &[
     (296.0, 182.0, 448.0, 234.0, (0.62, 0.60, 0.55, 1.0)), // plaza sur
-    (338.0, 96.0, 438.0, 176.0, (0.58, 0.57, 0.53, 1.0)),  // explanada pabellones
+    (338.0, 96.0, 425.5, 176.0, (0.58, 0.57, 0.53, 1.0)),  // explanada pabellones
     (270.0, 62.0, 342.0, 120.0, (0.58, 0.57, 0.53, 1.0)),  // explanada oeste
-    (378.0, 6.0, 434.0, 100.0, (0.72, 0.66, 0.52, 1.0)),   // Parc de ses Estacions
-    (381.0, 10.0, 401.0, 96.0, (0.30, 0.55, 0.28, 1.0)),   // césped oeste
-    (411.0, 10.0, 431.0, 96.0, (0.30, 0.55, 0.28, 1.0)),   // césped este
+    (378.0, 12.0, 425.0, 100.0, (0.72, 0.66, 0.52, 1.0)),   // Parc de ses Estacions
+    (381.0, 14.0, 401.0, 96.0, (0.30, 0.55, 0.28, 1.0)),   // césped oeste
+    (411.0, 14.0, 423.0, 96.0, (0.30, 0.55, 0.28, 1.0)),   // césped este
     (342.0, 30.0, 366.0, 112.0, (0.55, 0.47, 0.38, 1.0)),  // estación de Sóller
     (256.0, 0.0, 270.0, 256.0, (0.16, 0.16, 0.18, 1.0)),   // calle oeste
-    (500.0, 0.0, 512.0, 256.0, (0.16, 0.16, 0.18, 1.0)),   // calle este
     (256.0, 0.0, 512.0, 12.0, (0.16, 0.16, 0.18, 1.0)),    // calle norte
-    (426.0, 0.0, 438.0, 196.0, (0.16, 0.16, 0.18, 1.0)),   // calle E del parque
-    (340.0, 118.0, 500.0, 128.0, (0.16, 0.16, 0.18, 1.0)), // calle S del parque
+    (425.5, 0.0, 433.5, 180.0, (0.16, 0.16, 0.18, 1.0)),   // calle E del parque
+    (433.0, 117.0, 480.0, 125.0, (0.16, 0.16, 0.18, 1.0)), // calle E-W
     (370.0, 201.0, 406.0, 223.0, (0.20, 0.45, 0.62, 1.0)), // lámina del monumento
     (380.0, 207.0, 396.0, 217.0, (0.35, 0.52, 0.30, 1.0)), // isla del monumento
     (296.0, 236.0, 452.0, 260.0, (0.52, 0.44, 0.36, 1.0)), // frente sur (parcelas)
@@ -369,7 +368,7 @@ fn spawn_minimap(commands: &mut Commands) {
                 // z 186 en x 430, z 196 en x 512; ancho 22 m).
                 map.spawn((
                     MapAvenue,
-                    abs_node(0.0, 0.0, 300.0 * MAP_SCALE, 22.0 * MAP_SCALE),
+                    abs_node(0.0, 0.0, 300.0 * MAP_SCALE, 17.0 * MAP_SCALE),
                     BackgroundColor(Color::srgb(0.16, 0.16, 0.18)),
                     UiTransform::from_rotation(Rot2::radians((30.0f32 / 256.0).atan())),
                     Visibility::Hidden,
@@ -514,7 +513,7 @@ fn minimap_update(
             let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
             if *vis != want_vis { *vis = want_vis; }
             if node.left != Val::Px(c.x - 150.0 * MAP_SCALE) { node.left = Val::Px(c.x - 150.0 * MAP_SCALE); }
-            if node.top != Val::Px(c.y - 11.0 * MAP_SCALE) { node.top = Val::Px(c.y - 11.0 * MAP_SCALE); }
+            if node.top != Val::Px(c.y - 8.5 * MAP_SCALE) { node.top = Val::Px(c.y - 8.5 * MAP_SCALE); }
         } else if let Some(g) = grid {
             // Calles cada 64 m: líneas en múltiplos de 64 cerca del centro.
             let base = if g.vertical { center.x } else { center.z };

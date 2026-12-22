@@ -7,6 +7,46 @@
         "agua_nor.ktx2": "86698f1a62bb490c43cd97b466d13e37404995049b6762887a46ffc1c0bb3233"
       }
     },
+    "asfalto": {
+      "sources": [
+        {
+          "polyhaven_id": "asphalt_04",
+          "url": "https://polyhaven.com/a/asphalt_04",
+          "license": "CC0",
+          "authors": {
+            "Jenelle van Heerden": "Processing",
+            "Sergej Majboroda": "Photography"
+          },
+          "source_sha256": {
+            "asphalt_04_diff_2k.jpg": "e02ac16d23ea97008c2507cf58bfad7c18a3b5933b5bdea14f7f90f33a784976",
+            "asphalt_04_nor_gl_2k.jpg": "16ab393a8e9135ff1f30545bc0bc46b7b7f79da8db881bcb0da22cd12d528257",
+            "asphalt_04_arm_1k.jpg": "35f582fb66d223d242d294616aec5749affdc6ca0a97067311cd6f247f7ef081"
+          }
+        },
+        {
+          "polyhaven_id": "concrete_floor_worn_001",
+          "url": "https://polyhaven.com/a/concrete_floor_worn_001",
+          "license": "CC0",
+          "authors": {
+            "Dimitrios Savva": "Photography",
+            "Rico Cilliers": "Processing"
+          },
+          "source_sha256": {
+            "concrete_floor_worn_001_diff_2k.jpg": "e29b45cdcd6d02fae3c087c456196ffa750779a9b62e7071aa3831dc322a0cc4",
+            "concrete_floor_worn_001_nor_gl_2k.jpg": "3b782137e34d63fd59b2e92b4e27b2ee4d082caf9dd23f00dc7ab4da5513daef",
+            "concrete_floor_worn_001_arm_1k.jpg": "b21e63637d04b969894bd40a45df185d77671ed74b8955cd6e403c34ed465043"
+          }
+        }
+      ],
+      "files": {
+        "acera_albedo.ktx2": "7e0728ade35ec452f9bc690828d27eb637b4d10794f6610e63643b87842b5596",
+        "acera_arm.ktx2": "58d65a1a8d689be37980a3ec891a4595a8fd6b12b01addc75f32fd269906712c",
+        "acera_nor.ktx2": "b2f9c312e6e02f7a1fc5379efbcad25d032e2069dba71adcd199a170143a1663",
+        "asfalto_albedo.ktx2": "f001d1d2e5c62fc841b983d331997960571a798e5813a4050cddaa1cfc637116",
+        "asfalto_arm.ktx2": "8cdd1fb0bc05574abbe0f9890beb4ab92302b392556d48a72b23303f717869a1",
+        "asfalto_nor.ktx2": "8d1d6e74c2f13f53db788529b1f26b0d6e784028be4cb7f6c6b93b70a2e4bcea"
+      }
+    },
     "caliza": {
       "sources": [
         {
@@ -78,6 +118,18 @@
         "losas_albedo.ktx2": "888ff001575397e5734e8b8d2477d0951766d17ef822b921c7b69f8ed7f587ad",
         "losas_arm.ktx2": "af9e2e3d3a35ce2b482819b993a8f6dd38d43316c2f99ea5ab62ccd4ab8ff644",
         "losas_nor.ktx2": "31b2975a570a8a0cb5f2e0cf4e1e7c218bc1a2c43f9f7e70433f2d13c0cfc643"
+      }
+    },
+    "marcas": {
+      "sources": [],
+      "files": {
+        "bus_albedo.ktx2": "25f7c8f82aaa078f8388579b94a1c22784c5843d26847d5c7749d36fbea94d53",
+        "pintura_albedo.ktx2": "dfff2ac5249b47a980cb87020988686a57a9029a0bb258042455b75817fd8e21",
+        "tactil_albedo.ktx2": "20de1c5a1076c18741fcbe2c804c14dde854cf495ff47a7db6c7454139a85542",
+        "tactil_arm.ktx2": "5765e90558574b8ac59ce5220a5371d6d289d4850d612f05f7451f1d44d98080",
+        "tactil_nor.ktx2": "74ce8f58c8cb1483183b64e58d0c850b4f295b22c57e730bd9cc54a862c8b8b0",
+        "tapa_albedo.ktx2": "b6fa9dc61cca9dff2235d4a3fc1a210d11b97c0ea0b3922a8c8f6d21971b7516",
+        "tapa_nor.ktx2": "719b5d9808d704eb02c62931b07ac9fe354df2b6e311d1de4e21a8099de9617b"
       }
     },
     "persiana": {
