@@ -21,7 +21,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FOLIAGE};
 use city_physics::vehicle::{Vehicle, VehicleSpec};
-use city_render::breakable::{Breakable, Fallen, PropBox, PropKind, RestsOn, Vida};
+use city_render::breakable::{unsupported, Breakable, FacadeSlot, Fallen, PropBox, PropKind, RestsOn, Vida};
 use city_render::destruction::Puff;
 use city_stream::{Debris, StructCollider};
 
@@ -126,8 +126,9 @@ impl Plugin for BlastPlugin {
                 (
                     (setup_props, setup_people),
                     burn_cars.in_set(ExplosionSet),
-                    ((hit_props, drop_unsupported, break_landed_panels).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    ((hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
+                    thicken_falling,
                 )
                     .run_if(crate::hud::not_paused),
             );
@@ -254,20 +255,14 @@ fn drop_unsupported(
     mut gone: RemovedComponents<Breakable>,
     tumbled: Query<(), Added<Fallen>>,
     standing: Query<(), (With<Breakable>, Without<Fallen>)>,
-    q: Query<(Entity, &Transform, &RestsOn, &Breakable), Without<Fallen>>,
+    q: Query<(Entity, &RestsOn, &Breakable), Without<Fallen>>,
 ) {
     if gone.read().count() == 0 && tumbled.is_empty() {
         return;
     }
-    for (e, t, rests, b) in &q {
+    for (e, rests, b) in &q {
         if !rests.holds(|s| standing.contains(s)) {
             commands.entity(e).insert(Fallen);
-            if b.kind == PropKind::Facade {
-                // Un paño se despega hacia la calle y se hace pedazos al caer.
-                commands.entity(e).insert(FallingPanel(0.0));
-                topple(&mut commands, e, b, t.rotation * Vec3::Z);
-                continue;
-            }
             // Cada bloque se vence hacia un lado distinto.
             let turn = noise(Vec3::splat(e.index_u32() as f32), 3) * std::f32::consts::TAU;
             topple(&mut commands, e, b, Vec3::new(turn.cos(), 0.0, turn.sin()));
@@ -275,24 +270,163 @@ fn drop_unsupported(
     }
 }
 
+/// Paño sin apoyo: segundos que aguanta antes de soltarse.
+#[derive(Component)]
+struct Loose(f32);
+
 /// Paño de fachada en el aire y segundos que lleva cayendo.
 #[derive(Component)]
 struct FallingPanel(f32);
 
-/// El paño que cae se rompe en cuanto algo lo frena, o a los 3 s.
+/// Un muro con un hueco se sostiene como un arco; si el hueco es ancho, lo de
+/// encima se suelta planta a planta, de abajo arriba.
+#[allow(clippy::type_complexity)]
+fn loosen_facades(
+    mut commands: Commands,
+    mut gone: RemovedComponents<FacadeSlot>,
+    tumbled: Query<&FacadeSlot, Added<Fallen>>,
+    slots: Query<(Entity, &FacadeSlot, Has<Loose>, Has<Fallen>)>,
+) {
+    if gone.read().count() == 0 && tumbled.is_empty() {
+        return;
+    }
+    let mut fronts: std::collections::HashMap<u32, Vec<Vec<Option<(Entity, bool)>>>> = Default::default();
+    for (e, s, loose, fallen) in &slots {
+        let rows = fronts.entry(s.front).or_default();
+        let (r, c) = (s.row as usize, s.col as usize);
+        rows.resize(rows.len().max(r + 1), Vec::new());
+        let row = &mut rows[r];
+        row.resize(row.len().max(c + 1), None);
+        if !fallen {
+            row[c] = Some((e, loose));
+        }
+    }
+    for rows in fronts.values() {
+        let standing: Vec<Vec<bool>> = rows.iter().map(|r| r.iter().map(Option::is_some).collect()).collect();
+        let lost = unsupported(&standing);
+        let first = lost.iter().map(|x| x.0).min().unwrap_or(0);
+        for (r, c) in lost {
+            if let Some((e, false)) = rows[r][c] {
+                let wait = 0.10 + (r - first) as f32 * 0.24 + noise(Vec3::new(c as f32, 0.0, r as f32), 5) * 0.14;
+                commands.entity(e).insert(Loose(wait));
+            }
+        }
+    }
+}
+
+fn drop_loose(mut commands: Commands, time: Res<Time>, mut q: Query<(Entity, &Transform, &Breakable, &mut Loose), Without<Fallen>>) {
+    for (e, t, b, mut wait) in &mut q {
+        wait.0 -= time.delta_secs();
+        if wait.0 > 0.0 {
+            continue;
+        }
+        commands.entity(e).remove::<Loose>().insert((Fallen, FallingPanel(0.0)));
+        // Se despega hacia la calle y cae entero, con sus balcones.
+        topple(&mut commands, e, b, t.rotation * facing(b));
+        let (puff, tf) = Puff::dust(t.translation + Vec3::Y * 0.2, Vec3::NEG_Y * 0.6, 1.6, b.color);
+        commands.spawn((puff, tf, Visibility::default()));
+    }
+}
+
+/// Hacia dónde mira un paño: la cara ancha de su caja.
+fn facing(b: &Breakable) -> Vec3 {
+    b.boxes.first().map_or(Vec3::Z, |x| x.rot * Vec3::Z)
+}
+
+/// El paño que cae se rompe al llegar abajo o al quedarse parado.
 fn break_landed_panels(
     mut commands: Commands,
     time: Res<Time>,
+    mut hits: MessageWriter<city_stream::RubbleHit>,
     mut q: Query<(Entity, &Transform, &Breakable, &LinearVelocity, &mut FallingPanel)>,
 ) {
     for (e, t, b, v, mut fall) in &mut q {
         fall.0 += time.delta_secs();
-        // En caída libre ya bajaría a más de la mitad de g·t.
-        let braked = v.0.y > -4.9 * fall.0;
-        if fall.0 > 3.0 || (fall.0 > 0.35 && braked) {
-            shatter(&mut commands, t, b, t.rotation * Vec3::Z * 0.4 + Vec3::Y * 0.2, 2.0);
+        let low = t.translation.y < 0.9;
+        if low || fall.0 > 4.0 || (fall.0 > 0.6 && v.0.y > -1.0) {
+            hits.write(city_stream::RubbleHit {
+                pos: t.translation.to_array(),
+                speed: v.0.length().max(3.0),
+                mass_kg: b.kind.mass_kg(),
+                color: b.color,
+                whole: true,
+            });
+            shatter(&mut commands, t, b, v.0 * Vec3::new(0.4, 0.1, 0.4), 1.0);
             commands.entity(e).despawn();
         }
+    }
+}
+
+/// Toneladas de escombro encima: árboles, farolas, quioscos y mesas ceden
+/// según el peso y la velocidad de lo que les cae.
+#[allow(clippy::type_complexity)]
+fn crush_props(
+    mut commands: Commands,
+    time: Res<Time>,
+    falling: Query<(&Transform, &LinearVelocity, Option<&Mass>), (Or<(With<Debris>, With<city_physics::debris::FallingPiece>, With<FallingPanel>)>, Without<Sleeping>)>,
+    mut props: Query<(Entity, &Transform, &Breakable, &mut Vida, Has<Fallen>), Without<FacadeSlot>>,
+) {
+    let heavy: Vec<(Vec3, Vec3, f32)> =
+        falling.iter().filter(|(_, v, _)| v.0.y < -3.0).map(|(t, v, m)| (t.translation, v.0, m.map_or(40.0, |m| m.0).min(2500.0))).collect();
+    if heavy.is_empty() {
+        return;
+    }
+    let dt = time.delta_secs();
+    for (e, t, b, mut vida, fallen) in &mut props {
+        if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Panel | PropKind::Hedge) {
+            continue;
+        }
+        let (mut load, mut push) = (0.0, Vec3::ZERO);
+        for (p, v, mass) in &heavy {
+            if (p.xz() - t.translation.xz()).length_squared() > 16.0 || p.y > t.translation.y + b.height_m + 1.0 {
+                continue;
+            }
+            let near = if b.kind == PropKind::Tree {
+                (p.xz() - t.translation.xz()).length() < 1.6
+            } else {
+                b.closest_point(t, *p).distance(*p) < 0.8
+            };
+            if near {
+                load += mass * v.length() * dt;
+                push += *v * *mass;
+            }
+        }
+        if load <= 0.0 {
+            continue;
+        }
+        vida.hp -= load * 0.35;
+        if vida.hp > 0.0 {
+            continue;
+        }
+        let dir = push.with_y(0.0).normalize_or(Vec3::X);
+        if b.kind.topples() && !fallen {
+            commands.entity(e).insert(Fallen);
+            vida.hp = b.kind.max_hp() * 0.5;
+            topple(&mut commands, e, b, dir);
+        } else {
+            shatter(&mut commands, t, b, dir, 1.5);
+            commands.entity(e).despawn();
+        }
+    }
+}
+
+/// Da grueso a las piezas de edificio que caen.
+fn thicken_falling(
+    mut commands: Commands,
+    mut fx: ResMut<city_render::destruction::FxAssets>,
+    meshes: Option<ResMut<Assets<Mesh>>>,
+    materials: Option<ResMut<Assets<StandardMaterial>>>,
+    q: Query<(Entity, &city_physics::debris::FallingPiece), Added<city_physics::debris::FallingPiece>>,
+) {
+    let (Some(mut meshes), Some(mut materials)) = (meshes, materials) else { return };
+    for (e, f) in &q {
+        // Solo los suelos: las fachadas ya traen su grueso.
+        let slabs: Vec<_> = f.panels.iter().copied().filter(|(_, s)| city_stream::is_concrete(s.to_array())).collect();
+        if slabs.is_empty() {
+            continue;
+        }
+        let mesh = meshes.add(city_render::destruction::slab_mesh(&slabs));
+        commands.spawn((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material(&mut materials)), Transform::default(), ChildOf(e)));
     }
 }
 
@@ -304,11 +438,22 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
         boxes_collider(&b.boxes)
     } else {
         let len = (b.height_m * 0.9).max(1.0);
-        let w = if b.kind == PropKind::Tree { 0.5 } else { 0.25 };
+        let w = match b.kind {
+            PropKind::Tree => 0.5,
+            PropKind::Parasol => 0.10,
+            _ => 0.25,
+        };
         Some(Collider::compound(vec![(Vec3::Y * (0.3 + len / 2.0), Quat::IDENTITY, Collider::cuboid(w, len, w))]))
     };
     let Some(col) = col else { return };
-    let omega = 0.9;
+    // El paño, algo encogido, sale sin rozar a sus vecinos.
+    let col = if b.kind == PropKind::Facade {
+        let small: Vec<PropBox> = b.boxes.iter().map(|x| PropBox { size: x.size * Vec3::new(0.86, 0.86, 1.0), ..*x }).collect();
+        boxes_collider(&small).unwrap_or(col)
+    } else {
+        col
+    };
+    let omega = if b.kind == PropKind::Facade { 0.55 } else { 0.9 };
     commands.entity(e).insert((
         RigidBody::Dynamic,
         col,
@@ -321,11 +466,100 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
     ));
 }
 
+/// Trozos en que se rompe un paño de fachada.
+const FACADE_SHARDS: usize = 11;
+
+/// Un paño se rompe como un muro: trozos irregulares que encajan entre sí.
+fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
+    let Some(bx) = b.boxes.first() else { return };
+    let frame = *t * Transform::from_translation(bx.center).with_rotation(bx.rot);
+    let mut k = 0;
+    let mut rnd = || {
+        k += 1;
+        noise(t.translation, 100 + k)
+    };
+    let at = Vec2::new(rnd() - 0.5, rnd() - 0.5) * bx.size.truncate() * 0.6;
+    let seeds = city_physics::fracture::seeds(bx.size.x, bx.size.y, FACADE_SHARDS, Some(at), &mut rnd);
+    let thick = bx.size.z * 0.8;
+    let mass = b.kind.mass_kg() / (bx.size.x * bx.size.y).max(0.1);
+    for cell in city_physics::fracture::voronoi(bx.size.x, bx.size.y, &seeds) {
+        let (min, max) = cell.outline.iter().fold((Vec2::MAX, Vec2::MIN), |(a, b), p| (a.min(*p), b.max(*p)));
+        let size = (max - min).extend(thick);
+        let pos = frame.transform_point(cell.center.extend(0.0));
+        let small = (0.6 / size.max_element().max(0.1)).clamp(0.4, 1.6);
+        let vel = (dir + (Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 0.9) * speed.max(2.6) * small.max(0.7) * (0.6 + 0.8 * rnd());
+        let spin = (Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 7.0 * small.max(0.6);
+        let hull: Vec<Vec3> = cell.outline.iter().flat_map(|p| [(*p * 0.94).extend(thick * 0.46), (*p * 0.94).extend(-thick * 0.46)]).collect();
+        let Some(collider) = Collider::convex_hull(&hull) else { continue };
+        let shade = 0.88 + 0.2 * rnd();
+        let front = b.color.map(|c| (c * shade).min(1.0));
+        commands.spawn((
+            Name::new("debris"),
+            Debris {
+                size: size.to_array(),
+                parcel: city_types::ParcelId(u64::MAX),
+                node: city_types::StructuralNodeId(0),
+                color: front,
+                seed: (rnd() * u32::MAX as f32) as u32,
+            },
+            city_stream::Shard {
+                outline: cell.outline.iter().map(|p| p.to_array()).collect(),
+                thick,
+                front,
+                back: [0.74, 0.70, 0.62],
+                side: city_stream::BRICK,
+            },
+            Transform::from_translation(pos).with_rotation(frame.rotation),
+            Visibility::default(),
+            (RigidBody::Dynamic, collider, Mass((cell.area * mass).clamp(4.0, 600.0))),
+            LinearVelocity(vel),
+            AngularVelocity(spin),
+            Friction::new(0.9),
+            Restitution::new(0.05),
+            AngularDamping(0.35),
+            city_physics::debris::DEBRIS_CCD,
+        ));
+    }
+    for i in 0..4 {
+        let p = frame.transform_point(Vec3::new(rnd() - 0.5, rnd() - 0.5, 0.3) * bx.size);
+        let (mut puff, tf) = Puff::dust(p, dir * 1.2 + Vec3::Y * 0.3, 1.5 + rnd(), b.color);
+        puff.life = 2.0 + i as f32 * 0.3;
+        commands.spawn((puff, tf, Visibility::default()));
+    }
+}
+
+/// Un seto o la mata de un macetero revientan en hojas y ramitas.
+fn burst_leaves(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
+    let volume: f32 = b.boxes.iter().map(|x| x.size.element_product()).sum();
+    let n = ((volume * 26.0) as u32).clamp(40, 130);
+    for i in 0..n {
+        let bx = b.boxes[i as usize % b.boxes.len()];
+        let r = |k: u32| noise(t.translation, i * 11 + k);
+        let local = (Vec3::new(r(0), r(1), r(2)) - 0.5) * bx.size;
+        let pos = t.transform_point(bx.center + bx.rot * local).max(Vec3::new(f32::MIN, 0.1, f32::MIN));
+        let twig = i % 7 == 0;
+        let out = (dir * 0.7 + (Vec3::new(r(3), r(4), r(5)) - 0.5) * 1.6 + Vec3::Y * 0.5) * (2.0 + speed.min(9.0)) * (0.4 + r(6));
+        commands.spawn((
+            city_render::destruction::Leaf { vel: out, size: if twig { 0.10 + 0.12 * r(7) } else { 0.09 + 0.13 * r(7) }, twig, seed: (r(8) * 1.0e6) as u32, age: 0.0 },
+            Transform::from_translation(pos).with_rotation(Quat::from_euler(EulerRot::YXZ, r(9) * 6.3, r(10) * 3.0, 0.0)).with_scale(Vec3::ZERO),
+            Visibility::default(),
+        ));
+    }
+    let (puff, tf) = Puff::dust(t.translation + Vec3::Y * 0.6, dir * 0.6, 1.4, [0.34, 0.34, 0.20]);
+    commands.spawn((puff, tf, Visibility::default()));
+}
+
 /// Cambia el objeto por trozos y polvo de su color.
 fn shatter(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
+    match b.kind {
+        PropKind::Facade => return shatter_facade(commands, t, b, dir, speed),
+        PropKind::Hedge => return burst_leaves(commands, t, b, dir, speed),
+        PropKind::Planter => burst_leaves(commands, t, b, dir, speed),
+        _ => {}
+    }
     let volume: f32 = b.boxes.iter().map(|x| x.size.element_product()).sum();
     let n = ((volume * 6.0) as usize).clamp(6, 16);
-    let color = b.kind.color();
+    let color = b.color;
     for i in 0..n {
         let bx = b.boxes[i % b.boxes.len()];
         let r = |k: u32| noise(t.translation, i as u32 * 7 + k);

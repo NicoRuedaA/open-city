@@ -56,7 +56,7 @@ mod monument;
 mod streets;
 
 use city_proto::{FacadeStyle, FacadeTone};
-use facades::{box_front, FacadeKit, Front, Look, Side};
+use facades::{box_front, hollow, ROOM_M, FacadeKit, Front, Look, Side};
 use furniture::{bollard, kiosk, kit_mast_lamp, litter_bin, shelter_signs, terrace, FurnitureMaterials};
 use garden::{hedge_line, monument_garden, plane_tree, planter, topiary, tree_pit, GardenMaterials, Species};
 use streets::{avenue, axis};
@@ -1067,7 +1067,14 @@ fn block_fillers(b: &mut Builder) {
         } else {
             &roofs[(idx + 2) % roofs.len()]
         };
-        b.raised_box(Vec3::new(x, h / 2.0, z), Vec3::new(w, h, d), facade);
+        let open = match idx {
+            2 => Vec2::Y,
+            3 | 8 => Vec2::NEG_X,
+            9 => Vec2::NEG_Y,
+            _ => Vec2::ZERO,
+        };
+        let (c, size) = hollow(Vec3::new(x, h / 2.0, z), Vec3::new(w, h, d), open);
+        b.raised_box(c, size, facade);
         // Cubierta retranqueada con peto, casetones y patio interior:
         // desde el aire ya no es una losa naranja uniforme.
         b.box_at(Vec3::new(x, h + 0.22, z), Vec3::new(w - 1.6, 0.45, d - 1.6), r);
@@ -1126,8 +1133,11 @@ fn block_fillers(b: &mut Builder) {
                 // Solo el trozo que asoma entre las dos parcelas del sur.
                 (9, Side::North) => {
                     let part = |x0: f32, x1: f32| Front { mid: Vec2::new((x0 + x1) / 2.0, front.mid.y), width: x1 - x0, miter: (0.0, 0.0), ..front };
-                    b.facade(&look, &part(364.0, 382.2), seed);
-                    b.facade(&Look { style: Balcones, tone: Blanco, ..look }, &part(382.2, 401.0), seed + 1);
+                    // Dos casas, un solo muro: el que se sostiene es el conjunto.
+                    // Los paños se cuentan de oeste a este.
+                    let id = b.new_front();
+                    let next = b.facade_from(&look, &part(364.0, 382.2), seed, (id, 0));
+                    b.facade_from(&Look { style: Balcones, tone: Blanco, ..look }, &part(382.2, 401.0), seed + 1, (id, next));
                 }
                 _ => b.facade_far(&look, &front, seed),
             }
@@ -1363,20 +1373,23 @@ fn curved_building(b: &mut Builder, cx: f32, cz: f32) {
     let half = (STEP / 2.0).tan();
     let cream = b.pal.crema_tex.clone();
     let look = Look::of_height(FacadeStyle::Palma, FacadeTone::Crema, 16.6);
+    let id = b.new_front();
     // Arco mirando al noreste (hacia la plaza y el monumento).
     for i in 0..SEGMENTS {
         let a = -0.85 + i as f32 * STEP; // ángulo desde el eje +x/+z
         let (dx, dz) = (a.cos(), a.sin());
         let (px, pz) = (cx + 12.0 * dx, cz + 12.0 * dz);
         let rot = Quat::from_rotation_y(-a);
-        b.box_rot(Vec3::new(px, 8.25, pz), Vec3::new(12.0, 16.5, 4.6), rot, &cream);
+        let (bx, bz) = (px - dx * ROOM_M / 2.0, pz - dz * ROOM_M / 2.0);
+        b.box_rot(Vec3::new(bx, 8.25, bz), Vec3::new(12.0 - ROOM_M, 16.5, 4.6), rot, &cream);
         b.collider(Vec3::new(px, 4.0, pz), Vec3::new(5.0, 8.0, 7.0));
         b.box_rot(Vec3::new(px, 16.65, pz), Vec3::new(11.0, 0.3, 4.4), rot, &b.pal.cubierta_gris.clone());
         // Un paño por tramo. En la foto, la esquina es una galería seguida de
         // ventanales: arriba, todos los tramos son mirador. La esquina entre
         // tramos se cierra alargando las molduras.
         let front = Front { mid: Vec2::new(cx + R * dx, cz + R * dz), width: 2.0 * R * half, out: Vec2::new(dx, dz), miter: (half, half) };
-        b.facade_segment(&look, &front, 41, |floor| if floor == 0 { (i, SEGMENTS) } else { (2, 5) });
+        b.rooms(&look, &front, i == 0, 41 + i as u32 * 7);
+        b.facade_segment(&look, &front, 41, (id, i), |floor| if floor == 0 { (i, SEGMENTS) } else { (2, 5) });
         if [2usize, 4, 6].contains(&i) {
             terrace(b, cx + 22.3 * dx, cz + 22.3 * dz, a, i == 4);
         }
@@ -1410,7 +1423,8 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     b.box_at(Vec3::new(cx + 3.0, 45.6, cz - 2.0), Vec3::new(8.0, 1.7, 7.0), &cream);
     // Bloque claro adosado al este, con terrazas.
     let (side_c, side_s) = (Vec2::new(cx + 15.2, cz + 1.0), Vec2::new(11.0, 14.0));
-    b.raised_box(Vec3::new(side_c.x, 13.0, side_c.y), Vec3::new(side_s.x, 26.0, side_s.y), &cream);
+    let (c, size) = hollow(Vec3::new(side_c.x, 13.0, side_c.y), Vec3::new(side_s.x, 26.0, side_s.y), Vec2::NEG_Y);
+    b.raised_box(c, size, &cream);
     b.box_at(Vec3::new(side_c.x, 26.2, side_c.y), Vec3::new(10.4, 0.4, 13.4), &iron);
     let look = Look::of_height(FacadeStyle::Moderna, FacadeTone::Blanco, 26.0);
     b.facade(&look, &box_front(side_c, side_s, Side::North), 71);

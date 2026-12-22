@@ -43,11 +43,20 @@ impl Plugin for CityRenderPlugin {
                 destruction::animate_collapsing,
                 destruction::step_puffs,
                 destruction::step_crumbs,
+                destruction::step_leaves,
                 destruction::step_shockwaves,
                 (destruction::rubble_hits, destruction::debris_dust).chain(),
                 destruction::grow_mounds,
                 destruction::cleanup_damage_marks,
             ),
+        );
+        app.add_systems(
+            Startup,
+            (|assets: Res<AssetServer>, mut images: ResMut<Assets<Image>>, mut fx: ResMut<destruction::FxAssets>| {
+                fx.prepare(&mut images);
+                fx.grain = Some(facade_materials::polyhaven_texture(&assets, "revoco_albedo", true));
+            })
+            .run_if(resource_exists::<AssetServer>.and_then(resource_exists::<Assets<Image>>)),
         );
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.
@@ -69,7 +78,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::add_debris_visuals,
                 destruction::add_mound_visuals,
                 destruction::add_scorch_visuals,
-                (jagged::add_torn_edges, jagged::add_wall_damage, destruction::add_crack_visuals)
+                (jagged::add_torn_edges, jagged::add_wall_damage, destruction::add_crack_visuals, destruction::add_leaf_visuals)
                     .chain()
                     .run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
                 door_materials,

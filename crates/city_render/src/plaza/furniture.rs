@@ -287,36 +287,40 @@ fn parasol_frame_mesh() -> Mesh {
 
 /// Mesa de terraza con sillas alrededor y, si toca, sombrilla.
 pub(super) fn terrace(b: &mut Builder, x: f32, z: f32, yaw: f32, umbrella: bool) {
-    let base = Vec3::new(x, 0.0, z);
     let rot = Quat::from_rotation_y(-yaw);
     let count = if umbrella { 4 } else { 2 };
     let seed = ((x * 3.0 + z * 5.0) as u32) % 3;
-    let tf = Transform::from_translation(base).with_rotation(rot);
-    b.prop(PropKind::Furniture, base, if umbrella { 2.9 } else { 0.9 }, |b| {
-        let m = &b.pal.furniture;
-        let (alu, woven, marble, canvas) = (m.aluminium.clone(), m.woven.clone(), m.marble.clone(), m.canvas.clone());
-        let spots = chair_spots(count, seed);
+    let tf = Transform::from_xyz(x, 0.0, z).with_rotation(rot);
+    let m = &b.pal.furniture;
+    let (alu, woven, marble, canvas) = (m.aluminium.clone(), m.woven.clone(), m.marble.clone(), m.canvas.clone());
+    // Cada cosa por su lado: una explosión las separa.
+    b.prop(PropKind::Furniture, tf.translation, 0.75, |b| {
         b.furnish("mesa", table_mesh, &alu, tf, Some(SMALL_M));
         b.furnish("mesa_tablero", || Cylinder::new(0.345, 0.03).mesh().resolution(24).build(), &marble, tf * Transform::from_xyz(0.0, 0.73, 0.0), None);
-        let chairs = |part: fn(&mut Shape, Transform)| {
-            let spots = spots.clone();
-            move || {
-                let mut s = Shape::default();
-                spots.into_iter().for_each(|t| part(&mut s, t));
-                s.mesh()
-            }
-        };
-        b.furnish(&format!("sillas_tubo_{count}_{seed}"), chairs(chair_frame), &alu, tf, Some(SMALL_M));
-        b.furnish(&format!("sillas_asiento_{count}_{seed}"), chairs(chair_seat), &woven, tf, Some(SMALL_M));
-        if umbrella {
+        b.collider_rot(tf.translation + Vec3::Y * 0.375, Vec3::new(0.62, 0.75, 0.62), rot);
+    });
+    for spot in chair_spots(count, seed) {
+        let at = tf * spot;
+        b.prop(PropKind::Chair, at.translation, 0.86, |b| {
+            let part = |part: fn(&mut Shape, Transform)| {
+                move || {
+                    let mut s = Shape::default();
+                    part(&mut s, Transform::IDENTITY);
+                    s.mesh()
+                }
+            };
+            b.furnish("silla_tubo", part(chair_frame), &alu, at, Some(SMALL_M));
+            b.furnish("silla_asiento", part(chair_seat), &woven, at, Some(SMALL_M));
+            b.collider_rot(at.translation + Vec3::Y * 0.43, Vec3::new(0.52, 0.86, 0.54), at.rotation);
+        });
+    }
+    if umbrella {
+        b.prop(PropKind::Parasol, tf.translation, 2.9, |b| {
             b.furnish("sombrilla_lona", canopy_mesh, &canvas, tf, None);
             b.furnish("sombrilla_tubo", parasol_frame_mesh, &alu, tf, Some(SMALL_M));
-        }
-        b.collider_rot(base + Vec3::Y * 0.375, Vec3::new(0.62, 0.75, 0.62), rot);
-        for t in &spots {
-            b.collider_rot(base + rot * t.translation + Vec3::Y * 0.43, Vec3::new(0.52, 0.86, 0.54), rot * t.rotation);
-        }
-    });
+            b.collider_rot(tf.translation + Vec3::Y * 1.8, Vec3::new(0.06, 2.0, 0.06), rot);
+        });
+    }
 }
 
 // ---------------------------------------------------------------- pequeños
@@ -580,7 +584,10 @@ pub(super) fn kiosk(b: &mut Builder, x: f32, z: f32) {
             (Vec3::new(0.0, 1.4, -1.85), Vec3::new(4.6, 2.6, 0.2)),
             (Vec3::new(-2.25, 1.4, 0.0), Vec3::new(0.25, 2.6, 3.8)),
             (Vec3::new(2.25, 1.4, 0.0), Vec3::new(0.25, 2.6, 3.8)),
-            (Vec3::new(0.0, 3.3, 0.0), Vec3::new(5.4, 0.9, 4.6)),
+            (Vec3::new(0.0, 3.1, 0.0), Vec3::new(5.4, 0.7, 4.6)),
+            // Cubierta en escalones: los escombros resbalan por fuera.
+            (Vec3::new(0.0, 3.75, 0.0), Vec3::new(3.4, 0.7, 3.0)),
+            (Vec3::new(0.0, 4.7, 0.0), Vec3::new(2.2, 1.2, 1.9)),
         ] {
             b.collider(base + c, size);
         }

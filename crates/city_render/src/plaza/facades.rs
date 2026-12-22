@@ -7,7 +7,7 @@
 //! fundidos en una sola malla por material.
 
 use super::Builder;
-use crate::breakable::{PropKind, RestsOn};
+use crate::breakable::{Breakable, FacadeSlot, PropKind};
 use crate::facade_materials::{casts_shadow, dressed};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::VisibilityRange;
@@ -33,6 +33,18 @@ type Pieces = Vec<(Handle<Mesh>, Handle<StandardMaterial>, bool)>;
 pub(super) struct FacadeKit {
     materials: HashMap<String, Handle<StandardMaterial>>,
     panels: HashMap<String, [Pieces; 2]>,
+    /// Frentes rompibles ya colocados: número del siguiente.
+    fronts: u32,
+}
+
+/// Fondo de las habitaciones que asoman al romper un frente.
+pub(super) const ROOM_M: f32 = 2.6;
+
+/// Volumen de un edificio (centro, tamaño) sin el hueco de sus habitaciones
+/// en el lado `out`.
+pub(super) fn hollow(center: Vec3, size: Vec3, out: Vec2) -> (Vec3, Vec3) {
+    let out = Vec3::new(out.x, 0.0, out.y);
+    (center - out * ROOM_M / 2.0, size - out.abs() * ROOM_M)
 }
 
 /// Plantas y acabado de un edificio.
@@ -148,17 +160,127 @@ impl Builder<'_, '_, '_> {
 
     /// Frente rompible: un objeto por paño, cada uno apoyado en el de abajo.
     pub(super) fn facade(&mut self, look: &Look, front: &Front, seed: u32) {
+        let id = self.new_front();
+        self.facade_from(look, front, seed, (id, 0));
+    }
+
+    /// Frente que continúa otro: `first` es el número de su primer paño.
+    /// Devuelve el del siguiente.
+    pub(super) fn facade_from(&mut self, look: &Look, front: &Front, seed: u32, (id, first): (u32, usize)) -> usize {
         let columns = columns(front);
         for (i, column) in columns.iter().enumerate() {
-            self.facade_segment(look, column, seed, |_| (i, columns.len()));
+            self.facade_segment(look, column, seed, (id, first + i), |_| (i, columns.len()));
+            self.rooms(look, column, i == 0, seed + i as u32 * 7);
         }
+        first + columns.len()
+    }
+
+    pub(super) fn new_front(&mut self) -> u32 {
+        self.facades.fronts += 1;
+        self.facades.fronts
+    }
+
+    /// Lo que hay detrás de un tramo de fachada: forjados, tabiques y el
+    /// fondo de cada habitación, con su puerta y algún mueble.
+    pub(super) fn rooms(&mut self, look: &Look, column: &Front, first: bool, seed: u32) {
+        let rnd = |k: u32| super::monument::rand01(seed.wrapping_mul(97) + k);
+        let (w, rot) = (column.width, column.rotation());
+        let base = Vec3::new(column.mid.x, 0.0, column.mid.y);
+        let top = look.base(look.floors - 1) + look.height(look.floors - 1);
+        // En el eje del frente: +Z la calle; el edificio empieza en `back`.
+        let back = -(HALF_WALL + 0.01) - ROOM_M;
+        let depth = ROOM_M - 0.02;
+        let mid = back + ROOM_M / 2.0;
+        let mut parts: Vec<(usize, Vec3, Vec3)> = Vec::new();
+        for floor in 0..look.floors {
+            let (y, h) = (look.base(floor), look.height(floor));
+            let k = floor * 11;
+            // 0 hormigón, 1-4 pinturas, 5 madera, 6 tela, 7 hueco oscuro.
+            parts.push((0, Vec3::new(0.0, y + h - 0.13, mid), Vec3::new(w, 0.26, depth)));
+            let paint = 1 + (rnd(k) * 4.0) as usize % 4;
+            parts.push((paint, Vec3::new(0.0, y + (h - 0.26) / 2.0, back + 0.03), Vec3::new(w, h - 0.26, 0.06)));
+            parts.push((paint, Vec3::new(-w / 2.0 + 0.05, y + (h - 0.26) / 2.0, mid), Vec3::new(0.10, h - 0.26, depth)));
+            if first {
+                parts.push((paint, Vec3::new(w / 2.0 - 0.05, y + (h - 0.26) / 2.0, mid), Vec3::new(0.10, h - 0.26, depth)));
+            }
+            let door = (rnd(k + 1) - 0.5) * (w - 1.6);
+            parts.push((5, Vec3::new(door, y + 1.06, back + 0.08), Vec3::new(1.02, 2.12, 0.06)));
+            parts.push((7, Vec3::new(door, y + 1.02, back + 0.10), Vec3::new(0.84, 2.0, 0.05)));
+            let x = if door > 0.0 { -w / 2.0 + 0.85 } else { w / 2.0 - 0.85 };
+            match (rnd(k + 2) * 4.0) as u32 {
+                0 => parts.push((5, Vec3::new(x, y + 1.0, back + 0.38), Vec3::new(1.2, 2.0, 0.55))),
+                1 => {
+                    parts.push((6, Vec3::new(x, y + 0.24, back + 0.55), Vec3::new(1.3, 0.42, 0.8)));
+                    parts.push((6, Vec3::new(x, y + 0.62, back + 0.22), Vec3::new(1.3, 0.5, 0.2)));
+                }
+                2 => {
+                    parts.push((5, Vec3::new(x, y + 0.72, mid), Vec3::new(1.1, 0.05, 0.7)));
+                    for sx in [-0.48, 0.48] {
+                        parts.push((5, Vec3::new(x + sx, y + 0.36, mid), Vec3::new(0.05, 0.7, 0.6)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        let materials = self.room_materials();
+        let mut merged: Vec<Option<Mesh>> = vec![None; materials.len()];
+        for (m, c, size) in parts {
+            let mesh = Self::box_mesh(size).transformed_by(Transform::from_translation(c));
+            match &mut merged[m] {
+                Some(all) => all.merge(&mesh).expect("mismos atributos"),
+                none => *none = Some(mesh),
+            }
+        }
+        let tf = Transform::from_translation(base).with_rotation(rot);
+        for (mesh, material) in merged.into_iter().zip(materials) {
+            if let Some(mesh) = mesh {
+                self.piece(mesh, &material, tf);
+            }
+        }
+        for floor in 0..look.floors {
+            let y = look.base(floor) + look.height(floor);
+            self.collider_rot(base + rot * Vec3::new(0.0, y - 0.13, mid), Vec3::new(w, 0.26, depth), rot);
+        }
+        // Un tabique basta para todas las plantas.
+        self.collider_rot(base + rot * Vec3::new(-w / 2.0 + 0.05, top / 2.0, mid), Vec3::new(0.10, top, depth), rot);
+    }
+
+    fn room_materials(&mut self) -> Vec<Handle<StandardMaterial>> {
+        const TINTS: [(&str, [f32; 3], f32); 8] = [
+            ("hormigon", [0.52, 0.51, 0.48], 0.95),
+            ("pintura1", [0.80, 0.76, 0.68], 0.9),
+            ("pintura2", [0.62, 0.72, 0.72], 0.9),
+            ("pintura3", [0.80, 0.66, 0.50], 0.9),
+            ("pintura4", [0.70, 0.74, 0.62], 0.9),
+            ("madera", [0.42, 0.29, 0.19], 0.7),
+            ("tela", [0.33, 0.38, 0.47], 1.0),
+            ("hueco", [0.05, 0.045, 0.04], 1.0),
+        ];
+        TINTS
+            .iter()
+            .map(|(name, c, rough)| {
+                let key = format!("interior_{name}");
+                if let Some(h) = self.facades.materials.get(&key) {
+                    return h.clone();
+                }
+                let h = self.materials.add(StandardMaterial { base_color: Color::srgb(c[0], c[1], c[2]), perceptual_roughness: *rough, reflectance: 0.2, ..default() });
+                self.facades.materials.insert(key, h.clone());
+                h
+            })
+            .collect()
     }
 
     /// Un tramo de frente, de abajo arriba; `place` dice qué lugar ocupa y de
     /// cuántos en cada planta (de ahí sale si lleva mirador, balcón o ventana).
-    pub(super) fn facade_segment(&mut self, look: &Look, column: &Front, seed: u32, place: impl Fn(u32) -> (usize, usize)) {
+    pub(super) fn facade_segment(&mut self, look: &Look, column: &Front, seed: u32, (front, col): (u32, usize), place: impl Fn(u32) -> (usize, usize)) {
         let rot = column.rotation();
-        let mut below: Option<Entity> = None;
+        let color = match look.tone {
+            FacadeTone::Sillar => [0.80, 0.71, 0.57],
+            FacadeTone::Crema => [0.84, 0.77, 0.62],
+            FacadeTone::Rosa => [0.80, 0.58, 0.48],
+            FacadeTone::Ocre => [0.82, 0.62, 0.36],
+            FacadeTone::Blanco => [0.86, 0.85, 0.82],
+        };
         for floor in 0..look.floors {
             let (index, count) = place(floor);
             let module = panel(look, column.width, column.miter, seed, floor, index, count);
@@ -183,10 +305,7 @@ impl Builder<'_, '_, '_> {
                 }
                 b.collider_rot(at + Vec3::Y * h / 2.0, Vec3::new(module.width, h, HALF_WALL * 2.0), rot);
             });
-            if let Some(below) = below {
-                self.commands.entity(e).insert(RestsOn(vec![(below, 1.0)]));
-            }
-            below = Some(e);
+            self.commands.entity(e).insert(FacadeSlot { front, col: col as u16, row: floor as u16 }).entry::<Breakable>().and_modify(move |mut b| b.color = color);
         }
     }
 

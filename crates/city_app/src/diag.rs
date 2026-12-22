@@ -212,6 +212,12 @@ impl Plugin for DiagPlugin {
                 quitar_particulas.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )
             .add_systems(Last, (cerrar_fotograma, pintar_panel).chain());
+        if std::env::var_os("OC_MISILES").is_some() {
+            app.add_systems(Update, misiles_programados.before(crate::weapon::ExplosionSet));
+        }
+        if std::env::var_os("OC_FPS").is_some() {
+            app.add_systems(Last, fps_por_segundo);
+        }
         if crate::prueba_personas::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_personas::Personas>()
@@ -292,6 +298,46 @@ fn fin_fisica(mut m: ResMut<Medida>) {
     if let Some(t) = m.inicio.take() {
         m.fisica_acc += t.elapsed().as_secs_f64() * 1000.0;
     }
+}
+
+/// `OC_MISILES="t;x,y,z;tx,ty,tz|…"`: misiles de verdad en instantes fijos,
+/// para capturas (`OC_SCREENSHOT`). El jugador es invulnerable.
+#[allow(clippy::type_complexity)]
+fn misiles_programados(
+    time: Res<Time>,
+    mut commands: Commands,
+    mut lista: Local<Option<Vec<(f32, Vec3, Vec3)>>>,
+    mut vida: ResMut<PlayerHealth>,
+) {
+    let lista = lista.get_or_insert_with(|| {
+        let v = |s: &str| {
+            let n: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            Vec3::new(n[0], n[1], n[2])
+        };
+        std::env::var("OC_MISILES").unwrap_or_default().split('|').filter_map(|m| {
+            let p: Vec<&str> = m.split(';').collect();
+            Some((p.first()?.trim().parse().ok()?, v(p.get(1)?), v(p.get(2)?)))
+        }).collect()
+    });
+    vida.hp = 100.0;
+    lista.retain(|(t, de, a)| {
+        let ya = time.elapsed_secs() >= *t;
+        if ya {
+            spawn_test_missile(&mut commands, *de, (*a - *de).normalize_or(Vec3::Z));
+        }
+        !ya
+    });
+}
+
+/// `OC_FPS=1`: escribe cada segundo los fotogramas y el más lento.
+fn fps_por_segundo(time: Res<Time<Real>>, mut s: Local<(u32, u32, f32)>) {
+    let now = time.elapsed_secs() as u32;
+    if now != s.0 {
+        info!("fps {} : {} (peor {:.1} ms)", s.0, s.1, s.2);
+        *s = (now, 0, 0.0);
+    }
+    s.1 += 1;
+    s.2 = s.2.max(time.delta_secs() * 1000.0);
 }
 
 fn cerrar_fotograma(mut m: ResMut<Medida>) {
@@ -855,8 +901,8 @@ struct Reaccion {
     explosiones: usize,
 }
 
-const CLASES: [&str; 15] = [
-    "Tree", "Lamp", "Bench", "Bin", "Planter", "Hedge", "Statue", "Furniture", "Facade", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
+const CLASES: [&str; 17] = [
+    "Tree", "Lamp", "Bench", "Bin", "Planter", "Hedge", "Statue", "Furniture", "Chair", "Parasol", "Facade", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
 ];
 
 fn contar_explosiones(mut r: ResMut<Reaccion>, mut e: MessageReader<crate::weapon::Explosion>) {

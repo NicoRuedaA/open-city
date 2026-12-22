@@ -7,6 +7,7 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings as view_bindings,
     mesh_view_types,
+    mesh_functions,
     pbr_types,
     pbr_functions,
     shadows,
@@ -41,7 +42,19 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         color.a *= smoothstep(0.25, 1.0, dist / puff.params.y);
     }
 
+    if (puff.params.z < 0.5) {
+        // Fuego: rojo oscuro en el borde, naranja y casi blanco en el centro.
+        let heat = clamp(color.a, 0.0, 1.0) * mix(0.75, 1.15, in.uv.y);
+        var glow = mix(vec3(0.50, 0.07, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.08, 0.45, heat));
+        glow = mix(glow, vec3(1.0, 0.80, 0.42), smoothstep(0.45, 0.95, heat));
+        color = vec4(glow * mix(vec3(1.0), puff.color.rgb, 0.35) * mix(1.2, 5.0, heat * heat), color.a);
+    }
     if (puff.params.z > 0.5) {
+        // La sombra se mira en el centro de la bocanada, igual para todo el
+        // cuadrado: píxel a píxel, el canto de la sombra de un edificio la
+        // partía con una línea recta.
+        let center = mesh_functions::get_world_from_local(in.instance_index)[3];
+        let center_z = (view_bindings::view.view_from_world * center).z;
         // El humo dispersa la luz en todas direcciones: no depende de hacia
         // dónde mire el cuadrado.
         var light = view_bindings::lights.ambient_color.rgb;
@@ -50,9 +63,9 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
             let sun = view_bindings::lights.directional_lights[i];
             var lit = 1.0;
             if ((sun.flags & mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u) {
-                lit = shadows::fetch_directional_shadow(i, in.world_position, n, view_z, in.position.xy);
+                lit = shadows::fetch_directional_shadow(i, center, n, center_z, in.position.xy);
             }
-            light += sun.color.rgb * lit * 0.16;
+            light += sun.color.rgb * mix(0.25, 1.0, lit) * 0.16;
         }
         color = vec4(color.rgb * light * view_bindings::view.exposure, color.a);
     }

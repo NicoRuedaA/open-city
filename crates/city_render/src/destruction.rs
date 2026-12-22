@@ -33,7 +33,7 @@ pub struct FxLimits {
 
 impl Default for FxLimits {
     fn default() -> Self {
-        Self { max_puffs: 260, max_cloud: 48, max_crumbs: 600 }
+        Self { max_puffs: 340, max_cloud: 80, max_crumbs: 600 }
     }
 }
 
@@ -74,10 +74,12 @@ impl Puff {
     }
     pub fn dust(pos: Vec3, vel: Vec3, size: f32, tint: [f32; 3]) -> (Self, Transform) {
         // Polvo de obra: gris cálido teñido por el material que rompe.
+        let grey = (tint[0] + tint[1] + tint[2]) / 3.0;
+        let tint = mix([grey; 3], tint, 0.45);
         let color = [
-            tint[0] * 0.45 + 0.42,
-            tint[1] * 0.45 + 0.38,
-            tint[2] * 0.45 + 0.33,
+            tint[0] * 0.45 + 0.40,
+            tint[1] * 0.45 + 0.375,
+            tint[2] * 0.45 + 0.345,
         ];
         let seed = ((pos.x * 73.0) as i32 ^ (pos.z * 149.0) as i32 ^ (pos.y * 31.0) as i32) as u32;
         (
@@ -188,6 +190,10 @@ pub struct FxAssets {
     puff_materials: HashMap<([u8; 3], u8, u8), Handle<PuffMaterial>>,
     scorch_materials: HashMap<([u8; 3], u8), Handle<StandardMaterial>>,
     chunk_material: Option<Handle<StandardMaterial>>,
+    /// Grano de mortero de los escombros.
+    pub grain: Option<Handle<Image>>,
+    /// Hoja y ramita, y sus colores.
+    leaf: Option<([Handle<Mesh>; 2], Vec<Handle<StandardMaterial>>)>,
     /// Plantillas de fragmento por (variante, color cuantizado).
     chunk_meshes: HashMap<(u8, [u8; 3]), Handle<Mesh>>,
     crack_material: Option<Handle<StandardMaterial>>,
@@ -197,27 +203,44 @@ fn quantize(c: [f32; 3]) -> [u8; 3] {
     c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
+/// Ruido suave de varias escalas en [0, 1].
+fn cloud_noise(mut p: Vec2) -> f32 {
+    let cell = |c: Vec2| {
+        let h = (c.x * 127.1 + c.y * 311.7).sin() * 43_758.547;
+        h - h.floor()
+    };
+    let (mut sum, mut amp, mut total) = (0.0, 0.5, 0.0);
+    for _ in 0..5 {
+        let (c, f) = (p.floor(), p - p.floor());
+        let f = f * f * (Vec2::splat(3.0) - 2.0 * f);
+        let row = |y: f32| cell(c + Vec2::new(0.0, y)).lerp(cell(c + Vec2::new(1.0, y)), f.x);
+        sum += amp * row(0.0).lerp(row(1.0), f.y);
+        total += amp;
+        amp *= 0.55;
+        p = p * 2.03 + Vec2::new(17.3, 9.1);
+    }
+    sum / total
+}
+
+/// Bocanada: grumos de nube que se comen el borde del disco, con zonas más
+/// claras y más oscuras para que tenga volumen.
 fn radial_texture(images: &mut Assets<Image>, variant: u8, scorch: bool) -> Handle<Image> {
-    // 256 px y grumo suave de baja frecuencia (v7): a 96 px con ruido
-    // angular agudo salían manchas negras pixeladas (Nico, 2026-12-20).
-    // Cada variante desplaza las fases: cuatro bocanadas distintas.
     const N: u32 = 256;
-    let ph = variant as f32 * 1.93;
+    let seed = Vec2::new(variant as f32 * 23.7 + 3.1, variant as f32 * 11.9 + if scorch { 57.0 } else { 0.0 });
     let mut data = Vec::with_capacity((N * N * 4) as usize);
     for y in 0..N {
         for x in 0..N {
-            let (dx, dy) = ((x as f32 + 0.5) / N as f32 * 2.0 - 1.0, (y as f32 + 0.5) / N as f32 * 2.0 - 1.0);
-            let r = (dx * dx + dy * dy).sqrt();
-            let blotch = 0.80
-                + 0.13 * (dx * 3.1 + dy * 1.7 + ph).sin()
-                + 0.09 * (dx * 5.3 - dy * 4.1 + 1.3 + ph * 2.1).sin()
-                + 0.05 * (dx * 8.7 + dy * 6.9 + 2.1 + ph * 3.7).sin();
-            let edge = (1.0 - r * blotch).clamp(0.0, 1.0);
-            let smooth = edge * edge * (3.0 - 2.0 * edge);
-            // Núcleo más denso que en v7: la bocanada se lee como masa, no
-            // como velo translúcido (la explosión salía floja, 2026-12-20).
-            let a = if scorch { smooth.powf(1.5) } else { smooth.powf(1.05) };
-            data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
+            let d = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / N as f32 * 2.0 - 1.0;
+            let r = d.length();
+            let n = cloud_noise(d * 2.6 + seed);
+            let fine = cloud_noise(d * 6.5 + seed * 1.7);
+            let body = 1.0 - r - (0.62 - n) * 0.85 * (0.35 + r);
+            let edge = (body * if scorch { 1.6 } else { 2.3 }).clamp(0.0, 1.0);
+            // Nunca toca el canto del cuadrado.
+            let rim = ((1.0 - r) * 6.0).clamp(0.0, 1.0);
+            let a = edge * edge * (3.0 - 2.0 * edge) * rim * if scorch { 0.75 + 0.25 * fine } else { 1.0 };
+            let shade = if scorch { 255 } else { ((0.62 + 0.55 * (n * 0.6 + fine * 0.4)).min(1.0) * 255.0) as u8 };
+            data.extend_from_slice(&[shade, shade, shade, (a * 255.0) as u8]);
         }
     }
     images.add(Image::new(
@@ -254,6 +277,16 @@ fn ring_texture(images: &mut Assets<Image>) -> Handle<Image> {
 }
 
 impl FxAssets {
+    /// Dibuja humo, anillo y quemadura al arrancar: hacerlo en la primera
+    /// explosión costaba un tirón de 0,1 s.
+    pub fn prepare(&mut self, images: &mut Assets<Image>) {
+        for (v, slot) in self.puff_textures.iter_mut().enumerate() {
+            slot.get_or_insert_with(|| radial_texture(images, v as u8, false));
+        }
+        self.scorch_texture.get_or_insert_with(|| radial_texture(images, 0, true));
+        self.ring_texture.get_or_insert_with(|| ring_texture(images));
+    }
+
     /// Material de partícula por color, opacidad y tipo (0-3 humo, 8-11
     /// fuego, 12 anillo de polvo del suelo).
     fn puff_material(
@@ -328,11 +361,12 @@ impl FxAssets {
     }
 
     /// Material común de escombros y bordes rotos: el color va en la malla.
-    pub(crate) fn chunk_material(&mut self, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
+    pub fn chunk_material(&mut self, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
         self.chunk_material
             .get_or_insert_with(|| {
                 materials.add(StandardMaterial {
                     base_color: Color::WHITE,
+                    base_color_texture: self.grain.clone(),
                     perceptual_roughness: 0.96,
                     ..default()
                 })
@@ -397,6 +431,115 @@ fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
     buf.into_mesh(RenderAssetUsages::default())
 }
 
+/// Lo que mide la textura de los escombros.
+const GRAIN_M: f32 = 1.4;
+
+/// Cuerpo macizo de unos paneles que caen: las capas del edificio son hojas
+/// sin grueso y, sueltas en el aire, se veían como planos.
+pub fn slab_mesh(panels: &[(Transform, Vec3)]) -> Mesh {
+    let mut buf = MeshBuf::default();
+    for (i, (tf, size)) in panels.iter().enumerate() {
+        let (turn, dims) = crate::jagged::panel_frame(*size);
+        let h = dims.truncate() / 2.0 * 0.97;
+        let side = if city_stream::is_concrete(size.to_array()) { city_stream::CONCRETE } else { city_stream::BRICK };
+        let shard = Shard {
+            outline: [-h, Vec2::new(h.x, -h.y), h, Vec2::new(-h.x, h.y)].map(|p| p.to_array()).to_vec(),
+            thick: (dims.z - 0.05).max(0.05),
+            front: side,
+            back: side,
+            side,
+        };
+        buf.add_shard(&shard, &Transform { rotation: tf.rotation * turn, ..*tf }, i as u32 * 71 + 5);
+    }
+    buf.into_mesh(RenderAssetUsages::RENDER_WORLD)
+}
+
+/// Hoja o ramita suelta de un seto roto: cae revoloteando y se queda un rato
+/// en el suelo.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Leaf {
+    pub vel: Vec3,
+    pub size: f32,
+    pub twig: bool,
+    pub seed: u32,
+    pub age: f32,
+}
+
+/// Hojas a la vez, como mucho.
+const MAX_LEAVES: usize = 900;
+
+pub fn add_leaf_visuals(
+    mut commands: Commands,
+    mut fx: ResMut<FxAssets>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    q: Query<(Entity, &Leaf), Added<Leaf>>,
+) {
+    if q.is_empty() {
+        return;
+    }
+    let (shapes, colors) = fx.leaf.get_or_insert_with(|| {
+        // Dos hojas cruzadas, dobladas por el nervio.
+        let mut buf = MeshBuf::default();
+        for turn in [0.0f32, 1.9] {
+            let tf = Transform::from_rotation(Quat::from_rotation_y(turn));
+            let (stem, tip) = (Vec3::ZERO, Vec3::new(1.0, 0.10, 0.0));
+            for side in [-1.0f32, 1.0] {
+                let edge = Vec3::new(0.48, 0.16, 0.30 * side);
+                let t = if side > 0.0 { [stem, edge, tip] } else { [stem, tip, edge] };
+                buf.tri(&tf, t, [1.0; 3]);
+            }
+        }
+        let leaf = meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD));
+        let twig = meshes.add(Cuboid::new(1.6, 0.07, 0.07));
+        let mut color = |r, g, b| {
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(r, g, b),
+                perceptual_roughness: 0.8,
+                cull_mode: None,
+                double_sided: true,
+                ..default()
+            })
+        };
+        ([leaf, twig], [(0.22, 0.36, 0.12), (0.30, 0.44, 0.16), (0.16, 0.28, 0.10), (0.42, 0.50, 0.24), (0.30, 0.21, 0.13)].map(|(r, g, b)| color(r, g, b)).to_vec())
+    });
+    for (e, l) in &q {
+        let mat = if l.twig { 4 } else { l.seed as usize % 4 };
+        commands.entity(e).insert((Mesh3d(shapes[usize::from(l.twig)].clone()), MeshMaterial3d(colors[mat].clone()), bevy::light::NotShadowCaster));
+    }
+}
+
+pub fn step_leaves(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Leaf, &mut Transform)>) {
+    let dt = time.delta_secs();
+    let extra = q.iter().count().saturating_sub(MAX_LEAVES);
+    for (i, (e, mut l, mut t)) in q.iter_mut().enumerate() {
+        l.age += dt;
+        let life = 9.0 + (l.seed % 70) as f32 / 10.0;
+        if l.age > life || i < extra {
+            commands.entity(e).despawn();
+            continue;
+        }
+        t.scale = Vec3::splat(l.size * ((life - l.age) / 1.5).clamp(0.02, 1.0));
+        if t.translation.y <= 0.03 && l.vel.y <= 0.0 {
+            continue;
+        }
+        l.vel.y -= 9.81 * dt;
+        let drag: f32 = if l.twig { 0.5 } else { 3.6 };
+        l.vel *= (-drag * dt).exp();
+        let phase = l.age * 6.0 + l.seed as f32;
+        let sway = if l.twig { Vec3::ZERO } else { Vec3::new(phase.sin(), 0.0, (phase * 0.8).cos()) * 0.5 };
+        t.translation += (l.vel + sway) * dt;
+        let k = l.vel.length().min(5.0) * dt;
+        t.rotation = (Quat::from_scaled_axis(Vec3::new(1.3, 2.1, 0.9) * k) * t.rotation).normalize();
+        if t.translation.y < 0.03 {
+            t.translation.y = 0.03;
+            l.vel = Vec3::ZERO;
+            // Tumbada en el suelo.
+            t.rotation = Quat::from_rotation_y(phase);
+        }
+    }
+}
+
 /// Vértices de varias piezas para una sola malla.
 #[derive(Default)]
 pub(crate) struct MeshBuf {
@@ -414,7 +557,10 @@ impl MeshBuf {
         self.pos.push(tf.transform_point(p).to_array());
         self.nor.push((tf.rotation * (n / tf.scale)).normalize_or_zero().to_array());
         self.col.push(c);
-        self.uv.push([0.0, 0.0]);
+        // Textura proyectada por la cara que más se ve, en metros.
+        let (q, m) = (p * tf.scale, n.abs());
+        let uv = if m.x > m.y && m.x > m.z { q.zy() } else if m.y > m.z { q.xz() } else { q.xy() };
+        self.uv.push((uv / GRAIN_M).to_array());
     }
 
     pub(crate) fn into_mesh(self, usage: RenderAssetUsages) -> Mesh {
@@ -895,11 +1041,11 @@ pub fn debris_dust(
             budget -= 1;
             let side = Vec3::new(rng.range(-1.0, 1.0), 0.0, rng.range(-1.0, 1.0));
             let (mut puff, tf) = Puff::dust(pos, side * size * 0.7 + Vec3::Y * 0.4, size * 0.8, h.color);
-            puff.life = 1.1 + size * 0.5;
-            puff.alpha = 0.42;
+            puff.life = 1.6 + size * 0.7;
+            puff.alpha = 0.55;
             commands.spawn((puff, tf, Visibility::default()));
         }
-        if h.whole && cloud_budget > 0 && energy > 8000.0 && recent.iter().all(|(p, _)| p.distance(pos) > 2.6) {
+        if h.whole && cloud_budget > 0 && energy > 8000.0 && recent.iter().all(|(p, _)| p.distance(pos) > 1.9) {
             cloud_budget -= 1;
             recent.push((pos, now));
             let mut out = (pos - *mid).with_y(0.0).normalize_or_zero();
@@ -910,14 +1056,14 @@ pub fn debris_dust(
             let (mut puff, tf) = Puff::dust(
                 pos.with_y(pos.y.min(2.0)),
                 turn * out * rng.range(2.5, 5.0) + Vec3::Y * rng.range(0.2, 0.9),
-                rng.range(2.4, 3.6),
+                rng.range(2.8, 4.2),
                 h.color,
             );
             puff.grow = rng.range(6.0, 9.0);
-            puff.life = rng.range(5.0, 8.0);
+            puff.life = rng.range(6.0, 9.5);
             puff.drag = 0.32;
             puff.rise = 0.05;
-            puff.alpha = 0.40;
+            puff.alpha = 0.72;
             puff.spin *= 0.4;
             puff.fade_exp = 1.5;
             commands.spawn((puff, tf, DustCloud, Visibility::default()));

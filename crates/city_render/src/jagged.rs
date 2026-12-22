@@ -12,7 +12,7 @@ use std::collections::{BTreeSet, HashMap};
 
 /// Igual que `city_physics::fracture::panel_frame` (los dos crates no pueden
 /// depender uno del otro, documento 02 §3).
-fn panel_frame(size: Vec3) -> (Quat, Vec3) {
+pub(crate) fn panel_frame(size: Vec3) -> (Quat, Vec3) {
     let (x, z) = match thin_axis(size.to_array()) {
         0 => (Vec3::NEG_Z, Vec3::X),
         1 => (Vec3::X, Vec3::Y),

@@ -31,6 +31,10 @@ pub enum PropKind {
     Shelter,
     /// Mueble: se desplaza y se rompe.
     Furniture,
+    /// Silla: ligera, sale despedida suelta.
+    Chair,
+    /// Sombrilla de terraza: se vence por el pie.
+    Parasol,
     /// Tabique o panel de interior: no se mueve, se rompe.
     Panel,
     /// Paño de fachada: se rompe; si pierde el de abajo, cae.
@@ -54,6 +58,8 @@ impl PropKind {
             Self::Hedge => 160.0,
             Self::Shelter => 600.0,
             Self::Furniture => 140.0,
+            Self::Chair => 70.0,
+            Self::Parasol => 90.0,
             Self::Panel => 200.0,
             Self::Facade => 400.0,
         }
@@ -72,6 +78,8 @@ impl PropKind {
             Self::Planter | Self::Hedge => 300.0,
             Self::Shelter => 2500.0,
             Self::Furniture => 45.0,
+            Self::Chair => 5.0,
+            Self::Parasol => 14.0,
             Self::Panel => 200.0,
             Self::Facade => 2200.0,
         }
@@ -79,12 +87,12 @@ impl PropKind {
 
     /// Al quedarse sin vida se tumba entero en vez de romperse en trozos.
     pub fn topples(self) -> bool {
-        matches!(self, Self::Tree | Self::Lamp | Self::Statue | Self::Clock)
+        matches!(self, Self::Tree | Self::Lamp | Self::Statue | Self::Clock | Self::Parasol)
     }
 
     /// Un golpe que no lo rompe lo desplaza.
     pub fn slides(self) -> bool {
-        matches!(self, Self::Bench | Self::Bin | Self::Planter | Self::Furniture)
+        matches!(self, Self::Bench | Self::Bin | Self::Planter | Self::Furniture | Self::Chair)
     }
 
     /// Color de los trozos.
@@ -96,6 +104,8 @@ impl PropKind {
             Self::Stone => [0.62, 0.54, 0.47],
             Self::Clock => [0.30, 0.31, 0.32],
             Self::Bench | Self::Furniture => [0.45, 0.32, 0.21],
+            Self::Chair => [0.55, 0.56, 0.57],
+            Self::Parasol => [0.80, 0.77, 0.70],
             Self::Planter | Self::Hedge => [0.16, 0.25, 0.10],
             Self::Shelter => [0.62, 0.60, 0.55],
             Self::Panel => [0.70, 0.68, 0.63],
@@ -140,6 +150,43 @@ impl RestsOn {
     }
 }
 
+/// Sitio de un paño en su frente. Decide qué se sostiene y qué cae.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct FacadeSlot {
+    pub front: u32,
+    pub col: u16,
+    pub row: u16,
+}
+
+/// Vano (en paños) que un muro salva sin apoyo debajo, si tiene muro firme a
+/// los dos lados.
+const ARCH_PANELS: usize = 3;
+
+/// Paños de un frente que se han quedado sin apoyo. `standing[fila][columna]`.
+pub fn unsupported(standing: &[Vec<bool>]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut below: Vec<bool> = Vec::new();
+    for (r, row) in standing.iter().enumerate() {
+        let firm: Vec<bool> = row.iter().enumerate().map(|(c, s)| *s && (r == 0 || below.get(c) == Some(&true))).collect();
+        let mut held = firm.clone();
+        let mut c = 0;
+        while c < row.len() {
+            let start = c;
+            while c < row.len() && row[c] && !firm[c] {
+                c += 1;
+            }
+            let arch = c > start && c - start <= ARCH_PANELS && start > 0 && firm[start - 1] && firm.get(c) == Some(&true);
+            held[start..c].fill(arch);
+            if !arch {
+                out.extend((start..c).map(|c| (r, c)));
+            }
+            c = c.max(start + 1);
+        }
+        below = held;
+    }
+    out
+}
+
 /// Objeto ya tumbado: el siguiente golpe que lo venza lo rompe en trozos.
 #[derive(Component)]
 pub struct Fallen;
@@ -152,11 +199,13 @@ pub struct Breakable {
     pub boxes: Vec<PropBox>,
     /// `false`: adorno sin colisión hasta que algo lo mueve.
     pub solid: bool,
+    /// Color de los trozos.
+    pub color: [f32; 3],
 }
 
 impl Breakable {
     pub fn new(kind: PropKind, height_m: f32, boxes: Vec<PropBox>) -> Self {
-        Self { kind, height_m, boxes, solid: true }
+        Self { kind, height_m, boxes, solid: true, color: kind.color() }
     }
 
     /// Mueble de una sola caja apoyada en el origen.
@@ -198,6 +247,19 @@ mod tests {
         assert!(r.holds(|e| e == a));
         assert!(!r.holds(|e| e == b));
         assert!(!r.holds(|_| false));
+    }
+
+    /// Un hueco pequeño no derriba lo de encima; uno ancho, sí.
+    #[test]
+    fn walls_arch_over_small_gaps_only() {
+        let wall = |gap: std::ops::Range<usize>| -> Vec<Vec<bool>> {
+            (0..4).map(|r| (0..8).map(|c| r != 1 || !gap.contains(&c)).collect()).collect()
+        };
+        assert!(unsupported(&wall(0..0)).is_empty());
+        assert!(unsupported(&wall(2..5)).is_empty());
+        assert_eq!(unsupported(&wall(2..6)).len(), 8);
+        // En la esquina no hay muro al otro lado que sujete.
+        assert_eq!(unsupported(&wall(0..1)), vec![(2, 0), (3, 0)]);
     }
 
     #[test]

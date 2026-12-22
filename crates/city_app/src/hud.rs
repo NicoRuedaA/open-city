@@ -653,7 +653,7 @@ fn spawn_pause_menu(commands: &mut Commands) {
         .with_children(|root| {
             root.spawn((
                 Node {
-                    width: Val::Px(360.0),
+                    width: Val::Px(400.0),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(10.0),
                     padding: UiRect::all(Val::Px(22.0)),

@@ -66,7 +66,7 @@ pub struct FallingPiece {
     /// Velocidad del fotograma anterior.
     before: Vec3,
     /// Cajas de la pieza respecto a su centro.
-    panels: Vec<(Transform, Vec3)>,
+    pub panels: Vec<(Transform, Vec3)>,
     broken: bool,
 }
 
@@ -292,9 +292,9 @@ fn node_surfaces(
         lo = lo.min(c - h);
         hi = hi.max(c + h);
         let Some(mesh) = meshes.and_then(|m| m.get(&mesh3d.0)) else { continue };
-        let Some(VertexAttributeValues::Float32x3(positions)) =
-            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-        else {
+        // Los adornos (el grueso de las losas) viven solo en la gráfica: no
+        // son superficie que romper.
+        let Ok(VertexAttributeValues::Float32x3(positions)) = mesh.try_attribute(Mesh::ATTRIBUTE_POSITION) else {
             continue;
         };
         let indices: Vec<u32> = match mesh.indices() {
