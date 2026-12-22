@@ -91,7 +91,7 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
-Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celosía del Intermodal, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`. Los rótulos de tiendas y estaciones son dibujo propio (`tools/materials/import_polyhaven.py rotulos`) con los tipos Noto (SIL OFL 1.1).
+Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celosía del Intermodal, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`. Los rótulos de tiendas y estaciones y los carteles de las paradas son dibujo propio (`tools/materials/import_polyhaven.py rotulos carteles`) con los tipos Noto (SIL OFL 1.1).
 
 ## Personajes Rocketbox
 
@@ -130,7 +130,7 @@ Las piezas repetibles del kit modular de la Plaça d'Espanya
 (maceteros con ruedas, módulos de seto/buganvilla, parterre de
 flores, farolas mástil, caseta; `docs/KIT_MODULAR.md`) son geometría
 procedural propia del Proyecto Open City, licencia CC0-1.0. Las
-texturas PBR que las visten (banda morada de marquesina, inscripción
+texturas PBR que las visten (inscripción
 y escudo del monumento, celosía de cristal de la torre y el resto de
 materiales héroe) también son procedurales propias CC0-1.0,
 generadas por `tools/materials/generate_hero.py`; manifiesto con

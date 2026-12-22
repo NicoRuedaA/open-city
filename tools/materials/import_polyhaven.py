@@ -20,7 +20,7 @@ assets/materials/polyhaven/:
   recorta: su luz ya la pone el `DirectionalLight`.
 Escribe `manifiesto.json` con autores, licencia y SHA-256 de las fuentes.
 
-Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras rotulos cielo]
+Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras rotulos carteles cielo]
 Requiere red, numpy, ffmpeg y KTX-Software (OC_KTX_BIN o .cache/rocketbox/).
 """
 import hashlib, json, os, subprocess, sys, tempfile, urllib.request
@@ -471,6 +471,109 @@ def rotulos(tmp):
     return []
 
 
+def letra(img, texts):
+    """Escribe `texts` = (texto, letra, color, alto en px, x, y) sobre `img`."""
+    h, w = img.shape[:2]
+    vf = ",".join(f"drawtext=fontfile={f}:text='{t}':fontcolor={c}:fontsize={px}:x={x}:y={y}" for t, f, c, px, x, y in texts)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-i", "-", "-vf", vf,
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], input=(np.clip(img, 0, 1) * 255).astype(np.uint8).tobytes(),
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(np.float32) / 255
+
+
+def carteles(tmp):
+    """Parada de bus: banda con el nombre, plano, horario y dos carteles.
+    Dibujo propio con Noto (OFL): líneas, horas y lemas inventados."""
+    base = "/usr/share/fonts/noto/"
+    bold, sans, serif = base + "NotoSans-Bold.ttf", base + "NotoSans-Regular.ttf", base + "NotoSerif-Bold.ttf"
+    rgb = lambda c: np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
+    lines = ["D8343A", "2F6FB5", "3D9A50", "E08A1E", "7A4C9E"]
+
+    def lienzo(w, h, color):
+        return np.ones((h, w, 3), np.float32) * rgb(color)
+
+    def trazo(img, pts, r, color):
+        yy, xx = np.mgrid[0:img.shape[0], 0:img.shape[1]]
+        d = np.full(img.shape[:2], 1e9)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            vx, vy = x1 - x0, y1 - y0
+            t = np.clip(((xx - x0) * vx + (yy - y0) * vy) / max(vx * vx + vy * vy, 1e-6), 0, 1)
+            d = np.minimum(d, np.hypot(xx - x0 - t * vx, yy - y0 - t * vy))
+        a = np.clip(r + 0.5 - d, 0, 1)[..., None]
+        img[:] = img * (1 - a) + rgb(color) * a
+
+    # Banda: nombre de la parada y cuadritos con las líneas, entre dos postes
+    # de la marquesina (que tapan hacia los píxeles 316 y 1670).
+    img = lienzo(2048, 128, "14204A")
+    texts = [("Plaça d’Espanya", bold, "white", 78, 376, 18)]
+    for i, c in enumerate(lines):
+        img[24:104, 1050 + i * 112:1142 + i * 112] = rgb(c)
+        texts.append((str((3, 5, 7, 12, 25)[i]), bold, "white", 50, f"{1096 + i * 112}-text_w/2", 34))
+    bc7("rotulo_parada", [letra(img, texts)], True, tmp)
+
+    # Plano esquemático de líneas.
+    img = lienzo(640, 768, "F2F1EC")
+    img[:92] = rgb("14204A")
+    rng = np.random.default_rng(5)
+    for _ in range(26):
+        x, y = rng.uniform(20, 560), rng.uniform(110, 660)
+        img[int(y):int(y + rng.uniform(20, 70)), int(x):int(x + rng.uniform(30, 110))] = rgb("E3E1D8")
+    trazo(img, [(-10, 720), (180, 690), (420, 715), (660, 650)], 60, "BFD9E8")
+    routes = [[(40, 160), (230, 300), (320, 400), (320, 560), (470, 660)], [(20, 420), (320, 400), (520, 300), (620, 180)],
+              [(120, 640), (200, 500), (320, 400), (420, 200), (400, 110)], [(20, 260), (180, 380), (320, 400), (620, 470)],
+              [(320, 400), (450, 480), (540, 600)]]
+    for route, c in zip(routes, lines):
+        trazo(img, route, 5, c)
+        for (x0, y0), (x1, y1) in zip(route, route[1:]):
+            for t in (0.33, 0.66):
+                q = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+                trazo(img, [q, q], 7, "FFFFFF")
+                trazo(img, [q, q], 3.5, c)
+    trazo(img, [(320, 400), (320, 400)], 15, "14204A")
+    trazo(img, [(320, 400), (320, 400)], 9, "FFFFFF")
+    bc7("rotulo_mapa", [letra(img, [("Plànol de línies", bold, "white", 46, 28, 18), ("Sou aquí", bold, "0x14204A", 26, 344, 408)])], True, tmp)
+
+    # Horario.
+    img = lienzo(640, 768, "FBFBF8")
+    img[:92] = rgb("14204A")
+    texts = [("Horaris", bold, "white", 46, 28, 18)]
+    for r in range(11):
+        y = 116 + r * 56
+        if r % 2 == 0:
+            img[y:y + 56] = rgb("E9EDF3")
+        c = lines[r % 5]
+        img[y + 8:y + 48, 24:92] = rgb(c)
+        texts.append((str((3, 5, 7, 12, 25)[r % 5]), bold, "white", 30, "58-text_w/2", y + 8))
+        for k in range(5):
+            texts.append((f"{6 + (r + k * 3) % 16}.{(7 * r + 13 * k) % 60:02d}", sans, "0x222222", 27, 130 + k * 100, y + 11))
+    bc7("rotulo_horario", [letra(img, texts)], True, tmp)
+
+    # Carteles de campaña genéricos.
+    img = lienzo(640, 768, "1F8A8A")
+    trazo(img, [(480, 230), (480, 230)], 105, "F6C945")
+    trazo(img, [(-60, 640), (160, 560), (380, 620), (700, 540)], 90, "15606B")
+    trazo(img, [(-60, 760), (300, 700), (700, 760)], 90, "0F4550")
+    bc7("rotulo_cartel_a", [letra(img, [("Mou-te", serif, "white", 104, 40, 60), ("amb bus", serif, "white", 104, 40, 170), ("Menys cotxes, més plaça", bold, "white", 34, 40, 690)])], True, tmp)
+    img = lienzo(640, 768, "F3E6CF")
+    trazo(img, [(320, 400), (320, 400)], 170, "E4572E")
+    trazo(img, [(270, 350), (270, 350)], 60, "F08A5D")
+    trazo(img, [(330, 232), (380, 180), (450, 170)], 14, "3D7A3A")
+    bc7("rotulo_cartel_b", [letra(img, [("Fruita de temporada", serif, "0x3B2A1A", 54, "(w-text_w)/2", 40), ("del camp al barri", serif, "0x3B2A1A", 40, "(w-text_w)/2", 660)])], True, tmp)
+    # Tótem: cartel alto con lo que hay alrededor de la plaza.
+    img = lienzo(512, 1216, "F7F5EF")
+    img[:250] = rgb("14204A")
+    img[1130:] = rgb("1F8A8A")
+    texts = [("Plaça", serif, "white", 92, 36, 24), ("d’Espanya", serif, "white", 78, 36, 128)]
+    for i, (t, c) in enumerate([("Estació", "2F6FB5"), ("Mercat", "E08A1E"), ("Centre", "D8343A"), ("Parc", "3D9A50"), ("Platja", "7A4C9E")]):
+        y = 310 + i * 160
+        img[y:y + 100, 36:136] = rgb(c)
+        q = [(62, y + 50), (110, y + 50), (92, y + 30), (110, y + 50), (92, y + 70)]
+        trazo(img, q if i % 2 else [(172 - x, yy) for x, yy in q], 6, "FFFFFF")
+        texts.append((t, bold, "0x222222", 62, 166, y + 8))
+    bc7("rotulo_totem", [letra(img, texts)], True, tmp)
+    return []
+
+
 # ---------------------------------------------------------------- cielo
 def cube_dirs(n):
     """Dirección de mundo de cada píxel, caras +X -X +Y -Y +Z -Z. Bevy lee el
@@ -521,8 +624,11 @@ def cielo(tmp):
     env = np.minimum(env, np.median((env @ LUM)[up]) * 6)
     unit = (env * (wgt * np.clip(d[..., 1], 0, 1))[..., None]).sum((0, 1, 2)) @ LUM / np.pi
     env = env / unit
-    # Por debajo del horizonte, el suelo de la plaza iluminado.
-    ground = np.array([0.50, 0.47, 0.43])
+    # Por debajo del horizonte, el suelo de la plaza: unas dos terceras partes
+    # al sol. Una losa clara (refleja un 35 %) con 15.500 lux a 41 grados da
+    # algo más que el brillo medio del cielo (720 cd/m2). Es la luz rebotada
+    # que da calidez a las paredes en sombra.
+    ground = np.array([1.06, 0.96, 0.83])
     t = np.clip(0.5 - d[..., 1:2] / 0.08, 0, 1)
     env = env * (1 - t) + ground * t
 
@@ -567,7 +673,7 @@ def cielo(tmp):
 
 
 def main():
-    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "rotulos": rotulos, "cielo": cielo}
+    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "rotulos": rotulos, "carteles": carteles, "cielo": cielo}
     names = sys.argv[1:] or list(jobs)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "manifiesto.json"
@@ -578,7 +684,7 @@ def main():
             old[n] = {"sources": jobs[n](Path(t))}
         old[n]["files"] = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(OUT.glob("*.ktx2"))
                            if f.name.split("_")[0] in {"sillar": ("sillar", "revoco"), "persiana": ("persiana", "barandilla"),
-                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa"), "rotulos": ("rotulo",)}.get(n, (n,))}
+                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa"), "rotulos": ("rotulo",), "carteles": ("rotulo",)}.get(n, (n,))}
     path.write_text(json.dumps({
         "provenance": "Texturas y cielo de Poly Haven (https://polyhaven.com/license), CC0, preparados con "
                       "tools/materials/import_polyhaven.py. `agua` es dibujo propio, CC0.",

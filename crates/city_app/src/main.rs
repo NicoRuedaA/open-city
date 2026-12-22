@@ -32,7 +32,7 @@ struct PilotState {
 
 /// Brillo medio del cielo (cd/m²), acorde con el sol de `setup`: la sombra
 /// recibe alrededor de un quinto de la luz que hay al sol.
-const SKY_LUMINANCE: f32 = 900.0;
+const SKY_LUMINANCE: f32 = 720.0;
 
 /// Arranque por defecto: Plaça d'Espanya importada (distrito 1), al sur del
 /// monumento a Jaume I (388, 212) mirando al norte, con la plaza, les Avingudes
@@ -277,7 +277,7 @@ fn setup(
     commands.spawn((
         DirectionalLight {
             color: Color::srgb(1.0, 0.93, 0.82),
-            illuminance: 12_500.0,
+            illuminance: 15_500.0,
             shadow_maps_enabled: true,
             ..default()
         },
@@ -293,8 +293,7 @@ fn setup(
     } else {
         (std::f32::consts::PI, -0.2)
     };
-    // Exposición EV100 9.35: compensa el sol algo menor y más cálido sin
-    // quemar las fachadas claras (antes 9.6 con sol 11_000).
+    // Exposición: la que deja el muro claro al sol sin quemar con 15_500 lux.
     let camera = commands.spawn((
         MainCamera { yaw, pitch },
         Camera3d::default(),
@@ -302,11 +301,17 @@ fn setup(
             fov: 1.02,
             ..default()
         }),
-        bevy::camera::Exposure { ev100: 9.55 },
+        bevy::camera::Exposure { ev100: 9.75 },
+        // El revelado de la imagen apaga un poco los colores: se compensa.
+        bevy::render::view::ColorGrading {
+            global: bevy::render::view::ColorGradingGlobal { post_saturation: 1.06, ..default() },
+            ..default()
+        },
         bevy::light::Skybox {
             image: Some(assets.load("materials/polyhaven/cielo_fondo.ktx2")),
-            // El blanco del fondo vale 4 veces el brillo medio del cielo.
-            brightness: SKY_LUMINANCE * 4.0,
+            // El blanco del fondo vale 4 veces el brillo medio del cielo; un
+            // poco más para que siga igual de claro con la exposición nueva.
+            brightness: SKY_LUMINANCE * 5.0,
             ..default()
         },
         bevy::light::EnvironmentMapLight {

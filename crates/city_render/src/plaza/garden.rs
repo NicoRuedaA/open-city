@@ -549,14 +549,9 @@ pub(super) fn planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
     assert_off_roadway(x, z, "macetero del kit");
     b.prop(PropKind::Planter, Vec3::new(x, 0.0, z), 1.8, |b| {
         let black = b.pal.macetero.clone();
-        b.kit_piece("macetero_cuenco", Cylinder::new(1.12, 0.62).into(), &black, Transform::from_xyz(x, 0.52, z));
-        b.kit_piece("macetero_borde", Torus::new(1.06, 1.16).into(), &black, Transform::from_xyz(x, 0.83, z));
+        b.kit_piece("macetero_cuenco", super::furniture::planter_bowl(), &black, Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(yaw)));
         let soil = b.pal.garden.soil.clone();
-        b.kit_piece("macetero_tierra", Cylinder::new(1.05, 0.04).into(), &soil, Transform::from_xyz(x, 0.82, z));
-        for i in 0..3 {
-            let a = yaw + i as f32 * TAU / 3.0;
-            b.kit_piece("macetero_rueda", Sphere::new(0.13).into(), &black, Transform::from_xyz(x + 0.78 * a.cos(), 0.13, z + 0.78 * a.sin()));
-        }
+        b.kit_piece("macetero_tierra", Cylinder::new(1.05, 0.04).into(), &soil, Transform::from_xyz(x, 0.80, z));
         let tf = Transform::from_xyz(x, 1.10, z).with_rotation(Quat::from_rotation_y(yaw));
         b.ball(if flower { Species::Green } else { Species::Dark }, tf.with_scale(Vec3::new(1.02, 0.66, 1.02)));
         if flower {

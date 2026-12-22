@@ -70,6 +70,32 @@
         "caliza_nor.ktx2": "ed1d2dc25726d91455773a5dc0a210187e2d34126aa162306168b7355f4f9767"
       }
     },
+    "carteles": {
+      "sources": [],
+      "files": {
+        "rotulo_0.ktx2": "90f233813d83631f33ae2695ce93633042c5a83386ae0ff1b1fed8ffdb96dae8",
+        "rotulo_1.ktx2": "60f10e05648c17c3f683ab1c47d083b11539e9a1b1bc4b9324f50e6861ac7936",
+        "rotulo_2.ktx2": "388488669d3ff755aea73d46671bb5422448367e748317067370b622599eca0e",
+        "rotulo_3.ktx2": "858bb6d1b943251827635a9a01edb6de5f6fe4a856c6af5f5dac3561ab81a636",
+        "rotulo_4.ktx2": "186a8a625318b23a62ec17c258bc62ff6bff56b01ce71cdc27079d77958a96be",
+        "rotulo_5.ktx2": "ce30fea60ba50c4224a55b3b6ab211b274afd977710c4539fd82229f4b45a2dd",
+        "rotulo_6.ktx2": "52cb9d83949673061e07691d38673d444796090f36f3ddcbc3de438ffd5f7c6c",
+        "rotulo_7.ktx2": "3746a20d59567dbaf45098c676971d6f7499882b8eaa43b612c3d0d55f5f0efd",
+        "rotulo_cafe.ktx2": "2970531788568e734b583b432d3ed5c4a083deb70a273f66e2446df4c0c89f96",
+        "rotulo_cartel_a.ktx2": "51b82cb74ce3f73657dedeca24d2b343dcba76d0fed0ad46a7bc7b243a46fe4d",
+        "rotulo_cartel_b.ktx2": "b5d58ae88a7bd91e67c9681e2859c6fded21a78fb0a5941b922c6458bd95a612",
+        "rotulo_forn.ktx2": "57d45a471050555d4e4a7f23c6b695bf60cbcc3fb0b9226b1fb43c82bd359e24",
+        "rotulo_horario.ktx2": "07b026e1d609a4614adbe4ce480bec4f1ba33547164e5a920c2b62d77a1b2259",
+        "rotulo_intermodal.ktx2": "f8f4fb2bcf5b8da966b2d21d4ee4c9eebece53f4c56a14c7c0b6175842ba3e96",
+        "rotulo_llibreria.ktx2": "efd48b2e6cf602a37269fab242b74de33c22e43315c864764c58219f1dcce8e9",
+        "rotulo_mapa.ktx2": "bbbf5d7679ce0a772d1d6cfdda6f983189b9cf5ef2043d43aa00468e7ddf0f49",
+        "rotulo_parada.ktx2": "b780d82fe5d5621d902620b98410b3335780eb549e387fad65f5eddd10ba15f9",
+        "rotulo_soller.ktx2": "df8ce6ed5cdd6e34a62d448cc859b9f27c0099d8b44b0b03d19fee1375ad5111",
+        "rotulo_terminus.ktx2": "7bfc67e8e620f8f75b53837e96193fc3d3151a068a1a9748e89147551b5b6173",
+        "rotulo_totem.ktx2": "ebccaeaa172e242d2b90219034742b8463192189629a29fc8171f7e22fb9f2ad",
+        "rotulo_xurreria.ktx2": "6566dc9cc7d0f43e0098bb1596b982928fe35d6d1dc02d1b430eccf2cea1cca8"
+      }
+    },
     "cielo": {
       "sources": [
         {
@@ -86,9 +112,9 @@
         }
       ],
       "files": {
-        "cielo_difusa.ktx2": "7888c4bb204b782fc6e56b591827dec8c7a73dd8b0cb4f38ab4d85e853d2c1a5",
+        "cielo_difusa.ktx2": "0f92d81f4d21fc0b4bc928c6b506a80c0be452ecb1d616d3c79230a9ac636ca8",
         "cielo_fondo.ktx2": "f752f80f5a6c6c6c467eee11b60d17714fd03f72216873d595e605a65cbc6fd5",
-        "cielo_reflejos.ktx2": "69f481664fb0f2e698fa7d872f8cc660671e560c72e0f9952ca2bed57981d816"
+        "cielo_reflejos.ktx2": "cc481c41c3ddb355d3a74d1a46dd93b5325821ddbeeb6fb192be497462a6a393"
       }
     },
     "letras": {

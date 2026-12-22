@@ -14,7 +14,7 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Texturas y cielo de Poly Haven | Piedra, losas, revoco, asfalto, acera y cielo de la Plaça d'Espanya (`assets/materials/polyhaven/`; lista, autores y huellas SHA-256 en su `manifiesto.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
 | Hojas, flores y cortezas de Poly Haven | Setos, ficus, plátanos, palmeras y tierra del jardín de la Plaça d'Espanya (`assets/vegetation/tex/`; lista, autores y huellas SHA-256 en `assets/vegetation/manifiesto-hojas.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
 | Wikimedia Commons (fotos de la plaza) | Solo se miran para comparar forma, proporciones y color; no se copia ni se distribuye ninguna. Lista en [PLAZA_FASE0.md](PLAZA_FASE0.md) | CC0, CC BY y CC BY-SA, según la foto | Referencia; no se distribuye |
-| Tipos de letra Noto Serif y Noto Sans | Dibujan las letras de metal del monumento (`letras_*.ktx2`) el «BUS» de la calzada (`bus_albedo.ktx2`) y los rótulos de tiendas y estaciones (`rotulo_*.ktx2`, nombres genéricos sin marcas); el archivo de la fuente no se distribuye | SIL OFL 1.1 | **Sí** |
+| Tipos de letra Noto Serif y Noto Sans | Dibujan las letras de metal del monumento (`letras_*.ktx2`) el «BUS» de la calzada (`bus_albedo.ktx2`) y los rótulos de tiendas y estaciones (`rotulo_*.ktx2`, nombres genéricos sin marcas) y los planos, horarios y carteles inventados de la parada; el archivo de la fuente no se distribuye | SIL OFL 1.1 | **Sí** |
 | Fachadas, interiores y geometría generados | Todo lo demás | CC0 (procgen propio, `city_procgen`) | Sí |
 
 ## Atribución

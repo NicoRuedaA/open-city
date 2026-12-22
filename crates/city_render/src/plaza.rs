@@ -50,12 +50,14 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 use crate::facade_materials::polyhaven_texture;
 
 mod facades;
+mod furniture;
 mod garden;
 mod monument;
 mod streets;
 
 use city_proto::{FacadeStyle, FacadeTone};
 use facades::{box_front, FacadeKit, Front, Look, Side};
+use furniture::{bollard, kiosk, kit_mast_lamp, litter_bin, shelter_signs, terrace, FurnitureMaterials};
 use garden::{hedge_line, monument_garden, plane_tree, planter, topiary, tree_pit, GardenMaterials, Species};
 use streets::{avenue, axis};
 
@@ -76,11 +78,9 @@ struct Palette {
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
     soil: Handle<StandardMaterial>,
-    hedge: Handle<StandardMaterial>,
     white: Handle<StandardMaterial>,
     ceramic: Handle<StandardMaterial>,
     glass_dark: Handle<StandardMaterial>,
-    clock_face: Handle<StandardMaterial>,
     // Materiales héroe texturizados (assets/materials/hero/, CC0 propio).
     mares: Handle<StandardMaterial>,
     piedra: Handle<StandardMaterial>,
@@ -104,6 +104,7 @@ struct Palette {
     acera: Handle<StandardMaterial>,
     cesped: Handle<StandardMaterial>,
     seto_tex: Handle<StandardMaterial>,
+    furniture: FurnitureMaterials,
     garden: GardenMaterials,
     /// Caliza del monumento en tres tonos (Poly Haven, CC0).
     caliza: [Handle<StandardMaterial>; 3],
@@ -125,9 +126,7 @@ struct Palette {
     crema_oscura: Handle<StandardMaterial>,
     cesped_seco: Handle<StandardMaterial>,
     awning_red: Handle<StandardMaterial>,
-    awning_cream: Handle<StandardMaterial>,
     awning_green: Handle<StandardMaterial>,
-    terrace_metal: Handle<StandardMaterial>,
     playground_rubber: Handle<StandardMaterial>,
     playground_teal: Handle<StandardMaterial>,
     playground_rust: Handle<StandardMaterial>,
@@ -139,7 +138,6 @@ struct Palette {
     // misma hoja fina del seto, macetero negro, banda morada de parada,
     // y franja roja de la explanada.
     macetero: Handle<StandardMaterial>,
-    banda_morada: Handle<StandardMaterial>,
     franja_roja: Handle<StandardMaterial>,
 }
 
@@ -245,6 +243,7 @@ struct Builder<'a, 'w, 's> {
     /// una vez y se instancia (misma malla + material = instanciado
     /// automático de Bevy), como las piezas de un kit de maqueta.
     kit_meshes: std::collections::HashMap<&'static str, Handle<Mesh>>,
+    shared_meshes: std::collections::HashMap<String, Handle<Mesh>>,
 }
 
 impl Builder<'_, '_, '_> {
@@ -495,20 +494,6 @@ impl Builder<'_, '_, '_> {
         );
     }
 
-    fn sphere(
-        &mut self,
-        center: Vec3,
-        radius: f32,
-        scale: Vec3,
-        material: &Handle<StandardMaterial>,
-    ) {
-        self.piece(
-            Sphere::new(radius).into(),
-            material,
-            Transform::from_translation(center).with_scale(scale),
-        );
-    }
-
     fn cylinder(
         &mut self,
         center: Vec3,
@@ -550,21 +535,6 @@ impl Builder<'_, '_, '_> {
             Capsule3d::new(radius, (len - radius).max(0.02)).into(),
             material,
             Transform::from_translation((a + b) / 2.0).with_rotation(rot),
-        );
-    }
-
-    fn cone(
-        &mut self,
-        center: Vec3,
-        radius: f32,
-        height: f32,
-        rot: Quat,
-        material: &Handle<StandardMaterial>,
-    ) {
-        self.piece(
-            Cone::new(radius, height).into(),
-            material,
-            Transform::from_translation(center).with_rotation(rot),
         );
     }
 
@@ -658,11 +628,9 @@ pub fn spawn_plaza(
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
         soil: mat(materials, 0.34, 0.27, 0.19, 1.0),
-        hedge: mat(materials, 0.42, 0.52, 0.38, 1.0),
         white: mat(materials, 0.94, 0.94, 0.92, 0.7),
         ceramic: mat(materials, 0.62, 0.44, 0.30, 0.88),
         glass_dark: mat(materials, 0.12, 0.17, 0.21, 0.32),
-        clock_face: mat(materials, 0.95, 0.93, 0.86, 0.6),
         mares: tex_mat(materials, assets, "mares", Vec2::ONE, Color::WHITE),
         piedra: tex_mat(materials, assets, "piedra_soller", Vec2::splat(1.6), Color::srgb(0.94, 0.90, 0.84)),
         // Junta de planta cada 3,15 m (tile 4 m × 1/0,63, dos juntas por tile).
@@ -702,6 +670,7 @@ pub fn spawn_plaza(
         // punto más verde y oscuro. La UV del barrido va en metros/0,9,
         // así que el ritmo es 1 (antes césped a 2x: grano sin hoja).
         seto_tex: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.46, 0.66, 0.42)),
+        furniture: FurnitureMaterials::new(materials, assets),
         garden: GardenMaterials::new(materials, assets),
         caliza: [Color::srgb(1.0, 0.97, 0.94), Color::srgb(0.93, 0.88, 0.84), Color::srgb(0.86, 0.83, 0.80)]
             .map(|tint| ktx_mat(materials, assets, "caliza", 1.0, tint)),
@@ -741,9 +710,7 @@ pub fn spawn_plaza(
         crema_oscura: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.78, 0.70, 0.60)),
         cesped_seco: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.82, 0.76, 0.52)),
         awning_red: mat(materials, 0.52, 0.16, 0.14, 0.9),
-        awning_cream: mat(materials, 0.88, 0.82, 0.70, 0.9),
         awning_green: mat(materials, 0.16, 0.34, 0.26, 0.9),
-        terrace_metal: mat(materials, 0.28, 0.30, 0.32, 0.55),
         playground_rubber: mat(materials, 0.30, 0.42, 0.42, 1.0),
         playground_teal: mat(materials, 0.20, 0.36, 0.36, 0.85),
         playground_rust: mat(materials, 0.48, 0.30, 0.22, 0.9),
@@ -752,7 +719,6 @@ pub fn spawn_plaza(
         rotulo_forn: sign_mat(materials, assets, "rotulo_forn"),
         rotulo_llibreria: sign_mat(materials, assets, "rotulo_llibreria"),
         macetero: mat(materials, 0.07, 0.07, 0.08, 0.55),
-        banda_morada: tex_mat(materials, assets, "banda_morada", Vec2::ONE, Color::WHITE),
         franja_roja: ktx_mat(materials, assets, "acera", 1.25, Color::srgb(0.74, 0.47, 0.40)),
     };
     let mut b = Builder {
@@ -764,7 +730,8 @@ pub fn spawn_plaza(
         facades: FacadeKit::default(),
         raised: Vec::new(),
         group: None,
-        kit_meshes: std::collections::HashMap::new(),
+        kit_meshes: Default::default(),
+        shared_meshes: Default::default(),
     };
     ground(&mut b);
     monument::monument(&mut b);
@@ -1471,43 +1438,6 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     }
 }
 
-/// Mesa de terraza con sillas y sombrilla opcional (planta baja viva).
-fn terrace(b: &mut Builder, x: f32, z: f32, yaw: f32, umbrella: bool) {
-    let metal = b.pal.terrace_metal.clone();
-    let wood = b.pal.wood.clone();
-    let (dx, dz) = (yaw.cos(), yaw.sin());
-    b.prop(PropKind::Furniture, Vec3::new(x, 0.0, z), if umbrella { 2.7 } else { 1.0 }, |b| {
-        b.cylinder(Vec3::new(x, 0.72, z), 0.55, 0.06, &metal);
-        b.cylinder(Vec3::new(x, 0.36, z), 0.05, 0.72, &metal);
-        for s in [-1.0f32, 1.0] {
-            let (cx, cz) = (x + dx * s * 0.95, z + dz * s * 0.95);
-            b.box_rot(
-                Vec3::new(cx, 0.46, cz),
-                Vec3::new(0.46, 0.07, 0.46),
-                Quat::from_rotation_y(-yaw),
-                &wood,
-            );
-            b.box_rot(
-                Vec3::new(cx + dx * s * 0.24, 0.78, cz + dz * s * 0.24),
-                Vec3::new(0.07, 0.62, 0.46),
-                Quat::from_rotation_y(-yaw),
-                &wood,
-            );
-        }
-        if umbrella {
-            b.cylinder(Vec3::new(x, 1.35, z), 0.035, 2.7, &metal);
-            b.cone(
-                Vec3::new(x, 2.45, z),
-                1.45,
-                0.55,
-                Quat::IDENTITY,
-                &b.pal.awning_cream.clone(),
-            );
-        }
-        b.collider(Vec3::new(x, 0.5, z), Vec3::new(1.5, 1.0, 1.5));
-    });
-}
-
 /// Terrazas del frente sur, fuera del paseo que rodea el jardín del
 /// monumento. Los locales son los bajos de las parcelas de detrás.
 fn south_terraces(b: &mut Builder) {
@@ -1527,110 +1457,8 @@ fn marquesina(b: &mut Builder, x: f32, z: f32, yaw: f32) {
             Transform::from_xyz(x, 0.0, z).with_rotation(rot),
             40.0,
         );
-        // Banda morada «pl. d'Espanya» bajo las setas planas beige, legible
-        // desde la calzada y desde la acera (foto de las marquesinas): es
-        // la pieza del kit que se repite en cada parada.
-        let banda = b.pal.banda_morada.clone();
-        let (fx, fz) = (-yaw.sin(), yaw.cos());
-        for sgn in [1.0f32, -1.0] {
-            b.panel(
-                Vec3::new(x + fx * 0.68 * sgn, 2.02, z + fz * 0.68 * sgn),
-                9.3,
-                0.52,
-                if sgn > 0.0 {
-                    rot
-                } else {
-                    rot * Quat::from_rotation_y(std::f32::consts::PI)
-                },
-                &banda,
-            );
-        }
+        shelter_signs(b, Transform::from_xyz(x, 0.0, z).with_rotation(rot));
         b.collider_rot(Vec3::new(x, 1.1, z), Vec3::new(9.2, 2.2, 0.6), rot);
-    });
-}
-
-/// Quiosco de doble cubierta piramidal blanca con reloj (posición aproximada,
-/// sector sureste de la banda peatonal; no verificada al metro).
-fn kiosk(b: &mut Builder, x: f32, z: f32) {
-    b.prop(PropKind::Shelter, Vec3::new(x, 0.0, z), 6.2, |b| {
-        let stone = b.pal.stone.clone();
-        let white = b.pal.white.clone();
-        let glass = b.pal.glass_dark.clone();
-        let wood = b.pal.wood.clone();
-        let face = b.pal.clock_face.clone();
-        let iron = b.pal.iron.clone();
-        b.raised_box(Vec3::new(x, 0.15, z), Vec3::new(6.4, 0.3, 5.4), &stone);
-        b.raised_box(Vec3::new(x, 1.55, z), Vec3::new(4.6, 2.5, 3.8), &white);
-        // Escaparates y puerta.
-        for s in [-1.0f32, 1.0] {
-            b.box_at(
-                Vec3::new(x + s * 1.25, 1.65, z + 1.93),
-                Vec3::new(1.9, 1.7, 0.08),
-                &glass,
-            );
-            b.box_at(
-                Vec3::new(x + s * 1.25, 1.65, z - 1.93),
-                Vec3::new(1.9, 1.7, 0.08),
-                &glass,
-            );
-            b.box_at(
-                Vec3::new(x + s * 2.33, 1.65, z),
-                Vec3::new(0.08, 1.7, 2.6),
-                &glass,
-            );
-        }
-        b.box_at(
-            Vec3::new(x, 1.35, z + 1.95),
-            Vec3::new(0.95, 2.1, 0.09),
-            &wood,
-        );
-        // Doble cubierta piramidal blanca.
-        b.pyramid(Vec3::new(x, 2.80, z), 6.1, 5.1, 1.55, &white);
-        b.box_at(Vec3::new(x, 4.32, z), Vec3::new(2.5, 0.28, 2.1), &white);
-        b.pyramid(Vec3::new(x, 4.46, z), 3.3, 2.8, 1.25, &white);
-        // Reloj en la cubierta inferior, cara sur.
-        b.cylinder_rot(
-            Vec3::new(x, 3.62, z + 2.62),
-            0.52,
-            0.10,
-            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-            &face,
-        );
-        b.cylinder_rot(
-            Vec3::new(x, 3.62, z + 2.58),
-            0.58,
-            0.06,
-            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-            &iron,
-        );
-        // Xurreria: rótulo amarillo propio, toldo a rayas y mostrador.
-        let rotulo = b.pal.rotulo_xurreria.clone();
-        b.panel(Vec3::new(x, 2.95, z + 2.02), 4.4, 0.85, Quat::IDENTITY, &rotulo);
-        b.panel(
-            Vec3::new(x - 2.62, 2.95, z),
-            3.6,
-            0.85,
-            Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-            &rotulo,
-        );
-        for i in 0..6 {
-            let awning = if i % 2 == 0 {
-                b.pal.awning_red.clone()
-            } else {
-                b.pal.awning_cream.clone()
-            };
-            b.box_rot(
-                Vec3::new(x - 2.5 + i as f32, 2.55, z + 2.65),
-                Vec3::new(1.0, 0.09, 1.7),
-                Quat::from_rotation_x(0.34),
-                &awning,
-            );
-        }
-        b.raised_box(Vec3::new(x, 0.55, z + 2.55), Vec3::new(4.8, 1.1, 0.7), &wood);
-        terrace(b, x - 3.8, z + 4.6, 0.0, true);
-        terrace(b, x + 3.8, z + 4.6, 0.0, false);
-        b.cylinder(Vec3::new(x, 5.85, z), 0.035, 0.55, &iron);
-        b.sphere(Vec3::new(x, 6.16, z), 0.10, Vec3::ONE, &iron);
     });
 }
 
@@ -1988,40 +1816,6 @@ fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
 /// viste la plaza; la planta y las huellas siguen siendo Catastro y
 /// la aérea de Nico, no un kit genérico.
 
-/// Farola mástil alta gris con racimo de focos (fotos de frente y
-/// explanada: mástil claro muy alto junto al monumento).
-fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
-    assert_off_roadway(x, z, "farola mástil del kit");
-    b.prop(PropKind::Lamp, Vec3::new(x, 0.0, z), 9.5, |b| {
-        let metal = b.pal.terrace_metal.clone();
-        b.kit_piece(
-            "mastil",
-            Cylinder::new(0.09, 9.5).into(),
-            &metal,
-            Transform::from_xyz(x, 4.75, z),
-        );
-        for (dy, len) in [(8.1f32, 0.9f32), (8.9, 0.7), (9.45, 0.5)] {
-            b.kit_piece(
-                "mastil_brazo",
-                Cylinder::new(0.045, 1.0).into(),
-                &metal,
-                Transform::from_xyz(x, dy, z)
-                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
-                    .with_scale(Vec3::new(1.0, len, 1.0)),
-            );
-            for sgn in [-1.0f32, 1.0] {
-                b.kit_piece(
-                    "mastil_foco",
-                    Sphere::new(0.13).into(),
-                    &b.pal.clock_face.clone(),
-                    Transform::from_xyz(x + sgn * len * 0.5, dy - 0.08, z),
-                );
-            }
-        }
-        b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.4, 2.4, 0.4));
-    });
-}
-
 /// Caseta blanca con cubierta de teja (foto desde les Avingudes, a la
 /// izquierda entre el arbolado).
 fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
@@ -2124,30 +1918,6 @@ fn street_props(b: &mut Builder) {
     ] {
         lamp_cluster(b, x, z);
     }
-}
-
-/// Papelera cilíndrica verde oscuro con aro y boca.
-fn litter_bin(b: &mut Builder, x: f32, z: f32) {
-    b.prop(PropKind::Bin, Vec3::new(x, 0.0, z), 0.85, |b| {
-        let iron = b.pal.iron.clone();
-        let green = b.pal.hedge.clone();
-        b.cylinder(Vec3::new(x, 0.38, z), 0.27, 0.76, &green);
-        b.cylinder(Vec3::new(x, 0.78, z), 0.30, 0.07, &iron);
-        b.cylinder(Vec3::new(x, 0.83, z), 0.20, 0.04, &iron);
-        b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.55, 0.8, 0.55));
-    });
-}
-
-/// Bolardo de fundición con banda clara.
-fn bollard(b: &mut Builder, x: f32, z: f32) {
-    b.prop(PropKind::Bollard, Vec3::new(x, 0.0, z), 0.8, |b| {
-        let iron = b.pal.iron.clone();
-        let white = b.pal.white.clone();
-        b.cylinder(Vec3::new(x, 0.38, z), 0.09, 0.76, &iron);
-        b.cylinder(Vec3::new(x, 0.62, z), 0.095, 0.12, &white);
-        b.sphere(Vec3::new(x, 0.78, z), 0.09, Vec3::new(1.0, 0.6, 1.0), &iron);
-        b.collider(Vec3::new(x, 0.4, z), Vec3::new(0.2, 0.8, 0.2));
-    });
 }
 
 #[cfg(test)]
