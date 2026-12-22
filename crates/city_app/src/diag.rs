@@ -855,8 +855,8 @@ struct Reaccion {
     explosiones: usize,
 }
 
-const CLASES: [&str; 14] = [
-    "Tree", "Lamp", "Bench", "Bin", "Planter", "Hedge", "Statue", "Furniture", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
+const CLASES: [&str; 15] = [
+    "Tree", "Lamp", "Bench", "Bin", "Planter", "Hedge", "Statue", "Furniture", "Facade", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
 ];
 
 fn contar_explosiones(mut r: ResMut<Reaccion>, mut e: MessageReader<crate::weapon::Explosion>) {

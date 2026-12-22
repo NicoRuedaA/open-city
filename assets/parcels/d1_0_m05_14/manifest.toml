@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 10861
-generator_version = 12
+generator_version = 13
 place = "Frente sur, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.651377, 39.574078]
 rotation_deg = 0.00
@@ -26,6 +26,7 @@ floors = 6
 use = "1_residential"
 year = 1962
 polygon = [[-11.51, -2.91], [-10.27, -13.00], [12.91, -12.99], [12.38, -8.50], [10.01, -8.49], [9.16, 0.28], [1.81, 0.32], [1.57, -6.19], [-0.87, -6.30], [-1.10, -5.10], [-4.22, -5.28], [-4.33, -2.20]]
+facade = { style = "moderna", tone = "crema", edges = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11] }
 
 [[source.buildings]]
 reference = "0108616DD7800G_part5"
@@ -33,6 +34,7 @@ floors = 3
 use = "1_residential"
 year = 1962
 polygon = [[4.01, 10.07], [4.62, 4.43], [4.58, 0.19], [9.16, 0.28], [8.53, 4.72], [7.95, 4.68], [7.28, 10.49]]
+facade = { style = "moderna", tone = "blanco", edges = [0, 1, 6] }
 
 [[source.buildings]]
 reference = "0108616DD7800G_part6"
@@ -40,6 +42,7 @@ floors = 3
 use = "1_residential"
 year = 1962
 polygon = [[-12.36, 4.29], [1.20, 5.97], [0.71, 9.73], [-4.50, 9.12], [-4.22, 6.84], [-6.16, 6.65], [-6.44, 8.93], [-12.91, 8.21]]
+facade = { style = "moderna", tone = "blanco", edges = [2, 6, 7] }
 
 [[source.buildings]]
 reference = "0108616DD7800G_part9"
@@ -47,3 +50,4 @@ floors = 5
 use = "1_residential"
 year = 1962
 polygon = [[-11.51, -2.91], [-7.76, -2.50], [-8.05, -0.49], [-5.91, -0.23], [-5.83, -2.31], [1.59, -1.60], [1.81, 0.32], [1.20, 5.97], [-12.36, 4.29]]
+facade = { style = "moderna", tone = "crema", edges = [4, 6, 7, 8] }

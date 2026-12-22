@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 1106
-generator_version = 12
+generator_version = 13
 place = "Manzana oeste, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.652061, 39.576481]
 rotation_deg = 0.00
@@ -26,6 +26,7 @@ floors = 1
 use = "1_residential"
 year = 1940
 polygon = [[15.47, 6.10], [13.70, 6.20], [13.92, 14.36], [8.71, 15.01], [8.84, 6.47], [6.29, 6.53], [6.28, 4.83], [6.95, 4.97], [7.01, -1.90], [15.39, -1.81]]
+facade = { style = "balcones", tone = "blanco", edges = [2] }
 
 [[source.buildings]]
 reference = "0110602DD7801A_part4"
@@ -33,6 +34,7 @@ floors = 2
 use = "1_residential"
 year = 1940
 polygon = [[5.78, 15.22], [5.84, 4.86], [6.28, 4.83], [6.29, 6.53], [8.84, 6.47], [8.71, 15.01]]
+facade = { style = "balcones", tone = "blanco", edges = [5] }
 
 [[source.buildings]]
 reference = "0110602DD7801A_part5"
@@ -40,6 +42,7 @@ floors = 5
 use = "1_residential"
 year = 1940
 polygon = [[-0.37, 15.34], [-0.22, 3.65], [2.22, 3.69], [2.19, 4.69], [5.84, 4.86], [5.78, 15.22]]
+facade = { style = "balcones", tone = "blanco", edges = [5] }
 
 [[source.buildings]]
 reference = "0110602DD7801A_part6"
@@ -47,6 +50,7 @@ floors = 5
 use = "1_residential"
 year = 1940
 polygon = [[7.01, -1.90], [6.95, 4.97], [2.19, 4.69], [2.22, 3.69], [-0.22, 3.65], [-0.28, 3.07], [-6.10, 3.27], [-6.38, 4.68], [-9.83, 3.99], [-10.48, 8.14], [-6.71, 9.01], [-6.91, 9.98], [-0.38, 10.16], [-0.31, 12.42], [-3.45, 12.36], [-3.62, 12.78], [-7.62, 12.66], [-7.98, 14.50], [-15.47, 13.01], [-12.56, -1.18], [-11.61, -2.00], [-7.17, -1.90], [-7.17, -1.00], [1.32, -1.00], [1.32, -1.90]]
+facade = { style = "balcones", tone = "blanco", edges = [13, 15, 17, 18] }
 
 [[source.buildings]]
 reference = "0110602DD7801A_part7"
@@ -54,3 +58,4 @@ floors = 6
 use = "1_residential"
 year = 1940
 polygon = [[-0.38, 10.16], [-6.91, 9.98], [-6.71, 9.01], [-10.48, 8.14], [-9.83, 3.99], [-6.38, 4.68], [-6.53, 6.34], [-4.81, 6.46], [-4.60, 3.23], [-0.28, 3.07]]
+facade = { style = "balcones", tone = "blanco", edges = [0, 2, 3, 7] }

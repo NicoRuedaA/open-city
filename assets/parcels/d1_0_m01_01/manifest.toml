@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 11061
-generator_version = 12
+generator_version = 13
 place = "Manzana noroeste, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.652106, 39.576665]
 rotation_deg = 0.00
@@ -26,6 +26,7 @@ floors = 2
 use = "4_2_retail"
 year = 1892
 polygon = [[26.76, -2.04], [25.55, -7.70], [30.41, -7.70], [31.85, -2.90]]
+facade = { style = "balcones", edges = [] }
 
 [[source.buildings]]
 reference = "0110601DD7801A_part2"
@@ -33,6 +34,7 @@ floors = 2
 use = "4_2_retail"
 year = 1892
 polygon = [[22.34, 2.08], [17.59, 3.19], [12.95, -14.57], [15.60, -18.00], [34.06, -18.00], [33.95, -7.88], [25.55, -7.70], [26.76, -2.04], [21.68, -0.84]]
+facade = { style = "balcones", edges = [0, 1, 2, 3, 4, 7, 8] }
 
 [[source.buildings]]
 reference = "0110601DD7801A_part3"
@@ -40,6 +42,7 @@ floors = 3
 use = "4_2_retail"
 year = 1892
 polygon = [[33.95, -7.88], [34.06, -4.70], [35.05, -1.18], [27.32, 0.62], [26.76, -2.04], [31.85, -2.90], [30.41, -7.70]]
+facade = { style = "balcones", edges = [0, 1, 2, 3, 4, 5, 6] }
 
 [[source.buildings]]
 reference = "0511002DD7801B_part1"
@@ -54,6 +57,7 @@ floors = 2
 use = "3_industrial"
 year = 1913
 polygon = [[8.22, 10.70], [7.16, 10.34], [-30.50, 10.44], [-30.53, -1.06], [-4.27, -1.33], [-4.23, -0.99], [7.86, -0.94]]
+facade = { style = "balcones", edges = [1, 2, 3, 5, 6] }
 
 [[source.buildings]]
 reference = "0511002DD7801B_part24"

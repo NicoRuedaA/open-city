@@ -91,7 +91,7 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
-Las texturas PBR de las fachadas héroe (marès del Hostal Términus, piedra de la estación de Sóller, celosías del Intermodal y de la torre, crema y persianas verdes del edificio curvo, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento, y los rótulos) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`.
+Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celosía del Intermodal, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`. Los rótulos de tiendas y estaciones son dibujo propio (`tools/materials/import_polyhaven.py rotulos`) con los tipos Noto (SIL OFL 1.1).
 
 ## Personajes Rocketbox
 

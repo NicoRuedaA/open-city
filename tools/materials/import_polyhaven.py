@@ -14,12 +14,13 @@ assets/materials/polyhaven/:
 - `persiana`, `barandilla`: dibujo propio, sin fuente.
 - `agua_nor`: ondas de la lámina de agua; dibujo propio, sin fuente.
 - `letras_*`: inscripción del monumento; dibujo propio con Noto Serif (OFL).
+- `rotulo_*`: rótulos de locales y estaciones; dibujo propio con Noto (OFL).
 - `cielo_*`: cielo con nubes girado para que su sol coincida con el del
   juego, y la luz que ese cielo da a la escena (difusa y reflejos). El sol se
   recorta: su luz ya la pone el `DirectionalLight`.
 Escribe `manifiesto.json` con autores, licencia y SHA-256 de las fuentes.
 
-Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras cielo]
+Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras rotulos cielo]
 Requiere red, numpy, ffmpeg y KTX-Software (OC_KTX_BIN o .cache/rocketbox/).
 """
 import hashlib, json, os, subprocess, sys, tempfile, urllib.request
@@ -436,6 +437,40 @@ def letras(tmp):
     return []
 
 
+def rotulos(tmp):
+    """Rótulos de locales y estaciones: fondo pintado con filete y letras.
+    Dibujo propio con Noto (OFL); nombres genéricos de comercio, sin marcas."""
+    base = "/usr/share/fonts/noto/"
+    serif, sans, italic = base + "NotoSerif-Bold.ttf", base + "NotoSans-Bold.ttf", base + "NotoSerifDisplay-BoldItalic.ttf"
+    if not Path(italic).exists():
+        italic = base + "NotoSerifDisplay-Italic.ttf"
+    cream, gold, white = "0xF1E7CF", "0xD9B66A", "0xF5F5F2"
+    # nombre: (texto, letra, color de fondo, color de letra, ancho, alto)
+    shops = [("Cafè de la Plaça", italic, "0x2A1B14", gold), ("FARMÀCIA", sans, "0x0E5A3A", white),
+             ("Forn i Pastisseria", serif, "0x6B2A1C", cream), ("LLIBRERIA", serif, "0x1E3A2C", cream),
+             ("Òptica", sans, "0x18324E", white), ("Flors", italic, "0x3C1E3A", cream),
+             ("SABATERIA", sans, "0x22211F", gold), ("Queviures", serif, "0x7A1F1F", cream)]
+    signs = {f"rotulo_{i}": (*x, 1024, 128) for i, x in enumerate(shops)}
+    signs |= {"rotulo_cafe": ("Cafè", italic, "0x2A1B14", gold, 1024, 168), "rotulo_forn": ("Forn", serif, "0x1E3A2C", cream, 1024, 168),
+              "rotulo_llibreria": ("Llibreria", serif, "0x18324E", cream, 1024, 168), "rotulo_xurreria": ("Xurreria", sans, "0x7A1F1F", cream, 1024, 168),
+              "rotulo_terminus": ("HOSTAL TÉRMINUS", serif, "0x20201E", cream, 2048, 212),
+              "rotulo_soller": ("ESTACIÓ DE SÓLLER", serif, "0x1C2B2A", cream, 2048, 168),
+              "rotulo_intermodal": ("ESTACIÓ INTERMODAL", sans, "0x1B3F73", white, 2048, 260)}
+    rng = np.random.default_rng(23)
+    for name, (text, font, back, ink, w, h) in signs.items():
+        t = max(4, h // 26)
+        vf = (f"drawbox=x={2*t}:y={2*t}:w={w-4*t}:h={h-4*t}:color={ink}@0.75:t={t//2},"
+              f"drawtext=fontfile={font}:text='{text}':fontcolor={ink}:fontsize={int(h*0.56)}:x=(w-text_w)/2:y=(h-max_glyph_a+max_glyph_d)/2-{h//40}")
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color={back}:s={w}x{h}", "-frames:v", "1", "-vf", vf,
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        img = np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(np.float32) / 255
+        # Polvo y agua: oscurece un poco hacia abajo, en vetas.
+        streak = np.interp(np.arange(w), np.linspace(0, w, w // 24), rng.uniform(0, 1, w // 24))
+        wear = 1 - 0.10 * streak[None, :] * np.linspace(0.2, 1, h)[:, None]
+        bc7(name, [np.clip(img * wear[..., None], 0, 1)], True, tmp)
+    return []
+
+
 # ---------------------------------------------------------------- cielo
 def cube_dirs(n):
     """Dirección de mundo de cada píxel, caras +X -X +Y -Y +Z -Z. Bevy lee el
@@ -532,7 +567,7 @@ def cielo(tmp):
 
 
 def main():
-    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "cielo": cielo}
+    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "rotulos": rotulos, "cielo": cielo}
     names = sys.argv[1:] or list(jobs)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "manifiesto.json"
@@ -543,7 +578,7 @@ def main():
             old[n] = {"sources": jobs[n](Path(t))}
         old[n]["files"] = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(OUT.glob("*.ktx2"))
                            if f.name.split("_")[0] in {"sillar": ("sillar", "revoco"), "persiana": ("persiana", "barandilla"),
-                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa")}.get(n, (n,))}
+                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa"), "rotulos": ("rotulo",)}.get(n, (n,))}
     path.write_text(json.dumps({
         "provenance": "Texturas y cielo de Poly Haven (https://polyhaven.com/license), CC0, preparados con "
                       "tools/materials/import_polyhaven.py. `agua` es dibujo propio, CC0.",

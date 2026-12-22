@@ -84,21 +84,47 @@ pub struct ImportedBuilding {
     pub facade: Option<DetailedFacade>,
 }
 
-/// Aristas del polígono que llevan un acabado de máximo detalle.
+/// Acabado de máximo detalle. Las aristas de `edges` llevan todo el relieve;
+/// el resto del edificio, el mismo estilo en versión ligera.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DetailedFacade {
     pub style: FacadeStyle,
+    #[serde(default, skip_serializing_if = "FacadeTone::is_default")]
+    pub tone: FacadeTone,
     /// Índices de arista: la `i` va del punto `i` al `i + 1` del polígono en
     /// sentido antihorario en (x, z).
     pub edges: Vec<u32>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FacadeStyle {
-    /// Sillería crema, miradores, balcones de forja y persianas mallorquinas.
+    /// Miradores y balcones de forja alternos, con persianas mallorquinas.
     Palma,
+    /// Casa sencilla: balcones de forja y ventanas, sin miradores.
+    Balcones,
+    /// Bloque de los años 60 en adelante: terrazas corridas y persianas enrollables.
+    Moderna,
+}
+
+/// Colores de una fachada de detalle: muro, persianas y toldos.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FacadeTone {
+    /// Sillería vista, persiana verde.
+    #[default]
+    Sillar,
+    Crema,
+    Ocre,
+    Rosa,
+    Blanco,
+}
+
+impl FacadeTone {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

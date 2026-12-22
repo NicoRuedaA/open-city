@@ -92,7 +92,7 @@ impl Cover<'_, '_> {
         let blocks = |e: Entity| {
             self.walls.contains(e)
                 || self.bodies.get(e).is_ok_and(|(b, prop)| {
-                    *b == RigidBody::Static && prop.is_none_or(|p| matches!(p.kind, PropKind::Panel | PropKind::Shelter))
+                    *b == RigidBody::Static && prop.is_none_or(|p| matches!(p.kind, PropKind::Panel | PropKind::Shelter | PropKind::Facade))
                 })
         };
         let filter = SpatialQueryFilter::from_excluded_entities([target]);
@@ -124,7 +124,7 @@ impl Plugin for BlastPlugin {
                 (
                     (setup_props, setup_people),
                     burn_cars.in_set(ExplosionSet),
-                    ((hit_props, drop_unsupported).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    ((hit_props, drop_unsupported, break_landed_panels).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
                 )
                     .run_if(crate::hud::not_paused),
@@ -249,17 +249,44 @@ fn drop_unsupported(
     mut gone: RemovedComponents<Breakable>,
     tumbled: Query<(), Added<Fallen>>,
     standing: Query<(), (With<Breakable>, Without<Fallen>)>,
-    q: Query<(Entity, &RestsOn, &Breakable), Without<Fallen>>,
+    q: Query<(Entity, &Transform, &RestsOn, &Breakable), Without<Fallen>>,
 ) {
     if gone.read().count() == 0 && tumbled.is_empty() {
         return;
     }
-    for (e, rests, b) in &q {
+    for (e, t, rests, b) in &q {
         if !rests.holds(|s| standing.contains(s)) {
             commands.entity(e).insert(Fallen);
+            if b.kind == PropKind::Facade {
+                // Un paño se despega hacia la calle y se hace pedazos al caer.
+                commands.entity(e).insert(FallingPanel(0.0));
+                topple(&mut commands, e, b, t.rotation * Vec3::Z);
+                continue;
+            }
             // Cada bloque se vence hacia un lado distinto.
             let turn = noise(Vec3::splat(e.index_u32() as f32), 3) * std::f32::consts::TAU;
             topple(&mut commands, e, b, Vec3::new(turn.cos(), 0.0, turn.sin()));
+        }
+    }
+}
+
+/// Paño de fachada en el aire y segundos que lleva cayendo.
+#[derive(Component)]
+struct FallingPanel(f32);
+
+/// El paño que cae se rompe en cuanto algo lo frena, o a los 3 s.
+fn break_landed_panels(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut q: Query<(Entity, &Transform, &Breakable, &LinearVelocity, &mut FallingPanel)>,
+) {
+    for (e, t, b, v, mut fall) in &mut q {
+        fall.0 += time.delta_secs();
+        // En caída libre ya bajaría a más de la mitad de g·t.
+        let braked = v.0.y > -4.9 * fall.0;
+        if fall.0 > 3.0 || (fall.0 > 0.35 && braked) {
+            shatter(&mut commands, t, b, t.rotation * Vec3::Z * 0.4 + Vec3::Y * 0.2, 2.0);
+            commands.entity(e).despawn();
         }
     }
 }
@@ -268,7 +295,7 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
     let flat = dir.with_y(0.0).normalize_or(Vec3::X);
     // La estatua conserva sus cajas; árboles y farolas caen como un poste
     // tan largo como se ven (de pie solo chocaba la base del tronco).
-    let col = if matches!(b.kind, PropKind::Statue | PropKind::Stone) {
+    let col = if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Facade) {
         boxes_collider(&b.boxes)
     } else {
         let len = (b.height_m * 0.9).max(1.0);

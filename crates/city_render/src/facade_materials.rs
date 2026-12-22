@@ -8,6 +8,7 @@
 use bevy::gltf::GltfMaterialName;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::Affine2;
+use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use std::collections::HashMap;
 
@@ -41,7 +42,7 @@ pub(crate) fn repeated_texture(assets: &AssetServer, path: String, srgb: bool) -
 }
 
 /// Material definitivo de un nombre del generador. `None` si no es suyo.
-fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<StandardMaterial> {
+pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<StandardMaterial> {
     let plain = |perceptual_roughness| StandardMaterial { base_color: tint, perceptual_roughness, metallic: 0.0, ..default() };
     // Las coordenadas van en metros; `tile` es lo que mide la textura.
     let textured = |set: &str, tile: f32| {
@@ -58,9 +59,7 @@ fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<StandardMate
     Some(match name {
         "palma_sillar" => textured("sillar", 3.2),
         "palma_piedra" => textured("revoco", 2.0),
-        "palma_persiana" => textured("persiana", 1.0),
         "palma_madera" => plain(0.6),
-        "palma_toldo" => plain(0.95),
         "palma_cristal" => StandardMaterial { reflectance: 0.5, ..plain(0.08) },
         "palma_hierro" => StandardMaterial {
             base_color_texture: Some(polyhaven_texture(assets, "barandilla_albedo", true)),
@@ -69,20 +68,38 @@ fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<StandardMate
             cull_mode: None,
             ..plain(0.55)
         },
+        // Familias con varios colores: el tono viene en el nombre y en `tint`.
+        n if n.starts_with("palma_revoco") => textured("revoco", 2.0),
+        n if n.starts_with("palma_persiana") || n == "palma_enrollable" => textured("persiana", 1.0),
+        n if n.starts_with("palma_toldo") => plain(0.95),
+        n if n.starts_with("palma_rotulo_") => StandardMaterial {
+            base_color_texture: Some(polyhaven_texture(assets, n.trim_start_matches("palma_"), true)),
+            ..plain(0.6)
+        },
         _ => return None,
     })
 }
 
+/// Piezas metidas en el hueco o pegadas al muro: la sombra que darían ya la
+/// da el muro, y calcularla cuesta otro dibujado por pieza.
+pub(crate) fn casts_shadow(name: &str) -> bool {
+    !(matches!(name, "palma_cristal" | "palma_madera" | "palma_enrollable") || name.starts_with("palma_rotulo_"))
+}
+
 /// Viste las piezas recién cargadas.
 pub fn dress_facades(
+    mut commands: Commands,
     assets: Res<AssetServer>,
     mut shared: ResMut<FacadeMaterials>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut parts: Query<(&GltfMaterialName, &mut MeshMaterial3d<StandardMaterial>), Added<GltfMaterialName>>,
+    mut parts: Query<(Entity, &GltfMaterialName, &mut MeshMaterial3d<StandardMaterial>), Added<GltfMaterialName>>,
 ) {
-    for (name, mut mat) in &mut parts {
+    for (e, name, mut mat) in &mut parts {
         if !name.0.starts_with("palma_") {
             continue;
+        }
+        if !casts_shadow(&name.0) {
+            commands.entity(e).insert(NotShadowCaster);
         }
         if let Some(h) = shared.0.get(&name.0) {
             mat.0 = h.clone();

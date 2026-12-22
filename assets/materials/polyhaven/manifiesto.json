@@ -141,6 +141,26 @@
         "persiana_nor.ktx2": "f55292fb58127234127344645c4325f2af7cd984e60cbeb024ca5b0d0f9114ba"
       }
     },
+    "rotulos": {
+      "sources": [],
+      "files": {
+        "rotulo_0.ktx2": "90f233813d83631f33ae2695ce93633042c5a83386ae0ff1b1fed8ffdb96dae8",
+        "rotulo_1.ktx2": "60f10e05648c17c3f683ab1c47d083b11539e9a1b1bc4b9324f50e6861ac7936",
+        "rotulo_2.ktx2": "388488669d3ff755aea73d46671bb5422448367e748317067370b622599eca0e",
+        "rotulo_3.ktx2": "858bb6d1b943251827635a9a01edb6de5f6fe4a856c6af5f5dac3561ab81a636",
+        "rotulo_4.ktx2": "186a8a625318b23a62ec17c258bc62ff6bff56b01ce71cdc27079d77958a96be",
+        "rotulo_5.ktx2": "ce30fea60ba50c4224a55b3b6ab211b274afd977710c4539fd82229f4b45a2dd",
+        "rotulo_6.ktx2": "52cb9d83949673061e07691d38673d444796090f36f3ddcbc3de438ffd5f7c6c",
+        "rotulo_7.ktx2": "3746a20d59567dbaf45098c676971d6f7499882b8eaa43b612c3d0d55f5f0efd",
+        "rotulo_cafe.ktx2": "2970531788568e734b583b432d3ed5c4a083deb70a273f66e2446df4c0c89f96",
+        "rotulo_forn.ktx2": "57d45a471050555d4e4a7f23c6b695bf60cbcc3fb0b9226b1fb43c82bd359e24",
+        "rotulo_intermodal.ktx2": "f8f4fb2bcf5b8da966b2d21d4ee4c9eebece53f4c56a14c7c0b6175842ba3e96",
+        "rotulo_llibreria.ktx2": "efd48b2e6cf602a37269fab242b74de33c22e43315c864764c58219f1dcce8e9",
+        "rotulo_soller.ktx2": "df8ce6ed5cdd6e34a62d448cc859b9f27c0099d8b44b0b03d19fee1375ad5111",
+        "rotulo_terminus.ktx2": "7bfc67e8e620f8f75b53837e96193fc3d3151a068a1a9748e89147551b5b6173",
+        "rotulo_xurreria.ktx2": "6566dc9cc7d0f43e0098bb1596b982928fe35d6d1dc02d1b430eccf2cea1cca8"
+      }
+    },
     "sillar": {
       "sources": [
         {

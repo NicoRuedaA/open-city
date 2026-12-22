@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 5090
-generator_version = 12
+generator_version = 13
 place = "Manzana noreste, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.655431, 39.575849]
 rotation_deg = 0.00
@@ -26,6 +26,7 @@ floors = 2
 use = "1_residential"
 year = 1939
 polygon = [[13.35, -8.02], [13.40, -17.93], [16.84, -17.99], [17.01, -7.99]]
+facade = { style = "balcones", tone = "rosa", edges = [0, 1] }
 
 [[source.buildings]]
 reference = "0509001DD7800H_part2"
@@ -33,6 +34,7 @@ floors = 5
 use = "1_residential"
 year = 1939
 polygon = [[16.84, -17.99], [28.36, -18.00], [28.65, 2.87], [13.56, 2.93], [13.35, -8.02], [17.01, -7.99]]
+facade = { style = "balcones", tone = "rosa", edges = [0, 1, 2, 3, 4, 5] }
 
 [[source.buildings]]
 reference = "0408001DD7800G_part2"
@@ -40,6 +42,7 @@ floors = 1
 use = "1_residential"
 year = 1920
 polygon = [[-5.93, 5.83], [-13.00, 11.36], [-12.95, 5.15], [-10.73, 4.62], [-8.44, 1.18], [-6.77, 5.22], [-6.21, 4.98]]
+facade = { style = "palma", tone = "ocre", edges = [0, 1, 3, 4] }
 
 [[source.buildings]]
 reference = "0408001DD7800G_part7"
@@ -47,6 +50,7 @@ floors = 5
 use = "1_residential"
 year = 1920
 polygon = [[-12.85, -18.00], [3.04, -17.80], [6.11, -15.32], [11.00, -0.63], [8.69, 0.26], [8.54, -0.47], [6.39, 0.12], [3.33, -8.90], [5.13, -9.36], [4.28, -11.62], [2.58, -10.77], [3.27, -11.78], [0.17, -13.99], [-0.51, -13.11], [-12.88, -13.11]]
+facade = { style = "palma", tone = "ocre", edges = [0, 1, 2, 3, 14] }
 
 [[source.buildings]]
 reference = "0408001DD7800G_part8"
@@ -54,3 +58,4 @@ floors = 5
 use = "1_residential"
 year = 1920
 polygon = [[-12.90, -9.11], [-12.88, -13.11], [-0.51, -13.11], [0.17, -13.99], [3.27, -11.78], [2.58, -10.77], [4.28, -11.62], [5.13, -9.36], [3.33, -8.90], [6.39, 0.12], [8.54, -0.47], [8.69, 0.26], [2.75, 2.49], [2.54, 1.70], [-1.36, 2.95], [-1.17, 4.02], [-5.93, 5.83], [-7.91, 0.47], [-12.94, 0.54], [-12.97, -4.55], [-11.74, -4.63], [-11.75, -9.11]]
+facade = { style = "palma", tone = "ocre", edges = [0, 11, 13, 15, 16, 17, 18, 20] }

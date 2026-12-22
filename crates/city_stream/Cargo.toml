@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 city_types.workspace = true
 city_proto.workspace = true
+city_procgen.workspace = true
 city_sim.workspace = true
 bevy_ecs.workspace = true
 bevy_app.workspace = true

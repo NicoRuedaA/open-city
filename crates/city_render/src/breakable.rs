@@ -33,6 +33,8 @@ pub enum PropKind {
     Furniture,
     /// Tabique o panel de interior: no se mueve, se rompe.
     Panel,
+    /// Paño de fachada: se rompe; si pierde el de abajo, cae.
+    Facade,
 }
 
 impl PropKind {
@@ -53,6 +55,7 @@ impl PropKind {
             Self::Shelter => 600.0,
             Self::Furniture => 140.0,
             Self::Panel => 200.0,
+            Self::Facade => 400.0,
         }
     }
 
@@ -70,6 +73,7 @@ impl PropKind {
             Self::Shelter => 2500.0,
             Self::Furniture => 45.0,
             Self::Panel => 200.0,
+            Self::Facade => 2200.0,
         }
     }
 
@@ -95,6 +99,7 @@ impl PropKind {
             Self::Planter | Self::Hedge => [0.16, 0.25, 0.10],
             Self::Shelter => [0.62, 0.60, 0.55],
             Self::Panel => [0.70, 0.68, 0.63],
+            Self::Facade => [0.80, 0.71, 0.57],
         }
     }
 }

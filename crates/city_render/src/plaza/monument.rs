@@ -131,7 +131,7 @@ fn supports(blocks: &[Block]) -> Vec<Vec<(usize, f32)>> {
 }
 
 /// Número estable en [0, 1).
-fn rand01(seed: u32) -> f32 {
+pub(super) fn rand01(seed: u32) -> f32 {
     let mut x = seed.wrapping_mul(0x9e37_79b9) ^ 0x5bd1_e995;
     x ^= x >> 15;
     x = x.wrapping_mul(0x2c1b_3c6d);

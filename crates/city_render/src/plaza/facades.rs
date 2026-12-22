@@ -1,0 +1,332 @@
+//! Fachadas de los edificios de la plaza que no son una parcela: los bloques
+//! de relleno, el edificio curvo y la torre de cristal.
+//!
+//! Los paños salen del mismo generador que las parcelas
+//! ([`city_stream::facade_module`]). En los frentes que dan a la plaza, cada
+//! paño es un objeto rompible que se apoya en el de abajo; los demás van
+//! fundidos en una sola malla por material.
+
+use super::Builder;
+use crate::breakable::{PropKind, RestsOn};
+use crate::facade_materials::{casts_shadow, dressed};
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::VisibilityRange;
+use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::light::NotShadowCaster;
+use bevy::prelude::*;
+use city_proto::{FacadeStyle, FacadeTone};
+use city_stream::{facade_module, FacadeModule, FACADE_PARAPET_H};
+use std::collections::HashMap;
+
+/// Del centro del muro a su cara exterior.
+const HALF_WALL: f32 = 0.15;
+/// Paño más ancho antes de partirlo en dos.
+const PANEL_M: f32 = 3.5;
+/// A partir de aquí se ve la versión ligera (como en las parcelas).
+const NEAR_M: f32 = 60.0;
+
+/// Malla, material y si da sombra.
+type Pieces = Vec<(Handle<Mesh>, Handle<StandardMaterial>, bool)>;
+
+/// Mallas y materiales ya creados: los paños iguales comparten los suyos.
+#[derive(Default)]
+pub(super) struct FacadeKit {
+    materials: HashMap<String, Handle<StandardMaterial>>,
+    panels: HashMap<String, [Pieces; 2]>,
+}
+
+/// Plantas y acabado de un edificio.
+#[derive(Clone, Copy)]
+pub(super) struct Look {
+    pub style: FacadeStyle,
+    pub tone: FacadeTone,
+    pub floors: u32,
+    pub ground_m: f32,
+    pub upper_m: f32,
+}
+
+impl Look {
+    /// Reparte una altura total en plantas: el bajo de 4 m y las demás de unos 3,2.
+    pub(super) fn of_height(style: FacadeStyle, tone: FacadeTone, height: f32) -> Self {
+        let uppers = ((height - 4.0) / 3.2).round().max(1.0);
+        Self { style, tone, floors: uppers as u32 + 1, ground_m: 4.0, upper_m: (height - 4.0) / uppers }
+    }
+    fn base(&self, floor: u32) -> f32 {
+        if floor == 0 { 0.0 } else { self.ground_m + self.upper_m * (floor - 1) as f32 }
+    }
+    fn height(&self, floor: u32) -> f32 {
+        if floor == 0 { self.ground_m } else { self.upper_m }
+    }
+}
+
+/// Un frente recto: centro de su base, ancho y hacia dónde mira.
+#[derive(Clone, Copy)]
+pub(super) struct Front {
+    pub mid: Vec2,
+    pub width: f32,
+    pub out: Vec2,
+    /// Remate de cada extremo: 1 en una esquina recta, 0 si el muro acaba ahí.
+    pub miter: (f32, f32),
+}
+
+impl Front {
+    fn rotation(&self) -> Quat {
+        Quat::from_rotation_y(self.out.x.atan2(self.out.y))
+    }
+}
+
+fn panel(look: &Look, width: f32, miter: (f32, f32), seed: u32, floor: u32, index: usize, count: usize) -> FacadeModule {
+    let pick = (seed.wrapping_mul(31) ^ (index as u32).wrapping_mul(0x9e37_79b9) ^ floor.wrapping_mul(0x85eb_ca6b)) >> 7;
+    FacadeModule {
+        style: look.style,
+        tone: look.tone,
+        width,
+        height: look.height(floor),
+        floor,
+        floors: look.floors,
+        index,
+        count,
+        pick: pick % 8,
+        miter,
+    }
+}
+
+/// Tramos en los que se parte un frente, con su sitio.
+fn columns(front: &Front) -> Vec<Front> {
+    let count = (front.width / PANEL_M).ceil().max(1.0) as usize;
+    let w = front.width / count as f32;
+    (0..count)
+        .map(|i| {
+            let along = front.rotation() * Vec3::X * (front.width / 2.0 - w * (i as f32 + 0.5));
+            let miter = (if i == 0 { front.miter.0 } else { 0.0 }, if i + 1 == count { front.miter.1 } else { 0.0 });
+            Front { mid: front.mid + along.xz(), width: w, miter, ..*front }
+        })
+        .collect()
+}
+
+fn bevy_mesh(src: &city_stream::FacadeMesh) -> Mesh {
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    m.insert_attribute(Mesh::ATTRIBUTE_POSITION, src.positions.clone());
+    m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, src.normals.clone());
+    if !src.uvs.is_empty() {
+        m.insert_attribute(Mesh::ATTRIBUTE_UV_0, src.uvs.clone());
+        m.insert_attribute(Mesh::ATTRIBUTE_TANGENT, src.tangents.clone());
+    }
+    m.insert_indices(Indices::U32(src.indices.clone()));
+    m
+}
+
+impl Builder<'_, '_, '_> {
+    fn facade_material(&mut self, src: &city_stream::FacadeMesh, color: [f32; 4]) -> Handle<StandardMaterial> {
+        let tint = Color::linear_rgb(color[0], color[1], color[2]);
+        let key = src.look.map_or_else(|| format!("{color:?}"), |l| l.name.to_string());
+        if let Some(h) = self.facades.materials.get(&key) {
+            return h.clone();
+        }
+        let plain = || StandardMaterial { base_color: tint, perceptual_roughness: 0.6, ..default() };
+        let mat = src.look.and_then(|l| dressed(self.assets, l.name, tint)).unwrap_or_else(plain);
+        let h = self.materials.add(mat);
+        self.facades.materials.insert(key, h.clone());
+        h
+    }
+
+    fn facade_pieces(&mut self, module: &FacadeModule) -> [Pieces; 2] {
+        let key = format!("{module:?}");
+        if let Some(p) = self.facades.panels.get(&key) {
+            return p.clone();
+        }
+        let pieces = facade_module(module).map(|parts| {
+            parts
+                .iter()
+                .filter(|(m, _)| !m.indices.is_empty())
+                .map(|(m, c)| (self.meshes.add(bevy_mesh(m)), self.facade_material(m, *c), m.look.is_none_or(|l| casts_shadow(l.name))))
+                .collect::<Pieces>()
+        });
+        self.facades.panels.insert(key, pieces.clone());
+        pieces
+    }
+
+    /// Frente rompible: un objeto por paño, cada uno apoyado en el de abajo.
+    pub(super) fn facade(&mut self, look: &Look, front: &Front, seed: u32) {
+        let columns = columns(front);
+        for (i, column) in columns.iter().enumerate() {
+            self.facade_segment(look, column, seed, |_| (i, columns.len()));
+        }
+    }
+
+    /// Un tramo de frente, de abajo arriba; `place` dice qué lugar ocupa y de
+    /// cuántos en cada planta (de ahí sale si lleva mirador, balcón o ventana).
+    pub(super) fn facade_segment(&mut self, look: &Look, column: &Front, seed: u32, place: impl Fn(u32) -> (usize, usize)) {
+        let rot = column.rotation();
+        let mut below: Option<Entity> = None;
+        for floor in 0..look.floors {
+            let (index, count) = place(floor);
+            let module = panel(look, column.width, column.miter, seed, floor, index, count);
+            let at = Vec3::new(column.mid.x, look.base(floor), column.mid.y);
+            let pieces = self.facade_pieces(&module);
+            let h = module.height + if floor + 1 == look.floors { FACADE_PARAPET_H } else { 0.0 };
+            let e = self.prop(PropKind::Facade, at, h, |b| {
+                for (level, parts) in pieces.iter().enumerate() {
+                    let range = if level == 0 {
+                        VisibilityRange { start_margin: 0.0..0.0, end_margin: NEAR_M..NEAR_M, use_aabb: false }
+                    } else {
+                        VisibilityRange { start_margin: NEAR_M..NEAR_M, end_margin: f32::MAX..f32::MAX, use_aabb: false }
+                    };
+                    for (mesh, material, shadow) in parts {
+                        let tf = Transform::from_translation(at).with_rotation(rot);
+                        let e = b.commands.spawn((super::PlazaPiece, Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()), tf, range.clone())).id();
+                        if !shadow {
+                            b.commands.entity(e).insert(NotShadowCaster);
+                        }
+                        b.adopt(e, tf);
+                    }
+                }
+                b.collider_rot(at + Vec3::Y * h / 2.0, Vec3::new(module.width, h, HALF_WALL * 2.0), rot);
+            });
+            if let Some(below) = below {
+                self.commands.entity(e).insert(RestsOn(vec![(below, 1.0)]));
+            }
+            below = Some(e);
+        }
+    }
+
+    /// Frente secundario: la versión ligera, fundida en una malla por material.
+    pub(super) fn facade_far(&mut self, look: &Look, front: &Front, seed: u32) {
+        let columns = columns(front);
+        let rot = front.rotation();
+        let mut merged: Vec<(Handle<StandardMaterial>, Mesh)> = Vec::new();
+        for (index, column) in columns.iter().enumerate() {
+            for floor in 0..look.floors {
+                let module = panel(look, column.width, column.miter, seed, floor, index, columns.len());
+                let at = Vec3::new(column.mid.x, look.base(floor), column.mid.y);
+                let [_, far] = facade_module(&module);
+                for (src, color) in far.iter().filter(|(m, _)| !m.indices.is_empty()) {
+                    let material = self.facade_material(src, *color);
+                    let mesh = bevy_mesh(src).transformed_by(Transform::from_translation(at).with_rotation(rot));
+                    match merged.iter_mut().find(|(m, _)| *m == material) {
+                        Some((_, all)) => all.merge(&mesh).expect("mismos atributos"),
+                        None => merged.push((material, mesh)),
+                    }
+                }
+            }
+        }
+        for (material, mesh) in merged {
+            self.piece(mesh, &material, Transform::default());
+        }
+    }
+
+    /// Rejilla de lamas claras despegada de la fachada.
+    pub(super) fn grille(&mut self, front: &Front, height: f32) {
+        const STEP: f32 = 0.45;
+        let mut all = Mesh::from(Cuboid::new(front.width, 0.05, 0.05)).transformed_by(Transform::from_xyz(0.0, height, 0.0));
+        let mut add = |size: Vec3, x: f32, y: f32| {
+            all.merge(&Mesh::from(Cuboid::from_size(size)).transformed_by(Transform::from_xyz(x, y, 0.0))).expect("mismos atributos");
+        };
+        for i in 1..(height / STEP) as usize {
+            add(Vec3::new(front.width, 0.05, 0.10), 0.0, i as f32 * STEP);
+        }
+        let cols = (front.width / STEP).round() as usize;
+        for i in 0..=cols {
+            add(Vec3::new(0.05, height, 0.10), front.width * (i as f32 / cols as f32 - 0.5), height / 2.0);
+        }
+        let tf = Transform::from_xyz(front.mid.x, 0.0, front.mid.y).with_rotation(front.rotation());
+        self.piece(all, &self.pal.white.clone(), tf);
+    }
+
+    /// Muro cortina: cristales con un giro mínimo cada uno, para que no
+    /// reflejen todos lo mismo, lamas verticales y banda opaca en cada forjado.
+    pub(super) fn curtain_wall(&mut self, front: &Front, height: f32) {
+        const FLOOR: f32 = 3.2;
+        let rot = front.rotation();
+        let base = Vec3::new(front.mid.x, 0.0, front.mid.y);
+        let cols = (front.width / 1.6).round().max(1.0) as usize;
+        let rows = (height / FLOOR).floor() as usize;
+        let (w, h) = (front.width / cols as f32, FLOOR);
+        let mut glass: Option<Mesh> = None;
+        let mut frame: Option<Mesh> = None;
+        let add = |into: &mut Option<Mesh>, m: Mesh| match into {
+            Some(all) => all.merge(&m).expect("mismos atributos"),
+            None => *into = Some(m),
+        };
+        for c in 0..cols {
+            let x = -front.width / 2.0 + w * (c as f32 + 0.5);
+            for r in 0..rows {
+                let n = super::monument::rand01((c * 131 + r * 17 + front.mid.x as usize * 7 + front.mid.y as usize) as u32);
+                let tilt = Quat::from_euler(EulerRot::XYZ, (n - 0.5) * 0.012, ((n * 7.3).fract() - 0.5) * 0.016, 0.0);
+                let y = r as f32 * h + h * 0.62;
+                add(&mut glass, Mesh::from(Rectangle::new(w, h * 0.76)).transformed_by(Transform::from_xyz(x, y, 0.03).with_rotation(tilt)));
+            }
+            add(&mut frame, Mesh::from(Cuboid::new(0.07, height, 0.34)).transformed_by(Transform::from_xyz(x - w / 2.0, height / 2.0, 0.17)));
+        }
+        for r in 0..=rows {
+            let y = (r as f32 * h + h * 0.12).min(height - h * 0.12);
+            add(&mut frame, Mesh::from(Cuboid::new(front.width, h * 0.24, 0.10)).transformed_by(Transform::from_xyz(0.0, y, 0.04)));
+        }
+        let tf = Transform::from_translation(base).with_rotation(rot);
+        let pane = self.pal.muro_cortina.clone();
+        let iron = self.pal.marco_torre.clone();
+        for (mesh, material) in [(glass, pane), (frame, iron)] {
+            if let Some(mesh) = mesh {
+                self.piece(mesh, &material, tf);
+            }
+        }
+    }
+}
+
+/// Lado de una caja en planta.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Side {
+    North,
+    South,
+    East,
+    West,
+}
+
+/// Frente que cubre un lado entero de una caja (centro y tamaño en planta).
+pub(super) fn box_front(center: Vec2, size: Vec2, side: Side) -> Front {
+    let (out, width, depth) = match side {
+        Side::North => (Vec2::NEG_Y, size.x, size.y),
+        Side::South => (Vec2::Y, size.x, size.y),
+        Side::East => (Vec2::X, size.y, size.x),
+        Side::West => (Vec2::NEG_X, size.y, size.x),
+    };
+    let gap = HALF_WALL + 0.01;
+    Front { mid: center + out * (depth / 2.0 + gap), width: width + gap * 2.0, out, miter: (1.0, 1.0) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fronts_look_outwards_and_reach_the_top() {
+        let (center, size) = (Vec2::new(10.0, 20.0), Vec2::new(12.0, 6.0));
+        for side in [Side::North, Side::South, Side::East, Side::West] {
+            let f = box_front(center, size, side);
+            assert!((f.mid - center).dot(f.out) > 0.0);
+            let look = Look::of_height(FacadeStyle::Palma, FacadeTone::Crema, 19.0);
+            let top = look.base(look.floors - 1) + look.height(look.floors - 1);
+            assert!((top - 19.0).abs() < 1e-3);
+            // Los paños cubren el ancho y su cara mira hacia fuera.
+            let c = columns(&f);
+            assert!((c[0].mid.distance(c[c.len() - 1].mid) + c[0].width - f.width).abs() < 1e-3);
+            assert!((f.rotation() * Vec3::Z).xz().distance(f.out) < 1e-3);
+        }
+    }
+
+    #[test]
+    fn every_panel_is_dressed_and_has_a_light_version() {
+        for style in [FacadeStyle::Palma, FacadeStyle::Balcones, FacadeStyle::Moderna] {
+            for floor in 0..4 {
+                let look = Look::of_height(style, FacadeTone::Ocre, 14.0);
+                let f = box_front(Vec2::ZERO, Vec2::new(20.0, 10.0), Side::South);
+                for index in 0..6 {
+                    let [near, far] = facade_module(&panel(&look, 3.4, f.miter, 3, floor, index, 6));
+                    let count = |p: &[(city_stream::FacadeMesh, [f32; 4])]| p.iter().map(|(m, _)| m.triangles()).sum::<usize>();
+                    assert!(count(&near) > count(&far) && count(&far) > 0);
+                    assert!(near.iter().all(|(m, _)| m.look.is_none() || m.uvs.len() == m.positions.len()));
+                }
+            }
+        }
+    }
+}

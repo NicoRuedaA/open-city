@@ -1,6 +1,6 @@
 # Plan: Plaça d'Espanya más realista, transitable y destruible
 
-Fecha: 2026-12-22. Estado: **fase 0 hecha y aprobada** ([resultado](PLAZA_FASE0.md)); **fase 1 hecha y aprobada** ([resultado](PLAZA_FASE1.md)); **fase 2 hecha y aprobada** ([resultado](PLAZA_FASE2.md)); el resto está pendiente.
+Fecha: 2026-12-22. Estado: **fase 0 hecha y aprobada** ([resultado](PLAZA_FASE0.md)); **fase 1 hecha y aprobada** ([resultado](PLAZA_FASE1.md)); **fase 2 hecha y aprobada** ([resultado](PLAZA_FASE2.md)); **fase 3 hecha**, a la espera del visto bueno ([resultado](PLAZA_FASE3.md)); queda la fase 4.
 
 ## Índice
 
@@ -99,6 +99,7 @@ sin confirmar.
 - [x] Aprobar la fase 0.
 - [x] Aprobar la fase 1.
 - [x] Aprobar la fase 2.
+- [ ] Aprobar la fase 3.
 - [ ] Fotos propias de las fachadas: de frente, con el día nublado y una por fachada.
 
 ## 9. Referencias

@@ -6,9 +6,11 @@
 use crate::building::Output;
 use crate::glb::Node;
 use crate::mesh::{ccw_xz, Mesh};
-use city_proto::{FacadeStyle, ImportedBuilding, ManifestNode, ManifestPortal};
+use city_proto::{FacadeStyle, FacadeTone, ImportedBuilding, ManifestNode, ManifestPortal};
 
 mod palma;
+
+pub use palma::{module as facade_module, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
 
 /// v8: paleta apagada (fachadas desaturadas/oscurecidas, teja marrón
 /// apagada con variación por edificio, azotea gris cálida), casetones y
@@ -24,7 +26,10 @@ mod palma;
 /// v12 (fase 4 de la destrucción): suelos, tabiques y cubierta son piezas
 /// propias con su caja (antes colgaban del paño de fachada más cercano), los
 /// tabiques se recortan al contorno real y cada mueble es un nodo `prop_`.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 12;
+///
+/// v13: estilos, colores y rótulos de las fachadas de detalle; sin el campo
+/// `facade` la geometría es la de la v12.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 13;
 
 /// Rangos de id de las piezas que no son paños de fachada.
 const SLAB_IDS: u32 = 1_000_000;
@@ -396,9 +401,17 @@ fn edges_of(poly: &[[f32; 2]]) -> Vec<Edge> {
         .collect()
 }
 
-/// Aristas con fachada de detalle. El valor dice cuánto se alarga cada
-/// extremo por metro de vuelo para que las molduras casen en la esquina.
-fn detailed_edges(b: &ImportedBuilding, edges: &[Edge]) -> Vec<Option<(f32, f32)>> {
+/// Arista de un edificio con fachada de detalle.
+#[derive(Clone, Copy)]
+struct Detail {
+    /// Cuánto se alarga cada extremo por metro de vuelo, para que las
+    /// molduras casen en la esquina.
+    miter: (f32, f32),
+    /// Con todo el relieve; las demás aristas llevan la versión ligera.
+    near: bool,
+}
+
+fn detailed_edges(b: &ImportedBuilding, edges: &[Edge]) -> Vec<Option<Detail>> {
     let n = edges.len();
     let miter = |a: &Edge, b: &Edge| {
         let sin = a.dir[0] * b.dir[1] - a.dir[1] * b.dir[0];
@@ -408,8 +421,10 @@ fn detailed_edges(b: &ImportedBuilding, edges: &[Edge]) -> Vec<Option<(f32, f32)
     (0..n)
         .map(|i| {
             let f = b.facade.as_ref()?;
-            let FacadeStyle::Palma = f.style;
-            f.edges.contains(&(i as u32)).then(|| (miter(&edges[(i + n - 1) % n], &edges[i]), miter(&edges[i], &edges[(i + 1) % n])))
+            Some(Detail {
+                miter: (miter(&edges[(i + n - 1) % n], &edges[i]), miter(&edges[i], &edges[(i + 1) % n])),
+                near: f.edges.contains(&(i as u32)),
+            })
         })
         .collect()
 }
@@ -1236,7 +1251,15 @@ impl Ctx<'_> {
         let styles: Vec<Style> = self
             .buildings
             .iter()
-            .map(|b| style_of(b, self.seed_mix))
+            .map(|b| {
+                let mut style = style_of(b, self.seed_mix);
+                // Lo que no lleva detalle sigue el color de la fachada que sí.
+                if let Some(f) = &b.facade {
+                    (style.facade, style.shutter) = palma::plain_colors(f.tone);
+                    style.shutter_dark = style.shutter.map(|c| c * 0.75);
+                }
+                style
+            })
             .collect();
         let facades: Vec<[f32; 3]> = styles.iter().map(|s| s.facade).collect();
 
@@ -1357,7 +1380,7 @@ impl Ctx<'_> {
                         // reparte entre nodos sin sobresalir (sin cuñas).
                         let mut ec = *e;
                         ec.clip = Some((t0, t1));
-                        let palma = detailed[ei].filter(|_| !is_door_edge).map(|miter| {
+                        let palma = detailed[ei].zip(b.facade.as_ref()).map(|(detail, facade)| {
                             let front = e.point((t0 + t1) / 2.0, 1.0);
                             palma::Panel {
                                 t0,
@@ -1366,13 +1389,17 @@ impl Ctx<'_> {
                                 y1,
                                 floor: l,
                                 floors,
-                                miter: end_miters(miter, k, seg_ranges[ei].len()),
+                                miter: end_miters(detail.miter, k, seg_ranges[ei].len()),
+                                near: detail.near,
                                 hidden: self.polys.iter().enumerate().any(|(j, p)| {
                                     j != bi && self.buildings[j].floors > l && point_in_poly(front, p)
                                 }),
                                 index: k,
                                 count: seg_ranges[ei].len(),
                                 pick: bay_hash(bi, l, t0 + 1.0),
+                                style: facade.style,
+                                tone: facade.tone,
+                                door: is_door_edge.then_some((self.door.2, DOOR_W, DOOR_H)),
                             }
                         });
                         let (p0, p1, col, inner_windows) = self.wall(
@@ -1536,6 +1563,7 @@ impl Ctx<'_> {
                 floors,
                 styles[bi],
                 &detailed,
+                b.facade.as_ref().map(|f| (f.style, f.tone)),
             );
             let mut roof_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
             for c in grid_cells(&poly, 3.0) {
@@ -3345,7 +3373,8 @@ fn roof_pieces(
     top: f32,
     floors: u32,
     style: Style,
-    detailed: &[Option<(f32, f32)>],
+    detailed: &[Option<Detail>],
+    look: Option<(FacadeStyle, FacadeTone)>,
 ) -> f32 {
     let (blo, bhi) = bbox(poly);
     let huge = (bhi[0] - blo[0]) * (bhi[1] - blo[1]) > 400.0;
@@ -3354,10 +3383,10 @@ fn roof_pieces(
         let mut g = 0usize;
         for (ei, e) in edges.iter().enumerate() {
             for (k, &(t0, t1)) in seg_ranges[ei].iter().enumerate() {
-                if let Some(miter) = detailed[ei] {
-                    let miter = end_miters(miter, k, seg_ranges[ei].len());
-                    palma::parapet(e, &mut lod0[g], (t0, t1), top, h, cap, miter, true);
-                    palma::parapet(e, &mut lod1[g], (t0, t1), top, h, cap, miter, false);
+                if let (Some(detail), Some(look)) = (detailed[ei], look) {
+                    let miter = end_miters(detail.miter, k, seg_ranges[ei].len());
+                    palma::parapet(e, &mut lod0[g], look, (t0, t1), top, h, cap, miter, detail.near, false);
+                    palma::parapet(e, &mut lod1[g], look, (t0, t1), top, h, cap, miter, false, !detail.near);
                     g += 1;
                     continue;
                 }
