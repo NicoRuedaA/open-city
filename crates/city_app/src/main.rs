@@ -615,6 +615,30 @@ fn apply_bullets(
     }
 }
 
+/// Caja de la pieza más cercana a `at`: plano de su cara grande en el mundo,
+/// medidas en él y el punto en esas coordenadas.
+fn nearest_box(p: &city_sim::ParcelSim, node: StructuralNodeId, at: Vec3) -> Option<(Transform, Vec3, Vec3)> {
+    let root = city_app::parcel::parcel_transform(&p.placement);
+    p.graph
+        .boxes(node)
+        .iter()
+        .map(|b| {
+            let (turn, dims) = city_physics::fracture::panel_frame(Vec3::new(b[3], b[4], b[5]));
+            let mut t = root * Transform::from_xyz(b[0], b[1], b[2]).with_rotation(Quat::from_rotation_y(b[6]));
+            t.rotation *= turn;
+            let local = t.compute_affine().inverse().transform_point3(at);
+            (t, dims, local)
+        })
+        .min_by(|a, b| {
+            let d = |x: &(Transform, Vec3, Vec3)| (x.2.abs() - x.1 / 2.0).max(Vec3::ZERO).length();
+            d(a).total_cmp(&d(b))
+        })
+}
+
+fn dims_to_size(p: &city_sim::ParcelSim, node: StructuralNodeId) -> Vec3 {
+    p.graph.boxes(node).first().map_or(Vec3::ONE, |b| Vec3::new(b[3], b[4], b[5]))
+}
+
 /// Segundos entre un paño roto por la explosión y el siguiente más lejano.
 const BLAST_STEP_S: f32 = 0.03;
 
@@ -635,6 +659,7 @@ fn apply_explosions(
     meshes: Query<(&city_stream::StructMesh, &Children)>,
     prims: Query<(&bevy::camera::primitives::Aabb, &GlobalTransform)>,
     marks: Query<&city_stream::DamageMark>,
+    worn: Query<(Entity, &city_stream::DamageMark), With<city_render::jagged::WallDamage>>,
     mut blast: ResMut<city_stream::BlastBreaks>,
 ) {
     if explosions.is_empty() {
@@ -725,6 +750,32 @@ fn apply_explosions(
                 if hp <= 0.0 {
                     collapsed += 1;
                     broken.push((exact.get(&(parcel_id, node_id)).copied().unwrap_or(d), (parcel_id, node_id)));
+                } else if let Some(b) = nearest_box(p, node_id, ex.pos) {
+                    // Queda en pie: grietas, desconchones o agujeros según
+                    // la vida que le queda, en la cara que mira al impacto.
+                    for (e, m) in &worn {
+                        if m.parcel == parcel_id && m.node == node_id {
+                            commands.entity(e).despawn();
+                        }
+                    }
+                    let (frame, dims, local) = b;
+                    let max = p.graph.node(node_id).map_or(400.0, |n| n.max_hp);
+                    let out = if local.z >= 0.0 { 1.0 } else { -1.0 };
+                    let face = frame * Transform::from_xyz(0.0, 0.0, out * dims.z / 2.0)
+                        .with_rotation(if out > 0.0 { Quat::IDENTITY } else { Quat::from_rotation_y(std::f32::consts::PI) });
+                    commands.spawn((
+                        Name::new("daño"),
+                        city_render::jagged::WallDamage {
+                            size: dims.truncate(),
+                            at: Vec2::new(local.x * out, local.y),
+                            health: hp / max,
+                            seed: node_id.0.wrapping_mul(0x9e37_79b9),
+                            concrete: city_stream::is_concrete(dims_to_size(p, node_id).to_array()),
+                        },
+                        city_stream::DamageMark { parcel: parcel_id, node: node_id },
+                        face,
+                        Visibility::default(),
+                    ));
                 } else if marked.insert((parcel_id, node_id)) {
                     // Queda en pie pero dañado: grietas y hollín visibles en
                     // la cara que mira a la explosión. Si luego colapsa, la
@@ -758,7 +809,10 @@ fn apply_explosions(
         // El impactado rompe ya; los demás, del más cercano al más lejano.
         broken.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (i, (_, key)) in broken.into_iter().enumerate() {
-            blast.0.insert(key, (i as f32 * BLAST_STEP_S).min(0.4));
+            blast.0.insert(
+                key,
+                city_stream::BlastHit { delay: (i as f32 * BLAST_STEP_S).min(0.4), pos: ex.pos.to_array(), dir: ex.dir.to_array() },
+            );
         }
         notice.write(Notice(format!(
             "Explosion: {collapsed} panos rotos, {} danados",

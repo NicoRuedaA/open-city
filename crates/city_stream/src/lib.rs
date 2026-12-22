@@ -100,7 +100,52 @@ pub struct Debris {
 /// explosión y lo vacía `city_physics` al marcar el colapso. Lo que cae
 /// después por falta de apoyo no está aquí: sigue su retardo por altura.
 #[derive(Resource, Default, Debug, Clone)]
-pub struct BlastBreaks(pub BTreeMap<(ParcelId, StructuralNodeId), f32>);
+pub struct BlastBreaks(pub BTreeMap<(ParcelId, StructuralNodeId), BlastHit>);
+
+/// Impacto que rompe una pieza: de él salen despedidos los trozos.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BlastHit {
+    pub delay: f32,
+    pub pos: [f32; 3],
+    /// Hacia dónde iba el misil.
+    pub dir: [f32; 3],
+}
+
+/// Trozo irregular: contorno convexo en el plano XY, grosor en Z y un color
+/// por cara. Lo crea `city_physics` y lo dibuja `city_render`.
+#[derive(Component, Debug, Clone)]
+pub struct Shard {
+    pub outline: Vec<[f32; 2]>,
+    pub thick: f32,
+    pub front: [f32; 3],
+    pub back: [f32; 3],
+    /// Material interior: ladrillo u hormigón.
+    pub side: [f32; 3],
+}
+
+/// Cascote diminuto: solo se ve, no choca. Cae con gravedad y se encoge.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Crumb {
+    pub vel: [f32; 3],
+    pub spin: [f32; 3],
+    pub size: f32,
+    pub color: [f32; 3],
+    pub seed: u32,
+    pub age: f32,
+}
+
+pub const BRICK: [f32; 3] = [0.58, 0.33, 0.24];
+pub const CONCRETE: [f32; 3] = [0.50, 0.49, 0.46];
+
+/// Eje fino de una caja (0 = X, 1 = Y, 2 = Z): perpendicular a su cara grande.
+pub fn thin_axis([x, y, z]: [f32; 3]) -> usize {
+    if y <= x && y <= z { 1 } else if x < z { 0 } else { 2 }
+}
+
+/// ¿Es de hormigón (suelo, cubierta o pilar)? Si no, de ladrillo.
+pub fn is_concrete(size: [f32; 3]) -> bool {
+    thin_axis(size) == 1 || (size[0] < 0.6 && size[2] < 0.6)
+}
 
 /// Nodo colapsado en la simulación pero aún en pie a la vista: cruje, se hunde
 /// y se inclina durante `delay` segundos antes de romperse en escombros
@@ -114,6 +159,8 @@ pub struct Collapsing {
     pub delay: f32,
     /// Lo rompió la explosión, no la falta de apoyo: pasa delante en la cola.
     pub blast: bool,
+    /// Posición y dirección del impacto, si lo hubo.
+    pub impact: Option<([f32; 3], [f32; 3])>,
     pub seed: u32,
     pub base_pos: [f32; 3],
     pub base_rot: [f32; 4],

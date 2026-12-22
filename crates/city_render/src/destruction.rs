@@ -14,7 +14,7 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use city_stream::{
-    Collapsing, DamageMark, Debris, ParcelOf, RubbleMound, StructActive, StructMesh,
+    Collapsing, Crumb, DamageMark, Debris, ParcelOf, RubbleMound, Shard, StructActive, StructMesh,
 };
 use std::collections::HashMap;
 
@@ -241,15 +241,9 @@ impl FxAssets {
             .clone()
     }
 
-    fn chunk(
-        &mut self,
-        meshes: &mut Assets<Mesh>,
-        materials: &mut Assets<StandardMaterial>,
-        variant: u8,
-        color: [f32; 3],
-    ) -> (Handle<Mesh>, Handle<StandardMaterial>) {
-        let mat = self
-            .chunk_material
+    /// Material común de escombros y bordes rotos: el color va en la malla.
+    pub(crate) fn chunk_material(&mut self, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
+        self.chunk_material
             .get_or_insert_with(|| {
                 materials.add(StandardMaterial {
                     base_color: Color::WHITE,
@@ -257,7 +251,17 @@ impl FxAssets {
                     ..default()
                 })
             })
-            .clone();
+            .clone()
+    }
+
+    fn chunk(
+        &mut self,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+        variant: u8,
+        color: [f32; 3],
+    ) -> (Handle<Mesh>, Handle<StandardMaterial>) {
+        let mat = self.chunk_material(materials);
         let key = (variant % 24, quantize(color));
         let mesh = self
             .chunk_meshes
@@ -269,7 +273,7 @@ impl FxAssets {
 }
 
 /// RNG determinista (xorshift32), igual que en `city_physics::debris`.
-struct Rng(u32);
+pub(crate) struct Rng(pub u32);
 impl Rng {
     fn next(&mut self) -> u32 {
         let mut x = if self.0 == 0 { 0x9e37_79b9 } else { self.0 };
@@ -279,10 +283,10 @@ impl Rng {
         self.0 = x;
         x
     }
-    fn f32(&mut self) -> f32 {
+    pub(crate) fn f32(&mut self) -> f32 {
         (self.next() >> 8) as f32 / (1 << 24) as f32
     }
-    fn range(&mut self, lo: f32, hi: f32) -> f32 {
+    pub(crate) fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.f32()
     }
 }
@@ -309,7 +313,7 @@ fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
 
 /// Vértices de varias piezas para una sola malla.
 #[derive(Default)]
-struct MeshBuf {
+pub(crate) struct MeshBuf {
     pos: Vec<[f32; 3]>,
     nor: Vec<[f32; 3]>,
     col: Vec<[f32; 4]>,
@@ -327,7 +331,7 @@ impl MeshBuf {
         self.uv.push([0.0, 0.0]);
     }
 
-    fn into_mesh(self, usage: RenderAssetUsages) -> Mesh {
+    pub(crate) fn into_mesh(self, usage: RenderAssetUsages) -> Mesh {
         let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, usage);
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.pos);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor);
@@ -335,6 +339,72 @@ impl MeshBuf {
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uv);
         mesh.insert_indices(Indices::U32(self.idx));
         mesh
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.idx.is_empty()
+    }
+
+    /// Triángulo con su propia normal: caras planas, sin suavizar.
+    pub(crate) fn tri(&mut self, tf: &Transform, p: [Vec3; 3], c: [f32; 3]) {
+        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+        let base = self.pos.len() as u32;
+        let c = srgb_to_linear(c.map(|x| x.clamp(0.0, 1.0)));
+        for v in p {
+            self.vertex(tf, v, n, c);
+        }
+        self.idx.extend_from_slice(&[base, base + 1, base + 2]);
+    }
+
+    /// Trozo de muro: cara de fuera, cara de dentro y canto de ladrillo u
+    /// hormigón quebrado a media altura (nada de cortes lisos).
+    pub(crate) fn add_shard(&mut self, s: &Shard, tf: &Transform, seed: u32) {
+        let mut rng = Rng(seed ^ 0x5a4d);
+        let n = s.outline.len();
+        let half = s.thick / 2.0;
+        let shrink = rng.range(0.90, 0.99);
+        let ring: Vec<[Vec3; 3]> = s
+            .outline
+            .iter()
+            .map(|p| {
+                let p = Vec2::from_array(*p);
+                [
+                    (p * 0.985).extend(half),
+                    (p * rng.range(0.88, 1.0)).extend(half * rng.range(-0.45, 0.45)),
+                    (p * shrink).extend(-half),
+                ]
+            })
+            .collect();
+        for k in 1..n - 1 {
+            self.tri(tf, [ring[0][0], ring[k][0], ring[k + 1][0]], s.front);
+            self.tri(tf, [ring[0][2], ring[k + 1][2], ring[k][2]], s.back);
+        }
+        for k in 0..n {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            for l in 0..2 {
+                let shade = 0.78 + 0.36 * rng.f32();
+                let c = s.side.map(|x| x * shade);
+                self.tri(tf, [a[l], a[l + 1], b[l + 1]], c);
+                self.tri(tf, [a[l], b[l + 1], b[l]], c.map(|x| x * 0.95));
+            }
+        }
+    }
+
+    /// Hierro doblado: varilla de dos tramos de sección triangular.
+    pub(crate) fn add_rod(&mut self, tf: &Transform, pts: [Vec3; 3], radius: f32) {
+        for w in pts.windows(2) {
+            let dir = (w[1] - w[0]).normalize_or(Vec3::X);
+            let (u, v) = dir.any_orthonormal_pair();
+            let at = |k: usize| {
+                let a = k as f32 * std::f32::consts::TAU / 3.0;
+                (u * a.cos() + v * a.sin()) * radius
+            };
+            for k in 0..3 {
+                let (a, b) = (at(k), at((k + 1) % 3));
+                self.tri(tf, [w[0] + a, w[0] + b, w[1] + b], [0.30, 0.18, 0.12]);
+                self.tri(tf, [w[0] + a, w[1] + b, w[1] + a], [0.26, 0.16, 0.11]);
+            }
+        }
     }
 
     fn add_chunk(&mut self, variant: u8, color: [f32; 3], tf: &Transform) {
@@ -418,12 +488,25 @@ pub fn add_debris_visuals(
     mut fx: ResMut<FxAssets>,
     mut meshes: Option<ResMut<Assets<Mesh>>>,
     mut materials: Option<ResMut<Assets<StandardMaterial>>>,
-    q: Query<(Entity, &Debris), Added<Debris>>,
+    q: Query<(Entity, &Debris, Option<&Shard>), Added<Debris>>,
+    crumbs: Query<(Entity, &Crumb), Added<Crumb>>,
 ) {
     let (Some(meshes), Some(materials)) = (meshes.as_deref_mut(), materials.as_deref_mut()) else {
         return;
     };
-    for (e, d) in &q {
+    for (e, c) in &crumbs {
+        let (mesh, mat) = fx.chunk(meshes, materials, (c.seed % 24) as u8, c.color);
+        commands.entity(e).insert((Mesh3d(mesh), MeshMaterial3d(mat)));
+    }
+    for (e, d, shard) in &q {
+        if let Some(shard) = shard {
+            // Trozo con forma propia: su malla se libera al retirarlo.
+            let mut buf = MeshBuf::default();
+            buf.add_shard(shard, &Transform::IDENTITY, d.seed);
+            let mesh = meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD));
+            commands.entity(e).insert((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material(materials))));
+            continue;
+        }
         let (mesh, mat) = fx.chunk(meshes, materials, (d.seed % 24) as u8, d.color);
         commands.spawn((
             Name::new("fragmento"),
@@ -432,6 +515,38 @@ pub fn add_debris_visuals(
             Transform::from_scale(Vec3::from_array(d.size)),
             ChildOf(e),
         ));
+    }
+}
+
+/// Cascotes solo visuales vivos a la vez.
+pub const MAX_CRUMBS: usize = 600;
+
+/// Caída de los cascotes diminutos: gravedad, un bote y se encogen.
+pub fn step_crumbs(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Crumb, &mut Transform)>) {
+    let dt = time.delta_secs();
+    let extra = q.iter().count().saturating_sub(MAX_CRUMBS);
+    for (i, (e, mut c, mut t)) in q.iter_mut().enumerate() {
+        c.age += dt;
+        let life = 7.0 + (c.seed % 50) as f32 / 10.0;
+        if c.age > life || i < extra {
+            commands.entity(e).despawn();
+            continue;
+        }
+        let floor = c.size * 0.35;
+        let mut vel = Vec3::from_array(c.vel);
+        if t.translation.y > floor || vel.y > 0.0 {
+            vel.y -= 9.81 * dt;
+            t.translation += vel * dt;
+            let spin = Vec3::from_array(c.spin) * dt;
+            t.rotation = (Quat::from_scaled_axis(spin) * t.rotation).normalize();
+        }
+        if t.translation.y <= floor && vel.y < 0.0 {
+            t.translation.y = floor;
+            vel = if vel.y < -2.0 { Vec3::new(vel.x * 0.4, -vel.y * 0.22, vel.z * 0.4) } else { Vec3::ZERO };
+            c.spin = c.spin.map(|x| x * 0.4);
+        }
+        c.vel = vel.to_array();
+        t.scale = Vec3::splat(c.size * ((life - c.age) / 0.8).clamp(0.02, 1.0));
     }
 }
 

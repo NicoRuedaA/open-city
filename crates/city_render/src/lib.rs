@@ -3,6 +3,7 @@
 pub mod breakable;
 pub mod destruction;
 pub mod interior;
+pub mod jagged;
 pub mod meshy;
 pub mod plaza;
 pub mod polyhaven;
@@ -27,6 +28,7 @@ impl Plugin for CityRenderPlugin {
                 meshy::lod_swap,
                 destruction::animate_collapsing,
                 destruction::step_puffs,
+                destruction::step_crumbs,
                 destruction::step_shockwaves,
                 destruction::debris_dust,
                 destruction::grow_mounds,
@@ -43,7 +45,9 @@ impl Plugin for CityRenderPlugin {
                 destruction::add_debris_visuals,
                 destruction::add_mound_visuals,
                 destruction::add_scorch_visuals,
-                destruction::add_crack_visuals,
+                (jagged::add_torn_edges, jagged::add_wall_damage, destruction::add_crack_visuals)
+                    .chain()
+                    .run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
                 door_materials,
             )
                 .after(StructSyncSet)

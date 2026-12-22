@@ -68,7 +68,7 @@ pub fn prueba_explosion() -> bool {
 
 /// Prueba corta de la fase 4: quita media planta baja y hace fotos seguidas.
 pub fn prueba_derrumbe() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "derrumbe")
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "derrumbe" || v == "impacto")
 }
 
 /// Arranque del jugador en la escena: al norte de los edificios, sin taparlos.
@@ -208,6 +208,7 @@ impl Plugin for DiagPlugin {
         } else if prueba_derrumbe() {
             app.insert_resource(EscenaPrueba).add_systems(Update, probar_derrumbe.before(teclas));
         } else if prueba_activa() {
+            app.add_systems(Update, censo_sombras).init_resource::<Reparto>().add_systems(FixedLast, repartir);
             app.insert_resource(EscenaPrueba).add_systems(Update, escena.before(teclas));
         }
     }
@@ -219,6 +220,50 @@ fn contar_paso(mut m: ResMut<Medida>) {
 
 fn inicio_fisica(mut m: ResMut<Medida>) {
     m.inicio = Some(std::time::Instant::now());
+}
+
+/// Reparto del paso de física según Avian (ms acumulados).
+#[derive(Resource, Default)]
+struct Reparto {
+    pasos: u32,
+    ms: [f64; 9],
+    contactos: u64,
+}
+
+fn repartir(
+    mut r: ResMut<Reparto>,
+    c: Res<avian3d::collision::CollisionDiagnostics>,
+    s: Res<avian3d::dynamics::solver::SolverDiagnostics>,
+    t: Res<avian3d::collider_tree::ColliderTreeDiagnostics>,
+) {
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+    r.pasos += 1;
+    r.contactos += s.contact_constraint_count as u64;
+    let v = [
+        ms(c.broad_phase),
+        ms(c.narrow_phase),
+        ms(t.optimize) + ms(t.update),
+        ms(s.prepare_constraints) + ms(s.store_impulses),
+        ms(s.integrate_velocities) + ms(s.integrate_positions) + ms(s.update_velocity_increments),
+        ms(s.warm_start),
+        ms(s.solve_constraints) + ms(s.relax_velocities),
+        ms(s.finalize) + ms(s.apply_restitution),
+        ms(s.swept_ccd),
+    ];
+    for (a, b) in r.ms.iter_mut().zip(v) {
+        *a += b;
+    }
+}
+
+impl Reparto {
+    fn informe(&mut self) -> String {
+        let n = self.pasos.max(1) as f64;
+        let nombres = ["amplia", "estrecha", "arbol", "preparar", "integrar", "arranque", "resolver", "cierre", "ccd"];
+        let v: Vec<String> = nombres.iter().zip(self.ms).map(|(k, x)| format!("{k} {:.2}", x / n)).collect();
+        let t = format!("por paso (ms): {} | contactos {:.0}\n", v.join(", "), self.contactos as f64 / n);
+        *self = Self::default();
+        t
+    }
 }
 
 fn fin_fisica(mut m: ResMut<Medida>) {
@@ -418,7 +463,7 @@ fn cerrar_fase(g: &mut Guion, nombre: &str, k: Censo) {
 fn escena(
     mut commands: Commands,
     time: Res<Time<Real>>,
-    m: Res<Medida>,
+    (m, mut reparto): (Res<Medida>, ResMut<Reparto>),
     c: Contadores,
     mut g: Local<Guion>,
     mut a: ResMut<Apagado>,
@@ -489,8 +534,9 @@ fn escena(
         .filter(|(_, e)| OBJETIVOS.contains(&e.folder.as_str()))
         .map(|(id, _)| *id)
         .collect();
-    let siguiente = |g: &mut Guion, nombre: &str| {
+    let mut siguiente = |g: &mut Guion, nombre: &str| {
         g.txt += &c.reposo();
+        g.txt += &reparto.informe();
         cerrar_fase(g, nombre, c.censo());
         g.fase += 1;
         g.t0 = ahora;
@@ -992,10 +1038,30 @@ fn probar_derrumbe(
     let Some(id) = catalog.0.iter().find(|(_, e)| e.folder == OBJETIVOS[0]).map(|(id, _)| *id) else { return };
     let Some(p) = parcels.0.get_mut(&id) else { return };
     let root = crate::parcel::parcel_transform(&p.placement);
+    // `OC_PRUEBA=impacto`: un misil a un segundo piso, visto de cerca.
+    let impacto = std::env::var("OC_PRUEBA").is_ok_and(|v| v == "impacto").then(|| {
+        let (at, yaw) = p
+            .graph
+            .nodes()
+            .iter()
+            .flat_map(|n| p.graph.boxes(n.id))
+            .filter(|b| b[4] > 2.0 && b[3] > 2.0 && b[5] < 0.5 && b[1] > 4.0 && b[1] < 7.5)
+            .map(|b| (root.transform_point(Vec3::new(b[0], b[1], b[2])), b[6]))
+            .min_by(|a, b| (a.0.z + (a.0.x - root.translation.x).abs() * 0.3).total_cmp(&(b.0.z + (b.0.x - root.translation.x).abs() * 0.3)))
+            .unwrap();
+        let mut n = root.rotation * Quat::from_rotation_y(yaw) * Vec3::Z;
+        if n.z > 0.0 {
+            n = -n;
+        }
+        (at, n)
+    });
     if let Ok((mut mc, mut t)) = cam.single_mut() {
         *modo = CameraMode::Fly;
         let c = root.translation;
         *t = Transform::from_xyz(c.x + 12.0, 11.0, c.z - 29.0).looking_at(Vec3::new(c.x + 4.0, 8.0, c.z), Vec3::Y);
+        if let Some((at, n)) = impacto {
+            *t = Transform::from_translation(at + n * 9.0 + n.cross(Vec3::Y) * 7.5 + Vec3::Y * 2.2).looking_at(at, Vec3::Y);
+        }
         let (yaw, pitch, _) = t.rotation.to_euler(EulerRot::YXZ);
         (mc.yaw, mc.pitch) = (yaw, pitch);
     }
@@ -1007,6 +1073,12 @@ fn probar_derrumbe(
     let Some(t0) = st.0 else {
         commands.spawn(Screenshot::primary_window()).observe(save_to_disk("logs/derrumbe-00-antes.png"));
         st.0 = Some(ahora);
+        if let Some((at, n)) = impacto {
+            // `OC_PRUEBA_LADO=<m>`: desplaza el impacto para ver paños dañados.
+            let lado = std::env::var("OC_PRUEBA_LADO").ok().and_then(|v| v.parse().ok()).unwrap_or(0.8);
+            spawn_test_missile(&mut commands, at + n * 4.0 + n.cross(Vec3::Y) * lado + Vec3::Y * 0.9, -n);
+            return;
+        }
         let corte: Vec<StructuralNodeId> = p
             .graph
             .nodes()
@@ -1034,4 +1106,45 @@ fn probar_derrumbe(
         let _ = std::fs::write("logs/derrumbe.txt", format!("{caidos} de {} piezas caidas\n", p.graph.nodes().len()));
         salir.write(AppExit::Success);
     }
+}
+
+/// Triángulos y mallas que proyectan sombra a menos de 150 m, por objeto raíz.
+/// Una sola vez, a los 9 s: deja `logs/sombras.txt`.
+#[allow(clippy::type_complexity)]
+fn censo_sombras(
+    real: Res<Time<Real>>,
+    mut hecho: Local<bool>,
+    meshes: Res<Assets<Mesh>>,
+    cam: Query<&GlobalTransform, With<MainCamera>>,
+    q: Query<(Entity, &Mesh3d, &GlobalTransform, &InheritedVisibility), Without<bevy::light::NotShadowCaster>>,
+    padres: Query<&ChildOf>,
+    nombres: Query<&Name>,
+) {
+    if *hecho || real.elapsed_secs_f64() < 9.0 {
+        return;
+    }
+    *hecho = true;
+    let Ok(cam) = cam.single() else { return };
+    let mut por: std::collections::HashMap<String, (usize, usize)> = std::collections::HashMap::new();
+    for (e, m, gt, vis) in &q {
+        if !vis.get() || gt.translation().distance(cam.translation()) > 150.0 {
+            continue;
+        }
+        let Some(mesh) = meshes.get(&m.0) else { continue };
+        let tris = mesh.indices().map_or(mesh.count_vertices(), |i| i.len()) / 3;
+        let cadena: Vec<String> = std::iter::once(e).chain(padres.iter_ancestors(e)).filter_map(|a| nombres.get(a).ok()).map(|n| n.to_string()).collect();
+        let clave = cadena.iter().rev().take(2).cloned().collect::<Vec<_>>().join(" / ");
+        let v = por.entry(clave).or_default();
+        v.0 += 1;
+        v.1 += tris;
+    }
+    let mut v: Vec<_> = por.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1.1));
+    let total: (usize, usize) = v.iter().fold((0, 0), |a, x| (a.0 + x.1.0, a.1 + x.1.1));
+    let mut txt = format!("total: {} mallas, {} triangulos\n", total.0, total.1);
+    for (n, (m, t)) in v.iter().take(45) {
+        txt += &format!("{t:>9} tri {m:>6} mallas  {n}\n");
+    }
+    let _ = std::fs::create_dir_all("logs");
+    let _ = std::fs::write("logs/sombras.txt", txt);
 }

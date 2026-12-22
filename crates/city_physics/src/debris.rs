@@ -33,8 +33,9 @@ use avian3d::prelude::*;
 use bevy::camera::primitives::Aabb;
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
+use crate::fracture::panel_frame;
 use city_stream::{
-    BlastBreaks, Collapsing, Debris, LayerShown, LoadedParcels, MeshLayer, ParcelLayerRoot, RubbleMound,
+    is_concrete, BlastBreaks, Collapsing, Crumb, Debris, LayerShown, Shard, BRICK, CONCRETE, LoadedParcels, MeshLayer, ParcelLayerRoot, RubbleMound,
     StructActive, StructMesh,
 };
 
@@ -64,9 +65,15 @@ pub struct FallingPiece {
     fastest: f32,
     /// Velocidad del fotograma anterior.
     before: Vec3,
-    interior_only: bool,
+    /// Cajas de la pieza respecto a su centro.
+    panels: Vec<(Transform, Vec3)>,
     broken: bool,
 }
+
+/// Los trozos no usan detección continua: el suelo es un semiespacio macizo y
+/// no se puede atravesar. Con la de serie de Avian se iba más de la mitad del
+/// paso de física (23 de 44 ms con 3.000 trozos).
+const DEBRIS_CCD: SweptCcd = SweptCcd::new().with_filter(CcdFilter::NONE);
 
 /// Frenazo (m/s) que rompe una pieza al chocar.
 const IMPACT_MS: f32 = 1.6;
@@ -99,6 +106,13 @@ pub struct DebrisConfig {
     /// quieto a la vista, aunque vibre.
     pub still_radius_m: f32,
     pub still_after_s: f32,
+    /// A partir de tantos trozos despiertos se simplifica la física.
+    pub busy_bodies: usize,
+    /// Velocidad (m/s) con la que sale un trozo pegado al impacto.
+    pub blast_speed: f32,
+    /// Densidad de los trozos (kg/m³). Ladrillo y hormigón reales: 1.800-2.400;
+    /// algo menos para que la pila se asiente estable.
+    pub density: f32,
     /// Si tras este tiempo (s) sigue vibrando en su sitio, queda fijo.
     pub freeze_after_s: f32,
 }
@@ -113,7 +127,7 @@ pub struct Rest {
 
 impl Default for DebrisConfig {
     fn default() -> Self {
-        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, freeze_after_s: 4.0 }
+        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0 }
     }
 }
 /// Fragmentos máximos creados en un solo fotograma. Una cascada puede
@@ -205,11 +219,12 @@ pub fn mark_collapsing(
         commands.entity(e).insert(Collapsing {
             age: 0.0,
             // Con contactos reales, las oleadas del grafo ya dan el ritmo.
-            delay: hit.unwrap_or_else(|| {
+            delay: hit.map(|h| h.delay).unwrap_or_else(|| {
                 let waves = parcels.as_ref().and_then(|p| p.0.get(&mesh.parcel)).is_some_and(|p| !p.graph.boxes(mesh.node).is_empty());
                 if waves { (seed % 60) as f32 / 1000.0 } else { collapse_delay_s(base_y, seed) }
             }),
             blast: hit.is_some(),
+            impact: hit.map(|h| (h.pos, h.dir)),
             seed,
             base_pos: tf.translation.to_array(),
             base_rot: tf.rotation.to_array(),
@@ -505,8 +520,13 @@ pub fn step_collapsing(
     let mut finishing: Vec<Entity> = Vec::new();
     let mut frame_cost = 0usize;
     for g in &groups {
-        let cost = (if g.debris_exterior { budget } else { 0 })
-            + (if g.debris_interior { interior_budget } else { 0 });
+        // Lo que solo ha perdido el apoyo cae entero: es un cuerpo, no
+        // decenas. Con el coste de una rotura, medio edificio esperaba en
+        // el aire a que le tocase el turno.
+        let whole = g.blast.is_none()
+            && parcels.as_ref().and_then(|p| p.0.get(&g.parcel)).is_some_and(|p| !p.graph.boxes(g.node).is_empty());
+        let cost = if whole { 4 } else { 0 } + if whole { 0 } else { 1 } * ((if g.debris_exterior { budget } else { 0 })
+            + (if g.debris_interior { interior_budget } else { 0 }));
         if cost > 0 && !finishing.is_empty() && frame_cost + cost > DEBRIS_MAX_PER_FRAME {
             break;
         }
@@ -526,6 +546,8 @@ pub fn step_collapsing(
         }
     }
 
+    let split_exterior: std::collections::HashSet<(city_types::ParcelId, city_types::StructuralNodeId)> =
+        groups.iter().filter(|g| g.debris_exterior).map(|g| (g.parcel, g.node)).collect();
     let mut falling: std::collections::HashMap<(city_types::ParcelId, city_types::StructuralNodeId), (Entity, Transform)> =
         std::collections::HashMap::new();
     for e in finishing {
@@ -563,9 +585,6 @@ pub fn step_collapsing(
                                 }
                             }
                         }
-                        if mesh.layer == MeshLayer::ExteriorLod0 {
-                            commands.entity(body.0).entry::<FallingPiece>().and_modify(|mut f| f.interior_only = false);
-                        }
                     }
                 }
                 continue;
@@ -593,6 +612,21 @@ pub fn step_collapsing(
             meshes.as_deref(),
             materials.as_deref(),
         );
+        let boxed = parcels.as_ref().and_then(|p| p.0.get(&mesh.parcel)).map(|p| p.graph.boxes(mesh.node)).filter(|b| !b.is_empty());
+        if let Some(boxes) = boxed {
+            // Fachada: se rompe con su capa exterior. Suelos y tabiques, que
+            // solo existen por dentro, con la interior.
+            if interior && split_exterior.contains(&(mesh.parcel, mesh.node)) {
+                continue;
+            }
+            let Some(root) = parents.iter_ancestors(child).find_map(|a| roots.get(a).ok()).map(|r| r.1.compute_transform()) else { continue };
+            let panels: Vec<(Transform, Vec3)> = boxes.iter().map(|b| (root * box_transform(b), Vec3::new(b[3], b[4], b[5]))).collect();
+            let impact = col.impact.map(|(p, d)| (Vec3::from_array(p), Vec3::from_array(d)));
+            alive += shatter_panels(
+                &mut commands, &cfg, &mut born, &panels, surfaces, (lo, hi), impact, Vec3::ZERO, alive, col.seed, mesh.parcel, mesh.node, true,
+            );
+            continue;
+        }
         let budget = if interior { (budget / 3).clamp(8, 18) } else { budget };
         let count = |area: f32| fragment_count(area, budget).min(cfg.full_detail_max.saturating_sub(alive).max(8));
         alive += shatter(
@@ -628,6 +662,14 @@ fn spawn_falling(
             )
         })
         .collect();
+    let panels = boxes
+        .iter()
+        .map(|b| {
+            let mut t = box_transform(b);
+            t.translation -= center;
+            (t, Vec3::new(b[3], b[4], b[5]))
+        })
+        .collect();
     let volume: f32 = boxes.iter().map(|b| b[3] * b[4] * b[5]).sum();
     let mut rng = Rng(seed ^ 0x0fa1_1e4d);
     // Vuelca un poco hacia un lado al azar: nada cae a plomo.
@@ -635,18 +677,33 @@ fn spawn_falling(
     let e = commands
         .spawn((
             Name::new("pieza que cae"),
-            FallingPiece { parcel, node, seed, age: 0.0, fastest: 0.0, before: Vec3::ZERO, interior_only: true, broken: false },
+            FallingPiece { parcel, node, seed, age: 0.0, fastest: 0.0, before: Vec3::ZERO, panels, broken: false },
             tf,
             Visibility::default(),
             RigidBody::Dynamic,
             Collider::compound(shapes),
-            Mass((volume * 700.0).clamp(80.0, 6000.0)),
+            (Mass((volume * 700.0).clamp(80.0, 6000.0)), SweptCcd::new().with_filter(CcdFilter::NONE)),
             LinearVelocity(Vec3::new(rng.range(-0.2, 0.2), -0.4, rng.range(-0.2, 0.2))),
             AngularVelocity(spin),
             Friction::new(0.8),
         ))
         .id();
     (e, tf)
+}
+
+/// Con miles de trozos en movimiento, cada paso de física se subdivide menos:
+/// el reparto fino solo se aprecia con pocos cuerpos. Con la calma vuelve al
+/// valor normal de Avian (6).
+pub fn ease_solver(
+    cfg: Res<DebrisConfig>,
+    awake: Query<(), (With<RigidBody>, Without<Sleeping>, Or<(With<Debris>, With<FallingPiece>)>, Without<Frozen>)>,
+    mut substeps: ResMut<SubstepCount>,
+) {
+    let n = awake.iter().count();
+    let want = if n > cfg.busy_bodies * 2 { 3 } else if n > cfg.busy_bodies { 4 } else { 6 };
+    if substeps.0 != want {
+        substeps.0 = want;
+    }
 }
 
 /// Vigila las piezas que caen y las rompe donde chocan.
@@ -690,8 +747,6 @@ pub fn step_falling(
     ready.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut alive = existing.iter().count();
     let mut made = 0usize;
-    // Cuantas más piezas se rompen a la vez, menos trozos por pieza.
-    let budget = (DEBRIS_MAX_PER_BATCH / ready.len()).clamp(10, 40);
     for (_, e) in ready {
         if made >= DEBRIS_MAX_PER_FRAME {
             break;
@@ -699,12 +754,11 @@ pub fn step_falling(
         let Ok((_, f, t, _, children)) = pieces.get(e) else { continue };
         let (surfaces, lo, hi) = node_surfaces(children, &prims, meshes.as_deref(), materials.as_deref());
         let on_ground = t.translation.y < 3.0;
-        let per = if f.interior_only { (budget / 2).max(6) } else { budget };
-        let count = |area: f32| fragment_count(area, per).min(cfg.full_detail_max.saturating_sub(alive).max(8));
-        // Conserva parte de lo que llevaba y lo que no, salpica.
-        let n = shatter(
-            &mut commands, &cfg, &mut born, surfaces, lo, hi, f.interior_only, &count, f.seed, f.parcel, f.node,
-            f.before * Vec3::new(0.7, 0.15, 0.7), on_ground,
+        let panels: Vec<(Transform, Vec3)> = f.panels.iter().map(|(p, size)| (*t * *p, *size)).collect();
+        // Conserva parte de lo que llevaba; lo demás se pierde en el golpe.
+        let n = shatter_panels(
+            &mut commands, &cfg, &mut born, &panels, surfaces, (lo, hi), None,
+            f.before * Vec3::new(0.7, 0.15, 0.7), alive, f.seed, f.parcel, f.node, on_ground,
         );
         alive += n;
         made += n;
@@ -717,6 +771,235 @@ pub fn step_falling(
             commands.entity(e).despawn();
         }
     }
+}
+
+fn spawn_mound(commands: &mut Commands, lo: Vec3, hi: Vec3, mean: Vec3, center: Vec3, spawned: usize, seed0: u32) {
+        // Montículo asentado bajo el nodo: huella del nodo, color medio
+        // apagado hacia gris parduzco. Lo hace crecer `city_render`.
+        let extent = Vec2::new(
+            (hi.x - lo.x).clamp(1.6, 13.0),
+            (hi.z - lo.z).clamp(1.6, 13.0),
+        );
+        let mound_color = mean.lerp(Vec3::new(0.47, 0.41, 0.35), 0.42);
+        commands.spawn((
+            Name::new("montículo de escombros"),
+            RubbleMound {
+                extent: extent.to_array(),
+                height_m: (0.30 + spawned as f32 * 0.005).clamp(0.34, 0.85),
+                color: mound_color.to_array(),
+                seed: seed0,
+            },
+            Transform::from_xyz(center.x, (seed0 % 40) as f32 / 1000.0, center.z),
+            Visibility::default(),
+        ));
+}
+
+/// Colocación de una caja del grafo en coordenadas de la parcela.
+fn box_transform(b: &city_sim::PieceBox) -> Transform {
+    Transform::from_xyz(b[0], b[1], b[2]).with_rotation(Quat::from_rotation_y(b[6]))
+}
+
+/// Punto del triángulo más cercano a `p` (Ericson, «Real-Time Collision
+/// Detection», 5.1.5).
+fn closest_on_triangle(p: Vec3, [a, b, c]: [Vec3; 3]) -> Vec3 {
+    let (ab, ac, ap) = (b - a, c - a, p - a);
+    let (d1, d2) = (ab.dot(ap), ac.dot(ap));
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return a;
+    }
+    let bp = p - b;
+    let (d3, d4) = (ab.dot(bp), ac.dot(bp));
+    if d3 >= 0.0 && d4 <= d3 {
+        return b;
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return a + ab * (d1 / (d1 - d3));
+    }
+    let cp = p - c;
+    let (d5, d6) = (ab.dot(cp), ac.dot(cp));
+    if d6 >= 0.0 && d5 <= d6 {
+        return c;
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return a + ac * (d2 / (d2 - d6));
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
+        return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    }
+    let k = 1.0 / (va + vb + vc);
+    a + ab * (vb * k) + ac * (vc * k)
+}
+
+/// Color de la superficie que se ve en `p` mirando desde `out`.
+fn color_at(surfaces: &[PrimSurface], p: Vec3, out: Vec3, reach_m: f32) -> Option<[f32; 3]> {
+    let mut best: Option<(f32, [f32; 3])> = None;
+    for s in surfaces {
+        for t in &s.tris {
+            if t.normal.dot(out) < 0.3 {
+                continue;
+            }
+            let d = closest_on_triangle(p, t.p).distance_squared(p);
+            if best.is_none_or(|b| d < b.0) {
+                best = Some((d, s.color));
+            }
+        }
+    }
+    best.filter(|b| b.0 < reach_m * reach_m).map(|b| b.1)
+}
+
+/// Persianas, cristales y toldos: astillas finas, no bloques de muro.
+fn is_trim(c: [f32; 3]) -> bool {
+    let (hi, lo) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
+    hi - lo > 0.20 || c[2] > c[0] + 0.06
+}
+
+/// Rompe los paneles de una pieza en trozos irregulares que encajan entre sí.
+/// Con impacto salen despedidos desde él: más cuanto más cerca, los pequeños
+/// más rápido, y un tercio rebota hacia la calle. Devuelve cuántos cuerpos.
+#[allow(clippy::too_many_arguments)]
+fn shatter_panels(
+    commands: &mut Commands,
+    cfg: &DebrisConfig,
+    born: &mut Born,
+    panels: &[(Transform, Vec3)],
+    surfaces: Vec<PrimSurface>,
+    (lo, hi): (Vec3, Vec3),
+    impact: Option<(Vec3, Vec3)>,
+    carried: Vec3,
+    alive: usize,
+    seed0: u32,
+    parcel: city_types::ParcelId,
+    node: city_types::StructuralNodeId,
+    mound: bool,
+) -> usize {
+    if !lo.x.is_finite() {
+        return 0;
+    }
+    let mut rng = Rng(seed0 ^ 0x51ab_cdef);
+    // Con mucho escombro ya en el suelo, menos trozos y más grandes.
+    let crowded = alive > cfg.full_detail_max;
+    let (mut spawned, mut centroid, mut colors) = (0usize, Vec3::ZERO, Vec3::ZERO);
+    for (tf, size) in panels {
+        let (turn, dims) = panel_frame(*size);
+        let frame = Transform { translation: tf.translation, rotation: tf.rotation * turn, scale: Vec3::ONE };
+        let (w, h, thick) = (dims.x, dims.y, dims.z);
+        let side = if is_concrete(size.to_array()) { CONCRETE } else { BRICK };
+        let hit = impact.map(|(p, _)| frame.compute_affine().inverse().transform_point3(p));
+        let near = hit.filter(|l| l.z.abs() < 2.5 && l.x.abs() < w / 2.0 + 1.0 && l.y.abs() < h / 2.0 + 1.0);
+        let area = w * h;
+        let n = match (near.is_some(), crowded) {
+            (true, false) => (area * 2.4).clamp(5.0, 32.0),
+            (true, true) => (area * 1.6).clamp(4.0, 20.0),
+            (false, false) => (area * 1.2).clamp(1.0, 16.0),
+            (false, true) => (area * 0.75).clamp(1.0, 9.0),
+        } as usize;
+        let at = near.map(|l| l.truncate().clamp(-dims.truncate() / 2.0, dims.truncate() / 2.0));
+        // Sin impacto, el golpe contra el suelo también machaca una zona:
+        // así salen mezclados trozos grandes y pequeños.
+        let crushed = at.unwrap_or_else(|| Vec2::new(rng.range(-0.5, 0.5) * w, rng.range(-0.5, 0.5) * h));
+        let seeds = crate::fracture::seeds(w, h, n, Some(crushed), || rng.f32());
+        for cell in crate::fracture::voronoi(w, h, &seeds) {
+            let pos = frame.transform_point(cell.center.extend(0.0));
+            let out = frame.rotation * Vec3::Z;
+            // La caja de un suelo recortado sobresale de su contorno real:
+            // donde no hay suelo no salen trozos.
+            let slab = out.y.abs() > 0.9;
+            let reach_m = if slab { 0.3 } else { 0.8 };
+            let front = color_at(&surfaces, pos + out * thick / 2.0, out, reach_m);
+            let back = color_at(&surfaces, pos - out * thick / 2.0, -out, reach_m);
+            if slab && front.or(back).is_none() && !surfaces.is_empty() {
+                continue;
+            }
+            // Hueco de ventana: ahí no hay muro.
+            if front.or(back).is_some_and(is_trim) {
+                continue;
+            }
+            let (min, max) = cell.outline.iter().fold((Vec2::MAX, Vec2::MIN), |(a, b), p| (a.min(*p), b.max(*p)));
+            let extent = max - min;
+            let reach = extent.max_element();
+            let shade = 0.86 + 0.22 * rng.f32();
+            let tone = |c: [f32; 3]| c.map(|x| (x * shade).min(1.0));
+            let (front, back, side) = (tone(front.unwrap_or(side)), tone(back.unwrap_or(side)), tone(side));
+            let small = (0.45 / reach.max(0.08)).clamp(0.4, 1.7);
+            let mut vel = carried + out * rng.range(-0.5, 0.5) + Vec3::Y * rng.range(-0.8, 0.0);
+            let mut speed = carried.length() * 0.25;
+            if let Some((from, dir)) = impact {
+                let d = pos.distance(from);
+                speed = cfg.blast_speed * (-d / 1.9).exp() * small * rng.range(0.7, 1.3);
+                let along = if rng.f32() < 0.35 { -dir } else { dir };
+                let away = (pos - from).normalize_or(dir);
+                vel += (away * 0.6 + along * 0.7 + Vec3::Y * 0.25) * speed;
+            }
+            let axis = Vec3::new(rng.range(-1.0, 1.0), rng.range(-1.0, 1.0), rng.range(-1.0, 1.0)).normalize_or_zero();
+            let spin = axis * (rng.range(0.2, 1.4) + speed * small * 0.8).min(9.0);
+            born.0 += 1;
+            let seed = born.0.wrapping_mul(0x9e37_79b9) ^ seed0;
+            if reach < 0.24 {
+                commands.spawn((
+                    Crumb { vel: (vel * 1.2).to_array(), spin: spin.to_array(), size: reach * 0.9, color: side, seed, age: 0.0 },
+                    Transform::from_translation(pos).with_rotation(frame.rotation),
+                    Visibility::default(),
+                ));
+                continue;
+            }
+            // Algo encogido: los vecinos nacen sin tocarse.
+            let hull: Vec<Vec3> = cell.outline.iter().flat_map(|p| {
+                let p = *p * 0.94;
+                [p.extend(thick * 0.46), p.extend(-thick * 0.46)]
+            }).collect();
+            let Some(collider) = Collider::convex_hull(&hull) else { continue };
+            centroid += pos;
+            colors += Vec3::from_array(front);
+            commands.spawn((
+                Name::new("debris"),
+                Debris { size: [extent.x, extent.y, thick], parcel, node, color: front, seed },
+                Shard { outline: cell.outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side },
+                Transform::from_translation(pos).with_rotation(frame.rotation),
+                Visibility::default(),
+                (RigidBody::Dynamic, collider, Mass((cell.area * thick * cfg.density).clamp(3.0, 900.0))),
+                LinearVelocity(vel),
+                AngularVelocity(spin),
+                Friction::new(0.9),
+                Restitution::new(0.05),
+                LinearDamping(0.04),
+                AngularDamping(0.35),
+                (SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular }, DEBRIS_CCD),
+            ));
+            spawned += 1;
+        }
+        // Polvo de ladrillo que salta del punto de impacto.
+        if let (Some(at), Some((from, dir))) = (at, impact) {
+            for _ in 0..14 {
+                let away = Vec3::new(rng.range(-1.0, 1.0), rng.range(-0.2, 1.0), rng.range(-1.0, 1.0));
+                born.0 += 1;
+                commands.spawn((
+                    Crumb {
+                        vel: ((away - dir * rng.range(0.2, 1.4)) * rng.range(2.0, 7.0)).to_array(),
+                        spin: (away * 9.0).to_array(),
+                        size: rng.range(0.04, 0.13),
+                        color: side,
+                        seed: born.0.wrapping_mul(0x9e37_79b9),
+                        age: 0.0,
+                    },
+                    Transform::from_translation(frame.transform_point(at.extend(0.0)).lerp(from, 0.4)),
+                    Visibility::default(),
+                ));
+            }
+        }
+    }
+    let trim: Vec<PrimSurface> = surfaces.into_iter().filter(|s| is_trim(s.color)).collect();
+    if !trim.is_empty() {
+        let count = |area: f32| ((area * 1.2) as usize).clamp(2, if crowded { 4 } else { 9 });
+        spawned += shatter(commands, cfg, born, trim, lo, hi, false, &count, seed0 ^ 0x77, parcel, node, carried, false);
+    }
+    if mound && spawned > 0 && centroid != Vec3::ZERO {
+        let n = spawned as f32;
+        spawn_mound(commands, lo, hi, colors / n, centroid / n, spawned, seed0);
+    }
+    spawned
 }
 
 /// Orden de retirada al pasar del tope: primero lo que menos se nota (cm³).
@@ -917,7 +1200,7 @@ fn shatter(
                     LinearDamping(0.04),
                     AngularDamping(0.35),
                     Mass((volume * 900.0).clamp(2.0, 220.0)),
-                    SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular },
+                    (SleepThreshold { linear: cfg.sleep_linear, angular: cfg.sleep_angular }, DEBRIS_CCD),
                 ));
                 spawned += 1;
             }
@@ -925,26 +1208,7 @@ fn shatter(
         if spawned == 0 || !mound {
             return spawned;
         }
-        // Montículo asentado bajo el nodo: huella del nodo, color medio
-        // apagado hacia gris parduzco. Lo hace crecer `city_render`.
-        let extent = Vec2::new(
-            (hi.x - lo.x).clamp(1.6, 13.0),
-            (hi.z - lo.z).clamp(1.6, 13.0),
-        );
-        let mean = color_sum / spawned as f32;
-        let mound_color = mean.lerp(Vec3::new(0.47, 0.41, 0.35), 0.42);
-        let center = centroid / spawned as f32;
-        commands.spawn((
-            Name::new("montículo de escombros"),
-            RubbleMound {
-                extent: extent.to_array(),
-                height_m: (0.30 + spawned as f32 * 0.005).clamp(0.34, 0.85),
-                color: mound_color.to_array(),
-                seed: seed0,
-            },
-            Transform::from_xyz(center.x, (seed0 % 40) as f32 / 1000.0, center.z),
-            Visibility::default(),
-        ));
+        spawn_mound(commands, lo, hi, color_sum / spawned as f32, centroid / spawned as f32, spawned, seed0);
         spawned
 }
 

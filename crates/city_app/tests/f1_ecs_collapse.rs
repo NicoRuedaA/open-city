@@ -74,7 +74,7 @@ fn blasted_node_breaks_in_the_same_frame() {
         let d = WorldDelta::WallBreached { parcel_id: id, node_id: impact, impulse: [0.0; 3] };
         w.resource_mut::<LoadedParcels>().0.get_mut(&id).unwrap().apply(&d, 0.5).unwrap();
         w.resource_mut::<LoadedParcels>().0.get_mut(&id).unwrap().graph.resolve_cascades(None);
-        w.resource_mut::<BlastBreaks>().0.insert((id, impact), 0.0);
+        w.resource_mut::<BlastBreaks>().0.insert((id, impact), city_stream::BlastHit::default());
     }
     app.update();
 
