@@ -90,8 +90,15 @@ Es decir: si otro programa ocupa el procesador, el juego lo nota.
 Se probó a simplificar la física cuando el juego va lento. No mejoró (81-84 fps
 de media, 59-64 en el peor segundo) y se quitó.
 
-Los dos momentos del vídeo, a 1440p: unos 130 fps mirando la plaza y 73 o más
-por segundo mientras cae el monumento.
+Los dos sitios exactos del vídeo, con la versión final (una pasada por caso,
+segundo más lento en fps; en el vídeo bajaban a 17-28 y a 12):
+
+| | 1080p quieto | 1080p disparando | 1440p quieto | 1440p disparando |
+| :--- | ---: | ---: | ---: | ---: |
+| Primer edificio (00:02-00:22), 16 misiles | 162 | 88 | 125 | 83 |
+| Monumento (00:48-00:54), 8 misiles | 139 | 102 | 104 | 79 |
+
+El peor fotograma fue de 25 ms; en el vídeo hubo tirones de 217 a 333 ms.
 
 ## Límites
 
