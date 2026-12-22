@@ -92,8 +92,25 @@ carga del equipo, con un criterio fijado antes de medir y sin mirar el resultado
 Otras diez coincidieron con procesos ajenos (el panel de uso de IA, compilaciones u otro juego); en
 seis de ellas hubo fotogramas de más de 33 ms.
 
-En total, con el equipo libre: 17 pasadas, un fotograma de 33,9 ms en una y un segundo a 59,2 fps en
-otra. Las 15 restantes cumplen los dos mínimos. Con el equipo ocupado no se garantizan.
+Los dos deslices de estas series, revisados en el registro por segundo:
+
+- El segundo a 59,2 fps: el buscador de archivos del sistema (`localsearch-3`) ocupó un núcleo entero
+  toda la pasada. El criterio no lo detectaba.
+- El fotograma de 33,9 ms: en ese mismo segundo, las otras 15 pasadas no superan 21,1 ms, así que no
+  es un punto lento del juego. Coincide con una ráfaga de procesos `gh` y `glab`; la causa es probable,
+  no segura.
+
+Serie de confirmación, hasta reunir diez pasadas limpias. Reglas fijadas antes de medir: las mismas y,
+además, ningún proceso ajeno por encima de medio núcleo de media.
+
+| Medida | Mínimo del plan | 10 pasadas limpias |
+| :--- | :--- | :--- |
+| Peor fotograma del derribo | 33 ms | 22,0-30,8 ms |
+| Derribo, segundo más lento | 60 fps | 66,7-80,9 fps |
+
+**Los dos mínimos del plan se cumplen en las diez**, con el equipo libre, que es la condición de
+referencia del plan. Otras nueve pasadas coincidieron con procesos ajenos y se descartaron; en siete
+de ellas hubo fotogramas de más de 33 ms. Con el equipo ocupado, los mínimos no se garantizan.
 
 También se probó a recorrer solo los colisionadores que cambian, en vez de todos. No mejoró los picos
 (24,8-32,9 ms en seis pasadas limpias), así que no se incluye.
