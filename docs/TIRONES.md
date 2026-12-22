@@ -105,15 +105,21 @@ Misma escena en la RTX 4060 (con los dos últimos arreglos, espera de 20 s; el
 
 | | Antes | Después |
 |:--|--:|--:|
-| Durante el derribo | 42,3 fps | 60,3 fps |
-| Peor fotograma del derribo | 49 ms | 44 ms |
-| Fotogramas de más de 33 ms en el derribo | 55 | 30 |
-| Espera con 5 estrellas | 68,1 fps | 141,8 fps |
-| Peor fotograma de la espera | 33 ms | 20 ms |
-| Física por fotograma en el derribo | 14,4 ms | 7,3 ms |
-| Piezas caídas | 324 | 829 |
+| Durante el derribo | 42,3 fps | 66,5 fps |
+| Peor fotograma del derribo | 49 ms | 42 ms |
+| Fotogramas de más de 33 ms en el derribo | 55 | 3 |
+| Espera con 5 estrellas | 68,1 fps | 145,8 fps |
+| Peor fotograma de la espera | 33 ms | 23 ms |
+| Física por fotograma en el derribo | 14,4 ms | 6,3 ms |
+| Piezas caídas | 324 | 810 |
 
-Con 2.000 trozos despiertos baja unos segundos a 34-38 fps.
+El segundo más lento va a 43 fps. `max_awake` (400) no es un tope duro: fijar
+un trozo en plena caída lo dejaría flotando, así que durante el derribo hay
+hasta 1.700 en movimiento.
+
+Topes comparados (derribo, RTX 4060): 800 activos y 3.000 en total, 58,8 fps;
+400 y 3.000, 66,5 fps; 400 y 1.500, 80,2 fps con peor fotograma de 34 ms, pero
+con la pila más rala. Se deja 400 y 3.000.
 
 En el M1 Pro no se alcanzan los 60 fps. Todos los ajustes están en
 `city_app::config::DestructionConfig`.

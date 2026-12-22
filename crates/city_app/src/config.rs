@@ -62,7 +62,7 @@ impl Default for DestructionConfig {
                 max_total: 3000,
                 full_detail_max: 740,
                 // Despiertos a partir de los que se fijan antes los ya parados.
-                max_awake: 800,
+                max_awake: 400,
                 busy_freeze_s: 0.8,
                 ..default()
             },

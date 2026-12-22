@@ -132,7 +132,7 @@ pub struct Rest {
 
 impl Default for DebrisConfig {
     fn default() -> Self {
-        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0, max_awake: 800, busy_freeze_s: 0.8 }
+        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0, max_awake: 400, busy_freeze_s: 0.8 }
     }
 }
 /// Fragmentos máximos creados en un solo fotograma. Una cascada puede
