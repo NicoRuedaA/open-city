@@ -89,6 +89,8 @@ pub struct KnockedDown {
     floor_y: f32,
     start: Vec3,
     spin: f32,
+    /// Ya ha dejado su mancha.
+    bled: bool,
 }
 
 impl KnockedDown {
@@ -103,6 +105,7 @@ impl KnockedDown {
             floor_y: lying_y(t.translation.y, feet_origin),
             start: t.translation,
             spin: 5.0,
+            bled: false,
         }
     }
 
@@ -119,7 +122,7 @@ impl KnockedDown {
 
 /// Cota del origen con el cuerpo tendido en el suelo.
 fn lying_y(base_y: f32, feet_origin: bool) -> f32 {
-    if feet_origin { base_y + 0.15 } else { base_y - HALF_HEIGHT + 0.32 }
+    base_y + 0.15 - if feet_origin { 0.0 } else { HALF_HEIGHT }
 }
 
 /// Mancha bajo un muerto; se limita el número total.
@@ -601,27 +604,27 @@ fn knocked_down(
             if t.translation.y <= floor {
                 t.translation.y = floor;
                 kd.airborne = false;
-                if vida.as_ref().is_some_and(|v| v.hp <= 0.0) {
-                    if stains.iter().len() >= MAX_STAINS && let Some(old) = stains.iter().min() {
-                        commands.entity(old).despawn();
-                    }
-                    commands.spawn((
-                        Name::new("sangre en el suelo"),
-                        BloodStain,
-                        city_render::destruction::Scorch { radius_m: 0.55, seed: (t.translation.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
-                        Transform::from_xyz(t.translation.x, floor - 0.15 + 0.02, t.translation.z).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
-                        Visibility::default(),
-                    ));
-                }
                 // Tendido de espaldas, orientado según el vuelo.
-                let flat = kd.vel.with_y(0.0).normalize_or_zero();
-                if flat != Vec3::ZERO {
-                    let yaw = Quat::from_rotation_arc(Vec3::NEG_Z, flat);
-                    t.rotation = yaw * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
-                }
+                // Si cayó a plomo o contra una pared, hacia donde se movió.
+                let moved = (t.translation - kd.start).with_y(0.0).normalize_or(Vec3::X);
+                let yaw = Quat::from_rotation_arc(Vec3::NEG_Z, kd.vel.with_y(0.0).normalize_or(moved));
+                t.rotation = yaw * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
             }
             continue;
         }
+            if !kd.bled && vida.as_ref().is_some_and(|v| v.hp <= 0.0) {
+                kd.bled = true;
+                if stains.iter().len() >= MAX_STAINS && let Some(old) = stains.iter().min() {
+                    commands.entity(old).despawn();
+                }
+                commands.spawn((
+                    Name::new("sangre en el suelo"),
+                    BloodStain,
+                    city_render::destruction::Scorch { radius_m: 0.55, seed: (t.translation.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
+                    Transform::from_xyz(t.translation.x, kd.floor_y - 0.15 + 0.02, t.translation.z).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                    Visibility::default(),
+                ));
+            }
         kd.down_s -= dt;
         if kd.down_s > 0.0 {
             continue;

@@ -707,6 +707,11 @@ fn drive_animation(
         }
         let air_target = if pos.y > avatar.ground_y + 0.12 && (vy.abs() > 0.8 || pos.y > avatar.ground_y + 0.2) { 1.0 } else { 0.0 };
         avatar.air += (air_target - avatar.air) * (1.0 - (-dt * 10.0).exp());
+        // Tumbado o dando vueltas por un golpe: el cuerpo no camina.
+        if gt.up().y < 0.6 {
+            avatar.air = 0.0;
+            avatar.speed_smooth = 0.0;
+        }
         let in_air = avatar.air > 0.5;
 
         let clip_speed = IDENTITIES[avatar.identity].1 * avatar.scale.y;

@@ -947,7 +947,7 @@ fn step_projectiles(
     mut flames: Query<&mut Transform, (Without<Projectile>, Without<Pedestrian>, Without<RocketboxPed>)>,
     people: Query<(Entity, &Transform, Option<&Pedestrian>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Projectile>)>,
     walls: Query<&city_stream::StructCollider>,
-    fixed: Query<&RigidBody, Without<city_render::breakable::Breakable>>,
+    (fixed, names): (Query<&RigidBody, Without<city_render::breakable::Breakable>>, Query<&Name>),
     holes: Query<Entity, With<BulletHole>>,
     mut explosions: MessageWriter<Explosion>,
     mut bullets: MessageWriter<BulletHit>,
@@ -1005,7 +1005,7 @@ fn step_projectiles(
                 bullets.write(BulletHit { pos, dir, target, damage, zone });
                 let on_person = target.is_some_and(|t| people.contains(t));
                 let wall = target.and_then(|t| walls.get(t).ok());
-                debug!("bala en {pos:?}, normal {normal:?}, objeto {target:?}, edificio {:?}", wall.map(|w| w.node));
+                debug!("bala en {pos:?}, normal {normal:?}, objeto {target:?} ({:?}), persona {on_person}, edificio {:?}", target.and_then(|t| names.get(t).ok()), wall.map(|w| w.node));
                 // En algo que se mueve, el agujero quedaría flotando.
                 let still = target.is_none() || wall.is_some() || target.and_then(|t| fixed.get(t).ok()) == Some(&RigidBody::Static);
                 spawn_bullet_fx(&mut commands, pos, normal, wall, still, on_person);

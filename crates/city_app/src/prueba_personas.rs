@@ -59,6 +59,9 @@ struct EnCurso {
     disparos: u32,
     coche: Option<Entity>,
     dir: Vec3,
+    /// Lo más cerca que ha pasado el coche (m) y su velocidad ahí.
+    cerca: (f32, f32),
+    antes: Vec3,
 }
 
 #[derive(Resource, Default)]
@@ -158,7 +161,7 @@ pub fn probar(
             return;
         };
         r.usados.insert(e);
-        r.caso = Some(EnCurso { objetivo: e, crowd, vida0: hp, fase: 0, t: ahora, disparos: 0, coche: None, dir });
+        r.caso = Some(EnCurso { objetivo: e, crowd, vida0: hp, fase: 0, t: ahora, disparos: 0, coche: None, dir, cerca: (99.0, 0.0), antes: Vec3::ZERO });
     }
     let c = r.caso.as_mut().unwrap();
     let Ok((_, t, vida, _, tumbado, _)) = gente.get(c.objetivo) else {
@@ -203,10 +206,14 @@ pub fn probar(
                     }
                     c.t = ahora - if arma == WeaponKind::Launcher { 0.0 } else { 0.6 };
                 }
-                2 if ahora - c.t > 1.6 && c.vida0 > 0.0 => {
+                2 if ahora - c.t > 1.4 => {
                     use bevy::render::view::screenshot::{save_to_disk, Screenshot};
                     let _ = std::fs::create_dir_all("logs");
                     commands.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("logs/persona-{}.png", r.turno)));
+                    c.fase = 3;
+                    c.t = ahora;
+                }
+                3 if ahora - c.t > 0.5 => {
                     mouse.release(MouseButton::Right);
                     fin = Some(format!("{} disparos", c.disparos));
                 }
@@ -236,6 +243,11 @@ pub fn probar(
             }
             2 => {
                 if let Ok(p) = fisicos.get(c.coche.unwrap()) && !tumbado {
+                    let d = p.translation.distance(suelo.with_y(p.translation.y));
+                    if d < c.cerca.0 {
+                        c.cerca = (d, p.translation.distance(c.antes) / time.delta_secs().max(1e-3));
+                    }
+                    c.antes = p.translation;
                     let hacia = (suelo - p.translation).with_y(0.0).normalize_or(Vec3::X);
                     commands.entity(c.coche.unwrap()).insert((LinearVelocity(hacia * v), Rotation(Quat::from_rotation_arc(Vec3::NEG_Z, hacia))));
                 }
@@ -247,7 +259,7 @@ pub fn probar(
             3 if ahora - c.t > 1.5 => {
                 driving.0 = None;
                 commands.entity(c.coche.unwrap()).despawn();
-                fin = Some(String::new());
+                fin = Some(format!("el coche pasó a {:.1} m del centro, a {:.1} m/s", c.cerca.0, c.cerca.1));
             }
             _ => {}
         },
