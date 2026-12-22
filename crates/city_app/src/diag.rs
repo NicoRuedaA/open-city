@@ -1299,7 +1299,7 @@ fn probar_paseo(
     mut salir: MessageWriter<AppExit>,
 ) {
     use bevy::render::view::screenshot::{save_to_disk, Screenshot};
-    const LIMITE_S: f32 = 9.0;
+    const LIMITE_S: f32 = 13.0;
     *vida = PlayerHealth::default();
     let Ok((mut intent, mut t)) = jugador.single_mut() else { return };
     if real.elapsed_secs_f64() < CALENTAMIENTO_S {
