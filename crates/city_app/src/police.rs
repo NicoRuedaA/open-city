@@ -200,11 +200,11 @@ struct Beacon {
 
 #[derive(Resource)]
 struct CarVisual {
-    body: Handle<Mesh>,
-    cabin: Handle<Mesh>,
+    kit: city_render::car::CarKit,
     lamp: Handle<Mesh>,
+    bar: Handle<Mesh>,
     white: Handle<StandardMaterial>,
-    glass: Handle<StandardMaterial>,
+    black: Handle<StandardMaterial>,
     /// Apagada, azul encendida, roja encendida.
     lamps: [Handle<StandardMaterial>; 3],
 }
@@ -293,15 +293,15 @@ fn dispatch(
         if let (Some(mut meshes), Some(mut materials)) = (meshes, materials) {
             let lamp = |m: &mut Assets<StandardMaterial>, c: Color, e: LinearRgba| m.add(StandardMaterial { base_color: c, emissive: e, ..default() });
             commands.insert_resource(CarVisual {
-                body: meshes.add(Cuboid::new(VEHICLE_WIDTH_M, CAR_HEIGHT - 0.4, VEHICLE_LENGTH_M)),
-                cabin: meshes.add(Cuboid::new(VEHICLE_WIDTH_M - 0.2, 0.5, VEHICLE_LENGTH_M * 0.5)),
-                lamp: meshes.add(Cuboid::new(0.5, 0.15, 0.25)),
-                white: materials.add(Color::srgb(0.92, 0.92, 0.95)),
-                glass: materials.add(Color::srgb(0.1, 0.12, 0.15)),
+                kit: city_render::car::CarKit::new(&mut meshes, &mut materials),
+                lamp: meshes.add(Cuboid::new(0.42, 0.11, 0.22)),
+                bar: meshes.add(Cuboid::new(1.10, 0.035, 0.26)),
+                white: materials.add(city_render::car::car_paint(0.90, 0.91, 0.93)),
+                black: materials.add(Color::srgb(0.06, 0.06, 0.07)),
                 lamps: [
                     lamp(&mut materials, Color::srgb(0.2, 0.2, 0.25), LinearRgba::BLACK),
-                    lamp(&mut materials, Color::srgb(0.1, 0.3, 1.0), LinearRgba::rgb(0.3, 0.8, 6.0)),
-                    lamp(&mut materials, Color::srgb(1.0, 0.1, 0.1), LinearRgba::rgb(6.0, 0.3, 0.3)),
+                    lamp(&mut materials, Color::srgb(0.1, 0.3, 1.0), LinearRgba::rgb(300.0, 900.0, 7000.0)),
+                    lamp(&mut materials, Color::srgb(1.0, 0.1, 0.1), LinearRgba::rgb(7000.0, 250.0, 250.0)),
                 ],
             });
         }
@@ -385,10 +385,13 @@ fn dispatch(
             ));
             if let Some(vis) = visual.as_ref() {
                 e.with_children(|p| {
-                    p.spawn((Mesh3d(vis.body.clone()), MeshMaterial3d(vis.white.clone()), Transform::from_xyz(0.0, -0.2, 0.0)));
-                    p.spawn((Mesh3d(vis.cabin.clone()), MeshMaterial3d(vis.glass.clone()), Transform::from_xyz(0.0, 0.5, 0.3)));
-                    p.spawn((Beacon { blue: true }, Mesh3d(vis.lamp.clone()), MeshMaterial3d(vis.lamps[0].clone()), Transform::from_xyz(-0.3, 0.83, 0.3)));
-                    p.spawn((Beacon { blue: false }, Mesh3d(vis.lamp.clone()), MeshMaterial3d(vis.lamps[0].clone()), Transform::from_xyz(0.3, 0.83, 0.3)));
+                    use city_render::car::{CarKit, CarModel};
+                    vis.kit.spawn(p, CarModel::Suv, &vis.white, true);
+                    let y = CarKit::roof_y(CarModel::Suv);
+                    p.spawn((Mesh3d(vis.bar.clone()), MeshMaterial3d(vis.black.clone()), Transform::from_xyz(0.0, y + 0.03, 0.2)));
+                    for (blue, x) in [(true, -0.30), (false, 0.30)] {
+                        p.spawn((Beacon { blue }, Mesh3d(vis.lamp.clone()), MeshMaterial3d(vis.lamps[0].clone()), Transform::from_xyz(x, y + 0.10, 0.2)));
+                    }
                 });
             }
             n += 1;

@@ -53,6 +53,7 @@ mod facades;
 mod furniture;
 mod garden;
 mod monument;
+mod skyline;
 mod streets;
 
 use city_proto::{FacadeStyle, FacadeTone};
@@ -199,7 +200,7 @@ fn tex_mat(
 
 /// Material con color, relieve y rugosidad de Poly Haven. El relieve solo se
 /// ve en mallas con tangentes.
-fn ktx_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name: &str, uv_scale: f32, tint: Color) -> Handle<StandardMaterial> {
+pub(crate) fn ktx_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name: &str, uv_scale: f32, tint: Color) -> Handle<StandardMaterial> {
     let arm = polyhaven_texture(assets, &format!("{name}_arm"), false);
     materials.add(StandardMaterial {
         base_color: tint,
@@ -734,6 +735,7 @@ pub fn spawn_plaza(
         shared_meshes: Default::default(),
     };
     ground(&mut b);
+    skyline::skyline(&mut b);
     monument::monument(&mut b);
     monument_garden(&mut b);
     landmarks(&mut b);
@@ -746,6 +748,10 @@ pub fn spawn_plaza(
     crate::interior::spawn_pisos_hero(commands, meshes, materials, assets);
     raised
 }
+
+/// Estanque del monumento (centro y medios ejes), sin contar el pretil.
+pub const POOL_CENTER: Vec2 = monument::CENTER;
+pub const POOL_HALF: Vec2 = Vec2::new(15.6, 9.3);
 
 fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> {
     (0..n)

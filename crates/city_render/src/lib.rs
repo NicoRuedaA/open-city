@@ -1,6 +1,7 @@
 //! Render (documento 02 §3, regla 7): observa el estado autoritativo sin mutarlo.
 
 pub mod breakable;
+pub mod car;
 pub mod batch;
 pub mod destruction;
 pub mod facade_materials;
@@ -10,7 +11,10 @@ pub mod pile;
 pub mod meshy;
 pub mod plaza;
 pub mod polyhaven;
+pub mod district;
 pub mod roads;
+pub(crate) mod shape;
+pub mod water;
 
 use bevy::prelude::*;
 use bevy::camera::primitives::Aabb;
@@ -29,11 +33,14 @@ impl Plugin for CityRenderPlugin {
             Update,
             pile::join_still_debris.run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
         );
-        app.add_message::<city_stream::RubbleHit>();
+        app.add_message::<city_stream::RubbleHit>().add_message::<water::Splash>();
         // En los tests no hay gráfica: sin ella no se registra el material.
         if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
             bevy::asset::embedded_asset!(app, "puff.wesl");
             app.add_plugins(MaterialPlugin::<destruction::PuffMaterial>::default());
+            bevy::asset::embedded_asset!(app, "water.wesl");
+            app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
+                .add_systems(Update, (water::dress_pool, water::splash).chain());
         }
         app.add_systems(
             Update,
@@ -44,6 +51,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::step_puffs,
                 destruction::step_crumbs,
                 destruction::step_leaves,
+                car::spin_wheels,
                 destruction::step_shockwaves,
                 (destruction::rubble_hits, destruction::debris_dust).chain(),
                 destruction::grow_mounds,
@@ -62,7 +70,7 @@ impl Plugin for CityRenderPlugin {
         // cargar): los grupos se hacen por material.
         app.init_resource::<facade_materials::FacadeMaterials>().add_systems(
             Update,
-            facade_materials::dress_facades
+            (facade_materials::dress_facades, district::dress_district)
                 .run_if(resource_exists::<Assets<StandardMaterial>>.and_then(resource_exists::<AssetServer>)),
         );
         app.add_systems(

@@ -1021,11 +1021,11 @@ fn step_projectiles(
                 commands.spawn((
                     Name::new("quemado en el suelo"),
                     Scorch {
-                        radius_m: 0.95,
+                        radius_m: 2.6,
                         seed: ((pos.x * 13.0) as i32).unsigned_abs()
                             ^ ((pos.z * 7.0) as i32).unsigned_abs(),
-                        strength: 0.42,
-                        color: [0.07, 0.06, 0.05],
+                        strength: 0.80,
+                        color: [0.035, 0.030, 0.026],
                     },
                     Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
                         .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
@@ -1240,8 +1240,8 @@ pub(crate) fn spawn_blast_fx(
         let mats = [(1.0, 0.62, 0.22, 9.0), (1.0, 0.45, 0.10, 6.0), (0.85, 0.25, 0.04, 3.0), (0.35, 0.08, 0.02, 0.8)]
             .map(|(r, g, b, k)| {
                 materials.add(StandardMaterial {
-                    base_color: Color::srgb(r, g, b),
-                    emissive: LinearRgba::rgb(r * k, g * g * k, b * b * k),
+                    // Más claro que el blanco: es lo que enciende el resplandor.
+                    base_color: LinearRgba::rgb(r * k, g * g * k, b * b * k).into(),
                     unlit: true,
                     ..default()
                 })
@@ -1252,7 +1252,7 @@ pub(crate) fn spawn_blast_fx(
         let vel = (rng.dir() + back * 0.85).normalize_or_zero() * rng.range(5.0, 16.0)
             + Vec3::Y * rng.range(1.0, 4.0);
         commands.spawn((
-            Spark { vel, age: 0.0, life: rng.range(0.35, 1.1), width: rng.range(0.010, 0.022) },
+            Spark { vel, age: 0.0, life: rng.range(0.35, 1.1), width: rng.range(0.018, 0.045) },
             Mesh3d(spark_mesh.clone()),
             MeshMaterial3d(spark_mats[0].clone()),
             bevy::light::NotShadowCaster,
@@ -1346,7 +1346,7 @@ fn step_fx(
         // Trazo a lo largo de la velocidad, más corto cuanto más despacio.
         let u = spark.age / spark.life;
         let w = spark.width * (1.0 - 0.6 * u);
-        t.scale = Vec3::new(w, w, (spark.vel.length() * 0.028).clamp(w, 0.42));
+        t.scale = Vec3::new(w, w, (spark.vel.length() * 0.034).clamp(w, 0.55));
         if let Ok(dir) = Dir3::new(spark.vel) {
             t.rotation = Quat::from_rotation_arc(Vec3::Z, *dir);
         }

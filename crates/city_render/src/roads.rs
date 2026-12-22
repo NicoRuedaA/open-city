@@ -25,8 +25,8 @@ pub fn spawn_district_roads(
         return crate::plaza::spawn_plaza(commands, meshes, materials, assets);
     }
     let mut raised = Vec::new();
-    let road_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.18, 0.18, 0.2), perceptual_roughness: 0.9, ..default() });
-    let walk_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.6, 0.6, 0.58), perceptual_roughness: 0.95, ..default() });
+    let road_mat = crate::plaza::ktx_mat(materials, assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89));
+    let walk_mat = crate::plaza::ktx_mat(materials, assets, "acera", 1.0, Color::srgb(0.84, 0.83, 0.82));
     let block_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.32, 0.42, 0.28), perceptual_roughness: 1.0, ..default() });
     let o = district.min_chunk().origin_m();
     let m = MODULE_SIZE_M;
@@ -39,7 +39,11 @@ pub fn spawn_district_roads(
         }
         commands.spawn((
             RoadPiece,
-            Mesh3d(meshes.add(Cuboid::new(sx, top - bottom, sz))),
+            Mesh3d(meshes.add(
+                crate::district::world_uv(Cuboid::new(sx, top - bottom, sz).into(), Vec3::new(cx, 0.0, cz), 4.0)
+                    .with_generated_tangents()
+                    .expect("malla con normales y UV"),
+            )),
             MeshMaterial3d(mat.clone()),
             Transform::from_xyz(cx, (top + bottom) / 2.0, cz),
         ));

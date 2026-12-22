@@ -299,6 +299,8 @@ fn setup(
         Camera3d::default(),
         bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
             fov: 1.02,
+            // La sierra del horizonte está a 2,5 km.
+            far: 6000.0,
             ..default()
         }),
         bevy::camera::Exposure { ev100: 9.75 },
@@ -323,10 +325,10 @@ fn setup(
         // Bruma mediterránea ligera: profundidad entre la plaza y los
         // bloques del fondo sin lavar el primer plano (foto de Nico).
         bevy::pbr::DistanceFog {
-            color: Color::srgba(0.62, 0.74, 0.90, 0.55),
+            color: Color::srgba(0.66, 0.76, 0.90, 0.88),
             directional_light_color: Color::srgba(1.0, 0.90, 0.72, 0.35),
             directional_light_exponent: 24.0,
-            falloff: bevy::pbr::FogFalloff::Linear { start: 150.0, end: 560.0 },
+            falloff: bevy::pbr::FogFalloff::Exponential { density: 0.0008 },
         },
         Transform::default(),
     )).id();
@@ -335,15 +337,29 @@ fn setup(
     if std::env::var_os("OC_SIN_PREPASO").is_none() {
         commands.entity(camera).insert(bevy::core_pipeline::prepass::DepthPrepass);
     }
+    // Resplandor de lo que brilla de verdad: fuego, chispas, faros y sirenas.
+    commands.entity(camera).insert((
+        bevy::camera::Hdr,
+        bevy::post_process::bloom::Bloom { intensity: 0.035, low_frequency_boost: 0.35, ..bevy::post_process::bloom::Bloom::NATURAL },
+    ));
     // Sombra de contacto fina (SSAO): asienta los escombros en el suelo.
     // Obliga a cambiar el suavizado de bordes MSAA por FXAA. `OC_SSAO=0` la
     // quita (2,7 ms menos por fotograma en un M1 Pro).
     if std::env::var("OC_SSAO").map_or(true, |v| v != "0") {
         commands.entity(camera).insert((
-            bevy::pbr::ScreenSpaceAmbientOcclusion::default(),
+            bevy::pbr::ScreenSpaceAmbientOcclusion { radius: 1.3, constant_object_thickness: 0.5, ..default() },
             bevy::render::view::Msaa::Off,
-            bevy::anti_alias::fxaa::Fxaa::default(),
         ));
+        // Suavizado que promedia varios fotogramas: quita el parpadeo de
+        // rejas y ventanas lejanas. `OC_TAA=0` vuelve al de antes.
+        if std::env::var("OC_TAA").map_or(true, |v| v != "0") {
+            commands.entity(camera).insert((
+                bevy::anti_alias::taa::TemporalAntiAliasing::default(),
+                bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening { sharpening_strength: 0.35, ..default() },
+            ));
+        } else {
+            commands.entity(camera).insert(bevy::anti_alias::fxaa::Fxaa::default());
+        }
     }
 }
 

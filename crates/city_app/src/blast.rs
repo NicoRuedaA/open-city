@@ -126,7 +126,7 @@ impl Plugin for BlastPlugin {
                 (
                     (setup_props, setup_people),
                     burn_cars.in_set(ExplosionSet),
-                    ((hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    ((hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props, fall_in_water).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
                     thicken_falling,
                 )
@@ -407,6 +407,41 @@ fn crush_props(
             shatter(&mut commands, t, b, dir, 1.5);
             commands.entity(e).despawn();
         }
+    }
+}
+
+/// Lo que cruza la superficie del estanque hacia abajo salpica, y quien anda
+/// por él deja ondas.
+#[allow(clippy::type_complexity)]
+fn fall_in_water(
+    time: Res<Time>,
+    mut step: Local<f32>,
+    mut splashes: MessageWriter<city_render::water::Splash>,
+    bodies: Query<(&Transform, &LinearVelocity, Option<&Mass>), (With<RigidBody>, Without<Sleeping>)>,
+    player: Query<(&Transform, &LinearVelocity), With<city_physics::character::PlayerCharacter>>,
+) {
+    use city_render::water::{Splash, LEVEL_M};
+    let inside = |p: Vec3| {
+        let d = (p.xz() - city_render::plaza::POOL_CENTER) / city_render::plaza::POOL_HALF;
+        d.length_squared() < 1.0
+    };
+    let dt = time.delta_secs();
+    for (t, v, mass) in &bodies {
+        let p = t.translation;
+        if v.0.y < -1.2 && p.y - 0.2 <= LEVEL_M && p.y - 0.2 - v.0.y * dt > LEVEL_M && inside(p) {
+            let mass = mass.map_or(20.0, |m| m.0);
+            splashes.write(Splash { pos: p, strength: (0.25 + (mass * -v.0.y / 2500.0).sqrt()).min(1.2) });
+        }
+    }
+    *step -= dt;
+    if let Ok((t, v)) = player.single()
+        && *step <= 0.0
+        && t.translation.y < 1.3
+        && v.0.xz().length() > 0.6
+        && inside(t.translation)
+    {
+        *step = 0.34;
+        splashes.write(Splash { pos: t.translation, strength: 0.22 });
     }
 }
 
@@ -715,8 +750,16 @@ fn burn_cars(
     mut cars: Query<(Entity, &Transform, &mut VehicleDamage), (With<Burning>, Without<Wreck>)>,
     children: Query<&Children>,
     painted: Query<(), With<MeshMaterial3d<StandardMaterial>>>,
+    glass: Query<(), With<city_render::car::CarGlass>>,
+    images: Option<ResMut<Assets<Image>>>,
     mut charred: Local<Option<Handle<StandardMaterial>>>,
 ) {
+    // La chapa quemada se prepara antes de que haga falta, sin tirón.
+    if charred.is_none()
+        && let Some(mut images) = images
+    {
+        *charred = Some(materials.add(city_render::destruction::burnt_metal(&mut images)));
+    }
     for (e, t, mut dmg) in &mut cars {
         dmg.hurt(BURN_PER_S * time.delta_secs());
         if dmg.health > 0.0 {
@@ -731,6 +774,11 @@ fn burn_cars(
             })
             .clone();
         for part in std::iter::once(e).chain(children.iter_descendants(e)).filter(|p| painted.contains(*p)) {
+            // Las lunas saltan con el fuego.
+            if glass.contains(part) {
+                commands.entity(part).insert(Visibility::Hidden);
+                continue;
+            }
             commands.entity(part).insert(MeshMaterial3d(mat.clone()));
         }
         commands.entity(e).remove::<Burning>().insert(Wreck(0.0));

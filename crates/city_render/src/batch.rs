@@ -44,15 +44,17 @@ struct Buf {
     uv: Vec<[f32; 2]>,
     /// Solo si las traen todas las mallas de este material.
     tangent: Vec<[f32; 4]>,
+    /// Vacío si ninguna malla trae color por vértice.
+    color: Vec<[f32; 4]>,
     index: Vec<u32>,
     material: Option<Handle<StandardMaterial>>,
 }
 
 impl Buf {
     /// Añade una malla colocada en `tf`. `false` si trae algo que no se
-    /// sabe unir (color por vértice, segunda textura…).
+    /// sabe unir (huesos, segunda textura…).
     fn add(&mut self, mesh: &Mesh, tf: &Affine3A) -> bool {
-        let known = [Mesh::ATTRIBUTE_POSITION.id, Mesh::ATTRIBUTE_NORMAL.id, Mesh::ATTRIBUTE_UV_0.id, Mesh::ATTRIBUTE_TANGENT.id];
+        let known = [Mesh::ATTRIBUTE_POSITION.id, Mesh::ATTRIBUTE_NORMAL.id, Mesh::ATTRIBUTE_UV_0.id, Mesh::ATTRIBUTE_TANGENT.id, Mesh::ATTRIBUTE_COLOR.id];
         if !mesh.asset_usage.contains(RenderAssetUsages::MAIN_WORLD)
             || mesh.primitive_topology() != PrimitiveTopology::TriangleList
             || mesh.attributes().any(|(a, _)| !known.contains(&a.id)) {
@@ -70,6 +72,14 @@ impl Buf {
         match mesh.attribute(Mesh::ATTRIBUTE_UV_0) {
             Some(VertexAttributeValues::Float32x2(uv)) => self.uv.extend(uv),
             _ => self.uv.extend(std::iter::repeat_n([0.0; 2], pos.len())),
+        }
+        match mesh.attribute(Mesh::ATTRIBUTE_COLOR) {
+            Some(VertexAttributeValues::Float32x4(color)) => {
+                self.color.resize(base as usize, [1.0; 4]);
+                self.color.extend(color);
+            }
+            _ if !self.color.is_empty() => self.color.resize(self.pos.len(), [1.0; 4]),
+            _ => {}
         }
         let mirrored = tf.matrix3.determinant() < 0.0;
         // Con una sola malla sin tangentes se dejan todas: medio material
@@ -104,6 +114,7 @@ impl Buf {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normal)
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
             .with_inserted_indices(Indices::U32(self.index));
+        let mesh = if self.color.is_empty() { mesh } else { mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.color) };
         if tangents { mesh.with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, self.tangent) } else { mesh }
     }
 }

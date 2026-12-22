@@ -105,80 +105,6 @@ const PLAZA_CARS: usize = 34;
 const BUS_LENGTH: f32 = 12.2;
 const BUS_WIDTH: f32 = 2.55;
 
-struct CarMeshes {
-    body: Handle<Mesh>,
-    cabin: Handle<Mesh>,
-    roof: Handle<Mesh>,
-    wheel: Handle<Mesh>,
-    light_bar: Handle<Mesh>,
-    bumper: Handle<Mesh>,
-    glass: Handle<StandardMaterial>,
-    tyre: Handle<StandardMaterial>,
-    dark: Handle<StandardMaterial>,
-    headlight: Handle<StandardMaterial>,
-    taillight: Handle<StandardMaterial>,
-}
-
-fn car_meshes(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> CarMeshes {
-    CarMeshes {
-        body: meshes.add(Cuboid::new(VEHICLE_WIDTH_M, 0.72, VEHICLE_LENGTH_M)),
-        cabin: meshes.add(Cuboid::new(VEHICLE_WIDTH_M - 0.2, 0.5, 1.95)),
-        roof: meshes.add(Cuboid::new(VEHICLE_WIDTH_M - 0.14, 0.08, 2.0)),
-        wheel: meshes.add(Cylinder::new(0.34, 0.24)),
-        light_bar: meshes.add(Cuboid::new(1.4, 0.14, 0.06)),
-        bumper: meshes.add(Cuboid::new(VEHICLE_WIDTH_M + 0.04, 0.22, 0.18)),
-        glass: materials.add(Color::srgb(0.1, 0.12, 0.15)),
-        tyre: materials.add(Color::srgb(0.05, 0.05, 0.06)),
-        dark: materials.add(Color::srgb(0.16, 0.16, 0.18)),
-        headlight: materials.add(StandardMaterial {
-            base_color: Color::srgb(1.0, 0.97, 0.85),
-            emissive: LinearRgba::rgb(2.2, 2.0, 1.5),
-            ..default()
-        }),
-        taillight: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.7, 0.08, 0.08),
-            emissive: LinearRgba::rgb(1.6, 0.15, 0.15),
-            ..default()
-        }),
-    }
-}
-
-/// Carrocería procedural compartida: cuerpo, cabina acristalada con techo,
-/// ruedas, faros, pilotos y paragolpes. El frente mira a −Z local.
-fn spawn_car_visuals(
-    parent: &mut ChildSpawnerCommands,
-    m: &CarMeshes,
-    body_mat: &Handle<StandardMaterial>,
-) {
-    parent.spawn((Mesh3d(m.body.clone()), MeshMaterial3d(body_mat.clone()), Transform::from_xyz(0.0, -0.13, 0.0)));
-    parent.spawn((Mesh3d(m.cabin.clone()), MeshMaterial3d(m.glass.clone()), Transform::from_xyz(0.0, 0.38, 0.3)));
-    parent.spawn((Mesh3d(m.roof.clone()), MeshMaterial3d(body_mat.clone()), Transform::from_xyz(0.0, 0.66, 0.3)));
-    for x in [-0.82f32, 0.82] {
-        for z in [-1.45f32, 1.45] {
-            parent.spawn((
-                Mesh3d(m.wheel.clone()),
-                MeshMaterial3d(m.tyre.clone()),
-                Transform::from_xyz(x, -0.41, z).with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
-            ));
-        }
-    }
-    for x in [-0.55f32, 0.55] {
-        parent.spawn((
-            Mesh3d(m.light_bar.clone()),
-            MeshMaterial3d(m.headlight.clone()),
-            Transform::from_xyz(x, -0.02, -2.26).with_scale(Vec3::new(0.32, 1.0, 1.0)),
-        ));
-        parent.spawn((
-            Mesh3d(m.light_bar.clone()),
-            MeshMaterial3d(m.taillight.clone()),
-            Transform::from_xyz(x, -0.02, 2.26).with_scale(Vec3::new(0.32, 1.0, 1.0)),
-        ));
-    }
-    for z in [-2.28f32, 2.28] {
-        parent.spawn((Mesh3d(m.bumper.clone()), MeshMaterial3d(m.dark.clone()), Transform::from_xyz(0.0, -0.38, z)));
-    }
-}
-
 /// Hueco libre en un carril para colocar bus/taxi sin solapar el tráfico ya
 /// repartido al azar: primer candidato sin vehículos a 20 m en el carril.
 fn free_s(sim: &TrafficSim, lane: city_sim::traffic::LaneId, candidates: &[f32]) -> f32 {
@@ -225,9 +151,10 @@ fn spawn_traffic(
     plaza.set_destination_lane(bus_id, stop0.lane, stop0.s);
     commands.insert_resource(BusState { id: bus_id, stop: 0, dwell: 0.0 });
 
-    let car = car_meshes(&mut meshes, &mut materials);
-    let colors = [(0.2, 0.3, 0.6), (0.85, 0.85, 0.8), (0.15, 0.15, 0.15), (0.6, 0.6, 0.62), (0.3, 0.5, 0.3), (0.8, 0.6, 0.2)];
-    let mats: Vec<_> = colors.iter().map(|&(r, g, b)| materials.add(Color::srgb(r, g, b))).collect();
+    let car = city_render::car::CarKit::new(&mut meshes, &mut materials);
+    // Lo que se ve por la calle: blancos, grises y negros, y algún color.
+    let colors = [(0.88, 0.88, 0.86), (0.10, 0.20, 0.42), (0.55, 0.56, 0.58), (0.09, 0.09, 0.10), (0.62, 0.08, 0.07), (0.82, 0.80, 0.74), (0.24, 0.26, 0.28), (0.16, 0.32, 0.24), (0.80, 0.52, 0.10)];
+    let mats: Vec<_> = colors.iter().map(|&(r, g, b)| materials.add(city_render::car::car_paint(r, g, b))).collect();
     for (sim_idx, sim) in sims.iter().enumerate() {
         for v in &sim.vehicles {
             let (c, d) = sim.pose(v);
@@ -275,7 +202,7 @@ fn spawn_traffic(
                 );
             } else {
                 let mat = &mats[(v.id as usize + sim_idx * 3) % mats.len()];
-                commands.entity(entity).with_children(|p| spawn_car_visuals(p, &car, mat));
+                commands.entity(entity).with_children(|p| car.spawn(p, city_render::car::CarModel::pick(v.id as usize / 2 + sim_idx), mat, false));
             }
         }
     }

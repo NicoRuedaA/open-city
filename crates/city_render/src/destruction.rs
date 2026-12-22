@@ -222,6 +222,46 @@ fn cloud_noise(mut p: Vec2) -> f32 {
     sum / total
 }
 
+/// Chapa quemada: hollín, ceniza clara y óxido a manchas.
+pub fn burnt_metal(images: &mut Assets<Image>) -> StandardMaterial {
+    const N: u32 = 256;
+    let mut data = Vec::with_capacity((N * N * 4) as usize);
+    for y in 0..N {
+        for x in 0..N {
+            // Se mezcla consigo misma en el borde para poder repetirla.
+            let p = Vec2::new(x as f32, y as f32) / N as f32;
+            let tiled = |f: f32, o: f32| {
+                let n = |q: Vec2| cloud_noise(q * f + o);
+                let (a, b) = (n(p).lerp(n(p - Vec2::X), p.x), n(p - Vec2::Y).lerp(n(p - Vec2::ONE), p.x));
+                a.lerp(b, p.y)
+            };
+            let (rust, ash) = (smooth(0.50, 0.64, tiled(3.0, 7.0)), smooth(0.56, 0.68, tiled(5.0, 31.0)));
+            let grain = 0.8 + 0.4 * tiled(19.0, 3.0);
+            let c = mix(mix([0.075, 0.068, 0.064], [0.36, 0.17, 0.085], rust * 0.85), [0.42, 0.40, 0.38], ash * 0.7);
+            data.extend(c.map(|v| (v * grain * 255.0).min(255.0) as u8));
+            data.push(255);
+        }
+    }
+    let mut image = Image::new(
+        Extent3d { width: N, height: N, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = bevy::image::ImageSampler::Descriptor(bevy::image::ImageSamplerDescriptor {
+        address_mode_u: bevy::image::ImageAddressMode::Repeat,
+        address_mode_v: bevy::image::ImageAddressMode::Repeat,
+        ..bevy::image::ImageSamplerDescriptor::linear()
+    });
+    StandardMaterial { base_color_texture: Some(images.add(image)), perceptual_roughness: 0.88, metallic: 0.3, cull_mode: None, double_sided: true, ..default() }
+}
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// Bocanada: grumos de nube que se comen el borde del disco, con zonas más
 /// claras y más oscuras para que tenga volumen.
 fn radial_texture(images: &mut Assets<Image>, variant: u8, scorch: bool) -> Handle<Image> {
