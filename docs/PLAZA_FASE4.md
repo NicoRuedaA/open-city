@@ -81,8 +81,22 @@ Antes y ahora, en pasadas alternas:
 La última pareja a 1920x1080 (24,9 y 2,9) salió con tirones en las dos versiones. Ahí no se registró
 la carga, así que la causa es probable, no segura.
 
-Se cumple el mínimo de 60 fps cuando el equipo no está ocupado con otra cosa. El de 33 ms se cumple
-en siete de ocho pasadas; en la otra, un solo fotograma se pasó por 0,9 ms.
+Segunda serie, a 1920x1080, con la misma versión. Una pasada cuenta como limpia según el registro de
+carga del equipo, con un criterio fijado antes de medir y sin mirar el resultado:
+
+| Medida | Mínimo del plan | 9 pasadas limpias |
+| :--- | :--- | :--- |
+| Peor fotograma del derribo | 33 ms | 23,4-31,2 ms |
+| Derribo, segundo más lento | 60 fps | 71,1-80,1 fps en ocho; 59,2 en una |
+
+Otras diez coincidieron con procesos ajenos (el panel de uso de IA, compilaciones u otro juego); en
+seis de ellas hubo fotogramas de más de 33 ms.
+
+En total, con el equipo libre: 17 pasadas, un fotograma de 33,9 ms en una y un segundo a 59,2 fps en
+otra. Las 15 restantes cumplen los dos mínimos. Con el equipo ocupado no se garantizan.
+
+También se probó a recorrer solo los colisionadores que cambian, en vez de todos. No mejoró los picos
+(24,8-32,9 ms en seis pasadas limpias), así que no se incluye.
 
 ## Lo que sigue desentonando
 
