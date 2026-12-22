@@ -118,10 +118,15 @@ pub fn spawn_vehicle(commands: &mut Commands, transform: Transform) -> Entity {
 fn vehicle_forces(
     time: Res<Time>,
     spatial: SpatialQuery,
-    mut q: Query<(Entity, &mut Vehicle, &VehicleIntent, &GlobalTransform, Forces)>,
+    mut q: Query<(Entity, &mut Vehicle, &VehicleIntent, &GlobalTransform, &Mass, &ComputedMass, Forces)>,
 ) {
     let dt = time.delta_secs().max(1e-4);
-    for (e, mut vehicle, intent, gt, mut forces) in &mut q {
+    for (e, mut vehicle, intent, gt, mass, computed, mut forces) in &mut q {
+        // Recién convertido en físico, Avian aún no ha aplicado su masa: guarda la del volumen del
+        // colisionador (12 kg) y la suspensión, pensada para 1.200 kg, lo lanzaría por los aires.
+        if (computed.value() - mass.0).abs() > 0.01 * mass.0 {
+            continue;
+        }
         let (_, rot, pos) = gt.to_scale_rotation_translation();
         let up = rot * Vec3::Y;
         let fwd = rot * Vec3::NEG_Z;
