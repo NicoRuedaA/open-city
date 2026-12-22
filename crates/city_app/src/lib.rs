@@ -2,6 +2,8 @@
 
 pub mod bench;
 pub mod blast;
+pub mod boarding;
+pub mod respawn;
 pub mod config;
 pub mod diag;
 #[cfg(feature = "perfil")]

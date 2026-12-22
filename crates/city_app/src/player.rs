@@ -14,8 +14,8 @@ use bevy::camera::primitives::Aabb;
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M};
-use city_physics::vehicle::{Vehicle, VehicleIntent};
+use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M, FOLIAGE};
+use city_physics::vehicle::{VehicleIntent, VehicleSpec};
 use city_stream::{PortalPart, PortalPartKind, ViewerPos};
 
 /// Distancia máxima para interactuar con una puerta (m). Provisional.
@@ -24,11 +24,10 @@ pub const INTERACT_RANGE_M: f32 = 2.0;
 pub const CAM_DISTANCE_M: f32 = 4.0;
 pub const CAM_TARGET_OFFSET_M: f32 = 0.6;
 const MOUSE_SENSITIVITY: f32 = 0.003;
-/// Distancia de la cámara al vehículo (m) y alcance para subir a él (m). Provisionales.
 /// Rapidez con que la cámara vuelve detrás del vehículo (1/s).
 pub const CAM_FOLLOW_RATE: f32 = 2.0;
+/// Distancia de la cámara al vehículo (m), más la mitad de lo que pase de un turismo.
 pub const CAM_DISTANCE_VEHICLE_M: f32 = 7.0;
-pub const ENTER_VEHICLE_RANGE_M: f32 = 3.0;
 
 /// Vehículo que conduce el jugador (`None` = a pie).
 #[derive(Resource, Debug, Default, Clone, Copy)]
@@ -61,6 +60,7 @@ impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<CameraMode>()
             .init_resource::<Driving>()
+            .init_resource::<crate::respawn::RespawnGrace>()
             .add_message::<ToggleDoor>()
             .add_message::<Notice>()
             .add_systems(Startup, spawn_notice_text)
@@ -70,8 +70,9 @@ impl Plugin for PlayerPlugin {
                     attach_player_visual,
                     cursor_grab,
                     toggle_camera_mode,
-                    enter_exit_vehicle,
-                    player_input,
+                    (crate::boarding::enter_exit_vehicle, crate::boarding::leave_wreck, crate::boarding::right_overturned).chain(),
+                    (player_input, wade_through_hedges).chain(),
+                    crate::respawn::settle,
                     interact,
                     smooth_player_facing,
                     (third_person_camera, fly_camera),
@@ -164,118 +165,12 @@ pub fn player_input(
     }
 }
 
-/// F: subir al vehículo más cercano (a pie) o bajar de él. Si el más
-/// cercano es un coche del tráfico robable, se roba: sale de la simulación
-/// IA y pasa a físico (`crate::driving::steal_car`). El personaje se
-/// desactiva en la física y se oculta mientras conduce; al bajar aparece a
-/// la izquierda del vehículo.
-#[allow(clippy::too_many_arguments)]
-fn enter_exit_vehicle(
-    keys: Res<ButtonInput<KeyCode>>,
-    mode: Res<CameraMode>,
-    mut driving: ResMut<Driving>,
-    mut commands: Commands,
-    mut traffic: Option<ResMut<crate::traffic::Traffic>>,
-    mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
-    vehicles: Query<(Entity, &Transform), (With<Vehicle>, Without<PlayerCharacter>)>,
-    ai_cars: Query<(Entity, &crate::traffic::AiCar, &Transform), Without<PlayerCharacter>>,
-    mut cam: Query<&mut MainCamera>,
-    mut notice: MessageWriter<Notice>,
-    mut crimes: MessageWriter<crate::wanted::Crime>,
-) {
-    if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyF) {
-        return;
-    }
-    let Ok((pe, mut pt, mut vis)) = player.single_mut() else { return };
-    match driving.0 {
-        None => {
-            let nearest = vehicles
-                .iter()
-                .map(|(e, t)| (e, t.translation.distance(pt.translation)))
-                .filter(|(_, d)| *d <= ENTER_VEHICLE_RANGE_M)
-                .min_by(|a, b| a.1.total_cmp(&b.1));
-            // Coche del tráfico robable más cercano, si está más cerca que
-            // cualquier coche ya físico (o no hay ninguno físico).
-            let ai = ai_cars
-                .iter()
-                .filter(|(_, c, _)| c.stealable)
-                .map(|(e, c, t)| (e, c.sim, c.id, *t, t.translation.distance(pt.translation)))
-                .filter(|(_, _, _, _, d)| *d <= ENTER_VEHICLE_RANGE_M + 0.7)
-                .min_by(|a, b| a.4.total_cmp(&b.4));
-            let mut stolen = false;
-            let mut vt_copy: Option<Transform> = None;
-            let steal = |commands: &mut Commands,
-                         traffic: &mut Option<ResMut<crate::traffic::Traffic>>,
-                         e: Entity,
-                         sim: usize,
-                         id: usize,
-                         t: Transform|
-             -> Option<Entity> {
-                let traffic = traffic.as_deref_mut()?;
-                crate::driving::steal_car(commands, traffic, e, sim, id, &t, 7.0).map(|_| e)
-            };
-            let v = match (nearest, ai) {
-                (Some((_v, d)), Some((e, sim, id, t, ai_d))) if ai_d < d => {
-                    match steal(&mut commands, &mut traffic, e, sim, id, t) {
-                        Some(e) => {
-                            stolen = true;
-                            vt_copy = Some(t);
-                            e
-                        }
-                        None => {
-                            notice.write(Notice("Va demasiado rápido para robarlo".into()));
-                            return;
-                        }
-                    }
-                }
-                (Some((v, _)), _) => v,
-                (None, Some((e, sim, id, t, _))) => match steal(&mut commands, &mut traffic, e, sim, id, t) {
-                    Some(e) => {
-                        stolen = true;
-                        vt_copy = Some(t);
-                        e
-                    }
-                    None => {
-                        notice.write(Notice("Va demasiado rápido para robarlo".into()));
-                        return;
-                    }
-                },
-                (None, None) => {
-                    notice.write(Notice(format!("No hay ningún vehículo a menos de {ENTER_VEHICLE_RANGE_M} m")));
-                    return;
-                }
-            };
-            driving.0 = Some(v);
-            // La cámara se coloca detrás del vehículo al subir.
-            let vt = vt_copy.or_else(|| vehicles.get(v).ok().map(|(_, t)| *t));
-            if let (Ok(mut c), Some(vt)) = (cam.single_mut(), vt) {
-                let f = vt.rotation * Vec3::NEG_Z;
-                c.yaw = (-f.x).atan2(-f.z);
-                c.pitch = -0.25;
-            }
-            *vis = Visibility::Hidden;
-            commands.entity(pe).insert((RigidBodyDisabled, ColliderDisabled));
-            if stolen {
-                crimes.write(crate::wanted::Crime {
-                    kind: crate::wanted::CrimeKind::Theft,
-                    pos: vt.map_or(pt.translation, |t| t.translation),
-                });
-            }
-            notice.write(Notice(if stolen {
-                "Coche robado: W acelerar, S frenar/marcha atrás, Espacio derrape, F bajar".into()
-            } else {
-                "Conduciendo: W acelerar, S frenar/marcha atrás, Espacio derrape, F bajar".into()
-            }));
-        }
-        Some(v) => {
-            let Ok((_, vt)) = vehicles.get(v) else { return };
-            let left = vt.rotation * Vec3::NEG_X;
-            pt.translation = vt.translation + left * 1.8 + Vec3::Y * 0.6;
-            *vis = Visibility::Inherited;
-            commands.entity(pe).remove::<(RigidBodyDisabled, ColliderDisabled)>();
-            driving.0 = None;
-            notice.write(Notice("A pie".into()));
-        }
+/// Entre setos se pasa, pero sin correr.
+fn wade_through_hedges(spatial: SpatialQuery, mut player: Query<(&Transform, &mut MoveIntent), With<PlayerCharacter>>) {
+    let Ok((t, mut intent)) = player.single_mut() else { return };
+    let knees = t.translation - Vec3::Y * (FLOAT_HEIGHT_M - 0.4);
+    if intent.run && !spatial.point_intersections(knees, &SpatialQueryFilter::from_mask(FOLIAGE)).is_empty() {
+        intent.run = false;
     }
 }
 
@@ -380,7 +275,7 @@ fn third_person_camera(
     aiming: Res<crate::weapon::Aiming>,
     grip: Res<crate::weapon::GripState>,
     player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
-    vehicles: Query<&Transform, (With<Vehicle>, Without<MainCamera>)>,
+    vehicles: Query<(&Transform, &VehicleSpec), Without<MainCamera>>,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
     time: Res<Time>,
     mut smooth: Local<Option<(f32, Vec3)>>,
@@ -390,7 +285,7 @@ fn third_person_camera(
     }
     let Ok((pe, pt)) = player.single() else { return };
     // Conduciendo: la cámara vuelve detrás del vehículo cuando no se mueve el ratón.
-    if let Some(vt) = driving.0.and_then(|v| vehicles.get(v).ok())
+    if let Some((vt, _)) = driving.0.and_then(|v| vehicles.get(v).ok())
         && motion.delta == Vec2::ZERO
         && let Ok((mut c, _, _)) = cam.single_mut()
     {
@@ -411,7 +306,10 @@ fn third_person_camera(
         && driving.0.is_none()
         && grip.kind == crate::weapon::WeaponKind::Launcher;
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
-        Some((v, vt)) => (v, vt.translation, CAM_DISTANCE_VEHICLE_M * *zoom),
+        Some((v, (vt, spec))) => {
+            let extra = spec.size_m - VehicleSpec::CAR.size_m;
+            (v, vt.translation + Vec3::Y * extra.y * 0.5, (CAM_DISTANCE_VEHICLE_M + extra.z * 0.9) * *zoom)
+        }
         None => (
             pe,
             pt.translation,
@@ -458,7 +356,7 @@ fn third_person_camera(
     let distance = *dist_now;
     let target = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M + shoulder;
     let back = rot * Vec3::Z;
-    let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]);
+    let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
     let dist = Dir3::new(back)
         .ok()
         .and_then(|dir| spatial.cast_ray(target, dir, distance, true, &filter))

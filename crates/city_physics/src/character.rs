@@ -9,6 +9,10 @@ use bevy_tnua::builtins::{TnuaBuiltinJump, TnuaBuiltinJumpConfig, TnuaBuiltinWal
 use bevy_tnua::prelude::*;
 use bevy_tnua_avian3d::prelude::*;
 
+/// Capa de choque de setos y matas: los coches y las balas chocan con ellos, el personaje los
+/// atraviesa.
+pub const FOLIAGE: LayerMask = LayerMask(1 << 1);
+
 /// Dimensiones del personaje (m). Provisionales (docs/DECISIONES_FASE1.md §4).
 pub const CAPSULE_RADIUS_M: f32 = 0.3;
 /// Longitud del tramo cilíndrico: altura total = 2·0,3 + 1,1 = 1,70 m.
@@ -69,6 +73,7 @@ pub fn spawn_player(commands: &mut Commands, configs: &mut Assets<CharacterSchem
             TnuaController::<CharacterScheme>::default(),
             TnuaConfig::<CharacterScheme>(config),
             TnuaAvian3dSensorShape(Collider::cylinder(CAPSULE_RADIUS_M - 0.01, 0.0)),
+            CollisionLayers::new(LayerMask::DEFAULT, !FOLIAGE),
             LockedAxes::new().lock_rotation_x().lock_rotation_z(),
         ))
         .id()

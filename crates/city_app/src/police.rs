@@ -787,7 +787,7 @@ fn arrest(
     time: Res<Time>,
     mut state: ResMut<Chase>,
     mut alert: ResMut<Alert>,
-    respawn: Option<Res<RespawnPoint>>,
+    (respawn, grace): (Option<Res<RespawnPoint>>, Option<ResMut<crate::respawn::RespawnGrace>>),
     driving: Option<ResMut<Driving>>,
     mut notice: MessageWriter<Notice>,
     mut player: Query<(Entity, &mut Transform, Option<&mut LinearVelocity>, Option<&mut Visibility>), (With<PlayerCharacter>, Without<Police>, Without<PoliceCar>, Without<Vehicle>)>,
@@ -838,6 +838,9 @@ fn arrest(
     }
     if let Some(r) = respawn {
         pt.translation = r.0 + Vec3::Y * FLOAT_HEIGHT_M;
+        if let Some(mut g) = grace {
+            g.start();
+        }
         if let Some(mut v) = vel {
             v.0 = Vec3::ZERO;
         }

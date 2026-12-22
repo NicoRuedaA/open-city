@@ -99,6 +99,7 @@ fn rubble_hits_people(
     time: Res<Time>,
     mut commands: Commands,
     driving: Option<Res<Driving>>,
+    grace: Option<Res<crate::respawn::RespawnGrace>>,
     bodies: Query<
         (&Transform, &LinearVelocity, &Collider, Option<&Debris>, Option<&Mass>),
         (Or<(With<Debris>, With<FallingPiece>, With<Breakable>)>, Without<Sleeping>, Without<RigidBodyDisabled>),
@@ -160,10 +161,20 @@ fn rubble_hits_people(
         if *player_wait <= 0.0
             && driving.as_ref().is_none_or(|d| d.0.is_none())
             && let Ok(pt) = player.single()
+            && grace.as_ref().is_none_or(|g| g.left_s <= 0.0)
             && near(pt.translation)
-            && touches((pt.translation - Vec3::Y * 0.9, pt.translation + Vec3::Y * 0.8))
+            && let axis = (pt.translation - Vec3::Y * 0.9, pt.translation + Vec3::Y * 0.8)
+            && touches(axis)
         {
-            let damage = (rubble_damage(mass_kg, speed) * PLAYER_SHARE).min(PLAYER_MAX_HIT);
+            // Solo cuenta lo que se acerca: un bloque quieto, o el que uno mismo aparta al correr,
+            // no hace daño aunque salga rodando.
+            let on_body = axis.0.lerp(axis.1, closest(p, p, axis.0, axis.1).1);
+            let from = if debris.is_some() { p } else { col.project_point(p, t.rotation, on_body, false).0 };
+            let approach = v.0.dot((on_body - from).normalize_or(v.0 / speed));
+            if approach < RUBBLE_MIN_MS {
+                continue;
+            }
+            let damage = (rubble_damage(mass_kg, approach) * PLAYER_SHARE).min(PLAYER_MAX_HIT);
             if damage >= 1.0 {
                 *player_wait = 0.6;
                 hurt.write(PlayerHurt { damage, cause: "escombros" });

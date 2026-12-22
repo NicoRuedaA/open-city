@@ -27,15 +27,12 @@ pub const WHEEL_ANCHORS: [Vec3; 4] = [
     Vec3::new(0.8, -0.3, 1.35),   // trasera derecha
 ];
 const G: f32 = 9.81;
-/// Muelle: compresión estática de 0,1 m con la carga de una rueda (m·g/4).
-const SPRING_N_PER_M: f32 = MASS_KG * G / 4.0 / 0.1;
-/// Amortiguador: c = 2·ζ·√(k·m/4) con ζ = 0,5; √(29.430 N/m · 300 kg) ≈ 2.970 kg/s.
-const DAMPER_NS_PER_M: f32 = 2.0 * 0.5 * 2970.0;
-/// Fuerza máxima de tracción total (N): 4,2 m/s² con la masa del vehículo
-/// (salida alegre; decae con la velocidad, ver `vehicle_forces`).
-pub const DRIVE_FORCE_N: f32 = MASS_KG * 4.2;
-/// Fuerza máxima de frenado total (N): 8 m/s².
-pub const BRAKE_FORCE_N: f32 = MASS_KG * 8.0;
+/// Muelle por kg de vehículo: compresión estática de 0,1 m con la carga de una rueda (m·g/4).
+const SPRING_PER_KG: f32 = G / 4.0 / 0.1;
+/// Amortiguador por kg: c = 2·ζ·√(k·m/4) con ζ = 0,5 (√(24,5 / 4) ≈ 2,476).
+const DAMPER_PER_KG: f32 = 2.0 * 0.5 * 2.476;
+/// Frenada máxima (m/s²).
+const BRAKE_MS2: f32 = 8.0;
 /// Velocidad máxima (m/s): 90 km/h. Provisional arcade (MVP GTA): por encima
 /// de los 60 km/h de las patrullas para que huir sea posible; el límite
 /// urbano de 50 km/h (RD 1428/2003, art. 50) queda para el tráfico IA.
@@ -65,7 +62,72 @@ pub struct VehicleIntent {
     pub handbrake: bool,
 }
 
+/// Medidas y carácter de un vehículo. El origen es el centro del chasis; −Z, delante.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct VehicleSpec {
+    pub size_m: Vec3,
+    pub mass_kg: f32,
+    pub anchors: [Vec3; 4],
+    pub wheel_radius_m: f32,
+    /// Altura del centro de masas respecto al del chasis (bajo, para que no vuelque).
+    pub mass_y_m: f32,
+    /// Altura del origen en reposo sobre el suelo.
+    pub rest_y_m: f32,
+    pub max_speed_ms: f32,
+    /// Tracción máxima (m/s²); decae cerca del tope de velocidad.
+    pub drive_ms2: f32,
+}
+
+impl VehicleSpec {
+    pub const CAR: Self = Self {
+        size_m: CHASSIS_SIZE_M,
+        mass_kg: MASS_KG,
+        anchors: WHEEL_ANCHORS,
+        wheel_radius_m: WHEEL_RADIUS_M,
+        mass_y_m: -0.35,
+        rest_y_m: 0.85,
+        max_speed_ms: MAX_SPEED_MS,
+        drive_ms2: 4.2,
+    };
+    /// Autobús de 12,2 m: pesado, lento en salir y con tope de 60 km/h.
+    pub const BUS: Self = Self {
+        size_m: Vec3::new(2.55, 2.9, 12.2),
+        mass_kg: 11_000.0,
+        anchors: [Vec3::new(-1.1, -1.22, -3.4), Vec3::new(1.1, -1.22, -3.4), Vec3::new(-1.1, -1.22, 3.4), Vec3::new(1.1, -1.22, 3.4)],
+        wheel_radius_m: 0.45,
+        mass_y_m: -1.0,
+        rest_y_m: 1.87,
+        max_speed_ms: 60.0 / 3.6,
+        drive_ms2: 2.0,
+    };
+
+    /// Cuerpo físico completo de un vehículo con estas medidas.
+    pub fn body(self) -> impl Bundle {
+        (
+            Vehicle::default(),
+            VehicleIntent::default(),
+            self,
+            RigidBody::Dynamic,
+            Collider::cuboid(self.size_m.x, self.size_m.y, self.size_m.z),
+            Mass(self.mass_kg),
+            CenterOfMass(Vec3::Y * self.mass_y_m),
+            // Amortiguación angular: el coche no gira como una peonza al derrapar ni al chocar; la
+            // lineal la pone la rodadura.
+            AngularDamping(0.6),
+            CollisionEventsEnabled,
+            SleepingDisabled,
+        )
+    }
+}
+
+impl Default for VehicleSpec {
+    fn default() -> Self {
+        Self::CAR
+    }
+}
+
 #[derive(Component, Debug)]
+#[require(VehicleSpec)]
 pub struct Vehicle {
     /// Ruedas con contacto en el último paso (para diagnóstico y tests).
     pub grounded: [bool; 4],
@@ -94,39 +156,22 @@ impl Plugin for VehiclePlugin {
 }
 
 pub fn spawn_vehicle(commands: &mut Commands, transform: Transform) -> Entity {
-    commands
-        .spawn((
-            Name::new("vehicle"),
-            Vehicle::default(),
-            VehicleIntent::default(),
-            transform,
-            Visibility::default(),
-            RigidBody::Dynamic,
-            Collider::cuboid(CHASSIS_SIZE_M.x, CHASSIS_SIZE_M.y, CHASSIS_SIZE_M.z),
-            Mass(MASS_KG),
-            // Centro de masas bajo para reducir el vuelco.
-            CenterOfMass(Vec3::new(0.0, -0.35, 0.0)),
-            // Amortiguación angular: el coche no gira como una peonza al
-            // derrapar ni al chocar; la lineal la pone la rodadura.
-            AngularDamping(0.6),
-            CollisionEventsEnabled,
-            SleepingDisabled,
-        ))
-        .id()
+    commands.spawn((Name::new("vehicle"), VehicleSpec::CAR.body(), transform, Visibility::default())).id()
 }
 
 fn vehicle_forces(
     time: Res<Time>,
     spatial: SpatialQuery,
-    mut q: Query<(Entity, &mut Vehicle, &VehicleIntent, &GlobalTransform, &Mass, &ComputedMass, Forces)>,
+    mut q: Query<(Entity, &mut Vehicle, &VehicleIntent, &GlobalTransform, &VehicleSpec, &ComputedMass, Forces)>,
 ) {
     let dt = time.delta_secs().max(1e-4);
-    for (e, mut vehicle, intent, gt, mass, computed, mut forces) in &mut q {
+    for (e, mut vehicle, intent, gt, spec, computed, mut forces) in &mut q {
         // Recién convertido en físico, Avian aún no ha aplicado su masa: guarda la del volumen del
         // colisionador (12 kg) y la suspensión, pensada para 1.200 kg, lo lanzaría por los aires.
-        if (computed.value() - mass.0).abs() > 0.01 * mass.0 {
+        if (computed.value() - spec.mass_kg).abs() > 0.01 * spec.mass_kg {
             continue;
         }
+        let mass = spec.mass_kg;
         let (_, rot, pos) = gt.to_scale_rotation_translation();
         let up = rot * Vec3::Y;
         let fwd = rot * Vec3::NEG_Z;
@@ -136,7 +181,7 @@ fn vehicle_forces(
         vehicle.speed_ms = speed;
         vehicle.slip_ms = vel.dot(rot * Vec3::X);
         // Dirección con peso: suavizada y cerrada con la velocidad.
-        let steer_max = MAX_STEER_RAD + (MIN_STEER_RAD - MAX_STEER_RAD) * (speed.abs() / MAX_SPEED_MS).clamp(0.0, 1.0);
+        let steer_max = MAX_STEER_RAD + (MIN_STEER_RAD - MAX_STEER_RAD) * (speed.abs() / spec.max_speed_ms).clamp(0.0, 1.0);
         let steer_target = intent.steer.clamp(-1.0, 1.0) * steer_max;
         vehicle.steer_angle += (steer_target - vehicle.steer_angle) * (1.0 - (-STEER_RATE_PER_S * dt).exp());
         let steer = vehicle.steer_angle;
@@ -145,7 +190,7 @@ fn vehicle_forces(
         // tope de velocidad y con el daño del motor (`power`).
         let raw = intent.throttle.clamp(-1.0, 1.0);
         let braking = raw * speed < -0.5;
-        let limit = if raw > 0.0 { MAX_SPEED_MS } else { MAX_REVERSE_MS };
+        let limit = if raw > 0.0 { spec.max_speed_ms } else { MAX_REVERSE_MS };
         let taper = (1.0 - (speed.abs() / limit).powi(2)).clamp(0.0, 1.0);
         let throttle = if braking || (raw * speed > 0.0 && speed.abs() >= limit) {
             0.0
@@ -153,9 +198,9 @@ fn vehicle_forces(
             raw * (0.35 + 0.65 * taper) * vehicle.power.clamp(0.0, 1.0)
         };
         let Ok(down) = Dir3::new(-up) else { continue };
-        for (i, anchor) in WHEEL_ANCHORS.iter().enumerate() {
+        for (i, anchor) in spec.anchors.iter().enumerate() {
             let origin = pos + rot * *anchor;
-            let reach = SUSPENSION_REST_M + WHEEL_RADIUS_M;
+            let reach = SUSPENSION_REST_M + spec.wheel_radius_m;
             let Some(hit) = spatial.cast_ray(origin, down, reach, true, &filter) else {
                 vehicle.grounded[i] = false;
                 continue;
@@ -165,7 +210,7 @@ fn vehicle_forces(
             let v = forces.velocity_at_point(contact);
             // Suspensión.
             let compression = reach - hit.distance;
-            let load = (SPRING_N_PER_M * compression - DAMPER_NS_PER_M * v.dot(up)).max(0.0);
+            let load = (SPRING_PER_KG * mass * compression - DAMPER_PER_KG * mass * v.dot(up)).max(0.0);
             forces.apply_force_at_point(up * load, contact);
             // Ejes de la rueda (las delanteras giran con la dirección).
             let wheel_fwd = if i < 2 { Quat::from_axis_angle(up, steer) * fwd } else { fwd };
@@ -173,22 +218,22 @@ fn vehicle_forces(
             let grip = MU * load;
             // Longitudinal: tracción trasera, freno y rodadura.
             let v_long = v.dot(wheel_fwd);
-            let mut f_long = -v_long * ROLLING_N_PER_MS / 4.0;
+            let mut f_long = -v_long * ROLLING_N_PER_MS * mass / MASS_KG / 4.0;
             if i >= 2 {
-                f_long += throttle * DRIVE_FORCE_N / 2.0;
+                f_long += throttle * spec.drive_ms2 * mass / 2.0;
             }
             if intent.brake || braking {
-                f_long -= v_long.signum() * (BRAKE_FORCE_N / 4.0).min(v_long.abs() * MASS_KG / 4.0 / dt);
+                f_long -= v_long.signum() * (BRAKE_MS2 * mass / 4.0).min(v_long.abs() * mass / 4.0 / dt);
             }
             // Freno de mano: bloquea el eje trasero (frena fuerte atrás) y
             // suelta su agarre lateral: la trasera desliza y el coche derrapa.
             let rear = i >= 2;
             if intent.handbrake && rear {
-                f_long -= v_long.signum() * (BRAKE_FORCE_N * 0.45).min(v_long.abs() * MASS_KG / 4.0 / dt);
+                f_long -= v_long.signum() * (BRAKE_MS2 * mass * 0.45).min(v_long.abs() * mass / 4.0 / dt);
             }
             // Lateral: corrige la velocidad lateral de la rueda.
             let grip_rate = if intent.handbrake && rear { LATERAL_GRIP_PER_S * 0.18 } else { LATERAL_GRIP_PER_S };
-            let f_lat = -v.dot(wheel_side) * grip_rate * MASS_KG / 4.0;
+            let f_lat = -v.dot(wheel_side) * grip_rate * mass / 4.0;
             // Límite de fricción (círculo de adherencia).
             let mut f = wheel_fwd * f_long + wheel_side * f_lat;
             if f.length() > grip {

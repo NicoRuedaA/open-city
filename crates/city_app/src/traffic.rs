@@ -252,7 +252,7 @@ fn spawn_traffic(
             };
             let entity = commands.spawn((
                 Name::new(name),
-                AiCar { sim: sim_idx, id: v.id as usize, y, stealable: !is_bus },
+                AiCar { sim: sim_idx, id: v.id as usize, y, stealable: true },
                 RigidBody::Kinematic,
                 Collider::cuboid(size.x, size.y, size.z),
                 Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
@@ -365,7 +365,7 @@ fn step_traffic(
     mut traffic: ResMut<Traffic>,
     mut bus: ResMut<BusState>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
-    player_cars: Query<&GlobalTransform, With<city_physics::vehicle::Vehicle>>,
+    player_cars: Query<(&GlobalTransform, &city_physics::vehicle::VehicleSpec)>,
     peds: Query<(&Transform, &crate::pedestrian::Pedestrian)>,
     crowd: Query<&Transform, With<crate::rocketbox::RocketboxPed>>,
     mut cars: Query<(&AiCar, &mut Transform), (Without<crate::pedestrian::Pedestrian>, Without<crate::rocketbox::RocketboxPed>)>,
@@ -389,8 +389,14 @@ fn step_traffic(
     for t in &player {
         push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4 });
     }
-    for t in &player_cars {
-        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 2.4 });
+    // Los vehículos físicos ocupan lo que miden: una fila de círculos a lo largo.
+    for (t, spec) in &player_cars {
+        let half = spec.size_m / 2.0;
+        let n = ((half.z - half.x) / half.x).ceil().max(1.0) as i32;
+        for i in -n..=n {
+            let p = t.transform_point(Vec3::Z * (half.z - half.x) * i as f32 / n as f32);
+            push(Obstacle { pos: [p.x, p.z], radius: half.x });
+        }
     }
     for (t, p) in &peds {
         if p.placed && t.translation.y < 2.0 {

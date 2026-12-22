@@ -1,0 +1,201 @@
+//! Subir y bajar de los vehículos (tecla F), salir del que queda calcinado y enderezar el que
+//! vuelca.
+//!
+//! El alcance se mide hasta la carrocería y no hasta el centro: a un autobús de 12 m se sube
+//! igual por el morro que por la puerta. Si el vehículo es del tráfico se roba: sale de la
+//! simulación y pasa a físico ([`crate::driving::steal_car`]).
+
+use crate::blast::Wreck;
+use crate::driving::{spec_for, steal_car, VehicleDamage};
+use crate::player::{CameraMode, Driving, MainCamera, Notice};
+use crate::traffic::{AiCar, Traffic};
+use avian3d::prelude::*;
+use bevy::prelude::*;
+use city_physics::character::{PlayerCharacter, CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M, FLOAT_HEIGHT_M};
+use city_physics::vehicle::{Vehicle, VehicleSpec};
+
+/// Del jugador a la carrocería (m).
+pub const ENTER_RANGE_M: f32 = 1.7;
+/// Más rápido que esto (m/s) no se le puede robar el coche a nadie.
+const STEAL_MAX_MS: f32 = 7.0;
+/// Por debajo de esta salud el motor ya no arranca.
+const DEAD_ENGINE: f32 = 0.05;
+/// Segundos volcado y casi parado hasta que el coche se endereza solo.
+const RIGHT_AFTER_S: f32 = 1.5;
+
+/// Un vehículo al alcance y si se puede subir a él.
+enum Offer {
+    /// Ya físico.
+    Parked(Entity),
+    /// Del tráfico: entidad, simulación, número y medidas.
+    Traffic(Entity, usize, usize, VehicleSpec),
+    Refused(&'static str),
+}
+
+/// Sitio libre junto al vehículo para dejar al jugador de pie: a la izquierda y, si está ocupado,
+/// a la derecha, detrás, delante o encima.
+fn exit_spot(spatial: &SpatialQuery, car: Entity, player: Entity, vt: &Transform, spec: &VehicleSpec) -> Vec3 {
+    let filter = SpatialQueryFilter::from_excluded_entities([car, player]);
+    let fwd = (vt.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
+    let left = Vec3::Y.cross(fwd);
+    let half = spec.size_m / 2.0;
+    // Lo que ocupa el chasis hacia un lado, esté como esté.
+    let reach = |d: Vec3| {
+        [Vec3::X * half.x, Vec3::Y * half.y, Vec3::Z * half.z].iter().map(|a| (vt.rotation * *a).dot(d).abs()).sum::<f32>()
+    };
+    let body = Collider::capsule(CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M);
+    for d in [left, -left, -fwd, fwd] {
+        let out = reach(d) + CAPSULE_RADIUS_M + 0.25;
+        let from = vt.translation + Vec3::Y * 0.3;
+        let Ok(dir) = Dir3::new(d) else { continue };
+        if spatial.cast_ray(from, dir, out, false, &filter).is_some() {
+            continue; // hay una pared u otro coche en medio
+        }
+        let Some(floor) = spatial.cast_ray(from + d * out + Vec3::Y * 0.5, Dir3::NEG_Y, 6.0, true, &filter) else { continue };
+        let at = from + d * out + Vec3::Y * (0.5 - floor.distance + FLOAT_HEIGHT_M);
+        if spatial.shape_intersections(&body, at, Quat::IDENTITY, &filter).is_empty() {
+            return at;
+        }
+    }
+    vt.translation + Vec3::Y * (reach(Vec3::Y) + FLOAT_HEIGHT_M)
+}
+
+/// F: subir al vehículo más cercano (a pie) o bajar de él. El personaje se desactiva en la física
+/// y se oculta mientras conduce.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn enter_exit_vehicle(
+    keys: Res<ButtonInput<KeyCode>>,
+    mode: Res<CameraMode>,
+    spatial: SpatialQuery,
+    mut driving: ResMut<Driving>,
+    mut commands: Commands,
+    mut traffic: Option<ResMut<Traffic>>,
+    mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
+    vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>), (With<Vehicle>, Without<PlayerCharacter>)>,
+    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider), Without<PlayerCharacter>>,
+    mut cam: Query<&mut MainCamera>,
+    mut notice: MessageWriter<Notice>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
+) {
+    if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyF) {
+        return;
+    }
+    let Ok((pe, mut pt, mut vis)) = player.single_mut() else { return };
+    if let Some(v) = driving.0 {
+        let Ok((_, vt, _, spec, ..)) = vehicles.get(v) else { return };
+        pt.translation = exit_spot(&spatial, v, pe, vt, spec);
+        step_out(&mut commands, pe, &mut vis, &mut driving);
+        notice.write(Notice("A pie".into()));
+        return;
+    }
+    let gap = |t: &Transform, col: &Collider| col.distance_to_point(t.translation, t.rotation, pt.translation, true);
+    let parked = vehicles.iter().map(|(e, t, col, _, dmg, wreck)| {
+        let offer = if wreck {
+            Offer::Refused("Está calcinado: no arranca")
+        } else if dmg.is_some_and(|d| d.health <= DEAD_ENGINE) {
+            Offer::Refused("Tiene el motor destrozado: no arranca")
+        } else {
+            Offer::Parked(e)
+        };
+        (gap(t, col), *t, offer)
+    });
+    let moving = ai_cars.iter().map(|(e, c, t, col)| {
+        let offer = if c.stealable { Offer::Traffic(e, c.sim, c.id, spec_for(col)) } else { Offer::Refused("El coche patrulla está cerrado") };
+        (gap(t, col), *t, offer)
+    });
+    // El más cercano al que se pueda subir; si no hay, se explica por qué no.
+    let nearest = parked
+        .chain(moving)
+        .filter(|(d, ..)| *d <= ENTER_RANGE_M)
+        .min_by(|a, b| (matches!(a.2, Offer::Refused(_)), a.0).partial_cmp(&(matches!(b.2, Offer::Refused(_)), b.0)).unwrap_or(std::cmp::Ordering::Equal));
+    let Some((_, vt, offer)) = nearest else {
+        notice.write(Notice("No hay ningún vehículo al alcance: acércate más".into()));
+        return;
+    };
+    let (v, stolen) = match offer {
+        Offer::Refused(why) => {
+            notice.write(Notice(why.into()));
+            return;
+        }
+        Offer::Parked(e) => (e, false),
+        Offer::Traffic(e, sim, id, spec) => {
+            let Some(traffic) = traffic.as_deref_mut() else { return };
+            if steal_car(&mut commands, traffic, e, sim, id, &vt, spec, STEAL_MAX_MS).is_none() {
+                notice.write(Notice("Va demasiado rápido para robarlo".into()));
+                return;
+            }
+            (e, true)
+        }
+    };
+    driving.0 = Some(v);
+    // La cámara se coloca detrás del vehículo al subir.
+    if let Ok(mut c) = cam.single_mut() {
+        let f = vt.rotation * Vec3::NEG_Z;
+        c.yaw = (-f.x).atan2(-f.z);
+        c.pitch = -0.25;
+    }
+    *vis = Visibility::Hidden;
+    commands.entity(pe).insert((RigidBodyDisabled, ColliderDisabled));
+    if stolen {
+        crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Theft, pos: vt.translation });
+    }
+    let what = if stolen { "Vehículo robado" } else { "Conduciendo" };
+    notice.write(Notice(format!("{what}: W acelerar, S frenar/marcha atrás, Espacio derrape, F bajar")));
+}
+
+/// Devuelve el cuerpo al jugador: vuelve a chocar y a verse.
+fn step_out(commands: &mut Commands, player: Entity, vis: &mut Visibility, driving: &mut Driving) {
+    *vis = Visibility::Inherited;
+    commands.entity(player).remove::<(RigidBodyDisabled, ColliderDisabled)>().insert(LinearVelocity::ZERO);
+    driving.0 = None;
+}
+
+/// Si el vehículo que se conduce arde del todo, el jugador sale de él.
+pub fn leave_wreck(
+    spatial: SpatialQuery,
+    mut commands: Commands,
+    mut driving: ResMut<Driving>,
+    mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
+    wrecks: Query<(&Transform, &VehicleSpec), (With<Wreck>, Without<PlayerCharacter>)>,
+    mut notice: MessageWriter<Notice>,
+) {
+    let Some(v) = driving.0 else { return };
+    let (Ok((vt, spec)), Ok((pe, mut pt, mut vis))) = (wrecks.get(v), player.single_mut()) else { return };
+    pt.translation = exit_spot(&spatial, v, pe, vt, spec);
+    step_out(&mut commands, pe, &mut vis, &mut driving);
+    notice.write(Notice("El vehículo ha quedado calcinado".into()));
+}
+
+/// El vehículo que conduce el jugador se endereza solo si queda volcado y casi parado: gira sobre
+/// el sitio hasta apoyar las ruedas, un poco más arriba si algo le estorba.
+pub fn right_overturned(
+    time: Res<Time>,
+    spatial: SpatialQuery,
+    driving: Res<Driving>,
+    mut cars: Query<(&mut Transform, &mut LinearVelocity, &mut AngularVelocity, &VehicleSpec), With<Vehicle>>,
+    mut overturned_s: Local<f32>,
+    mut notice: MessageWriter<Notice>,
+) {
+    let Some((e, (mut t, mut lv, mut av, spec))) = driving.0.and_then(|e| Some((e, cars.get_mut(e).ok()?))) else {
+        *overturned_s = 0.0;
+        return;
+    };
+    let up = (t.rotation * Vec3::Y).y;
+    *overturned_s = if up < 0.45 && lv.length() < 1.5 { *overturned_s + time.delta_secs() } else { 0.0 };
+    if *overturned_s < RIGHT_AFTER_S {
+        return;
+    }
+    *overturned_s = 0.0;
+    let fwd = (t.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
+    let rot = Quat::from_rotation_arc(Vec3::NEG_Z, fwd);
+    let rot = if (rot * Vec3::Y).y > 0.99 { rot } else { Quat::from_rotation_y((-fwd.x).atan2(-fwd.z)) };
+    let filter = SpatialQueryFilter::from_excluded_entities([e]);
+    let floor = spatial.cast_ray(t.translation, Dir3::NEG_Y, 6.0, true, &filter).map_or(t.translation.y - spec.rest_y_m, |h| t.translation.y - h.distance);
+    let body = Collider::cuboid(spec.size_m.x, spec.size_m.y, spec.size_m.z);
+    let at = |lift: f32| t.translation.with_y(floor + spec.rest_y_m + 0.1 + lift);
+    let lift = [0.0, 0.5, 1.0, 1.6].into_iter().find(|l| spatial.shape_intersections(&body, at(*l), rot, &filter).is_empty()).unwrap_or(2.2);
+    *t = Transform::from_translation(at(lift)).with_rotation(rot);
+    lv.0 = Vec3::ZERO;
+    av.0 = Vec3::ZERO;
+    notice.write(Notice("Vehículo enderezado".into()));
+}

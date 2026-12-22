@@ -31,7 +31,8 @@ use crate::weapon::Explosion;
 use crate::witness::Alert;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::{Vehicle, CHASSIS_SIZE_M};
+use avian3d::prelude::Collider;
+use city_physics::vehicle::Vehicle;
 use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{DistrictNav, DistrictRoute, NavLink, NavPiece, ParcelNav};
 use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
@@ -580,13 +581,18 @@ pub fn capsule_push(pos: Vec3, capsules: &[VehicleCapsule]) -> Vec3 {
 /// Cápsulas de todos los vehículos conocidos: tráfico y patrullas
 /// (`AiCar`) y coches conducibles/aparcados (`Vehicle`).
 fn collect_capsules(
-    ai_cars: &Query<&Transform, (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
-    vehicles: &Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    ai_cars: &Query<(&Transform, Option<&Collider>), (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    vehicles: &Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
 ) -> Vec<VehicleCapsule> {
+    // Con su tamaño real: el autobús mide 12 m.
     ai_cars
         .iter()
-        .map(|t| vehicle_capsule(t, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M))
-        .chain(vehicles.iter().map(|t| vehicle_capsule(t, CHASSIS_SIZE_M.z, CHASSIS_SIZE_M.x)))
+        .chain(vehicles)
+        .map(|(t, col)| {
+            let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents));
+            let (l, w) = half.map_or((VEHICLE_LENGTH_M, VEHICLE_WIDTH_M), |h| (h.z * 2.0, h.x * 2.0));
+            vehicle_capsule(t, l, w)
+        })
         .collect()
 }
 
@@ -890,8 +896,8 @@ fn panic_tick(
         (Entity, &mut RocketboxPed, &mut Transform, &mut Panic),
         (Without<Pedestrian>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>),
     >,
-    ai_cars: Query<&Transform, (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
-    vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    ai_cars: Query<(&Transform, Option<&Collider>), (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    vehicles: Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let capsules = collect_capsules(&ai_cars, &vehicles);
@@ -977,8 +983,8 @@ fn walk(
         (Entity, &mut Pedestrian, &mut Transform, Option<&Panic>),
         (Without<KnockedDown>, Without<Vehicle>, Without<AiCar>, Without<RocketboxPed>),
     >,
-    ai_cars: Query<&Transform, (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
-    vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    ai_cars: Query<(&Transform, Option<&Collider>), (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
+    vehicles: Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
 ) {
     let dt = time.delta_secs();
     let capsules = collect_capsules(&ai_cars, &vehicles);

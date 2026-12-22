@@ -226,7 +226,7 @@ pub fn probar(
                 let Some((e, ct, ai)) = coches.iter().filter(|x| x.2.stealable).min_by(|a, b| a.1.translation.distance(suelo).total_cmp(&b.1.translation.distance(suelo))) else {
                     return;
                 };
-                steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, ct, f32::INFINITY);
+                steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, ct, city_physics::vehicle::VehicleSpec::CAR, f32::INFINITY);
                 c.coche = Some(e);
                 if conducido {
                     driving.0 = Some(e);

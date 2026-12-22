@@ -812,13 +812,19 @@ fn apply_pause(
 
 // ------------------------------------------------------------- vida y HUD
 
+/// Vida que quita caer desde `height_m`: nada hasta 5 m (10 m/s al llegar). Cuenta la altura y no
+/// la velocidad porque el controlador pega al personaje al suelo de un tirón al bajar un escalón.
+fn fall_damage(height_m: f32) -> f32 {
+    ((2.0 * 9.81 * height_m.max(0.0)).sqrt() - 10.0).max(0.0) * 7.0
+}
+
 #[allow(clippy::too_many_arguments)]
 fn health_system(
     time: Res<Time>,
     mut health: ResMut<PlayerHealth>,
     (mut explosions, mut hurts): (MessageReader<Explosion>, MessageReader<crate::people::PlayerHurt>),
     mut driving: ResMut<Driving>,
-    respawn: Option<Res<RespawnPoint>>,
+    (respawn, mut grace): (Option<Res<RespawnPoint>>, ResMut<crate::respawn::RespawnGrace>),
     mut alert: ResMut<Alert>,
     mut commands: Commands,
     mut player: Query<
@@ -834,7 +840,7 @@ fn health_system(
     ai_cars: Query<(Entity, &Transform), (With<AiCar>, Without<PlayerCharacter>)>,
     driven_damage: Query<&VehicleDamage>,
     mut notice: MessageWriter<Notice>,
-    mut prev_vy: Local<f32>,
+    (mut prev_vy, mut fall_top): (Local<f32>, Local<f32>),
     mut prev_ai: Local<HashMap<Entity, Vec3>>,
     mut hit_cooldown: Local<f32>,
     mut prev_car_health: Local<f32>,
@@ -873,8 +879,11 @@ fn health_system(
     }
     // Caída: velocidad vertical fuerte que se corta de golpe (aterrizaje).
     let vy = vel.as_deref().map_or(0.0, |v| v.y);
-    if driving.0.is_none() && *prev_vy < -10.0 && vy > -3.0 {
-        let dmg = ((-*prev_vy - 10.0) * 7.0).min(60.0);
+    if vy > -0.5 && *prev_vy > -0.5 || driving.0.is_some() {
+        *fall_top = pt.translation.y;
+    }
+    if driving.0.is_none() && *prev_vy < -3.0 && vy > -3.0 {
+        let dmg = fall_damage(*fall_top - pt.translation.y).min(60.0);
         if dmg > damage {
             damage = dmg;
             cause = "caída";
@@ -928,7 +937,8 @@ fn health_system(
     if health.hp <= 0.0 {
         // Muerte: reapareces a pie en el arranque, alerta a 0.
         let at = respawn.map_or(Vec3::new(376.0, 0.15, 240.0), |r| r.0);
-        pt.translation = at + Vec3::Y * 0.5;
+        pt.translation = at + Vec3::Y * city_physics::character::FLOAT_HEIGHT_M;
+        grace.start();
         if let Some(vel) = vel.as_deref_mut() {
             vel.0 = Vec3::ZERO;
         }
@@ -1356,6 +1366,14 @@ mod tests {
         assert_eq!(d.health, MAX_HEALTH);
         assert_eq!(d.alert_level, 5);
         assert_eq!(d.alert_pos, None);
+    }
+
+    #[test]
+    fn only_real_falls_hurt() {
+        assert_eq!(fall_damage(0.8), 0.0, "bajar de un seto");
+        assert_eq!(fall_damage(4.0), 0.0);
+        assert!((10.0..25.0).contains(&fall_damage(8.0)));
+        assert!(fall_damage(20.0) > 60.0);
     }
 
     #[test]

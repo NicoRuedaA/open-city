@@ -29,7 +29,7 @@ use crate::traffic::{AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::{Vehicle, VehicleIntent, CHASSIS_SIZE_M, MASS_KG};
+use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_render::breakable::Vida;
 use city_render::destruction::Puff;
 
@@ -41,8 +41,10 @@ const SCARE_MIN_MS: f32 = 6.0;
 const DAMAGE_MIN_MS: f32 = 3.5;
 
 /// Coche robado del tráfico: ya es físico y no vuelve a la simulación IA.
+/// Guarda lo que hay que bajar sus piezas visuales (m): el chasis físico
+/// reposa más alto que el origen que usaba el tráfico.
 #[derive(Component, Debug)]
-pub struct StolenCar;
+pub struct StolenCar(f32);
 
 /// Salud del vehículo [0, 1] y estado del daño visible.
 #[derive(Component, Debug)]
@@ -173,6 +175,22 @@ fn spawn_hud(mut commands: Commands) {
     ));
 }
 
+/// Medidas físicas de un vehículo del tráfico, por su caja de choque.
+pub fn spec_for(col: &Collider) -> VehicleSpec {
+    let long = col.shape_scaled().as_cuboid().is_some_and(|c| c.half_extents.z > 3.5);
+    if long { VehicleSpec::BUS } else { VehicleSpec::CAR }
+}
+
+/// Potencia del motor según la salud: averiado tira poco y destrozado, nada.
+fn power_for(health: f32) -> f32 {
+    match health {
+        h if h <= 0.05 => 0.0,
+        h if h < 0.3 => 0.45,
+        h if h < 0.55 => 0.75,
+        _ => 1.0,
+    }
+}
+
 /// Convierte un coche IA en coche físico conducible. Devuelve su velocidad
 /// en la simulación (m/s), o `None` si ya no estaba en ella o va más rápido
 /// que `max_speed` (no se puede robar en marcha).
@@ -183,6 +201,7 @@ pub fn steal_car(
     sim_idx: usize,
     id: usize,
     t: &Transform,
+    spec: VehicleSpec,
     max_speed: f32,
 ) -> Option<f32> {
     let sim = &mut traffic.0[sim_idx];
@@ -194,23 +213,11 @@ pub fn steal_car(
     let pose = sim.pose(&sim.vehicles[i]);
     let d = pose.1;
     sim.remove(id as u32);
-    // El origen IA va al centro del colisionador (0,75 m); el chasis físico
-    // reposa a ~0,85 m: se sube la entidad y se bajan las piezas visuales
-    // para que las ruedas sigan tocando el suelo.
-    let mut nt = *t;
-    nt.translation.y = 0.85;
+    let nt = t.with_translation(t.translation.with_y(spec.rest_y_m));
     commands.entity(e).insert((
-        StolenCar,
-        Vehicle::default(),
-        VehicleIntent::default(),
+        StolenCar(spec.rest_y_m - t.translation.y),
         VehicleDamage::default(),
-        RigidBody::Dynamic,
-        Collider::cuboid(CHASSIS_SIZE_M.x, CHASSIS_SIZE_M.y, CHASSIS_SIZE_M.z),
-        Mass(MASS_KG),
-        CenterOfMass(Vec3::new(0.0, -0.35, 0.0)),
-        AngularDamping(0.6),
-        CollisionEventsEnabled,
-        SleepingDisabled,
+        spec.body(),
         LinearVelocity(Vec3::new(d[0], 0.0, d[1]) * v),
         nt,
     ));
@@ -223,7 +230,7 @@ pub fn steal_car(
 fn capture_parts(
     mut cars: Query<(Entity, &mut VehicleDamage, Option<&Children>), Added<VehicleDamage>>,
     mut transforms: Query<&mut Transform>,
-    stolen: Query<(), With<StolenCar>>,
+    stolen: Query<&StolenCar>,
 ) {
     for (e, mut dmg, children) in &mut cars {
         if dmg.captured {
@@ -233,8 +240,8 @@ fn capture_parts(
         let Some(children) = children else { continue };
         for &child in children {
             if let Ok(mut t) = transforms.get_mut(child) {
-                if stolen.contains(e) {
-                    t.translation.y -= 0.10;
+                if let Ok(s) = stolen.get(e) {
+                    t.translation.y -= s.0;
                 }
                 dmg.parts.push((child, *t));
             }
@@ -289,7 +296,7 @@ fn impact_damage(
 ) {
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
-            let Ok((t, mut dmg, mut vehicle, _)) = cars.get_mut(e) else { continue };
+            let Ok((t, mut dmg, ..)) = cars.get_mut(e) else { continue };
             // Choque fuerte contra un coche del tráfico conduciendo: delito.
             if driving.0 == Some(e) && ai_cars.contains(other) && dmg.prev_vel.with_y(0.0).length() > 7.0 {
                 crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Collision, pos: t.translation });
@@ -301,15 +308,6 @@ fn impact_damage(
             let before = dmg.stage;
             dmg.health = (dmg.health - (impact - DAMAGE_MIN_MS) * 0.05).clamp(0.0, 1.0);
             dmg.stage = damage_stage(dmg.health);
-            vehicle.power = if dmg.health <= 0.05 {
-                0.0
-            } else if dmg.health < 0.3 {
-                0.45
-            } else if dmg.health < 0.55 {
-                0.75
-            } else {
-                1.0
-            };
             if dmg.stage > before {
                 notice.write(Notice(match dmg.stage {
                     1 => "Golpe: carrocería tocada".into(),
@@ -320,8 +318,9 @@ fn impact_damage(
         }
     }
     // Velocidad de este fotograma: será la «previa» del próximo impacto.
-    for (_, mut dmg, _, vel) in &mut cars {
+    for (_, mut dmg, mut vehicle, vel) in &mut cars {
         dmg.prev_vel = vel.0;
+        vehicle.power = power_for(dmg.health);
     }
 }
 
@@ -719,7 +718,7 @@ fn drive_demo(
     mut driving: ResMut<Driving>,
     mut traffic: Option<ResMut<Traffic>>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
-    ai_cars: Query<(Entity, &AiCar, &Transform), Without<PlayerCharacter>>,
+    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider), Without<PlayerCharacter>>,
     mut cars: Query<(&Transform, &Vehicle, &mut VehicleIntent, &mut VehicleDamage), Without<PlayerCharacter>>,
     mut started: Local<bool>,
     mut damaged: Local<bool>,
@@ -738,13 +737,13 @@ fn drive_demo(
         // Coche robable más cercano al jugador (la plaza al arrancar).
         let nearest = ai_cars
             .iter()
-            .filter(|(_, c, _)| c.stealable)
+            .filter(|(_, c, ..)| c.stealable)
             .min_by(|a, b| {
                 a.2.translation.distance(pt.translation).total_cmp(&b.2.translation.distance(pt.translation))
             });
-        let Some((e, car, ct)) = nearest else { return };
+        let Some((e, car, ct, col)) = nearest else { return };
         let (e, car_sim, car_id, ct) = (e, car.sim, car.id, *ct);
-        if steal_car(&mut commands, &mut traffic, e, car_sim, car_id, &ct, f32::INFINITY).is_none() {
+        if steal_car(&mut commands, &mut traffic, e, car_sim, car_id, &ct, spec_for(col), f32::INFINITY).is_none() {
             return;
         }
         pt.translation = ct.translation;

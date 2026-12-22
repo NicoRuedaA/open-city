@@ -9,7 +9,7 @@
 //!
 //! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
 
-use crate::driving::{steal_car, KnockedDown, VehicleDamage};
+use crate::driving::{spec_for, steal_car, KnockedDown, VehicleDamage};
 use crate::pedestrian::Pedestrian;
 use crate::police::{Police, PoliceCar};
 use crate::rocketbox::RocketboxPed;
@@ -19,16 +19,18 @@ use crate::weapon::{BulletHit, Explosion, ExplosionSet};
 use avian3d::dynamics::solver::islands::WakeBody;
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::Vehicle;
+use city_physics::character::{PlayerCharacter, FOLIAGE};
+use city_physics::vehicle::{Vehicle, VehicleSpec};
 use city_render::breakable::{Breakable, Fallen, PropBox, PropKind, RestsOn, Vida};
 use city_render::destruction::Puff;
 use city_stream::{Debris, StructCollider};
 
 /// El empuje llega algo más lejos que el daño.
 const PUSH_REACH: f32 = 1.4;
-/// Daño que deja un coche a cero.
+/// Daño que deja un coche a cero; el resto de vehículos, según su peso.
 const CAR_HP: f32 = 700.0;
+/// Un autobús aguanta un misil de lleno; con el segundo arde.
+const BUS_HP: f32 = 1400.0;
 /// Vida que pierde por segundo un coche en llamas (parte de 1).
 const BURN_PER_S: f32 = 0.04;
 /// Por debajo de esta salud, un coche alcanzado arde hasta explotar.
@@ -144,6 +146,9 @@ fn setup_props(mut commands: Commands, q: Query<(Entity, &Breakable), Added<Brea
         c.insert(Vida::new(b.kind.max_hp()));
         if b.solid && let Some(col) = boxes_collider(&b.boxes) {
             c.insert((RigidBody::Static, col));
+            if b.kind == PropKind::Hedge {
+                c.insert(CollisionLayers::new(FOLIAGE, LayerMask::ALL));
+            }
         }
     }
 }
@@ -420,13 +425,12 @@ fn hit_cars(
                 continue;
             }
             let c = cover.factor(ex, e, at);
-            let mass = if is_bus(col) { 11000.0 } else { city_physics::vehicle::MASS_KG };
-            hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) / CAR_HP, push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, mass, c, 9.0)));
+            hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) / hp(col), push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, spec_for(col).mass_kg, c, 9.0)));
         }
     }
     for hit in bullets.read() {
-        if let Some(e) = hit.target.filter(|e| q.contains(*e)) {
-            hits.push((e, hit.damage / CAR_HP, hit.dir, 0.0));
+        if let Some((e, _, col, ..)) = hit.target.and_then(|e| q.get(e).ok()) {
+            hits.push((e, hit.damage / hp(col), hit.dir, 0.0));
         }
     }
     let mut converted: Vec<Entity> = Vec::new();
@@ -449,16 +453,7 @@ fn hit_cars(
         if loss < 0.12 || converted.contains(&e) {
             continue;
         }
-        let (sim, id, bus) = (ai.sim, ai.id, is_bus(col));
-        let mut v0 = 0.0;
-        if bus {
-            traffic.0[sim].remove(id as u32);
-            commands.entity(e).remove::<AiCar>().insert((RigidBody::Dynamic, Mass(11000.0), AngularDamping(0.6)));
-        } else if let Some(v) = steal_car(&mut commands, &mut traffic, e, sim, id, t, f32::INFINITY) {
-            v0 = v;
-        } else {
-            continue;
-        }
+        let Some(v0) = steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, spec_for(col), f32::INFINITY) else { continue };
         converted.push(e);
         let mut dmg = VehicleDamage::default();
         dmg.hurt(loss);
@@ -471,8 +466,8 @@ fn hit_cars(
     }
 }
 
-fn is_bus(col: &Collider) -> bool {
-    col.shape_scaled().as_cuboid().is_some_and(|c| c.half_extents.z > 3.5)
+fn hp(col: &Collider) -> f32 {
+    if spec_for(col) == VehicleSpec::BUS { BUS_HP } else { CAR_HP }
 }
 
 /// El coche en llamas pierde salud; a cero, explota y queda calcinado.
