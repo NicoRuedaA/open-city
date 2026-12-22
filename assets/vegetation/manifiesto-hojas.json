@@ -1,0 +1,154 @@
+{
+  "script": "tools/vegetation/hojas.py",
+  "license": "CC0-1.0",
+  "steps": {
+    "ficus": {
+      "sources": [
+        {
+          "polyhaven_id": "periwinkle_plant",
+          "url": "https://polyhaven.com/a/periwinkle_plant",
+          "license": "CC0",
+          "authors": {
+            "Amal Kumar": "All"
+          },
+          "source_sha256": {
+            "periwinkle_plant_diff_2k.jpg": "015ae7b001fa72a2be9a4297590e30d9e29ec4d686ca1f19d8a313671ac3d137",
+            "periwinkle_plant_opacity_2k.png": "969a29f3c44bd9be704e7acc22746785ac7ca26746eec7c157c9c7d1bee2e841"
+          }
+        }
+      ]
+    },
+    "setos": {
+      "sources": [
+        {
+          "polyhaven_id": "periwinkle_plant",
+          "url": "https://polyhaven.com/a/periwinkle_plant",
+          "license": "CC0",
+          "authors": {
+            "Amal Kumar": "All"
+          },
+          "source_sha256": {
+            "periwinkle_plant_diff_2k.jpg": "015ae7b001fa72a2be9a4297590e30d9e29ec4d686ca1f19d8a313671ac3d137",
+            "periwinkle_plant_opacity_2k.png": "969a29f3c44bd9be704e7acc22746785ac7ca26746eec7c157c9c7d1bee2e841"
+          }
+        },
+        {
+          "polyhaven_id": "shrub_02",
+          "url": "https://polyhaven.com/a/shrub_02",
+          "license": "CC0",
+          "authors": {
+            "Rico Cilliers": "All"
+          },
+          "source_sha256": {
+            "shrub_02_diff_2k.jpg": "ac1f0a16eef67a6e4884f3a5e913d7562f310c7a7a73d1f6039fbcd120445ca5",
+            "shrub_02_alpha_2k.png": "e4b3970611262ab4869794bba127067774d0cdc4b7b6beb3293153f9eeeff72c"
+          }
+        }
+      ]
+    },
+    "flores": {
+      "sources": [
+        {
+          "polyhaven_id": "periwinkle_plant",
+          "url": "https://polyhaven.com/a/periwinkle_plant",
+          "license": "CC0",
+          "authors": {
+            "Amal Kumar": "All"
+          },
+          "source_sha256": {
+            "periwinkle_plant_diff_2k.jpg": "015ae7b001fa72a2be9a4297590e30d9e29ec4d686ca1f19d8a313671ac3d137",
+            "periwinkle_plant_opacity_2k.png": "969a29f3c44bd9be704e7acc22746785ac7ca26746eec7c157c9c7d1bee2e841"
+          }
+        }
+      ]
+    },
+    "hierba": {
+      "sources": [
+        {
+          "polyhaven_id": "grass_medium_01",
+          "url": "https://polyhaven.com/a/grass_medium_01",
+          "license": "CC0",
+          "authors": {
+            "Rob Tuytel": "Photography",
+            "Rico Cilliers": "Modeling"
+          },
+          "source_sha256": {
+            "grass_medium_01_diff_2k.jpg": "f768aa68daf14f37a92dd96621628a5252b169f4d94b4d1cc830d62cd3ac9e68",
+            "grass_medium_01_alpha_2k.png": "4af2c3d5ebf167764ad3746f8c925dc4fbe28f0df023656599123cb593b793dd"
+          }
+        }
+      ]
+    },
+    "suelo": {
+      "sources": [
+        {
+          "polyhaven_id": "bark_platanus",
+          "url": "https://polyhaven.com/a/bark_platanus",
+          "license": "CC0",
+          "authors": {
+            "Dimitrios Savva": "All"
+          },
+          "source_sha256": {
+            "bark_platanus_diff_1k.jpg": "4e302eeb6a66d50880484a08bd2c6e43974eb1636397d94d9c8bc54d508c2c1b",
+            "bark_platanus_nor_gl_1k.jpg": "af36a887dc9cac3ea70902bc6e26b1d3f2608f39f96880f6e7766d93fefe43f5",
+            "bark_platanus_arm_1k.jpg": "d6ad1c4a3b3eff5afceb9b9efce8a87aec8a99609c7acf6135f39f8c633cdf93"
+          }
+        },
+        {
+          "polyhaven_id": "park_dirt",
+          "url": "https://polyhaven.com/a/park_dirt",
+          "license": "CC0",
+          "authors": {
+            "Christopher Melani": "All"
+          },
+          "source_sha256": {
+            "park_dirt_diff_1k.jpg": "5c4b518f993c845b25a8d1a54b35b8657b85f93c21c54df7802f33b02771dcc1",
+            "park_dirt_nor_gl_1k.jpg": "36a3a8e06857090a8fa3ea19e23366ba80d14f016fa12567d496f8576a3af397",
+            "park_dirt_arm_1k.jpg": "d60ee3e693aefefb5a805b30b5a262d139a4c673b47d245f16dd3405bdc20f1f"
+          }
+        }
+      ]
+    },
+    "palmera": {
+      "sources": [
+        {
+          "polyhaven_id": "palm_bark",
+          "url": "https://polyhaven.com/a/palm_bark",
+          "license": "CC0",
+          "authors": {
+            "Charlotte Baglioni": "All"
+          },
+          "source_sha256": {
+            "palm_bark_diff_1k.jpg": "80cbe5ee11af799db082cdb342601a70b81a5f54b98eb587e87dcb5bf5e1f395"
+          }
+        }
+      ]
+    }
+  },
+  "files": {
+    "ficus_hojas_diff.ktx2": "23decbb7d7877fcb5952de0bb5a8c8aeb08e103424dd9bc4d189eba60977be5e",
+    "ficus_ramas_diff.ktx2": "6b34bb6f9f8972dcaf40c2f2d9bd4851ca58855573e40c2303cf78fe0f2ffac9",
+    "ficus_ramas_nor.ktx2": "fdee02fd2721e0baba5d1068ee1fe04afa4c46d22f6fbe2e1ae33c4931a5c2e6",
+    "ficus_tronco0_diff.ktx2": "dff7c53ed26eefb19086a5010b63a5ef10344e340296fd149953536b5e978272",
+    "ficus_tronco0_nor.ktx2": "cc25cac0fd35f69b73ca1c90c2eb7e32096d20a9941692a5b907119e48c63c57",
+    "ficus_tronco1_diff.ktx2": "70a6e914dd78aa6fd64d307fe6d3fe1eec9129e2ec92ffafeea7c242d81b94f0",
+    "ficus_tronco1_nor.ktx2": "2bbd7142bbca4ccde3f504042bdd893d0ae8395432d72d3b2520232662c7ba1a",
+    "ficus_tronco2_diff.ktx2": "6f338b2d063e770a6079400b481caae2f5b781345a7b22040c0df75427f0ac57",
+    "ficus_tronco2_nor.ktx2": "785ea92bcedb6b8b8afabec942b6e79089ad7877f7eeccaa411ec34a4705efb4",
+    "flores.ktx2": "4bdf45e29f529939bc2cc0d7a79e80bba323ca281187e6bd55424534a1e4ce14",
+    "hierba.ktx2": "26d4ce483b69dae0af88f4d4e71582a3ced3506c5b0b496a71399fe4e77e48d2",
+    "palmera_diff.ktx2": "9d83c86754e44d6177c37129df02b86fe466b889561d192e5962cc030a26e226",
+    "palmera_nor.ktx2": "815897b5f4e359e92b3fc208d92c8ce3e0cbb18ec9d7c8a95618ff2b19c1369b",
+    "palmera_tronco_diff.ktx2": "8ef4d8ad7197a994d8703e014f85ed34db11afab25b900c544ce1a7090a22193",
+    "palmera_tronco_nor.ktx2": "c24cb958d3719178277473786ca4127bf98e19106a5b5d6cf9e70ef662e88d63",
+    "platano_albedo.ktx2": "c897bafb5c3217e05989c77315550bcc8427604a6680dae3365826eec23a8955",
+    "platano_arm.ktx2": "805f75a29592cb4ef5e629394783b8ca3efa65a742da5fa263f6224f443e39ca",
+    "platano_hojas_diff.ktx2": "c12c036149f03ab947e6ea77f0fb10b70cf60ef5a7f468d4b100e06b8cbc9576",
+    "platano_nor.ktx2": "5602c067a72baf049fd92ca10b64b308b8e7658482caf0f44d952bdc84cd556d",
+    "seto_plata.ktx2": "39bc9ee21226969dd5aa499e22a023d20cf306b07833946aa9665e8923c8e682",
+    "seto_verde.ktx2": "efc80cd421eca57bd97cac325498f3054e05d04119691e52c9efa3adf689dbe4",
+    "tierra_albedo.ktx2": "4a417a8c3b1f070a2e5b64e3acd289396ceea89e73538ee1c5e8156771884e5b",
+    "tierra_arm.ktx2": "ef39089fe240d4d3d108abcb9f263b023176ea025d1ae5836950e8a12b7e94ba",
+    "tierra_nor.ktx2": "cb2b5a28d244275f678f38ebfb3318f10a9066a8c7cfd647f409d6fda26d587c"
+  }
+}

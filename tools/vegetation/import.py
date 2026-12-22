@@ -12,6 +12,9 @@ nodos `<nombre>-hi`/`<nombre>-lo`, texturas externas KTX2/BC7 en
 `tex/`, origen en el suelo, metros (la palmera va normalizada a 1 m de
 alto y se escala al instanciar) y manifiesto con procedencia y hashes.
 
+Después hay que pasar `tools/vegetation/hojas.py`, que rehace las hojas de los
+ficus y el tronco y las palmas de la palmera.
+
 Uso:
     python3 tools/vegetation/import.py --source <dir con vegetacion.bin y veg-*>
 

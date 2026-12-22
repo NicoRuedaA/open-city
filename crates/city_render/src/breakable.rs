@@ -23,8 +23,10 @@ pub enum PropKind {
     Bench,
     Bin,
     Bollard,
-    /// Macetero o bola de topiaria.
+    /// Macetero.
     Planter,
+    /// Seto o mata con raíz: no se mueve, se deshace.
+    Hedge,
     /// Marquesina, quiosco o caseta: no se mueve, se rompe.
     Shelter,
     /// Mueble: se desplaza y se rompe.
@@ -47,6 +49,7 @@ impl PropKind {
             Self::Bin => 90.0,
             Self::Bollard => 300.0,
             Self::Planter => 260.0,
+            Self::Hedge => 160.0,
             Self::Shelter => 600.0,
             Self::Furniture => 140.0,
             Self::Panel => 200.0,
@@ -63,7 +66,7 @@ impl PropKind {
             Self::Bench => 90.0,
             Self::Bin => 25.0,
             Self::Bollard => 60.0,
-            Self::Planter => 300.0,
+            Self::Planter | Self::Hedge => 300.0,
             Self::Shelter => 2500.0,
             Self::Furniture => 45.0,
             Self::Panel => 200.0,
@@ -89,7 +92,7 @@ impl PropKind {
             Self::Stone => [0.62, 0.54, 0.47],
             Self::Clock => [0.30, 0.31, 0.32],
             Self::Bench | Self::Furniture => [0.45, 0.32, 0.21],
-            Self::Planter => [0.22, 0.28, 0.16],
+            Self::Planter | Self::Hedge => [0.16, 0.25, 0.10],
             Self::Shelter => [0.62, 0.60, 0.55],
             Self::Panel => [0.70, 0.68, 0.63],
         }

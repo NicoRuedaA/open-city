@@ -18,6 +18,11 @@ pub struct FacadeMaterials(HashMap<String, Handle<StandardMaterial>>);
 /// Textura KTX2 de `assets/materials/polyhaven/`: se repite y no se emborrona
 /// vista de lado.
 pub(crate) fn polyhaven_texture(assets: &AssetServer, name: &str, srgb: bool) -> Handle<Image> {
+    repeated_texture(assets, format!("materials/polyhaven/{name}.ktx2"), srgb)
+}
+
+/// Textura que se repite, nítida también en escorzo.
+pub(crate) fn repeated_texture(assets: &AssetServer, path: String, srgb: bool) -> Handle<Image> {
     assets
         .load_builder()
         .with_settings(move |s: &mut ImageLoaderSettings| {
@@ -32,7 +37,7 @@ pub(crate) fn polyhaven_texture(assets: &AssetServer, name: &str, srgb: bool) ->
                 ..default()
             });
         })
-        .load(format!("materials/polyhaven/{name}.ktx2"))
+        .load(path)
 }
 
 /// Material definitivo de un nombre del generador. `None` si no es suyo.

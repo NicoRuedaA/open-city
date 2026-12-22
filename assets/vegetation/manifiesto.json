@@ -21,15 +21,15 @@
     "veg-palmera-nor.jpg": "37f2522904ab615f0173c023f00b9f4a03ebfd0dc3232c38a1d7bd7f5d5894a3",
     "palmera_tronco (procedural)": "962dd74498d20af8a8f1c9f59730c9e9c0b6ac4f0d87d41ef221ffdc09694ee6"
   },
-  "texture_gpu_bytes_total": 24991059,
+  "texture_gpu_bytes_total": 26214398,
   "textures": [
     {
       "file": "tex/ficus_hojas_diff.ktx2",
-      "source": "veg-ficus-hojas.webp",
+      "source": "tools/vegetation/hojas.py",
       "width": 2048,
       "height": 2048,
       "gpu_bytes": 5592405,
-      "bytes": 2258919
+      "bytes": 1612361
     },
     {
       "file": "tex/ficus_ramas_diff.ktx2",
@@ -97,11 +97,11 @@
     },
     {
       "file": "tex/palmera_diff.ktx2",
-      "source": "veg-palmera.jpg",
+      "source": "tools/vegetation/hojas.py",
       "width": 1792,
       "height": 1792,
       "gpu_bytes": 4281685,
-      "bytes": 3839004
+      "bytes": 3588918
     },
     {
       "file": "tex/palmera_nor.ktx2",
@@ -113,11 +113,11 @@
     },
     {
       "file": "tex/palmera_tronco_diff.ktx2",
-      "source": "procedural",
-      "width": 256,
-      "height": 512,
-      "gpu_bytes": 174762,
-      "bytes": 132503
+      "source": "tools/vegetation/hojas.py",
+      "width": 512,
+      "height": 2048,
+      "gpu_bytes": 1398101,
+      "bytes": 989207
     }
   ],
   "models": [

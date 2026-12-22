@@ -349,12 +349,11 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              https://polyhaven.com/a/island_tree_02, \
              https://polyhaven.com/a/island_tree_03), licencia CC0-1.0 \
              (https://creativecommons.org/publicdomain/zero/1.0/): troncos y ramas \
-             diezmados y copa reconstruida con tarjetas de racimos de hojas \
-             escaneadas del propio modelo. Las palmeras datileras son «Date Palm \
+             diezmados, con hojas de «Periwinkle Plant», también de Poly Haven. Las palmeras datileras son «Date Palm \
              Tree» de Mint (https://mint.gg/free-3d-models/date-palm-tree), licencia \
-             CC0-1.0, con tronco adelgazado y textura procedural propia. Los setos \
-             recortados son topiaria procedural propia con el atlas de hojas CC0 de \
-             Poly Haven. Procedencia, presupuestos y manifiesto con hashes en \
+             CC0-1.0, con tronco adelgazado y corteza hecha a partir de «Palm Bark» \
+             de Poly Haven. Setos, flores, plátanos y tierra usan otras texturas \
+             CC0 de Poly Haven (`assets/vegetation/manifiesto-hojas.json`). Procedencia, presupuestos y manifiesto con hashes en \
              `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.\n",
         );
     }

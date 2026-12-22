@@ -334,25 +334,15 @@ fn median_planting(b: &mut Builder, (x0, x1): (f32, f32)) {
     let c = avenue(mid, 0.0);
     let rot = Quat::from_rotation_y((-d.y).atan2(d.x));
     b.collider_rot(Vec3::new(c.0, ISLAND_KERB_Y / 2.0, c.1), Vec3::new(len, ISLAND_KERB_Y, MEDIAN_HALF * 2.0), rot);
-    let seto = b.pal.seto_tex.clone();
     // Módulo de 9 m: seto de 5 m, bola y paso libre.
     let n = ((x1 - x0 - 3.0) / 9.0).floor() as usize;
     let start = mid - n as f32 * 4.5;
     for i in 0..n {
         let x = start + i as f32 * 9.0 + 3.0;
-        let c = avenue(x, 0.0);
-        b.prop(PropKind::Planter, Vec3::new(c.0, 0.0, c.1), 0.85, |b| {
-            let pts: Vec<P> = (0..=6).map(|k| avenue(x - 2.5 + k as f32 * 5.0 / 6.0, 0.0)).collect();
-            b.hedge_sweep(&pts, 1.25, 0.85, 2.3 + x * 0.17, &seto);
-            b.collider_rot(Vec3::new(c.0, 0.45, c.1), Vec3::new(4.8, 0.9, 1.1), rot);
-        });
-        let r = 0.55 + (i % 3) as f32 * 0.07;
+        let (from, to) = (avenue(x - 2.5, 0.0), avenue(x + 2.5, 0.0));
+        hedge_line(b, from, to, 1.25, 0.85, if i % 3 == 1 { Species::Silver } else { Species::Green });
         let (bx, bz) = avenue(x + 4.0, 0.0);
-        b.prop(PropKind::Planter, Vec3::new(bx, 0.0, bz), r * 1.9, |b| {
-            let tf = Transform::from_xyz(bx, 0.08 + r * 0.85, bz).with_rotation(Quat::from_rotation_y(veg_yaw(bx, bz)));
-            b.kit_piece("topiaria", Sphere::new(1.0).into(), &seto, tf.with_scale(Vec3::new(r, r * 0.95, r)));
-            b.collider(Vec3::new(bx, 0.5, bz), Vec3::new(r * 1.6, 1.0, r * 1.6));
-        });
+        topiary(b, bx, bz, 0.55 + (i % 3) as f32 * 0.07, Species::Dark);
     }
 }
 

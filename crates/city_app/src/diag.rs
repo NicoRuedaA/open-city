@@ -855,8 +855,8 @@ struct Reaccion {
     explosiones: usize,
 }
 
-const CLASES: [&str; 13] = [
-    "Tree", "Lamp", "Bench", "Bin", "Planter", "Statue", "Furniture", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
+const CLASES: [&str; 14] = [
+    "Tree", "Lamp", "Bench", "Bin", "Planter", "Hedge", "Statue", "Furniture", "escombro", "coche", "bus", "patrulla", "multitud", "peaton",
 ];
 
 fn contar_explosiones(mut r: ResMut<Reaccion>, mut e: MessageReader<crate::weapon::Explosion>) {
@@ -1205,13 +1205,12 @@ fn probar_monumento(
     }
 }
 
-/// Puntos (x, z) del paseo: rodea el estanque por fuera, pasa pegado a la
-/// tienda y la fachada y vuelve al norte. El último está dentro del agua: ahí
-/// no se debe poder llegar.
+/// Puntos (x, z) del paseo: rodea el jardín del monumento, se asoma a la
+/// barandilla por el frente abierto, pasa pegado a la tienda y la fachada y
+/// vuelve al norte por detrás del banco.
 const PASEO: [(f32, f32); 17] = [
-    (372.0, 197.0), (364.0, 203.0), (361.0, 214.0), (359.5, 223.5), (376.5, 226.8), (377.0, 234.0), (388.0, 235.0), (404.0, 235.5),
-    (409.5, 236.8), (414.0, 236.6), (410.0, 229.0), (410.0, 221.0), (415.0, 214.0), (412.0, 203.0), (401.0, 194.5), (388.0, 195.0),
-    (388.0, 206.0),
+    (372.0, 197.0), (364.0, 203.0), (361.0, 214.0), (359.5, 223.5), (376.5, 226.8), (377.0, 234.0), (388.0, 224.6), (388.0, 235.0), (404.0, 235.5),
+    (409.5, 236.8), (414.0, 236.6), (410.0, 229.0), (410.0, 221.0), (415.0, 214.0), (412.0, 203.0), (401.0, 193.2), (388.0, 193.2),
 ];
 
 /// Paseo por las calles (`OC_PRUEBA_CALLES=1`): cruza la avenida por dos

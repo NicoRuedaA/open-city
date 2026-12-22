@@ -17,15 +17,15 @@ leves deterministas para que no se lean como clones alineados.
 
 | Pieza | Función | Instancias en la plaza |
 | :--- | :--- | :--- |
-| Macetero negro grande con ruedas y arbusto (variante con buganvilla) | `kit_planter` | Fila en la explanada sur y este del anillo |
-| Módulo de buganvilla magenta sobre seto | `kit_bougainvillea` | Anillo del monumento y maceteros |
-| Bola de topiaria recortada | `kit_topiary` | Tras el anillo de setos, junto a la lámina |
-| Parterre de flores rojas con gramíneas | `kit_flower_parterre` | Arco sureste exterior del anillo |
+| Macetero negro grande con ruedas y arbusto (variante con buganvilla) | `garden::planter` | Fila en la explanada sur y este del anillo |
+| Módulo de buganvilla magenta sobre seto | `Builder::blossom` | Anillo del monumento y maceteros |
+| Bola de topiaria recortada | `garden::topiary` | Entre los setos del monumento y en la mediana |
+| Parterre de flores rojas con gramíneas | `garden::monument_garden` | Arco este exterior del anillo |
 | Marquesina de setas con banda morada «pl. d'Espanya» | `marquesina` | Paradas de les Avingudes |
 | Farola mástil alta con racimo de focos | `kit_mast_lamp` | Junto al monumento y en la explanada |
 | Farola y banco (modelos Meshy de Nico, plan Pro) | `lamp_cluster` / `bench` | Paseo del parque, aceras y frentes |
 | Caseta blanca con cubierta de teja | `kit_caseta` | Noroeste de la avenida, entre el arbolado |
-| Seto recortado en barrido continuo | `Builder::hedge_sweep` | Anillo del monumento, parque y aceras |
+| Seto de hojas por tramos rompibles | `garden::hedge_line` | Anillo del monumento, parque y aceras |
 | Ficus y palmera CC0 con LOD hi/lo | `ficus` / `palm` | Pantalla de arbolado y grupos de palmeras |
 
 Las piezas procedurales comparten malla y material

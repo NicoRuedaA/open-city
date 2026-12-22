@@ -42,10 +42,28 @@ texturas residentes ≤ 32 MB (actual: ≈25 MB GPU). En vista lejana todo
 cae a lo: ≈215k tris de vegetación en total. Los binarios van por Git
 LFS (`*.glb`, `*.ktx2`).
 
+## Hojas, flores y cortezas del jardín
+
+`tools/vegetation/hojas.py` monta ramitas con hojas sueltas escaneadas de Poly
+Haven (CC0) y las guarda en láminas de 2×2. `city_render::plaza::garden` las
+reparte sobre setos, bolas y copas. Fuentes y huellas en `manifiesto-hojas.json`.
+
+| Textura | Fuente (Poly Haven, CC0) | Para qué |
+| :--- | :--- | :--- |
+| `ficus_hojas_diff`, `seto_verde`, `flores` | `periwinkle_plant` | Hoja ovalada de ficus y setos; flor magenta y roja |
+| `seto_plata` | `shrub_02` | Mata plateada del monumento |
+| `hierba` | `grass_medium_01` | Gramíneas del parterre |
+| `platano_*` | `bark_platanus` | Corteza de los plátanos |
+| `platano_hojas_diff` | Lámina anterior de los ficus (`island_tree_*`) | Copa de los plátanos |
+| `tierra_*` | `park_dirt` | Alcorques y parterres |
+| `palmera_tronco_*` | `palm_bark` y dibujo propio | Tronco con cicatrices en relieve |
+| `palmera_diff` | La de Mint, con otro color | Palmas y dátiles menos chillones |
+
 ## Regenerar
 
 ```sh
 python3 tools/vegetation/import.py --source <dir con vegetacion.bin y veg-*>
+python3 tools/vegetation/hojas.py
 ```
 
 Requiere `ffmpeg` y `toktx`/`ktx` de KTX-Software (`OC_KTX_BIN`, PATH o

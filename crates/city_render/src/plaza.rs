@@ -13,11 +13,7 @@
 //! palmeras datileras y setos) es CC0 con detalle real: ficus escaneados
 //! Poly Haven, palmera Mint y topiaria procedural con atlas CC0
 //! (`assets/vegetation/`, GLB hi/lo instanciados con LOD por distancia).
-//! Los setos recortados en fila (anillo del monumento y bordes del
-//! parque) son un barrido continuo de perfil redondeado con normales
-//! suaves y textura procedural propia de hoja fina salvia
-//! (`seto_claro`, tile de 0,9 m), como los de la foto de Nico; las
-//! bolas facetadas anteriores se leían como papel arrugado.
+//! Setos, bolas, flores, alcorques y plátanos: módulo `garden`.
 //! Materiales héroe (3ª iteración, 2026-12-20): texturas PBR procedurales
 //! propias CC0 en `assets/materials/hero/` (albedo+normal+roughness,
 //! generadas por `tools/materials/generate_hero.py`): marès y persianas
@@ -53,9 +49,11 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 
 use crate::facade_materials::polyhaven_texture;
 
+mod garden;
 mod monument;
 mod streets;
 
+use garden::{hedge_line, monument_garden, plane_tree, planter, topiary, tree_pit, GardenMaterials, Species};
 use streets::{avenue, axis};
 
 #[derive(Component)]
@@ -104,7 +102,7 @@ struct Palette {
     acera: Handle<StandardMaterial>,
     cesped: Handle<StandardMaterial>,
     seto_tex: Handle<StandardMaterial>,
-    seto_claro: Handle<StandardMaterial>,
+    garden: GardenMaterials,
     /// Caliza del monumento en tres tonos (Poly Haven, CC0).
     caliza: [Handle<StandardMaterial>; 3],
     /// Letras de metal: cara sur y cara norte.
@@ -131,18 +129,13 @@ struct Palette {
     playground_rubber: Handle<StandardMaterial>,
     playground_teal: Handle<StandardMaterial>,
     playground_rust: Handle<StandardMaterial>,
-    plane_bark: Handle<StandardMaterial>,
-    plane_leaf: Handle<StandardMaterial>,
     rotulo_cafe: Handle<StandardMaterial>,
     rotulo_xurreria: Handle<StandardMaterial>,
     rotulo_forn: Handle<StandardMaterial>,
     rotulo_llibreria: Handle<StandardMaterial>,
-    hoja_platano: Handle<StandardMaterial>,
     // Kit modular (5ª iteración): buganvilla magenta y flor roja sobre la
     // misma hoja fina del seto, macetero negro, banda morada de parada,
     // y franja roja de la explanada.
-    buganvilla: Handle<StandardMaterial>,
-    flor_roja: Handle<StandardMaterial>,
     macetero: Handle<StandardMaterial>,
     banda_morada: Handle<StandardMaterial>,
     franja_roja: Handle<StandardMaterial>,
@@ -507,103 +500,6 @@ impl Builder<'_, '_, '_> {
         );
     }
 
-    /// Seto recortado como barrido continuo: perfil de cúpula (ancho
-    /// `width`, alto `height`) siguiendo la línea central `pts` en
-    /// planta, con ondulación suave de alto/ancho, normales suaves por
-    /// diferencias finitas y AO de vértice (base en sombra, lomo
-    /// claro). Sustituye a las bolas de radio ruidoso y normales
-    /// planas, que dominaban el primer plano como papel arrugado
-    /// facetado; el anillo entero del monumento son ~2k tris en una
-    /// sola malla (antes ~104k en 264 piezas). UV en metros/0,9, el
-    /// tile de hoja fina de `seto_claro`; extremos ahusados para que
-    /// la fila termine en montículo y no en corte.
-    fn hedge_sweep(
-        &mut self,
-        pts: &[(f32, f32)],
-        width: f32,
-        height: f32,
-        seed: f32,
-        material: &Handle<StandardMaterial>,
-    ) {
-        let n = pts.len();
-        if n < 2 {
-            return;
-        }
-        let mut arc = vec![0.0f32; n];
-        for i in 1..n {
-            arc[i] = arc[i - 1]
-                + (pts[i].0 - pts[i - 1].0).hypot(pts[i].1 - pts[i - 1].1);
-        }
-        let total = arc[n - 1];
-        let prof: [f32; 13] = [
-            -102.0, -88.0, -72.0, -54.0, -36.0, -18.0, 0.0, 18.0, 36.0, 54.0, 72.0, 88.0,
-            102.0,
-        ]
-        .map(|d: f32| d.to_radians());
-        let m = prof.len();
-        let mut grid: Vec<Vec3> = Vec::with_capacity(n * m);
-        let (mut uv, mut col) = (Vec::with_capacity(n * m), Vec::with_capacity(n * m));
-        for i in 0..n {
-            let (x, z) = pts[i];
-            let (j0, j1) = (i.saturating_sub(1), (i + 1).min(n - 1));
-            let (tx, tz) = (pts[j1].0 - pts[j0].0, pts[j1].1 - pts[j0].1);
-            let tl = (tx * tx + tz * tz).sqrt().max(1e-4);
-            let (nx, nz) = (-tz / tl, tx / tl);
-            let s = arc[i];
-            let und_h = 1.0 + 0.06 * (s * 0.85 + seed).sin()
-                + 0.035 * (s * 2.2 + seed * 1.7).sin();
-            let und_w = 1.0 + 0.055 * (s * 0.7 + seed * 2.3).sin();
-            let t = (s.min(total - s) / 1.3).clamp(0.0, 1.0);
-            let taper = 0.12 + 0.88 * (t * t * (3.0 - 2.0 * t));
-            let wob = 0.06 * (s * 1.1 + seed).sin();
-            for &phi in &prof {
-                // Relieve bajo y suave: rompe el tubo perfecto sin
-                // crear facetas (la amplitud es de 3 cm).
-                let bump = 0.030 * (s * 3.1 + phi * 2.0 + seed).sin()
-                    * (s * 1.9 - phi * 3.0).cos();
-                let off = phi.sin() * width * 0.5 * und_w * taper + bump * phi.sin();
-                let y = if phi.abs() > std::f32::consts::FRAC_PI_2 {
-                    -0.10
-                } else {
-                    height * und_h * taper * phi.cos().max(0.0).powf(0.75) - 0.06
-                        + bump * phi.cos()
-                };
-                grid.push(Vec3::new(x + nx * (off + wob), y, z + nz * (off + wob)));
-                uv.push([s / 0.9, (phi / std::f32::consts::PI + 0.5) * 2.3]);
-                let ao = 0.45 + 0.55 * phi.cos().max(0.0).powf(0.6);
-                let mot = 0.94 + 0.06 * (s * 2.7 + seed + phi * 3.0).sin();
-                let c = ao * mot;
-                col.push([c, c, c, 1.0]);
-            }
-        }
-        let mut nor = Vec::with_capacity(n * m);
-        for i in 0..n {
-            for j in 0..m {
-                let d_arc = grid[(i + 1).min(n - 1) * m + j]
-                    - grid[i.saturating_sub(1) * m + j];
-                let d_prof = grid[i * m + (j + 1).min(m - 1)]
-                    - grid[i * m + j.saturating_sub(1)];
-                let nn = d_prof.cross(d_arc).normalize_or_zero();
-                nor.push(if nn == Vec3::ZERO { Vec3::Y } else { nn }.to_array());
-            }
-        }
-        let mut idx = Vec::with_capacity((n - 1) * (m - 1) * 6);
-        for i in 0..n - 1 {
-            for j in 0..m - 1 {
-                let (a, b) = ((i * m + j) as u32, ((i + 1) * m + j) as u32);
-                idx.extend_from_slice(&[a, a + 1, b, b, a + 1, b + 1]);
-            }
-        }
-        let pos: Vec<[f32; 3]> = grid.iter().map(|v| v.to_array()).collect();
-        let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, col);
-        mesh.insert_indices(Indices::U32(idx));
-        self.piece(mesh, material, Transform::default());
-    }
-
     fn cylinder(
         &mut self,
         center: Vec3,
@@ -791,9 +687,7 @@ pub fn spawn_plaza(
         // punto más verde y oscuro. La UV del barrido va en metros/0,9,
         // así que el ritmo es 1 (antes césped a 2x: grano sin hoja).
         seto_tex: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.46, 0.66, 0.42)),
-        // Seto del monumento (fotos 2026-12-20): verde denso y oscuro,
-        // no salvia pálida; la hoja fina sigue a tamaño real (0,9 m).
-        seto_claro: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.50, 0.72, 0.44)),
+        garden: GardenMaterials::new(materials, assets),
         caliza: [Color::srgb(1.0, 0.97, 0.94), Color::srgb(0.93, 0.88, 0.84), Color::srgb(0.86, 0.83, 0.80)]
             .map(|tint| ktx_mat(materials, assets, "caliza", 1.0, tint)),
         letras: ["letras_sur", "letras_norte"].map(|name| {
@@ -838,17 +732,10 @@ pub fn spawn_plaza(
         playground_rubber: mat(materials, 0.30, 0.42, 0.42, 1.0),
         playground_teal: mat(materials, 0.20, 0.36, 0.36, 0.85),
         playground_rust: mat(materials, 0.48, 0.30, 0.22, 0.9),
-        plane_bark: mat(materials, 0.42, 0.36, 0.30, 1.0),
-        plane_leaf: mat(materials, 0.20, 0.29, 0.15, 1.0),
         rotulo_cafe: tex_mat(materials, assets, "rotulo_cafe", Vec2::ONE, Color::WHITE),
         rotulo_xurreria: tex_mat(materials, assets, "rotulo_xurreria", Vec2::ONE, Color::WHITE),
         rotulo_forn: tex_mat(materials, assets, "rotulo_forn", Vec2::ONE, Color::WHITE),
         rotulo_llibreria: tex_mat(materials, assets, "rotulo_llibreria", Vec2::ONE, Color::WHITE),
-        hoja_platano: tex_mat(materials, assets, "cesped", Vec2::splat(6.0), Color::srgb(0.56, 0.50, 0.34)),
-        // Buganvilla magenta y flor roja: la hoja fina del seto teñida,
-        // como las manchas de color sobre el verde de las fotos.
-        buganvilla: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.78, 0.20, 0.52)),
-        flor_roja: tex_mat(materials, assets, "seto_claro", Vec2::ONE, Color::srgb(0.92, 0.14, 0.12)),
         macetero: mat(materials, 0.07, 0.07, 0.08, 0.55),
         banda_morada: tex_mat(materials, assets, "banda_morada", Vec2::ONE, Color::WHITE),
         franja_roja: ktx_mat(materials, assets, "acera", 1.25, Color::srgb(0.74, 0.47, 0.40)),
@@ -967,20 +854,15 @@ fn ground(b: &mut Builder) {
     // (en la aérea las franjas van delimitadas, no fundidas con el
     // paseo): barrido redondeado, no caja afilada de 84 m. Los tramos
     // se solapan en las esquinas para que el ahusado no deje hueco.
-    let seto = b.pal.seto_tex.clone();
+    // Cada fila deja un paso a mitad de parque, donde cruza la gente.
     for (k, x) in [380.2f32, 401.8, 410.2, LAWN_EAST + 0.4].into_iter().enumerate() {
-        let pts: Vec<(f32, f32)> = (0..=28)
-            .map(|i| (x, 13.6 + i as f32 * 2.99))
-            .collect();
-        b.hedge_sweep(&pts, 0.95, 0.68, 3.1 + k as f32 * 1.37, &seto);
-        b.collider(Vec3::new(x, 0.4, 55.5), Vec3::new(1.0, 0.8, 79.0));
+        let species = if k % 2 == 0 { Species::Green } else { Species::Dark };
+        hedge_line(b, (x, 13.8), (x, 49.4), 0.95, 0.72, species);
+        hedge_line(b, (x, 54.6), (x, 97.0), 0.95, 0.72, species);
     }
-    for (k, z) in [14.2f32, 96.8].into_iter().enumerate() {
-        for (x0, x1) in [(380.4f32, 401.6f32), (410.4, LAWN_EAST + 0.2)] {
-            let pts: Vec<(f32, f32)> = (0..=8)
-                .map(|i| (x0 + (x1 - x0) * i as f32 / 8.0, z))
-                .collect();
-            b.hedge_sweep(&pts, 0.95, 0.68, 5.3 + k as f32 * 2.11, &seto);
+    for z in [14.2f32, 96.8] {
+        for (x0, x1) in [(380.8f32, 401.2f32), (410.8, LAWN_EAST - 0.2)] {
+            hedge_line(b, (x0, z), (x1, z), 0.95, 0.72, Species::Green);
         }
     }
 }
@@ -1050,56 +932,6 @@ fn playground(b: &mut Builder) {
     }
 }
 
-/// Monumento a Jaume I al sur de les Avingudes: pedestal rocoso alto sobre
-/// isla, lámina de agua ovalada alrededor, barandilla metálica perimetral,
-/// setos recortados y palmeras (foto a pie del monumento).
-/// Setos, buganvilla y parterre alrededor del monumento.
-fn monument_garden(b: &mut Builder) {
-    let (cx, cz) = (monument::CENTER.x, monument::CENTER.y);
-    // Seto claro recortado en anillo exterior (foto: montículo
-    // grisáceo continuo pegado a la lámina, hoja fina y densa, no
-    // bolas verdes oscuras): un solo barrido de perfil redondeado
-    // siguiendo el óvalo, con hueco de acceso al norte. Ancho 2,05 m
-    // y alto 0,84 m como el macizo de la foto; los colisionadores
-    // siguen siendo cajas por tramo.
-    let seto_claro = b.pal.seto_claro.clone();
-    let mut ring_pts: Vec<(f32, f32)> = Vec::new();
-    let mut a = std::f32::consts::TAU - 0.848;
-    while a < std::f32::consts::TAU + std::f32::consts::PI + 0.848 {
-        ring_pts.push((cx + 21.3 * a.cos(), cz + 14.0 * a.sin()));
-        a += 0.055;
-    }
-    b.hedge_sweep(&ring_pts, 2.45, 1.18, 1.7, &seto_claro);
-    // Módulos de buganvilla magenta sobre el anillo (fotos de frente y
-    // explanada: manchas magenta densas sobre el verde) y bolas de
-    // topiaria oscura tras el anillo, pegadas a la lámina.
-    for i in 0..46 {
-        let a = i as f32 * std::f32::consts::TAU / 46.0;
-        if a.sin() < -0.80 {
-            continue; // hueco de acceso norte
-        }
-        let (x, z) = (cx + 21.3 * a.cos(), cz + 14.0 * a.sin());
-        if i % 2 == 0 {
-            kit_bougainvillea(b, x, 0.86, z, 0.80 + ((i * 37) % 3) as f32 * 0.20);
-        }
-        if i % 3 == 0 {
-            let (tx, tz) = (cx + 18.6 * a.cos(), cz + 12.1 * a.sin());
-            kit_topiary(b, tx, tz, 0.95 + ((i * 29) % 3) as f32 * 0.16);
-        }
-    }
-    // Parterre circular de flores rojas y gramíneas en el arco sureste
-    // exterior del anillo (foto de las marquesinas).
-    kit_flower_parterre(b, cx, cz);
-    for i in 0..44 {
-        let a = i as f32 * std::f32::consts::TAU / 44.0;
-        if a.sin() < -0.75 {
-            continue; // hueco de acceso norte
-        }
-        let (x, z) = (cx + 21.3 * a.cos(), cz + 14.0 * a.sin());
-        b.collider(Vec3::new(x, 0.45, z), Vec3::new(3.2, 0.9, 2.1));
-    }
-}
-
 fn landmarks(b: &mut Builder) {
     block_fillers(b);
     terminus_facade(b);
@@ -1134,13 +966,13 @@ fn landmarks(b: &mut Builder) {
         .into_iter()
         .enumerate()
     {
-        kit_planter(b, x, 228.3, i as f32 * 0.7, i % 2 == 0);
+        planter(b, x, 228.3, i as f32 * 0.7, i % 2 == 0);
     }
     for (i, (x, z)) in [(430.0f32, 222.0f32), (436.0, 213.0), (346.0, 220.0), (342.0, 209.0)]
         .into_iter()
         .enumerate()
     {
-        kit_planter(b, x, z, 1.1 + i as f32 * 0.9, i % 2 == 1);
+        planter(b, x, z, 1.1 + i as f32 * 0.9, i % 2 == 1);
     }
     // Farolas mástil altas junto al monumento y en la explanada.
     for (x, z) in [(414.0f32, 200.0f32), (362.0, 202.0), (428.0, 230.0), (348.0, 232.0)] {
@@ -1837,8 +1669,16 @@ fn south_frontage(b: &mut Builder) {
         // Aquí ya hay fachada y tiendas de verdad detrás (parcela d1_0_m09_14).
         let real_facade_behind = (400.0..420.0).contains(&x);
         if i >= 2 {
-            terrace(b, x - 2.4, 222.9, 0.0, i % 2 == 0);
-            terrace(b, x + 2.4, 222.9, 0.0, false);
+            // Fuera del paseo que rodea el jardín del monumento.
+            let tables = match i {
+                2 => vec![(373.6, 231.5)],
+                3 => vec![(399.0, 231.5), (402.8, 231.5)],
+                4 => vec![(x - 2.4, 231.5), (x + 2.4, 231.5)],
+                _ => vec![(x - 2.4, 222.9), (x + 2.4, 222.9)],
+            };
+            for (k, (tx, tz)) in tables.into_iter().enumerate() {
+                terrace(b, tx, tz, 0.0, k == 0 && i % 2 == 0);
+            }
         }
         if real_facade_behind {
             continue;
@@ -1876,43 +1716,6 @@ fn south_frontage(b: &mut Builder) {
             &signs[i % signs.len()],
         );
     }
-}
-
-/// Plátano de calle: tronco claro con ramas y copa rala pardo-oliva
-/// (referencias de invierno), alineado en les Avingudes.
-fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
-    assert_off_roadway(x, z, "plátano");
-    let bark = b.pal.plane_bark.clone();
-    let leaf = b.pal.plane_leaf.clone();
-    let seto = b.pal.hoja_platano.clone();
-    b.cylinder(Vec3::new(x, 0.04, z), 1.05, 0.08, &b.pal.soil.clone());
-    b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), h, |b| {
-        b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.7, 2.2, 0.7));
-        let top = Vec3::new(x, h * 0.52, z);
-        b.limb(Vec3::new(x, 0.0, z), top, 0.24, &bark);
-        let yaw0 = veg_yaw(x, z);
-        for i in 0..7 {
-            let a = yaw0 + i as f32 * std::f32::consts::TAU / 7.0;
-            let r = h * (0.20 + 0.05 * ((i * 37) % 3) as f32);
-            let end = Vec3::new(
-                x + r * a.cos(),
-                h * (0.78 + 0.07 * ((i * 53) % 3) as f32),
-                z + r * a.sin(),
-            );
-            let mid = top + (end - top) * 0.55 + Vec3::new(0.0, h * 0.06, 0.0);
-            b.limb(top, mid, 0.11, &bark);
-            b.limb(mid, end, 0.055, &bark);
-            // Copa densa de verano (fotos de Nico): masas de hoja en los
-            // extremos de rama; las ramas desnudas se leían como palillos.
-            b.sphere(
-                end + Vec3::new(0.0, h * 0.05, 0.0),
-                h * 0.12,
-                Vec3::new(1.1, 0.85, 1.1),
-                &seto,
-            );
-        }
-        let _ = leaf;
-    });
 }
 
 /// Marquesina de setas Meshy de Nico en una parada: instancia el modelo y
@@ -2202,14 +2005,9 @@ fn planting(b: &mut Builder) {
     .into_iter()
     .enumerate()
     {
-        let pts: Vec<(f32, f32)> = (0..=4)
-            .map(|k| {
-                let d = -2.3 + k as f32 * 1.15;
-                if along_z { (x, z + d) } else { (x + d, z) }
-            })
-            .collect();
-        b.hedge_sweep(&pts, 1.9, 0.82, 7.9 + i as f32 * 1.61, &b.pal.seto_claro.clone());
-        b.collider(Vec3::new(x, 0.5, z), Vec3::new(4.2, 1.0, 3.0));
+        let (dx, dz) = if along_z { (0.0, 2.5) } else { (2.5, 0.0) };
+        let species = if i % 2 == 0 { Species::Silver } else { Species::Dark };
+        hedge_line(b, (x - dx, z - dz), (x + dx, z + dz), 1.9, 0.90, species);
     }
     // Pantalla densa de ficus al norte y este del monumento (fotos:
     // arbolado cerrado tras el monumento y la torre asomando) y
@@ -2322,8 +2120,7 @@ fn ficus(b: &mut Builder, x: f32, z: f32, variant: usize) {
 
 fn ficus_s(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
     assert_off_roadway(x, z, "ficus");
-    let soil = b.pal.soil.clone();
-    b.cylinder(Vec3::new(x, 0.04, z), 1.30, 0.08, &soil);
+    tree_pit(b, x, z, 1.30);
     b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), 8.0 * scale, |b| {
         b.collider(Vec3::new(x, 1.1, z), Vec3::new(1.0, 2.2, 1.0));
         let v = variant % 3;
@@ -2347,6 +2144,7 @@ fn ficus_s(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
 /// girando sobre la base para que siga asentada.
 fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
     assert_off_roadway(x, z, "palmera");
+    tree_pit(b, x, z, 1.05);
     b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), height, |b| {
         b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.8, 2.2, 0.8));
         let yaw = veg_yaw(x, z);
@@ -2391,131 +2189,6 @@ fn bench(b: &mut Builder, x: f32, z: f32, yaw_deg: f32) {
 /// idea Karasukami aplicada sin generar la ciudad con IA — el kit
 /// viste la plaza; la planta y las huellas siguen siendo Catastro y
 /// la aérea de Nico, no un kit genérico.
-
-/// Macetero negro grande con ruedas (fotos de frente y explanada:
-/// cuenco ancho oscuro sobre ruedecillas, con arbusto denso dentro).
-/// `flower` añade buganvilla magenta sobre el verde.
-fn kit_planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
-    assert_off_roadway(x, z, "macetero del kit");
-    b.prop(PropKind::Planter, Vec3::new(x, 0.0, z), 1.8, |b| {
-        let black = b.pal.macetero.clone();
-        let rot = Quat::from_rotation_y(yaw);
-        // Cuenco: cilindro ancho y bajo con borde, sobre tres ruedas.
-        b.kit_piece(
-            "macetero_cuenco",
-            Cylinder::new(1.12, 0.62).into(),
-            &black,
-            Transform::from_xyz(x, 0.52, z).with_rotation(rot),
-        );
-        b.kit_piece(
-            "macetero_borde",
-            Torus::new(1.10, 0.09).into(),
-            &black,
-            Transform::from_xyz(x, 0.84, z)
-                .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-        );
-        b.kit_piece(
-            "macetero_tierra",
-            Cylinder::new(1.02, 0.08).into(),
-            &b.pal.soil.clone(),
-            Transform::from_xyz(x, 0.82, z),
-        );
-        for i in 0..3 {
-            let a = yaw + i as f32 * std::f32::consts::TAU / 3.0;
-            b.kit_piece(
-                "macetero_rueda",
-                Sphere::new(0.16).into(),
-                &black,
-                Transform::from_xyz(x + 0.78 * a.cos(), 0.16, z + 0.78 * a.sin()),
-            );
-        }
-        // Arbusto denso que desborda el cuenco.
-        b.kit_piece(
-            "macetero_arbusto",
-            Sphere::new(1.0).into(),
-            &b.pal.seto_claro.clone(),
-            Transform::from_xyz(x, 1.18, z)
-                .with_rotation(rot)
-                .with_scale(Vec3::new(1.12, 0.62, 1.12)),
-        );
-        if flower {
-            kit_bougainvillea(b, x, 1.36, z, 0.85);
-        }
-        b.collider(Vec3::new(x, 0.6, z), Vec3::new(2.3, 1.2, 2.3));
-    });
-}
-
-/// Mancha de buganvilla magenta: cúpula baja de hoja teñida sobre el
-/// seto, repetida con escala/giro deterministas.
-fn kit_bougainvillea(b: &mut Builder, x: f32, y: f32, z: f32, scale: f32) {
-    assert_off_roadway(x, z, "buganvilla del kit");
-    b.kit_piece(
-        "buganvilla",
-        Sphere::new(1.0).into(),
-        &b.pal.buganvilla.clone(),
-        Transform::from_xyz(x, y, z)
-            .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
-            .with_scale(Vec3::new(0.92 * scale, 0.34 * scale, 0.78 * scale)),
-    );
-}
-
-/// Bola de topiaria oscura recortada (anillo del monumento, fotos).
-fn kit_topiary(b: &mut Builder, x: f32, z: f32, r: f32) {
-    assert_off_roadway(x, z, "topiaria del kit");
-    b.prop(PropKind::Planter, Vec3::new(x, 0.0, z), r * 1.7, |b| {
-        b.kit_piece(
-            "topiaria",
-            Sphere::new(1.0).into(),
-            &b.pal.seto_tex.clone(),
-            Transform::from_xyz(x, r * 0.82, z)
-                .with_rotation(Quat::from_rotation_y(veg_yaw(x, z)))
-                .with_scale(Vec3::new(r, r * 0.88, r)),
-        );
-        b.collider(Vec3::new(x, 0.5, z), Vec3::new(r * 1.7, 1.0, r * 1.7));
-    });
-}
-
-/// Parterre de flores rojas con gramíneas en el arco sureste del
-/// anillo: cama de tierra baja, puntos de flor roja instanciados y
-/// mechones claros de gramínea (foto de las marquesinas).
-fn kit_flower_parterre(b: &mut Builder, cx: f32, cz: f32) {
-    let soil = b.pal.seto_tex.clone();
-    let red = b.pal.flor_roja.clone();
-    let grass = b.pal.cesped_seco.clone();
-    let mut a = -0.15f32;
-    while a < 1.85 {
-        let (x, z) = (cx + 25.6 * a.cos(), cz + 17.6 * a.sin());
-        assert_off_roadway(x, z, "parterre del kit");
-        b.kit_piece(
-            "parterre_cama",
-            Cylinder::new(1.45, 0.30).into(),
-            &soil,
-            Transform::from_xyz(x, 0.15, z).with_scale(Vec3::new(1.25, 1.0, 0.9)),
-        );
-        for k in 0..7 {
-            let t = k as f32 * 2.39996 + a * 7.0;
-            let r = 0.45 + (k % 3) as f32 * 0.42;
-            b.kit_piece(
-                "parterre_flor",
-                Sphere::new(0.23).into(),
-                &red,
-                Transform::from_xyz(x + r * t.cos(), 0.34, z + r * 0.75 * t.sin())
-                    .with_scale(Vec3::new(1.3, 0.55, 1.3)),
-            );
-        }
-        for k in 0..3 {
-            let t = k as f32 * 2.1 + a * 5.0;
-            b.kit_piece(
-                "parterre_graminea",
-                Sphere::new(0.42).into(),
-                &grass,
-                Transform::from_xyz(x + 0.9 * t.cos(), 0.42, z + 0.65 * t.sin())
-                    .with_scale(Vec3::new(1.15, 0.62, 1.15)),
-            );
-        }
-        a += 0.145;
-    }
-}
 
 /// Farola mástil alta gris con racimo de focos (fotos de frente y
 /// explanada: mástil claro muy alto junto al monumento).
