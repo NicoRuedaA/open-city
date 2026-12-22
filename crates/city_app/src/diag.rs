@@ -48,6 +48,10 @@ pub fn ia_encendida(a: Option<Res<Apagado>>) -> bool {
     a.is_none_or(|a| !a.ia)
 }
 
+/// El panel de depuración (F4) está abierto.
+#[derive(Resource, Default, Debug, Clone, Copy)]
+pub struct PanelAbierto(pub bool);
+
 /// Presente solo durante la escena de prueba.
 #[derive(Resource)]
 pub struct EscenaPrueba;
@@ -179,7 +183,7 @@ pub struct DiagPlugin;
 
 impl Plugin for DiagPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Apagado>()
+        app.init_resource::<Apagado>().init_resource::<PanelAbierto>()
             .init_resource::<Medida>()
             .add_message::<Notice>()
             .add_systems(Startup, crear_panel)
@@ -287,7 +291,7 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut a: ResMut<Apagado>, mut aviso: Me
     ] {
         if keys.just_pressed(tecla) {
             *campo = !*campo;
-            aviso.write(Notice(format!("{nombre}: {}", if *campo { "NO" } else { "SI" })));
+            aviso.write(Notice(format!("{nombre}: {}", if *campo { "NO" } else { "SÍ" })));
         }
     }
     a.set_if_neq(n);
@@ -361,13 +365,13 @@ fn pintar_panel(
     a: Res<Apagado>,
     c: Contadores,
     mut panel: Query<(&mut Text, &mut Visibility), With<Panel>>,
-    mut visible: Local<bool>,
+    mut visible: ResMut<PanelAbierto>,
     mut acc: Local<(f64, u32, u32, u32, f64)>, // s, fotogramas, pasos, pasos máx., física ms
 ) {
     let Ok((mut texto, mut vis)) = panel.single_mut() else { return };
     if keys.just_pressed(KeyCode::F4) {
-        *visible = !*visible;
-        *vis = if *visible { Visibility::Inherited } else { Visibility::Hidden };
+        visible.0 = !visible.0;
+        *vis = if visible.0 { Visibility::Inherited } else { Visibility::Hidden };
     }
     acc.0 += time.delta_secs_f64();
     acc.1 += 1;
@@ -378,12 +382,12 @@ fn pintar_panel(
         return;
     }
     let (s, f, pasos, pasos_max, fis) = std::mem::take(&mut *acc);
-    if !*visible {
+    if !visible.0 {
         return; // oculto no cuesta: el censo solo se hace si se ve
     }
     let k = c.censo();
     let f = f as f64;
-    let si = |apagado: bool| if apagado { "NO" } else { "SI" };
+    let si = |apagado: bool| if apagado { "NO" } else { "SÍ" };
     **texto = format!(
         "{:.0} fps | {:.1} ms\nPasos fijos: {:.2} por fotograma (max {pasos_max})\nFisica: {:.2} ms por fotograma\n\
          Cuerpos: {} activos, {} dormidos\nColliders: {}\nEntidades: {}\nEscombros: {} | monticulos: {}\n\
@@ -782,7 +786,7 @@ fn medir_retardo(
     mut r: ResMut<Retardo>,
     mut explosiones: MessageReader<crate::weapon::Explosion>,
     mut deltas: MessageReader<crate::witness::DeltaEvent>,
-    trozos: Query<(Entity, &Transform, &GlobalTransform, Option<&Children>), With<Debris>>,
+    trozos: Query<(Entity, &Transform, &GlobalTransform, Option<&Children>, Has<Mesh3d>), With<Debris>>,
 ) {
     r.fotograma += 1;
     let (f, t) = (r.fotograma, time.elapsed_secs());
@@ -795,9 +799,10 @@ fn medir_retardo(
     r.viejos = trozos.iter().map(|(e, ..)| e).collect();
     let Some(i) = r.impacto else { return };
     // Roto a la vista: hay trozos junto al impacto, con malla y colocados.
-    let visible = trozos.iter().any(|(e, tf, gt, hijos)| {
+    // Los de muro llevan la malla en sí mismos; persianas y cristales, en un hijo.
+    let visible = trozos.iter().any(|(e, tf, gt, hijos, malla)| {
         !r.antes_del_impacto.contains(&e)
-            && hijos.is_some_and(|h| !h.is_empty())
+            && (malla || hijos.is_some_and(|h| !h.is_empty()))
             && gt.translation().distance(tf.translation) < 0.5
             && tf.translation.distance(i.pos) < 2.5
     });
@@ -976,9 +981,9 @@ fn probar_reaccion(
             explosiones.write(crate::weapon::Explosion {
                 pos,
                 dir: Vec3::ZERO,
-                radius_m: crate::weapon::BLAST_RADIUS_M,
-                damage: crate::weapon::BLAST_DAMAGE,
-                force: crate::weapon::BLAST_FORCE,
+                radius_m: 5.5,
+                damage: 1100.0,
+                force: 6000.0,
             });
             c.fase = 2;
             c.t = ahora;

@@ -51,11 +51,6 @@ fn demo_enabled() -> bool {
     std::env::var_os("OC_WEAPON_DEMO").is_some()
 }
 
-/// Radio de daño de la explosión de prueba (m). Provisional.
-pub const BLAST_RADIUS_M: f32 = 5.5;
-/// Daño y empuje (N·s) del misil en el centro.
-pub const BLAST_DAMAGE: f32 = 1100.0;
-pub const BLAST_FORCE: f32 = 6000.0;
 /// Tipo de arma de prueba: cada una con su agarre (posiciones de manos,
 /// orientación de la mano y curl de dedos) y su balística provisional.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,13 +160,13 @@ impl WeaponKind {
             Self::Pistol => [Vec3::new(0.0, 0.15, -1.0), Vec3::new(0.7, 0.0, -0.5)],
         }
     }
-    /// Boca del arma local, cadencia (s), velocidad (m/s), radio de
-    /// explosión (m) y caída del proyectil (m/s²).
-    fn ballistics(self) -> (Vec3, f32, f32, f32, f32) {
+    /// Boca del arma local, cadencia (s), velocidad (m/s) y caída del
+    /// proyectil (m/s²).
+    fn ballistics(self) -> (Vec3, f32, f32, f32) {
         match self {
-            Self::Launcher => (Vec3::new(0.0, 0.02, -0.60), 0.8, 30.0, BLAST_RADIUS_M, 3.0),
-            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 0.0, 1.0),
-            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 0.0, 1.0),
+            Self::Launcher => (Vec3::new(0.0, 0.02, -0.60), 0.8, 30.0, 3.0),
+            Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 90.0, 1.0),
+            Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 70.0, 1.0),
         }
     }
     /// Daño de una bala; `None` si el arma lanza explosivos.
@@ -333,7 +328,6 @@ struct Projectile {
     vel: Vec3,
     trail_in: f32,
     age: f32,
-    radius_m: f32,
     gravity: f32,
 }
 
@@ -391,6 +385,7 @@ pub struct WeaponPlugin;
 impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SparkAssets>()
+            .init_resource::<crate::config::DestructionConfig>()
             .init_resource::<Aiming>()
             .init_resource::<GripState>()
             .init_resource::<Ammo>()
@@ -704,7 +699,7 @@ fn fire(
     if ammo.mag[grip.kind.index()] == 0 {
         ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
     }
-    let (muzzle, cooldown_s, speed, radius_m, gravity) = grip.kind.ballistics();
+    let (muzzle, cooldown_s, speed, gravity) = grip.kind.ballistics();
     *cooldown = cooldown_s;
     // Punto de mira: primer impacto del rayo central de la cámara.
     let cam_fwd = ct.forward().as_vec3();
@@ -738,7 +733,6 @@ fn fire(
                 vel: dir * speed,
                 trail_in: 0.0,
                 age: 0.0,
-                radius_m,
                 gravity,
             },
             Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
@@ -816,7 +810,6 @@ fn fire(
                 vel: dir * speed,
                 trail_in: 0.0,
                 age: 0.0,
-                radius_m,
                 gravity,
             });
         }
@@ -911,10 +904,10 @@ fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: Weapo
 /// Misil sin jugador ni cuerpo visible, para la escena de prueba
 /// (`crate::diag`): vuelo, impacto y explosión son los del juego.
 pub fn spawn_test_missile(commands: &mut Commands, origin: Vec3, dir: Vec3) {
-    let (_, _, speed, radius_m, gravity) = WeaponKind::Launcher.ballistics();
+    let (_, _, speed, gravity) = WeaponKind::Launcher.ballistics();
     commands.spawn((
         Name::new("misil de prueba"),
-        Projectile { kind: WeaponKind::Launcher, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, radius_m, gravity },
+        Projectile { kind: WeaponKind::Launcher, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity },
         Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
         Visibility::default(),
     ));
@@ -922,10 +915,10 @@ pub fn spawn_test_missile(commands: &mut Commands, origin: Vec3, dir: Vec3) {
 
 /// Bala de rifle para la escena de prueba.
 pub fn spawn_test_bullet(commands: &mut Commands, origin: Vec3, dir: Vec3) {
-    let (_, _, speed, radius_m, gravity) = WeaponKind::Rifle.ballistics();
+    let (_, _, speed, gravity) = WeaponKind::Rifle.ballistics();
     commands.spawn((
         Name::new("bala de prueba"),
-        Projectile { kind: WeaponKind::Rifle, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, radius_m, gravity },
+        Projectile { kind: WeaponKind::Rifle, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity },
         Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
         Visibility::default(),
     ));
@@ -937,7 +930,7 @@ fn step_projectiles(
     spatial: SpatialQuery,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    (mut materials, mut sparks): (ResMut<Assets<StandardMaterial>>, ResMut<SparkAssets>),
+    (mut materials, mut sparks, cfg): (ResMut<Assets<StandardMaterial>>, ResMut<SparkAssets>, Res<crate::config::DestructionConfig>),
     player: Query<Entity, With<PlayerCharacter>>,
     mut projectiles: Query<(Entity, &mut Projectile, &mut Transform)>,
     mut flames: Query<&mut Transform, (Without<Projectile>, Without<Pedestrian>, Without<RocketboxPed>)>,
@@ -1013,7 +1006,7 @@ fn step_projectiles(
                 }
                 continue;
             }
-            explosions.write(Explosion { pos, dir, radius_m: p.radius_m, damage: BLAST_DAMAGE, force: BLAST_FORCE });
+            explosions.write(Explosion { pos, dir, radius_m: cfg.blast_radius_m, damage: cfg.blast_damage, force: cfg.blast_force });
             spawn_blast_fx(&mut commands, &mut meshes, &mut materials, &mut sparks, pos, p.vel);
             // Marca de quemado en el suelo, hacia el tirador desde el impacto
             // (sobre la fachada quedaría flotando si el paño colapsa).

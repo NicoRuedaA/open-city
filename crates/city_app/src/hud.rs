@@ -170,6 +170,13 @@ fn panel_node(left: f32, top: f32, width: f32) -> Node {
     }
 }
 
+/// Fuente del juego: la Fira Mono completa en lugar del recorte que trae
+/// Bevy, que no tiene tildes ni eñes. Vale para todos los textos.
+pub fn spanish_font(app: &mut App) {
+    let font = Font::from_bytes(include_bytes!("../../../assets/fonts/FiraMono-Regular.ttf").to_vec());
+    let _ = app.world_mut().resource_mut::<Assets<Font>>().insert(AssetId::default(), font);
+}
+
 fn text_node(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
     (
         Text::new(s),
@@ -333,7 +340,7 @@ fn spawn_minimap(commands: &mut Commands) {
             .with_children(|row| {
                 row.spawn((
                     HudText::Zone,
-                    text_node("Plaza Espana", 14.0, Color::srgb(0.95, 0.96, 0.94)),
+                    text_node("Plaza España", 14.0, Color::srgb(0.95, 0.96, 0.94)),
                 ));
                 row.spawn(text_node("N", 14.0, Color::srgb(1.0, 0.85, 0.3)));
             });
@@ -655,7 +662,7 @@ fn spawn_pause_menu(commands: &mut Commands) {
                     text_node("", 14.0, Color::srgb(0.65, 0.9, 0.65)),
                 ));
                 p.spawn(text_node(
-                    "Esc/P continuar - flechas/Intro/raton",
+                    "Esc/P continuar - flechas/Intro/ratón",
                     13.0,
                     Color::srgba(1.0, 1.0, 1.0, 0.55),
                 ));
@@ -854,7 +861,7 @@ fn health_system(
             }
             if dmg > damage {
                 damage = dmg;
-                cause = "explosion";
+                cause = "explosión";
             }
         }
     }
@@ -864,7 +871,7 @@ fn health_system(
         let dmg = ((-*prev_vy - 10.0) * 7.0).min(60.0);
         if dmg > damage {
             damage = dmg;
-            cause = "caida";
+            cause = "caída";
         }
     }
     *prev_vy = vy;
@@ -907,7 +914,7 @@ fn health_system(
         health.hp = (health.hp - damage).max(0.0);
         health.since_damage_s = 0.0;
         *hit_cooldown = 1.2;
-        notice.write(Notice(format!("Vida {:.0} (dano por {cause})", health.hp)));
+        notice.write(Notice(format!("Vida {:.0} (daño por {cause})", health.hp)));
         info!("daño por {cause}: -{damage:.0}, vida {:.0}", health.hp);
     } else if health.since_damage_s > 7.0 && health.hp > 0.0 && health.hp < MAX_HEALTH {
         health.hp = (health.hp + 5.0 * dt).min(MAX_HEALTH);
@@ -928,7 +935,7 @@ fn health_system(
         health.since_damage_s = 99.0;
         alert.0.clear();
         notice.write(Notice(
-            "Has muerto: reapareces en la plaza, busqueda terminada".into(),
+            "Has muerto: reapareces en la plaza, búsqueda terminada".into(),
         ));
         info!("jugador muerto: reaparece en ({:.0}, {:.0})", at.x, at.z);
     }
@@ -960,16 +967,16 @@ fn hud_update(
     };
     let zone = player
         .single()
-        .map_or("Plaza Espana", |t| {
+        .map_or("Plaza España", |t| {
             if t.translation.x >= 256.0 {
-                "Plaza Espana"
+                "Plaza España"
             } else {
                 "Distrito piloto"
             }
         })
         .to_string();
     let summary = format!(
-        "Vida {hp} - {} {} - busqueda {}/5",
+        "Vida {hp} - {} {} - búsqueda {}/5",
         grip.kind.short_label(),
         ammo.mag[grip.kind.index()],
         alert.0.level
@@ -1143,7 +1150,7 @@ fn save_load(
                 .and_then(|()| std::fs::write(&path, data.to_json()));
             status = match result {
                 Ok(()) => format!(
-                    "Partida guardada en {}: ({:.0}, {:.0}), vida {:.0}, {} {} balas, busqueda {}/5",
+                    "Partida guardada en {}: ({:.0}, {:.0}), vida {:.0}, {} {} balas, búsqueda {}/5",
                     path.display(),
                     pos.x,
                     pos.z,
@@ -1189,7 +1196,7 @@ fn save_load(
                 alert.0.level = d.alert_level;
                 alert.0.last_position = d.alert_pos;
                 status = format!(
-                    "Partida cargada de {}: ({:.0}, {:.0}), vida {:.0}, {} {} balas, busqueda {}/5",
+                    "Partida cargada de {}: ({:.0}, {:.0}), vida {:.0}, {} {} balas, búsqueda {}/5",
                     path.display(),
                     d.pos[0],
                     d.pos[2],

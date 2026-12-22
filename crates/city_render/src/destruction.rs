@@ -20,10 +20,22 @@ use city_stream::{
 };
 use std::collections::HashMap;
 
-/// Techo de partículas de polvo/humo/fuego vivas a la vez.
-pub const MAX_PUFFS: usize = 260;
-/// Bocanadas grandes vivas de la nube de derrumbe.
-pub const MAX_CLOUD: usize = 48;
+/// Partículas vivas a la vez, como mucho.
+#[derive(Resource, Debug, Clone)]
+pub struct FxLimits {
+    /// Bocanadas de humo y polvo.
+    pub max_puffs: usize,
+    /// Bocanadas grandes de la nube de derrumbe (aparte de las anteriores).
+    pub max_cloud: usize,
+    /// Cascotes diminutos, solo visuales.
+    pub max_crumbs: usize,
+}
+
+impl Default for FxLimits {
+    fn default() -> Self {
+        Self { max_puffs: 260, max_cloud: 48, max_crumbs: 600 }
+    }
+}
 
 /// Partícula blanda (polvo, humo o fogonazo): billboard con textura radial
 /// suave. La crea quien sea (arma, escombros, montículo) y la anima este
@@ -598,13 +610,11 @@ pub fn add_debris_visuals(
     }
 }
 
-/// Cascotes solo visuales vivos a la vez.
-pub const MAX_CRUMBS: usize = 600;
 
 /// Caída de los cascotes diminutos: gravedad, un bote y se encogen.
-pub fn step_crumbs(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Crumb, &mut Transform)>) {
+pub fn step_crumbs(limits: Res<FxLimits>, time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Crumb, &mut Transform)>) {
     let dt = time.delta_secs();
-    let extra = q.iter().count().saturating_sub(MAX_CRUMBS);
+    let extra = q.iter().count().saturating_sub(limits.max_crumbs);
     for (i, (e, mut c, mut t)) in q.iter_mut().enumerate() {
         c.age += dt;
         let life = 7.0 + (c.seed % 50) as f32 / 10.0;
@@ -640,6 +650,7 @@ pub fn step_crumbs(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity
 /// congelado inclinado con los balcones intactos (Nico, 2026-12-20).
 #[allow(clippy::too_many_arguments)]
 pub fn animate_collapsing(
+    limits: Res<FxLimits>,
     time: Res<Time>,
     mut commands: Commands,
     mut dusted: Local<std::collections::HashSet<Entity>>,
@@ -648,7 +659,7 @@ pub fn animate_collapsing(
     mut q: Query<(Entity, &Collapsing, &Children, &mut Transform)>,
     mut prims: Query<(&Aabb, &mut Transform), Without<Collapsing>>,
 ) {
-    let mut puff_budget = MAX_PUFFS.saturating_sub(puffs.iter().count());
+    let mut puff_budget = limits.max_puffs.saturating_sub(puffs.iter().count());
     for (e, col, children, mut tf) in &mut q {
         let u_raw = col.age / col.delay.max(0.01);
         let u = u_raw.clamp(0.0, 1.0);
@@ -859,6 +870,7 @@ pub fn rubble_hits(
 /// Polvo donde chocan los trozos y, si cae mucho material, una nube que
 /// avanza por la calle y se disipa. Con techo por fotograma y total.
 pub fn debris_dust(
+    limits: Res<FxLimits>,
     time: Res<Time>,
     mut commands: Commands,
     mut hits: MessageReader<RubbleHit>,
@@ -868,8 +880,8 @@ pub fn debris_dust(
 ) {
     let now = time.elapsed_secs();
     let clouds = puffs.iter().filter(|c| *c).count();
-    let mut budget = MAX_PUFFS.saturating_sub(puffs.iter().count() - clouds).min(8);
-    let mut cloud_budget = MAX_CLOUD.saturating_sub(clouds);
+    let mut budget = limits.max_puffs.saturating_sub(puffs.iter().count() - clouds).min(8);
+    let mut cloud_budget = limits.max_cloud.saturating_sub(clouds);
     recent.retain(|(_, t)| now - t < 0.9);
     let mut rng = Rng((now * 6101.0) as u32 | 1);
     for h in hits.read() {
@@ -922,6 +934,7 @@ pub struct MoundFx {
 
 #[allow(clippy::too_many_arguments)]
 pub fn add_mound_visuals(
+    limits: Res<FxLimits>,
     mut commands: Commands,
     mut fx: ResMut<FxAssets>,
     mut meshes: Option<ResMut<Assets<Mesh>>>,
@@ -932,7 +945,7 @@ pub fn add_mound_visuals(
     let (Some(meshes), Some(materials)) = (meshes.as_deref_mut(), materials.as_deref_mut()) else {
         return;
     };
-    let mut puff_budget = MAX_PUFFS.saturating_sub(puffs.iter().count());
+    let mut puff_budget = limits.max_puffs.saturating_sub(puffs.iter().count());
     for (e, mound, tf) in &q {
         let variant = (mound.seed % 8) as u8;
         let (_, mat) = fx.chunk(meshes, materials, 0, mound.color);

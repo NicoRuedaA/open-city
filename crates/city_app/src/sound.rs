@@ -28,6 +28,7 @@ use bevy::prelude::*;
 use bevy::reflect::TypePath;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleIntent};
+use city_stream::{Collapsing, RubbleHit};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -383,6 +384,127 @@ fn synth_step(variant: u32) -> Vec<f32> {
     buf
 }
 
+/// Crujido de estructura que cede: madera y hierro que se quejan (roce
+/// intermitente sobre tonos que bajan) y chasquidos sueltos.
+fn synth_creak() -> Vec<f32> {
+    let n = secs(1.6);
+    let mut rng = Rng(0xC4EA_0001);
+    let mut lp = OnePole::new(1_900.0);
+    let (mut p1, mut p2, mut stick, mut snap) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let env = (t * 9.0).min(1.0) * (-(t - 0.25).max(0.0) * 1.9).exp();
+        // Se agarra y se suelta unas 20-45 veces por segundo.
+        stick += (24.0 + 20.0 * (t * 5.0).sin()) / SAMPLE_RATE as f32;
+        let grip = (1.0 - stick.fract()).powi(3);
+        p1 += std::f32::consts::TAU * (168.0 - 46.0 * t) / SAMPLE_RATE as f32;
+        p2 += std::f32::consts::TAU * (397.0 - 90.0 * t) / SAMPLE_RATE as f32;
+        if rng.next() > 0.99955 {
+            snap = 1.0;
+        }
+        snap *= 0.9965;
+        let white = rng.next();
+        let tone = (p1.sin() + 0.55 * p2.sin()) * grip;
+        buf.push(lp.process((tone * 0.9 + white * grip * 0.5) * env + white * snap * 0.9 * env));
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.8);
+    buf
+}
+
+/// Retumbo de derrumbe en bucle: masa grave que rueda, con golpes dentro.
+/// El volumen lo lleva `rubble_sounds` según lo que esté cayendo.
+fn synth_rumble() -> Vec<f32> {
+    let fade = secs(0.4);
+    let n = secs(4.0) + fade;
+    let mut rng = Rng(0x4B1E_0003);
+    let (mut low, mut mid) = (OnePole::new(95.0), OnePole::new(620.0));
+    let (mut swell, mut hit) = (OnePole::new(2.5), 0.0f32);
+    let mut buf = Vec::with_capacity(n);
+    for _ in 0..n {
+        let white = rng.next();
+        let s = (1.0 + swell.process(rng.next()) * 26.0).clamp(0.45, 1.8);
+        if rng.next() > 0.9993 {
+            hit = 1.0;
+        }
+        hit *= 0.9988;
+        buf.push(low.process(white) * 5.0 * s + mid.process(white) * (0.35 + hit * 1.1) * s);
+    }
+    let mut buf = make_loop(buf, fade);
+    normalize(&mut buf, 0.85);
+    buf
+}
+
+/// Golpe de una pieza grande contra el suelo: sordo, con cascajo detrás.
+fn synth_slam() -> Vec<f32> {
+    let n = secs(0.9);
+    let mut rng = Rng(0x51A0_0007);
+    let mut lp = OnePole::new(900.0);
+    let (mut phase, mut grit) = (0.0f32, 0.0f32);
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let white = rng.next();
+        lp.set_cutoff(180.0 + 2_200.0 * (-t * 16.0).exp());
+        phase += std::f32::consts::TAU * (38.0 + 42.0 * (-t * 14.0).exp()) / SAMPLE_RATE as f32;
+        if t > 0.05 && rng.next() > 0.9975 {
+            grit = 1.0;
+        }
+        grit *= 0.985;
+        buf.push(
+            lp.process(white) * (-t * 9.0).exp() * 2.4 + phase.sin() * (-t * 7.5).exp() * 0.9
+                + white * grit * (-t * 5.0).exp() * 0.28,
+        );
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.9);
+    buf
+}
+
+/// Trozo suelto que golpea: seco y corto. Dos tonos para no repetirse.
+fn synth_knock(variant: u32) -> Vec<f32> {
+    let n = secs(0.22);
+    let mut rng = Rng(0x4C0C_0001 + variant * 7919);
+    let mut lp = OnePole::new(2_600.0);
+    let f = if variant == 0 { 310.0 } else { 235.0 };
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let ring = (std::f32::consts::TAU * f * t).sin() * 0.5 + (std::f32::consts::TAU * f * 2.37 * t).sin() * 0.3;
+        // Dos rebotes pequeños tras el primer golpe.
+        let env: f32 = [(0.0, 1.0), (0.07, 0.45), (0.12, 0.25)]
+            .iter()
+            .map(|(at, k)| if t >= *at { k * (-(t - at) * 62.0).exp() } else { 0.0 })
+            .sum();
+        buf.push((ring + lp.process(rng.next()) * 1.5) * env);
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.8);
+    buf
+}
+
+/// Cascajo: puñado de piedras pequeñas cayendo a la vez.
+fn synth_gravel() -> Vec<f32> {
+    let n = secs(0.8);
+    let mut rng = Rng(0x64A7_0005);
+    let mut lp = OnePole::new(4_200.0);
+    let mut grain = 0.0f32;
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        if rng.next() > 0.9935 {
+            grain = 0.4 + 0.6 * rng.next().abs();
+        }
+        grain *= 0.984;
+        let white = rng.next();
+        buf.push((white - 0.7 * lp.process(white)) * grain * (t * 30.0).min(1.0) * (-t * 3.6).exp());
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.75);
+    buf
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Clip {
     Engine,
@@ -395,10 +517,16 @@ enum Clip {
     ExplosionSmall,
     StepA,
     StepB,
+    Creak,
+    Rumble,
+    Slam,
+    KnockA,
+    KnockB,
+    Gravel,
 }
 
 impl Clip {
-    const ALL: [Clip; 10] = [
+    const ALL: [Clip; 16] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
@@ -409,6 +537,12 @@ impl Clip {
         Clip::ExplosionSmall,
         Clip::StepA,
         Clip::StepB,
+        Clip::Creak,
+        Clip::Rumble,
+        Clip::Slam,
+        Clip::KnockA,
+        Clip::KnockB,
+        Clip::Gravel,
     ];
     fn synth(self) -> Vec<f32> {
         match self {
@@ -422,6 +556,12 @@ impl Clip {
             Clip::ExplosionSmall => synth_explosion(false),
             Clip::StepA => synth_step(0),
             Clip::StepB => synth_step(1),
+            Clip::Creak => synth_creak(),
+            Clip::Rumble => synth_rumble(),
+            Clip::Slam => synth_slam(),
+            Clip::KnockA => synth_knock(0),
+            Clip::KnockB => synth_knock(1),
+            Clip::Gravel => synth_gravel(),
         }
     }
     fn duration_s(self) -> f32 {
@@ -435,6 +575,11 @@ impl Clip {
             Clip::ExplosionBig => 2.4,
             Clip::ExplosionSmall => 0.8,
             Clip::StepA | Clip::StepB => 0.14,
+            Clip::Creak => 1.6,
+            Clip::Rumble => 4.0,
+            Clip::Slam => 0.9,
+            Clip::KnockA | Clip::KnockB => 0.22,
+            Clip::Gravel => 0.8,
         }
     }
 }
@@ -466,6 +611,11 @@ struct AmbienceLoop;
 struct EngineLoop;
 #[derive(Component)]
 struct SkidLoop;
+#[derive(Component)]
+struct RumbleLoop;
+/// Efecto de derrumbe que está sonando: cuenta para el tope.
+#[derive(Component)]
+struct RubbleVoice;
 /// Vida máxima de un efecto: sin dispositivo de audio Bevy nunca crea el
 /// sink ni despawnea, así que el TTL propio evita acumular entidades.
 #[derive(Component)]
@@ -501,6 +651,8 @@ impl Plugin for SoundPlugin {
                 muted: std::env::var_os("OC_MUTE").is_some(),
                 enabled,
             })
+            .init_resource::<RubbleAudio>()
+            .add_message::<RubbleHit>()
             .add_systems(Startup, spawn_loops)
             .add_systems(
                 Update,
@@ -510,6 +662,7 @@ impl Plugin for SoundPlugin {
                     footsteps,
                     shots,
                     explosions.after(crate::weapon::ExplosionSet),
+                    rubble_sounds,
                     expire_ttl,
                 )
                     .chain(),
@@ -547,6 +700,12 @@ fn spawn_loops(
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
     commands.spawn((
+        Name::new("sonido: retumbo de derrumbe"),
+        RumbleLoop,
+        AudioPlayer(bank.handle(Clip::Rumble)),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
+    ));
+    commands.spawn((
         Name::new("sonido: derrape"),
         SkidLoop,
         AudioPlayer(bank.handle(Clip::Skid)),
@@ -554,12 +713,12 @@ fn spawn_loops(
     ));
 }
 
-fn play_oneshot(commands: &mut Commands, bank: &SoundBank, clip: Clip, volume: f32, speed: f32) {
+fn play_oneshot(commands: &mut Commands, bank: &SoundBank, clip: Clip, volume: f32, speed: f32) -> Option<Entity> {
     let v = volume * bank.gain();
     if v <= 0.001 {
-        return;
+        return None;
     }
-    commands.spawn((
+    let e = commands.spawn((
         Name::new("sonido: efecto"),
         SoundTtl(clip.duration_s() / speed.max(0.1) + 0.6),
         AudioPlayer(bank.handle(clip)),
@@ -567,6 +726,7 @@ fn play_oneshot(commands: &mut Commands, bank: &SoundBank, clip: Clip, volume: f
             .with_volume(Volume::Linear(v.min(1.0)))
             .with_speed(speed),
     ));
+    Some(e.id())
 }
 
 /// M silencia/restaura; +/− volumen general en pasos de 0,1.
@@ -791,6 +951,169 @@ fn explosions(
     }
 }
 
+/// Ajustes del sonido de derrumbe.
+#[derive(Resource, Debug, Clone)]
+pub struct RubbleAudio {
+    /// Golpes y crujidos sonando a la vez, como mucho.
+    pub max_voices: usize,
+    /// Golpes nuevos por fotograma, como mucho.
+    pub per_frame: usize,
+    /// Los golpes a menos de esto (m) en un fotograma suenan como uno.
+    pub group_m: f32,
+    /// Distancia (m) a la que un golpe suena a la mitad.
+    pub half_m: f32,
+    /// Volumen del retumbo con mucho material cayendo.
+    pub rumble: f32,
+}
+
+impl Default for RubbleAudio {
+    fn default() -> Self {
+        Self { max_voices: 18, per_frame: 4, group_m: 4.0, half_m: 20.0, rumble: 0.75 }
+    }
+}
+
+/// Golpes juntados en un punto.
+#[derive(Debug, Clone, Copy)]
+struct Knock {
+    pos: Vec3,
+    /// Energía sumada (J).
+    energy: f32,
+    /// Masa del trozo más pesado (kg).
+    mass: f32,
+}
+
+/// Junta los golpes cercanos y deja primero los más fuertes.
+fn group_hits<'a>(hits: impl Iterator<Item = &'a RubbleHit>, group_m: f32) -> Vec<Knock> {
+    let mut cells: std::collections::BTreeMap<[i32; 3], Knock> = Default::default();
+    for h in hits {
+        let pos = Vec3::from_array(h.pos);
+        let energy = 0.5 * h.mass_kg * h.speed * h.speed;
+        let k = cells.entry((pos / group_m).floor().as_ivec3().to_array()).or_insert(Knock { pos, energy: 0.0, mass: 0.0 });
+        k.energy += energy;
+        if h.mass_kg > k.mass {
+            (k.mass, k.pos) = (h.mass_kg, pos);
+        }
+    }
+    let mut out: Vec<Knock> = cells.into_values().collect();
+    out.sort_by(|a, b| b.energy.total_cmp(&a.energy));
+    out
+}
+
+/// Sonido, volumen y tono de un golpe a `dist` metros: más fuerte con más
+/// energía, más grave con más masa y más flojo de lejos.
+fn knock_sound(k: &Knock, dist: f32, half_m: f32, roll: f32) -> (Clip, f32, f32) {
+    let clip = if k.mass > 250.0 {
+        Clip::Slam
+    } else if k.mass < 12.0 {
+        Clip::Gravel
+    } else if roll < 0.5 {
+        Clip::KnockA
+    } else {
+        Clip::KnockB
+    };
+    // 50 J apenas se oye; 100 kJ (un forjado) va a tope.
+    let loud = ((k.energy.max(1.0).log10() - 1.4) / 3.6).clamp(0.04, 1.0);
+    let base: f32 = if clip == Clip::Slam { 900.0 } else { 60.0 };
+    let pitch = (base / k.mass.max(1.0)).powf(0.16).clamp(0.62, 1.5) * (0.94 + 0.12 * roll);
+    (clip, loud * 0.85 / (1.0 + (dist / half_m).powi(2)), pitch)
+}
+
+/// Retumbo (0..1) para una potencia de caída, en W (energía por segundo).
+fn rumble_level(watts: f32) -> f32 {
+    ((watts.max(1.0).log10() - 3.6) / 2.4).clamp(0.0, 1.0)
+}
+
+#[derive(Default)]
+struct RubbleState {
+    pending: Vec<(f32, Clip, f32, f32)>,
+    watts: f32,
+    level: f32,
+    creak_in: f32,
+    count: u32,
+    /// Para la escena de prueba: reloj, golpes y crujidos desde la última línea.
+    log: (f32, u32, u32),
+}
+
+/// Capas del derrumbe: crujido de lo que cede, retumbo mientras cae y golpes
+/// contra el suelo, con el retraso del sonido por distancia.
+#[allow(clippy::too_many_arguments)]
+fn rubble_sounds(
+    time: Res<Time>,
+    paused: Option<Res<crate::hud::Paused>>,
+    cfg: Res<RubbleAudio>,
+    bank: Res<SoundBank>,
+    mut hits: MessageReader<RubbleHit>,
+    giving: Query<&Collapsing, Added<Collapsing>>,
+    voices: Query<(), With<RubbleVoice>>,
+    player: Query<&Transform, With<PlayerCharacter>>,
+    mut rumble: Query<&mut AudioSink, With<RumbleLoop>>,
+    mut commands: Commands,
+    test: Option<Res<crate::diag::EscenaPrueba>>,
+    mut st: Local<RubbleState>,
+) {
+    let st = &mut *st;
+    let dt = time.delta_secs();
+    let ear = player.single().map_or(Vec3::ZERO, |t| t.translation);
+    let mut roll = || {
+        st.count = st.count.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (st.count >> 8) as f32 / (1 << 24) as f32
+    };
+    let near = |d: f32| 1.0 / (1.0 + (d / cfg.half_m).powi(2));
+    // Crujido: la pieza más cercana de las que empiezan a ceder solas.
+    st.creak_in -= dt;
+    let creak = giving.iter().filter(|c| !c.blast).map(|c| Vec3::from_array(c.pivot_world).distance(ear)).min_by(f32::total_cmp);
+    if let Some(d) = creak
+        && st.creak_in <= 0.0
+    {
+        st.log.2 += 1;
+        st.creak_in = 0.35 + 0.3 * roll();
+        st.pending.push((d / 343.0, Clip::Creak, 0.6 * near(d), 0.72 + 0.5 * roll()));
+    }
+    let groups = group_hits(hits.read(), cfg.group_m);
+    let heard: f32 = groups.iter().map(|k| k.energy * near(k.pos.distance(ear))).sum();
+    for k in groups.iter().take(cfg.per_frame) {
+        let d = k.pos.distance(ear);
+        let (clip, volume, pitch) = knock_sound(k, d, cfg.half_m, roll());
+        if volume > 0.012 {
+            st.log.1 += 1;
+            st.pending.push(((d / 343.0).min(1.2), clip, volume, pitch));
+        }
+    }
+    // Retumbo: sube enseguida y se apaga en un par de segundos.
+    if dt > 0.0 {
+        st.watts += (heard / dt - st.watts) * (1.0 - (-dt * 5.0).exp());
+    }
+    let want = rumble_level(st.watts);
+    let rate = if want > st.level { 9.0 } else { 1.3 };
+    st.level += (want - st.level) * (1.0 - (-dt * rate).exp());
+    if let Ok(mut sink) = rumble.single_mut() {
+        let on = if crate::hud::is_paused(&paused) { 0.0 } else { bank.gain() };
+        sink.set_volume(Volume::Linear(st.level * cfg.rumble * on));
+        sink.set_speed(0.85 + 0.25 * st.level);
+    }
+    st.log.0 += dt;
+    if test.is_some() && st.log.0 > 0.25 {
+        if st.level > 0.02 || st.log.1 + st.log.2 > 0 {
+            info!("sonido: retumbo {:.2}, golpes {}, crujidos {}, voces {}", st.level * cfg.rumble, st.log.1, st.log.2, voices.iter().count());
+        }
+        st.log = (0.0, 0, 0);
+    }
+    let mut free = cfg.max_voices.saturating_sub(voices.iter().count());
+    st.pending.retain_mut(|(wait, clip, volume, pitch)| {
+        *wait -= dt;
+        if *wait > 0.0 {
+            return true;
+        }
+        if free > 0
+            && let Some(e) = play_oneshot(&mut commands, &bank, *clip, *volume, *pitch)
+        {
+            free -= 1;
+            commands.entity(e).insert(RubbleVoice);
+        }
+        false
+    });
+}
+
 fn expire_ttl(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut SoundTtl)>) {
     for (e, mut ttl) in &mut q {
         ttl.0 -= time.delta_secs();
@@ -827,7 +1150,7 @@ mod tests {
 
     #[test]
     fn loops_have_no_seam_click() {
-        for clip in [Clip::Engine, Clip::Ambience, Clip::Skid] {
+        for clip in [Clip::Engine, Clip::Ambience, Clip::Skid, Clip::Rumble] {
             let buf = clip.synth();
             let jump = (buf[0] - buf[buf.len() - 1]).abs();
             let max_step = buf
@@ -857,6 +1180,56 @@ mod tests {
         );
         assert!(tail(&rifle) > tail(&pistol) * 1.5);
         assert!(tail(&launcher) > tail(&rifle));
+    }
+
+    fn hit(x: f32, mass_kg: f32, speed: f32) -> RubbleHit {
+        RubbleHit { pos: [x, 0.5, 0.5], speed, mass_kg, color: [0.5; 3], whole: false }
+    }
+
+    #[test]
+    fn knocks_follow_mass_speed_and_distance() {
+        let k = |mass: f32, speed: f32| Knock { pos: Vec3::ZERO, energy: 0.5 * mass * speed * speed, mass };
+        let s = |k: Knock, d: f32| knock_sound(&k, d, 20.0, 0.3);
+        assert_eq!(s(k(3000.0, 9.0), 5.0).0, Clip::Slam);
+        assert_eq!(s(k(60.0, 6.0), 5.0).0, Clip::KnockA);
+        assert_eq!(s(k(5.0, 6.0), 5.0).0, Clip::Gravel);
+        assert!(s(k(60.0, 9.0), 5.0).1 > s(k(60.0, 3.0), 5.0).1, "más rápido, más fuerte");
+        assert!(s(k(60.0, 9.0), 5.0).1 > s(k(60.0, 9.0), 60.0).1 * 4.0, "más lejos, más flojo");
+        assert!(s(k(200.0, 5.0), 5.0).2 < s(k(15.0, 5.0), 5.0).2, "más masa, más grave");
+    }
+
+    #[test]
+    fn close_hits_sound_as_one() {
+        let hits = [hit(0.5, 20.0, 5.0), hit(1.5, 300.0, 8.0), hit(30.0, 20.0, 5.0)];
+        let g = group_hits(hits.iter(), 4.0);
+        assert_eq!(g.len(), 2);
+        assert_eq!(g[0].mass, 300.0, "manda el más fuerte");
+        assert!(g[0].energy > 0.5 * 300.0 * 64.0);
+    }
+
+    #[test]
+    fn rumble_needs_a_real_collapse() {
+        assert_eq!(rumble_level(500.0), 0.0);
+        assert!(rumble_level(2.0e5) > 0.6);
+    }
+
+    #[test]
+    fn simultaneous_rubble_voices_are_capped() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::audio::AudioPlugin::default()))
+            .add_plugins(SoundPlugin { enabled: true });
+        app.world_mut().resource_mut::<SoundBank>().muted = false;
+        app.world_mut().resource_mut::<SoundBank>().master = 0.8;
+        app.update();
+        for frame in 0..40 {
+            for i in 0..60 {
+                app.world_mut().write_message(hit((i * 5 + frame) as f32 * 0.3, 80.0, 7.0));
+            }
+            app.update();
+        }
+        let n = app.world_mut().query_filtered::<(), With<RubbleVoice>>().iter(app.world()).count();
+        let max = app.world().resource::<RubbleAudio>().max_voices;
+        assert!(n > 0 && n <= max, "{n} voces, tope {max}");
     }
 
     #[test]

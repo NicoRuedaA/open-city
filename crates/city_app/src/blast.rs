@@ -5,7 +5,7 @@
 //! paños de los edificios los trata `apply_explosions` (main.rs) porque su
 //! vida se guarda con la partida. La regla es la misma para todos:
 //! distancia al punto MÁS CERCANO, caída al cuadrado, y una pared en medio
-//! deja pasar solo [`COVER_FACTOR`].
+//! deja pasar solo una parte (`DestructionConfig::cover_factor`).
 //!
 //! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
 
@@ -24,8 +24,6 @@ use city_render::breakable::{Breakable, Fallen, PropBox, PropKind, Vida};
 use city_render::destruction::Puff;
 use city_stream::{Debris, StructCollider};
 
-/// Parte del daño y del empuje que atraviesa una pared.
-pub const COVER_FACTOR: f32 = 0.35;
 /// El empuje llega algo más lejos que el daño.
 const PUSH_REACH: f32 = 1.4;
 /// Daño que deja un coche a cero.
@@ -79,6 +77,7 @@ struct Cover<'w, 's> {
     spatial: SpatialQuery<'w, 's>,
     walls: Query<'w, 's, (), With<StructCollider>>,
     bodies: Query<'w, 's, (&'static RigidBody, Option<&'static Breakable>)>,
+    cfg: Res<'w, crate::config::DestructionConfig>,
 }
 
 impl Cover<'_, '_> {
@@ -97,7 +96,7 @@ impl Cover<'_, '_> {
         };
         let filter = SpatialQueryFilter::from_excluded_entities([target]);
         match self.spatial.cast_ray_predicate(from, dir, d.length() - 0.25, true, &filter, &blocks) {
-            Some(_) => COVER_FACTOR,
+            Some(_) => self.cfg.cover_factor,
             None => 1.0,
         }
     }
@@ -115,7 +114,8 @@ pub struct BlastPlugin;
 
 impl Plugin for BlastPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<Explosion>()
+        app.init_resource::<crate::config::DestructionConfig>()
+            .add_message::<Explosion>()
             .add_message::<BulletHit>()
             .add_systems(
                 Update,
@@ -535,7 +535,7 @@ mod tests {
         assert_eq!(damage_at(1100.0, 9.0, 5.5, 1.0), 0.0);
         let (near, far) = (damage_at(1100.0, 1.0, 5.5, 1.0), damage_at(1100.0, 3.0, 5.5, 1.0));
         assert!(near > far && far > 0.0);
-        assert!((damage_at(1100.0, 1.0, 5.5, COVER_FACTOR) / near - COVER_FACTOR).abs() < 1e-5);
+        assert!((damage_at(1100.0, 1.0, 5.5, 0.35) / near - 0.35).abs() < 1e-5);
     }
 
     #[test]

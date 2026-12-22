@@ -64,6 +64,7 @@ pub struct Stability {
     max_load: Vec<f32>,
     /// Piezas que no tocaban nada y se han atado a la más cercana.
     loose: Vec<usize>,
+    cfg: StabilityConfig,
 }
 
 /// Coste del camino y saltos hasta el suelo.
@@ -111,6 +112,11 @@ fn support(s: &PieceBox, p: &PieceBox) -> (f32, bool) {
 }
 
 impl Stability {
+    /// Límites con los que se calculó.
+    pub fn config(&self) -> StabilityConfig {
+        self.cfg
+    }
+
     /// `pieces`: (cajas, anclada al terreno), en el orden de los nodos.
     pub fn new(pieces: &[(Vec<PieceBox>, bool)], cfg: StabilityConfig) -> Self {
         let n = pieces.len();
@@ -123,6 +129,7 @@ impl Stability {
             max_cost: vec![0.0; n],
             max_load: vec![0.0; n],
             loose: Vec::new(),
+            cfg,
         };
         for (i, (boxes, _)) in pieces.iter().enumerate() {
             s.weight[i] = boxes.iter().map(|b| b[3] * b[4] * b[5]).sum::<f32>().max(0.01);

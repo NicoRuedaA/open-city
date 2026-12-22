@@ -66,6 +66,7 @@ Para que el motor vincule automáticamente visuales, colisiones, portales y nave
 | :--- | :--- | :--- | :--- |
 | **Sub-malla destructible** | `exterior_lod0.glb` / `exterior_lod1.glb` / `interior.glb` | `struct_<id>_mesh` (ej. `struct_012_mesh`) | Malla visual que se oculta cuando `StructuralNode(12)` pasa a `Collapsed`. |
 | **Colisionador destructible** | `collision.glb` | `struct_<id>_col` (ej. `struct_012_col`) | Primitiva convexa de `StructuralNode(12)`; se desactiva en Avian3D al colapsar para abrir paso físico. |
+| **Mueble suelto** | `interior.glb` / `collision.glb` | `prop_<uid>_mesh`, `prop_<uid>_col` | Mueble con vida propia: cae con el suelo que lo sostiene y se mueve o rompe con las explosiones. No es un nodo estructural. |
 | **Colisionador estático** | `collision.glb` | `static_col_<n>` (ej. `static_col_001`) | Geometría convexa permanente (cimientos, suelos indestructibles). |
 | **Marco de portal / puerta** | `exterior_lod0.glb` / `interior.glb` | `portal_<uid>_frame` | Marco fijo del acceso; define el plano de paso del `PortalDef`. |
 | **Hoja de puerta móvil** | `exterior_lod0.glb` / `interior.glb` | `portal_<uid>_leaf` | Pivote rotatorio/deslizante animado con `DoorStateChanged`. |

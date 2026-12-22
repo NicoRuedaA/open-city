@@ -22,6 +22,7 @@ pub struct CityRenderPlugin;
 
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<destruction::FxLimits>();
         app.init_resource::<destruction::FxAssets>();
         app.init_resource::<pile::Piles>().add_systems(
             Update,

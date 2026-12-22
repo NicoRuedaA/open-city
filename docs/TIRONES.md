@@ -72,3 +72,30 @@ Sin medición propia: lo mide Nico jugando con `tools/rendimiento.sh`.
 - **Física Avian**: sin cap propio de substeps tocado; el cap de
   `max_delta` ya limita los pasos por fotograma. Cambiar el timestep
   fijo (64 Hz) afectaría a Tnua/tráfico/sim a la vez.
+
+## Destrucción: antes y después (2026-12-22)
+
+Escena `OC_PRUEBA=1`, 1920×1080, M1 Pro, 60 s de espera. «Antes» es el commit
+`9131b7f`. En la versión final caen 823 piezas en la misma prueba; antes, 324.
+
+| | Antes | Después |
+|:--|--:|--:|
+| Plaza intacta | 11,0 fps | 22,4 fps |
+| Durante el derribo | 6,3 fps | 11,2 fps |
+| Espera con 5 estrellas | 5,5 fps | 19,4 fps |
+| Peor fotograma del derribo | 502 ms | 157 ms |
+| Peor fotograma de la espera | 206 ms | 122 ms |
+| Escombros despiertos al acabar la espera | 1.744 | 75 |
+| Luz → rotura | 1-12 fotogramas | 0 (15 de 16 impactos; el otro no rompió ningún paño cercano) |
+
+Causas, por orden de peso:
+- **Miles de mallas pequeñas recorridas por cada cascada de sombra.** Ni la
+  resolución del mapa ni los triángulos influían. Las piezas intactas
+  (`batch.rs`) y los escombros quietos (`pile.rs`) se dibujan unidos.
+- **Detección continua de Avian en cada trozo:** 23 de los 44 ms del paso. El
+  suelo es un semiespacio y no la necesita.
+- **Pilas que no se dormían** por unos pocos trozos vibrando.
+
+El límite de 60 fps no se alcanza en este equipo. Todos los ajustes están en
+`city_app::config::DestructionConfig`.
+

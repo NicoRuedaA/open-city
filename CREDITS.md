@@ -116,7 +116,7 @@ Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://pol
 ## Sonido sintetizado (CC0)
 
 Todo el sonido del juego —motor según velocidad, derrape, disparos de
-lanzamisiles/rifle/pistola, explosiones, ambiente urbano y pasos— se
+lanzamisiles/rifle/pistola, explosiones, derrumbes, ambiente urbano y pasos— se
 sintetiza por código al arrancar (`crates/city_app/src/sound.rs`:
 osciladores, ruido filtrado y envolventes deterministas, PCM mono a
 44,1 kHz reproducido con el AudioPlugin de Bevy). No hay archivos de
@@ -136,3 +136,11 @@ materiales héroe) también son procedurales propias CC0-1.0,
 generadas por `tools/materials/generate_hero.py`; manifiesto con
 hashes en `assets/materials/hero/manifiesto.json`. Las referencias
 visuales solo guiaron color y ritmo; sin fotos ni assets de terceros.
+
+## Fuente de los textos (SIL OFL 1.1)
+
+`assets/fonts/FiraMono-Regular.ttf`: Fira Mono, © The Mozilla Foundation y
+Telefónica S.A., licencia SIL Open Font License 1.1 (texto en
+`assets/fonts/OFL.txt`), sin modificar. Procedencia:
+https://github.com/google/fonts/tree/main/ofl/firamono. Sustituye al recorte
+que trae Bevy, que no incluye tildes ni eñes.

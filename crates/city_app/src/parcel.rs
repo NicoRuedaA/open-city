@@ -164,7 +164,9 @@ pub fn apply_streaming(
     mut debris_cache: ResMut<city_stream::DebrisCache>,
     viewer: Option<Res<ViewerPos>>,
     mut queue: Local<StreamingQueue>,
+    tuning: Option<Res<crate::config::DestructionConfig>>,
 ) {
+    let tuning = tuning.map(|t| t.clone()).unwrap_or_default();
     // `update_streaming` repite la petición cada fotograma hasta que la
     // parcela consta cargada/descargada: la cola deduplica y una petición
     // contraria cancela la encolada.
@@ -234,7 +236,8 @@ pub fn apply_streaming(
         };
         let mut sim = sim;
         // Una oleada del derrumbe cada 0,1 s (la simulación va a 64 Hz).
-        sim.graph.set_wave_ticks(6);
+        sim.graph.set_wave_ticks(tuning.wave_ticks);
+        sim.graph.set_stability(tuning.stability);
         for n in &sim.loose_nodes {
             warn!("{}: la pieza {} no toca a ninguna otra; se ata a la más cercana", entry.folder, n.0);
         }

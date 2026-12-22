@@ -2,6 +2,7 @@
 
 pub mod bench;
 pub mod blast;
+pub mod config;
 pub mod diag;
 #[cfg(feature = "perfil")]
 pub mod perfil;

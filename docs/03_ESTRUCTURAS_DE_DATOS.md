@@ -170,6 +170,8 @@ pub struct StructuralNode {
 
 `damaged_hp_ratio` se fija en `budgets.toml` (documento 06).
 
+**Estabilidad por contactos (generador v12):** si el nodo declara cajas (`boxes` en el manifiesto: centro, tamaño y giro), la regla anterior se sustituye por el cálculo de `city_sim::stability`. Dos piezas que se tocan quedan conectadas; las de la base están ancladas al terreno. Una pieza cae si no tiene camino hasta el suelo, si ese camino acumula más voladizo que `max_overhang_m` (3,5 m; lo apoyado encima no suma) o si soporta más de `max_load_ratio` (2,5) veces la carga que tenía con el edificio intacto. El edificio intacto es siempre estable. El derrumbe avanza por oleadas (`wave_ticks`, 6 pasos ≈ 0,1 s). Tests: `crates/city_stream/tests/fase4_derrumbe.rs`.
+
 **Colapso:** al pasar a `Collapsed` se desactivan a la vez la entidad visual (`gltf_mesh_node`, en todos los LOD que la contengan) y su colisionador (`gltf_collider_node`) en Avian3D. Se instancian los escombros físicos con reposo (`sleep`) y se encola la comprobación de estabilidad de los nodos de `supports`. Durante la simulación en vivo, la cola respeta el **presupuesto máximo de colapsos por *tick*** (`budgets.toml`).
 
 ### 5.4 Huella estructural (`structural_hash`)

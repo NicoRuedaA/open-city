@@ -86,6 +86,14 @@ impl StructuralGraph {
         loose
     }
 
+    /// Cambia los límites de voladizo y carga de un edificio ya preparado.
+    pub fn set_stability(&mut self, cfg: StabilityConfig) {
+        if self.stability.as_ref().is_some_and(|s| s.config() != cfg) {
+            let boxes = std::mem::take(&mut self.boxes);
+            self.enable_stability(&boxes, cfg);
+        }
+    }
+
     /// Cajas orientadas de un nodo (vacío si no las declara).
     pub fn boxes(&self, id: StructuralNodeId) -> &[PieceBox] {
         self.boxes.get(&id).map_or(&[], |b| b.as_slice())

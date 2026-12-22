@@ -130,12 +130,13 @@ fn main() {
     // fotogramas malos. A ritmo normal (<= 50 ms/fotograma) no cambia nada.
     app.insert_resource(Time::<Virtual>::from_max_delta(std::time::Duration::from_millis(50)));
     app
-        .add_plugins(
+        .add_plugins((
             DefaultPlugins
                 .set(WindowPlugin { primary_window: Some(window), ..default() })
                 .set(log_plugin())
                 .set(AssetPlugin { file_path: assets_dir().to_string_lossy().into_owned(), ..default() }),
-        )
+            city_app::hud::spanish_font,
+        ))
         .add_observer(on_world_instance_ready)
         .add_systems(Update, (report_contract, auto_screenshot))
         .add_plugins(PhysicsPlugins::default())
@@ -164,7 +165,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, city_app::driving::DrivingPlugin, city_app::blast::BlastPlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
     }
     app.run();
 }
@@ -317,9 +318,10 @@ fn setup(
     if std::env::var_os("OC_SIN_PREPASO").is_none() {
         commands.entity(camera).insert(bevy::core_pipeline::prepass::DepthPrepass);
     }
-    // Sombra de contacto fina (SSAO), apagada de serie por su coste. Obliga a
-    // cambiar el suavizado de bordes MSAA por FXAA. Probar con `OC_SSAO=1`.
-    if std::env::var_os("OC_SSAO").is_some() {
+    // Sombra de contacto fina (SSAO): asienta los escombros en el suelo.
+    // Obliga a cambiar el suavizado de bordes MSAA por FXAA. `OC_SSAO=0` la
+    // quita (2,7 ms menos por fotograma en un M1 Pro).
+    if std::env::var("OC_SSAO").map_or(true, |v| v != "0") {
         commands.entity(camera).insert((
             bevy::pbr::ScreenSpaceAmbientOcclusion::default(),
             bevy::render::view::Msaa::Off,
@@ -366,6 +368,7 @@ struct HudRequests<'w, 's> {
     paused: Option<Res<'w, city_app::hud::Paused>>,
     save_req: MessageReader<'w, 's, city_app::hud::SaveGameRequest>,
     load_req: MessageReader<'w, 's, city_app::hud::LoadGameRequest>,
+    tuning: Res<'w, city_app::config::DestructionConfig>,
 }
 
 fn debug_actions(
@@ -462,7 +465,8 @@ fn debug_actions(
         )));
         for id in &ids {
             if let Some(p) = parcels.0.get_mut(id) {
-                p.graph.set_wave_ticks(6);
+                p.graph.set_wave_ticks(hud.tuning.wave_ticks);
+                p.graph.set_stability(hud.tuning.stability);
                 let entry = &catalog.0[id];
                 roots.0.insert(*id, spawn_parcel_from(&mut commands, &assets, p, &entry.asset_dir, entry.height_m));
             }
@@ -653,8 +657,6 @@ fn dims_to_size(p: &city_sim::ParcelSim, node: StructuralNodeId) -> Vec3 {
     p.graph.boxes(node).first().map_or(Vec3::ONE, |b| Vec3::new(b[3], b[4], b[5]))
 }
 
-/// Segundos entre un paño roto por la explosión y el siguiente más lejano.
-const BLAST_STEP_S: f32 = 0.03;
 
 /// Explosión del lanzamisiles de prueba → daño a los nodos estructurales
 /// cuyo volumen cae dentro del radio, con caída por distancia. Cada daño
@@ -675,7 +677,10 @@ fn apply_explosions(
     marks: Query<&city_stream::DamageMark>,
     worn: Query<(Entity, &city_stream::DamageMark), With<city_render::jagged::WallDamage>>,
     mut blast: ResMut<city_stream::BlastBreaks>,
+    tuning: Res<city_app::config::DestructionConfig>,
+    debug: Option<Res<city_app::diag::PanelAbierto>>,
 ) {
+    let debug = debug.as_deref().copied();
     if explosions.is_empty() {
         return; // sin explosión no hay nada que barrer (antes: HashSet por fotograma)
     }
@@ -825,13 +830,13 @@ fn apply_explosions(
         for (i, (_, key)) in broken.into_iter().enumerate() {
             blast.0.insert(
                 key,
-                city_stream::BlastHit { delay: (i as f32 * BLAST_STEP_S).min(0.4), pos: ex.pos.to_array(), dir: ex.dir.to_array() },
+                city_stream::BlastHit { delay: (i as f32 * tuning.blast_step_s).min(0.4), pos: ex.pos.to_array(), dir: ex.dir.to_array() },
             );
         }
-        notice.write(Notice(format!(
-            "Explosion: {collapsed} panos rotos, {} danados",
-            damaged - collapsed
-        )));
+        // Solo con el panel de depuración (F4) abierto.
+        if debug.is_some_and(|d| d.0) {
+            notice.write(Notice(format!("Explosión: {collapsed} paños rotos, {} dañados", damaged - collapsed)));
+        }
         info!("explosión en {:?}: {collapsed} rotos, {} dañados", ex.pos, damaged - collapsed);
     }
 }
