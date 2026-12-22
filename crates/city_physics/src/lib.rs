@@ -17,6 +17,7 @@ impl Plugin for CityPhysicsPlugin {
         let cfg = debris::DebrisConfig::default();
         app.init_resource::<debris::Born>().insert_resource(cfg).insert_resource(TimeToSleep(cfg.sleep_after_s));
         app.add_systems(bevy::app::FixedLast, debris::hold_down);
+        app.add_systems(Update, debris::shrink_retired);
         app.add_systems(PreUpdate, debris::ease_solver.run_if(resource_exists::<SubstepCount>));
         app.add_systems(
             PostUpdate,
@@ -25,7 +26,7 @@ impl Plugin for CityPhysicsPlugin {
                 apply_door_state,
                 // Marcar el crujido antes de que render decida visibilidad
                 // (CollapseFxSet), y romper en escombros al vencer el retardo.
-                (debris::mark_collapsing, debris::step_collapsing, debris::step_falling).chain().in_set(CollapseFxSet),
+                (debris::mark_collapsing, debris::step_collapsing, debris::step_falling, debris::trim_debris).chain().in_set(CollapseFxSet),
                 debris::sleep_restored_debris,
             )
                 .after(StructSyncSet)

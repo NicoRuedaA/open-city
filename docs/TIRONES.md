@@ -100,26 +100,27 @@ Causas, por orden de peso:
   0,15 m/s. Con más de `max_awake` despiertos, los parados se fijan a los 0,8 s.
 - **Detección continua en muebles y objetos rotos:** hasta 18 ms en un fotograma.
 
-Misma escena en la RTX 4060 (con los dos últimos arreglos, espera de 20 s; el
-«antes», de 60 s):
+Misma escena en la RTX 4060, versión definitiva (espera de 20 s; el «antes»,
+de 60 s):
 
 | | Antes | Después |
 |:--|--:|--:|
-| Durante el derribo | 42,3 fps | 66,5 fps |
-| Peor fotograma del derribo | 49 ms | 42 ms |
-| Fotogramas de más de 33 ms en el derribo | 55 | 3 |
-| Espera con 5 estrellas | 68,1 fps | 145,8 fps |
-| Peor fotograma de la espera | 33 ms | 23 ms |
-| Física por fotograma en el derribo | 14,4 ms | 6,3 ms |
-| Piezas caídas | 324 | 810 |
+| Plaza intacta | 251,3 fps | 226,3 fps |
+| Durante el derribo | 42,3 fps | 79,2 fps |
+| Segundo más lento del derribo | 29,0 fps | 61,3 fps |
+| Peor fotograma del derribo | 49 ms | 28 ms |
+| Fotogramas de más de 33 ms en el derribo | 55 | 0 |
+| Pasos de física por fotograma en el derribo | 1,51 | 0,81 |
+| Espera con 5 estrellas | 68,1 fps | 164,6 fps |
+| Peor fotograma de la espera | 33 ms | 15 ms |
+| Trozos activos tras la espera | 1.432 | 40 |
+| Piezas caídas | 324 | 843 |
 
-El segundo más lento va a 43 fps. `max_awake` (400) no es un tope duro: fijar
-un trozo en plena caída lo dejaría flotando, así que durante el derribo hay
-hasta 1.700 en movimiento.
-
-Topes comparados (derribo, RTX 4060): 800 activos y 3.000 en total, 58,8 fps;
-400 y 3.000, 66,5 fps; 400 y 1.500, 80,2 fps con peor fotograma de 34 ms, pero
-con la pila más rala. Se deja 400 y 3.000.
+Topes: 400 activos (`max_awake`) y 1.500 en total (`max_total`). El total es
+estricto: lo que sobra encoge y se hunde (`trim_debris`), primero lo quieto,
+fuera de cámara, pequeño y viejo. El de activos no lo es: fijar un trozo en
+plena caída lo dejaría flotando, y durante el derribo hay hasta 1.560. Con
+3.000 en total la pila es más densa y el derribo va a 66,5 fps.
 
 En el M1 Pro no se alcanzan los 60 fps. Todos los ajustes están en
 `city_app::config::DestructionConfig`.

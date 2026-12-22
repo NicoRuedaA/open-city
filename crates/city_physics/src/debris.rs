@@ -13,7 +13,7 @@
 //! la primitiva con cubos de ~1,5 m: de ahí los bloques grises flotantes.
 //!
 //! Coste acotado: techo por nodo, por tanda de colapsos simultáneos y total
-//! en escena (al superarlo se retiran los fragmentos dormidos más viejos).
+//! en escena (al superarlo encogen los quietos más pequeños y viejos).
 //! Los fragmentos se duermen (`Sleeping`) al asentarse y queda un
 //! [`RubbleMound`] permanente bajo el nodo.
 //!
@@ -89,9 +89,9 @@ pub const DEBRIS_MAX_PER_BATCH: usize = 600;
 pub struct DebrisConfig {
     /// Con más fragmentos vivos que estos, cada tramo nuevo solo suelta 8.
     pub full_detail_max: usize,
-    /// Fragmentos vivos como máximo; al superarlo se retiran los dormidos
-    /// más viejos. 3.000 conserva los que se veían antes (2.641 medidos al
-    /// derribar dos edificios); bajarlo sí se nota.
+    /// Fragmentos vivos como máximo; lo que sobra encoge y se hunde
+    /// (`trim_debris`). Con 3.000 la pila es más densa: 66 fps en vez de 80
+    /// durante un derribo grande en la RTX 4060.
     pub max_total: usize,
     /// Un fragmento más lento que esto (m/s y rad/s) cuenta como quieto.
     /// Avian usa 0,15 y duerme por grupos en contacto: el temblor de un solo
@@ -132,7 +132,7 @@ pub struct Rest {
 
 impl Default for DebrisConfig {
     fn default() -> Self {
-        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0, max_awake: 400, busy_freeze_s: 0.8 }
+        Self { full_detail_max: 740, max_total: 1500, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0, max_awake: 400, busy_freeze_s: 0.8 }
     }
 }
 /// Fragmentos máximos creados en un solo fotograma. Una cascada puede
@@ -541,18 +541,6 @@ pub fn step_collapsing(
         finishing.extend_from_slice(&g.entities);
     }
     let mut alive = existing.iter().count();
-    // Techo total: fuera los dormidos más viejos antes de crear más.
-    if alive + frame_cost > cfg.max_total {
-        let mut sleeping: Vec<(u32, Entity)> =
-            existing.iter().filter(|x| x.2 || x.3).map(|(e, d, ..)| (small_first(d), e)).collect();
-        sleeping.sort_unstable();
-        let excess = alive + frame_cost - cfg.max_total;
-        for (_, e) in sleeping.into_iter().take(excess) {
-            commands.entity(e).despawn();
-            alive -= 1;
-        }
-    }
-
     let split_exterior: std::collections::HashSet<(city_types::ParcelId, city_types::StructuralNodeId)> =
         groups.iter().filter(|g| g.debris_exterior).map(|g| (g.parcel, g.node)).collect();
     let mut falling: std::collections::HashMap<(city_types::ParcelId, city_types::StructuralNodeId), (Entity, Transform)> =
@@ -798,13 +786,6 @@ pub fn step_falling(
         made += n;
         commands.entity(e).despawn();
     }
-    if alive > cfg.max_total {
-        let mut old: Vec<(u32, Entity)> = existing.iter().filter(|x| x.2 || x.3).map(|(e, d, ..)| (small_first(d), e)).collect();
-        old.sort_unstable();
-        for (_, e) in old.into_iter().take(alive - cfg.max_total) {
-            commands.entity(e).despawn();
-        }
-    }
 }
 
 fn spawn_mound(commands: &mut Commands, lo: Vec3, hi: Vec3, mean: Vec3, center: Vec3, spawned: usize, seed0: u32) {
@@ -1039,9 +1020,83 @@ fn shatter_panels(
     spawned
 }
 
-/// Orden de retirada al pasar del tope: primero lo que menos se nota (cm³).
-fn small_first(d: &Debris) -> u32 {
-    (d.size.iter().product::<f32>() * 1.0e6) as u32
+/// Imagen de un trozo retirado: encoge y se hunde. No tiene física.
+#[derive(Component, Debug)]
+pub struct Shrinking {
+    left_s: f32,
+    scale: Vec3,
+    vel: Vec3,
+    /// En el aire sigue cayendo; en la pila solo se hunde.
+    falls: bool,
+}
+
+/// Lo que tarda en desaparecer un trozo retirado (s).
+const SHRINK_S: f32 = 0.8;
+
+/// Tope total de trozos. Salen primero los que están en reposo y fuera de
+/// cámara, y entre ellos los más pequeños y viejos. Si no basta, los más
+/// viejos de los que se mueven.
+#[allow(clippy::type_complexity)]
+pub fn trim_debris(
+    mut commands: Commands,
+    cfg: Res<DebrisConfig>,
+    debris: Query<(Entity, Ref<Debris>, &GlobalTransform, &Transform, Option<&LinearVelocity>, Has<Sleeping>, Has<Frozen>, Option<&Children>)>,
+    looks: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>, Option<&ChildOf>, &Transform)>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+) {
+    let excess = debris.iter().count().saturating_sub(cfg.max_total);
+    if excess == 0 {
+        return;
+    }
+    let seen = |p: Vec3| {
+        cameras.iter().any(|c| {
+            let d = p - c.translation();
+            d.length() < 3.0 || c.forward().dot(d.normalize_or_zero()) > 0.5
+        })
+    };
+    let mut order: Vec<(bool, bool, u32, u32, Entity)> = debris
+        .iter()
+        .map(|(e, d, _, t, _, asleep, frozen, _)| {
+            let moving = !asleep && !frozen;
+            // Por escalones de tamaño (cm³): dentro de cada uno manda la edad.
+            let size = if moving { 0 } else { ((d.size.iter().product::<f32>() * 1.0e6) as u32).max(1).ilog2() };
+            (moving, seen(t.translation), size, d.added().get(), e)
+        })
+        .collect();
+    order.sort_unstable();
+    for (moving, _, _, _, e) in order.into_iter().take(excess) {
+        let Ok((_, _, _, t, v, _, _, children)) = debris.get(e) else { continue };
+        let vel = if moving { v.map_or(Vec3::ZERO, |v| v.0) } else { Vec3::NEG_Y * 0.25 };
+        for part in std::iter::once(e).chain(children.into_iter().flatten().copied()) {
+            let Ok((mesh, mat, _, local)) = looks.get(part) else { continue };
+            let tf = if part == e { *t } else { *t * *local };
+            commands.spawn((
+                Name::new("trozo que se retira"),
+                Shrinking { left_s: SHRINK_S, scale: tf.scale, vel, falls: moving },
+                Mesh3d(mesh.0.clone()),
+                MeshMaterial3d(mat.0.clone()),
+                tf,
+                Visibility::default(),
+            ));
+        }
+        commands.entity(e).despawn();
+    }
+}
+
+pub fn shrink_retired(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Shrinking, &mut Transform)>) {
+    let dt = time.delta_secs();
+    for (e, mut s, mut t) in &mut q {
+        s.left_s -= dt;
+        if s.left_s <= 0.0 {
+            commands.entity(e).despawn();
+            continue;
+        }
+        if s.falls {
+            s.vel.y -= 9.81 * dt;
+        }
+        t.translation += s.vel * dt;
+        t.scale = s.scale * (s.left_s / SHRINK_S);
+    }
 }
 
 /// Rompe unas superficies en trozos y deja su montículo. Devuelve cuántos.
@@ -1384,5 +1439,41 @@ pub fn sleep_restored_debris(
     for e in &q {
         commands.queue_silenced(avian3d::dynamics::solver::islands::SleepBody(e));
         commands.entity(e).remove::<SleepOnRestore>();
+    }
+}
+
+#[cfg(test)]
+mod trim_tests {
+    use super::*;
+
+    #[test]
+    fn over_the_cap_small_resting_pieces_shrink_away() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(DebrisConfig { max_total: 2, ..default() })
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
+            .add_systems(Update, (trim_debris, shrink_retired).chain());
+        let mut piece = |side: f32, still: bool| {
+            let d = Debris { size: [side; 3], parcel: city_types::ParcelId(1), node: city_types::StructuralNodeId(1), color: [0.5; 3], seed: 3 };
+            let mut e = app.world_mut().spawn((d, Transform::default(), Mesh3d(default()), MeshMaterial3d::<StandardMaterial>(default())));
+            if still {
+                e.insert(Frozen);
+            }
+            e.id()
+        };
+        let (big, small, moving) = (piece(0.9, true), piece(0.2, true), piece(0.1, false));
+        app.update();
+        let w = app.world_mut();
+        assert!(w.get_entity(small).is_err(), "sale el pequeño que está quieto");
+        assert!(w.get_entity(big).is_ok() && w.get_entity(moving).is_ok());
+        app.update();
+        let w = app.world_mut();
+        let t = *w.query_filtered::<&Transform, With<Shrinking>>().single(w).expect("se ve encoger");
+        assert!(t.scale.x < 1.0 && t.translation.y < 0.0);
+        for _ in 0..10 {
+            app.update();
+        }
+        let w = app.world_mut();
+        assert_eq!(w.query::<&Shrinking>().iter(w).count(), 0);
     }
 }

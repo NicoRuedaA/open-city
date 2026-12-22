@@ -59,7 +59,7 @@ impl Default for DestructionConfig {
             wave_ticks: 6,
             debris: DebrisConfig {
                 // Topes. Bajarlos aligera los derrumbes grandes, pero se nota.
-                max_total: 3000,
+                max_total: 1500,
                 full_detail_max: 740,
                 // Despiertos a partir de los que se fijan antes los ya parados.
                 max_awake: 400,
