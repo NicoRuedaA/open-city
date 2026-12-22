@@ -363,10 +363,28 @@ impl Plugin for RocketboxPlugin {
         app.init_resource::<RocketboxAssets>()
             .init_resource::<PlazaRoutes>()
             .add_systems(Startup, load_assets)
+            .add_systems(Update, match_hair)
             .add_systems(
                 Update,
                 (build_assets, spawn_plaza, ensure_scenes, configure_players, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida),
             );
+    }
+}
+
+/// Las tiras de pelo se ven por las dos caras, pero con la misma luz que el
+/// casco: sin esto, la cara de atrás invierte la normal y sale negra.
+fn match_hair(
+    parts: Query<(&bevy::gltf::GltfMaterialName, &MeshMaterial3d<StandardMaterial>), Added<bevy::gltf::GltfMaterialName>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    for (name, handle) in &parts {
+        if name.0.ends_with("_opacity") && materials.get(&handle.0).is_some_and(|m| m.double_sided)
+            && let Some(mut m) = materials.get_mut(&handle.0)
+        {
+            m.double_sided = false;
+            m.cull_mode = None;
+            m.perceptual_roughness = 0.82;
+        }
     }
 }
 

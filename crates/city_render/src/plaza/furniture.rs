@@ -473,8 +473,8 @@ pub(super) fn shelter_signs(b: &mut Builder, tf: Transform) {
     // Tótem de la punta: la cara de fuera es algo curva y la de dentro, plana.
     let material = sign(b, "rotulo_totem");
     for (x, yaw) in [(-4.803, -FRAC_PI_2), (-4.584, FRAC_PI_2)] {
-        let local = Transform::from_xyz(x, 1.27, 0.23).with_rotation(Quat::from_rotation_y(yaw));
-        b.furnish("cartel_totem", || Rectangle::new(0.56, 1.33).into(), &material, tf * local, Some(SMALL_M));
+        let local = Transform::from_xyz(x, 1.28, 0.23).with_rotation(Quat::from_rotation_y(yaw));
+        b.furnish("cartel_totem", || Rectangle::new(0.56, 1.72).into(), &material, tf * local, Some(SMALL_M));
     }
 }
 

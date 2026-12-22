@@ -1022,6 +1022,9 @@ fn probar_reaccion(
             // El árbol se mira desde arriba: a pie lo tapan los vecinos.
             ojo: if clase == "Tree" {
                 cerca + lado * 14.0 + Vec3::Y * 17.0
+            } else if clase == "bus" {
+                // De frente, que es donde lleva el rótulo.
+                t.translation + *t.forward() * 10.0 + Vec3::NEG_Y * 0.4
             } else {
                 cerca + lado * (alto * 1.1 + 7.0) + Vec3::Y * (alto * 0.4 + 2.5) + lado.cross(Vec3::Y) * 4.0
             },

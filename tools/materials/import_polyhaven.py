@@ -20,7 +20,7 @@ assets/materials/polyhaven/:
   recorta: su luz ya la pone el `DirectionalLight`.
 Escribe `manifiesto.json` con autores, licencia y SHA-256 de las fuentes.
 
-Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras rotulos carteles cielo]
+Uso: python3 tools/materials/import_polyhaven.py [caliza losas asfalto marcas sillar persiana agua letras rotulos carteles autobus cielo]
 Requiere red, numpy, ffmpeg y KTX-Software (OC_KTX_BIN o .cache/rocketbox/).
 """
 import hashlib, json, os, subprocess, sys, tempfile, urllib.request
@@ -559,18 +559,60 @@ def carteles(tmp):
     trazo(img, [(270, 350), (270, 350)], 60, "F08A5D")
     trazo(img, [(330, 232), (380, 180), (450, 170)], 14, "3D7A3A")
     bc7("rotulo_cartel_b", [letra(img, [("Fruita de temporada", serif, "0x3B2A1A", 54, "(w-text_w)/2", 40), ("del camp al barri", serif, "0x3B2A1A", 40, "(w-text_w)/2", 660)])], True, tmp)
-    # Tótem: cartel alto con lo que hay alrededor de la plaza.
-    img = lienzo(512, 1216, "F7F5EF")
-    img[:250] = rgb("14204A")
-    img[1130:] = rgb("1F8A8A")
-    texts = [("Plaça", serif, "white", 92, 36, 24), ("d’Espanya", serif, "white", 78, 36, 128)]
+    # Tótem: cartel de arriba abajo con lo que hay alrededor de la plaza.
+    img = lienzo(512, 1572, "F7F5EF")
+    img[:428] = rgb("14204A")
+    img[1308:1394] = rgb("1F8A8A")
+    img[1394:] = rgb("14204A")
+    img[36:146, 36:206] = rgb("F6C945")
+    texts = [("BUS", bold, "0x14204A", 78, "121-text_w/2", 40), ("Plaça", serif, "white", 92, 36, 202), ("d’Espanya", serif, "white", 78, 36, 306)]
+    for i, c in enumerate(lines):
+        x, y = 236 + i % 3 * 84, 36 + i // 3 * 58
+        img[y:y + 52, x:x + 76] = rgb(c)
+        texts.append((str((3, 5, 7, 12, 25)[i]), bold, "white", 36, f"{x + 38}-text_w/2", y + 4))
     for i, (t, c) in enumerate([("Estació", "2F6FB5"), ("Mercat", "E08A1E"), ("Centre", "D8343A"), ("Parc", "3D9A50"), ("Platja", "7A4C9E")]):
-        y = 310 + i * 160
+        y = 488 + i * 160
         img[y:y + 100, 36:136] = rgb(c)
         q = [(62, y + 50), (110, y + 50), (92, y + 30), (110, y + 50), (92, y + 70)]
         trazo(img, q if i % 2 else [(172 - x, yy) for x, yy in q], 6, "FFFFFF")
         texts.append((t, bold, "0x222222", 62, 166, y + 8))
+    texts.append(("Sou aquí", serif, "white", 62, 36, 1436))
     bc7("rotulo_totem", [letra(img, texts)], True, tmp)
+    return []
+
+
+def autobus(tmp):
+    """Frontal del autobús: letrero luminoso de puntos y dibujo de la
+    carrocería. Dibujo propio con Noto (OFL), sin marcas."""
+    base = "/usr/share/fonts/noto/"
+    bold = base + "NotoSans-Bold.ttf"
+    rgb = lambda c: np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
+
+    # Letrero: el texto a un píxel por diodo, y cada diodo un punto redondo.
+    dots = letra(np.zeros((32, 170, 3), np.float32), [("25", bold, "white", 25, 14, "(h-text_h)/2"), ("Catedral", bold, "white", 23, 52, "(h-text_h)/2")])[..., 0] > 0.45
+    k = 6
+    yy, xx = np.mgrid[0:k, 0:k] - (k - 1) / 2
+    dot = np.clip(k / 2 - np.hypot(xx, yy), 0, 1)
+    glow = np.kron(dots, dot)[..., None] * rgb("FFA21A")
+    off = np.kron(np.ones_like(dots), dot)[..., None] * rgb("16130F")
+    img = np.zeros((196, 1024, 3), np.float32) + rgb("08090A")
+    img[2:194, 2:1022] = np.maximum(img[2:194, 2:1022], np.maximum(glow, off))
+    # El cristal negro sobresale un poco del letrero.
+    img[:, :60] = img[:, -60:] = rgb("08090A")
+    bc7("rotulo_bus_led", [img], True, tmp)
+
+    # Frontal: dos flechas y el nombre del servicio sobre chapa blanca.
+    h, w = 504, 1024
+    img = np.ones((h, w, 3), np.float32) * rgb("E9EAEE")
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    for x0, c in ((70, "3FA648"), (300, "1F4FA0")):
+        d = xx - x0 - np.abs(yy - 186) * 0.9
+        a = np.clip(np.minimum(d, 150 - d) + 0.5, 0, 1) * np.clip(150 - np.abs(yy - 186) + 0.5, 0, 1)
+        img = img * (1 - a[..., None]) + rgb(c) * a[..., None]
+    img[372:468, 332:692] = rgb("1B1C1E")
+    img[378:462, 338:686] = rgb("F4F4F2")
+    img = letra(img, [("bus", bold, "0x1F4FA0", 170, 640, 26), ("Ciutat", bold, "0x3FA648", 84, 644, 212), ("0025 BUS", bold, "0x1B1C1E", 66, "(w-text_w)/2", 374)])
+    bc7("rotulo_bus_frente", [img], True, tmp)
     return []
 
 
@@ -673,7 +715,7 @@ def cielo(tmp):
 
 
 def main():
-    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "rotulos": rotulos, "carteles": carteles, "cielo": cielo}
+    jobs = {"caliza": caliza, "losas": losas, "asfalto": asfalto, "marcas": marcas, "sillar": sillar, "persiana": persiana, "agua": agua, "letras": letras, "rotulos": rotulos, "carteles": carteles, "autobus": autobus, "cielo": cielo}
     names = sys.argv[1:] or list(jobs)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "manifiesto.json"
@@ -684,7 +726,7 @@ def main():
             old[n] = {"sources": jobs[n](Path(t))}
         old[n]["files"] = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(OUT.glob("*.ktx2"))
                            if f.name.split("_")[0] in {"sillar": ("sillar", "revoco"), "persiana": ("persiana", "barandilla"),
-                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa"), "rotulos": ("rotulo",), "carteles": ("rotulo",)}.get(n, (n,))}
+                                                   "asfalto": ("asfalto", "acera"), "marcas": ("pintura", "bus", "tactil", "tapa"), "rotulos": ("rotulo",), "carteles": ("rotulo",), "autobus": ("rotulo",)}.get(n, (n,))}
     path.write_text(json.dumps({
         "provenance": "Texturas y cielo de Poly Haven (https://polyhaven.com/license), CC0, preparados con "
                       "tools/materials/import_polyhaven.py. `agua` es dibujo propio, CC0.",

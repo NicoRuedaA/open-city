@@ -191,15 +191,18 @@ fn spawn_traffic(
                 // frente mire a −Z local (sentido de marcha) y las puertas
                 // queden a la derecha (+X local), hacia la marquesina.
                 let (model, lod) = if is_bus { ("bus", 60.0) } else { ("taxi", 45.0) };
+                let root = Transform::from_xyz(0.0, -y, 0.0).with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
                 city_render::meshy::spawn_meshy_child(
                     &mut commands,
                     &assets,
                     entity,
                     model,
-                    Transform::from_xyz(0.0, -y, 0.0)
-                        .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+                    root,
                     lod,
                 );
+                if is_bus {
+                    city_render::meshy::bus_front(&mut commands, &mut meshes, &mut materials, &assets, entity, root);
+                }
             } else {
                 let mat = &mats[(v.id as usize + sim_idx * 3) % mats.len()];
                 commands.entity(entity).with_children(|p| car.spawn(p, city_render::car::CarModel::pick(v.id as usize / 2 + sim_idx), mat, false));

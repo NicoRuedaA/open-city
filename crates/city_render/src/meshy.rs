@@ -147,3 +147,73 @@ pub fn lod_swap(
         }
     }
 }
+
+/// Letrero luminoso y chapa delantera nítidos sobre los de la textura del
+/// autobús, que salen con el texto doble. Las medidas son del modelo y los
+/// paneles siguen la curva del frontal. `root` es el sitio del modelo.
+pub fn bus_front(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, assets: &AssetServer, parent: Entity, root: Transform) {
+    // (textura, media anchura, [altura y saliente de cada fila], brillo)
+    let panels: [(&str, f32, &[(f32, f32)], f32); 2] = [
+        ("rotulo_bus_led", 1.0, &[(1.95, 6.010), (2.05, 6.013), (2.20, 6.004), (2.33, 5.997)], 1.6),
+        ("rotulo_bus_frente", 0.60, &[(0.31, 6.035), (0.40, 6.064), (0.50, 6.073), (0.70, 6.091), (0.80, 6.100), (0.87, 6.084)], 0.0),
+    ];
+    for (name, half, rows, glow) in panels {
+        let texture: Handle<Image> = assets.load(format!("materials/polyhaven/{name}.ktx2"));
+        let material = materials.add(StandardMaterial {
+            base_color_texture: Some(texture.clone()),
+            emissive: LinearRgba::rgb(glow, glow, glow),
+            emissive_texture: (glow > 0.0).then_some(texture),
+            perceptual_roughness: 0.35,
+            ..default()
+        });
+        let mesh = meshes.add(front_panel(half, rows));
+        commands.spawn((Name::new(name), Mesh3d(mesh), MeshMaterial3d(material), root, ChildOf(parent)));
+    }
+}
+
+/// Lo que retrocede el frontal del autobús a `z` metros del centro.
+fn front_curve(z: f32) -> f32 {
+    const AT: [(f32, f32); 7] = [(0.0, 0.0), (0.2, 0.001), (0.4, 0.008), (0.6, 0.020), (0.8, 0.043), (0.93, 0.10), (1.0, 0.155)];
+    let z = z.abs();
+    let i = AT.iter().rposition(|p| p.0 <= z).unwrap_or(0).min(AT.len() - 2);
+    let (a, b) = (AT[i], AT[i + 1]);
+    a.1 + (b.1 - a.1) * (z - a.0) / (b.0 - a.0)
+}
+
+/// Lámina que mira a +X, 8 mm por delante del frontal.
+fn front_panel(half: f32, rows: &[(f32, f32)]) -> Mesh {
+    const COLS: usize = 16;
+    let (low, high) = (rows[0].0, rows[rows.len() - 1].0);
+    let (mut pos, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new());
+    for (r, &(y, x)) in rows.iter().enumerate() {
+        for c in 0..=COLS {
+            // Visto de frente, la izquierda es +Z.
+            let u = c as f32 / COLS as f32;
+            let z = half * (1.0 - 2.0 * u);
+            pos.push([x - front_curve(z) + 0.008, y, z]);
+            uv.push([u, (high - y) / (high - low)]);
+            if r > 0 && c > 0 {
+                let w = COLS as u32 + 1;
+                let d = r as u32 * w + c as u32;
+                idx.extend([d - w - 1, d - w, d, d - w - 1, d, d - 1]);
+            }
+        }
+    }
+    Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_indices(bevy::mesh::Indices::U32(idx))
+        .with_computed_smooth_normals()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bus_panel_faces_forward() {
+        let mesh = front_panel(0.6, &[(0.4, 6.07), (0.9, 6.07)]);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(n)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL) else { panic!() };
+        assert!(n.iter().all(|n| n[0] > 0.9));
+    }
+}

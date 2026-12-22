@@ -145,7 +145,7 @@ impl WeaponKind {
     /// Puntos de agarre locales al arma: [mano derecha, mano izquierda].
     fn grips(self) -> [Vec3; 2] {
         match self {
-            Self::Launcher => [Vec3::new(0.0, -0.125, 0.0), Vec3::new(0.0, -0.125, -0.22)],
+            Self::Launcher => [Vec3::new(0.0, -0.125, 0.0), Vec3::new(0.0, -0.125, -0.27)],
             Self::Rifle => [Vec3::new(0.0, -0.10, 0.02), Vec3::new(0.0, -0.05, -0.33)],
             Self::Pistol => [Vec3::new(0.0, -0.06, 0.02), Vec3::new(-0.035, -0.08, 0.015)],
         }
@@ -1563,6 +1563,9 @@ fn hold_sidearms(
     }
 }
 
+/// Lo más que se adelanta el hombro izquierdo al cruzar el brazo (rad).
+const SHOULDER_SWING: f32 = 0.4;
+
 /// Lleva los brazos `arms` del cuerpo situado en `root_gt` a los agarres.
 fn pose_arms(
     root_gt: &GlobalTransform,
@@ -1587,6 +1590,7 @@ fn pose_arms(
         fingers: [[Entity; 3]; 5],
     }
     let mut solved = Vec::new();
+    let mut shoulders = Vec::new();
     for (i, arm) in arms.iter().enumerate() {
         let (Ok(s_gt), Ok(e_gt), Ok(w_gt)) = (
             globals.get(arm.upper),
@@ -1595,9 +1599,10 @@ fn pose_arms(
         ) else {
             return;
         };
-        let shoulder = s_gt.translation();
+        let mut shoulder = s_gt.translation();
         let elbow = e_gt.translation();
         let wrist = w_gt.translation();
+        let upper_dir_now = elbow - shoulder;
         let l1 = shoulder.distance(elbow).max(0.05);
         let l2 = elbow.distance(wrist).max(0.05);
         let mut target = root_gt.transform_point(grip.grips[i]);
@@ -1606,6 +1611,22 @@ fn pose_arms(
         // más allá de los nudillos, sin manos sobre el tubo.
         if grip.kind == WeaponKind::Launcher {
             target -= root_rot * grip.hand_dirs[i] * 0.06;
+        }
+        // El brazo izquierdo cruza por delante del pecho: el hombro lo
+        // acompaña, o la manga se hunde en el torso.
+        let clavicle = parents.get(arm.upper).ok().map(|c| c.parent());
+        let mut parent_world = clavicle.and_then(|c| globals.get(c).ok()).map_or(Quat::IDENTITY, |g| g.rotation());
+        if i == 1
+            && let Some(c) = clavicle
+            && let Some(chest) = parents.get(c).ok().and_then(|p| globals.get(p.parent()).ok()).map(|g| g.rotation())
+            && let (Ok(joint), Ok(rest), Ok(arm_rest)) = (globals.get(c), transforms.get(c), transforms.get(arm.upper))
+        {
+            let joint = joint.translation();
+            let now = chest * rest.rotation;
+            let (axis, angle) = Quat::from_rotation_arc((now * arm_rest.translation).normalize_or(Vec3::X), (target - joint).normalize_or(Vec3::X)).to_axis_angle();
+            parent_world = Quat::from_axis_angle(axis, (angle * 0.35).min(SHOULDER_SWING)) * now;
+            shoulder = joint + parent_world * arm_rest.translation;
+            shoulders.push((c, chest.inverse() * parent_world));
         }
         // Objetivo inalcanzable: se acerca al límite del brazo en vez de
         // estirar el hueso o doblar el codo al revés.
@@ -1627,6 +1648,9 @@ fn pose_arms(
         // Codo por ley de cosenos con polo hacia abajo/fuera/atrás.
         let pole_local = if i == 0 {
             Vec3::new(0.35, -1.0, 0.35)
+        } else if grip.kind == WeaponKind::Launcher {
+            // Por delante del pecho, no a través de él.
+            Vec3::new(-0.45, -0.9, -0.55)
         } else {
             Vec3::new(-0.35, -1.0, 0.35)
         };
@@ -1642,7 +1666,7 @@ fn pose_arms(
         let arc = |from: Vec3, to: Vec3| {
             Quat::from_rotation_arc(from.normalize_or_zero(), to.normalize_or_zero())
         };
-        let q1 = arc(elbow - shoulder, elbow_target - shoulder);
+        let q1 = arc(upper_dir_now, elbow_target - shoulder);
         let upper_world = q1 * s_gt.rotation();
         let forearm_dir_now = q1 * (wrist - elbow);
         let q2 = arc(forearm_dir_now, target - elbow_target);
@@ -1658,14 +1682,7 @@ fn pose_arms(
         let hand_world = q3 * q2 * q1 * w_gt.rotation();
 
         // A locales: padre mundo⁻¹ · deseada mundo. El padre del brazo es
-        // la clavícula (sin tocar); el del antebrazo/mano, el hueso previo
-        // ya resuelto.
-        let parent_world = parents
-            .get(arm.upper)
-            .ok()
-            .and_then(|c| globals.get(c.parent()).ok())
-            .map(|g| g.rotation())
-            .unwrap_or(Quat::IDENTITY);
+        // la clavícula; el del antebrazo/mano, el hueso previo ya resuelto.
         solved.push(Solved {
             upper: arm.upper,
             forearm: arm.forearm,
@@ -1678,6 +1695,11 @@ fn pose_arms(
     }
 
     // Segunda pasada: mezcla pose animada → agarre y curl de dedos.
+    for (e, want) in shoulders {
+        if let Ok(mut t) = transforms.get_mut(e) {
+            t.rotation = t.rotation.slerp(want, w);
+        }
+    }
     for (i, s) in solved.iter().enumerate() {
         for (entity, want) in [
             (s.upper, s.upper_local),
