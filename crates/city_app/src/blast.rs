@@ -233,6 +233,7 @@ fn hit_props(
                 Friction::new(0.8),
                 LinearVelocity(vel),
                 AngularVelocity(spin),
+                city_physics::debris::DEBRIS_CCD,
             ));
         }
     }
@@ -259,6 +260,7 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
         AngularDamping(0.4),
         LinearVelocity(flat * omega * b.height_m * 0.5),
         AngularVelocity(Vec3::Y.cross(flat) * omega),
+        city_physics::debris::DEBRIS_CCD,
     ));
 }
 
@@ -294,6 +296,7 @@ fn shatter(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, spe
             Restitution::new(0.04),
             LinearVelocity(out),
             AngularVelocity((Vec3::new(r(5), r(0), r(3)) - 0.5) * 10.0),
+            city_physics::debris::DEBRIS_CCD,
         ));
         if i % 2 == 0 {
             let (puff, tf) = Puff::dust(pos, out * 0.25, 0.8, color);

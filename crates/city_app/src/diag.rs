@@ -498,6 +498,10 @@ fn escena(
     }
     if g.fase > 0 {
         g.muestras.push(ms);
+        #[cfg(feature = "perfil")]
+        if let Some(t) = crate::perfil::fotograma(ms, 60.0) {
+            info!("{t}");
+        }
         g.pasos.0 += m.pasos;
         g.pasos.1 = g.pasos.1.max(m.pasos);
         g.fisica_ms += m.fisica_ms;

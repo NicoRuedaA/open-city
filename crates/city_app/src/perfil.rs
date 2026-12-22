@@ -19,6 +19,8 @@ struct Suma {
     ns: AtomicU64,
     veces: AtomicU64,
     max_ns: AtomicU64,
+    /// Solo del fotograma en curso, para explicar los tirones.
+    fot_ns: AtomicU64,
 }
 
 fn tabla() -> &'static Mutex<HashMap<String, Arc<Suma>>> {
@@ -76,6 +78,7 @@ impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Perfilador {
         if let Some(suma) = s.extensions().get::<Arc<Suma>>() {
             let ns = (fin - ini).as_nanos() as u64;
             suma.ns.fetch_add(ns, Relaxed);
+            suma.fot_ns.fetch_add(ns, Relaxed);
             suma.veces.fetch_add(1, Relaxed);
             suma.max_ns.fetch_max(ns, Relaxed);
         }
@@ -89,6 +92,18 @@ pub fn reiniciar() {
         s.veces.store(0, Relaxed);
         s.max_ns.store(0, Relaxed);
     }
+}
+
+/// Cierra el fotograma. Si ha sido un tirón, devuelve lo que más ha tardado.
+pub fn fotograma(ms: f64, tiron_ms: f64) -> Option<String> {
+    let t = tabla().lock().unwrap();
+    let mut v: Vec<(&String, f64)> = t.iter().map(|(k, s)| (k, s.fot_ns.swap(0, Relaxed) as f64 / 1e6)).collect();
+    if ms < tiron_ms {
+        return None;
+    }
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let v: Vec<String> = v.iter().take(28).map(|(k, ms)| format!("    {ms:6.1} {}", k.replace("bevy_", ""))).collect();
+    Some(format!("TIRON {ms:.0} ms\n{}", v.join("\n")))
 }
 
 /// Los `n` spans más caros desde el último [`reiniciar`], en ms por fotograma.

@@ -120,7 +120,7 @@ fn follow_floor(
         if body == Some(&RigidBody::Dynamic) {
             commands.queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
         } else {
-            commands.entity(e).insert((RigidBody::Dynamic, Mass(b.kind.mass_kg()), Friction::new(0.8)));
+            commands.entity(e).insert((RigidBody::Dynamic, Mass(b.kind.mass_kg()), Friction::new(0.8), city_physics::debris::DEBRIS_CCD));
         }
     }
 }

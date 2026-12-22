@@ -61,6 +61,9 @@ impl Default for DestructionConfig {
                 // Topes. Bajarlos aligera los derrumbes grandes, pero se nota.
                 max_total: 3000,
                 full_detail_max: 740,
+                // Despiertos a partir de los que se fijan antes los ya parados.
+                max_awake: 800,
+                busy_freeze_s: 0.8,
                 ..default()
             },
             fx: FxLimits::default(),

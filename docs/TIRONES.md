@@ -96,6 +96,25 @@ Causas, por orden de peso:
   suelo es un semiespacio y no la necesita.
 - **Pilas que no se dormían** por unos pocos trozos vibrando.
 
-El límite de 60 fps no se alcanza en este equipo. Todos los ajustes están en
+- **Trozos parados que seguían despiertos:** 2.143 de 2.762 iban a menos de
+  0,15 m/s. Con más de `max_awake` despiertos, los parados se fijan a los 0,8 s.
+- **Detección continua en muebles y objetos rotos:** hasta 18 ms en un fotograma.
+
+Misma escena en la RTX 4060 (con los dos últimos arreglos, espera de 20 s; el
+«antes», de 60 s):
+
+| | Antes | Después |
+|:--|--:|--:|
+| Durante el derribo | 42,3 fps | 60,3 fps |
+| Peor fotograma del derribo | 49 ms | 44 ms |
+| Fotogramas de más de 33 ms en el derribo | 55 | 30 |
+| Espera con 5 estrellas | 68,1 fps | 141,8 fps |
+| Peor fotograma de la espera | 33 ms | 20 ms |
+| Física por fotograma en el derribo | 14,4 ms | 7,3 ms |
+| Piezas caídas | 324 | 829 |
+
+Con 2.000 trozos despiertos baja unos segundos a 34-38 fps.
+
+En el M1 Pro no se alcanzan los 60 fps. Todos los ajustes están en
 `city_app::config::DestructionConfig`.
 

@@ -70,10 +70,10 @@ pub struct FallingPiece {
     broken: bool,
 }
 
-/// Los trozos no usan detección continua: el suelo es un semiespacio macizo y
+/// Los trozos, muebles y objetos rotos no usan detección continua: el suelo es un semiespacio macizo y
 /// no se puede atravesar. Con la de serie de Avian se iba más de la mitad del
 /// paso de física (23 de 44 ms con 3.000 trozos).
-const DEBRIS_CCD: SweptCcd = SweptCcd::new().with_filter(CcdFilter::NONE);
+pub const DEBRIS_CCD: SweptCcd = SweptCcd::new().with_filter(CcdFilter::NONE);
 
 /// Frenazo (m/s) que rompe una pieza al chocar.
 const IMPACT_MS: f32 = 1.6;
@@ -115,6 +115,11 @@ pub struct DebrisConfig {
     pub density: f32,
     /// Si tras este tiempo (s) sigue vibrando en su sitio, queda fijo.
     pub freeze_after_s: f32,
+    /// Con más trozos despiertos que estos, los que ya no se mueven quedan
+    /// fijos tras `busy_freeze_s` en vez de `freeze_after_s`. No se nota:
+    /// solo afecta a trozos parados. Una explosión cercana los suelta.
+    pub max_awake: usize,
+    pub busy_freeze_s: f32,
 }
 
 /// Reposo de un fragmento, para la vigilancia de `step_collapsing`.
@@ -127,7 +132,7 @@ pub struct Rest {
 
 impl Default for DebrisConfig {
     fn default() -> Self {
-        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0 }
+        Self { full_detail_max: 740, max_total: 3000, sleep_linear: 0.4, sleep_angular: 0.8, sleep_after_s: 1.0, max_nudges: 3, still_radius_m: 0.1, still_after_s: 2.0, busy_bodies: 500, blast_speed: 9.0, density: 1500.0, freeze_after_s: 4.0, max_awake: 800, busy_freeze_s: 0.8 }
     }
 }
 /// Fragmentos máximos creados en un solo fotograma. Una cascada puede
@@ -370,6 +375,8 @@ pub fn step_collapsing(
     if watchdog.0 >= 0.05 {
         watchdog.0 = 0.0;
         watchdog.1 = (watchdog.1 + 1) % 8;
+        let awake = debris_q.iter().filter(|q| !q.4 && !q.5).count();
+        let freeze_after = if awake > cfg.max_awake { cfg.busy_freeze_s } else { cfg.freeze_after_s };
         for (e, d, tf, vel, sleeping, frozen) in &debris_q {
             if (d.seed >> 8) % 8 != watchdog.1 {
                 continue;
@@ -388,7 +395,7 @@ pub fn step_collapsing(
                 }
             } else if !sleeping && !frozen {
                 r.still_s += 0.4;
-                if r.still_s >= cfg.freeze_after_s {
+                if r.still_s >= freeze_after {
                     commands.entity(e).insert((RigidBody::Static, Frozen, LinearVelocity::ZERO, AngularVelocity::ZERO));
                     continue;
                 }
@@ -1360,6 +1367,7 @@ pub fn spawn_saved_debris(commands: &mut Commands, r: &city_types::DebrisRecord)
             Friction::new(0.95),
             Restitution::new(0.04),
             SleepOnRestore,
+            DEBRIS_CCD,
         ))
         .id()
 }
