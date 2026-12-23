@@ -120,3 +120,91 @@ fn without_half_the_ground_floor_nothing_floats() {
         assert_eq!(reached.len(), up.len(), "{}: hay piezas flotando", c.folder);
     }
 }
+
+/// Misiles contra la planta baja de un frente, como en la partida. Devuelve
+/// cuántas piezas quedan en pie sobre el total.
+fn shell(c: &mut Case, side: f32, shots: usize) -> (usize, usize) {
+    let total = standing(c).len();
+    let far = c.pieces.iter().filter(|p| p.0 != 1).flat_map(|p| &p.1).map(|b| b[2] * side).fold(0.0, f32::max);
+    let half = c.pieces.iter().filter(|p| p.0 != 1).flat_map(|p| &p.1).map(|b| b[0].abs()).fold(0.0, f32::max);
+    for k in 0..shots {
+        // Reparto fijo: abajo casi siempre, alguno al primer piso.
+        let x = half * 0.8 * (2.0 * ((k as f32 * 0.618).fract()) - 1.0);
+        let p = [x, if k % 4 == 3 { 5.0 } else { 1.8 }, (far - 0.4) * side];
+        let mut hits = Vec::new();
+        for (id, boxes) in &c.pieces {
+            if *id == 1 {
+                continue;
+            }
+            let d = boxes
+                .iter()
+                .map(|b| {
+                    let (s, co) = b[6].sin_cos();
+                    let (dx, dz) = (p[0] - b[0], p[2] - b[2]);
+                    let l = [dx * co - dz * s, p[1] - b[1], dx * s + dz * co];
+                    let o = |v: f32, s: f32| (v.abs() - s / 2.0).max(0.0);
+                    (o(l[0], b[3]).powi(2) + o(l[1], b[4]).powi(2) + o(l[2], b[5]).powi(2)).sqrt()
+                })
+                .fold(f32::MAX, f32::min);
+            if 1100.0 * (1.0 - d / 5.5f32).max(0.0).powi(2) >= 400.0 {
+                hits.push(*id);
+            }
+        }
+        break_nodes(&mut c.sim, &hits);
+    }
+    (standing(c).len(), total)
+}
+
+/// Suelos en pie cogidos por un solo borde: todo lo que los toca, por debajo o
+/// al lado, queda hacia el mismo sitio.
+fn floating_floors(c: &Case) -> Vec<u32> {
+    let up = standing(c);
+    let boxes = |id: u32| &c.pieces.iter().find(|p| p.0 == id).unwrap().1;
+    let flat = |b: &[f32; 7]| b[4] < 0.6 && b[3] > 1.2 && b[5] > 1.2;
+    up.iter()
+        .copied()
+        .filter(|&i| boxes(i).len() == 1 && flat(&boxes(i)[0]) && bottom(&boxes(i)[0]) > 1.0)
+        .filter(|&i| {
+            let s = &boxes(i)[0];
+            let near: Vec<[f32; 2]> = up
+                .iter()
+                .filter(|&&j| j != i)
+                .flat_map(|&j| boxes(j))
+                .filter(|b| (b[1] - s[1]).abs() <= (b[4] + s[4]) / 2.0 + 0.1)
+                .filter(|b| b[1] < s[1] + 0.5)
+                .filter_map(|b| {
+                    // Punto de `b` más cercano al centro del suelo.
+                    let (sn, co) = b[6].sin_cos();
+                    let (dx, dz) = (s[0] - b[0], s[2] - b[2]);
+                    let l = [(dx * co - dz * sn).clamp(-b[3] / 2.0, b[3] / 2.0), (dx * sn + dz * co).clamp(-b[5] / 2.0, b[5] / 2.0)];
+                    let p = [b[0] + l[0] * co + l[1] * sn - s[0], b[2] - l[0] * sn + l[1] * co - s[2]];
+                    (p[0].hypot(p[1]) <= s[3].hypot(s[5]) / 2.0 + 0.1).then_some(p)
+                })
+                .collect();
+            // Abanico más estrecho que los cubre a todos: con dos bordes en
+            // esquina ya son 90 grados.
+            let mut dir: Vec<f32> = near.iter().map(|p| p[1].atan2(p[0])).collect();
+            dir.sort_by(f32::total_cmp);
+            let turn = std::f32::consts::TAU;
+            let empty = (0..dir.len()).map(|k| (dir[(k + 1) % dir.len()] - dir[k]).rem_euclid(turn)).fold(0.0, f32::max);
+            let fan = if dir.len() < 2 { 0.0 } else { turn - empty };
+            !near.iter().any(|a| a[0].hypot(a[1]) < 0.6) && fan < 1.2
+        })
+        .collect()
+}
+
+#[test]
+fn after_missiles_no_floor_hangs_from_one_edge() {
+    let mut bad = Vec::new();
+    for shots in [6, 14, 30] {
+        for side in [-1.0, 1.0] {
+            for mut c in cases().into_iter().filter(|c| c.folder.starts_with("d1_0")) {
+                let (left, total) = shell(&mut c, side, shots);
+                let f = floating_floors(&c);
+                println!("{} {side:+} {shots:2} misiles: quedan {left} de {total}, suelos flotando {}", c.folder, f.len());
+                bad.extend(f.into_iter().map(|i| (c.folder.clone(), shots, i)));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} suelos flotando: {:?}", bad.len(), &bad[..bad.len().min(12)]);
+}

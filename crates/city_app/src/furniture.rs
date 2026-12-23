@@ -26,7 +26,7 @@ pub struct FurniturePlugin;
 
 impl Plugin for FurniturePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (mute_colliders, detach, follow_floor, follow_layer, settle_props).chain());
+        app.add_systems(Update, (mute_colliders, detach, follow_floor, drop_hanging, follow_layer, settle_props).chain());
     }
 }
 
@@ -117,10 +117,55 @@ fn follow_floor(
             continue;
         }
         l.floor = None;
-        if body == Some(&RigidBody::Dynamic) {
-            commands.queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
-        } else {
-            commands.entity(e).insert((RigidBody::Dynamic, Mass(b.kind.mass_kg()), Friction::new(0.8), city_physics::debris::DEBRIS_CCD));
+        drop_prop(&mut commands, e, b, body);
+    }
+}
+
+fn drop_prop(commands: &mut Commands, e: Entity, b: &Breakable, body: Option<&RigidBody>) {
+    if body == Some(&RigidBody::Dynamic) {
+        commands.queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
+    } else {
+        commands.entity(e).insert((RigidBody::Dynamic, Mass(b.kind.mass_kg()), Friction::new(0.8), city_physics::debris::DEBRIS_CCD));
+    }
+}
+
+/// Lejos de la cámara no se mira: ahí las paredes pueden no tener choque.
+const WATCH_M: f32 = 70.0;
+
+/// Los suelos se recortan al contorno del edificio y algún mueble asoma, así
+/// que no siempre se sabe de quién es: se quedaba colgado en el aire cuando
+/// caía todo lo demás. En un edificio roto, cae el que no tiene nada debajo.
+/// Se miran por turnos, cada uno unas dos veces por segundo.
+fn drop_hanging(
+    mut commands: Commands,
+    mut turn: Local<u32>,
+    parcels: Res<LoadedParcels>,
+    viewer: Res<city_stream::ViewerPos>,
+    spatial: SpatialQuery,
+    mut q: Query<(Entity, &mut Loose, &Breakable, &ColliderAabb, &RigidBody)>,
+) {
+    *turn = (*turn + 1) % 32;
+    let mut broken: std::collections::HashMap<ParcelId, bool> = default();
+    let eye = Vec3::new(viewer.0[0] as f32, viewer.0[1] as f32, viewer.0[2] as f32);
+    for (e, mut l, b, aabb, body) in &mut q {
+        if e.index_u32() % 32 != *turn || *body == RigidBody::Dynamic || aabb.center().distance(eye) > WATCH_M {
+            continue;
+        }
+        let broken = *broken.entry(l.parcel).or_insert_with(|| {
+            parcels.0.get(&l.parcel).is_some_and(|p| p.graph.nodes().iter().any(|n| n.state == NodeState::Collapsed))
+        });
+        if !broken {
+            continue;
+        }
+        let (lo, size) = (aabb.min, aabb.max - aabb.min);
+        let filter = SpatialQueryFilter::from_excluded_entities([e]);
+        let held = [(0.5, 0.5), (0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8)].into_iter().any(|(a, c)| {
+            let p = lo + size * Vec3::new(a, 0.5, c);
+            spatial.cast_ray(p, Dir3::NEG_Y, size.y / 2.0 + 0.6, true, &filter).is_some()
+        });
+        if !held {
+            l.floor = None;
+            drop_prop(&mut commands, e, b, Some(body));
         }
     }
 }

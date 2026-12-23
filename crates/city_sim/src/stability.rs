@@ -7,7 +7,11 @@
 //!     apoyado encima no suma, lo lateral suma la distancia horizontal y lo
 //!     que cuelga suma la vertical;
 //!  2. cae lo que no tiene camino o acumula demasiado voladizo;
-//!  3. con lo que queda, el peso baja por los apoyos y revienta la pieza que
+//!  3. cae lo que se sostiene por un solo borde: su centro de gravedad queda
+//!     fuera de sus apoyos (un suelo cogido solo a una pared);
+//!  4. cada planta se mira con todo lo que lleva encima: si el conjunto se
+//!     vence hacia un lado, o es una torre demasiado delgada, cae;
+//!  5. con lo que queda, el peso baja por los apoyos y revienta la pieza que
 //!     soporta mucho más que con el edificio intacto.
 //!
 //! El edificio intacto siempre es estable: cada pieza admite, como mínimo, el
@@ -41,6 +45,14 @@ const TOUCH_M: f32 = 0.08;
 const SEAT_M: f32 = 0.32;
 /// Margen sobre el voladizo de fábrica (m).
 const SLACK_M: f32 = 0.5;
+/// Cuánto puede salirse el centro de gravedad de sus apoyos (m): lo que da
+/// de sí el hierro del hormigón.
+const LEAN_M: f32 = 0.45;
+/// Salida que se apunta a lo que solo cuelga de otra pieza (m).
+const HUNG_M: f32 = 10.0;
+/// Alto que aguanta sin arriostrar una base, en veces su ancho. Un muro suelto
+/// de 0,3 m se tiene en pie con una planta, no con dos.
+const SLENDER: f32 = 13.0;
 
 #[derive(Debug, Clone, Copy)]
 struct Link {
@@ -49,7 +61,13 @@ struct Link {
     /// Voladizo que añade colgarse de ella.
     cost: f32,
     rests: bool,
+    /// Está encima de la dueña: solo puede tirar de ella.
+    above: bool,
+    /// Zona de contacto en `Stability::zones`.
+    zone: usize,
 }
+
+type P2 = [f32; 2];
 
 #[derive(Debug, Clone)]
 pub struct Stability {
@@ -64,6 +82,19 @@ pub struct Stability {
     max_load: Vec<f32>,
     /// Piezas que no tocaban nada y se han atado a la más cercana.
     loose: Vec<usize>,
+    /// Zonas de contacto entre piezas, en planta.
+    zones: Vec<Vec<P2>>,
+    /// Centro de gravedad en planta, base y remate de cada pieza.
+    center: Vec<P2>,
+    bottom: Vec<f32>,
+    top: Vec<f32>,
+    /// Cotas de corte: donde empieza cada capa de piezas.
+    levels: Vec<f32>,
+    /// Lo que se sale de sus apoyos con el edificio intacto.
+    base_lean: Vec<[f32; 2]>,
+    /// Por cota: piezas de conjuntos que ya de fábrica no pasan el corte
+    /// (petos, chimeneas).
+    base_tilt: Vec<Vec<bool>>,
     cfg: StabilityConfig,
 }
 
@@ -99,16 +130,103 @@ fn gap(a: &PieceBox, b: &PieceBox) -> (f32, f32) {
 }
 
 /// Cómo sostiene `s` a `p`.
-fn support(s: &PieceBox, p: &PieceBox) -> (f32, bool) {
+fn support(s: &PieceBox, p: &PieceBox) -> (f32, bool, bool) {
     let bottom = |b: &PieceBox| b[1] - b[4] / 2.0;
     let top = |b: &PieceBox| b[1] + b[4] / 2.0;
     if p[1] > s[1] && bottom(p) >= top(s) - SEAT_M {
-        return (0.0, true);
+        return (0.0, true, false);
     }
     if s[1] > p[1] && bottom(s) >= top(p) - SEAT_M {
-        return (s[1] - p[1], false);
+        return (s[1] - p[1], false, true);
     }
-    (libm::hypotf(s[0] - p[0], s[2] - p[2]), false)
+    (libm::hypotf(s[0] - p[0], s[2] - p[2]), false, false)
+}
+
+/// Esquinas en planta, con un margen alrededor.
+fn corners(b: &PieceBox, grow: f32) -> [P2; 4] {
+    let u = axes(b[6]);
+    let (x, z) = (b[3] / 2.0 + grow, b[5] / 2.0 + grow);
+    [(-x, -z), (x, -z), (x, z), (-x, z)].map(|(a, c)| [b[0] + u[0][0] * a + u[1][0] * c, b[2] + u[0][1] * a + u[1][1] * c])
+}
+
+/// Zona en planta que comparten dos cajas que se tocan.
+fn overlap(a: &PieceBox, b: &PieceBox) -> Vec<P2> {
+    let mut poly = corners(a, TOUCH_M / 2.0).to_vec();
+    let clip = corners(b, TOUCH_M / 2.0);
+    for k in 0..4 {
+        let (p, q) = (clip[k], clip[(k + 1) % 4]);
+        let side = |r: P2| cross(p, q, r);
+        let mut out = Vec::with_capacity(poly.len() + 2);
+        for i in 0..poly.len() {
+            let (r, s) = (poly[i], poly[(i + 1) % poly.len()]);
+            let (dr, ds) = (side(r), side(s));
+            if dr >= 0.0 {
+                out.push(r);
+            }
+            if (dr >= 0.0) != (ds >= 0.0) {
+                let t = dr / (dr - ds);
+                out.push([r[0] + (s[0] - r[0]) * t, r[1] + (s[1] - r[1]) * t]);
+            }
+        }
+        poly = out;
+    }
+    poly
+}
+
+fn cross(o: P2, a: P2, b: P2) -> f32 {
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+}
+
+/// Contorno convexo, en sentido antihorario.
+fn hull(mut p: Vec<P2>) -> Vec<P2> {
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    p.dedup();
+    if p.len() < 3 {
+        return p;
+    }
+    let mut out: Vec<P2> = Vec::with_capacity(p.len() + 1);
+    for pass in 0..2 {
+        let keep = out.len();
+        let it: Box<dyn Iterator<Item = &P2>> = if pass == 0 { Box::new(p.iter()) } else { Box::new(p.iter().rev()) };
+        for &q in it {
+            while out.len() >= keep + 2 && cross(out[out.len() - 2], out[out.len() - 1], q) <= 0.0 {
+                out.pop();
+            }
+            out.push(q);
+        }
+        out.pop();
+    }
+    out
+}
+
+/// Distancia de `c` al contorno; 0 si está dentro.
+fn outside(h: &[P2], c: P2) -> f32 {
+    if h.len() >= 3 && (0..h.len()).all(|i| cross(h[i], h[(i + 1) % h.len()], c) >= 0.0) {
+        return 0.0;
+    }
+    (0..h.len())
+        .map(|i| {
+            let (a, b) = (h[i], h[(i + 1) % h.len()]);
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let l = d[0] * d[0] + d[1] * d[1];
+            let t = if l > 0.0 { (((c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1]) / l).clamp(0.0, 1.0) } else { 0.0 };
+            libm::hypotf(a[0] + d[0] * t - c[0], a[1] + d[1] * t - c[1])
+        })
+        .fold(f32::MAX, f32::min)
+}
+
+/// Ancho menor del contorno.
+fn width(h: &[P2]) -> f32 {
+    if h.len() < 3 {
+        return 0.0;
+    }
+    (0..h.len())
+        .map(|i| {
+            let (a, b) = (h[i], h[(i + 1) % h.len()]);
+            let l = libm::hypotf(b[0] - a[0], b[1] - a[1]).max(1e-6);
+            h.iter().map(|&q| cross(a, b, q) / l).fold(0.0, f32::max)
+        })
+        .fold(f32::MAX, f32::min)
 }
 
 impl Stability {
@@ -129,10 +247,31 @@ impl Stability {
             max_cost: vec![0.0; n],
             max_load: vec![0.0; n],
             loose: Vec::new(),
+            zones: Vec::new(),
+            center: vec![[0.0; 2]; n],
+            bottom: vec![0.0; n],
+            top: vec![0.0; n],
+            levels: Vec::new(),
+            base_lean: vec![[0.0; 2]; n],
+            base_tilt: Vec::new(),
             cfg,
         };
         for (i, (boxes, _)) in pieces.iter().enumerate() {
-            s.weight[i] = boxes.iter().map(|b| b[3] * b[4] * b[5]).sum::<f32>().max(0.01);
+            let volume = |b: &PieceBox| b[3] * b[4] * b[5];
+            let total = boxes.iter().map(volume).sum::<f32>();
+            s.weight[i] = total.max(0.01);
+            if total > 0.0 {
+                s.center[i] = [0, 2].map(|k| boxes.iter().map(|b| b[k] * volume(b)).sum::<f32>() / total);
+                s.bottom[i] = boxes.iter().map(|b| b[1] - b[4] / 2.0).fold(f32::MAX, f32::min);
+                s.top[i] = boxes.iter().map(|b| b[1] + b[4] / 2.0).fold(f32::MIN, f32::max);
+            }
+        }
+        let mut bottoms: Vec<f32> = (0..n).filter(|&i| !s.ghost[i] && !s.anchor[i]).map(|i| s.bottom[i]).collect();
+        bottoms.sort_by(f32::total_cmp);
+        for b in bottoms {
+            if s.levels.last().is_none_or(|l| b - l > 0.6) {
+                s.levels.push(b);
+            }
         }
         for i in 0..n {
             for j in i + 1..n {
@@ -157,8 +296,11 @@ impl Stability {
                         support(b, a).0
                     };
                     let (up, down) = (cost(i, j), cost(j, i));
-                    s.links[i].push(Link { to: j, cost: up, rests: false });
-                    s.links[j].push(Link { to: i, cost: down, rests: false });
+                    // Atada a mano: cuenta como sujeta por su centro.
+                    let zone = s.zones.len();
+                    s.zones.push(vec![s.center[i]]);
+                    s.links[i].push(Link { to: j, cost: up, rests: false, above: false, zone });
+                    s.links[j].push(Link { to: i, cost: down, rests: false, above: false, zone });
                 }
                 None => s.anchor[i] = true,
             }
@@ -172,6 +314,16 @@ impl Stability {
         for (i, load) in s.loads(&none, &paths).into_iter().enumerate() {
             s.max_load[i] = load * cfg.max_load_ratio;
         }
+        s.base_lean = (0..n).map(|i| s.lean(i, &none, &paths)).collect();
+        s.base_tilt = (0..s.levels.len())
+            .map(|k| {
+                let mut out = vec![false; n];
+                for i in s.tilting(k, &none).into_iter().flatten() {
+                    out[i] = true;
+                }
+                out
+            })
+            .collect();
         s
     }
 
@@ -187,7 +339,8 @@ impl Stability {
     }
 
     fn link_if_near(&mut self, pieces: &[(Vec<PieceBox>, bool)], i: usize, j: usize, reach: f32) {
-        let mut best: [Option<(f32, bool)>; 2] = [None, None];
+        let mut best: [Option<(f32, bool, bool)>; 2] = [None, None];
+        let mut zone = Vec::new();
         for a in &pieces[i].0 {
             for b in &pieces[j].0 {
                 let (h, v) = gap(a, b);
@@ -198,6 +351,7 @@ impl Stability {
                 if h > -0.02 && v > -0.02 {
                     continue;
                 }
+                zone.extend(overlap(a, b));
                 for (k, (s, p)) in [(b, a), (a, b)].into_iter().enumerate() {
                     let c = support(s, p);
                     if best[k].is_none_or(|x| c.0 < x.0) {
@@ -206,11 +360,75 @@ impl Stability {
                 }
             }
         }
+        let at = self.zones.len();
         for (k, (owner, to)) in [(i, j), (j, i)].into_iter().enumerate() {
-            if let Some((cost, rests)) = best[k] {
-                self.links[owner].push(Link { to, cost, rests });
+            if let Some((cost, rests, above)) = best[k] {
+                self.links[owner].push(Link { to, cost, rests, above, zone: at });
             }
         }
+        if best.iter().any(Option::is_some) {
+            self.zones.push(hull(zone));
+        }
+    }
+
+    /// Cuánto se sale el centro de gravedad de `i` de lo que la sostiene:
+    /// (contando solo las piezas con mejor camino al suelo, contando todas las
+    /// que la tocan). Dos que se agarran la una a la otra no se sostienen, y
+    /// de lo que tiene encima no se cuelga: el ladrillo no aguanta tirones.
+    fn lean(&self, i: usize, gone: &[bool], paths: &[Option<Path>]) -> [f32; 2] {
+        let key = |i: usize| paths[i].map_or((u64::MAX, u32::MAX), |p| ((p.cost * 1000.0) as u64, p.hops));
+        if self.ghost[i] || self.anchor[i] || paths[i].is_none() {
+            return [0.0; 2];
+        }
+        [false, true].map(|all| {
+            let points: Vec<P2> = self.links[i]
+                .iter()
+                .filter(|l| !gone[l.to] && !l.above && (all || key(l.to) < key(i)))
+                .flat_map(|l| self.zones[l.zone].iter().copied())
+                .collect();
+            // Nada debajo ni al lado: solo cuelga.
+            if points.is_empty() { HUNG_M } else { outside(&hull(points), self.center[i]) }
+        })
+    }
+
+    /// Conjuntos por encima de la cota `k` que se vencen o son demasiado
+    /// delgados para su altura.
+    fn tilting(&self, k: usize, gone: &[bool]) -> Vec<Vec<usize>> {
+        let cut = self.levels[k];
+        let above = |i: usize| !gone[i] && !self.ghost[i] && !self.anchor[i] && self.bottom[i] >= cut - 0.05;
+        let mut seen = vec![false; self.links.len()];
+        let mut out = Vec::new();
+        for start in 0..self.links.len() {
+            if seen[start] || !above(start) {
+                continue;
+            }
+            seen[start] = true;
+            let (mut group, mut base, mut at) = (vec![start], Vec::new(), 0);
+            while at < group.len() {
+                let i = group[at];
+                at += 1;
+                for l in &self.links[i] {
+                    if above(l.to) {
+                        if !std::mem::replace(&mut seen[l.to], true) {
+                            group.push(l.to);
+                        }
+                    } else if !gone[l.to] {
+                        base.extend_from_slice(&self.zones[l.zone]);
+                    }
+                }
+            }
+            if base.is_empty() {
+                continue; // sin camino al suelo: ya lo tira la otra regla
+            }
+            let total: f32 = group.iter().map(|&i| self.weight[i]).sum();
+            let c = [0, 1].map(|a| group.iter().map(|&i| self.center[i][a] * self.weight[i]).sum::<f32>() / total);
+            let height = group.iter().map(|&i| self.top[i]).fold(cut, f32::max) - cut;
+            let h = hull(base);
+            if outside(&h, c) > LEAN_M || width(&h) * SLENDER < height {
+                out.push(group);
+            }
+        }
+        out
     }
 
     /// Camino al suelo con menos voladizo de cada pieza en pie.
@@ -301,6 +519,32 @@ impl Stability {
             let edge: Vec<usize> =
                 unsupported.iter().copied().filter(|&i| self.links[i].iter().any(|l| gone[l.to])).collect();
             return if edge.is_empty() { unsupported } else { edge };
+        }
+        // Cogido por un solo borde: antes un suelo entero se quedaba en el aire
+        // tocando apenas una pared.
+        let leaning: Vec<usize> = (0..self.links.len())
+            .filter(standing)
+            .filter(|&i| {
+                let now = self.lean(i, gone, &paths);
+                (0..2).any(|k| now[k] > LEAN_M.max(self.base_lean[i][k] + LEAN_M / 2.0))
+            })
+            .collect();
+        if !leaning.is_empty() {
+            return leaning;
+        }
+        // Planta a planta, de abajo arriba: lo que se vence cae por su base y
+        // lo de encima lo sigue en las oleadas siguientes.
+        for k in 0..self.levels.len() {
+            let base: Vec<usize> = self
+                .tilting(k, gone)
+                .into_iter()
+                .filter(|g| !g.iter().all(|&i| self.base_tilt[k][i]))
+                .flatten()
+                .filter(|&i| self.links[i].iter().any(|l| !gone[l.to] && self.bottom[l.to] < self.levels[k] - 0.05))
+                .collect();
+            if !base.is_empty() {
+                return base;
+            }
         }
         // La carga solo se mira cuando ya no queda nada sin apoyo: así el
         // resultado no depende de cómo se repartan las oleadas.
@@ -468,8 +712,8 @@ mod tests {
 
     #[test]
     fn overloaded_piece_bursts() {
-        // Una losa pesada sobre cuatro pilares: al quitar tres, el cuarto
-        // soporta cuatro veces lo suyo y revienta.
+        // Una losa pesada sobre cuatro pilares que aguantan la mitad más de lo
+        // suyo: con dos en diagonal sigue centrada, pero pesa el doble.
         let mut pieces = vec![(vec![[0.0, -0.25, 0.0, 20.0, 0.5, 20.0, 0.0]], true)];
         for x in [-1.0, 1.0] {
             for z in [-1.0, 1.0] {
@@ -477,14 +721,48 @@ mod tests {
             }
         }
         pieces.push((vec![[0.0, 3.5, 0.0, 3.0, 1.0, 3.0, 0.0]], false));
-        let s = Stability::new(&pieces, StabilityConfig::default());
+        let s = Stability::new(&pieces, StabilityConfig { max_load_ratio: 1.5, ..Default::default() });
         let mut gone = vec![false; 6];
         gone[1] = true;
         assert_eq!(settle(&s, &mut gone), 0, "con tres de cuatro aguanta");
-        gone[2] = true;
-        gone[3] = true;
+        gone[4] = true;
         settle(&s, &mut gone);
-        assert!(gone[4] && gone[5]);
+        assert!(gone[2] && gone[3] && gone[5]);
+    }
+
+    #[test]
+    fn floor_held_by_one_edge_falls_and_by_two_stays() {
+        // Suelo de 4 × 4 entre dos muros.
+        let pieces = vec![
+            (vec![[0.0, -0.25, 0.0, 20.0, 0.5, 20.0, 0.0]], true),
+            (vec![[-2.0, 1.5, 0.0, 0.3, 3.0, 4.0, 0.0]], false),
+            (vec![[2.0, 1.5, 0.0, 0.3, 3.0, 4.0, 0.0]], false),
+            (vec![[0.0, 3.1, 0.0, 4.0, 0.24, 4.0, 0.0]], false),
+        ];
+        let s = Stability::new(&pieces, StabilityConfig::default());
+        let mut gone = vec![false; 4];
+        assert_eq!(settle(&s, &mut gone), 0);
+        gone[2] = true;
+        settle(&s, &mut gone);
+        assert_eq!(gone, [false, false, true, true], "cae el suelo, el muro bajo se queda");
+    }
+
+    #[test]
+    fn lone_thin_wall_does_not_stay_several_floors_high() {
+        // Muro de cuatro plantas arriostrado por otro perpendicular.
+        let mut pieces = vec![(vec![[0.0, -0.25, 0.0, 20.0, 0.5, 20.0, 0.0]], true)];
+        for l in 0..4 {
+            pieces.push((vec![[0.0, 1.5 + 3.0 * l as f32, 0.0, 3.5, 3.0, 0.3, 0.0]], false));
+        }
+        for l in 0..4 {
+            pieces.push((vec![[1.75, 1.5 + 3.0 * l as f32, 1.75, 0.3, 3.0, 3.5, 0.0]], false));
+        }
+        let s = Stability::new(&pieces, StabilityConfig::default());
+        let mut gone = vec![false; 9];
+        assert_eq!(settle(&s, &mut gone), 0);
+        gone[5..9].fill(true);
+        settle(&s, &mut gone);
+        assert!(gone[2..5].iter().all(|g| *g), "sin arriostrar no aguanta tan alto");
     }
 
     #[test]
