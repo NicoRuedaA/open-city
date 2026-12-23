@@ -4,6 +4,7 @@ pub mod bench;
 pub mod blast;
 pub mod boarding;
 pub mod respawn;
+pub mod camera;
 pub mod config;
 pub mod diag;
 #[cfg(feature = "perfil")]
@@ -22,6 +23,7 @@ pub mod shake;
 pub mod sound;
 pub mod player;
 pub mod prueba_personas;
+pub mod prueba_camara;
 pub mod prueba_flotan;
 pub mod prueba_reglas;
 pub mod traffic;

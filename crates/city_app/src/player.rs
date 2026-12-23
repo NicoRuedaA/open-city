@@ -75,7 +75,7 @@ impl Plugin for PlayerPlugin {
                     crate::respawn::settle,
                     interact,
                     smooth_player_facing,
-                    (third_person_camera, fly_camera),
+                    ((third_person_camera, crate::camera::see_through).chain(), fly_camera),
                     update_viewer,
                 )
                     .chain()
@@ -262,15 +262,16 @@ fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query
     }
 }
 
-/// Órbita con el ratón alrededor del personaje. La cámara se acerca si una pared se interpone
-/// (consulta de rayo de Avian).
-fn third_person_camera(
+/// Órbita con el ratón alrededor del personaje. Si algo se
+/// interpone, decide `camera::Obstacles`.
+pub fn third_person_camera(
     mode: Res<CameraMode>,
     motion: Res<AccumulatedMouseMotion>,
     mut wheel: MessageReader<MouseWheel>,
     mut zoom: Local<f32>,
     cursor: Query<&CursorOptions, With<PrimaryWindow>>,
-    spatial: SpatialQuery,
+    obstacles: crate::camera::Obstacles,
+    mut reach: Local<Option<f32>>,
     driving: Res<Driving>,
     aiming: Res<crate::weapon::Aiming>,
     grip: Res<crate::weapon::GripState>,
@@ -354,16 +355,10 @@ fn third_person_camera(
     *shoulder_now = shoulder_now.lerp(shoulder_want, k);
     let shoulder = rot * *shoulder_now;
     let distance = *dist_now;
-    let target = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M + shoulder;
-    let back = rot * Vec3::Z;
+    let head = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M;
     let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
-    let dist = Dir3::new(back)
-        .ok()
-        .and_then(|dir| spatial.cast_ray(target, dir, distance, true, &filter))
-        .map_or(distance, |hit| {
-            (hit.distance - 0.2).max(if launcher_aim { 0.85 } else { 0.3 })
-        });
-    *t = Transform::from_translation(target + back * dist).with_rotation(rot);
+    let at = obstacles.place(head, head + shoulder, rot, distance, time.delta_secs(), &mut reach, &filter);
+    *t = Transform::from_translation(at).with_rotation(rot);
 }
 
 /// Cámara libre de depuración: WASD, Q/E bajar/subir, ratón para mirar, Mayús acelera.
