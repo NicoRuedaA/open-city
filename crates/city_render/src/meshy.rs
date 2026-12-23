@@ -148,6 +148,20 @@ pub fn lod_swap(
     }
 }
 
+/// Autobús calcinado: ventanas huecas, óxido y hollín en su propia textura
+/// (`tools/meshy/quema_bus.py`).
+pub fn burnt_bus(assets: &AssetServer) -> StandardMaterial {
+    StandardMaterial {
+        base_color_texture: Some(assets.load("meshy/tex/bus_quemado.ktx2")),
+        alpha_mode: AlphaMode::Mask(0.5),
+        perceptual_roughness: 0.9,
+        metallic: 0.25,
+        cull_mode: None,
+        double_sided: true,
+        ..default()
+    }
+}
+
 /// Letrero luminoso y chapa delantera nítidos sobre los de la textura del
 /// autobús, que salen con el texto doble. Las medidas son del modelo y los
 /// paneles siguen la curva del frontal. `root` es el sitio del modelo.

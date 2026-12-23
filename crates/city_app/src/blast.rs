@@ -804,13 +804,17 @@ fn burn_cars(
     painted: Query<(), With<MeshMaterial3d<StandardMaterial>>>,
     glass: Query<(), With<city_render::car::CarGlass>>,
     images: Option<ResMut<Assets<Image>>>,
-    mut charred: Local<Option<Handle<StandardMaterial>>>,
+    (names, assets): (Query<&Name>, Option<Res<AssetServer>>),
+    (mut charred, mut charred_bus): (Local<Option<Handle<StandardMaterial>>>, Local<Option<Handle<StandardMaterial>>>),
 ) {
     // La chapa quemada se prepara antes de que haga falta, sin tirón.
     if charred.is_none()
         && let Some(mut images) = images
     {
         *charred = Some(materials.add(city_render::destruction::burnt_metal(&mut images)));
+        if let Some(assets) = &assets {
+            *charred_bus = Some(materials.add(city_render::meshy::burnt_bus(assets)));
+        }
     }
     for (e, t, mut dmg) in &mut cars {
         dmg.hurt(BURN_PER_S * time.delta_secs());
@@ -825,7 +829,14 @@ fn burn_cars(
                 materials.add(StandardMaterial { base_color: Color::srgb(0.045, 0.04, 0.038), perceptual_roughness: 0.95, ..default() })
             })
             .clone();
+        let bus = names.get(e).is_ok_and(|n| n.as_str() == "bus EMT");
+        let mat = if bus { charred_bus.clone().unwrap_or(mat) } else { mat };
         for part in std::iter::once(e).chain(children.iter_descendants(e)).filter(|p| painted.contains(*p)) {
+            // Los letreros del autobús arden del todo.
+            if names.get(part).is_ok_and(|n| n.as_str().starts_with("rotulo_bus")) {
+                commands.entity(part).insert(Visibility::Hidden);
+                continue;
+            }
             // Las lunas saltan con el fuego.
             if glass.contains(part) {
                 commands.entity(part).insert(Visibility::Hidden);
