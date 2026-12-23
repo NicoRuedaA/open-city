@@ -17,9 +17,11 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 
 | Regla | Comportamiento |
 | :--- | :--- |
-| Derrape | Empieza a más de 48 km/h con freno de mano o pasados 12° de deslizamiento. Sube en 0,13 s y baja en 0,5 s. Lo sostiene el gas |
+| Derrape | Empieza a más de 48 km/h con freno de mano o pasados 12° de deslizamiento. Sube en 0,13 s y baja en 0,5 s. Lo sostienen gas y volante |
 | Agarre trasero | Derrapando baja hasta el 34 %; el contravolante lo baja más, así que alarga el derrape |
-| Esquinas | Frenar y girar a más de 30-40 km/h cruza el coche como el freno de mano. Una ayuda tira de él hacia dentro de la curva (0,7 g con gas, 1,8 g frenando o con freno de mano) y al soltar el volante deja de girar |
+| Esquinas | Frenar y girar a más de 30-40 km/h cruza el coche como el freno de mano. Una ayuda tira de él hacia dentro de la curva (0,7 g con gas, 2,2 g frenando o con freno de mano) y al soltar el volante deja de girar |
+| Mordida | Al soltar el freno y dar gas, la marcha se dobla hacia donde apunta el morro sin perder velocidad: tarda menos de 1 s con gas y la mitad con nitro. Girando se mantiene cruzado, pero dobla |
+| Freno de mano mantenido | Cruzado y con el volante suelto, frena de verdad: de 120 km/h a casi parado en 3,5 s |
 | Freno del giro | Derrapando, algo invisible frena el giro: apenas a 15°, mucho desde 30° |
 | Dirección | 40° parado, 24° a 50 km/h, 14° a 100, 5,4° a 200. Frenar o mantener el giro lo amplía; con contravolante llega hasta el ángulo del derrape |
 | Ruedas | Un solo presupuesto de agarre para empujar, frenar y girar |
@@ -52,6 +54,9 @@ Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 - **Puntas recortadas:** el mapa actual mide 512 m de largo. El autobús conserva su peso y su tope de 60 km/h.
 - **Referencia de sensaciones:** el vídeo que eligió Nico (`youtube.com/watch?v=ZdP1qP8nfII`), rebajado a los coches y
   calles de aquí. De ahí salen los choques, las esquinas, la cámara baja, los bordes borrosos y las estelas.
+- **El coche tiene que «agarrarse»:** petición de Nico (vídeo del 2026-12-23 18-43). Cruzado seguía recto hasta la fachada:
+  el todoterreno tardaba 1,2 s en morder y avanzaba 56 m; ahora, 0,6 s y 25 m (`Motion::bite`). A cambio, el derrape ya
+  no se sostiene solo con gas: hay que seguir girando.
 - **Coches golpeados:** pesan un tercio, pero agarran casi lo normal, mientras están sueltos (`crash.rs`); al subirse uno
   recuperan lo suyo. Tras 12 s parados y fuera de la vista vuelven a circular. Por debajo de 9 km/h de diferencia es un
   roce y no salen de su ruta; una patrulla aguanta hasta 29 km/h.

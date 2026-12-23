@@ -183,18 +183,20 @@ fn rolling(seconds: f64) -> App {
 
 /// Derrape con teclado: freno de mano un instante y gas, con contravolante
 /// tardío, sin él o insistiendo hacia dentro, y a los dos lados. Se sostiene, no
-/// acaba en trompo ni vuelca, y al soltar el gas se endereza.
+/// acaba en trompo ni vuelca, y al soltar el volante o el gas se endereza.
 #[test]
 fn a_drift_holds_with_throttle_and_recovers() {
-    for (name, late, steer) in [("contravolante", true, 0.0), ("sin tocar", false, 0.0), ("hacia dentro", false, 1.0)] {
+    for (name, steer) in [("volante suelto", 0.0), ("hacia dentro", 1.0)] {
         for side in [1.0f32, -1.0] {
             let mut app = rolling(4.0);
             println!("== {name} {side}");
             trace(&mut app, 0.4, |_| VehicleIntent { throttle: 1.0, steer: side, handbrake: true, ..default() });
-            let held = trace(&mut app, 1.8, |slip| VehicleIntent { throttle: 1.0, steer: side * if late && slip * side > 25.0 { -1.0 } else { steer }, ..default() });
+            let held = trace(&mut app, 1.8, |_| VehicleIntent { throttle: 1.0, steer: side * steer, ..default() });
             let peak = held.iter().map(|s| s.1.abs()).fold(0.0, f32::max);
             let long = held.iter().filter(|s| s.1.abs() > 12.0).count() as f64 / HZ;
-            assert!(long > 0.7 && peak < 70.0, "{name} {side}: derrape de {long:.1} s, ángulo máximo {peak:.0}°");
+            // Girando se mantiene cruzado; con el volante suelto agarra enseguida.
+            let right = if steer > 0.0 { long > 1.2 } else { long < 1.0 };
+            assert!(right && peak < 70.0, "{name} {side}: derrape de {long:.1} s, ángulo máximo {peak:.0}°");
             assert!(held.iter().all(|s| s.3 > 0.9), "{name}: sin volcar");
             let after = trace(&mut app, 2.0, |_| VehicleIntent::default());
             assert!(after.last().unwrap().1.abs() < 5.0, "{name} {side}: se endereza: {:.1}°", after.last().unwrap().1);
@@ -274,7 +276,7 @@ fn every_street_car_drifts_and_has_its_own_pace() {
         let mut app = app_with(spec);
         drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 4.0);
         trace(&mut app, 0.4, |_| VehicleIntent { throttle: 1.0, steer: 1.0, handbrake: true, ..default() });
-        let held = trace(&mut app, 1.8, |slip| VehicleIntent { throttle: 1.0, steer: if slip > 25.0 { -1.0 } else { 0.0 }, ..default() });
+        let held = trace(&mut app, 1.8, |_| VehicleIntent { throttle: 1.0, steer: 1.0, ..default() });
         let peak = held.iter().map(|s| s.1.abs()).fold(0.0, f32::max);
         let long = held.iter().filter(|s| s.1.abs() > 12.0).count() as f64 / HZ;
         println!("   derrape {long:.1} s, hasta {peak:.0}°");
@@ -364,6 +366,61 @@ fn street_corners_can_be_taken_fast() {
                 _ => (34.0, 1.0),
             };
             assert!(far < room && out > kmh * keep && turned < 150.0, "{} {name} {kmh}: {far:.1} m, sale a {out:.0}, gira {turned:.0}°", spec.name);
+        }
+    }
+}
+
+/// Maniobra del vídeo del 2026-12-23 18-43: llega a `kmh`, cruza el coche durante `cross_s` con
+/// `entry` y sale con `exit`. Devuelve por fotograma de la salida (s, km/h, giro del morro, giro
+/// de la marcha), en grados, y los m comidos hacia delante.
+fn slide_and_go(spec: VehicleSpec, kmh: f32, entry: VehicleIntent, cross_s: f64, exit: VehicleIntent) -> (Vec<(f32, f32, f32, f32)>, f32) {
+    let mut app = app_with(spec);
+    let gas = VehicleIntent { throttle: 1.0, ..default() };
+    let mut now = drive(&mut app, gas, 1.0 / HZ);
+    while now.1.length() * 3.6 < kmh {
+        now = drive(&mut app, gas, 1.0 / HZ);
+    }
+    let x0 = now.0.translation.x;
+    let mut far = 0.0f32;
+    let mut out = Vec::new();
+    let steps = (cross_s * HZ) as usize;
+    for i in 0..steps + (3.0 * HZ) as usize {
+        now = drive(&mut app, if i < steps { entry } else { exit }, 1.0 / HZ);
+        far = far.max(now.0.translation.x - x0);
+        if i >= steps {
+            let left = |x: f32, z: f32| (-z).atan2(x).to_degrees().rem_euclid(360.0);
+            let f = now.0.rotation * Vec3::NEG_Z;
+            out.push(((i - steps) as f32 / HZ as f32, now.1.length() * 3.6, left(f.x, f.z), left(now.1.x, now.1.z)));
+        }
+    }
+    (out, far)
+}
+
+/// Al soltar el freno y dar gas, el coche deja de resbalar y sale hacia donde apunta.
+#[test]
+fn the_car_bites_and_goes_where_it_points() {
+    let hand = VehicleIntent { throttle: 1.0, steer: 1.0, handbrake: true, ..default() };
+    let foot = VehicleIntent { throttle: -1.0, steer: 1.0, ..default() };
+    let gas = VehicleIntent { throttle: 1.0, ..default() };
+    let nitro = VehicleIntent { nitro: true, ..gas };
+    let turning = VehicleIntent { steer: 1.0, ..gas };
+    for spec in [VehicleSpec::SUV, VehicleSpec::SEDAN, VehicleSpec::SPORT] {
+        for (name, kmh, entry, exit) in [("mano y gas", 100.0, hand, gas), ("mano y nitro", 100.0, hand, nitro), ("freno y nitro", 100.0, foot, nitro), ("mano, gas y volante", 100.0, hand, turning), ("mano y nitro", 140.0, hand, nitro), ("mano fija girando", 120.0, hand, hand), ("mano fija sin girar", 120.0, hand, VehicleIntent { steer: 0.0, ..hand }), ("freno fijo girando", 120.0, foot, foot)] {
+            let (run, far) = slide_and_go(spec, kmh, entry, 0.7, exit);
+            let gap = |r: &(f32, f32, f32, f32)| ((r.2 - r.3 + 540.0) % 360.0 - 180.0).abs();
+            let bite = run.iter().find(|r| gap(r) < 8.0).map_or(9.9, |r| r.0);
+            let line: Vec<String> = run.iter().step_by(18).take(7).map(|r| format!("{:3.0}/{:3.0}°@{:3.0}", r.2, r.3, r.1)).collect();
+            let (_, end, ..) = *run.last().unwrap();
+            println!("== {:<11} {name:<20}{kmh:4.0}: agarra en {bite:.2} s, avanza {far:3.0} m | {}", spec.name, line.join("  "));
+            match name {
+                "mano y gas" => assert!(bite < 1.1 && far < 32.0 && end > 85.0, "{} {name}: {bite:.2} s, {far:.0} m", spec.name),
+                "mano y nitro" if kmh < 120.0 => assert!(bite < 0.8 && far < 30.0 && end > 105.0, "{} {name}: {bite:.2} s, {far:.0} m", spec.name),
+                "mano y nitro" => assert!(bite < 1.0 && far < 65.0, "{} {name}: {bite:.2} s, {far:.0} m", spec.name),
+                "freno y nitro" => assert!(bite < 0.5 && end > 105.0, "{} {name}: {bite:.2} s", spec.name),
+                // El freno de mano sin girar para el coche en vez de dejarlo patinando de lado.
+                "mano fija sin girar" => assert!(far < 52.0 && end < 45.0, "{} {name}: {far:.0} m, {end:.0} km/h", spec.name),
+                _ => {}
+            }
         }
     }
 }

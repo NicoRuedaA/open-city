@@ -26,7 +26,11 @@ const YAW_DAMPING: [(f32, f32); 6] = [(0.0, 0.0), (15.0, 0.41), (30.0, 1.73), (4
 
 /// Ayuda en las esquinas (m/s²) con gas y al entrar frenando.
 const CORNER_GAS: f32 = 7.0;
-const CORNER_BRAKE: f32 = 18.0;
+const CORNER_BRAKE: f32 = 22.0;
+const SCRUB_MS2: f32 = 8.0;
+/// Mordida al dar gas y con nitro: rapidez (1/s) y tope (m/s²).
+const BITE_GAS: (f32, f32) = (3.0, 16.0);
+const BITE_NITRO: (f32, f32) = (6.0, 28.0);
 
 /// Giro máximo de las ruedas (doc: 45°).
 pub const MAX_STEER: f32 = 0.7854;
@@ -105,8 +109,31 @@ impl Motion {
         }
         let entry = if self.handbrake { 1.0 } else { self.brake_turn() };
         let g = CORNER_GAS + (CORNER_BRAKE - CORNER_GAS) * entry;
-        let window = smoothstep(25.0 * KMH, 55.0 * KMH, self.speed) * table(&[(120.0, 1.0), (200.0, 0.4)], self.speed / KMH);
+        let window = smoothstep(25.0 * KMH, 55.0 * KMH, self.speed) * table(&[(120.0, 1.0), (200.0, 0.7)], self.speed / KMH);
         self.steer * g * window * if slow { 1.3 } else { 1.0 }
+    }
+
+    /// Mordida (m/s²): con gas y sin freno, la marcha se dobla hacia donde
+    /// apunta el morro sin perder velocidad. Sin ella el coche cruzado seguía
+    /// recto hasta la fachada. El nitro la hace casi inmediata.
+    pub fn bite(&self, nitro: bool) -> f32 {
+        if self.handbrake || self.braking || self.throttle <= 0.0 {
+            return 0.0;
+        }
+        let (rate, most) = if nitro { BITE_NITRO } else { BITE_GAS };
+        // Contravolanteando se quiere alargar el derrape: muerde menos.
+        let ease = 1.0 - 0.7 * self.counter();
+        let window = smoothstep(10.0 * KMH, 30.0 * KMH, self.speed);
+        self.slip.signum() * (self.speed * self.slip.abs() * rate).min(most) * self.throttle * ease * window
+    }
+
+    /// Frenada (m/s²) al ir cruzado con el freno de mano y el volante suelto:
+    /// las ruedas de lado arañan el suelo. Sin ella patinaba 70 m.
+    pub fn scrub(&self) -> f32 {
+        if !self.handbrake {
+            return 0.0;
+        }
+        SCRUB_MS2 * smoothstep(0.1, 0.4, self.slip.abs()) * (1.0 - self.steer.abs()) * smoothstep(3.0 * KMH, 20.0 * KMH, self.speed)
     }
 
     /// Contravolante [0, 1]: girar hacia donde se desliza el coche.

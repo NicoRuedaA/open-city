@@ -53,6 +53,8 @@ const DOWNFORCE_PER_M: f32 = 0.00095;
 /// En el aire: gravedad de más (parte de g) y altura desde la que se endereza (m).
 const AIR_GRAVITY: f32 = 0.3;
 const AIR_ALIGN_M: f32 = 15.0;
+/// Tope de las ayudas laterales juntas (m/s²).
+const SIDE_MS2: f32 = 30.0;
 /// Rapidez (1/s) con la que el morro sigue a la ayuda de esquina.
 const CORNER_YAW: f32 = 8.0;
 /// Nitro: empujón mínimo por unidad de multiplicador (m/s²) y punta extra.
@@ -442,15 +444,18 @@ fn vehicle_forces(
             forces.apply_force(-up * DOWNFORCE_PER_M * flat * flat * motion.slip.cos().max(0.4) * mass);
         }
 
+        if driven && on_ground >= 2 {
+            forces.apply_force(-vel.with_y(0.0).normalize_or_zero() * motion.scrub() * mass);
+        }
         if boost > 0.0 && on_ground >= 2 {
             forces.apply_force(fwd * boost * mass);
         }
         if driven && on_ground >= 3 && !stuck {
             // Por el centro de masas, para que no vuelque, y con el giro a juego.
             let pull = motion.corner_pull(intent.slow);
+            let left = up.cross(vel.with_y(0.0)).normalize_or_zero();
+            forces.apply_force(left * (pull + motion.bite(st.nitro.on)).clamp(-SIDE_MS2, SIDE_MS2) * mass);
             if pull != 0.0 {
-                let left = up.cross(vel.with_y(0.0)).normalize_or_zero();
-                forces.apply_force(left * pull * mass);
                 let want = pull.signum() * (spec.grip * G * 0.8 + pull.abs()) / flat.max(6.0);
                 if (want - yaw) * want > 0.0 {
                     forces.apply_angular_acceleration(up * (want - yaw) * CORNER_YAW * (pull.abs() / 14.0).min(1.0) * (1.0 - motion.slip.abs() / 0.8).max(0.0));
