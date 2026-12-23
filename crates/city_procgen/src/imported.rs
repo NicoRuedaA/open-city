@@ -29,7 +29,11 @@ pub use palma::{module as facade_module, Module as FacadeModule, PARAPET_H as FA
 ///
 /// v13: estilos, colores y rótulos de las fachadas de detalle; sin el campo
 /// `facade` la geometría es la de la v12.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 13;
+///
+/// v14: los tabiques a lo largo de x solo tenían la tapa y la base (eran
+/// invisibles y al romperse dejaban listones en el aire), y las cajas de los
+/// muebles miraban hacia dentro.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 14;
 
 /// Rangos de id de las piezas que no son paños de fachada.
 const SLAB_IDS: u32 = 1_000_000;
@@ -643,6 +647,12 @@ struct BoxPiece {
     faces_only: bool,
 }
 
+/// Listones de los tabiques (molduras, jambas): con dos lados cortos hacen
+/// falta todas las caras.
+fn is_strip(axes: &[[f32; 3]; 3]) -> bool {
+    axes.iter().filter(|a| a.iter().map(|v| v * v).sum::<f32>().sqrt() < 0.2).count() >= 2
+}
+
 /// Reparte piezas caja entre los tramos de la planta: las largas se parten
 /// en trozos de <=3,4 m para que ninguna quede puenteando sobre el hueco.
 fn add_box_pieces(
@@ -679,7 +689,8 @@ fn add_box_pieces(
                 .map(|a| (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt())
                 .fold(f32::MAX, f32::min)
                 < 0.09;
-            if piece.faces_only || thin {
+            let two_faces = if piece.faces_only { !is_strip(&axes) } else { thin };
+            if two_faces {
                 mesh.push_oriented_box_faces(origin, axes);
             } else {
                 mesh.push_oriented_box(origin, axes);

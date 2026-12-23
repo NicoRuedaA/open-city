@@ -48,6 +48,33 @@ pub struct Born(u32);
 #[derive(Component, Debug)]
 pub struct Frozen;
 
+/// Trozo enganchado sin nada debajo: cae sin chocar durante `left_s` para
+/// soltarse de lo que lo sujeta, y luego vuelve a chocar.
+#[derive(Component, Debug)]
+pub struct Unhooked {
+    left_s: f32,
+}
+
+/// Hueco mínimo (m) bajo un trozo enganchado para soltarlo. Con menos parece
+/// apoyado de lado.
+const HOOKED_GAP_M: f32 = 1.0;
+const UNHOOK_MS: f32 = 3.0;
+
+/// Tiempo que tarda en salir del enganche sin llegar a lo que haya debajo.
+fn unhook_time(gap_m: f32) -> f32 {
+    let fall = gap_m.min(2.3) * 0.9;
+    ((UNHOOK_MS * UNHOOK_MS + 2.0 * 9.81 * fall).sqrt() - UNHOOK_MS) / 9.81
+}
+
+pub fn finish_unhooking(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Unhooked)>) {
+    for (e, mut u) in &mut q {
+        u.left_s -= time.delta_secs();
+        if u.left_s <= 0.0 {
+            commands.entity(e).remove::<(Unhooked, ColliderDisabled)>();
+        }
+    }
+}
+
 /// Devuelve un trozo fijo al movimiento.
 pub fn unfreeze(commands: &mut Commands, e: Entity) {
     commands.entity(e).remove::<Frozen>().insert(RigidBody::Dynamic);
@@ -440,6 +467,20 @@ pub fn step_collapsing(
                         .insert(LinearVelocity(Vec3::new(vel.x, -1.5, vel.z)));
                 }
                 still_s.remove(&e);
+            } else if !supported && let Some(spatial) = &spatial {
+                // Enganchado en el borde de un piso, con el vacío debajo: antes
+                // se quedaba flotando para siempre.
+                let below = spatial.cast_ray(tf.translation, Dir3::NEG_Y, 100.0, true, &filter).map_or(100.0, |h| h.distance);
+                let gap = below - half_diag;
+                if gap > HOOKED_GAP_M {
+                    if frozen {
+                        unfreeze(&mut commands, e);
+                    }
+                    commands.queue_silenced(avian3d::dynamics::solver::islands::WakeBody(e));
+                    commands.entity(e).insert((Unhooked { left_s: unhook_time(gap) }, ColliderDisabled, LinearVelocity(Vec3::NEG_Y * UNHOOK_MS)));
+                    r.still_s = 0.0;
+                    still_s.remove(&e);
+                }
             }
         }
         still_s.retain(|e, _| debris_q.contains(*e));
@@ -1332,10 +1373,8 @@ mod tests {
         assert_eq!(fragment_count(1200.0, 24), 24, "presupuesto de cascada");
     }
 
-    /// Un fragmento restaurado dormido a media caída no se queda
-    /// suspendido: el vigilante lo despierta y la gravedad lo asienta.
-    #[test]
-    fn restored_debris_sleeping_mid_air_falls_to_ground() {
+    /// Partida mínima con física, suelo y un trozo dormido a 6 m.
+    fn sleeping_piece(size: [f32; 3]) -> (App, Entity) {
         let mut app = App::new();
         app.add_plugins((
                 MinimalPlugins,
@@ -1359,20 +1398,43 @@ mod tests {
             node_id: city_types::StructuralNodeId(1),
             pos: [0.0, 6.0, 0.0],
             rot: [0.0, 0.0, 0.0, 1.0],
-            size: [0.4, 0.4, 0.4],
+            size,
             color: [0.7, 0.6, 0.5],
         };
-        let e = {
-            let w = app.world_mut();
-            let mut c = w.commands();
-            spawn_saved_debris(&mut c, &record)
-        };
+        let e = spawn_saved_debris(&mut app.world_mut().commands(), &record);
         app.world_mut().flush();
-        for _ in 0..60 * 6 {
+        (app, e)
+    }
+
+    fn height_after(app: &mut App, e: Entity, seconds: usize) -> f32 {
+        for _ in 0..60 * seconds {
             app.update();
         }
-        let y = app.world().get::<Transform>(e).unwrap().translation.y;
+        app.world().get::<Transform>(e).unwrap().translation.y
+    }
+
+    /// Un fragmento restaurado dormido a media caída no se queda
+    /// suspendido: el vigilante lo despierta y la gravedad lo asienta.
+    #[test]
+    fn restored_debris_sleeping_mid_air_falls_to_ground() {
+        let (mut app, e) = sleeping_piece([0.4, 0.4, 0.4]);
+        let y = height_after(&mut app, e, 6);
         assert!(y < 0.6, "asentado en el suelo, no suspendido: y={y}");
+    }
+
+    /// Un trozo enganchado por los extremos, con el vacío debajo, acaba
+    /// soltándose y cae al suelo sin atravesarlo.
+    #[test]
+    fn hooked_debris_over_the_void_lets_go() {
+        let (mut app, e) = sleeping_piece([1.4, 0.2, 0.6]);
+        for x in [-0.65, 0.65] {
+            app.world_mut().spawn((RigidBody::Static, Collider::cuboid(0.2, 0.2, 2.0), Transform::from_xyz(x, 5.8, 0.0)));
+        }
+        let y = height_after(&mut app, e, 1);
+        assert!(y > 5.5, "al principio lo sujetan: y={y}");
+        let y = height_after(&mut app, e, 14);
+        assert!((0.0..0.8).contains(&y), "en el suelo: y={y}");
+        assert!(!app.world().entity(e).contains::<ColliderDisabled>());
     }
 
     #[test]

@@ -1123,7 +1123,7 @@ mod tests {
     use crate::imported::{edges_of, generate};
     use city_proto::{ImportedBuilding, ManifestSource, ParcelManifest};
 
-    const DIGESTS: [u64; 5] = [0x34b50cca8909b9d9, 0x5b3cc162afaa21ab, 0x9e1a56c59987f907, 0xc1a3a472f92c512f, 0x22794dba9c17db48];
+    const DIGESTS: [u64; 5] = [0x34b50cca8909b9d9, 0x5b3cc162afaa21ab, 0x9e1a56c59987f907, 0xc8944f58a17515c6, 0x22794dba9c17db48];
 
     /// La parcela de la fase 0 (frente sureste de la plaza).
     fn parcel() -> (u64, Vec<ImportedBuilding>) {
@@ -1160,7 +1160,8 @@ mod tests {
     /// Sin el campo `facade` la salida es la de siempre, byte a byte. Los
     /// valores son de antes de existir este módulo; si cambia el generador a
     /// propósito, hay que subir `IMPORTED_GENERATOR_VERSION` y rehacerlos. La
-    /// etiqueta se queda en v12 para seguir comparando con aquella geometría.
+    /// etiqueta se queda en v12 para seguir comparando con aquella geometría;
+    /// el interior (cuarto valor) es el de la v14.
     #[test]
     fn plain_output_is_untouched() {
         let (_, plain) = both();

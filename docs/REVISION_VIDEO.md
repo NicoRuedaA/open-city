@@ -68,6 +68,19 @@ Fallos encontrados con esta prueba y corregidos:
   solo en hojas.
 - **Bloques con sombras en diagonal.** Cada cara se rompía en cuatro triángulos
   desde el centro, como papel doblado. Ahora la luz pasa suave por toda la cara.
+- **Tabiques invisibles y listones en el aire.** A la mitad de los tabiques de
+  los pisos solo se les dibujaba la tapa y la base: se chocaba con ellos sin
+  verlos, y al romper el edificio parecían listones flotando. Los muebles, además,
+  se dibujaban del revés. Corregido en el generador (v14) y rehechos los 14 frentes.
+- **Trozos colgando sobre el vacío.** Un trozo enganchado en el borde de un piso
+  se daba por apoyado tras tres empujones. Ahora se suelta y cae. En el derribo
+  del primer edificio quedaban cinco; ahora ninguno desde el segundo 30.
+
+Mirado también con la versión final, tras derribar el primer edificio: ningún
+cascote dentro de la xurreria; los planos azules son las puertas de los pisos,
+pegadas a su pared; mesa, sillas y sombrilla salen cada una por su lado; y con
+un coche quemado en la avenida, los demás lo rodean y la cola avanza con el
+semáforo durante 160 s.
 
 ## Fluidez
 
@@ -81,11 +94,11 @@ rama tras corregir los fallos y antes de los cambios gráficos.
 | Derribo, segundo más lento (fps) | 79 | 66 | 68 | 62 |
 | Derribo, peor fotograma (ms) | 23 | 34 | 26 | 40 |
 
-Con la versión final a 1080p, tres pasadas: media entre 85 y 87 fps y el segundo
-más lento entre 67 y 68, sin ningún segundo por debajo de 60. Con el edificio
-entero, 130 o más. Antes, en 3 de 8 pasadas, hubo un segundo entre 52 y 60; con
-solo cuatro núcleos del procesador el derribo baja a 26-28 en el peor segundo.
-Es decir: si otro programa ocupa el procesador, el juego lo nota.
+Con la versión final a 1080p, dos pasadas: media de 85 y 86 fps, y 66 y 53 en
+el segundo más lento. Ese segundo coincide con 1.600 trozos cayendo a la vez,
+tras derribar dos edificios seguidos; en 4 de 13 pasadas de la rama bajó de 60.
+Con solo cuatro núcleos del procesador baja a 26-28: si otro programa ocupa el
+procesador, el juego lo nota.
 
 Se probó a simplificar la física cuando el juego va lento. No mejoró (81-84 fps
 de media, 59-64 en el peor segundo) y se quitó.
@@ -95,14 +108,14 @@ segundo más lento en fps; en el vídeo bajaban a 17-28 y a 12):
 
 | | 1080p quieto | 1080p disparando | 1440p quieto | 1440p disparando |
 | :--- | ---: | ---: | ---: | ---: |
-| Primer edificio (00:02-00:22), 16 misiles | 162 | 88 | 125 | 83 |
-| Monumento (00:48-00:54), 8 misiles | 139 | 102 | 104 | 79 |
+| Primer edificio (00:02-00:22), 16 misiles | 165 | 70 | 119 | 75 |
+| Monumento (00:48-00:54), 8 misiles | 136 | 87 | 105 | 77 |
 
-El peor fotograma fue de 25 ms; en el vídeo hubo tirones de 217 a 333 ms.
+El peor fotograma fue de 37 ms; en el vídeo hubo tirones de 217 a 333 ms.
 
 ## Límites
 
 - La policía apunta, pero no dispara: cambia la dificultad y queda por decidir.
-- 11 pruebas automáticas fallan igual que antes de empezar; 203 pasan.
-- `city_tools validate` sigue dando 13 errores de tamaño en parcelas que esta
-  rama no toca.
+- 11 pruebas automáticas fallan igual que antes de empezar; 205 pasan.
+- `city_tools validate` sigue dando los mismos 13 errores de tamaño que antes
+  de esta rama.

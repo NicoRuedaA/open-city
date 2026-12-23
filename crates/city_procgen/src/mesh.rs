@@ -112,7 +112,7 @@ impl Mesh {
     }
 
     /// Caja orientada: esquina `origin` y tres aristas `axes` (vectores completos, no unitarios).
-    /// El triedro debe ser directo (det > 0) para que las caras miren hacia fuera.
+    /// Las caras miran hacia fuera sea cual sea el sentido de los tres ejes.
     pub fn push_oriented_box(&mut self, origin: [f32; 3], axes: [[f32; 3]; 3]) {
         let corner = |i: usize, j: usize, k: usize| {
             [
@@ -123,8 +123,17 @@ impl Mesh {
         };
         let c = |bits: usize| corner(bits & 1, (bits >> 1) & 1, (bits >> 2) & 1);
         for quad in [[1, 3, 7, 5], [2, 0, 4, 6], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] {
-            self.push_face(&quad.map(c));
+            self.push_outward(quad.map(c), axes);
         }
+    }
+
+    /// Cara de una caja, dada la vuelta si los ejes forman un triedro inverso.
+    fn push_outward(&mut self, mut quad: [[f32; 3]; 4], [a, b, c]: [[f32; 3]; 3]) {
+        let det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        if det < 0.0 {
+            quad.reverse();
+        }
+        self.push_face(&quad);
     }
 
     /// Solo las dos caras perpendiculares al eje más corto de la caja
@@ -143,11 +152,11 @@ impl Mesh {
         let thin = (0..3).min_by(|&a, &b| len(axes[a]).partial_cmp(&len(axes[b])).unwrap()).unwrap();
         let quads: [[usize; 4]; 2] = match thin {
             0 => [[1, 3, 7, 5], [2, 0, 4, 6]],
-            1 => [[4, 5, 7, 6], [1, 0, 2, 3]],
-            _ => [[2, 6, 7, 3], [0, 1, 5, 4]],
+            1 => [[2, 6, 7, 3], [0, 1, 5, 4]],
+            _ => [[4, 5, 7, 6], [1, 0, 2, 3]],
         };
         for quad in quads {
-            self.push_face(&quad.map(c));
+            self.push_outward(quad.map(c), axes);
         }
     }
 
@@ -314,6 +323,24 @@ mod tests {
         for (lo, hi) in [(0.0, 5.0), (5.0, 0.0)] {
             let w = Mesh::wedge(lo, hi, 0.0, 3.5, 1.0, 2.0);
             assert!((signed_volume(&w) - 5.0 * 3.5 / 2.0).abs() < 1e-3, "{lo}->{hi}: {}", signed_volume(&w));
+        }
+    }
+
+    /// Con cualquier orden de ejes, la caja mira hacia fuera y la versión de
+    /// dos caras dibuja las grandes (los tabiques salían sin paredes).
+    #[test]
+    fn oriented_boxes_face_outwards_and_keep_their_big_sides() {
+        let (long, thin, tall) = ([3.0, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, 2.5, 0.0]);
+        for axes in [[long, thin, tall], [thin, long, tall], [long, tall, thin], [tall, thin, long], [thin, tall, long], [tall, long, thin]] {
+            let mut full = Mesh::default();
+            full.push_oriented_box([0.0; 3], axes);
+            assert!((signed_volume(&full) - 3.0 * 0.12 * 2.5).abs() < 1e-3, "{axes:?}");
+            let mut sides = Mesh::default();
+            sides.push_oriented_box_faces([0.0; 3], axes);
+            assert_eq!(sides.triangles(), 4);
+            for (p, n) in sides.positions.iter().zip(&sides.normals) {
+                assert!((n[2] - if p[2] > 0.06 { 1.0 } else { -1.0 }).abs() < 1e-3, "{axes:?}");
+            }
         }
     }
 }
