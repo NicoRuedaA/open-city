@@ -14,6 +14,8 @@ use std::collections::{HashMap, HashSet};
 
 /// Radio de la esfera (m): más que lo que hay hasta la esquina de la imagen.
 const RADIUS_M: f32 = 0.24;
+/// Lo que ocupa el objetivo: más cerca de una pared se ve su interior.
+const LENS_M: f32 = 0.15;
 /// Por debajo de esta distancia la cámara se va al hombro, fuera de la nuca.
 const NAPE_M: f32 = 1.5;
 /// Rapidez al acercarse y al alejarse (1/s).
@@ -41,7 +43,7 @@ pub fn thin(kind: PropKind) -> bool {
 
 impl Obstacles<'_, '_> {
     /// Ni la gente ni lo que pasa volando mueven la cámara.
-    fn blocks(&self, e: Entity) -> bool {
+    pub fn blocks(&self, e: Entity) -> bool {
         !self.people.contains(e) && !self.props.get(e).is_ok_and(|b| thin(b.kind)) && !self.debris.get(e).is_ok_and(|v| v.length() > 0.7)
     }
 
@@ -51,6 +53,10 @@ impl Obstacles<'_, '_> {
         self.spatial
             .cast_shape_predicate(&Collider::sphere(RADIUS_M), from, Quat::IDENTITY, dir, &cfg, filter, &|e| self.blocks(e))
             .map_or(max, |h| h.distance)
+    }
+
+    fn inside(&self, p: Vec3, filter: &SpatialQueryFilter) -> bool {
+        self.spatial.shape_intersections(&Collider::sphere(LENS_M), p, Quat::IDENTITY, filter).into_iter().any(|e| self.blocks(e))
     }
 
     /// Hasta dónde llega sin meterse en un toldo de tienda.
@@ -80,6 +86,10 @@ impl Obstacles<'_, '_> {
         let free = self.under_awnings(target, back, free, filter);
         let d = state.get_or_insert(free);
         *d += (free - *d) * (1.0 - (-dt * if free < *d { CLOSE_IN } else { PULL_OUT }).exp());
+        // Suave, pero nunca dentro de nada: se le vería el interior en negro.
+        while *d > free && self.inside(target + back * *d, filter) {
+            *d = (*d - 0.08).max(free);
+        }
         // Sin sitio detrás: al lado de la cabeza y algo por encima.
         let tight = (1.0 - *d / NAPE_M).clamp(0.0, 1.0);
         let base = target + back * *d;
