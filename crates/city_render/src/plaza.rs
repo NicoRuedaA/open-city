@@ -958,8 +958,13 @@ fn landmarks(b: &mut Builder) {
     // colisión de base y columna.
     b.prop(PropKind::Clock, Vec3::new(420.5, 0.0, 165.2), 4.8, |b| {
         b.meshy("reloj", Transform::from_xyz(420.5, 0.0, 165.2), 60.0);
+        // El modelo está hueco: base cerrada por debajo y alma de la columna.
+        let stone = b.pal.piedra.clone();
+        b.box_at(Vec3::new(420.5, 0.13, 165.2), Vec3::new(2.05, 0.24, 2.05), &stone);
+        b.box_at(Vec3::new(420.5, 1.2, 165.2), Vec3::new(0.6, 2.0, 0.6), &stone);
         b.collider(Vec3::new(420.5, 0.5, 165.2), Vec3::new(2.8, 1.0, 2.8));
         b.collider(Vec3::new(420.5, 2.4, 165.2), Vec3::new(0.9, 3.8, 0.9));
+        b.collider(Vec3::new(420.5, 4.0, 165.2), Vec3::new(2.2, 0.35, 2.2));
     });
     kiosk(b, 432.0, 206.0);
     // Marquesinas de setas Meshy de Nico en las paradas de les Avingudes

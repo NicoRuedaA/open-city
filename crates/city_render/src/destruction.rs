@@ -487,8 +487,7 @@ pub fn slab_mesh(panels: &[(Transform, Vec3)]) -> Mesh {
             thick: (dims.z - 0.05).max(0.05),
             front: side,
             back: side,
-            side,
-        };
+            side, stone: false };
         buf.add_shard(&shard, &Transform { rotation: tf.rotation * turn, ..*tf }, i as u32 * 71 + 5);
     }
     buf.into_mesh(RenderAssetUsages::RENDER_WORLD)
@@ -637,6 +636,9 @@ impl MeshBuf {
     /// Trozo de muro: cara de fuera, cara de dentro y canto de ladrillo u
     /// hormigón quebrado a media altura (nada de cortes lisos).
     pub(crate) fn add_shard(&mut self, s: &Shard, tf: &Transform, seed: u32) {
+        if s.stone {
+            return self.add_rock(s, tf, seed);
+        }
         let mut rng = Rng(seed ^ 0x5a4d);
         let n = s.outline.len();
         let half = s.thick / 2.0;
@@ -664,6 +666,45 @@ impl MeshBuf {
                 let c = s.side.map(|x| x * shade);
                 self.tri(tf, [a[l], a[l + 1], b[l + 1]], c);
                 self.tri(tf, [a[l], b[l + 1], b[l]], c.map(|x| x * 0.95));
+            }
+        }
+    }
+
+    /// Cascote de piedra: cantos mordidos, caras abombadas a golpes y vetas
+    /// más claras donde ha roto.
+    fn add_rock(&mut self, s: &Shard, tf: &Transform, seed: u32) {
+        let mut rng = Rng(seed ^ 0x70c5);
+        let half = s.thick / 2.0;
+        // Contorno con el doble de puntos, algo mellado.
+        let n = s.outline.len() * 2;
+        let outline: Vec<Vec2> = (0..n)
+            .map(|i| {
+                let (a, b) = (Vec2::from_array(s.outline[i / 2]), Vec2::from_array(s.outline[(i / 2 + 1) % s.outline.len()]));
+                if i % 2 == 0 { a * rng.range(0.90, 0.98) } else { a.lerp(b, rng.range(0.35, 0.65)) * rng.range(0.90, 1.01) }
+            })
+            .collect();
+        // Anillos de cara a cara: (encogido, altura).
+        const RINGS: [(f32, f32); 6] = [(0.45, 1.0), (0.80, 0.94), (0.98, 0.52), (1.0, -0.12), (0.93, -0.66), (0.62, -0.98)];
+        let points: Vec<Vec<Vec3>> = RINGS
+            .iter()
+            .map(|(k, h)| outline.iter().map(|p| (*p * k * rng.range(0.93, 1.04)).extend(half * (h + rng.range(-0.13, 0.05)))).collect())
+            .collect();
+        let mut paint = |base: [f32; 3]| {
+            let worn = rng.range(0.80, 1.10);
+            let c = base.map(|x| x * worn);
+            // Rotura reciente: más pálida y gris.
+            if rng.f32() < 0.22 { mix(c, [0.74, 0.71, 0.66], 0.45) } else { c }
+        };
+        let ends = [Vec3::Z * half * 0.98, Vec3::Z * -half * 0.95];
+        for k in 0..n {
+            let j = (k + 1) % n;
+            self.tri(tf, [ends[0], points[0][k], points[0][j]], paint(s.front));
+            self.tri(tf, [ends[1], points[5][j], points[5][k]], paint(s.back));
+            for r in 0..RINGS.len() - 1 {
+                let c = paint(if r < 2 { s.front } else { s.side });
+                let (a, b) = (&points[r], &points[r + 1]);
+                self.tri(tf, [a[k], b[k], b[j]], c);
+                self.tri(tf, [a[k], b[j], a[j]], c.map(|x| x * 0.97));
             }
         }
     }

@@ -130,6 +130,7 @@ impl Plugin for BlastPlugin {
                     burn_cars.in_set(ExplosionSet),
                     ((hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props, fall_in_water).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
+                    settle,
                     thicken_falling,
                 )
                     .run_if(crate::hud::not_paused),
@@ -347,8 +348,13 @@ fn break_landed_panels(
 ) {
     for (e, t, b, v, mut fall) in &mut q {
         fall.0 += time.delta_secs();
-        let low = t.translation.y < 0.9;
-        if low || fall.0 > 4.0 || (fall.0 > 0.6 && v.0.y > -1.0) {
+        let landed = if b.kind == PropKind::Clock {
+            // Su origen está en el pie: cuenta lo tumbado que va.
+            (t.rotation * Vec3::Y).y < 0.3 || fall.0 > 3.0
+        } else {
+            t.translation.y < 0.9 || (fall.0 > 0.6 && v.0.y > -1.0)
+        };
+        if landed || fall.0 > 4.0 {
             hits.write(city_stream::RubbleHit {
                 pos: t.translation.to_array(),
                 speed: v.0.length().max(3.0),
@@ -490,6 +496,10 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
         Some(Collider::compound(vec![(Vec3::Y * (0.3 + len / 2.0), Quat::IDENTITY, Collider::cuboid(w, len, w))]))
     };
     let Some(col) = col else { return };
+    if b.kind == PropKind::Clock {
+        // Es de piedra: se hace trozos al dar en el suelo.
+        commands.entity(e).insert(FallingPanel(0.0));
+    }
     // El paño, algo encogido, sale sin rozar a sus vecinos.
     let panel = matches!(b.kind, PropKind::Facade | PropKind::Roof);
     let col = if panel {
@@ -509,10 +519,26 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
         Mass(b.kind.mass_kg()),
         Friction::new(0.9),
         AngularDamping(0.4),
+        Settling(0.0),
         LinearVelocity(flat * omega * b.height_m * 0.5),
         AngularVelocity(Vec3::Y.cross(flat) * omega),
         city_physics::debris::DEBRIS_CCD,
     ));
+}
+
+/// Segundos desde que se tumbó un objeto entero.
+#[derive(Component)]
+struct Settling(f32);
+
+/// Lo tumbado cae suelto y, ya en el suelo, se frena y se queda quieto: el
+/// mástil de una farola seguía girando sobre su banderola.
+fn settle(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Settling)>) {
+    for (e, mut s) in &mut q {
+        s.0 += time.delta_secs();
+        if s.0 > 2.2 {
+            commands.entity(e).remove::<Settling>().insert((AngularDamping(4.0), LinearDamping(2.5)));
+        }
+    }
 }
 
 /// Trozos en que se rompe un paño de fachada.
@@ -567,8 +593,7 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
                 thick,
                 front,
                 back,
-                side,
-            },
+                side, stone: false },
             Transform::from_translation(pos).with_rotation(frame.rotation),
             Visibility::default(),
             (RigidBody::Dynamic, collider, Mass((cell.area * mass).clamp(4.0, 600.0))),
@@ -589,6 +614,79 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
 }
 
 /// Un seto o la mata de un macetero revientan en hojas y ramitas.
+/// Bloque de piedra en cascotes: se parte en capas y cada capa en trozos
+/// irregulares, con el canto mordido y tonos distintos.
+fn shatter_stone(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &PropBox, dir: Vec3, speed: f32) {
+    // El lado más corto, en Z.
+    let s = bx.size;
+    let (turn, dims) = if s.x <= s.y && s.x <= s.z {
+        (Quat::from_rotation_y(std::f32::consts::FRAC_PI_2), Vec3::new(s.z, s.y, s.x))
+    } else if s.y <= s.z {
+        (Quat::from_rotation_x(std::f32::consts::FRAC_PI_2), Vec3::new(s.x, s.z, s.y))
+    } else {
+        (Quat::IDENTITY, s)
+    };
+    let frame = *t * Transform::from_translation(bx.center).with_rotation(bx.rot * turn);
+    let mut k = 0;
+    let mut rnd = || {
+        k += 1;
+        noise(t.translation + bx.center, 300 + k)
+    };
+    let layers = ((dims.z / 0.55).round() as usize).clamp(1, 2);
+    let count = ((dims.x * dims.y * 1.6) as usize).clamp(3, 8);
+    let thick = dims.z / layers as f32;
+    let mass = b.kind.mass_kg() / (dims.x * dims.y * layers as f32).max(0.1);
+    for layer in 0..layers {
+        let z = (layer as f32 + 0.5) * thick - dims.z / 2.0;
+        let seeds = city_physics::fracture::seeds(dims.x, dims.y, count, None, &mut rnd);
+        for cell in city_physics::fracture::voronoi(dims.x, dims.y, &seeds) {
+            // Cada lado, partido en dos y algo comido hacia dentro.
+            let n = cell.outline.len();
+            let outline: Vec<Vec2> = (0..n)
+                .flat_map(|i| {
+                    let (a, c) = (cell.outline[i], cell.outline[(i + 1) % n]);
+                    [a * (0.86 + 0.12 * rnd()), a.lerp(c, 0.35 + 0.3 * rnd()) * (0.90 + 0.09 * rnd())]
+                })
+                .collect();
+            let (min, max) = outline.iter().fold((Vec2::MAX, Vec2::MIN), |(a, b), p| (a.min(*p), b.max(*p)));
+            let thick = thick * (0.7 + 0.28 * rnd());
+            let hull: Vec<Vec3> = outline.iter().flat_map(|p| [(*p * 0.92).extend(thick * 0.45), (*p * 0.92).extend(-thick * 0.45)]).collect();
+            let Some(collider) = Collider::convex_hull(&hull) else { continue };
+            let mut tone = |k: f32| {
+                let shade = k * (0.86 + 0.24 * rnd());
+                b.color.map(|c| (c * shade).min(1.0))
+            };
+            let (front, back, side) = (tone(1.0), tone(0.92), tone(1.08));
+            let vel = (dir + (Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 0.9) * speed.max(1.5) * (0.5 + 0.7 * rnd());
+            commands.spawn((
+                Name::new("debris"),
+                Debris {
+                    size: (max - min).extend(thick).to_array(),
+                    parcel: city_types::ParcelId(u64::MAX),
+                    node: city_types::StructuralNodeId(0),
+                    color: front,
+                    seed: (rnd() * u32::MAX as f32) as u32,
+                },
+                city_stream::Shard { outline: outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side, stone: true },
+                Transform::from_translation(frame.transform_point(cell.center.extend(z))).with_rotation(frame.rotation),
+                Visibility::default(),
+                (RigidBody::Dynamic, collider, Mass((cell.area * mass).clamp(6.0, 900.0))),
+                LinearVelocity(vel),
+                AngularVelocity((Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 5.0),
+                Friction::new(0.95),
+                Restitution::new(0.03),
+                AngularDamping(0.35),
+                city_physics::debris::DEBRIS_CCD,
+            ));
+        }
+    }
+    for _ in 0..3 {
+        let p = frame.transform_point(Vec3::new(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5) * dims);
+        let (puff, tf) = Puff::dust(p, dir * 0.8 + Vec3::Y * 0.3, 1.2 + rnd() * 0.6, b.color);
+        commands.spawn((puff, tf, Visibility::default()));
+    }
+}
+
 fn burst_leaves(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
     let volume: f32 = b.boxes.iter().map(|x| x.size.element_product()).sum();
     let n = ((volume * 26.0) as u32).clamp(40, 130);
@@ -615,6 +713,14 @@ fn shatter(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, spe
         PropKind::Facade | PropKind::Roof | PropKind::Glass => {
             for bx in &b.boxes {
                 shatter_facade(commands, t, b, bx, dir, speed);
+            }
+            return;
+        }
+        PropKind::Stone | PropKind::Statue | PropKind::Clock => {
+            for (i, bx) in b.boxes.iter().enumerate() {
+                // El tercer cuerpo del reloj es su tejadillo de pizarra.
+                let color = if b.kind == PropKind::Clock && i == 2 { [0.27, 0.28, 0.31] } else { b.color };
+                shatter_stone(commands, t, &Breakable { color, ..b.clone() }, bx, dir, speed);
             }
             return;
         }

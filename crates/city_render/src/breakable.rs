@@ -118,7 +118,7 @@ impl PropKind {
             Self::Lamp | Self::Bin | Self::Bollard => [0.24, 0.25, 0.26],
             Self::Statue => [0.22, 0.32, 0.32],
             Self::Stone => [0.62, 0.54, 0.47],
-            Self::Clock => [0.30, 0.31, 0.32],
+            Self::Clock => [0.68, 0.57, 0.47],
             Self::Bench | Self::Furniture => [0.45, 0.32, 0.21],
             Self::Chair => [0.55, 0.56, 0.57],
             Self::Parasol => [0.80, 0.77, 0.70],

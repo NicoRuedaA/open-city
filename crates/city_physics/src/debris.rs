@@ -1012,7 +1012,7 @@ fn shatter_panels(
             let id = commands.spawn((
                 Name::new("debris"),
                 Debris { size: [extent.x, extent.y, thick], parcel, node, color: front, seed },
-                Shard { outline: cell.outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side },
+                Shard { outline: cell.outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side, stone: false },
                 Transform::from_translation(pos).with_rotation(frame.rotation),
                 Visibility::default(),
                 (RigidBody::Dynamic, collider, Mass((cell.area * thick * cfg.density).clamp(3.0, 900.0))),

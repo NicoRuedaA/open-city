@@ -138,6 +138,8 @@ pub struct Shard {
     pub back: [f32; 3],
     /// Material interior: ladrillo u hormigón.
     pub side: [f32; 3],
+    /// Piedra maciza: se dibuja como un cascote, sin caras lisas.
+    pub stone: bool,
 }
 
 /// Cascote diminuto: solo se ve, no choca. Cae con gravedad y se encoge.

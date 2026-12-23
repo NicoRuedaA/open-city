@@ -151,8 +151,7 @@ fn teeth(buf: &mut MeshBuf, lost: &Panel, edge: u8, from: f32, to: f32, rng: &mu
             thick: thick * rng.range(0.55, 0.97),
             front: color,
             back: color,
-            side: color,
-        };
+            side: color, stone: false };
         let seed = (rng.f32() * 1.0e6) as u32;
         buf.add_shard(&shard, &Transform::from_translation(c.extend(0.0)), seed);
         s += step;
