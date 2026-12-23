@@ -8,10 +8,13 @@ use super::furniture::terrace;
 use super::monument::rand01;
 use super::{shopfront, Builder};
 use crate::breakable::{PropKind, RestsOn};
+use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
 use std::f32::consts::FRAC_PI_2;
 
 const WALL_M: f32 = 0.3;
+/// Desde dónde se ven los muebles de dentro (m).
+const INSIDE_M: f32 = 60.0;
 /// Inclinación de las cubiertas.
 const PITCH: f32 = 0.42;
 /// Colores de los trozos.
@@ -19,7 +22,7 @@ const STONE: [f32; 3] = [0.66, 0.55, 0.40];
 const TILE: [f32; 3] = [0.43, 0.25, 0.19];
 
 /// Caja suelta de una pieza: material, centro (mundo), tamaño y giro.
-type Part = (Handle<StandardMaterial>, Vec3, Vec3, Quat);
+pub(super) type Part = (Handle<StandardMaterial>, Vec3, Vec3, Quat);
 
 fn color(b: &mut Builder, e: Entity, c: [f32; 3]) {
     b.commands.entity(e).entry::<crate::breakable::Breakable>().and_modify(move |mut p| p.color = c);
@@ -27,7 +30,8 @@ fn color(b: &mut Builder, e: Entity, c: [f32; 3]) {
 
 impl Builder<'_, '_, '_> {
     /// Cajas fundidas en una malla por material. Las piezas iguales comparten malla.
-    fn assembly(&mut self, base: Vec3, parts: &[Part]) {
+    /// Con `range`, no se dibujan más allá de esos metros.
+    pub(super) fn assembly(&mut self, base: Vec3, parts: &[Part], range: Option<f32>) {
         let mut done: Vec<AssetId<StandardMaterial>> = Vec::new();
         for (m, ..) in parts {
             if done.contains(&m.id()) {
@@ -54,6 +58,9 @@ impl Builder<'_, '_, '_> {
             };
             let tf = Transform::from_translation(base);
             let e = self.commands.spawn((super::PlazaPiece, Mesh3d(mesh), MeshMaterial3d(m.clone()), tf)).id();
+            if let Some(m) = range {
+                self.commands.entity(e).insert(VisibilityRange { start_margin: 0.0..0.0, end_margin: m..m + 5.0, use_aabb: false });
+            }
             self.adopt(e, tf);
         }
     }
@@ -65,7 +72,7 @@ impl Builder<'_, '_, '_> {
         let bx = size.extend(WALL_M);
         extra.push((self.pal.piedra.clone(), at, bx, rot));
         let e = self.prop(PropKind::Facade, at, size.y, |b| {
-            b.assembly(at, &extra);
+            b.assembly(at, &extra, None);
             b.collider_rot(at, bx, rot);
         });
         color(self, e, STONE);
@@ -77,7 +84,7 @@ impl Builder<'_, '_, '_> {
         let rot = Quat::from_rotation_z(tilt);
         extra.push((self.pal.teja_tex.clone(), at, Vec3::new(size.x, thick, size.y), rot));
         let e = self.prop(PropKind::Roof, at, size.y.min(4.0), |b| {
-            b.assembly(at, &extra);
+            b.assembly(at, &extra, None);
             // El lado fino en Z, como los muros: así se parte en trozos planos.
             b.collider_rot(at, size.extend(thick), rot * Quat::from_rotation_x(FRAC_PI_2));
         });
@@ -131,7 +138,7 @@ impl Builder<'_, '_, '_> {
             }
         }
         self.prop(PropKind::Furniture, foot, h, |b| {
-            b.assembly(foot, &parts);
+            b.assembly(foot, &parts, Some(INSIDE_M));
             b.collider_rot(foot + Vec3::Y * h / 2.0, Vec3::new(width, h, d), rot);
         });
     }
@@ -147,7 +154,7 @@ impl Builder<'_, '_, '_> {
             (mats[7].clone(), foot + rot * Vec3::new(-width * 0.3, 1.14, 0.0), Vec3::new(0.34, 0.24, 0.36), rot),
         ];
         self.prop(PropKind::Furniture, foot, 1.0, |b| {
-            b.assembly(foot, &parts);
+            b.assembly(foot, &parts, Some(INSIDE_M));
             b.collider_rot(foot + Vec3::Y * 0.5, Vec3::new(width, 1.0, 0.65), rot);
         });
     }
@@ -193,7 +200,7 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
         let e = b.prop(PropKind::Facade, at, 2.0, |b| {
             if h > 0.0 {
                 let lintel = at - Vec3::Y * (h / 2.0);
-                b.assembly(at, &[(stone, lintel, Vec3::new(w, h, WALL_M), Quat::IDENTITY)]);
+                b.assembly(at, &[(stone, lintel, Vec3::new(w, h, WALL_M), Quat::IDENTITY)], None);
                 b.collider(lintel, Vec3::new(w, h, WALL_M));
             }
             b.gable(at, 5.3, 2.36);
@@ -375,7 +382,7 @@ pub(super) fn station(b: &mut Builder, x: f32, z: f32) {
         for side in [-1.0f32, 1.0] {
             let at = Vec3::new(x + side * 3.95, 2.1, wz);
             b.prop(PropKind::Panel, at, 4.2, |b| {
-                b.assembly(at, &[(plaster.clone(), at, Vec3::new(5.4, 4.2, 0.16), Quat::IDENTITY)]);
+                b.assembly(at, &[(plaster.clone(), at, Vec3::new(5.4, 4.2, 0.16), Quat::IDENTITY)], None);
                 b.collider(at, Vec3::new(5.4, 4.2, 0.16));
             });
         }

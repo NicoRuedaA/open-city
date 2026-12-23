@@ -1025,34 +1025,37 @@ fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door:
     let frame = b.pal.marco_torre.clone();
     let glass = b.pal.glass_shop.clone();
     let metal = b.pal.white.clone();
-    let bar = |b: &mut Builder, x: f32, y: f32, z: f32, size: Vec3, m: &Handle<StandardMaterial>| {
-        b.box_rot(at + rot * Vec3::new(x, y, z), size, rot, m);
+    // Todo en una malla por material: suelto eran más de diez piezas por luna.
+    let mut parts: Vec<halls::Part> = Vec::new();
+    let mut bar = |x: f32, y: f32, z: f32, size: Vec3, m: &Handle<StandardMaterial>| {
+        parts.push((m.clone(), at + rot * Vec3::new(x, y, z), size, rot));
     };
-    bar(b, 0.0, height / 2.0, 0.0, Vec3::new(width, height, 0.04), &glass);
+    bar(0.0, height / 2.0, 0.0, Vec3::new(width, height, 0.04), &glass);
     let side = (width - door) / 2.0;
     for s in [-1.0f32, 1.0] {
         let x = s * (door + side) / 2.0;
         if side > 0.05 {
-            bar(b, x, 0.2, 0.03, Vec3::new(side, 0.4, 0.10), &frame);
+            bar(x, 0.2, 0.03, Vec3::new(side, 0.4, 0.10), &frame);
         }
-        bar(b, s * (width / 2.0 - 0.04), height / 2.0, 0.04, Vec3::new(0.08, height, 0.12), &frame);
+        bar(s * (width / 2.0 - 0.04), height / 2.0, 0.04, Vec3::new(0.08, height, 0.12), &frame);
         let panes = (side / 1.7).round().max(1.0) as usize;
         for i in 0..panes {
             let x = s * (door / 2.0 + side * i as f32 / panes as f32);
-            bar(b, x, height / 2.0, 0.04, Vec3::new(0.06, height, 0.10), &frame);
+            bar(x, height / 2.0, 0.04, Vec3::new(0.06, height, 0.10), &frame);
         }
         if door > 0.0 {
-            bar(b, s * 0.12, 1.05, 0.09, Vec3::new(0.03, 0.7, 0.03), &metal);
-            bar(b, s * door / 4.0, 0.08, 0.03, Vec3::new(door / 2.0, 0.16, 0.08), &frame);
+            bar(s * 0.12, 1.05, 0.09, Vec3::new(0.03, 0.7, 0.03), &metal);
+            bar(s * door / 4.0, 0.08, 0.03, Vec3::new(door / 2.0, 0.16, 0.08), &frame);
         }
     }
     if door > 0.0 {
-        bar(b, 0.0, height / 2.0, 0.04, Vec3::new(0.05, height, 0.08), &frame);
+        bar(0.0, height / 2.0, 0.04, Vec3::new(0.05, height, 0.08), &frame);
     }
-    bar(b, 0.0, height - 0.05, 0.04, Vec3::new(width, 0.10, 0.12), &frame);
+    bar(0.0, height - 0.05, 0.04, Vec3::new(width, 0.10, 0.12), &frame);
     if height > 2.6 {
-        bar(b, 0.0, 2.2, 0.04, Vec3::new(width, 0.07, 0.10), &frame);
+        bar(0.0, 2.2, 0.04, Vec3::new(width, 0.07, 0.10), &frame);
     }
+    b.assembly(at, &parts, None);
 }
 
 
