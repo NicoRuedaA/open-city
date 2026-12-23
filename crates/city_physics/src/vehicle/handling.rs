@@ -24,6 +24,10 @@ const DRIFT_MIN_GRIP: f32 = 0.34;
 /// Freno invisible del giro (doc: 1,7 / 0,4 / 0,2 / 0,18 s en reducirlo a la mitad).
 const YAW_DAMPING: [(f32, f32); 6] = [(0.0, 0.0), (15.0, 0.41), (30.0, 1.73), (45.0, 3.47), (60.0, 3.85), (90.0, 0.0)];
 
+/// Ayuda en las esquinas (m/s²) con gas y al entrar frenando.
+const CORNER_GAS: f32 = 7.0;
+const CORNER_BRAKE: f32 = 18.0;
+
 /// Giro máximo de las ruedas (doc: 45°).
 pub const MAX_STEER: f32 = 0.7854;
 /// Límite de giro (grados) según la velocidad (km/h) a gas a fondo (doc).
@@ -78,11 +82,33 @@ pub struct Motion {
     pub throttle: f32,
     pub steer: f32,
     pub handbrake: bool,
+    /// Pisando el freno en marcha.
+    pub braking: bool,
     /// Cámara lenta: ruedas al instante y hasta 60° (doc).
     pub slow: bool,
 }
 
 impl Motion {
+    /// Entrar en la curva frenando y girando a la vez [0, 1]: cruza el coche
+    /// igual que el freno de mano.
+    pub fn brake_turn(&self) -> f32 {
+        if self.braking { smoothstep(0.3, 0.8, self.steer.abs()) * smoothstep(20.0 * KMH, 40.0 * KMH, self.speed) } else { 0.0 }
+    }
+
+    /// Ayuda en las esquinas (m/s²): tira del coche hacia el lado al que se
+    /// gira, más si además se frena. Las ruedas solas no doblan una esquina de
+    /// calles de 10 m; en el juego de referencia el giro equivale a 2,5 g.
+    /// Contravolanteando no actúa.
+    pub fn corner_pull(&self, slow: bool) -> f32 {
+        if self.steer * self.slip < -0.02 {
+            return 0.0;
+        }
+        let entry = if self.handbrake { 1.0 } else { self.brake_turn() };
+        let g = CORNER_GAS + (CORNER_BRAKE - CORNER_GAS) * entry;
+        let window = smoothstep(25.0 * KMH, 55.0 * KMH, self.speed) * table(&[(120.0, 1.0), (200.0, 0.4)], self.speed / KMH);
+        self.steer * g * window * if slow { 1.3 } else { 1.0 }
+    }
+
     /// Contravolante [0, 1]: girar hacia donde se desliza el coche.
     pub fn counter(&self) -> f32 {
         (-self.steer * self.slip.signum()).max(0.0)
@@ -94,12 +120,12 @@ impl Drift {
         let angle = m.slip.abs();
         let growing = angle - self.angle > 0.15 * dt;
         self.angle = angle;
-        let starts = m.speed > DRIFT_ENTER_MS && (m.handbrake || angle > DRIFT_ANGLE);
+        let starts = m.speed > DRIFT_ENTER_MS && (m.handbrake || m.brake_turn() > 0.5 || angle > DRIFT_ANGLE);
         // Ya cruzado: lo sostienen el gas (medio gas pide el doble de ángulo) o
         // que siga abriéndose sin contravolante.
         let held = self.level > 0.0
             && m.speed > DRIFT_KEEP_MS
-            && (m.handbrake || angle * m.throttle.max(0.0) > DRIFT_ANGLE || (growing && angle > DRIFT_ANGLE && m.counter() < 0.1));
+            && (m.handbrake || m.brake_turn() > 0.5 || angle * m.throttle.max(0.0) > DRIFT_ANGLE || (growing && angle > DRIFT_ANGLE && m.counter() < 0.1));
         let entering = self.level <= 0.0 && starts;
         let step = if entering || held { dt / DRIFT_IN_S } else { -dt / DRIFT_OUT_S };
         self.level = (self.level + step).clamp(0.0, 1.0);
@@ -132,7 +158,11 @@ impl Drift {
     /// Ayuda propia: pasados unos 38° tira del morro hacia la trayectoria
     /// (rad/s²), para que con teclado el derrape no acabe siempre en trompo.
     pub fn hold_angle(&self, m: &Motion) -> f32 {
-        -m.slip.signum() * (m.slip.abs() - 0.66).clamp(0.0, 0.5) * 14.0 * self.level
+        let hold = -m.slip.signum() * (m.slip.abs() - 0.66).clamp(0.0, 0.5) * 14.0 * self.level;
+        // Al soltar el volante el coche deja de girar: sale de la esquina hacia
+        // donde apunta en vez de seguir dando la vuelta.
+        let catch = if m.steer.abs() < 0.2 && m.yaw_rate * m.slip > 0.0 { -m.yaw_rate * 4.5 } else { 0.0 };
+        hold + catch
     }
 }
 
@@ -166,11 +196,13 @@ impl Nitro {
         if frozen || self.pause_s > 0.0 {
             return;
         }
-        // Doc: 50 s a 80 km/h y 30 s desde 161; más despacio no recarga.
+        // Propio: recarga en marcha a cualquier velocidad (doc: solo desde 80 km/h),
+        // porque un coche tocado o en callejuelas se quedaba sin nitro para siempre.
         let kmh = m.speed / KMH;
-        let cruise = if kmh < 80.0 { 0.0 } else { 1.0 / table(&[(80.0, 50.0), (161.0, 30.0)], kmh) };
-        // Propio: la ciudad es pequeña, así que derrapar también lo llena (8 s).
-        self.charge = (self.charge + (cruise + show(m, drift) / 8.0) * dt).min(1.0);
+        let cruise = if kmh < 5.0 { 0.0 } else { 1.0 / table(&[(20.0, 40.0), (80.0, 25.0), (161.0, 15.0)], kmh) };
+        // Y derrapando se llena en 5 s: la ciudad es pequeña.
+        let sliding = if m.slip.abs() > DRIFT_ANGLE { drift } else { 0.0 };
+        self.charge = (self.charge + (cruise + sliding / 5.0) * dt).min(1.0);
     }
 }
 
@@ -419,8 +451,10 @@ mod tests {
         assert!(!n.on, "por debajo de 16 km/h no entra");
         for _ in 0..64 * 5 { n.update(true, &at(20.0), 2, 0.0, 4.0, false, DT); }
         assert!(n.charge < 0.06 && !n.on, "se agota: {}", n.charge);
-        for _ in 0..64 * 5 { n.update(false, &at(20.0), 2, 0.0, 4.0, false, DT); }
-        assert!(n.charge < 0.06, "a 72 km/h no recarga");
+        for _ in 0..64 * 5 { n.update(false, &at(0.0), 2, 0.0, 4.0, false, DT); }
+        assert!(n.charge < 0.06, "parado no recarga");
+        for _ in 0..64 * 5 { n.update(false, &at(10.0), 2, 0.0, 4.0, false, DT); }
+        assert!((0.1..0.3).contains(&n.charge), "despacio, poco a poco: {}", n.charge);
         for _ in 0..64 * 5 { n.update(false, &sliding(40.0), 2, 1.0, 4.0, false, DT); }
         assert!(n.charge > 0.5, "derrapando sí: {}", n.charge);
         let before = n.charge;

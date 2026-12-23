@@ -40,8 +40,11 @@ pub const RUNOVER_MIN_MS: f32 = 2.5;
 const SCARE_MIN_MS: f32 = 6.0;
 /// Impacto mínimo (m/s) que daña la carrocería.
 const DAMAGE_MIN_MS: f32 = 3.5;
-/// Salud que quita cada m/s perdido de golpe: de frente a 100 km/h, algo más de la mitad.
-const DAMAGE_PER_MS: f32 = 0.024;
+/// Salud que quita cada m/s perdido de golpe: de frente a 100 km/h, algo más de un cuarto.
+const DAMAGE_PER_MS: f32 = 0.012;
+/// Los choques abollan pero no matan el coche: de aquí no bajan la salud. Para
+/// destrozarlo hacen falta balas, fuego o explosiones.
+const CRASH_FLOOR: f32 = 0.2;
 /// Tiempo (s) tras un contacto en el que un frenazo brusco cuenta como choque.
 const HIT_WINDOW_S: f32 = 0.12;
 
@@ -49,7 +52,7 @@ const HIT_WINDOW_S: f32 = 0.12;
 /// Guarda lo que hay que bajar sus piezas visuales (m): el chasis físico
 /// reposa más alto que el origen que usaba el tráfico.
 #[derive(Component, Debug)]
-pub struct StolenCar(f32);
+pub struct StolenCar(pub f32);
 
 /// Salud del vehículo [0, 1] y estado del daño visible.
 #[derive(Component, Debug)]
@@ -67,7 +70,7 @@ pub struct VehicleDamage {
     /// Calcinado y ya frío: no echa más humo.
     pub burnt_out: bool,
     /// Transformaciones originales de las piezas visuales (deformación).
-    parts: Vec<(Entity, Transform)>,
+    pub parts: Vec<(Entity, Transform)>,
     captured: bool,
 }
 
@@ -187,12 +190,11 @@ pub fn spec_for(col: &Collider) -> VehicleSpec {
     if long { VehicleSpec::BUS } else { VehicleSpec::CAR }
 }
 
-/// Potencia del motor según la salud: averiado tira poco y destrozado, nada.
+/// Potencia del motor según la salud: los golpes apenas la bajan; destrozado, nada.
 fn power_for(health: f32) -> f32 {
     match health {
         h if h <= 0.05 => 0.0,
-        h if h < 0.3 => 0.45,
-        h if h < 0.55 => 0.75,
+        h if h < 0.3 => 0.85,
         _ => 1.0,
     }
 }
@@ -299,7 +301,8 @@ fn impact_damage(
     driving: Res<Driving>,
     ai_cars: Query<(), With<AiCar>>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
-    mut cars: Query<(&Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity)>,
+    mut commands: Commands,
+    mut cars: Query<(&Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity, &VehicleSpec)>,
 ) {
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
@@ -311,18 +314,20 @@ fn impact_damage(
             dmg.hit_s = HIT_WINDOW_S;
         }
     }
-    for (_, mut dmg, mut vehicle, vel) in &mut cars {
+    for (t, mut dmg, mut vehicle, vel, spec) in &mut cars {
         // El contacto puede avisar un paso antes de frenar el coche: se mira
         // durante un momento cuánta velocidad quita de golpe.
         let impact = (dmg.prev_vel - vel.0).with_y(0.0).length();
         if dmg.hit_s > 0.0 && impact > DAMAGE_MIN_MS {
             let before = dmg.stage;
-            dmg.hurt((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS);
+            let left = (dmg.health - CRASH_FLOOR).max(0.0);
+            dmg.hurt(((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS).min(left));
+            sparks(&mut commands, t, spec, dmg.prev_vel, vel.0);
             if dmg.stage > before {
                 notice.write(Notice(match dmg.stage {
                     1 => "Golpe: carrocería tocada".into(),
                     2 => "Golpe fuerte: sale humo del capó".into(),
-                    _ => "Coche destrozado: el motor apenas tira".into(),
+                    _ => "Coche muy tocado, pero aún corre".into(),
                 }));
             }
         }
@@ -330,6 +335,28 @@ fn impact_damage(
         // Velocidad de este fotograma: será la «previa» del próximo impacto.
         dmg.prev_vel = vel.0;
         vehicle.power = power_for(dmg.health);
+    }
+}
+
+/// Chispas en el lado del golpe: saltan hacia donde iba el coche.
+fn sparks(commands: &mut Commands, t: &Transform, spec: &VehicleSpec, before: Vec3, after: Vec3) {
+    let push = t.rotation.inverse() * (before - after);
+    let half = spec.size_m / 2.0;
+    let side = push.with_y(0.0).normalize_or(Vec3::NEG_Z);
+    let at = t.transform_point(Vec3::new(side.x * half.x, 0.0, side.z * half.z));
+    let n = (push.length() * 1.6).clamp(8.0, 26.0) as u32;
+    for i in 0..n {
+        let r = |k: u32| {
+            let h = (i * 31 + k).wrapping_mul(0x9e37_79b9) ^ (at.x * 97.0) as i32 as u32;
+            (h.wrapping_mul(0x85eb_ca6b) >> 8) as f32 / (1 << 24) as f32
+        };
+        let vel = before * (0.5 + 0.5 * r(1)) + Vec3::new(r(2) - 0.5, r(3) * 0.9, r(4) - 0.5) * 9.0;
+        let mut p = Puff::new(vel, 0.018 + 0.022 * r(5), 0.0, 0.2 + 0.3 * r(6), [1.0, 0.72, 0.32], 1.0);
+        p.additive = true;
+        p.rise = -9.0;
+        p.drag = 0.8;
+        p.seed = i;
+        commands.spawn((p, Transform::from_translation(at), Visibility::default()));
     }
 }
 
@@ -356,7 +383,7 @@ fn smoke(
 ) {
     let dt = time.delta_secs();
     for (t, vel, mut dmg, col) in &mut cars {
-        if dmg.health > 0.55 || dmg.burnt_out {
+        if dmg.health > 0.45 || dmg.burnt_out {
             continue;
         }
         dmg.smoke_in -= dt;
@@ -364,7 +391,6 @@ fn smoke(
             continue;
         }
         dmg.smoke_in = if dmg.health < 0.3 { 0.05 } else { 0.11 };
-        let fwd = t.rotation * Vec3::NEG_Z;
         // En un autobús o el tren sale a lo largo, por ventanas y techo.
         let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents)).filter(|h| h.z > 3.5);
         let hood = match half {
@@ -372,33 +398,38 @@ fn smoke(
                 let r = |k: f32| ((time.elapsed_secs() * 61.7 + t.translation.z * 3.1) * k).sin();
                 t.translation + t.rotation * Vec3::new(r(1.7) * h.x * 0.9, h.y * (0.55 + 0.4 * r(2.9)), r(1.0) * h.z * 0.8)
             }
-            None => t.translation + fwd * 1.85 + Vec3::Y * 0.55,
+            // Pegado a la chapa del capó, también en cuesta o volcado.
+            None => t.transform_point(Vec3::new(0.0, 0.10, -1.5)),
         };
         let big = if half.is_some() { 1.9 } else { 1.0 };
         let dark = 1.0 - dmg.health;
         let grey = 0.55 - dark * 0.4;
         let mut puff = Puff::new(
-            vel.0 * 0.35 + Vec3::Y * (1.3 + dark),
+            // Se queda algo atrás: sube por encima del techo y se ve al conducir.
+            vel.0 * 0.96 + Vec3::Y * (1.6 + dark),
             (0.3 + dark * 0.18) * big,
             1.15 * big,
             1.2,
             [grey, grey, grey * 1.02],
-            0.34,
+            // Solo tocado es un hilo de humo: no debe tapar la calle.
+            if dmg.health < 0.18 { 0.34 } else { 0.16 },
         );
-        puff.drag = 1.1;
+        puff.drag = 0.25;
         puff.rise = 1.6;
         puff.seed = (time.elapsed_secs() * 977.0) as u32 ^ (hood.x * 131.0) as u32;
         commands.spawn((puff, Transform::from_translation(hood), Visibility::default()));
         if dmg.health < 0.18 {
             let mut flame = Puff::new(
-                vel.0 * 0.3 + Vec3::Y * 1.4,
-                0.34 * big,
-                1.1 * big,
-                0.4,
+                // Va con el coche: si no, el fuego se queda atrás flotando.
+                vel.0 * 0.93 + Vec3::Y * 1.9,
+                0.28 * big,
+                0.8 * big,
+                0.45,
                 [1.0, 0.5, 0.14],
                 0.85,
             );
             flame.additive = true;
+            flame.drag = 0.3;
             flame.seed = puff.seed ^ 0x5eed;
             commands.spawn((flame, Transform::from_translation(hood), Visibility::default()));
         }
@@ -781,12 +812,12 @@ fn drive_demo(
     }
     let Some(car_e) = driving.0 else { return };
     let Ok((ct, vehicle, mut intent, mut dmg)) = cars.get_mut(car_e) else { return };
-    // Daño forzado al final de la secuencia para fotografiar el humo.
+    // Daño forzado al final de la secuencia para fotografiar el humo y el fuego.
     if t > 13.0 && !*damaged {
         *damaged = true;
-        dmg.health = 0.42;
+        dmg.health = 0.15;
         dmg.stage = damage_stage(dmg.health);
-        info!("OC_DRIVE_DEMO: daño forzado para la captura de humo");
+        info!("OC_DRIVE_DEMO: daño forzado para la captura de humo y fuego");
     }
     // Objetivo: punto del carril más cercano, 16 m por delante. Si el carril
     // va en sentido contrario se usa su dirección invertida (no debería

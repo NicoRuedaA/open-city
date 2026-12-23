@@ -7,6 +7,7 @@ pub mod boarding;
 pub mod respawn;
 pub mod camera;
 pub mod config;
+pub mod crash;
 pub mod diag;
 #[cfg(feature = "perfil")]
 pub mod perfil;

@@ -1,7 +1,7 @@
 # Conducción arcade
 
-Estado a 2026-12-23. Código: `city_physics::vehicle` (fuerzas), `city_physics::vehicle::handling` (reglas puras) y
-`city_app::boost` (cámara lenta, barras y llamas).
+Estado a 2026-12-23. Código: `city_physics::vehicle` (fuerzas), `city_physics::vehicle::handling` (reglas puras),
+`city_app::boost` (cámara lenta, barras, llamas, estelas y bordes borrosos) y `city_app::crash` (choques con el tráfico).
 Solo afecta a los coches que conduce el jugador; el tráfico y la policía siguen su propio modelo (`city_sim::traffic`).
 
 ## De dónde salen los valores
@@ -19,6 +19,7 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 | :--- | :--- |
 | Derrape | Empieza a más de 48 km/h con freno de mano o pasados 12° de deslizamiento. Sube en 0,13 s y baja en 0,5 s. Lo sostiene el gas |
 | Agarre trasero | Derrapando baja hasta el 34 %; el contravolante lo baja más, así que alarga el derrape |
+| Esquinas | Frenar y girar a más de 30-40 km/h cruza el coche como el freno de mano. Una ayuda tira de él hacia dentro de la curva (0,7 g con gas, 1,8 g frenando o con freno de mano) y al soltar el volante deja de girar |
 | Freno del giro | Derrapando, algo invisible frena el giro: apenas a 15°, mucho desde 30° |
 | Dirección | 40° parado, 24° a 50 km/h, 14° a 100, 5,4° a 200. Frenar o mantener el giro lo amplía; con contravolante llega hasta el ángulo del derrape |
 | Ruedas | Un solo presupuesto de agarre para empujar, frenar y girar |
@@ -26,7 +27,8 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 | Aire | La resistencia se duplica al soltar el gas; la presión contra el suelo crece con la velocidad |
 | Saltos | Cae antes, no da volteretas, se alinea con el suelo y no se balancea al aterrizar |
 | Choques | Dirección floja 1 s; contra un muro no rebota ni se da la vuelta; con gas y volante se despega solo |
-| Nitro (Mayús) | Multiplica el empuje. Pide gas y 16 km/h; al soltarlo espera 1 s. Recarga a partir de 80 km/h |
+| Choque con el tráfico | El otro coche sale despedido y girando; quien embiste conserva entre el 60 y el 80 % de la velocidad. El autobús sí lo para |
+| Nitro (Mayús) | Empuja desde el chasis, así que se nota también girando y en marchas largas. Pide gas y 16 km/h; al soltarlo espera 1 s. Recarga en marcha a cualquier velocidad: de 40 s despacio a 15 s muy rápido |
 | Cámara lenta (C) | El mundo va al 35 %; el coche gira más y al instante y se pega al suelo. Se llena en 2 s de derrape a más de 56 km/h y 30° |
 | Salida perfecta | Parado, Espacio y W; al soltar Espacio con la barra del motor en verde, 4,5 s de empuje máximo o hasta 97 km/h |
 
@@ -48,24 +50,40 @@ Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 - **Sujeción del ángulo:** pasados 38° el coche tira hacia la trayectoria. Sin ello, con teclado, acababa a 60-70°.
 - **Ruedas que buscan la trayectoria:** derrapando giran solas el 55 % del ángulo, para no exigir contravolante continuo.
 - **Puntas recortadas:** el mapa actual mide 512 m de largo. El autobús conserva su peso y su tope de 60 km/h.
-- **El nitro da agarre solo para empujar:** con ese agarre también en curva, el coche volcaría.
-- **Recargas:** el nitro también se llena derrapando (8 s) y la cámara lenta desde 100 km/h (y no 161): aquí hay pocas rectas.
+- **Referencia de sensaciones:** el vídeo que eligió Nico (`youtube.com/watch?v=ZdP1qP8nfII`), rebajado a los coches y
+  calles de aquí. De ahí salen los choques, las esquinas, la cámara baja, los bordes borrosos y las estelas.
+- **Coches golpeados:** pesan la cuarta parte y agarran la mitad mientras están sueltos (`crash.rs`); al subirse uno
+  recuperan lo suyo. Tras 12 s parados y fuera de la vista vuelven a circular. Por debajo de 9 km/h de diferencia es un
+  roce y no salen de su ruta; una patrulla aguanta hasta 29 km/h.
+- **Recargas:** el nitro también se llena derrapando (5 s) y la cámara lenta desde 100 km/h (y no 161): aquí hay pocas rectas.
 - **Una carga de cámara lenta dura 5 s;** la documentación no da ese dato.
 - **Mobiliario:** el coche se lleva por delante setos, sillas, papeleras, bancos, bolardos, farolas y marquesinas a partir
   de una velocidad por objeto (`PropKind::ram_ms`) y pierde velocidad según su peso. Árboles, estatuas y muros lo paran.
 - **Daños:** cuenta la velocidad que se pierde en el golpe, no la que se llevaba. Rozar un muro apenas daña.
+  De frente a 100 km/h, algo más de un cuarto. Los choques no bajan el coche del 20 %, y ahí aún da el 85 % del motor:
+  destrozarlo pide balas, fuego o explosiones.
   El conductor pierde en cada choque la mitad de vida que antes (como mucho 25).
-- **Presentación:** la cámara mira hacia donde va el coche al derrapar y se abre con la velocidad; humo en las ruedas
-  traseras; el sonido del motor sigue las vueltas y las marchas; la marcha se ve junto a la velocidad.
+- **Presentación:** cámara baja que mira hacia donde va el coche al derrapar y se abre con la velocidad; con el nitro el
+  coche se adelanta y deja estelas rojas; los bordes se emborronan desde 80 km/h o con nitro (`speed_blur.wesl`); humo en
+  las ruedas traseras; chispas en los golpes; el motor suena según vueltas y marchas. En pantalla sale el nombre del
+  coche; en cámara lenta, solo su barra.
 
 ## Pendiente
 
 - **Modo persecución de la policía** (petición de Nico, 2026-12-23). Hoy las patrullas no pasan de 60 km/h y es muy fácil
   escapar. Falta que persigan de verdad: más velocidad, cortar el paso, embestir y rendirse si las pierdes.
+  Visto en el vídeo de referencia y apuntado para entonces:
+  - controles que cortan la calle, con bandas de pinchos;
+  - patrullas que embisten por detrás y de lado, y todoterrenos pesados que vienen de frente;
+  - patrullas que quedan fuera de combate al golpearlas (hoy ya salen despedidas);
+  - barra de «te atrapan / escapas» y cuenta atrás de refuerzos;
+  - estructuras que se tiran encima de los perseguidores.
 - Que un toque lateral por detrás haga perder el control a una patrulla.
 - Mejoras de piezas y turbo.
 
 ## Pruebas
 
 `cargo test -p city_physics --lib handling` (reglas) y `cargo test -p city_app --test f1_vehicle` (coche completo).
+`cargo test -p city_app --test f1_choque -- --nocapture` escribe a cuánto queda cada coche tras chocar;
+`… --test f1_vehicle street_corners -- --nocapture`, lo que ocupa cada esquina.
 `OC_TRACE=1 cargo test -p city_app --test f1_vehicle a_drift -- --nocapture` escribe velocidad, marcha y ángulo paso a paso.

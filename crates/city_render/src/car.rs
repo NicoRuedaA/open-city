@@ -83,7 +83,7 @@ impl CarKit {
                 ..default()
             })
         };
-        let (head, tail) = (glow(1.0, 0.96, 0.86, 2600.0), glow(0.80, 0.05, 0.04, 480.0));
+        let (head, tail) = (glow(1.0, 0.96, 0.86, 2600.0), glow(0.62, 0.01, 0.01, 3.0));
         Self {
             models: [CarModel::Compact, CarModel::Sedan, CarModel::Suv].into_iter().map(|m| (m, build(m, meshes))).collect(),
             wheel: meshes.add(wheel().into_mesh()),

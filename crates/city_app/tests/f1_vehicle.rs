@@ -309,3 +309,61 @@ fn nitro_and_a_perfect_launch_are_faster() {
     println!("== normal {plain:.2} s, nitro {nitro:.2}, salida perfecta {perfect:.2}, pasada {late:.2}");
     assert!(nitro < plain - 0.7 && perfect < plain - 0.2 && late > perfect + 0.15);
 }
+
+/// Llega a `kmh`, dobla 80° a la izquierda con `mando` y sale con gas.
+/// Devuelve (m que se come hacia delante, s, km/h a la salida, giro final en grados).
+fn corner(spec: VehicleSpec, kmh: f32, mando: VehicleIntent) -> (f32, f64, f32, f32) {
+    let trail = std::env::var_os("OC_TRACE").is_some();
+    let mut app = app_with(spec);
+    let gas = VehicleIntent { throttle: 1.0, ..default() };
+    let mut now = drive(&mut app, gas, 1.0 / HZ);
+    for _ in 0..1200 {
+        if now.1.length() * 3.6 >= kmh {
+            break;
+        }
+        now = drive(&mut app, gas, 1.0 / HZ);
+    }
+    let (x0, h0) = (now.0.translation.x, heading(&now.0));
+    // Izquierda: el rumbo baja.
+    let turned = |t: &Transform| (h0 - heading(t)).to_degrees().rem_euclid(360.0);
+    let (mut far, mut s) = (0.0f32, 0.0);
+    while !(80.0..270.0).contains(&turned(&now.0)) && s < 8.0 {
+        now = drive(&mut app, mando, 1.0 / HZ);
+        far = far.max(now.0.translation.x - x0);
+        s += 1.0 / HZ;
+    }
+    for _ in 0..(1.2 * HZ) as u32 {
+        now = drive(&mut app, gas, 1.0 / HZ);
+        far = far.max(now.0.translation.x - x0);
+    }
+    assert!((now.0.rotation * Vec3::Y).y > 0.85, "{} vuelca a {kmh}", spec.name);
+    if trail {
+        println!("   rumbo del coche {:.0}°, de la marcha {:.0}°", turned(&now.0), (-now.1.z).atan2(now.1.x).to_degrees());
+    }
+    (far, s, now.1.length() * 3.6, turned(&now.0))
+}
+
+/// Las esquinas de la ciudad: con volante y freno (o freno de mano) el coche se
+/// cruza y sale con velocidad, sin abrirse hasta el edificio de enfrente.
+#[test]
+fn street_corners_can_be_taken_fast() {
+    let w = VehicleIntent { throttle: 1.0, steer: 1.0, ..default() };
+    let s = VehicleIntent { throttle: -1.0, steer: 1.0, ..default() };
+    let hand = VehicleIntent { throttle: 1.0, steer: 1.0, handbrake: true, ..default() };
+    for spec in STREET {
+        for (name, kmh, m) in [("gas", 50.0, w), ("gas", 80.0, w), ("freno", 80.0, s), ("freno", 110.0, s), ("mano", 60.0, hand), ("mano", 80.0, hand)] {
+            let (far, t, out, turned) = corner(spec, kmh, m);
+            println!("== {:<12} {name:<6} {kmh:>4}: {far:5.1} m, {t:.2} s, sale a {out:3.0}, gira {turned:3.0}°", spec.name);
+            // Del centro de la calle al edificio de enfrente hay unos 18 m en el cruce.
+            let (room, keep) = match name {
+                "freno" if kmh < 100.0 => (18.0, 0.55),
+                "freno" => (35.0, 0.55),
+                "mano" if kmh < 70.0 => (18.0, 0.6),
+                "mano" => (28.0, 0.6),
+                _ if kmh < 60.0 => (18.0, 1.0),
+                _ => (34.0, 1.0),
+            };
+            assert!(far < room && out > kmh * keep && turned < 150.0, "{} {name} {kmh}: {far:.1} m, sale a {out:.0}, gira {turned:.0}°", spec.name);
+        }
+    }
+}

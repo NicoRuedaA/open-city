@@ -1,0 +1,107 @@
+//! Choques contra el tráfico (vídeo del 2026-12-23 17-50): el coche golpeado sale despedido, quien
+//! embiste sigue adelante y el golpeado acaba volviendo a circular.
+
+use avian3d::prelude::*;
+use bevy::prelude::*;
+use bevy::time::TimeUpdateStrategy;
+use city_app::crash::{knock_traffic, rejoin_traffic, spin_out, Knocked};
+use city_app::driving::Character;
+use city_app::player::{Driving, MainCamera};
+use city_app::traffic::{AiCar, Traffic, CAR_HEIGHT};
+use city_app::wanted::Crime;
+use city_physics::vehicle::*;
+use city_sim::traffic::{LaneGraph, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
+use std::time::Duration;
+
+/// Coche del tráfico (`own` m/s) y el del jugador detrás o de frente, a `kmh`,
+/// desplazado `side` m de su eje. Devuelve (jugador, golpeado, velocidad de ida).
+fn crash(spec: VehicleSpec, size: Vec3, kmh: f32, own: f32, head_on: bool, side: f32) -> (App, Entity, Entity, Vec3) {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin))
+        .add_plugins((PhysicsPlugins::default(), VehiclePlugin))
+        .add_message::<Crime>()
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 60.0)))
+        .add_systems(FixedUpdate, (spin_out, knock_traffic).chain())
+        .add_systems(Update, rejoin_traffic);
+    let mut sim = TrafficSim::new(LaneGraph::plaza(), 1, 7);
+    sim.vehicles[0].v = own;
+    let (id, (c, d)) = (sim.vehicles[0].id, sim.pose(&sim.vehicles[0]));
+    app.insert_resource(Traffic(vec![sim]));
+    app.finish();
+    app.cleanup();
+    let w = app.world_mut();
+    w.spawn(city_physics::ground());
+    let at = Transform::from_xyz(c[0], size.y / 2.0, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y);
+    let other = w
+        .spawn((
+            AiCar { sim: 0, id: id as usize, y: size.y / 2.0, stealable: true },
+            Character(VehicleSpec::SEDAN),
+            RigidBody::Kinematic,
+            Collider::cuboid(size.x, size.y, size.z),
+            at,
+        ))
+        .id();
+    let fwd = at.rotation * Vec3::NEG_Z * if head_on { -1.0 } else { 1.0 };
+    let from = (at.translation - fwd * (size.z / 2.0 + 8.0) + at.rotation * Vec3::X * side).with_y(spec.rest_y_m);
+    let me = w.spawn((spec.body(), LinearVelocity(fwd * kmh / 3.6), Transform::from_translation(from).looking_to(fwd, Vec3::Y))).id();
+    app.insert_resource(Driving(Some(me)));
+    (app, me, other, fwd)
+}
+
+const CAR_M: Vec3 = Vec3::new(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M);
+
+#[test]
+fn hitting_traffic_throws_it_and_keeps_the_player_moving() {
+    for spec in [VehicleSpec::COMPACT, VehicleSpec::SUV, VehicleSpec::SPORT] {
+        for (name, own, head_on, side, keep) in [("alcance parado", 0.0, false, 0.0, 0.55), ("esquina parado", 0.0, false, 1.2, 0.6), ("de frente", 8.0, true, 0.0, 0.35), ("de frente de refilón", 8.0, true, 1.2, 0.5)] {
+            let (mut app, me, other, fwd) = crash(spec, CAR_M, 75.0, own, head_on, side);
+            let (mut low, mut tilt, mut spin) = (f32::MAX, 1.0f32, 0.0f32);
+            for _ in 0..75 {
+                app.world_mut().get_mut::<VehicleIntent>(me).unwrap().throttle = 1.0;
+                app.update();
+                let w = app.world();
+                low = low.min(w.get::<LinearVelocity>(me).unwrap().0.dot(fwd));
+                tilt = tilt.min((w.get::<Transform>(me).unwrap().rotation * Vec3::Y).y);
+                spin = spin.max(w.get::<AngularVelocity>(other).map_or(0.0, |a| a.0.y.abs()));
+            }
+            let w = app.world();
+            let thrown = w.get::<LinearVelocity>(other).unwrap().0.length();
+            println!("== {:<12} {name:<20} de 75 a {:3.0} km/h; el otro sale a {:3.0}, giro {spin:.1} rad/s, inclinación {tilt:.2}", spec.name, low * 3.6, thrown * 3.6);
+            assert!(w.get::<Knocked>(other).is_some() && w.get::<AiCar>(other).is_none(), "sale del tráfico");
+            assert!(low * 3.6 > 75.0 * keep, "{} {name}: baja a {:.0} km/h", spec.name, low * 3.6);
+            assert!(tilt > 0.8, "{} {name}: vuelca", spec.name);
+        }
+    }
+}
+
+#[test]
+fn a_nudge_and_the_bus_stay_in_traffic() {
+    let (mut app, _, other, _) = crash(VehicleSpec::SEDAN, CAR_M, 6.0, 0.0, false, 0.0);
+    (0..60).for_each(|_| app.update());
+    assert!(app.world().get::<AiCar>(other).is_some(), "un roce no lo saca de su ruta");
+    let (mut app, _, other, _) = crash(VehicleSpec::SEDAN, Vec3::new(2.55, 3.32, 12.2), 60.0, 0.0, false, 0.0);
+    (0..60).for_each(|_| app.update());
+    assert!(app.world().get::<AiCar>(other).is_some(), "el autobús no se mueve");
+}
+
+#[test]
+fn a_thrown_car_goes_back_to_traffic_when_nobody_looks() {
+    let (mut app, me, other, _) = crash(VehicleSpec::SEDAN, CAR_M, 75.0, 0.0, false, 0.0);
+    (0..60).for_each(|_| app.update());
+    app.world_mut().despawn(me);
+    let far = app.world().get::<Transform>(other).unwrap().translation + Vec3::new(200.0, 2.0, 0.0);
+    let cam = app.world_mut().spawn((MainCamera { yaw: 0.0, pitch: 0.0 }, Transform::from_translation(far - Vec3::X * 195.0).looking_to(Vec3::NEG_X, Vec3::Y))).id();
+    for _ in 0..60 * 20 {
+        for mut i in app.world_mut().query::<&mut VehicleIntent>().iter_mut(app.world_mut()) {
+            i.brake = true;
+        }
+        app.update();
+    }
+    assert!(app.world().get::<Knocked>(other).is_some(), "a la vista se queda donde está");
+    *app.world_mut().get_mut::<Transform>(cam).unwrap() = Transform::from_translation(far);
+    (0..200).for_each(|_| app.update());
+    let w = app.world();
+    let ai = w.get::<AiCar>(other).expect("vuelve al tráfico");
+    assert!(w.resource::<Traffic>().0[0].index_of(ai.id as u32).is_some());
+    assert!(w.get::<Vehicle>(other).is_none() && *w.get::<RigidBody>(other).unwrap() == RigidBody::Kinematic);
+}

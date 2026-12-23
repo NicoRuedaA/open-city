@@ -158,7 +158,9 @@ fn ram_props(
             let hp = b.kind.max_hp();
             let damage = if b.kind.slides() { hp * speed / 16.0 } else { hp * 2.0 };
             out.write(CarHit { target: e, damage, dir: (flat / speed + Vec3::Y * 0.2).normalize(), speed: speed * 0.9 });
-            lv.0 *= spec.mass_kg / (spec.mass_kg + b.kind.mass_kg() * 0.35);
+            // Un seto se atraviesa: son ramas, no un bloque.
+            let share = if b.kind == PropKind::Hedge { 0.08 } else { 0.22 };
+            lv.0 *= spec.mass_kg / (spec.mass_kg + b.kind.mass_kg() * share);
         }
     }
 }

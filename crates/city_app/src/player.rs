@@ -27,7 +27,11 @@ const MOUSE_SENSITIVITY: f32 = 0.003;
 /// Rapidez con que la cámara vuelve detrás del vehículo (1/s).
 pub const CAM_FOLLOW_RATE: f32 = 2.0;
 /// Distancia de la cámara al vehículo (m), más la mitad de lo que pase de un turismo.
-pub const CAM_DISTANCE_VEHICLE_M: f32 = 7.0;
+pub const CAM_DISTANCE_VEHICLE_M: f32 = 6.0;
+/// Al volante: inclinación en marcha (baja, a la altura del techo) y lo que se
+/// adelanta el coche con el nitro (m).
+const CAM_PITCH_DRIVE: f32 = -0.13;
+const CAM_NITRO_M: f32 = 1.4;
 
 /// Vehículo que conduce el jugador (`None` = a pie).
 #[derive(Resource, Debug, Default, Clone, Copy)]
@@ -289,7 +293,7 @@ pub fn third_person_camera(
     }
     let Ok((pe, pt)) = player.single() else { return };
     // Conduciendo: la cámara vuelve detrás del vehículo cuando no se mueve el ratón.
-    if let Some((vt, _, v)) = driving.0.and_then(|v| vehicles.get(v).ok())
+    if let Some((vt, spec, v)) = driving.0.and_then(|v| vehicles.get(v).ok())
         && motion.delta == Vec2::ZERO
         && let Ok((mut c, _, _)) = cam.single_mut()
     {
@@ -299,6 +303,10 @@ pub fn third_person_camera(
         let target = (-f.x).atan2(-f.z) - slip * 0.5 * v.drift;
         let diff = (target - c.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         c.yaw += diff * (1.0 - (-(CAM_FOLLOW_RATE + v.speed_ms.abs() * 0.08) * time.delta_secs()).exp());
+        // En marcha baja poco a poco hasta ir casi a ras del techo.
+        let low = CAM_PITCH_DRIVE - (spec.size_m.y - VehicleSpec::CAR.size_m.y).max(0.0) * 0.08;
+        let rate = ((v.speed_ms.abs() - 4.0) / 12.0).clamp(0.0, 1.0) * 1.6;
+        c.pitch += (low - c.pitch) * (1.0 - (-rate * time.delta_secs()).exp());
     }
     if *zoom == 0.0 {
         *zoom = 1.0;
@@ -312,9 +320,9 @@ pub fn third_person_camera(
         && driving.0.is_none()
         && grip.kind == crate::weapon::WeaponKind::Launcher;
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
-        Some((v, (vt, spec, _))) => {
+        Some((v, (vt, spec, car))) => {
             let extra = spec.size_m - VehicleSpec::CAR.size_m;
-            (v, vt.translation + Vec3::Y * extra.y * 0.5, (CAM_DISTANCE_VEHICLE_M + extra.z * 0.9) * *zoom)
+            (v, vt.translation + Vec3::Y * extra.y * 0.5, (CAM_DISTANCE_VEHICLE_M + extra.z * 0.9 + if car.nitro_on { CAM_NITRO_M } else { 0.0 }) * *zoom)
         }
         None => (
             pe,
@@ -357,7 +365,8 @@ pub fn third_person_camera(
         Vec3::ZERO
     };
     let (dist_now, shoulder_now) = smooth.get_or_insert((distance, shoulder_want));
-    let k = 1.0 - (-time.delta_secs() * 9.0).exp();
+    // Al volante, más lento: con el nitro el coche se escapa y luego se le alcanza.
+    let k = 1.0 - (-time.delta_secs() * if driving.0.is_some() { 3.0 } else { 9.0 }).exp();
     *dist_now += (distance - *dist_now) * k;
     *shoulder_now = shoulder_now.lerp(shoulder_want, k);
     let shoulder = rot * *shoulder_now;

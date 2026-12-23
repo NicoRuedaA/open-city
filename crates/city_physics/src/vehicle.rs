@@ -53,6 +53,11 @@ const DOWNFORCE_PER_M: f32 = 0.00095;
 /// En el aire: gravedad de más (parte de g) y altura desde la que se endereza (m).
 const AIR_GRAVITY: f32 = 0.3;
 const AIR_ALIGN_M: f32 = 15.0;
+/// Rapidez (1/s) con la que el morro sigue a la ayuda de esquina.
+const CORNER_YAW: f32 = 8.0;
+/// Nitro: empujón mínimo por unidad de multiplicador (m/s²) y punta extra.
+const NITRO_MIN_MS2: f32 = 3.0;
+const NITRO_OVER: f32 = 1.15;
 /// Cambio brusco de velocidad (m/s en un paso) que cuenta como choque.
 const CRASH_MS: f32 = 3.0;
 /// Tiempo con la dirección mermada tras un choque y sin trompo contra un muro (s).
@@ -306,6 +311,7 @@ fn vehicle_forces(
             throttle: raw,
             steer: intent.steer.clamp(-1.0, 1.0),
             handbrake: intent.handbrake,
+            braking,
             slow: intent.slow,
         };
         st.drift.update(&motion, dt);
@@ -318,19 +324,23 @@ fn vehicle_forces(
         let along = if st.drift.level > 0.3 && speed > 0.0 { flat } else { speed };
         st.launch.update(&motion, st.gearbox.rpm, st.gearbox.shifting(), dt);
         st.nitro.update(intent.nitro, &motion, st.gearbox.gear, st.drift.level, spec.nitro.1, intent.slow, dt);
-        let mut pull = if st.launch.revving {
+        let pull = if st.launch.revving {
             st.gearbox.rev(raw, dt);
             0.0
         } else {
             st.gearbox.update(along, raw, spec.max_speed_ms, spec.drive_ms2, settled, st.launch.quality > 0.0, dt)
         };
-        // El nitro y la salida perfecta dan también el agarre para empujar, no
-        // para girar: con ese agarre en curva el coche volcaría.
-        let mut traction = 1.0 + 0.25 * st.launch.quality;
-        if st.nitro.on {
-            pull *= spec.nitro.0;
-            traction *= spec.nitro.0;
-        }
+        // La salida perfecta da también el agarre para empujar, no para girar:
+        // con ese agarre en curva el coche volcaría.
+        let traction = 1.0 + 0.25 * st.launch.quality;
+        // El nitro empuja desde el chasis y no por las ruedas: así se nota igual
+        // girando y en marchas largas. Al acercarse a la punta se apaga.
+        let boost = if st.nitro.on {
+            let left = ((spec.max_speed_ms * NITRO_OVER - flat) / (spec.max_speed_ms * 0.2)).clamp(0.0, 1.0);
+            (pull * (spec.nitro.0 - 1.0)).max(NITRO_MIN_MS2 * spec.nitro.0) * left
+        } else {
+            0.0
+        };
         let over = raw < 0.0 && speed < -MAX_REVERSE_MS;
         // Atascado contra un muro: gas y volante lo despegan sin maniobrar. Mientras
         // gira apenas empuja, y las ruedas no se resisten.
@@ -359,6 +369,9 @@ fn vehicle_forces(
         }
         let on_ground = vehicle.grounded.iter().filter(|g| **g).count();
 
+        // En marcha la rueda bloqueada resbala más: el freno de mano cruza el
+        // coche sin clavarlo; casi parado, sujeta.
+        let locked = LOCKED_GRIP * (1.0 - 0.5 * handling::smoothstep(6.0, 12.0, flat));
         let mut skidding = st.launch.revving && st.gearbox.rpm > 0.5;
         for i in 0..4 {
             if !vehicle.grounded[i] {
@@ -384,7 +397,7 @@ fn vehicle_forces(
             if intent.handbrake && rear {
                 // Rueda bloqueada: resbala contra la dirección en que se mueve.
                 let slide = wheel_fwd * v_long + wheel_side * v_side;
-                let f = (budget * LOCKED_GRIP).min(stop(slide.length()) * 0.5);
+                let f = (budget * locked).min(stop(slide.length()) * 0.5);
                 forces.apply_force_at_point(-slide.normalize_or_zero() * f, contact[i]);
                 skidding |= slide.length() > 3.0;
                 continue;
@@ -403,7 +416,8 @@ fn vehicle_forces(
             let mut brake = 0.0;
             if intent.brake || braking {
                 // Reparto con la carga: el eje que más pesa frena más.
-                brake += BRAKE_MS2 * load / G;
+                // Girando frena menos: la velocidad se guarda para la salida.
+                brake += BRAKE_MS2 * load / G * (1.0 - 0.7 * motion.brake_turn());
             } else if coasting {
                 // Casi parado y sin gas se queda quieto, también cuesta abajo.
                 brake += if flat < 0.6 { 2.0 } else { ENGINE_BRAKE_MS2 } * mass / 4.0;
@@ -426,6 +440,22 @@ fn vehicle_forces(
         forces.apply_force(-vel.with_y(0.0).normalize_or_zero() * drag * mass);
         if on_ground > 0 {
             forces.apply_force(-up * DOWNFORCE_PER_M * flat * flat * motion.slip.cos().max(0.4) * mass);
+        }
+
+        if boost > 0.0 && on_ground >= 2 {
+            forces.apply_force(fwd * boost * mass);
+        }
+        if driven && on_ground >= 3 && !stuck {
+            // Por el centro de masas, para que no vuelque, y con el giro a juego.
+            let pull = motion.corner_pull(intent.slow);
+            if pull != 0.0 {
+                let left = up.cross(vel.with_y(0.0)).normalize_or_zero();
+                forces.apply_force(left * pull * mass);
+                let want = pull.signum() * (spec.grip * G * 0.8 + pull.abs()) / flat.max(6.0);
+                if (want - yaw) * want > 0.0 {
+                    forces.apply_angular_acceleration(up * (want - yaw) * CORNER_YAW * (pull.abs() / 14.0).min(1.0) * (1.0 - motion.slip.abs() / 0.8).max(0.0));
+                }
+            }
         }
 
         if intent.slow && on_ground > 0 {

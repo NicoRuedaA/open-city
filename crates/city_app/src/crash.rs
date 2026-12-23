@@ -1,0 +1,172 @@
+//! Choques contra el tráfico. Los coches de la simulación no son cuerpos con
+//! peso: chocar con uno era como dar contra un muro. Justo antes de tocarlo se
+//! suelta y pasa a ser un coche físico más ligero que el que embiste, que sale
+//! girando y deja seguir. Cuando nadie mira, vuelve al tráfico.
+
+use crate::blast::{Burning, Wreck};
+use crate::driving::{spec_for, steal_car, Character, StolenCar, VehicleDamage};
+use crate::player::{Driving, MainCamera};
+use crate::police::PoliceCar;
+use crate::traffic::{unseen, AiCar, Traffic};
+use avian3d::prelude::*;
+use bevy::prelude::*;
+use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
+use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
+
+/// Peso y agarre del coche golpeado respecto a los suyos. Con esto quien
+/// embiste conserva entre la mitad y tres cuartos de su velocidad.
+const LIGHT: f32 = 0.25;
+const LOOSE: f32 = 0.45;
+/// Giro (rad/s) por m/s de choque y metro descentrado, y salto (parte de la velocidad).
+const SPIN: f32 = 0.16;
+const HOP: f32 = 0.06;
+/// Velocidad de encuentro (m/s) que saca a un coche de su ruta; por debajo es
+/// un roce de atasco. Una patrulla aguanta más: lleva a los agentes dentro.
+const KNOCK_MS: f32 = 2.5;
+const KNOCK_PATROL_MS: f32 = 8.0;
+/// Tiempo parado (s) antes de volver al tráfico, si no se le ve.
+const REJOIN_S: f32 = 12.0;
+
+/// Coche del tráfico sacado de su ruta por un choque.
+#[derive(Component, Debug)]
+pub struct Knocked {
+    sim: usize,
+    /// Cota y medidas que tenía en la simulación.
+    y: f32,
+    size: Vec3,
+    patrol: bool,
+    still_s: f32,
+    /// Dirección y velocidad del que viene, hasta que lo toca.
+    coming: Option<Vec3>,
+}
+
+/// Devuelve al coche golpeado su peso y agarre: al subirse vuelve a ser normal.
+pub fn restore(commands: &mut Commands, e: Entity, spec: VehicleSpec) {
+    commands.entity(e).remove::<Knocked>().insert((spec, Mass(spec.mass_kg)));
+}
+
+pub struct CrashPlugin;
+
+impl Plugin for CrashPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(FixedUpdate, (spin_out, knock_traffic).chain()).add_systems(Update, rejoin_traffic.run_if(crate::hud::not_paused));
+    }
+}
+
+/// Suelta los coches del tráfico que otro coche está a punto de tocar.
+#[allow(clippy::type_complexity)]
+pub fn knock_traffic(
+    mut commands: Commands,
+    spatial: SpatialQuery,
+    traffic: Option<ResMut<Traffic>>,
+    driving: Res<Driving>,
+    rams: Query<(Entity, &Transform, &LinearVelocity, &VehicleSpec), With<Vehicle>>,
+    targets: Query<(&AiCar, &Transform, &Collider, Option<&Character>, Has<PoliceCar>)>,
+    mut crimes: MessageWriter<crate::wanted::Crime>,
+) {
+    let Some(mut traffic) = traffic else { return };
+    let mut done: Vec<Entity> = Vec::new();
+    for (me, t, vel, spec) in &rams {
+        let flat = vel.0.with_y(0.0);
+        let speed = flat.length();
+        if speed < 1.0 {
+            continue;
+        }
+        // Unos cuatro pasos de física: da tiempo a que tenga su peso al tocarlo.
+        let ahead = speed * 0.06 + 0.2;
+        let shape = Collider::cuboid(spec.size_m.x + 0.15, spec.size_m.y, spec.size_m.z + 0.2);
+        for e in spatial.shape_intersections(&shape, t.translation + flat / speed * ahead, t.rotation, &SpatialQueryFilter::from_excluded_entities([me])) {
+            let Ok((ai, at, col, who, patrol)) = targets.get(e) else { continue };
+            let Some(size) = col.shape_scaled().as_cuboid().map(|c| Vec3::from(c.half_extents) * 2.0) else { continue };
+            // El autobús sí que para a cualquiera.
+            if size.z > 7.0 || done.contains(&e) {
+                continue;
+            }
+            let sim = &traffic.0[ai.sim];
+            let own = sim.index_of(ai.id as u32).map_or(0.0, |i| sim.vehicles[i].v);
+            let meet = flat - at.rotation * Vec3::NEG_Z * own;
+            if meet.length() < if patrol { KNOCK_PATROL_MS } else { KNOCK_MS } {
+                continue;
+            }
+            let whole = who.map_or_else(|| spec_for(col), |c| c.0);
+            let light = VehicleSpec { mass_kg: whole.mass_kg * LIGHT, grip: whole.grip * LOOSE, ..whole };
+            let knocked = Knocked { sim: ai.sim, y: ai.y, size, patrol, still_s: 0.0, coming: Some(meet) };
+            if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, at, light, f32::INFINITY).is_none() {
+                continue;
+            }
+            commands.entity(e).remove::<PoliceCar>().insert((knocked, VehicleIntent { brake: true, ..default() }));
+            done.push(e);
+            if driving.0 == Some(me) && speed > 7.0 {
+                crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Collision, pos: t.translation });
+            }
+        }
+    }
+}
+
+/// Al tocarlo, el golpeado gira según lo descentrado del golpe y da un salto.
+/// La física sola lo empuja de lado sin apenas girarlo.
+pub fn spin_out(mut hits: MessageReader<CollisionStart>, mut cars: Query<(&mut Knocked, &Transform, &mut LinearVelocity, &mut AngularVelocity)>, others: Query<&Transform, With<Vehicle>>) {
+    for hit in hits.read() {
+        for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
+            let (Ok((mut k, t, mut lv, mut av)), Ok(o)) = (cars.get_mut(e), others.get(other)) else { continue };
+            let Some(meet) = k.coming.take() else { continue };
+            // El golpe cae a medio camino entre los dos centros.
+            let lever = ((o.translation - t.translation) * 0.5).cross(meet.normalize_or_zero()).y;
+            av.0.y += lever * meet.length() * SPIN;
+            lv.0.y += meet.length() * HOP;
+        }
+    }
+}
+
+/// El que lleva un rato parado y no se ve vuelve a circular, ya arreglado; así
+/// las calles ni se vacían ni se llenan de coches cruzados.
+#[allow(clippy::type_complexity)]
+pub fn rejoin_traffic(
+    time: Res<Time>,
+    mut commands: Commands,
+    traffic: Option<ResMut<Traffic>>,
+    driving: Res<Driving>,
+    cam: Query<&Transform, With<MainCamera>>,
+    mut cars: Query<(Entity, &mut Knocked, &Transform, &LinearVelocity, &VehicleDamage, &StolenCar, Has<crate::dents::Dents>), (Without<Wreck>, Without<Burning>)>,
+    mut parts: Query<&mut Transform, (Without<Knocked>, Without<MainCamera>)>,
+) {
+    let (Some(mut traffic), Ok(cam)) = (traffic, cam.single()) else { return };
+    for (e, mut k, t, vel, dmg, stolen, dented) in &mut cars {
+        k.still_s = if vel.0.length() < 0.4 { k.still_s + time.delta_secs() } else { 0.0 };
+        if k.still_s < REJOIN_S || driving.0 == Some(e) || !unseen(cam, t.translation) {
+            continue;
+        }
+        // La patrulla la repone la policía; al de chapa hundida no se le puede arreglar.
+        if k.patrol || dented {
+            commands.entity(e).despawn();
+            continue;
+        }
+        let sim = &mut traffic.0[k.sim];
+        let first = sim.graph.lanes[0].id;
+        let id = sim.add_vehicle(first, 0.0, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M, f32::INFINITY);
+        if !sim.relocate(id, [cam.translation.x, cam.translation.z], 70.0) {
+            sim.remove(id);
+            k.still_s = REJOIN_S - 2.0;
+            continue;
+        }
+        let Some(i) = sim.index_of(id) else { continue };
+        let (c, d) = sim.pose(&sim.vehicles[i]);
+        for (part, orig) in &dmg.parts {
+            if let Ok(mut p) = parts.get_mut(*part) {
+                *p = orig.with_translation(orig.translation + Vec3::Y * stolen.0);
+            }
+        }
+        commands
+            .entity(e)
+            .remove::<(Vehicle, VehicleIntent, VehicleSpec, VehicleDamage, StolenCar, Knocked)>()
+            .remove::<(Mass, CenterOfMass, AngularDamping, CollisionEventsEnabled, SleepingDisabled)>()
+            .insert((
+                AiCar { sim: k.sim, id: id as usize, y: k.y, stealable: true },
+                RigidBody::Kinematic,
+                Collider::cuboid(k.size.x, k.size.y, k.size.z),
+                LinearVelocity::ZERO,
+                AngularVelocity::ZERO,
+                Transform::from_xyz(c[0], k.y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+            ));
+    }
+}

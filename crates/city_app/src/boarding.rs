@@ -73,6 +73,7 @@ pub fn enter_exit_vehicle(
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
     vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>), (With<Vehicle>, Without<PlayerCharacter>)>,
     ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&crate::driving::Character>), Without<PlayerCharacter>>,
+    knocked: Query<(&Collider, Option<&crate::driving::Character>), With<crate::crash::Knocked>>,
     mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
@@ -132,6 +133,9 @@ pub fn enter_exit_vehicle(
             (e, true)
         }
     };
+    if let Ok((col, who)) = knocked.get(v) {
+        crate::crash::restore(&mut commands, v, who.map_or_else(|| spec_for(col), |c| c.0));
+    }
     driving.0 = Some(v);
     // La cámara se coloca detrás del vehículo al subir.
     if let Ok(mut c) = cam.single_mut() {

@@ -50,7 +50,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::Vehicle;
+use city_physics::vehicle::{Vehicle, VehicleSpec};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -999,8 +999,8 @@ fn hud_update(
     grip: Res<GripState>,
     ammo: Res<Ammo>,
     alert: Res<Alert>,
-    (driving, shake): (Res<Driving>, Res<crate::shake::CameraShake>),
-    cars: Query<(&Vehicle, &VehicleDamage)>,
+    (driving, shake, slow): (Res<Driving>, Res<crate::shake::CameraShake>, Option<Res<crate::boost::SlowMotion>>),
+    cars: Query<(&Vehicle, &VehicleDamage, &VehicleSpec)>,
     player: Query<&Transform, With<PlayerCharacter>>,
     mut texts: Query<(&HudText, &mut Text, &mut Node), Without<HealthFill>>,
     mut fill: Query<(&mut Node, &mut BackgroundColor), With<HealthFill>>,
@@ -1034,13 +1034,18 @@ fn hud_update(
         ammo.mag[grip.kind.index()],
         alert.0.level
     );
-    let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg)| {
+    let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg, spec)| {
         let drift = if v.drift > 0.5 && v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
         let gear = if v.gear < 0 { "R".to_string() } else { format!("{}ª", v.gear) };
         let speed = v.speed_ms.hypot(v.slip_ms) * 3.6;
-        format!("{speed:.0} km/h | {gear} | estado {:.0}%{drift}", dmg.health * 100.0)
+        format!("{} | {speed:.0} km/h | {gear} | estado {:.0}%{drift}", spec.name, dmg.health * 100.0)
     });
-    let hints = if driving.0.is_some() {
+    // En cámara lenta la pantalla se queda limpia: solo su barra bajo el coche.
+    let clean = driving.0.is_some() && slow.is_some_and(|s| s.active);
+    let speed = if clean { String::new() } else { speed };
+    let hints = if clean {
+        ""
+    } else if driving.0.is_some() {
         "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - F: bajar"
     } else {
         "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo"

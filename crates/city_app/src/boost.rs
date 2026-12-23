@@ -1,12 +1,16 @@
 //! Ayudas del conductor: cámara lenta (C), nitro (Mayús) y salida perfecta.
 //! La física está en `city_physics::vehicle`; aquí van el reloj del juego, las
-//! barras de carga y las llamas del escape.
+//! barras de carga, las llamas del escape, las estelas y los bordes borrosos.
 
-use crate::player::{Driving, Notice};
+use crate::player::{Driving, MainCamera, Notice};
+use bevy::asset::RenderAssetUsages;
+use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::time::{Fixed, Real, Virtual};
 use city_physics::vehicle::{handling::LAUNCH_REVS, Vehicle, VehicleSpec};
 use city_render::destruction::Puff;
+use city_render::speed_blur::SpeedBlur;
+use std::collections::VecDeque;
 
 /// Velocidad del reloj en cámara lenta y lo que dura una carga (s de reloj real).
 const SLOW_RATE: f32 = 0.35;
@@ -38,8 +42,10 @@ pub struct BoostPlugin;
 impl Plugin for BoostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SlowMotion>()
-            .add_systems(Startup, spawn_gauges)
-            .add_systems(Update, ((slow_motion, flames, announce).run_if(crate::hud::not_paused), show_gauges).chain());
+            .add_systems(Startup, (spawn_gauges, spawn_trails))
+            .add_systems(Update, ((slow_motion, flames, announce).run_if(crate::hud::not_paused), show_gauges).chain())
+            // Con el coche y la cámara ya en su sitio de este fotograma.
+            .add_systems(PostUpdate, (trails, edge_blur).before(TransformSystems::Propagate));
     }
 }
 
@@ -98,6 +104,140 @@ fn flames(time: Res<Time>, mut wait: Local<f32>, mut commands: Commands, cars: Q
     }
 }
 
+// ------------------------------------------------------- estelas y desenfoque
+
+/// Puntos de cada estela, su largo (m) y su medio ancho (m). El largo no llega
+/// a la cámara, que va a unos 4 m del maletero.
+const TRAIL_POINTS: usize = 14;
+const TRAIL_M: f32 = 3.6;
+const TRAIL_HALF_M: f32 = 0.045;
+
+/// Estelas rojas de los pilotos con el nitro: por dónde han pasado.
+#[derive(Component, Default)]
+struct Trails {
+    past: [VecDeque<Vec3>; 2],
+    /// Brillo [0, 1]: aparecen y se apagan poco a poco.
+    glow: f32,
+}
+
+fn trail_mesh() -> Mesh {
+    let n = TRAIL_POINTS * 4;
+    let mut idx = Vec::new();
+    for side in 0..2u32 {
+        for i in 0..TRAIL_POINTS as u32 - 1 {
+            let a = (side * TRAIL_POINTS as u32 + i) * 2;
+            idx.extend([a, a + 1, a + 2, a + 2, a + 1, a + 3]);
+        }
+    }
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; n])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; n])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; n])
+        .with_inserted_indices(Indices::U32(idx))
+}
+
+fn spawn_trails(mut commands: Commands, meshes: Option<ResMut<Assets<Mesh>>>, materials: Option<ResMut<Assets<StandardMaterial>>>) {
+    let (Some(mut meshes), Some(mut materials)) = (meshes, materials) else { return };
+    commands.spawn((
+        Name::new("estelas"),
+        Trails::default(),
+        Mesh3d(meshes.add(trail_mesh())),
+        MeshMaterial3d(materials.add(StandardMaterial { unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, fog_enabled: false, ..default() })),
+        bevy::camera::visibility::NoFrustumCulling,
+        bevy::light::NotShadowCaster,
+        Transform::default(),
+        Visibility::Hidden,
+    ));
+}
+
+/// Deja solo los últimos `max_m` metros recorridos, del más nuevo al más viejo.
+fn trim_trail(past: &mut VecDeque<Vec3>, max_m: f32) {
+    let mut run = 0.0;
+    let mut keep = past.len();
+    for i in 1..past.len() {
+        run += past[i].distance(past[i - 1]);
+        if run > max_m {
+            keep = i + 1;
+            break;
+        }
+    }
+    past.truncate(keep.min(TRAIL_POINTS * 4));
+}
+
+fn trails(
+    time: Res<Time>,
+    driving: Res<Driving>,
+    cam: Query<&Transform, With<MainCamera>>,
+    cars: Query<(&Transform, &Vehicle, &VehicleSpec)>,
+    meshes: Option<ResMut<Assets<Mesh>>>,
+    mut q: Query<(&mut Trails, &Mesh3d, &mut Visibility)>,
+) {
+    let (Some(mut meshes), Ok((mut tr, mesh, mut vis)), Ok(cam)) = (meshes, q.single_mut(), cam.single()) else { return };
+    let car = driving.0.and_then(|e| cars.get(e).ok());
+    let goal = if car.is_some_and(|(_, v, _)| v.nitro_on) { 1.0 } else { 0.0 };
+    tr.glow += (goal - tr.glow) * (1.0 - (-time.delta_secs() * 7.0).exp());
+    let Some((t, _, spec)) = car.filter(|_| tr.glow > 0.02) else {
+        vis.set_if_neq(Visibility::Hidden);
+        tr.past = default();
+        return;
+    };
+    vis.set_if_neq(Visibility::Inherited);
+    let (mut pos, mut col) = (Vec::with_capacity(TRAIL_POINTS * 4), Vec::with_capacity(TRAIL_POINTS * 4));
+    let glow = tr.glow;
+    for (past, x) in tr.past.iter_mut().zip([-0.66f32, 0.66]) {
+        let lamp = t.transform_point(Vec3::new(x, -0.12, spec.size_m.z / 2.0 - 0.02));
+        // Un salto grande es otro coche o una recolocación.
+        if past.front().is_some_and(|p| p.distance(lamp) > 8.0) {
+            past.clear();
+        }
+        if past.front().is_none_or(|p| p.distance(lamp) > 0.02) {
+            past.push_front(lamp);
+        }
+        trim_trail(past, TRAIL_M);
+        for i in 0..TRAIL_POINTS {
+            // Repartidos por lo guardado; sin historia, todos juntos en el piloto.
+            let k = i as f32 / (TRAIL_POINTS - 1) as f32;
+            let at = k * (past.len() - 1) as f32;
+            let (a, b) = (at.floor() as usize, at.ceil() as usize);
+            let p = past[a].lerp(past[b], at.fract());
+            let along = past[a.saturating_sub(1)] - past[(b + 1).min(past.len() - 1)];
+            let side = along.cross(cam.translation - p).normalize_or_zero() * TRAIL_HALF_M * (1.0 - 0.6 * k);
+            let fade = (1.0 - k).powi(2) * glow;
+            for s in [-side, side] {
+                pos.push((p + s).to_array());
+                col.push([2.6 * fade, 0.10 * fade, 0.06 * fade, fade]);
+            }
+        }
+    }
+    if let Some(mut m) = meshes.get_mut(&mesh.0) {
+        m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+        m.insert_attribute(Mesh::ATTRIBUTE_COLOR, col);
+    }
+}
+
+/// Fuerza del desenfoque: nada en ciudad tranquila, suave a partir de 80 km/h
+/// y claro con el nitro.
+fn blur_for(speed_ms: f32, nitro: bool) -> f32 {
+    let fast = ((speed_ms - 22.0) / 38.0).clamp(0.0, 1.0) * 0.6;
+    fast + if nitro { 0.4 } else { 0.0 }
+}
+
+fn edge_blur(time: Res<Time>, mut commands: Commands, driving: Res<Driving>, cars: Query<&Vehicle>, mut cam: Query<(Entity, Option<&mut SpeedBlur>), With<MainCamera>>, mut now: Local<f32>) {
+    let goal = driving.0.and_then(|e| cars.get(e).ok()).map_or(0.0, |v| blur_for(v.speed_ms.hypot(v.slip_ms), v.nitro_on));
+    *now += (goal - *now) * (1.0 - (-time.delta_secs() * 5.0).exp());
+    let Ok((e, blur)) = cam.single_mut() else { return };
+    match blur {
+        Some(_) if *now < 0.01 => {
+            commands.entity(e).remove::<SpeedBlur>();
+        }
+        Some(mut b) => b.params.x = *now,
+        None if *now >= 0.01 => {
+            commands.entity(e).insert(SpeedBlur { params: Vec4::new(*now, 0.0, 0.0, 0.0) });
+        }
+        None => {}
+    }
+}
+
 fn announce(driving: Res<Driving>, cars: Query<&Vehicle>, mut on: Local<bool>, mut notice: MessageWriter<Notice>) {
     let launch = driving.0.and_then(|e| cars.get(e).ok()).map_or(0.0, |v| v.launch);
     if launch > 0.0 && !*on {
@@ -110,6 +250,10 @@ fn announce(driving: Res<Driving>, cars: Query<&Vehicle>, mut on: Local<bool>, m
 
 #[derive(Component)]
 struct Gauges;
+
+/// Barra única bajo el coche, lo único que se ve en cámara lenta.
+#[derive(Component)]
+struct SlowBar;
 
 /// Relleno y nombre de cada barra.
 #[derive(Component, Clone, Copy, PartialEq)]
@@ -127,6 +271,7 @@ fn spawn_gauges(mut commands: Commands) {
     if std::env::var_os("OC_HIDE_HUD").is_some() {
         return;
     }
+    spawn_slow_bar(&mut commands);
     let root = Node {
         position_type: PositionType::Absolute,
         right: Val::Px(16.0),
@@ -156,17 +301,39 @@ fn spawn_gauges(mut commands: Commands) {
     });
 }
 
+fn spawn_slow_bar(commands: &mut Commands) {
+    let root = Node {
+        position_type: PositionType::Absolute,
+        left: Val::Percent(50.0),
+        bottom: Val::Percent(14.0),
+        width: Val::Px(260.0),
+        height: Val::Px(7.0),
+        margin: UiRect::left(Val::Px(-130.0)),
+        border_radius: BorderRadius::all(Val::Px(4.0)),
+        ..default()
+    };
+    commands.spawn((SlowBar, root, BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.45)), ZIndex(20), Visibility::Hidden)).with_children(|bar| {
+        let fill = Node { width: Val::Percent(100.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() };
+        bar.spawn((Gauge::Slow, fill, BackgroundColor(Color::WHITE)));
+    });
+}
+
 fn show_gauges(
     driving: Res<Driving>,
     slow: Res<SlowMotion>,
     cars: Query<(&Vehicle, &VehicleSpec)>,
     mut root: Query<&mut Visibility, With<Gauges>>,
+    mut single: Query<&mut Visibility, (With<SlowBar>, Without<Gauges>)>,
     mut rows: Query<(&GaugeRow, &mut Node), Without<Gauge>>,
     mut fills: Query<(&Gauge, &mut Node, &mut BackgroundColor)>,
 ) {
     let Ok(mut vis) = root.single_mut() else { return };
     let car = driving.0.and_then(|e| cars.get(e).ok());
-    vis.set_if_neq(if car.is_some() { Visibility::Inherited } else { Visibility::Hidden });
+    let show = |on: bool| if on { Visibility::Inherited } else { Visibility::Hidden };
+    vis.set_if_neq(show(car.is_some() && !slow.active));
+    if let Ok(mut bar) = single.single_mut() {
+        bar.set_if_neq(show(car.is_some() && slow.active));
+    }
     let Some((v, spec)) = car else { return };
     for (row, mut node) in &mut rows {
         let display = if row.0 == Gauge::Nitro && spec.nitro.1 <= 0.0 { Display::None } else { Display::Flex };
@@ -196,6 +363,16 @@ fn show_gauges(
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn trails_never_reach_the_camera_and_blur_waits_for_speed() {
+        let mut past: VecDeque<Vec3> = (0..40).map(|i| Vec3::Z * i as f32 * 0.5).collect();
+        trim_trail(&mut past, TRAIL_M);
+        let len = past.back().unwrap().distance(past[0]);
+        assert!((TRAIL_M..TRAIL_M + 0.51).contains(&len), "{len}");
+        assert_eq!(blur_for(15.0, false), 0.0, "a 54 km/h se ve nítido");
+        assert!(blur_for(20.0, true) > 0.3 && blur_for(60.0, true) <= 1.0);
+    }
 
     /// La cámara lenta frena el reloj, se agota y devuelve el paso de la física.
     #[test]

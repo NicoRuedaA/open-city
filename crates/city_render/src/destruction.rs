@@ -534,8 +534,9 @@ pub fn add_leaf_visuals(
     }
 }
 
-pub fn step_leaves(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Leaf, &mut Transform)>) {
+pub fn step_leaves(time: Res<Time>, mut commands: Commands, cam: Query<&GlobalTransform, With<Camera3d>>, mut q: Query<(Entity, &mut Leaf, &mut Transform)>) {
     let dt = time.delta_secs();
+    let eye = cam.iter().next().map(|c| c.translation());
     let extra = q.iter().count().saturating_sub(MAX_LEAVES);
     for (i, (e, mut l, mut t)) in q.iter_mut().enumerate() {
         l.age += dt;
@@ -544,7 +545,9 @@ pub fn step_leaves(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity
             commands.entity(e).despawn();
             continue;
         }
-        t.scale = Vec3::splat(l.size * ((life - l.age) / 1.5).clamp(0.02, 1.0));
+        // Pegada a la cámara taparía media pantalla: encoge hasta desaparecer.
+        let near = eye.map_or(1.0, |e| ((e.distance(t.translation) - 1.5) / 3.5).clamp(0.0, 1.0));
+        t.scale = Vec3::splat(l.size * near * ((life - l.age) / 1.5).clamp(0.02, 1.0));
         if t.translation.y <= 0.03 && l.vel.y <= 0.0 {
             continue;
         }

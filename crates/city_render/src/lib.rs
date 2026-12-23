@@ -15,6 +15,7 @@ pub mod polyhaven;
 pub mod district;
 pub mod roads;
 pub mod rubble;
+pub mod speed_blur;
 pub(crate) mod shape;
 pub mod water;
 
@@ -47,6 +48,8 @@ impl Plugin for CityRenderPlugin {
                     fx.chunk_material = materials.add(rubble::material(&assets));
                 },
             );
+            bevy::asset::embedded_asset!(app, "speed_blur.wesl");
+            app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<speed_blur::SpeedBlur>::default());
             bevy::asset::embedded_asset!(app, "water.wesl");
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
                 .add_systems(Update, (water::dress_pool, water::splash).chain());
