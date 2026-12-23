@@ -110,7 +110,7 @@ impl Builder<'_, '_, '_> {
     fn pane(&mut self, foot: Vec3, size: Vec2, yaw: f32, door: f32) -> Entity {
         let at = foot + Vec3::Y * size.y / 2.0;
         self.prop(PropKind::Glass, at, size.y, |b| {
-            shopfront(b, foot, size.x, size.y, yaw, door);
+            shopfront(b, foot, size.x, size.y, yaw, door, None);
             b.collider_rot(at, size.extend(0.12), Quat::from_rotation_y(yaw));
         })
     }

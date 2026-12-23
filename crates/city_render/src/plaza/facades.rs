@@ -138,6 +138,9 @@ impl Builder<'_, '_, '_> {
         let plain = || StandardMaterial { base_color: tint, perceptual_roughness: 0.6, ..default() };
         let mat = src.look.and_then(|l| dressed(self.assets, l.name, tint)).unwrap_or_else(plain);
         let h = self.materials.add(mat);
+        if key == crate::glass::NAME {
+            crate::glass::Panes::note(self.commands, &h);
+        }
         self.facades.materials.insert(key, h.clone());
         h
     }

@@ -119,6 +119,10 @@ impl Buf {
     }
 }
 
+/// Malla unida de una fachada en pie.
+#[derive(Component)]
+pub struct Joined;
+
 type Prims<'w, 's> = Query<'w, 's, (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static GlobalTransform)>;
 
 /// Mallas unidas de unas piezas, por material. `None` si alguna no se puede.
@@ -189,7 +193,7 @@ pub fn build_batches(
             for (id, mut buf) in bufs {
                 let Some(mat) = buf.material.take() else { continue };
                 let mesh = meshes.add(buf.into_mesh());
-                let part = commands.spawn((Name::new("fachada unida"), Mesh3d(mesh.clone()), MeshMaterial3d(mat), ChildOf(root))).id();
+                let part = commands.spawn((Name::new("fachada unida"), Joined, Mesh3d(mesh.clone()), MeshMaterial3d(mat), ChildOf(root))).id();
                 group.parts.insert(id, (part, mesh));
             }
             for e in &group.nodes {

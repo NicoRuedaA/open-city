@@ -15,9 +15,11 @@ hoyos, cantos gastados, chorretones). Escribe en assets/materials/propios/:
 - `suelo_parque_*`: césped y tierra pisada, dos capas con su altura en el azul
   del arm. El orden es el de `lawn.wesl`.
 - `lona_*`: lona de toldo, de tono neutro.
+- `tienda_fondo`, `tienda_muestra`: lo que se ve tras los escaparates, una capa
+  por rótulo (ver tiendas.py y `glass.wesl`).
 - `suciedad_*`: hoja de 4×4 manchas de suelo con transparencia.
 
-Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra suciedad interiores fachada parque lona]
+Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra suciedad interiores fachada parque lona tiendas]
 Requiere numpy, ffmpeg y KTX-Software (ver import_polyhaven.py).
 """
 import hashlib, json, subprocess, sys, tempfile
@@ -26,6 +28,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import tiendas as shops
 from import_polyhaven import ktx_dir, write_png
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -731,6 +734,12 @@ def lona(tmp, n=1024, tile_m=1.6):
     save("lona", [(neutral(c), nor, arm)], tmp)
 
 
+def tiendas(tmp):
+    """Ocho tiendas tras el cristal: pared del fondo y género expuesto."""
+    bc7("tienda_fondo", [shops.fondo(k).astype(np.float32) for k in range(8)], True, tmp)
+    bc7("tienda_muestra", [shops.muestra(k) for k in range(8)], True, tmp)
+
+
 # ------------------------------------------------------------ suciedad
 def suciedad(tmp, n=512):
     """Hoja de 4×4 manchas. Por filas: aceite, grietas, chicles y goteos,
@@ -812,7 +821,7 @@ def suciedad(tmp, n=512):
 
 
 def main():
-    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "suciedad": suciedad, "interiores": interiores, "fachada": fachada, "parque": parque_suelo, "lona": lona}
+    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "suciedad": suciedad, "interiores": interiores, "fachada": fachada, "parque": parque_suelo, "lona": lona, "tiendas": tiendas}
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or list(jobs):
         print(name)

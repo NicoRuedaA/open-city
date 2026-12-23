@@ -121,6 +121,10 @@ struct Palette {
     losas: Handle<StandardMaterial>,
     agua_tex: Handle<StandardMaterial>,
     glass_shop: Handle<StandardMaterial>,
+    /// Luna con una tienda dibujada detrás (`crate::glass`).
+    glass_deep: Handle<StandardMaterial>,
+    /// Luna de verdad transparente: detrás hay un interior.
+    glass_clear: Handle<StandardMaterial>,
     rotulo_terminus: Handle<StandardMaterial>,
     rotulo_soller: Handle<StandardMaterial>,
     rotulo_intermodal: Handle<StandardMaterial>,
@@ -732,6 +736,15 @@ pub fn spawn_plaza(
             uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(0.8)),
             ..default()
         }),
+        glass_deep: materials.add(StandardMaterial { base_color: Color::srgb(0.10, 0.16, 0.20), perceptual_roughness: 0.08, ..default() }),
+        glass_clear: materials.add(StandardMaterial {
+            // El color ya va multiplicado por la transparencia: el cristal
+            // apenas tiñe, pero refleja el cielo entero.
+            base_color: Color::linear_rgba(0.006, 0.010, 0.009, 0.16),
+            alpha_mode: AlphaMode::Premultiplied,
+            perceptual_roughness: 0.05,
+            ..default()
+        }),
         glass_shop: materials.add(StandardMaterial {
             base_color: Color::srgb(0.10, 0.16, 0.20),
             perceptual_roughness: 0.18,
@@ -771,6 +784,7 @@ pub fn spawn_plaza(
         kit_meshes: Default::default(),
         shared_meshes: Default::default(),
     };
+    crate::glass::Panes::note(b.commands, &b.pal.glass_deep);
     ground(&mut b);
     skyline::skyline(&mut b);
     monument::monument(&mut b);
@@ -1011,17 +1025,16 @@ fn terminus_facade(b: &mut Builder) {
 
 /// Escaparate de aluminio oscuro: zócalo, montante alto, lunas y una puerta de
 /// dos hojas en el centro si `door` (su ancho) no es cero. `at` es el centro de la base, `yaw` hacia dónde mira.
-fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door: f32) {
+/// `shop` es la tienda que se dibuja detrás; sin ella, la luna es transparente.
+fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door: f32, shop: Option<u32>) {
     let rot = Quat::from_rotation_y(yaw);
     let frame = b.pal.marco_torre.clone();
-    let glass = b.pal.glass_shop.clone();
     let metal = b.pal.white.clone();
     // Todo en una malla por material: suelto eran más de diez piezas por luna.
     let mut parts: Vec<halls::Part> = Vec::new();
     let mut bar = |x: f32, y: f32, z: f32, size: Vec3, m: &Handle<StandardMaterial>| {
         parts.push((m.clone(), at + rot * Vec3::new(x, y, z), size, rot));
     };
-    bar(0.0, height / 2.0, 0.0, Vec3::new(width, height, 0.04), &glass);
     let side = (width - door) / 2.0;
     for s in [-1.0f32, 1.0] {
         let x = s * (door + side) / 2.0;
@@ -1047,8 +1060,15 @@ fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door:
         bar(0.0, 2.2, 0.04, Vec3::new(width, 0.07, 0.10), &frame);
     }
     b.assembly(at, &parts, None);
+    let (mesh, glass, out) = match shop {
+        Some(k) => (crate::glass::pane_mesh(Vec2::new(width, height), k), b.pal.glass_deep.clone(), 0.02),
+        None => (Builder::box_mesh(Vec3::new(width, height, 0.02)).translated_by(Vec3::Y * height / 2.0), b.pal.glass_clear.clone(), 0.0),
+    };
+    let tf = Transform::from_translation(at + rot * Vec3::Z * out).with_rotation(rot);
+    // El sol entra por el cristal.
+    let e = b.commands.spawn((PlazaPiece, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(glass), tf, bevy::light::NotShadowCaster)).id();
+    b.adopt(e, tf);
 }
-
 
 /// Masa de manzana de relleno (declarada: sin parcela ni interior) para que
 /// las manzanas del borde tengan la densidad que se ve en la aérea: bloques
@@ -1194,7 +1214,7 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
         &glass,
     );
     for i in 0..4 {
-        shopfront(b, Vec3::new(cx - 9.75 + i as f32 * 6.5, 0.0, cz + 10.03), 6.4, 2.2, 0.0, 1.8);
+        shopfront(b, Vec3::new(cx - 9.75 + i as f32 * 6.5, 0.0, cz + 10.03), 6.4, 2.2, 0.0, 1.8, Some([1, 4, 8, 1][i]));
     }
     b.box_at(Vec3::new(cx, 3.05, cz + 9.6), Vec3::new(26.0, 1.7, 0.9), &celosia);
     let rotulo = b.pal.rotulo_intermodal.clone();
@@ -1352,7 +1372,7 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     for i in 0..3 {
         let x = cx - 4.6 + i as f32 * 5.0;
         let z = cz + 8.32;
-        shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0, 1.8);
+        shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0, 1.8, Some([1, 4, 3][i]));
         b.awning(Vec3::new(x, 3.75, z + 0.97), Vec2::new(4.8, 1.9), 0.32, awnings::RED);
         b.panel(Vec3::new(x, 4.55, z + 0.08), 4.2, 0.7, Quat::IDENTITY, &signs[i % signs.len()]);
         terrace(b, x, z + 3.4, 0.0, i % 2 == 0);

@@ -10,7 +10,7 @@ use city_proto::{FacadeStyle, FacadeTone, ImportedBuilding, ManifestNode, Manife
 
 mod palma;
 
-pub use palma::{module as facade_module, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
+pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
 
 /// v8: paleta apagada (fachadas desaturadas/oscurecidas, teja marrón
 /// apagada con variación por edificio, azotea gris cálida), casetones y
@@ -36,7 +36,9 @@ pub use palma::{module as facade_module, Module as FacadeModule, PARAPET_H as FA
 ///
 /// v15: al suelo de la planta baja le faltaba la cara de arriba y se veía el
 /// pavimento de la calle.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 15;
+///
+/// v16: los cristales dicen lo que mide su hueco y qué hay detrás.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 16;
 
 /// Rangos de id de las piezas que no son paños de fachada.
 const SLAB_IDS: u32 = 1_000_000;

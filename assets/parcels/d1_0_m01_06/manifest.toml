@@ -15,7 +15,7 @@ provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atr
 [source]
 kind = "imported"
 seed = 1106
-generator_version = 15
+generator_version = 16
 place = "Manzana oeste, Plaça d'Espanya, Palma"
 origin_lon_lat = [2.652061, 39.576481]
 rotation_deg = 0.00

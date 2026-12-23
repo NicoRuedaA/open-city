@@ -15,6 +15,8 @@ Texturas calculadas por `python3 tools/materials/generate_realista.py` (sin foto
 | `ladrillo`, `hormigon` | Tabiques y forjados a la vista | 1,4 m |
 | `suelo_parque` | Césped y tierra pisada del parque y la mediana (dos capas, orden de `lawn.wesl`; el azul del `arm` es la altura) | 2,4 m |
 | `lona` | Toldos y sombrillas | 1,6 m |
+| `tienda_fondo` | Pared del fondo de las ocho tiendas que se ven tras los cristales, una capa por rótulo (`tools/materials/tiendas.py`, `glass.wesl`) | 6 × 3 m |
+| `tienda_muestra` | Lo expuesto junto al cristal en esas tiendas, con transparencia | 3 × 1,5 m |
 | `suciedad` | Manchas del suelo (4×4): aceite, grietas, chicles, cercos de agua, hojas y frenazos | por mancha |
 
 CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

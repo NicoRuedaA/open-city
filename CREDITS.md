@@ -95,7 +95,7 @@ Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celo
 
 ## Materiales realistas propios (CC0)
 
-Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, interiores (parqué, baldosa hidráulica, azulejo, madera y pared pintada), césped y tierra del parque, lona de los toldos y suciedad del suelo: texturas propias del proyecto, calculadas por `tools/materials/generate_realista.py` sin fotos ni material de terceros, licencia CC0-1.0. Hashes en `assets/materials/propios/manifiesto.json`.
+Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, interiores (parqué, baldosa hidráulica, azulejo, madera y pared pintada), césped y tierra del parque, tiendas tras los escaparates, lona de los toldos y suciedad del suelo: texturas propias del proyecto, calculadas por `tools/materials/generate_realista.py` sin fotos ni material de terceros, licencia CC0-1.0. Hashes en `assets/materials/propios/manifiesto.json`.
 
 ## Personajes Rocketbox
 

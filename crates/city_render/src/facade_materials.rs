@@ -116,6 +116,7 @@ pub fn dress_facades(
     mut commands: Commands,
     assets: Res<AssetServer>,
     mut shared: ResMut<FacadeMaterials>,
+    mut panes: ResMut<crate::glass::Panes>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut parts: Query<(Entity, &GltfMaterialName, &mut MeshMaterial3d<StandardMaterial>), Added<GltfMaterialName>>,
 ) {
@@ -133,6 +134,9 @@ pub fn dress_facades(
         let Some(tint) = materials.get(&mat.0).map(|m| m.base_color) else { continue };
         let Some(new) = dressed(&assets, &name.0, tint) else { continue };
         let h = materials.add(new);
+        if name.0 == crate::glass::NAME {
+            panes.0.insert(h.id());
+        }
         shared.0.insert(name.0.clone(), h.clone());
         mat.0 = h;
     }
@@ -148,6 +152,7 @@ mod tests {
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::image::ImagePlugin::default()))
             .init_asset::<StandardMaterial>()
             .init_resource::<FacadeMaterials>()
+            .init_resource::<crate::glass::Panes>()
             .add_systems(Update, dress_facades);
         let tint = Color::linear_rgb(0.3, 0.2, 0.1);
         let raw = app.world_mut().resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial { base_color: tint, ..default() });

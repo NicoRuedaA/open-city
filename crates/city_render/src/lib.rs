@@ -5,6 +5,7 @@ pub mod car;
 pub mod batch;
 pub mod destruction;
 pub mod facade_materials;
+pub mod glass;
 pub mod interior;
 pub mod lawn;
 pub mod jagged;
@@ -49,6 +50,8 @@ impl Plugin for CityRenderPlugin {
                     fx.chunk_material = materials.add(rubble::material(&assets));
                 },
             );
+            bevy::asset::embedded_asset!(app, "glass.wesl");
+            app.add_plugins(MaterialPlugin::<glass::GlassMaterial>::default()).add_systems(Update, glass::dress_glass.after(facade_materials::dress_facades));
             bevy::asset::embedded_asset!(app, "lawn.wesl");
             app.add_plugins(MaterialPlugin::<lawn::LawnMaterial>::default()).add_systems(Update, lawn::dress_lawn);
             bevy::asset::embedded_asset!(app, "water.wesl");
@@ -78,7 +81,7 @@ impl Plugin for CityRenderPlugin {
         );
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.
-        app.init_resource::<facade_materials::FacadeMaterials>().add_systems(
+        app.init_resource::<glass::Panes>().init_resource::<facade_materials::FacadeMaterials>().add_systems(
             Update,
             (facade_materials::dress_facades, district::dress_district, rooms::dress_rooms)
                 .run_if(resource_exists::<Assets<StandardMaterial>>.and_then(resource_exists::<AssetServer>)),
