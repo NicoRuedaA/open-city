@@ -14,6 +14,7 @@ pub mod plaza;
 pub mod polyhaven;
 pub mod district;
 pub mod roads;
+pub mod rubble;
 pub(crate) mod shape;
 pub mod water;
 
@@ -39,6 +40,13 @@ impl Plugin for CityRenderPlugin {
         if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
             bevy::asset::embedded_asset!(app, "puff.wesl");
             app.add_plugins(MaterialPlugin::<destruction::PuffMaterial>::default());
+            bevy::asset::embedded_asset!(app, "rubble.wesl");
+            app.add_plugins(MaterialPlugin::<rubble::RubbleMaterial>::default()).add_systems(
+                Startup,
+                |assets: Res<AssetServer>, mut materials: ResMut<Assets<rubble::RubbleMaterial>>, mut fx: ResMut<destruction::FxAssets>| {
+                    fx.chunk_material = materials.add(rubble::material(&assets));
+                },
+            );
             bevy::asset::embedded_asset!(app, "water.wesl");
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
                 .add_systems(Update, (water::dress_pool, water::splash).chain());
@@ -61,11 +69,8 @@ impl Plugin for CityRenderPlugin {
         );
         app.add_systems(
             Startup,
-            (|assets: Res<AssetServer>, mut images: ResMut<Assets<Image>>, mut fx: ResMut<destruction::FxAssets>| {
-                fx.prepare(&mut images);
-                fx.grain = Some(facade_materials::polyhaven_texture(&assets, "revoco_albedo", true));
-            })
-            .run_if(resource_exists::<AssetServer>.and_then(resource_exists::<Assets<Image>>)),
+            (|mut images: ResMut<Assets<Image>>, mut fx: ResMut<destruction::FxAssets>| fx.prepare(&mut images))
+                .run_if(resource_exists::<Assets<Image>>),
         );
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.

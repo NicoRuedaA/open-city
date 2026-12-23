@@ -25,7 +25,7 @@ use city_physics::character::{PlayerCharacter, FOLIAGE};
 use city_physics::vehicle::{Vehicle, VehicleSpec};
 use city_render::breakable::{unsupported, Breakable, FacadeSlot, Fallen, PropBox, PropKind, RestsOn, Vida};
 use city_render::destruction::Puff;
-use city_stream::{Debris, StructCollider};
+use city_stream::{Debris, ShardKind, StructCollider};
 
 /// El empuje llega algo más lejos que el daño.
 const PUSH_REACH: f32 = 1.4;
@@ -467,12 +467,11 @@ fn fall_in_water(
 /// Da grueso a las piezas de edificio que caen.
 fn thicken_falling(
     mut commands: Commands,
-    mut fx: ResMut<city_render::destruction::FxAssets>,
+    fx: Res<city_render::destruction::FxAssets>,
     meshes: Option<ResMut<Assets<Mesh>>>,
-    materials: Option<ResMut<Assets<StandardMaterial>>>,
     q: Query<(Entity, &city_physics::debris::FallingPiece), Added<city_physics::debris::FallingPiece>>,
 ) {
-    let (Some(mut meshes), Some(mut materials)) = (meshes, materials) else { return };
+    let Some(mut meshes) = meshes else { return };
     for (e, f) in &q {
         // Solo los suelos: las fachadas ya traen su grueso.
         let slabs: Vec<_> = f.panels.iter().copied().filter(|(_, s)| city_stream::is_concrete(s.to_array())).collect();
@@ -480,7 +479,7 @@ fn thicken_falling(
             continue;
         }
         let mesh = meshes.add(city_render::destruction::slab_mesh(&slabs));
-        commands.spawn((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material(&mut materials)), Transform::default(), ChildOf(e)));
+        commands.spawn((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material.clone()), Transform::default(), ChildOf(e)));
     }
 }
 
@@ -565,10 +564,11 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
         PropKind::Roof => ((bx.size.x * bx.size.y * 0.55) as usize).clamp(4, 20),
         _ => ((bx.size.x * bx.size.y * 1.2) as usize).clamp(4, FACADE_SHARDS),
     };
-    let (back, side) = match b.kind {
-        PropKind::Glass => (b.color, [0.62, 0.76, 0.78]),
-        PropKind::Roof => ([0.33, 0.24, 0.17], [0.46, 0.27, 0.20]),
-        _ => ([0.74, 0.70, 0.62], city_stream::BRICK),
+    let (back, side, kind) = match b.kind {
+        PropKind::Glass => (b.color, [0.62, 0.76, 0.78], ShardKind::Glass),
+        PropKind::Roof => ([0.33, 0.24, 0.17], [0.55, 0.47, 0.38], ShardKind::Roof),
+        _ if b.color == city_render::plaza::MASONRY => ([0.74, 0.70, 0.62], b.color, ShardKind::Masonry),
+        _ => ([0.74, 0.70, 0.62], city_stream::BRICK, ShardKind::Wall),
     };
     let seeds = city_physics::fracture::seeds(bx.size.x, bx.size.y, shards, Some(at), &mut rnd);
     let thick = if glass { 0.03 } else { bx.size.z * 0.8 };
@@ -598,7 +598,7 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
                 thick,
                 front,
                 back,
-                side, stone: false },
+                side, kind },
             Transform::from_translation(pos).with_rotation(frame.rotation),
             Visibility::default(),
             (RigidBody::Dynamic, collider, Mass((cell.area * mass).clamp(4.0, 600.0))),
@@ -672,7 +672,7 @@ fn shatter_stone(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pro
                     color: front,
                     seed: (rnd() * u32::MAX as f32) as u32,
                 },
-                city_stream::Shard { outline: outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side, stone: true },
+                city_stream::Shard { outline: outline.iter().map(|p| p.to_array()).collect(), thick, front, back, side, kind: ShardKind::Rock },
                 Transform::from_translation(frame.transform_point(cell.center.extend(z))).with_rotation(frame.rotation),
                 Visibility::default(),
                 (RigidBody::Dynamic, collider, Mass((cell.area * mass).clamp(6.0, 900.0))),

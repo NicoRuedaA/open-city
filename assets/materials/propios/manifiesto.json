@@ -1,0 +1,19 @@
+{
+  "provenance": "Texturas propias del Proyecto Open City, CC0-1.0, calculadas por tools/materials/generate_realista.py sin fotos ni material de terceros.",
+  "files": {
+    "escombro_albedo.ktx2": "2233cefbe52c54642e571b2bfcee52e902054bf7a7b31008f11af159a2a89935",
+    "escombro_arm.ktx2": "4b993b5d0109f6762c84e44f6e30e3e474375880e096f2944eaf66f51efa9370",
+    "escombro_nor.ktx2": "402bb3a07047842aa25a4dfce017acab8aeabf582f1fd94880e9ed17b52d43a3",
+    "mares_albedo.ktx2": "f86ce4665a98abf4214002b60bf88d044aadb14378f64e5770bf0e01bdd76cba",
+    "mares_arm.ktx2": "be60c5a2e9fa178c8033559b7f061a9f9f5667bb9ed95aa5160abf7e478b5557",
+    "mares_nor.ktx2": "e6d4d80b486660078ee34cbcf5fc7457c2317a958e76dbada6a4802255576287",
+    "piedra_albedo.ktx2": "6105afa678ed9ac4c9fb14fb6133b4b530242b6d42cc7b2250c72c093c10a44b",
+    "piedra_arm.ktx2": "2fe56946f0d22df2bbeed3d084e86c1c31c04b38894f10a69b03262ee6dfb2c6",
+    "piedra_nor.ktx2": "9c4a05621c7e7dee481230b2eca830fe8f2afaa21b94099e553e2b0101272fb7",
+    "suciedad_albedo.ktx2": "4d2a20921f32ee3c01d8c8a445955d092d5f3779b57ff7aac4f9286262ac4c00",
+    "suciedad_arm.ktx2": "722ba880ec6081e01bb6a64390c35e72178cbf4d4a51a0889c749f2ee1ab2d18",
+    "teja_albedo.ktx2": "c8497a38f2d0529925937fd11bcd4790bcd363796337755a78b09330c6fc2edd",
+    "teja_arm.ktx2": "c6a5094dcd7bb274b4a82fd052c32e9893f774d8b3a780e626083d1aaf091a17",
+    "teja_nor.ktx2": "4f513e34a1b293569c31f2cefc8967caa1df46629da97d74f1f3c9e689c305e1"
+  }
+}

@@ -39,9 +39,8 @@ pub fn join_still_debris(
     time: Res<Time>,
     mut commands: Commands,
     mut piles: ResMut<Piles>,
-    mut fx: ResMut<FxAssets>,
+    fx: Res<FxAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
     moved: Query<Entity, (With<Debris>, Changed<Transform>)>,
     mut debris: Query<(&Transform, &Debris, Option<&Shard>, &mut Visibility)>,
     all: Query<Entity, With<Debris>>,
@@ -116,7 +115,7 @@ pub fn join_still_debris(
                     .spawn((
                         Name::new("escombros unidos"),
                         Mesh3d(h.clone()),
-                        MeshMaterial3d(fx.chunk_material(&mut materials)),
+                        MeshMaterial3d(fx.chunk_material.clone()),
                         aabb,
                         Transform::from_translation(origin),
                     ))

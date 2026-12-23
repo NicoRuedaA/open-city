@@ -3,6 +3,7 @@
 
 use crate::breakable::{Breakable, Fallen, PropKind};
 use crate::destruction::{FxAssets, MeshBuf, Rng};
+use crate::rubble::Surface;
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use std::f32::consts::TAU;
@@ -14,6 +15,7 @@ const TORN: [f32; 3] = [0.72, 0.56, 0.36];
 
 /// Raíz que se afina a lo largo de `pts` y acaba astillada.
 fn root(buf: &mut MeshBuf, pts: &[Vec3], thick: f32) {
+    buf.of = Surface::Plain;
     const SIDES: usize = 5;
     let last = pts.len() - 1;
     let ring = |i: usize| -> Vec<Vec3> {
@@ -42,6 +44,7 @@ fn root(buf: &mut MeshBuf, pts: &[Vec3], thick: f32) {
 }
 
 fn clods(buf: &mut MeshBuf, rng: &mut Rng, n: usize, place: impl Fn(&mut Rng) -> Vec3) {
+    buf.of = Surface::Earth;
     for i in 0..n {
         let size = rng.range(0.07, 0.24);
         let at = place(rng);
@@ -55,6 +58,7 @@ fn clods(buf: &mut MeshBuf, rng: &mut Rng, n: usize, place: impl Fn(&mut Rng) ->
 fn pit_mesh(r: f32, seed: u32) -> Mesh {
     let mut rng = Rng(seed | 1);
     let mut buf = MeshBuf::default();
+    buf.of = Surface::Earth;
     const RINGS: usize = 7;
     const STEPS: usize = 26;
     let bumps: Vec<f32> = (0..RINGS * STEPS).map(|_| rng.range(-1.0, 1.0)).collect();
@@ -114,16 +118,15 @@ fn ball_mesh(r: f32, seed: u32) -> Mesh {
 
 pub fn uproot(
     mut commands: Commands,
-    mut fx: ResMut<FxAssets>,
+    fx: Res<FxAssets>,
     meshes: Option<ResMut<Assets<Mesh>>>,
-    materials: Option<ResMut<Assets<StandardMaterial>>>,
     q: Query<(Entity, &Transform, &Breakable), Added<Fallen>>,
 ) {
-    let (Some(mut meshes), Some(mut materials)) = (meshes, materials) else { return };
+    let Some(mut meshes) = meshes else { return };
     for (e, t, b) in q.iter().filter(|x| x.2.kind == PropKind::Tree) {
         let r = (b.height_m * 0.13).clamp(0.8, 1.3);
         let seed = (t.translation.x * 91.0) as i32 as u32 ^ ((t.translation.z * 57.0) as i32 as u32) << 9;
-        let mat = MeshMaterial3d(fx.chunk_material(&mut materials));
+        let mat = MeshMaterial3d(fx.chunk_material.clone());
         commands.spawn((Name::new("hoyo del árbol"), Mesh3d(meshes.add(pit_mesh(r, seed))), mat.clone(), Transform::from_translation(t.translation)));
         commands.spawn((Mesh3d(meshes.add(ball_mesh(r, seed ^ 0x77))), mat, Transform::from_scale(t.scale.recip()), ChildOf(e)));
     }

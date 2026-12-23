@@ -22,6 +22,11 @@ pub(crate) fn polyhaven_texture(assets: &AssetServer, name: &str, srgb: bool) ->
     repeated_texture(assets, format!("materials/polyhaven/{name}.ktx2"), srgb)
 }
 
+/// Textura propia de `assets/materials/propios/` (tools/materials/generate_realista.py).
+pub(crate) fn own_texture(assets: &AssetServer, name: &str, srgb: bool) -> Handle<Image> {
+    repeated_texture(assets, format!("materials/propios/{name}.ktx2"), srgb)
+}
+
 /// Textura que se repite, nítida también en escorzo.
 pub(crate) fn repeated_texture(assets: &AssetServer, path: String, srgb: bool) -> Handle<Image> {
     assets

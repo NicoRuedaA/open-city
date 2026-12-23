@@ -3,10 +3,11 @@
 //! niveles en los paños que aguantan (grietas, desconchones, agujeros).
 
 use crate::destruction::{FxAssets, MeshBuf, Rng};
+use crate::rubble::Surface;
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use city_sim::PieceBox;
-use city_stream::{is_concrete, thin_axis, DamageMark, LoadedParcels, ParcelLayer, ParcelLayerRoot, Shard, BRICK, CONCRETE};
+use city_stream::{is_concrete, thin_axis, DamageMark, LoadedParcels, ParcelLayer, ParcelLayerRoot, Shard, ShardKind, BRICK, CONCRETE};
 use city_types::{NodeState, StructuralNodeId};
 use std::collections::{BTreeSet, HashMap};
 
@@ -151,7 +152,7 @@ fn teeth(buf: &mut MeshBuf, lost: &Panel, edge: u8, from: f32, to: f32, rng: &mu
             thick: thick * rng.range(0.55, 0.97),
             front: color,
             back: color,
-            side: color, stone: false };
+            side: color, kind: ShardKind::Wall };
         let seed = (rng.f32() * 1.0e6) as u32;
         buf.add_shard(&shard, &Transform::from_translation(c.extend(0.0)), seed);
         s += step;
@@ -191,9 +192,8 @@ pub fn add_torn_edges(
     roots: Query<(Entity, &ParcelLayerRoot)>,
     mut seen: Local<HashMap<Entity, Seen>>,
     mut wait: Local<f32>,
-    mut fx: ResMut<FxAssets>,
+    fx: Res<FxAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
     edges: Query<(Entity, &DamageMark), With<TornEdge>>,
 ) {
     // Un borde cae con la pieza que lo sujeta. Se mira en el grafo: tabiques
@@ -247,7 +247,7 @@ pub fn add_torn_edges(
                     TornEdge,
                     DamageMark { parcel: r.parcel, node },
                     Mesh3d(meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD))),
-                    MeshMaterial3d(fx.chunk_material(&mut materials)),
+                    MeshMaterial3d(fx.chunk_material.clone()),
                     lost.tf * Transform::from_rotation(lost.turn),
                     ChildOf(root),
                 ));
@@ -281,7 +281,8 @@ impl WallDamage {
 }
 
 /// Mancha irregular pegada a la cara.
-fn blotch(buf: &mut MeshBuf, at: Vec2, radius: f32, z: f32, color: [f32; 3], rng: &mut Rng) {
+fn blotch(buf: &mut MeshBuf, of: Surface, at: Vec2, radius: f32, z: f32, color: [f32; 3], rng: &mut Rng) {
+    buf.of = of;
     let n = 9;
     let ring: Vec<Vec3> = (0..n)
         .map(|k| {
@@ -297,9 +298,8 @@ fn blotch(buf: &mut MeshBuf, at: Vec2, radius: f32, z: f32, color: [f32; 3], rng
 
 pub fn add_wall_damage(
     mut commands: Commands,
-    mut fx: ResMut<FxAssets>,
+    fx: Res<FxAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
     q: Query<(Entity, &WallDamage), Added<WallDamage>>,
 ) {
     for (e, d) in &q {
@@ -308,6 +308,7 @@ pub fn add_wall_damage(
         let mut buf = MeshBuf::default();
         let half = d.size / 2.0 - 0.2;
         let inner = if d.concrete { CONCRETE } else { BRICK };
+        let core = Surface::core(inner);
         for k in 0..spalls {
             // Nada sobre la ventana, que va en el centro del paño.
             let mut at = d.at;
@@ -323,18 +324,18 @@ pub fn add_wall_damage(
             }
             let r = rng.range(0.12, 0.34);
             // Mortero claro alrededor y el ladrillo dentro.
-            blotch(&mut buf, at, r * 1.25, 0.012, [0.62, 0.58, 0.52], &mut rng);
-            blotch(&mut buf, at, r, 0.018, inner, &mut rng);
+            blotch(&mut buf, Surface::Concrete, at, r * 1.25, 0.012, [0.62, 0.58, 0.52], &mut rng);
+            blotch(&mut buf, core, at, r, 0.018, inner, &mut rng);
             if k < holes {
-                blotch(&mut buf, at, r * 0.62, 0.024, inner.map(|x| x * 0.55), &mut rng);
-                blotch(&mut buf, at, r * 0.45, 0.030, [0.05, 0.045, 0.04], &mut rng);
+                blotch(&mut buf, core, at, r * 0.62, 0.024, inner.map(|x| x * 0.55), &mut rng);
+                blotch(&mut buf, Surface::Plain, at, r * 0.45, 0.030, [0.05, 0.045, 0.04], &mut rng);
             }
         }
         if !buf.is_empty() {
             commands.entity(e).insert((
                 bevy::light::NotShadowCaster,
                 Mesh3d(meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD))),
-                MeshMaterial3d(fx.chunk_material(&mut materials)),
+                MeshMaterial3d(fx.chunk_material.clone()),
             ));
         }
         // Las grietas, por encima, crecen con el daño.

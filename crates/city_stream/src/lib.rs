@@ -138,8 +138,22 @@ pub struct Shard {
     pub back: [f32; 3],
     /// Material interior: ladrillo u hormigón.
     pub side: [f32; 3],
+    pub kind: ShardKind,
+}
+
+/// De qué pieza sale un trozo: decide lo que enseñan sus caras.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ShardKind {
+    /// Pared o suelo con enlucido.
+    #[default]
+    Wall,
+    /// Tejado: teja por fuera y barro por dentro.
+    Roof,
+    /// Muro de sillares: piedra hasta el fondo.
+    Masonry,
     /// Piedra maciza: se dibuja como un cascote, sin caras lisas.
-    pub stone: bool,
+    Rock,
+    Glass,
 }
 
 /// Cascote diminuto: solo se ve, no choca. Cae con gravedad y se encoge.

@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""Materiales realistas propios (CC0, Proyecto Open City), sin fotos ni red.
+
+Cada superficie se calcula como un relieve en metros; de él salen el mapa de
+relieve y la sombra de los huecos, y el color sigue a la forma (polvo en los
+hoyos, cantos gastados, chorretones). Escribe en assets/materials/propios/:
+- `escombro_*`: seis capas en una textura: yeso, hormigón, ladrillo, piedra,
+  tierra y teja. El orden es el de `rubble::Surface`.
+- `teja_*`: teja árabe. La pendiente sube hacia la derecha de la imagen.
+- `mares_*`, `piedra_*`: sillería de marès y mampostería de Sóller.
+- `suciedad_*`: hoja de 4×4 manchas de suelo con transparencia.
+
+Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra suciedad]
+Requiere numpy, ffmpeg y KTX-Software (ver import_polyhaven.py).
+"""
+import hashlib, json, subprocess, sys, tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from import_polyhaven import ktx_dir, write_png
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets" / "materials" / "propios"
+
+
+# ------------------------------------------------------------ herramientas
+def noise(n, lo, hi, seed, slope=1.0, stretch=(1.0, 1.0)):
+    """Ruido que se repite sin costura, entre `lo` y `hi` ondas por textura.
+    `stretch` alarga las manchas en (x, y). Media 0, desviación 1."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.rfft2(rng.standard_normal((n, n)))
+    fy = np.fft.fftfreq(n, 1 / n)[:, None] * stretch[1]
+    fx = np.fft.rfftfreq(n, 1 / n)[None] * stretch[0]
+    r = np.hypot(fx, fy)
+    band = np.where(r > 0, 1 / np.maximum(r, 1e-6) ** slope, 0) * (1 - np.exp(-((r / lo) ** 4))) * np.exp(-((r / hi) ** 4))
+    out = np.fft.irfft2(f * band, (n, n))
+    return (out / out.std()).astype(np.float32)
+
+
+def blur(a, sigma):
+    n = a.shape[0]
+    fy, fx = np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n)[None]
+    return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * sigma) ** 2 * (fx**2 + fy**2)), a.shape).astype(np.float32)
+
+
+def step(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def grid(n):
+    c = (np.arange(n, dtype=np.float32) + 0.5) / n
+    return np.meshgrid(c, c)
+
+
+def cells(x, y, gx, gy, seed):
+    """Celdas irregulares: distancia al centro más próximo y al segundo (en
+    celdas), vector al centro y un azar por celda. `x`, `y` en 0..1."""
+    rng = np.random.default_rng(seed)
+    jx, jy, rnd = rng.random((gy, gx)), rng.random((gy, gx)), rng.random((gy, gx))
+    px, py = x * gx, y * gy
+    ix, iy = np.floor(px).astype(int), np.floor(py).astype(int)
+    f1, f2 = np.full(x.shape, 9.0, np.float32), np.full(x.shape, 9.0, np.float32)
+    vx, vy, who = np.zeros_like(f1), np.zeros_like(f1), np.zeros_like(f1)
+    for oy in (-1, 0, 1):
+        for ox in (-1, 0, 1):
+            cx, cy = (ix + ox) % gx, (iy + oy) % gy
+            dx, dy = ix + ox + jx[cy, cx] - px, iy + oy + jy[cy, cx] - py
+            d = np.hypot(dx, dy).astype(np.float32)
+            near = d < f1
+            f2 = np.where(near, f1, np.minimum(f2, d))
+            f1 = np.where(near, d, f1)
+            vx, vy, who = np.where(near, dx, vx), np.where(near, dy, vy), np.where(near, rnd[cy, cx], who)
+    return f1, f2, vx, vy, who.astype(np.float32)
+
+
+def rgb(*c):
+    return np.array(c, np.float32)
+
+
+def mix(a, b, t):
+    return a + (b - a) * t[..., None]
+
+
+def pick(palette, who):
+    """Color de la paleta según el azar de cada pieza, con paso suave."""
+    p = np.array(palette, np.float32)
+    k = who * (len(p) - 1)
+    i = np.minimum(k.astype(int), len(p) - 2)
+    return p[i] + (p[i + 1] - p[i]) * (k - i)[..., None]
+
+
+def normal_map(h, tile_m):
+    """Relieve en metros a mapa de relieve (verde hacia arriba)."""
+    k = h.shape[0] / tile_m / 2
+    dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k
+    v = np.stack([-dx, dy, np.ones_like(h)], -1)
+    return v / np.linalg.norm(v, axis=-1, keepdims=True) * 0.5 + 0.5
+
+
+def hollow(h, tile_m, sizes=(0.004, 0.012, 0.035)):
+    """Cuánto hundido está cada punto respecto a lo que le rodea, 0..1."""
+    px = h.shape[0] / tile_m
+    return np.clip(sum(np.clip((blur(h, s * px) - h) / (s * 0.9), 0, 1) for s in sizes) / 1.6, 0, 1)
+
+
+def finish(color, h, rough, tile_m, ao=0.75):
+    occ = 1 - ao * hollow(h, tile_m)
+    arm = np.stack([occ, np.clip(rough, 0, 1), np.zeros_like(h)], -1)
+    return np.clip(color, 0, 1), normal_map(h, tile_m), arm
+
+
+def save(name, layers, tmp, arm_half=True):
+    """`layers`: lista de (color, relieve, arm). Varias capas, una textura."""
+    for k, (suffix, srgb) in enumerate([("albedo", True), ("nor", False), ("arm", False)]):
+        images = [l[k] for l in layers]
+        if suffix == "arm" and arm_half:
+            images = [(i[::2, ::2] + i[1::2, ::2] + i[::2, 1::2] + i[1::2, 1::2]) / 4 for i in images]
+        bc7(f"{name}_{suffix}", images, srgb, tmp)
+
+
+def bc7(name, images, srgb, tmp):
+    ktx, pngs = str(ktx_dir() / "ktx"), []
+    for i, im in enumerate(images):
+        pngs.append(str(tmp / f"{name}{i}.png"))
+        write_png(pngs[-1], im)
+    a, b, out = tmp / "a.ktx2", tmp / "b.ktx2", OUT / f"{name}.ktx2"
+    ch = "R8G8B8A8" if images[0].shape[2] == 4 else "R8G8B8"
+    layers = ["--layers", str(len(images))] if len(images) > 1 else []
+    subprocess.run([ktx, "create", "--format", f"{ch}_{'SRGB' if srgb else 'UNORM'}", "--assign-tf", "srgb" if srgb else "linear",
+                    "--assign-primaries", "bt709", *layers, "--generate-mipmap", "--encode", "uastc", "--uastc-quality", "1", *pngs, str(a)], check=True)
+    subprocess.run([ktx, "transcode", "--target", "bc7", str(a), str(b)], check=True)
+    subprocess.run([ktx, "deflate", "--zstd", "12", str(b), str(out)], check=True)
+    print(f"  {out.name}: {out.stat().st_size / 1e6:.1f} MB")
+
+
+# ------------------------------------------------------------ escombros
+RUBBLE_M = 1.4
+
+
+def yeso(n):
+    """Enlucido pintado: casi liso, con picotazos, fisuras y desconchones."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 60, 400, 1, 0.6), noise(n, 8, 60, 2), noise(n, 2, 8, 3)
+    wx, wy = x + 0.012 * mid, y + 0.012 * noise(n, 8, 60, 4)
+    f1, f2, *_ = cells(wx % 1, wy % 1, 5, 5, 5)
+    crack = step(0.030, 0.006, (f2 - f1) + 0.02 * np.clip(big, 0, 3))
+    peel = step(1.25, 1.45, noise(n, 3, 50, 6, 1.5) + 0.05 * fine)
+    pits = step(2.0, 2.6, noise(n, 60, 160, 7, 0.0))
+    h = 0.0004 * mid + 0.00015 * fine - 0.0035 * peel - 0.003 * crack - 0.003 * pits
+    c = rgb(0.86, 0.85, 0.83) * (1 + 0.025 * big + 0.02 * mid + 0.012 * fine)[..., None]
+    c = mix(c, rgb(0.70, 0.67, 0.62) * (1 + 0.05 * fine)[..., None], peel)
+    c = mix(c, rgb(0.42, 0.39, 0.36), np.clip(0.75 * crack + 0.6 * pits, 0, 1))
+    return finish(c, h, 0.82 + 0.10 * peel + 0.03 * mid, RUBBLE_M)
+
+
+def hormigon(n):
+    """Rotura de hormigón: piedras de río en pasta gris, unas partidas, otras
+    enteras y otras que han dejado su hueco."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 90, 480, 11, 0.4), noise(n, 10, 90, 12), noise(n, 2, 14, 13, 1.4)
+    h = 0.0055 * big + 0.0016 * mid + 0.00035 * fine
+    c = rgb(0.56, 0.545, 0.52) * (1 + 0.05 * big + 0.05 * mid + 0.07 * fine)[..., None]
+    rough = np.full_like(h, 0.93)
+    stones = [(0.40, 0.38, 0.36), (0.62, 0.58, 0.51), (0.50, 0.45, 0.39), (0.70, 0.67, 0.62), (0.45, 0.46, 0.47), (0.58, 0.47, 0.37)]
+    for g, seed, keep, bump in [(95, 14, 0.50, 0.0012), (46, 15, 0.50, 0.0032), (24, 16, 0.50, 0.0065)]:
+        wx, wy = (x + 0.05 / g * noise(n, g, 2.5 * g, seed + 40)) % 1, (y + 0.05 / g * noise(n, g, 2.5 * g, seed + 50)) % 1
+        f1, f2, vx, vy, who = cells(wx, wy, g, g, seed)
+        kind = (who * 97) % 1
+        size = 0.26 + 0.22 * ((who * 31) % 1)
+        inside = step(size, size - 0.07, f1) * (who < keep) * step(0.0, 0.08, f2 - f1)
+        dome = np.sqrt(np.clip(1 - (f1 / size) ** 2, 0, 1))
+        # Huella, piedra partida (plana, brillante) o canto entero.
+        hole, split = kind < 0.24, kind > 0.62
+        shape = np.where(hole, -1.1 * dome, np.where(split, 0.35 + 0.5 * vx, dome))
+        h = h * (1 - 0.5 * inside) + bump * shape * inside
+        tone = pick(stones, (who * 53) % 1) * (1 + 0.10 * mid + 0.05 * fine)[..., None]
+        c = mix(c, np.where(hole[..., None], c * 0.80, tone), inside)
+        rough = np.where(inside > 0.5, np.where(split, 0.62, np.where(hole, 0.95, 0.80)), rough)
+        rim = inside * (1 - step(0.02, 0.12, size - f1))
+        c = mix(c, rgb(0.66, 0.65, 0.62), 0.45 * rim)
+    dust = step(0.10, 0.6, hollow(h, RUBBLE_M))
+    c = mix(c, rgb(0.33, 0.315, 0.30), 0.42 * dust)
+    return finish(c, h, rough, RUBBLE_M, 0.85)
+
+
+def ladrillo(n):
+    """Fábrica rota de ladrillo hueco: unas piezas de canto con sus huecos,
+    otras macizas y partidas, y mortero entre medias."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 90, 480, 21, 0.4), noise(n, 10, 90, 22), noise(n, 2, 14, 23, 1.4)
+    rows, cols = 16, 6
+    yy = y * rows + 0.05 * mid + 0.04 * big
+    row = np.floor(yy).astype(int) % rows
+    xx = x * cols + 0.5 * (row % 2) + 0.012 * noise(n, 10, 90, 24)
+    col = np.floor(xx).astype(int) % cols
+    r = np.random.default_rng(25).random((4, rows, cols)).astype(np.float32)
+    who, kind, gone, lift = (r[i][row, col] for i in range(4))
+    w_m, h_m = RUBBLE_M / cols, RUBBLE_M / rows
+    fu, fv = xx % 1, yy % 1
+    ex, ey = np.minimum(fu, 1 - fu) * w_m, np.minimum(fv, 1 - fv) * h_m
+    rag = 0.0022 * mid + 0.0010 * fine
+    d = np.minimum(ex, ey) - 0.0055 + rag
+    # Cantos comidos: los rincones se pierden más.
+    d = np.minimum(d, np.hypot(ex, ey) - 0.012 + 2.5 * rag)
+    brick = step(0.0, 0.0035, d)
+    clay = pick([(0.50, 0.25, 0.17), (0.63, 0.34, 0.22), (0.70, 0.41, 0.28), (0.58, 0.29, 0.18), (0.74, 0.49, 0.35)], who)
+    clay = clay * (1 + 0.07 * mid + 0.06 * fine)[..., None]
+    # Vetas y piedrecillas de la arcilla cocida.
+    clay = mix(clay, rgb(0.84, 0.70, 0.57), 0.6 * step(1.9, 2.5, noise(n, 60, 200, 26, 0.0)))
+    clay = mix(clay, rgb(0.26, 0.16, 0.13), 0.6 * step(2.0, 2.6, noise(n, 60, 200, 27, 0.0)))
+    mortar = rgb(0.60, 0.575, 0.53) * (1 + 0.05 * mid + 0.09 * fine)[..., None]
+    c = mix(mortar, clay, brick)
+    h = -0.004 + 0.0012 * mid + 0.0005 * fine + brick * (0.004 + 0.006 * (lift - 0.5) + 0.0022 * big)
+    # Huecos del ladrillo visto de testa: dos filas de cuatro.
+    hu, hv = (fu * 4) % 1, (fv * 2) % 1
+    cell = np.minimum(np.minimum(hu, 1 - hu) * w_m / 4, np.minimum(hv, 1 - hv) * h_m / 2) - 0.0042 + 0.12 * rag
+    hole = step(0.0, 0.0022, cell) * brick * (kind < 0.20)
+    h -= 0.020 * hole
+    c = mix(c, rgb(0.17, 0.095, 0.07), 0.80 * hole)
+    # Piezas arrancadas: queda la cama de mortero con su huella.
+    lost = brick * (gone < 0.13)
+    h -= 0.013 * lost
+    c = mix(c, mortar * 0.80, 0.85 * lost)
+    # Mortero pegado y polvo.
+    smear = step(0.9, 1.7, noise(n, 5, 90, 28, 1.3)) * (1 - hole)
+    h += 0.0018 * smear
+    c = mix(c, mortar * 1.04, 0.70 * smear)
+    c = mix(c, rgb(0.74, 0.67, 0.60), 0.10 + 0.07 * np.clip(big, -1, 2))
+    return finish(c, h, 0.90 + 0.03 * mid, RUBBLE_M, 0.9)
+
+
+def roca(n):
+    """Rotura de piedra caliza: facetas a golpes, vetas y grano. Tono neutro."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 90, 480, 31, 0.4), noise(n, 8, 90, 32, 1.2), noise(n, 2, 12, 33, 1.4)
+    h = np.zeros_like(x)
+    tone = np.zeros_like(x)
+    for g, seed, amp in [(5, 34, 0.020), (13, 35, 0.007), (34, 36, 0.0022)]:
+        wx, wy = (x + 0.12 / g * noise(n, g, 3 * g, seed + 20)) % 1, (y + 0.12 / g * noise(n, g, 3 * g, seed + 30)) % 1
+        f1, f2, vx, vy, who = cells(wx, wy, g, g, seed)
+        a = who * 2 * np.pi * 7
+        # Cada faceta es un plano inclinado hacia un lado al azar.
+        h += amp * (0.8 * (np.cos(a) * vx + np.sin(a) * vy) * step(0, 0.22, f2 - f1) + 0.5 * f1)
+        tone += (who - 0.5) * 0.10
+    h += 0.0012 * mid + 0.0004 * fine
+    vein = step(0.10, 0.02, np.abs(noise(n, 2, 20, 37, 1.7)))
+    c = rgb(0.76, 0.745, 0.72) * (1 + tone + 0.05 * mid + 0.055 * fine + 0.03 * big)[..., None]
+    c = mix(c, rgb(0.90, 0.88, 0.84), 0.5 * vein)
+    c = mix(c, rgb(0.60, 0.50, 0.38), 0.30 * step(0.6, 1.8, noise(n, 3, 40, 38, 1.4)))
+    c = mix(c, rgb(0.40, 0.37, 0.34), 0.45 * step(0.12, 0.7, hollow(h, RUBBLE_M)))
+    return finish(c, h, 0.86 - 0.12 * vein, RUBBLE_M, 0.8)
+
+
+def tierra(n):
+    """Tierra removida: terrones, chinas y raicillas. Tono neutro."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 90, 480, 41, 0.3), noise(n, 10, 90, 42, 0.8), noise(n, 2, 12, 43, 1.3)
+    h = 0.006 * big + 0.003 * mid + 0.0008 * fine
+    c = rgb(0.60, 0.52, 0.43) * (1 + 0.08 * big + 0.09 * mid + 0.09 * fine)[..., None]
+    for g, seed, keep, bump in [(80, 44, 0.8, 0.0025), (36, 45, 0.55, 0.006), (18, 46, 0.35, 0.010)]:
+        wx, wy = (x + 0.16 / g * noise(n, g, 6 * g, seed + 20)) % 1, (y + 0.16 / g * noise(n, g, 6 * g, seed + 30)) % 1
+        f1, f2, _, _, who = cells(wx, wy, g, g, seed)
+        size = 0.30 + 0.25 * ((who * 31) % 1)
+        inside = step(size, size - 0.12, f1) * (who < keep)
+        h += bump * np.sqrt(np.clip(1 - (f1 / size) ** 2, 0, 1)) * inside
+        stone = ((who * 97) % 1 < 0.14)[..., None]
+        c = np.where(stone & (inside > 0.5)[..., None], rgb(0.74, 0.71, 0.66) * (1 + 0.05 * fine)[..., None], c * (1 + 0.16 * (((who * 53) % 1) - 0.5) * inside)[..., None])
+    root = step(0.045, 0.015, np.abs(noise(n, 4, 24, 47, 1.0))) * step(0.5, 1.2, noise(n, 3, 10, 48))
+    h += 0.003 * root
+    c = mix(c, rgb(0.36, 0.26, 0.18), 0.7 * root)
+    c = mix(c, rgb(0.27, 0.21, 0.16), 0.55 * step(0.12, 0.7, hollow(h, RUBBLE_M)))
+    return finish(c, h, 0.97 - 0.02 * mid, RUBBLE_M, 0.85)
+
+
+def escombro(tmp):
+    save("escombro", [f(1024) for f in (yeso, hormigon, ladrillo, roca, tierra)] + [tejado(1024, RUBBLE_M, 6, 4)], tmp, arm_half=False)
+
+
+# ------------------------------------------------------------ teja
+def tejado(n=2048, tile_m=3.6, cols=16, rows=10):
+    """Teja árabe vieja: canal y cobija, solape, tonos mezclados y líquenes."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 200, 950, 51, 0.4), noise(n, 20, 200, 52), noise(n, 3, 20, 53, 1.2)
+    rng = np.random.default_rng(54)
+    shift, turn = rng.normal(0, 0.035, (2, rows, cols)), rng.normal(0, 0.030, (2, rows, cols))
+    who = rng.random((2, rows, cols)).astype(np.float32)
+    lift = rng.normal(0, 0.0025, (2, rows, cols))
+    col = np.floor(x * cols).astype(int)
+    fu = x * cols - col
+
+    def layer(k, center, half, col):
+        """Una hilada: `v` baja por la pendiente, 1 en el borde visto."""
+        slip = shift[k][:, col[0]].mean(0)[None, :]
+        yy = y * rows + slip + 0.5 * k + 0.012 * mid
+        row = np.floor(yy).astype(int) % rows
+        v = yy - np.floor(yy)
+        c = center + turn[k][row, col] * (v - 0.5)
+        return row, v, (fu - c) / half(v)
+
+    # Canal: cóncava, ocupa el hueco entre cobijas.
+    ccol = (col + (fu > 0.5)) % cols
+    row, v, _ = layer(1, 0.0, lambda v: 0.5, ccol)
+    u = np.where(fu > 0.5, fu - 1, fu) / 0.36
+    h_can = -0.050 + 0.040 * np.clip(u, -1, 1) ** 2 + 0.016 * v + lift[1][row, ccol]
+    w_can, v_can = who[1][row, ccol], v
+    # Cobija: convexa, más ancha abajo.
+    row, v, u = layer(0, 0.5, lambda v: 0.335 + 0.045 * v, col)
+    arch = np.sqrt(np.clip(1 - u**2, 0, 1))
+    h_cob = -0.030 + 0.062 * arch + 0.018 * v + lift[0][row, col]
+    over = step(1.0, 0.985, np.abs(u)) * (h_cob > h_can)
+    h = np.where(over > 0.5, h_cob, h_can)
+    piece, vv = np.where(over > 0.5, who[0][row, col], w_can), np.where(over > 0.5, v, v_can)
+    # Desportillado del borde visto.
+    chip = (vv > 0.955 - 0.03 * np.clip(noise(n, 30, 200, 55), 0, 3)) & (((piece * 41) % 1) < 0.35)
+    h = h - 0.010 * chip + 0.0009 * mid + 0.00025 * fine + 0.0010 * big
+    clay = pick([(0.50, 0.33, 0.25), (0.64, 0.44, 0.33), (0.72, 0.55, 0.42), (0.58, 0.39, 0.29), (0.76, 0.63, 0.50), (0.55, 0.42, 0.34), (0.67, 0.48, 0.36)], piece)
+    c = clay * (1 + 0.05 * mid + 0.05 * fine + 0.05 * big)[..., None]
+    # Manchas de cochura a lo largo de cada pieza.
+    c = mix(c, c * rgb(0.72, 0.66, 0.62), 0.5 * step(0.4, 1.8, noise(n, 6, 60, 56, 1.0, (1.0, 0.35))))
+    # Hollín y musgo donde se queda el agua; líquen en lo alto.
+    wet = np.clip(1.15 * (over < 0.5) * step(0.9, 0.0, np.abs(np.where(fu > 0.5, fu - 1, fu)) / 0.36) + 0.5 * step(0.10, 0.6, hollow(h, tile_m, (0.006, 0.02))), 0, 1)
+    c = mix(c, rgb(0.23, 0.20, 0.17), wet * np.clip(0.42 + 0.16 * mid + 0.12 * big, 0, 0.8))
+    c = mix(c, rgb(0.30, 0.31, 0.19), wet * 0.5 * step(0.7, 1.6, noise(n, 5, 80, 57, 1.1)))
+    lichen = step(2.05, 2.35, noise(n, 30, 160, 58, 0.5) + 0.35 * big)
+    c = mix(c, rgb(0.72, 0.71, 0.63) * (1 + 0.08 * fine)[..., None], 0.75 * lichen)
+    c = mix(c, rgb(0.72, 0.52, 0.20), 0.7 * step(2.6, 2.9, noise(n, 40, 200, 59, 0.5) + 0.3 * big))
+    # Canto de barro limpio en el borde visto.
+    c = mix(c, clay * 0.82, 0.7 * chip.astype(np.float32))
+    h, c, rough = (np.rot90(a, -1).copy() for a in (h.astype(np.float32), c, 0.86 + 0.06 * lichen + 0.03 * mid))
+    return finish(c, h, rough, tile_m, 0.95)
+
+
+def teja(tmp):
+    save("teja", [tejado()], tmp)
+
+
+# ------------------------------------------------------------ sillería
+def courses(n, tile_m, heights, widths, wobble, seed):
+    """Hiladas con piezas de ancho desigual. `heights`: (mín, máx) o fijo;
+    `widths` igual. Devuelve distancia a la junta, azares por pieza y posición."""
+    rng = np.random.default_rng(seed)
+
+    def cuts(total, lo, hi):
+        k = max(2, round(total / ((lo + hi) / 2)))
+        w = rng.uniform(lo, hi, k)
+        return np.concatenate([[0], np.cumsum(w / w.sum())])
+
+    x, y = grid(n)
+    x = (x + wobble / tile_m * noise(n, 6, 60, seed + 1)) % 1
+    y = (y + wobble / tile_m * noise(n, 6, 60, seed + 2)) % 1
+    ys = cuts(tile_m, *heights)
+    row = np.clip(np.searchsorted(ys, y, side="right") - 1, 0, len(ys) - 2)
+    ey = np.minimum(y - ys[row], ys[row + 1] - y) * tile_m
+    fv = (y - ys[row]) / (ys[row + 1] - ys[row])
+    ex, who, fu = np.zeros_like(x), np.zeros((4,) + x.shape, np.float32), np.zeros_like(x)
+    for r in range(len(ys) - 1):
+        m = row == r
+        xs = cuts(tile_m, *widths)
+        xr = (x[m] + rng.random()) % 1
+        i = np.clip(np.searchsorted(xs, xr, side="right") - 1, 0, len(xs) - 2)
+        ex[m] = np.minimum(xr - xs[i], xs[i + 1] - xr) * tile_m
+        fu[m] = (xr - xs[i]) / (xs[i + 1] - xs[i])
+        who[:, m] = rng.random((4, len(xs) - 1))[:, i]
+    return ex, ey, who, fu, fv
+
+
+def rounded(ex, ey, r):
+    """Distancia al borde con las esquinas redondeadas."""
+    return np.where((ex < r) & (ey < r), r - np.hypot(np.maximum(r - ex, 0), np.maximum(r - ey, 0)), np.minimum(ex, ey))
+
+
+def on_wall(a):
+    """Las cajas del juego empiezan la textura por abajo: se guarda boca abajo."""
+    return a[::-1].copy()
+
+
+def mares(tmp, n=2048, tile_m=3.2):
+    """Marès: arenisca dorada, porosa, con capas y cantos comidos."""
+    fine, mid, big = noise(n, 200, 950, 61, 0.4), noise(n, 20, 200, 62), noise(n, 2, 16, 63, 1.3)
+    ex, ey, who, fu, fv = courses(n, tile_m, (0.395, 0.405), (0.66, 0.92), 0.0012, 64)
+    layers = noise(n, 20, 300, 65, 0.9, (0.10, 1.0))
+    soft = step(0.45, 0.95, who[1] + 0.12 * big)
+    pores = step(1.7, 2.5, noise(n, 130, 420, 66, 0.1) + 0.35 * mid + 0.7 * soft)
+    caves = step(1.5, 2.3, noise(n, 14, 90, 67, 0.9, (0.55, 1.0)) + 0.9 * soft - 0.4)
+    d = rounded(ex, ey, 0.014) - 0.0035 + 0.0016 * mid + 0.0025 * np.clip(big, -1, 1) * soft
+    face = step(0.0, 0.009, d)
+    h = -0.005 + face * (0.005 + 0.004 * (who[2] - 0.5)) + face * (0.0010 * layers * (0.5 + soft) - 0.0022 * pores - 0.0075 * caves) + 0.0006 * mid + 0.00025 * fine
+    stone = pick([(0.83, 0.70, 0.49), (0.78, 0.63, 0.42), (0.88, 0.77, 0.58), (0.74, 0.60, 0.42), (0.85, 0.72, 0.52), (0.80, 0.69, 0.53)], who[0])
+    c = stone * (1 + 0.035 * layers + 0.03 * mid + 0.045 * fine + 0.04 * big)[..., None]
+    c = mix(c, rgb(0.90, 0.82, 0.67), 0.35 * step(0.5, 2.0, noise(n, 6, 60, 68)))
+    c = mix(c, rgb(0.52, 0.39, 0.25), np.clip(0.50 * pores + 0.45 * caves, 0, 1))
+    c = mix(rgb(0.80, 0.74, 0.62) * (1 + 0.04 * mid + 0.06 * fine)[..., None], c, face)
+    # Agua sucia que baja y se queda bajo las juntas.
+    run = step(0.7, 2.2, noise(n, 5, 70, 69, 0.8, (1.0, 0.10)) + 0.3 * big)
+    c = mix(c, rgb(0.42, 0.37, 0.30), 0.30 * run)
+    c = mix(c, rgb(0.36, 0.30, 0.23), 0.55 * step(0.15, 0.7, hollow(h, tile_m)))
+    maps = finish(on_wall(c), on_wall(h.astype(np.float32)), on_wall(0.92 + 0.02 * mid), tile_m, 0.8)
+    save("mares", [maps], tmp)
+
+
+def piedra(tmp, n=2048, tile_m=3.0):
+    """Mampostería concertada de Sóller: caras a golpe de maza y junta honda."""
+    fine, mid, big = noise(n, 200, 950, 71, 0.4), noise(n, 20, 200, 72), noise(n, 2, 16, 73, 1.3)
+    ex, ey, who, fu, fv = courses(n, tile_m, (0.20, 0.34), (0.26, 0.62), 0.0045, 74)
+    d = rounded(ex, ey, 0.030) - 0.0065 + 0.0022 * mid
+    face = step(0.0, 0.010, d)
+    pillow = np.sqrt(np.clip(d / 0.055, 0, 1))
+    x, y = grid(n)
+    chisel = np.zeros_like(x)
+    for g, seed, amp in [(26, 75, 0.0075), (64, 76, 0.0026)]:
+        wx, wy = (x + 0.12 / g * noise(n, g, 3 * g, seed + 20)) % 1, (y + 0.12 / g * noise(n, g, 3 * g, seed + 30)) % 1
+        f1, f2, vx, vy, w = cells(wx, wy, g, g, seed)
+        a = w * 44
+        chisel += amp * (0.9 * (np.cos(a) * vx + np.sin(a) * vy) * step(0, 0.25, f2 - f1) + 0.4 * f1)
+    tilt = (who[2] - 0.5) * (fu - 0.5) + (who[3] - 0.5) * (fv - 0.5)
+    h = -0.012 + 0.0012 * mid + 0.0006 * fine + face * (0.004 + 0.012 * pillow + 0.9 * chisel + 0.010 * (who[1] - 0.5) + 0.014 * tilt)
+    stone = pick([(0.66, 0.60, 0.51), (0.58, 0.53, 0.46), (0.74, 0.67, 0.56), (0.62, 0.58, 0.53), (0.69, 0.58, 0.44), (0.54, 0.51, 0.47), (0.71, 0.65, 0.57)], who[0])
+    c = stone * (1 + 0.05 * mid + 0.055 * fine + 0.05 * big)[..., None]
+    c = mix(c, rgb(0.84, 0.80, 0.73), 0.45 * step(0.12, 0.03, np.abs(noise(n, 5, 50, 77, 1.6))) * (who[3] < 0.45))
+    c = mix(c, rgb(0.62, 0.44, 0.27), 0.42 * step(0.8, 1.9, noise(n, 6, 60, 78, 1.2)))
+    mortar = rgb(0.68, 0.635, 0.56) * (1 + 0.05 * mid + 0.09 * fine)[..., None]
+    c = mix(mortar, c, face)
+    c = mix(c, rgb(0.60, 0.60, 0.54), 0.6 * face * step(1.9, 2.3, noise(n, 40, 200, 79, 0.5) + 0.4 * big))
+    run = step(0.9, 2.3, noise(n, 5, 70, 80, 0.8, (1.0, 0.10)) + 0.3 * big)
+    c = mix(c, rgb(0.33, 0.30, 0.26), 0.28 * run)
+    c = mix(c, rgb(0.27, 0.24, 0.20), 0.50 * step(0.15, 0.8, hollow(h, tile_m)))
+    maps = finish(on_wall(c), on_wall(h.astype(np.float32)), on_wall(0.90 + 0.02 * mid), tile_m, 0.9)
+    save("piedra", [maps], tmp)
+
+
+# ------------------------------------------------------------ suciedad
+def suciedad(tmp, n=512):
+    """Hoja de 4×4 manchas. Por filas: aceite, grietas, chicles y goteos,
+    hojas secas y roderas. Los bordes de cada celda quedan transparentes."""
+    x, y = grid(n)
+    px, py = x * 2 - 1, y * 2 - 1
+    out = np.zeros((4 * n, 4 * n, 4), np.float32)
+    rough = np.full((4 * n, 4 * n), 0.92, np.float32)
+    fade = step(0.98, 0.80, np.maximum(np.abs(px), np.abs(py)))
+
+    def put(r, k, color, alpha, rg):
+        s = np.s_[r * n:(r + 1) * n, k * n:(k + 1) * n]
+        out[s] = np.concatenate([np.broadcast_to(color, (n, n, 3)), np.clip(alpha * fade, 0, 1)[..., None]], -1)
+        rough[s] = rg
+
+    for k in range(4):
+        s = 200 + 20 * k
+        warp, fine, rng = noise(n, 2, 30, s, 1.4), noise(n, 30, 200, s + 1, 0.6), np.random.default_rng(s)
+        # Aceite: un charco viejo y gotas alrededor.
+        r = np.hypot(px * (1.0 + 0.3 * rng.random()), py * (1.0 + 0.3 * rng.random())) + 0.10 * warp
+        a = 0.74 * step(0.62, 0.22, r) + 0.30 * step(0.80, 0.70, r) * step(0.52, 0.66, r)
+        for _ in range(26):
+            t, q, size = rng.random() * 6.28, rng.normal(0.55, 0.18), rng.uniform(0.010, 0.05)
+            a = np.maximum(a, 0.6 * step(size, size * 0.5, np.hypot(px - q * np.cos(t), py - q * np.sin(t)) + 0.012 * warp))
+        put(0, k, rgb(0.045, 0.042, 0.040), a * (0.85 + 0.12 * fine), 0.85)
+        # Grietas: caminos al azar que se bifurcan.
+        crack = np.full((n, n), 99.0, np.float32)
+        todo = [(np.array([-0.85, rng.uniform(-0.4, 0.4)]), rng.normal(0, 0.3), 0.0062, 0)]
+        while todo:
+            p, ang, w, depth = todo.pop()
+            for _ in range(60 if depth == 0 else 22):
+                ang += rng.normal(0, 0.34) - 0.10 * ang * (depth == 0)
+                q = p + 0.032 * np.array([np.cos(ang), np.sin(ang)])
+                ab = q - p
+                t = np.clip(((px - p[0]) * ab[0] + (py - p[1]) * ab[1]) / (ab @ ab), 0, 1)
+                crack = np.minimum(crack, np.hypot(px - p[0] - t * ab[0], py - p[1] - t * ab[1]) / w)
+                if depth < 2 and rng.random() < 0.10:
+                    todo.append((q, ang + rng.choice([-1, 1]) * rng.uniform(0.6, 1.2), w * 0.7, depth + 1))
+                p, w = q, max(w * 0.985, 0.0022)
+        put(1, k, rgb(0.07, 0.065, 0.06), 0.90 * step(1.3, 0.5, crack + 0.25 * fine) + 0.16 * step(7, 1, crack), 0.95)
+        # Chicles pisados (0, 1) y goteo de humedad (2, 3).
+        a = np.zeros((n, n), np.float32)
+        if k < 2:
+            for _ in range(34):
+                cx, cy, size = *rng.uniform(-0.88, 0.88, 2), rng.uniform(0.010, 0.024)
+                a = np.maximum(a, rng.uniform(0.60, 0.92) * step(size, size * 0.75, np.hypot((px - cx) * rng.uniform(0.8, 1.2), py - cy) + 0.004 * warp))
+            put(2, k, rgb(0.13, 0.125, 0.12), a, 0.75)
+        else:
+            blot = noise(n, 1.5, 24, s + 5, 1.5)
+            r = np.hypot(px, py) + 0.16 * blot
+            a = 0.48 * step(0.85, 0.35, r) + 0.20 * step(0.90, 0.80, r) * step(0.70, 0.84, r)
+            put(2, k, rgb(0.17, 0.155, 0.135), a * (0.9 + 0.2 * warp), 0.80)
+        # Hojas secas (0-2).
+        if k < 3:
+            col, a = np.tile(rgb(0.4, 0.3, 0.2), (n, n, 1)), np.zeros((n, n), np.float32)
+            for _ in range(46 - 8 * k):
+                cx, cy = np.clip(rng.normal(0, 0.42, 2), -0.88, 0.88)
+                t, L = rng.random() * 6.28, rng.uniform(0.050, 0.085)
+                u, v = ((px - cx) * np.cos(t) + (py - cy) * np.sin(t)) / L, (-(px - cx) * np.sin(t) + (py - cy) * np.cos(t)) / L
+                v = v - 0.18 * u * u
+                m = step(1.0, 0.88, np.abs(v) / np.maximum(0.44 * (1 - u * u), 1e-3)) * (np.abs(u) < 1)
+                m = np.maximum(m, (np.abs(v) < 0.035) & (u > -1.45) & (u < 0))
+                tone = pick([(0.46, 0.31, 0.15), (0.58, 0.44, 0.20), (0.36, 0.23, 0.13), (0.42, 0.42, 0.20)], np.full((1, 1), rng.random()))[0, 0]
+                vein = step(0.07, 0.02, np.abs(v)) + 0.5 * step(0.9, 1.0, np.abs(np.sin(u * 14 + np.abs(v) * 9)))
+                leaf = tone * (0.92 + 0.10 * fine + 0.22 * vein - 0.20 * (v > 0))[..., None]
+                near = step(0.5, 0.0, np.hypot(u * 0.5, v - 0.25) - 0.35) * 0.30 * (1 - a)
+                col = np.where((near > a)[..., None], rgb(0.05, 0.045, 0.04), col)
+                a = np.maximum(a, near)
+                col, a = mix(col, leaf, m), np.maximum(a, m)
+            put(3, k, col, a, 0.85)
+        else:
+            # Rodera de frenazo, a lo largo de x.
+            tread = 0.7 + 0.3 * (np.sin(py * 95) > -0.2)
+            a = 0.5 * step(0.30, 0.24, np.abs(py + 0.02 * warp)) * step(-0.95, -0.1, px) * step(0.98, 0.7, px) * tread
+            put(3, k, rgb(0.05, 0.05, 0.05), a * np.clip(0.75 + 0.30 * fine + 0.2 * warp, 0, 1.2), 0.7)
+    out[..., :3] = np.clip(out[..., :3], 0, 1)
+    bc7("suciedad_albedo", [out], True, tmp)
+    bc7("suciedad_arm", [np.stack([np.ones_like(rough), rough, np.zeros_like(rough)], -1)[::4, ::4]], False, tmp)
+
+
+def main():
+    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "suciedad": suciedad}
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name in sys.argv[1:] or list(jobs):
+        print(name)
+        with tempfile.TemporaryDirectory() as t:
+            jobs[name](Path(t))
+    (OUT / "manifiesto.json").write_text(json.dumps({
+        "provenance": "Texturas propias del Proyecto Open City, CC0-1.0, calculadas por tools/materials/generate_realista.py sin fotos ni material de terceros.",
+        "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(OUT.glob("*.ktx2"))},
+    }, indent=2, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    main()

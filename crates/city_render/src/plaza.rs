@@ -47,7 +47,7 @@ use bevy::prelude::*;
 
 use crate::breakable::{Breakable, PropBox, PropKind};
 
-use crate::facade_materials::polyhaven_texture;
+use crate::facade_materials::{own_texture, polyhaven_texture};
 
 mod facades;
 mod furniture;
@@ -73,6 +73,9 @@ struct Group {
     base: Vec3,
     boxes: Vec<PropBox>,
 }
+
+/// Color de los muros de piedra de los pabellones y la estación al romperse.
+pub const MASONRY: [f32; 3] = [0.62, 0.56, 0.47];
 
 struct Palette {
     sand: Handle<StandardMaterial>,
@@ -216,6 +219,24 @@ pub(crate) fn ktx_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetSe
     })
 }
 
+/// Material propio de `tools/materials/generate_realista.py`, que cubre
+/// `tile` metros. Las UV de las cajas dan una vuelta cada 4 m.
+fn own_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name: &str, tile: f32, tint: Color) -> Handle<StandardMaterial> {
+    let arm = own_texture(assets, &format!("{name}_arm"), false);
+    materials.add(StandardMaterial {
+        base_color: tint,
+        base_color_texture: Some(own_texture(assets, &format!("{name}_albedo"), true)),
+        normal_map_texture: Some(own_texture(assets, &format!("{name}_nor"), false)),
+        metallic_roughness_texture: Some(arm.clone()),
+        occlusion_texture: Some(arm),
+        perceptual_roughness: 1.0,
+        metallic: 0.0,
+        uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(4.0 / tile)),
+        cull_mode: None,
+        ..default()
+    })
+}
+
 /// Pintura de calle: la transparencia de la textura es el desgaste.
 /// Rótulo: la textura trae fondo y letras.
 fn sign_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name: &str) -> Handle<StandardMaterial> {
@@ -240,6 +261,8 @@ struct Builder<'a, 'w, 's> {
     pal: Palette,
     facades: FacadeKit,
     raised: Vec<(Vec3, Vec3, Quat)>,
+    /// Pies de los árboles: debajo se acumulan hojas.
+    trees: Vec<(f32, f32)>,
     group: Option<Group>,
     /// Mallas compartidas del kit modular: cada pieza repetible se crea
     /// una vez y se instancia (misma malla + material = instanciado
@@ -291,13 +314,15 @@ impl Builder<'_, '_, '_> {
             (Vec3::Z, Vec3::new(-h.x, -h.y, h.z), Vec3::new(size.x, 0.0, 0.0), Vec3::new(0.0, size.y, 0.0)),
             (Vec3::NEG_Z, Vec3::new(h.x, -h.y, -h.z), Vec3::new(-size.x, 0.0, 0.0), Vec3::new(0.0, size.y, 0.0)),
         ];
-        let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut pos, mut nor, mut uv, mut tan, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for (n, o, u, v) in faces {
             let base = pos.len() as u32;
             for (a, b) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
                 pos.push((o + u * a + v * b).to_array());
                 nor.push(n.to_array());
                 uv.push([a * u.length() / 4.0, b * v.length() / 4.0]);
+                // La V crece hacia arriba, al revés que en la imagen.
+                tan.push(u.normalize_or_zero().extend(-1.0).to_array());
             }
             idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
@@ -305,6 +330,7 @@ impl Builder<'_, '_, '_> {
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tan);
         mesh.insert_indices(Indices::U32(idx));
         mesh
     }
@@ -653,8 +679,8 @@ pub fn spawn_plaza(
         white: mat(materials, 0.94, 0.94, 0.92, 0.7),
         ceramic: mat(materials, 0.62, 0.44, 0.30, 0.88),
         glass_dark: mat(materials, 0.12, 0.17, 0.21, 0.32),
-        mares: tex_mat(materials, assets, "mares", Vec2::ONE, Color::WHITE),
-        piedra: tex_mat(materials, assets, "piedra_soller", Vec2::splat(1.6), Color::srgb(0.94, 0.90, 0.84)),
+        mares: own_mat(materials, assets, "mares", 3.2, Color::WHITE),
+        piedra: own_mat(materials, assets, "piedra", 3.0, Color::WHITE),
         // Junta de planta cada 3,15 m (tile 4 m × 1/0,63, dos juntas por tile).
         crema_tex: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.99, 0.95, 0.87)),
         celosia_i: tex_mat(materials, assets, "celosia_intermodal", Vec2::ONE, Color::WHITE),
@@ -668,7 +694,7 @@ pub fn spawn_plaza(
             ..default()
         }),
         // Lamas de persiana de ~7 cm (16 por tile × 3,5).
-        teja_tex: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.80, 0.74, 0.70)),
+        teja_tex: own_mat(materials, assets, "teja", 3.6, Color::WHITE),
         // Suelos con UV en metros ya divididos por el tamaño de cada textura.
         asfalto: ktx_mat(materials, assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89)),
         asfalto_parche: [Color::srgb(0.70, 0.70, 0.72), Color::srgb(0.97, 0.96, 0.95)].map(|tint| ktx_mat(materials, assets, "asfalto", 1.6, tint)),
@@ -725,10 +751,10 @@ pub fn spawn_plaza(
         rotulo_terminus: sign_mat(materials, assets, "rotulo_terminus"),
         rotulo_soller: sign_mat(materials, assets, "rotulo_soller"),
         rotulo_intermodal: sign_mat(materials, assets, "rotulo_intermodal"),
-        teja_oscura: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.62, 0.56, 0.52)),
-        teja_clara: tex_mat(materials, assets, "teja", Vec2::new(1.0, 1.5), Color::srgb(0.94, 0.84, 0.74)),
+        teja_oscura: own_mat(materials, assets, "teja", 3.6, Color::srgb(0.84, 0.80, 0.78)),
+        teja_clara: own_mat(materials, assets, "teja", 3.6, Color::srgb(1.0, 0.99, 0.94)),
         cubierta_gris: tex_mat(materials, assets, "acera_gris", Vec2::splat(0.7), Color::srgb(0.62, 0.60, 0.56)),
-        cubierta_marron: tex_mat(materials, assets, "teja", Vec2::new(0.8, 1.2), Color::srgb(0.58, 0.48, 0.42)),
+        cubierta_marron: own_mat(materials, assets, "teja", 3.6, Color::srgb(0.76, 0.70, 0.66)),
         crema_oscura: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.78, 0.70, 0.60)),
         cesped_seco: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.82, 0.76, 0.52)),
         awning_red: mat(materials, 0.52, 0.16, 0.14, 0.9),
@@ -751,6 +777,7 @@ pub fn spawn_plaza(
         pal,
         facades: FacadeKit::default(),
         raised: Vec::new(),
+        trees: Vec::new(),
         group: None,
         kit_meshes: Default::default(),
         shared_meshes: Default::default(),
@@ -761,6 +788,7 @@ pub fn spawn_plaza(
     monument_garden(&mut b);
     landmarks(&mut b);
     planting(&mut b);
+    streets::grime(&mut b);
     let raised = b.raised;
     // Habitación piloto amueblada (Poly Haven CC0) en la planta baja de
     // d1_0_m05_14, frente sur, y pisos tipo héroe (cocina/baño Quaternius
@@ -1767,7 +1795,7 @@ fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
             b.box_rot(
                 Vec3::new(x + ox, 3.55, z + oz),
                 Vec3::new(3.1, 0.16, 4.3),
-                rot * Quat::from_rotation_z(-sgn * 0.52),
+                rot * halls::uphill(-sgn * 0.52),
                 &b.pal.teja_tex.clone(),
             );
         }

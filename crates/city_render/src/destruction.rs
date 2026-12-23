@@ -16,8 +16,9 @@ use bevy::pbr::Material;
 use bevy::render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat};
 use bevy::shader::ShaderRef;
 use city_stream::{
-    Collapsing, Crumb, DamageMark, Debris, ParcelOf, RubbleHit, RubbleMound, Shard, StructActive, StructMesh,
+    Collapsing, Crumb, DamageMark, Debris, ParcelOf, RubbleHit, RubbleMound, Shard, StructActive, StructMesh, ShardKind,
 };
+use crate::rubble::{RubbleMaterial, Surface};
 use std::collections::HashMap;
 
 /// Partículas vivas a la vez, como mucho.
@@ -189,9 +190,8 @@ pub struct FxAssets {
     /// 0-3 variante normal, 4 quemado, 8-11 variante aditiva, 12 anillo.
     puff_materials: HashMap<([u8; 3], u8, u8), Handle<PuffMaterial>>,
     scorch_materials: HashMap<([u8; 3], u8), Handle<StandardMaterial>>,
-    chunk_material: Option<Handle<StandardMaterial>>,
-    /// Grano de mortero de los escombros.
-    pub grain: Option<Handle<Image>>,
+    /// Material común de escombros y bordes rotos; vacío si no hay gráfica.
+    pub chunk_material: Handle<RubbleMaterial>,
     /// Hoja y ramita, y sus colores.
     leaf: Option<([Handle<Mesh>; 2], Vec<Handle<StandardMaterial>>)>,
     /// Plantillas de fragmento por (variante, color cuantizado).
@@ -400,35 +400,14 @@ impl FxAssets {
             .clone()
     }
 
-    /// Material común de escombros y bordes rotos: el color va en la malla.
-    pub fn chunk_material(&mut self, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
-        self.chunk_material
-            .get_or_insert_with(|| {
-                materials.add(StandardMaterial {
-                    base_color: Color::WHITE,
-                    base_color_texture: self.grain.clone(),
-                    perceptual_roughness: 0.96,
-                    ..default()
-                })
-            })
-            .clone()
-    }
-
-    fn chunk(
-        &mut self,
-        meshes: &mut Assets<Mesh>,
-        materials: &mut Assets<StandardMaterial>,
-        variant: u8,
-        color: [f32; 3],
-    ) -> (Handle<Mesh>, Handle<StandardMaterial>) {
-        let mat = self.chunk_material(materials);
+    fn chunk(&mut self, meshes: &mut Assets<Mesh>, variant: u8, color: [f32; 3]) -> (Handle<Mesh>, Handle<RubbleMaterial>) {
         let key = (variant % 24, quantize(color));
         let mesh = self
             .chunk_meshes
             .entry(key)
             .or_insert_with(|| meshes.add(chunk_mesh(key.0, color)))
             .clone();
-        (mesh, mat)
+        (mesh, self.chunk_material.clone())
     }
 }
 
@@ -451,9 +430,16 @@ impl Rng {
     }
 }
 
-fn srgb_to_linear(c: [f32; 3]) -> [f32; 4] {
+/// Color del vértice; el alfa lleva la capa del material.
+fn srgb_to_linear(c: [f32; 3], of: Surface) -> [f32; 4] {
     let l = Color::srgb(c[0], c[1], c[2]).to_linear();
-    [l.red, l.green, l.blue, 1.0]
+    [l.red, l.green, l.blue, of as u8 as f32]
+}
+
+/// Dónde empieza la textura de un trozo, según su semilla.
+fn shift(seed: u32) -> Vec2 {
+    let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9) | 1);
+    Vec2::new(rng.f32(), rng.f32())
 }
 
 fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
@@ -463,10 +449,10 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 /// Fragmento irregular de tamaño unidad: caja con vértices desplazados y una
 /// esquina desportillada. La cara +Z lleva el color de la primitiva de
 /// origen (fachada/persiana/balcón); las demás, color de fractura (mortero
-/// pálido teñido) y la trasera tono de interior. Sin texturas en los
-/// edificios (color plano por primitiva), este es el detalle máximo fiel.
+/// pálido teñido) y la trasera tono de interior.
 fn chunk_mesh(variant: u8, color: [f32; 3]) -> Mesh {
-    let mut buf = MeshBuf::default();
+    // La plantilla mide 1 m y luego se encoge: la textura, para un trozo medio.
+    let mut buf = MeshBuf { zoom: 0.3, ..default() };
     buf.add_chunk(variant, color, &Transform::IDENTITY);
     buf.into_mesh(RenderAssetUsages::default())
 }
@@ -487,7 +473,7 @@ pub fn slab_mesh(panels: &[(Transform, Vec3)]) -> Mesh {
             thick: (dims.z - 0.05).max(0.05),
             front: side,
             back: side,
-            side, stone: false };
+            side, kind: ShardKind::Wall };
         buf.add_shard(&shard, &Transform { rotation: tf.rotation * turn, ..*tf }, i as u32 * 71 + 5);
     }
     buf.into_mesh(RenderAssetUsages::RENDER_WORLD)
@@ -580,13 +566,24 @@ pub fn step_leaves(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity
 }
 
 /// Vértices de varias piezas para una sola malla.
-#[derive(Default)]
 pub(crate) struct MeshBuf {
+    /// De qué son las caras que se añadan a partir de ahora.
+    pub(crate) of: Surface,
+    /// Metros de textura por metro de pieza.
+    zoom: f32,
+    /// Corre la textura para que dos trozos no enseñen el mismo dibujo.
+    shift: Vec2,
     pos: Vec<[f32; 3]>,
     nor: Vec<[f32; 3]>,
     col: Vec<[f32; 4]>,
     uv: Vec<[f32; 2]>,
     idx: Vec<u32>,
+}
+
+impl Default for MeshBuf {
+    fn default() -> Self {
+        Self { of: Surface::Plain, zoom: 1.0, shift: Vec2::ZERO, pos: vec![], nor: vec![], col: vec![], uv: vec![], idx: vec![] }
+    }
 }
 
 impl MeshBuf {
@@ -599,7 +596,7 @@ impl MeshBuf {
         // Textura proyectada por la cara que más se ve, en metros.
         let (q, m) = (p * tf.scale, n.abs());
         let uv = if m.x > m.y && m.x > m.z { q.zy() } else if m.y > m.z { q.xz() } else { q.xy() };
-        self.uv.push((uv / GRAIN_M).to_array());
+        self.uv.push((uv * self.zoom / GRAIN_M + self.shift).to_array());
     }
 
     pub(crate) fn into_mesh(self, usage: RenderAssetUsages) -> Mesh {
@@ -626,7 +623,7 @@ impl MeshBuf {
     pub(crate) fn tri(&mut self, tf: &Transform, p: [Vec3; 3], c: [f32; 3]) {
         let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
         let base = self.pos.len() as u32;
-        let c = srgb_to_linear(c.map(|x| x.clamp(0.0, 1.0)));
+        let c = srgb_to_linear(c.map(|x| x.clamp(0.0, 1.0)), self.of);
         for v in p {
             self.vertex(tf, v, n, c);
         }
@@ -636,9 +633,19 @@ impl MeshBuf {
     /// Trozo de muro: cara de fuera, cara de dentro y canto de ladrillo u
     /// hormigón quebrado a media altura (nada de cortes lisos).
     pub(crate) fn add_shard(&mut self, s: &Shard, tf: &Transform, seed: u32) {
-        if s.stone {
+        if s.kind == ShardKind::Rock {
             return self.add_rock(s, tf, seed);
         }
+        self.shift = shift(seed);
+        let core = Surface::core(s.side);
+        // Si la cara es del color del interior, es que ya estaba roto.
+        let skin = |c: [f32; 3]| if c == s.side { core } else { Surface::Plaster };
+        let (front, back, side) = match s.kind {
+            ShardKind::Glass => (Surface::Glass, Surface::Glass, Surface::Glass),
+            ShardKind::Roof => (Surface::Tile, Surface::Earth, Surface::Concrete),
+            ShardKind::Masonry => (Surface::Rock, Surface::Plaster, Surface::Rock),
+            _ => (skin(s.front), skin(s.back), core),
+        };
         let mut rng = Rng(seed ^ 0x5a4d);
         let n = s.outline.len();
         let half = s.thick / 2.0;
@@ -656,9 +663,12 @@ impl MeshBuf {
             })
             .collect();
         for k in 1..n - 1 {
+            self.of = front;
             self.tri(tf, [ring[0][0], ring[k][0], ring[k + 1][0]], s.front);
+            self.of = back;
             self.tri(tf, [ring[0][2], ring[k + 1][2], ring[k][2]], s.back);
         }
+        self.of = side;
         for k in 0..n {
             let (a, b) = (ring[k], ring[(k + 1) % n]);
             for l in 0..2 {
@@ -673,6 +683,8 @@ impl MeshBuf {
     /// Cascote de piedra: cantos mordidos, caras abombadas a golpes y vetas
     /// más claras donde ha roto.
     fn add_rock(&mut self, s: &Shard, tf: &Transform, seed: u32) {
+        self.of = Surface::Rock;
+        self.shift = shift(seed);
         let mut rng = Rng(seed ^ 0x70c5);
         let half = s.thick / 2.0;
         // Contorno con el doble de puntos, algo mellado.
@@ -711,6 +723,7 @@ impl MeshBuf {
 
     /// Hierro doblado: varilla de dos tramos de sección triangular.
     pub(crate) fn add_rod(&mut self, tf: &Transform, pts: [Vec3; 3], radius: f32) {
+        self.of = Surface::Plain;
         for w in pts.windows(2) {
             let dir = (w[1] - w[0]).normalize_or(Vec3::X);
             let (u, v) = dir.any_orthonormal_pair();
@@ -726,7 +739,10 @@ impl MeshBuf {
         }
     }
 
+    /// Cascote suelto. De tierra si `of` es tierra; si no, de obra.
     pub(crate) fn add_chunk(&mut self, variant: u8, color: [f32; 3], tf: &Transform) {
+        let earth = self.of == Surface::Earth;
+        self.shift = shift(variant as u32 * 7919 + 3);
         let mut rng = Rng(0x1234_5678 ^ (variant as u32).wrapping_mul(0x9e37_79b9));
         // 8 esquinas desplazadas con más mano que en v7 (±0,13) y una esquina
         // desportillada hacia el centro: silueta de cascote, no de caja. Las
@@ -765,15 +781,18 @@ impl MeshBuf {
         ];
         let rot = variant as usize % 4;
         // Caras (índices de esquina, color): +Z exterior, −Z interior, resto fractura.
-        let faces: [([usize; 4], [f32; 3]); 6] = [
-            ([4, 5, 7, 6], color),
-            ([1, 0, 2, 3], inner),
-            ([5, 1, 3, 7], side[rot]),
-            ([0, 4, 6, 2], side[(rot + 1) % 4]),
-            ([6, 7, 3, 2], side[(rot + 2) % 4]),
-            ([0, 1, 5, 4], side[(rot + 3) % 4]),
+        const INSIDE: [Surface; 4] = [Surface::Plaster, Surface::Brick, Surface::Concrete, Surface::Concrete];
+        let cut = |quad, k: usize| (quad, side[(rot + k) % 4], INSIDE[(rot + k) % 4]);
+        let faces: [([usize; 4], [f32; 3], Surface); 6] = [
+            ([4, 5, 7, 6], color, Surface::Plaster),
+            ([1, 0, 2, 3], inner, Surface::Plaster),
+            cut([5, 1, 3, 7], 0),
+            cut([0, 4, 6, 2], 1),
+            cut([6, 7, 3, 2], 2),
+            cut([0, 1, 5, 4], 3),
         ];
-        for (quad, face_color) in faces {
+        for (quad, face_color, of) in faces {
+            let of = if earth { Surface::Earth } else { of };
             let p: Vec<Vec3> = quad.iter().map(|&i| Vec3::from_array(corner[i])).collect();
             let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
             // Rotura: la cara se reparte en una rejilla con los puntos de dentro algo hundidos o
@@ -795,7 +814,7 @@ impl MeshBuf {
                     let dv = grid[i][(k + 1).min(CUTS)] - grid[i][k.saturating_sub(1)];
                     let shade = rng.range(0.94, 1.04);
                     let c = face_color.map(|x| (x * shade).clamp(0.0, 1.0));
-                    self.vertex(tf, grid[i][k], du.cross(dv).normalize_or(n), srgb_to_linear(c));
+                    self.vertex(tf, grid[i][k], du.cross(dv).normalize_or(n), srgb_to_linear(c, of));
                 }
             }
             let at = |i: usize, k: usize| base + (i * (CUTS + 1) + k) as u32;
@@ -815,15 +834,12 @@ pub fn add_debris_visuals(
     mut commands: Commands,
     mut fx: ResMut<FxAssets>,
     mut meshes: Option<ResMut<Assets<Mesh>>>,
-    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
     q: Query<(Entity, &Debris, Option<&Shard>), Added<Debris>>,
     crumbs: Query<(Entity, &Crumb), Added<Crumb>>,
 ) {
-    let (Some(meshes), Some(materials)) = (meshes.as_deref_mut(), materials.as_deref_mut()) else {
-        return;
-    };
+    let Some(meshes) = meshes.as_deref_mut() else { return };
     for (e, c) in &crumbs {
-        let (mesh, mat) = fx.chunk(meshes, materials, (c.seed % 24) as u8, c.color);
+        let (mesh, mat) = fx.chunk(meshes, (c.seed % 24) as u8, c.color);
         commands.entity(e).insert((Mesh3d(mesh), MeshMaterial3d(mat)));
     }
     for (e, d, shard) in &q {
@@ -832,10 +848,10 @@ pub fn add_debris_visuals(
             let mut buf = MeshBuf::default();
             buf.add_shard(shard, &Transform::IDENTITY, d.seed);
             let mesh = meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD));
-            commands.entity(e).insert((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material(materials))));
+            commands.entity(e).insert((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material.clone())));
             continue;
         }
-        let (mesh, mat) = fx.chunk(meshes, materials, (d.seed % 24) as u8, d.color);
+        let (mesh, mat) = fx.chunk(meshes, (d.seed % 24) as u8, d.color);
         commands.spawn((
             Name::new("fragmento"),
             Mesh3d(mesh),
@@ -1174,17 +1190,14 @@ pub fn add_mound_visuals(
     mut commands: Commands,
     mut fx: ResMut<FxAssets>,
     mut meshes: Option<ResMut<Assets<Mesh>>>,
-    mut materials: Option<ResMut<Assets<StandardMaterial>>>,
     q: Query<(Entity, &RubbleMound, &Transform), Added<RubbleMound>>,
     puffs: Query<(), With<Puff>>,
 ) {
-    let (Some(meshes), Some(materials)) = (meshes.as_deref_mut(), materials.as_deref_mut()) else {
-        return;
-    };
+    let Some(meshes) = meshes.as_deref_mut() else { return };
     let mut puff_budget = limits.max_puffs.saturating_sub(puffs.iter().count());
     for (e, mound, tf) in &q {
         let variant = (mound.seed % 8) as u8;
-        let (_, mat) = fx.chunk(meshes, materials, 0, mound.color);
+        let (_, mat) = fx.chunk(meshes, 0, mound.color);
         // Base y piedras van en una sola malla: con una entidad por piedra,
         // dos edificios derribados dejaban unas 27.000 entidades para siempre.
         let mut buf = MeshBuf::default();
@@ -1303,25 +1316,25 @@ fn mound_mesh(buf: &mut MeshBuf, variant: u8, color: [f32; 3], tf: &Transform) {
         let a = (seg % SEG) as f32 / SEG as f32 * std::f32::consts::TAU;
         Vec3::new(a.cos() * r, heights[ring][seg % SEG], a.sin() * r)
     };
-    let mut quad = |p: [Vec3; 4], shade: f32, tint: [f32; 3]| {
+    let mut quad = |p: [Vec3; 4], shade: f32, tint: [f32; 3], of: Surface| {
         let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
         let base = buf.pos.len() as u32;
         for v in p {
-            buf.vertex(tf, v, n, srgb_to_linear(tint.map(|x| (x * shade).clamp(0.0, 1.0))));
+            buf.vertex(tf, v, n, srgb_to_linear(tint.map(|x| (x * shade).clamp(0.0, 1.0)), of));
         }
         buf.idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     };
     for ring in 0..RINGS {
         for seg in 0..SEG {
             let roll = rng.f32();
-            let tint = if roll < 0.42 {
-                color
+            let (tint, of) = if roll < 0.42 {
+                (color, Surface::Concrete)
             } else if roll < 0.66 {
-                mix(color, [0.52, 0.47, 0.40], 0.65)
+                (mix(color, [0.52, 0.47, 0.40], 0.65), Surface::Concrete)
             } else if roll < 0.84 {
-                mix(color, [0.55, 0.33, 0.23], 0.5)
+                (mix(color, [0.55, 0.33, 0.23], 0.5), Surface::Brick)
             } else {
-                mix(color, [0.38, 0.37, 0.36], 0.6)
+                (mix(color, [0.38, 0.37, 0.36], 0.6), Surface::Concrete)
             };
             quad(
                 [
@@ -1332,6 +1345,7 @@ fn mound_mesh(buf: &mut MeshBuf, variant: u8, color: [f32; 3], tf: &Transform) {
                 ],
                 rng.range(0.60, 1.02),
                 tint,
+                of,
             );
         }
     }
@@ -1348,6 +1362,7 @@ fn mound_mesh(buf: &mut MeshBuf, variant: u8, color: [f32; 3], tf: &Transform) {
             ],
             rng.range(0.7, 0.9),
             mix(color, [0.5, 0.46, 0.4], 0.5),
+            Surface::Concrete,
         );
     }
 }

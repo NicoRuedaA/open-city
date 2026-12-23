@@ -509,6 +509,7 @@ pub(super) fn topiary(b: &mut Builder, x: f32, z: f32, r: f32, species: Species)
 /// Alcorque: tierra con hojas caídas y cerco de chapa. Uno de cada dos lleva
 /// hiedra.
 pub(super) fn tree_pit(b: &mut Builder, x: f32, z: f32, r: f32) {
+    b.trees.push((x, z));
     let at = Vec3::new(x, 0.0, z);
     let ring = |r: f32| -> Vec<P> { (0..=28).map(|i| i as f32 * TAU / 28.0).map(|a| (r * a.cos(), r * a.sin())).collect() };
     let big = r > 1.2;

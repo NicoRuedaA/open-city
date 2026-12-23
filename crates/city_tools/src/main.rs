@@ -271,6 +271,17 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              `assets/materials/hero/manifiesto.json`.\n",
         );
     }
+    if root.join("assets/materials/propios/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Materiales realistas propios (CC0)\n\n\
+             Escombros (yeso, hormigón, ladrillo, piedra, tierra y teja), \
+             tejados, marès, piedra de Sóller y suciedad del suelo: texturas \
+             propias del proyecto, calculadas por \
+             `tools/materials/generate_realista.py` sin fotos ni material de \
+             terceros, licencia CC0-1.0. Hashes en \
+             `assets/materials/propios/manifiesto.json`.\n",
+        );
+    }
     if root.join("assets/rocketbox/manifiesto.json").exists() {
         s.push_str(
             "\n## Personajes Rocketbox\n\n\

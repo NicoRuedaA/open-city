@@ -130,13 +130,18 @@ impl Flat {
 
     /// Rótulo en el suelo: la parte alta queda hacia `dir`.
     fn decal(&mut self, c: P, dir: Vec2, len: f32, width: f32, y: f32) {
+        self.decal_part(c, dir, len, width, y, (Vec2::ZERO, 1.0));
+    }
+
+    /// Igual, con solo una parte de la textura: esquina y lado.
+    fn decal_part(&mut self, c: P, dir: Vec2, len: f32, width: f32, y: f32, (corner, side): (Vec2, f32)) {
         let base = self.pos.len() as u32;
         let (f, r) = (dir * len / 2.0, dir.perp() * width / 2.0);
         for (s, t, uv) in [(-1.0, -1.0, [0.0, 1.0]), (-1.0, 1.0, [1.0, 1.0]), (1.0, 1.0, [1.0, 0.0]), (1.0, -1.0, [0.0, 0.0])] {
             let p = Vec2::new(c.0, c.1) + f * s + r * t;
             self.pos.push([p.x, y, p.y]);
             self.nor.push([0.0, 1.0, 0.0]);
-            self.uv.push(uv);
+            self.uv.push((corner + Vec2::from_array(uv) * side).to_array());
         }
         self.idx.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
     }
@@ -374,6 +379,117 @@ fn patches(b: &mut Builder) {
     covers.spawn(b, &b.pal.tapa.clone());
 }
 
+/// Mancha de `suciedad_albedo` (hoja de 4×4): fila y cuántas variantes.
+#[derive(Clone, Copy)]
+enum Stain {
+    Oil,
+    Crack,
+    Gum,
+    Damp,
+    Leaves,
+    Skid,
+}
+
+impl Stain {
+    fn part(self, k: usize) -> (Vec2, f32) {
+        let (row, first, n) = match self {
+            Self::Oil => (0, 0, 4),
+            Self::Crack => (1, 0, 4),
+            Self::Gum => (2, 0, 2),
+            Self::Damp => (2, 2, 2),
+            Self::Leaves => (3, 0, 3),
+            Self::Skid => (3, 3, 1),
+        };
+        (Vec2::new((first + k % n) as f32, row as f32) / 4.0, 0.25)
+    }
+}
+
+/// Por encima de la pintura vial y de las losas.
+const ROAD_GRIME_Y: f32 = PAINT_Y + 0.003;
+const WALK_GRIME_Y: f32 = 0.006;
+
+/// ¿Está el punto dentro del polígono?
+fn inside(poly: &[P], (x, z): P) -> bool {
+    let crosses = |(a, b): (&P, &P)| (a.1 > z) != (b.1 > z) && x < a.0 + (z - a.1) / (b.1 - a.1) * (b.0 - a.0);
+    poly.iter().zip(poly.iter().cycle().skip(1)).filter(|e| crosses(*e)).count() % 2 == 1
+}
+
+/// Sitios al azar de la acera y la explanada donde cabe una mancha de radio
+/// `r`: ni en la calzada ni en el estanque.
+fn grime_spots(n: usize, seed: f32, r: f32) -> Vec<P> {
+    let hash = |i: usize, k: f32| ((i as f32 * 12.9898 + (k + seed) * 78.233).sin() * 43758.547).fract().abs();
+    let blocks = blocks();
+    let free = |p: Vec2| {
+        let pool = (p - POOL_CENTER).abs();
+        roadway_at(p.x, p.y).is_none() && blocks.iter().any(|b| inside(b, (p.x, p.y))) && (pool.x > POOL_HALF.x + 1.0 || pool.y > POOL_HALF.y + 1.0)
+    };
+    (0..n * 8)
+        .map(|i| Vec2::new(272.0 + hash(i, 1.0) * 220.0, 14.0 + hash(i, 2.0) * 234.0))
+        .filter(|c| [Vec2::ZERO, Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y].iter().all(|d| free(*c + *d * r * 1.42)))
+        .take(n)
+        .map(|c| (c.x, c.y))
+        .collect()
+}
+
+/// Uso y abandono: aceite, frenazos, grietas, chicles, cercos de agua y hojas
+/// secas. Todo en una malla, a ras de suelo.
+pub(super) fn grime(b: &mut Builder) {
+    let mut dirt = Flat::default();
+    let hash = |i: usize, k: f32| ((i as f32 * 12.9898 + k * 78.233).sin() * 43758.547).fract().abs();
+    let turn = |i: usize, k: f32| Vec2::from_angle(hash(i, k) * std::f32::consts::TAU);
+    // Calzada: el aceite cae donde los coches esperan y a lo largo del carril.
+    for i in 0..46 {
+        let x = 262.0 + i as f32 * 5.2 + hash(i, 21.0) * 4.0;
+        let lane = PLAZA_AVENUE_LANES_M[i % PLAZA_AVENUE_LANES_M.len()].abs() * if hash(i, 22.0) < 0.5 { 1.0 } else { -1.0 };
+        let size = 0.8 + hash(i, 23.0) * 1.5;
+        dirt.decal_part(avenue(x, lane + hash(i, 24.0) - 0.5), turn(i, 25.0), size, size, ROAD_GRIME_Y, Stain::Oil.part(i));
+        if i % 2 == 0 {
+            let size = 2.2 + hash(i, 26.0) * 2.4;
+            dirt.decal_part(avenue(x + 2.0, (hash(i, 27.0) - 0.5) * 11.0), turn(i, 28.0), size, size, ROAD_GRIME_Y - 0.001, Stain::Crack.part(i / 2));
+        }
+    }
+    for i in 0..16 {
+        let (z, size) = (18.0 + i as f32 * 9.0, 0.9 + hash(i, 31.0) * 1.2);
+        dirt.decal_part((PARK_X + if i % 2 == 0 { 2.0 } else { -2.0 }, z), turn(i, 32.0), size, size, ROAD_GRIME_Y, Stain::Oil.part(i));
+        dirt.decal_part((PARK_X + (hash(i, 33.0) - 0.5) * 3.0, z + 4.0), turn(i, 34.0), 3.0, 3.0, ROAD_GRIME_Y - 0.001, Stain::Crack.part(i));
+    }
+    // Frenazos antes de los pasos de peatones: dos ruedas.
+    for (i, cx) in CROSSINGS.into_iter().enumerate() {
+        for side in [-1.0f32, 1.0] {
+            let x = cx - side * (CROSSING_HALF + 6.0 + hash(i, 35.0) * 4.0);
+            let off = side * (3.0 + hash(i, 36.0) * 2.5);
+            for wheel in [-0.76f32, 0.76] {
+                dirt.decal_part(avenue(x, off + wheel), heading(x) * side, 5.5, 0.72, ROAD_GRIME_Y + 0.001, Stain::Skid.part(0));
+            }
+        }
+    }
+    // Aceras y explanada.
+    for (stain, n, lo, hi, seed) in [(Stain::Damp, 420, 1.6, 4.5, 40.0), (Stain::Gum, 700, 1.8, 3.0, 50.0), (Stain::Crack, 170, 1.4, 2.8, 60.0), (Stain::Leaves, 130, 1.4, 2.4, 70.0)] {
+        for (i, at) in grime_spots(n, seed, hi / 2.0).into_iter().enumerate() {
+            let size = lo + (hi - lo) * hash(i, seed);
+            dirt.decal_part(at, turn(i, seed + 1.0), size, size, WALK_GRIME_Y + stain as u8 as f32 * 0.0006, stain.part(i));
+        }
+    }
+    // Hojas al pie de los árboles.
+    for (i, (x, z)) in b.trees.clone().into_iter().enumerate() {
+        for k in 0..3 {
+            let d = turn(i * 3 + k, 81.0) * (1.4 + hash(i * 3 + k, 82.0) * 1.8);
+            let size = 1.6 + hash(i * 3 + k, 83.0) * 0.9;
+            if roadway_at(x + d.x, z + d.y).is_none() {
+                dirt.decal_part((x + d.x, z + d.y), turn(i + k, 84.0), size, size, WALK_GRIME_Y + 0.004, Stain::Leaves.part(i + k));
+            }
+        }
+    }
+    let material = b.materials.add(StandardMaterial {
+        base_color_texture: Some(own_texture(b.assets, "suciedad_albedo", true)),
+        metallic_roughness_texture: Some(own_texture(b.assets, "suciedad_arm", false)),
+        perceptual_roughness: 1.0,
+        alpha_mode: AlphaMode::Blend,
+        ..default()
+    });
+    dirt.spawn(b, &material);
+}
+
 /// Pavimento de botones en los vados.
 fn tactile(b: &mut Builder) {
     let mut flat = Flat::default();
@@ -541,6 +657,19 @@ fn arrow(flat: &mut Flat, c: Vec2, d: Vec2, turns: &[f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Las manchas de acera no asoman a la calzada ni flotan en el estanque.
+    #[test]
+    fn grime_stays_on_the_pavement() {
+        let spots = grime_spots(200, 40.0, 2.0);
+        assert_eq!(spots.len(), 200);
+        for (x, z) in spots {
+            for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                assert!(roadway_at(x + d.x * 2.0, z + d.y * 2.0).is_none(), "{x}, {z}");
+            }
+            assert!((x - POOL_CENTER.x).abs() > POOL_HALF.x || (z - POOL_CENTER.y).abs() > POOL_HALF.y);
+        }
+    }
 
     /// Distancia de un punto al segmento más cercano del contorno; negativa dentro.
     fn depth(p: Vec2, outline: &[P]) -> f32 {

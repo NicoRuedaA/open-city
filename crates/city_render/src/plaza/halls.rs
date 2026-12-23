@@ -6,7 +6,7 @@
 
 use super::furniture::terrace;
 use super::monument::rand01;
-use super::{shopfront, Builder};
+use super::{shopfront, Builder, MASONRY as STONE};
 use crate::breakable::{PropKind, RestsOn};
 use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
@@ -18,11 +18,16 @@ const INSIDE_M: f32 = 60.0;
 /// Inclinación de las cubiertas.
 const PITCH: f32 = 0.42;
 /// Colores de los trozos.
-const STONE: [f32; 3] = [0.66, 0.55, 0.40];
-const TILE: [f32; 3] = [0.43, 0.25, 0.19];
+const TILE: [f32; 3] = [0.58, 0.41, 0.30];
 
 /// Caja suelta de una pieza: material, centro (mundo), tamaño y giro.
 pub(super) type Part = (Handle<StandardMaterial>, Vec3, Vec3, Quat);
+
+/// Giro de un faldón con la pendiente `tilt`. El eje X sube siempre por el
+/// tejado: así las tejas solapan hacia abajo en las dos aguas.
+pub(super) fn uphill(tilt: f32) -> Quat {
+    if tilt < 0.0 { Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_z(-tilt) } else { Quat::from_rotation_z(tilt) }
+}
 
 fn color(b: &mut Builder, e: Entity, c: [f32; 3]) {
     b.commands.entity(e).entry::<crate::breakable::Breakable>().and_modify(move |mut p| p.color = c);
@@ -81,7 +86,7 @@ impl Builder<'_, '_, '_> {
 
     /// Tramo de faldón: `size` es (ancho según la pendiente, largo).
     fn roof_slab(&mut self, at: Vec3, size: Vec2, tilt: f32, thick: f32, mut extra: Vec<Part>) -> Entity {
-        let rot = Quat::from_rotation_z(tilt);
+        let rot = uphill(tilt);
         extra.push((self.pal.teja_tex.clone(), at, Vec3::new(size.x, thick, size.y), rot));
         let e = self.prop(PropKind::Roof, at, size.y.min(4.0), |b| {
             b.assembly(at, &extra, None);
@@ -94,7 +99,7 @@ impl Builder<'_, '_, '_> {
 
     /// Hastial: triángulo de muro sobre la línea `y`, de medio ancho `half`.
     fn gable(&mut self, at: Vec3, half: f32, height: f32) {
-        let mesh = Self::prism_mesh(&[(-half, 0.0), (half, 0.0), (0.0, height)], WALL_M / 2.0, WALL_M);
+        let mesh = Self::prism_mesh(&[(-half, 0.0), (half, 0.0), (0.0, height)], WALL_M / 2.0, WALL_M).with_generated_tangents().expect("malla con normales y UV");
         let stone = self.pal.piedra.clone();
         self.piece(mesh, &stone, Transform::from_translation(at).with_rotation(Quat::from_rotation_x(-FRAC_PI_2)));
     }
@@ -393,5 +398,35 @@ pub(super) fn station(b: &mut Builder, x: f32, z: f32) {
     }
     for i in 0..6 {
         super::bench(b, x + if i % 2 == 0 { -2.4 } else { 2.4 }, z - 8.0 + (i / 2) as f32 * 7.0, if i % 2 == 0 { 90.0 } else { -90.0 });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// En las dos aguas, la textura de la teja sube por la pendiente.
+    #[test]
+    fn tiles_run_uphill_on_both_sides() {
+        for tilt in [0.14f32, 0.5, -0.14, -0.5] {
+            let (new, old) = (uphill(tilt), Quat::from_rotation_z(tilt));
+            assert!((new * Vec3::X).y > 0.0);
+            // El faldón sigue en el mismo plano.
+            assert!((new * Vec3::Y).distance(old * Vec3::Y) < 1e-5);
+        }
+    }
+
+    /// Las tangentes puestas a mano valen lo mismo que las calculadas.
+    #[test]
+    fn box_tangents_match_the_generated_ones() {
+        use bevy::mesh::VertexAttributeValues::Float32x4;
+        let mesh = Builder::box_mesh(Vec3::new(3.0, 2.0, 0.5));
+        let made = mesh.clone().with_generated_tangents().unwrap();
+        let (Some(Float32x4(a)), Some(Float32x4(b))) = (mesh.attribute(Mesh::ATTRIBUTE_TANGENT), made.attribute(Mesh::ATTRIBUTE_TANGENT)) else {
+            panic!("sin tangentes")
+        };
+        for (a, b) in a.iter().zip(b) {
+            assert!(Vec4::from_array(*a).distance(Vec4::from_array(*b)) < 1e-3, "{a:?} {b:?}");
+        }
     }
 }
