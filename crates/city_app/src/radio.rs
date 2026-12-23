@@ -1,5 +1,5 @@
-//! Radio del coche: se enciende al subir, Q cambia de emisora y al bajar se
-//! apaga. Las emisoras «emiten» según la hora del ordenador, se escuchen o no:
+//! Radio del coche: se enciende al subir, Q cambia de emisora, X pasa de canción
+//! y al bajar se apaga. Las emisoras «emiten» según la hora del ordenador, se escuchen o no:
 //! al sintonizar, la canción ya va por la mitad.
 //!
 //! Emisoras: `assets/radio/emisoras.json` (`tools/radio/importa.py`, música CC0)
@@ -59,6 +59,8 @@ struct Station {
     id: String,
     name: String,
     songs: Arc<[Song]>,
+    /// Adelanto sobre la hora, de las canciones que se han pasado (s).
+    ahead: f64,
 }
 
 /// Lo que suena ahora mismo, contado desde el hilo de audio.
@@ -124,6 +126,12 @@ fn schedule(songs: &[Song], t: f64) -> (usize, f32) {
     (0, 0.0)
 }
 
+/// Adelanto con el que, a la hora `clock`, empieza la canción `song`. Con una
+/// centésima de margen, para que un redondeo no deje el final de la anterior.
+fn ahead_for(songs: &[Song], song: usize, clock: f64) -> f64 {
+    songs[..song].iter().map(|s| s.secs as f64).sum::<f64>() - clock + 0.01
+}
+
 fn clock_s() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
@@ -139,6 +147,7 @@ fn read_stations(root: &Path) -> Vec<Station> {
         let stations = v.as_array()?.iter().map(|s| Station {
             id: text(&s["id"]),
             name: text(&s["name"]),
+            ahead: 0.0,
             songs: s["songs"]
                 .as_array()
                 .into_iter()
@@ -154,7 +163,7 @@ fn read_stations(root: &Path) -> Vec<Station> {
     own_songs(&root.join(MINE), 3, &mut mine);
     if !mine.is_empty() {
         mine.sort_by(|a, b| a.path.cmp(&b.path));
-        stations.push(Station { id: MINE.into(), name: "Mi música".into(), songs: mine.into() });
+        stations.push(Station { id: MINE.into(), name: "Mi música".into(), songs: mine.into(), ahead: 0.0 });
     }
     stations
 }
@@ -341,8 +350,10 @@ fn tune(
     let car = driving.0.and_then(|e| Some((e, cars.get(e).ok()?))).filter(|(_, (_, dmg))| dmg.is_none_or(|d| d.health > DEAD));
     let now = car.map(|c| c.0);
     let entered = now != radio.car;
-    let pressed = now.is_some() && keys.is_some_and(|k| k.just_pressed(KeyCode::KeyQ));
-    if !entered && !pressed {
+    let key = |k| now.is_some() && keys.as_ref().is_some_and(|keys| keys.just_pressed(k));
+    let pressed = key(KeyCode::KeyQ);
+    let skipped = key(KeyCode::KeyX) && !entered && !pressed && radio.tuned.is_some();
+    if !entered && !pressed && !skipped {
         return;
     }
     // Se apunta por dónde iba la música propia antes de callarla.
@@ -363,13 +374,19 @@ fn tune(
     if pressed {
         radio.next();
     }
+    if let Some(i) = radio.tuned.filter(|_| skipped) {
+        // La emisora entera se adelanta: al volver a ella sigue desde aquí.
+        let song = (radio.on_air.song.load(Ordering::Relaxed) + 1) % radio.stations[i].songs.len();
+        radio.mine_at = if radio.stations[i].id == MINE { (song, 0.0) } else { radio.mine_at };
+        radio.stations[i].ahead = ahead_for(&radio.stations[i].songs, song, clock_s());
+    }
     radio.shown_s = SHOWN_S;
     if let Some(bank) = &bank {
         bank.play_tuning(&mut commands);
     }
     let Some(i) = radio.tuned else { return };
     let station = radio.stations[i].clone();
-    let from = if station.id == MINE { radio.mine_at } else { schedule(&station.songs, clock_s()) };
+    let from = if station.id == MINE { radio.mine_at } else { schedule(&station.songs, clock_s() + station.ahead) };
     let on_air = Arc::new(OnAir { song: AtomicUsize::new(from.0), frames: AtomicU64::new((from.1 * RATE as f32) as u64) });
     radio.on_air = on_air.clone();
     radio.last_song = from.0;
@@ -538,6 +555,16 @@ mod tests {
     }
 
     #[test]
+    fn skipping_never_lands_on_the_end_of_the_previous_song() {
+        let songs = [song(Path::new("x"), 203.08), song(Path::new("y"), 191.79), song(Path::new("z"), 153.69)];
+        for i in 0..3_000 {
+            let clock = 1.79e9 + i as f64 * 0.377;
+            let (now, at) = schedule(&songs, clock + ahead_for(&songs, i % 3, clock));
+            assert!(now == i % 3 && at < 0.02, "{i}: {now} {at}");
+        }
+    }
+
+    #[test]
     fn a_broken_song_is_skipped_and_the_next_one_plays() {
         let dir = temp("rota");
         let bad = dir.join("rota.mp3");
@@ -604,7 +631,7 @@ mod tests {
 
     #[test]
     fn the_dial_goes_round_through_off() {
-        let st = |id: &str| Station { id: id.into(), name: id.into(), songs: [].into() };
+        let st = |id: &str| Station { id: id.into(), name: id.into(), songs: [].into(), ahead: 0.0 };
         let mut r = Radio { stations: vec![st("nit"), st("ferro")], tuned: Some(0), ..default() };
         r.next();
         assert_eq!(r.tuned, Some(1));
@@ -617,7 +644,7 @@ mod tests {
 
     #[test]
     fn getting_in_changing_station_swapping_cars_and_getting_out() {
-        let st = |id: &str| Station { id: id.into(), name: id.into(), songs: [song(Path::new("x"), 60.0), song(Path::new("y"), 60.0)].into() };
+        let st = |id: &str| Station { id: id.into(), name: id.into(), songs: [song(Path::new("x"), 60.0), song(Path::new("y"), 60.0)].into(), ahead: 0.0 };
         let mut app = App::new();
         app.init_resource::<Assets<Broadcast>>()
             .init_resource::<ButtonInput<KeyCode>>()
@@ -627,18 +654,19 @@ mod tests {
             .add_systems(Update, tune);
         let sport = app.world_mut().spawn(VehicleSpec::SPORT).id();
         let suv = app.world_mut().spawn(VehicleSpec::SUV).id();
-        let mut step = |car: Option<Entity>, q: bool| {
+        let mut press = |car: Option<Entity>, key: Option<KeyCode>| {
             app.world_mut().resource_mut::<Driving>().0 = car;
             let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
             keys.reset_all();
-            if q {
-                keys.press(KeyCode::KeyQ);
+            if let Some(k) = key {
+                keys.press(k);
             }
             app.update();
             let speakers = app.world_mut().query::<&Speaker>().iter(app.world()).count();
             let r = app.world().resource::<Radio>();
             (r.tuned.map(|i| r.stations[i].id.clone()), speakers, r.on_air.clone())
         };
+        let mut step = |car, q: bool| press(car, q.then_some(KeyCode::KeyQ));
         let state = |s: (Option<String>, usize, Arc<OnAir>)| (s.0.unwrap_or("-".into()), s.1);
         // A pie, Q no hace nada.
         assert_eq!(state(step(None, true)), ("-".into(), 0));
@@ -658,6 +686,24 @@ mod tests {
         assert_eq!(state(again), (MINE.into(), 1));
         // Después de la última, apagada.
         assert_eq!(state(step(Some(sport), true)), ("-".into(), 0));
+        // X: siguiente canción desde el principio, en la misma emisora, y se
+        // conserva al bajar y volver a subir. Con la radio apagada, nada.
+        let x = Some(KeyCode::KeyX);
+        assert_eq!(state(press(Some(sport), x)), ("-".into(), 0));
+        let at = |s: &(Option<String>, usize, Arc<OnAir>)| (s.2.song.load(Ordering::Relaxed), s.2.frames.load(Ordering::Relaxed) / RATE as u64);
+        let before = press(Some(sport), Some(KeyCode::KeyQ));
+        let other = (at(&before).0 + 1) % 2;
+        let after = press(Some(sport), x);
+        assert_eq!(at(&after), (other, 0));
+        assert_eq!(state(after), ("nit".into(), 1));
+        press(None, None);
+        assert_eq!(at(&press(Some(suv), None)), (other, 0));
+        // También en la música propia.
+        press(Some(suv), Some(KeyCode::KeyQ));
+        press(Some(suv), Some(KeyCode::KeyQ)).2.song.store(1, Ordering::Relaxed);
+        let mine = press(Some(suv), x);
+        assert_eq!(at(&mine), (0, 0));
+        assert_eq!(state(mine), (MINE.into(), 1));
     }
 
     #[test]

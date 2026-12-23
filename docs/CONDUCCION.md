@@ -49,7 +49,8 @@ Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 
 ## Radio
 
-Se enciende al subir a un coche y se apaga al bajar. **Q** pasa a la siguiente emisora; tras la última, apagada. Mientras
+Se enciende al subir a un coche y se apaga al bajar. **Q** pasa a la siguiente emisora; tras la última, apagada. **X** pasa a la siguiente
+canción; esa emisora sigue ya desde ahí. Mientras
 nadie elige, cada coche trae la suya: deportivo, Nit FM (electrónica); todoterreno, Ferro Rock; utilitario, Ràdio Terrat
 (lofi); el resto, Passeig Funk. La que se elige con Q se conserva al cambiar de coche.
 
