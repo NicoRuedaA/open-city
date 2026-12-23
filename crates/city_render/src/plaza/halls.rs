@@ -1,4 +1,4 @@
-//! Pabellones: naves de una planta hechas por piezas.
+//! Pabellones y estación de Sóller: naves de una planta hechas por piezas.
 //!
 //! Cada pilar, dintel, luna, toldo y tramo de cubierta es un objeto rompible
 //! que sabe en cuáles se apoya ([`RestsOn`]): al romper los pilares cae el
@@ -256,5 +256,135 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
         for (dx, z) in [(-3.2f32, 138.0), (0.4, 139.0), (3.4, 137.0), (-2.6, 143.6), (2.6, 144.2)] {
             terrace(b, x + dx, z, dx, false);
         }
+    }
+}
+
+/// Estación de Sóller: nave de 14 × 72 m de este a oeste, con once huecos por
+/// lado, y el andén cubierto con sus postes.
+pub(super) fn station(b: &mut Builder, x: f32, z: f32) {
+    const H: f32 = 6.4;
+    /// Alto de la planta de puertas; encima, el paño con la ventana alta.
+    const LOW: f32 = 4.2;
+    const BAYS: usize = 11;
+    let (white, glass, wood) = (b.pal.white.clone(), b.pal.glass_shop.clone(), b.pal.wood.clone());
+    b.slab(x - 6.9, z - 35.9, x + 6.9, z + 35.9, 0.05, 0.05, &b.pal.baldosa.clone());
+    let bay = |i: usize| z - 30.0 + 6.0 * i as f32;
+    let mut upper = [[Entity::PLACEHOLDER; BAYS]; 2];
+    for (s, side) in [-1.0f32, 1.0].into_iter().enumerate() {
+        let (px, yaw) = (x + side * (7.0 - WALL_M / 2.0), side * FRAC_PI_2);
+        let rot = Quat::from_rotation_y(yaw);
+        let out = |d: f32| px + side * d;
+        let piers: Vec<Entity> = (0..=BAYS)
+            .map(|i| {
+                let (pz, w) = match i {
+                    0 => (z - 33.7, 4.6),
+                    BAYS => (z + 33.7, 4.6),
+                    _ => (bay(i) - 3.0, 3.2),
+                };
+                let plinth = (b.pal.piedra.clone(), Vec3::new(out(0.17), 0.95, pz), Vec3::new(w, 1.9, 0.12), rot);
+                b.masonry(Vec3::new(px, LOW / 2.0, pz), Vec2::new(w, LOW), yaw, vec![plinth])
+            })
+            .collect();
+        for i in 0..BAYS {
+            let wz = bay(i);
+            // Al andén, puertas; a la calle, ventanas con antepecho.
+            let sill = if side > 0.0 { 0.0 } else { 1.0 };
+            if sill > 0.0 {
+                b.masonry(Vec3::new(px, sill / 2.0, wz), Vec2::new(2.8, sill), yaw, vec![]);
+            }
+            b.pane(Vec3::new(px, sill, wz), Vec2::new(2.8, LOW - sill), yaw, 0.0);
+            let (uz, w) = match i {
+                0 => (wz - 1.5, 9.0),
+                _ if i == BAYS - 1 => (wz + 1.5, 9.0),
+                _ => (wz, 6.0),
+            };
+            let trim = vec![
+                (white.clone(), Vec3::new(out(0.17), LOW + 0.06, wz), Vec3::new(3.1, 0.14, 0.1), rot),
+                (white.clone(), Vec3::new(out(0.15), 5.3, wz), Vec3::new(2.0, 1.7, 0.06), rot),
+                (glass.clone(), Vec3::new(out(0.17), 5.3, wz), Vec3::new(1.8, 1.5, 0.08), rot),
+            ];
+            upper[s][i] = b.masonry(Vec3::new(px, (LOW + H) / 2.0, uz), Vec2::new(w, H - LOW), yaw, trim);
+            b.rests(upper[s][i], RestsOn::all(vec![(piers[i], 1.0), (piers[i + 1], 1.0)]));
+        }
+    }
+
+    // Testeros con su hastial.
+    for (gz, yaw) in [(z - 36.0 + WALL_M / 2.0, std::f32::consts::PI), (z + 36.0 - WALL_M / 2.0, 0.0)] {
+        let cols: Vec<(Entity, f32)> =
+            (0..4).map(|i| (b.masonry(Vec3::new(x + (i as f32 - 1.5) * 3.35, H / 2.0, gz), Vec2::new(3.35, H), yaw, vec![]), 1.0)).collect();
+        let at = Vec3::new(x, H, gz);
+        let e = b.prop(PropKind::Facade, at, 3.0, |b| {
+            b.gable(at, 6.9, 3.08);
+            b.collider(at + Vec3::Y * 0.85, Vec3::new(7.4, 1.7, WALL_M));
+        });
+        color(b, e, STONE);
+        b.rests(e, RestsOn::half(cols));
+    }
+
+    // Cubierta: un tramo por hueco y lado, con sus tirantes.
+    for i in 0..BAYS {
+        let (rz, len) = match i {
+            0 => (bay(0) - 2.0, 10.0),
+            _ if i == BAYS - 1 => (bay(i) + 2.0, 10.0),
+            _ => (bay(i), 6.0),
+        };
+        let halves = [0usize, 1].map(|s| {
+            let side = s as f32 * 2.0 - 1.0;
+            let at = Vec3::new(x + side * 3.4, H - 0.15, rz);
+            let beams = vec![
+                (wood.clone(), at, Vec3::new(6.8, 0.24, 0.2), Quat::IDENTITY),
+                (wood.clone(), Vec3::new(x + side * 0.08, H + 1.4, rz), Vec3::new(0.14, 2.9, 0.16), Quat::IDENTITY),
+            ];
+            let e = b.roof_slab(Vec3::new(x + side * 3.4, 8.15, rz), Vec2::new(8.2, len), -side * PITCH, 0.28, beams);
+            b.rests(e, RestsOn::all(vec![(upper[s][i], 1.0)]));
+            e
+        });
+        let cap = b.roof_slab(Vec3::new(x, 9.55, rz), Vec2::new(0.8, len), 0.0, 0.35, vec![]);
+        b.rests(cap, RestsOn::all(halves.iter().map(|e| (*e, 1.0)).collect()));
+    }
+
+    // Andén: cada tramo de marquesina cuelga de la pared y de un poste.
+    let iron = b.pal.iron.clone();
+    let sign = b.pal.rotulo_soller.clone();
+    const POSTS: usize = 12;
+    for i in 0..POSTS {
+        let pz = z - 34.0 + i as f32 * 6.2;
+        let foot = Vec3::new(366.5, 0.5, pz);
+        let post = b.prop(PropKind::Post, foot, 4.6, |b| {
+            b.cylinder(foot + Vec3::Y * 2.3, 0.11, 4.6, &iron);
+            b.collider(foot + Vec3::Y * 2.3, Vec3::new(0.26, 4.6, 0.26));
+        });
+        let z0 = if i == 0 { z - 39.0 } else { pz - 3.1 };
+        let z1 = if i == POSTS - 1 { z + 39.0 } else { pz + 3.1 };
+        let at = Vec3::new(363.5, 4.95, (z0 + z1) / 2.0);
+        let canopy = b.roof_slab(at, Vec2::new(8.6, z1 - z0), 0.14, 0.18, vec![(wood.clone(), Vec3::new(363.0, 4.72, pz), Vec3::new(7.4, 0.16, 0.14), Quat::from_rotation_z(0.14))]);
+        // Trozo de rótulo que lleva este tramo: mide 19 m, centrado en `z`.
+        let (a, c) = (z0.max(z - 9.5), z1.min(z + 9.5));
+        if c > a {
+            let u = |v: f32| (z + 9.5 - v) / 19.0;
+            let e = b.sign_strip(Vec3::new(367.95, 4.12, (a + c) / 2.0), Vec2::new(c - a, 1.55), FRAC_PI_2, (u(c), u(a)), &sign);
+            b.commands.entity(e).insert((Transform::from_translation(Vec3::new(367.95, 4.12, (a + c) / 2.0) - at).with_rotation(Quat::from_rotation_y(FRAC_PI_2)), ChildOf(canopy)));
+        }
+        let near = ((pz - bay(0)) / 6.0).round().clamp(0.0, BAYS as f32 - 1.0) as usize;
+        b.rests(canopy, RestsOn::all(vec![(post, 1.0), (upper[1][near], 1.0)]));
+    }
+
+    // Dentro: dos tabiques, taquillas, bancos y estantes de equipaje.
+    let plaster = b.room_materials()[1].clone();
+    for wz in [z - 12.0, z + 12.0] {
+        for side in [-1.0f32, 1.0] {
+            let at = Vec3::new(x + side * 3.95, 2.1, wz);
+            b.prop(PropKind::Panel, at, 4.2, |b| {
+                b.assembly(at, &[(plaster.clone(), at, Vec3::new(5.4, 4.2, 0.16), Quat::IDENTITY)]);
+                b.collider(at, Vec3::new(5.4, 4.2, 0.16));
+            });
+        }
+    }
+    for (i, dz) in [-30.0f32, -20.0, 18.0, 29.0].into_iter().enumerate() {
+        b.counter(Vec3::new(x - 3.0, 0.05, z + dz), 4.0, if dz < 0.0 { 0.0 } else { std::f32::consts::PI });
+        b.shelf(Vec3::new(x + 3.0, 0.05, z + dz), 2.0, FRAC_PI_2, 60 + i as u32);
+    }
+    for i in 0..6 {
+        super::bench(b, x + if i % 2 == 0 { -2.4 } else { 2.4 }, z - 8.0 + (i / 2) as f32 * 7.0, if i % 2 == 0 { 90.0 } else { -90.0 });
     }
 }

@@ -328,6 +328,18 @@ impl Builder<'_, '_, '_> {
         self.adopt(e, tf);
     }
 
+    /// Trozo de rótulo: enseña de `u.0` a `u.1` de la textura.
+    fn sign_strip(&mut self, center: Vec3, size: Vec2, yaw: f32, u: (f32, f32), material: &Handle<StandardMaterial>) -> Entity {
+        let mut mesh: Mesh = Rectangle::new(size.x, size.y).into();
+        if let Some(bevy::mesh::VertexAttributeValues::Float32x2(uv)) = mesh.attribute_mut(Mesh::ATTRIBUTE_UV_0) {
+            for c in uv {
+                c[0] = u.0 + (u.1 - u.0) * c[0];
+            }
+        }
+        let tf = Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw));
+        self.commands.spawn((PlazaPiece, Mesh3d(self.meshes.add(mesh)), MeshMaterial3d(material.clone()), tf)).id()
+    }
+
     /// Toldo con cuerpo: la cámara no lo atraviesa y una explosión lo suelta.
     fn awning(&mut self, at: Vec3, size: Vec3, rot: Quat, material: &Handle<StandardMaterial>) -> Entity {
         self.prop(PropKind::Awning, at, size.x, |b| {
@@ -1239,82 +1251,15 @@ fn pavilions(b: &mut Builder) {
     }
 }
 
-/// Estación de Sóller al oeste del parque: edificio largo N-S de piedra con
+/// Estación de Sóller al oeste del parque: nave larga N-S de piedra con
 /// cubierta de teja, andén y vías en superficie convergiendo hacia el sur.
 fn soller_station(b: &mut Builder) {
-    let stone = b.pal.piedra.clone();
     let stone_dark = b.pal.piedra.clone();
-    let terracotta = b.pal.teja_tex.clone();
-    let glass = b.pal.glass_shop.clone();
     let iron = b.pal.iron.clone();
     let wood = b.pal.wood.clone();
-    let (x, z) = (352.0, 64.0);
-    b.raised_box(Vec3::new(x, 3.4, z), Vec3::new(14.0, 6.8, 72.0), &stone);
-    b.box_at(
-        Vec3::new(x + 7.06, 1.0, z),
-        Vec3::new(0.12, 2.0, 72.0),
-        &stone_dark,
-    );
-    let trim = b.pal.white.clone();
-    for i in 0..11 {
-        let az = z - 30.0 + i as f32 * 6.0;
-        // Marco claro retranqueado tras cada hueco de andén.
-        b.box_at(Vec3::new(x + 7.04, 2.2, az), Vec3::new(0.1, 3.9, 3.1), &trim);
-        b.box_at(
-            Vec3::new(x + 7.10, 2.2, az),
-            Vec3::new(0.14, 3.6, 2.8),
-            &glass,
-        );
-        b.box_at(
-            Vec3::new(x + 7.08, 5.6, az),
-            Vec3::new(0.14, 1.9, 1.8),
-            &glass,
-        );
-        b.box_at(
-            Vec3::new(x - 7.08, 2.6, az),
-            Vec3::new(0.14, 3.2, 2.6),
-            &glass,
-        );
-    }
-    for s in [-1.0f32, 1.0] {
-        b.box_rot(
-            Vec3::new(x + s * 3.4, 8.15, z),
-            Vec3::new(8.2, 0.28, 74.0),
-            Quat::from_rotation_z(-s * 0.42),
-            &terracotta,
-        );
-    }
-    b.box_at(
-        Vec3::new(x, 9.55, z),
-        Vec3::new(0.8, 0.35, 74.0),
-        &terracotta,
-    );
-    // Andén cubierto al este, junto a las vías.
-    b.raised_box(
-        Vec3::new(364.0, 0.28, 64.0),
-        Vec3::new(7.0, 0.56, 76.0),
-        &stone_dark,
-    );
-    for i in 0..12 {
-        let pz = 30.0 + i as f32 * 6.2;
-        b.cylinder(Vec3::new(366.5, 2.6, pz), 0.11, 4.2, &iron);
-        b.collider(Vec3::new(366.5, 1.2, pz), Vec3::new(0.35, 2.4, 0.35));
-    }
-    b.box_rot(
-        Vec3::new(363.5, 4.95, 64.0),
-        Vec3::new(8.6, 0.18, 78.0),
-        Quat::from_rotation_z(0.14),
-        &terracotta,
-    );
-    // Rótulo en el canto de la marquesina del andén, hacia vías y parque.
-    let rotulo = b.pal.rotulo_soller.clone();
-    b.panel(
-        Vec3::new(367.95, 4.12, 64.0),
-        19.0,
-        1.55,
-        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        &rotulo,
-    );
+    halls::station(b, 352.0, 64.0);
+    // Andén al este, junto a las vías.
+    b.raised_box(Vec3::new(364.0, 0.28, 64.0), Vec3::new(7.0, 0.56, 76.0), &stone_dark);
     // Vías: tres vías N-S al oeste del parque que convergen al sur.
     for (x0, x1) in [(370.0f32, 368.0f32), (374.5, 371.5), (379.0, 375.0)] {
         let (a, c) = ((x0, -2.0f32), (x1, 122.0f32));
