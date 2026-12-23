@@ -1176,7 +1176,7 @@ mod tests {
         let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
         let catalog = crate::parcel::build_catalog(&root);
         let sources = nav_sources(&root, &catalog);
-        assert_eq!(sources.len(), 48);
+        assert!(sources.len() >= 62 && sources.len() == catalog.0.len(), "parcelas con navegación: {}", sources.len());
         let (req_tx, req_rx) = channel();
         let (rep_tx, rep_rx) = channel();
         let (sight_tx, _sight_rx) = channel();

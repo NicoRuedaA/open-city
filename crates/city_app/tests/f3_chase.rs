@@ -11,7 +11,7 @@ use avian3d::prelude::LinearVelocity;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use city_app::parcel::{build_catalog, AssetsRoot};
-use city_app::pedestrian::{PedestrianConfig, PedestrianPlugin};
+use city_app::pedestrian::{Pedestrian, PedestrianConfig, PedestrianPlugin};
 use city_app::player::Driving;
 use city_app::police::{Chase, Police, PoliceCar, PolicePlugin, RespawnPoint};
 use city_app::traffic::{TrafficConfig, TrafficPlugin};
@@ -34,6 +34,8 @@ fn app() -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))
         .init_asset::<StandardMaterial>()
+        .init_asset::<bevy::world_serialization::WorldAsset>()
+        .init_asset::<Image>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f32(DT)))
         .insert_resource(build_catalog(&root))
         .insert_resource(AssetsRoot(root))
@@ -48,10 +50,13 @@ fn app() -> App {
     app
 }
 
-/// Avanza un paso de simulación (el hilo de navegación responde en tiempo real).
+/// Avanza un paso de simulación. El hilo de navegación responde en tiempo real y aquí el reloj
+/// corre mucho más deprisa: mientras alguien espera su ruta, los pasos van despacio.
 fn step(app: &mut App) {
     app.update();
-    std::thread::sleep(std::time::Duration::from_millis(1));
+    let w = app.world_mut();
+    let waiting = w.query::<&Pedestrian>().iter(w).any(|p| p.pending);
+    std::thread::sleep(std::time::Duration::from_millis(if waiting { 25 } else { 1 }));
 }
 
 fn police_count(app: &mut App) -> usize {

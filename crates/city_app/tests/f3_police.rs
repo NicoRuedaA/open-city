@@ -28,6 +28,8 @@ fn police_car_responds_deploys_and_withdraws() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))
         .init_asset::<StandardMaterial>()
+        .init_asset::<bevy::world_serialization::WorldAsset>()
+        .init_asset::<Image>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f32(DT)))
         .insert_resource(build_catalog(&root))
         .insert_resource(AssetsRoot(root))
@@ -52,7 +54,10 @@ fn police_car_responds_deploys_and_withdraws() {
     while start.elapsed().as_secs() < 120 {
         app.update();
         t += DT;
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        // El hilo de navegación va en tiempo real: con una ruta pendiente, pasos más lentos.
+        let w = app.world_mut();
+        let waiting = w.query::<&Pedestrian>().iter(w).any(|p| p.pending);
+        std::thread::sleep(std::time::Duration::from_millis(if waiting { 25 } else { 1 }));
         let now = cars(&mut app);
         let level = app.world().resource::<Alert>().0.level;
         if spawn_pos.is_none() {

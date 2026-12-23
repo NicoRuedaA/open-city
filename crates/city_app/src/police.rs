@@ -178,6 +178,8 @@ pub struct Chase {
     pub seen: bool,
     /// Tiempo seguido en condición de detención (s).
     pub arrest_s: f32,
+    /// La última vez que le vieron huía en coche.
+    pub fleeing_by_car: bool,
     /// Detenciones (para pruebas y avisos).
     pub arrests: u32,
 }
@@ -286,6 +288,8 @@ fn door_point(t: &Transform, sim: usize, side: f32) -> [f32; 3] {
 
 /// A esta distancia de la carrocería el agente que vuelve ya sube (m).
 const BOARD_GAP_M: f32 = 1.6;
+/// En el distrito los agentes no pisan la calzada: suben desde el bordillo (m).
+const BOARD_FROM_SIDEWALK_M: f32 = 2.6;
 /// Lo que espera la patrulla a quien no consigue volver.
 const RECALL_MAX_S: f32 = 20.0;
 /// Parada tanto tiempo de camino, la patrulla está atascada.
@@ -734,7 +738,7 @@ fn drive_cars(
     cfg: Option<Res<WitnessConfig>>,
     traffic: Option<ResMut<Traffic>>,
     service: Res<NavService>,
-    state: Res<Chase>,
+    mut state: ResMut<Chase>,
     mut holds: ResMut<DoorHolds>,
     visual: Option<Res<CarVisual>>,
     (time, cam): (Res<Time>, Query<&Transform, (With<MainCamera>, Without<Police>, Without<PoliceCar>)>),
@@ -748,6 +752,10 @@ fn drive_cars(
     let (Some(cfg), Some(mut traffic)) = (cfg, traffic) else { return };
     let radius_m = cfg.0.sight_m;
     let suspect = suspect(&player, driving.as_deref(), &vehicles);
+    let chasing_car = state.seen && suspect.is_some_and(|(_, in_car, v)| in_car && v.length() >= CAR_STOPPED_MS);
+    if state.seen || alert.0.level == 0 {
+        state.fleeing_by_car = chasing_car;
+    }
     // Orden estable de las patrullas en camino, para repartirlas en anillo
     // alrededor del sospechoso con 3+ estrellas.
     // Cuentan también las que ya han llegado: así nadie cambia de sitio.
@@ -758,7 +766,6 @@ fn drive_cars(
         car.crew_out.retain(|e| police.contains(*e));
         let here = t.translation.with_y(0.0);
         let dist = suspect.map(|(p, ..)| p.with_y(0.0).distance(here));
-        let chasing_car = state.seen && suspect.is_some_and(|(_, in_car, v)| in_car && v.length() >= CAR_STOPPED_MS);
         match car.state {
             CarState::Responding => {
                 let target = match (state.seen, suspect) {
@@ -809,7 +816,10 @@ fn drive_cars(
                 let close = !chasing_car && on_road && focus.is_some_and(|f| {
                     // Lejos de la calzada (en mitad de la plaza) cuenta desde donde se puede llegar.
                     let off_road = traffic.0[car.sim].nearest_road_point(xz(f)).map_or(0.0, |r| r.2);
-                    f.with_y(0.0).distance(here) <= DEPLOY_RANGE_M.max(off_road + 12.0)
+                    // Si huía en coche y le pierden un momento, siguen hasta donde le vieron: al
+                    // bajar antes se pasaban la persecución subiendo y bajando.
+                    let range = if state.fleeing_by_car { DISMOUNT_RANGE_M } else { DEPLOY_RANGE_M };
+                    f.with_y(0.0).distance(here) <= range.max(off_road + 12.0)
                 });
                 if close || (arrived && !chasing_car) || (stopped_player && v < 6.0) {
                     traffic.0[car.sim].park(car.vehicle);
@@ -874,7 +884,8 @@ fn drive_cars(
                     let Ok((_, mut p, _, pt)) = police.get_mut(*e) else { continue };
                     let gap = point_segment(pt.translation.xz(), a, b) - VEHICLE_WIDTH_M / 2.0;
                     let late = car.recall_s > RECALL_MAX_S && cam.single().is_ok_and(|c| crate::traffic::unseen(c, pt.translation));
-                    if !p.done && (gap < BOARD_GAP_M || late) {
+                    let reach = if car.sim == 0 { BOARD_FROM_SIDEWALK_M } else { BOARD_GAP_M };
+                    if !p.done && (gap < reach || late) {
                         release_door(&mut p, &mut holds);
                         p.next = p.route.len();
                         p.pending = false;

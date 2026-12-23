@@ -10,6 +10,8 @@ fn ai_cars_move_without_collisions_and_stop_for_player() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))
         .init_asset::<StandardMaterial>()
+        .init_asset::<bevy::world_serialization::WorldAsset>()
+        .init_asset::<Image>()
         .insert_resource(TrafficConfig { count: 30, seed: 42 })
         .insert_resource(Time::<Fixed>::from_hz(64.0))
         .add_plugins(TrafficPlugin);

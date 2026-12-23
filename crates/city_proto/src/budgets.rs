@@ -79,7 +79,9 @@ mod tests {
             assert_eq!(a.interior_max_bytes.unwrap() * 4, c.interior_max_bytes.unwrap());
             assert_eq!(a.collision_max_triangles.unwrap() * 4, c.collision_max_triangles.unwrap());
             assert_eq!(a.collision_max_bytes.unwrap() * 4, c.collision_max_bytes.unwrap());
-            assert_eq!(a.max_structural_nodes.unwrap() * 4, c.max_structural_nodes.unwrap());
         }
+        // Los nodos van aparte: subieron al partir los paños en tramos (aprobado el 2026-12-23).
+        let nodes = [crate::ManifestSize::S16, crate::ManifestSize::S32, crate::ManifestSize::S64].map(|s| b.parcel.for_size(s).unwrap().max_structural_nodes.unwrap());
+        assert_eq!(nodes, [64, 512, 1280]);
     }
 }

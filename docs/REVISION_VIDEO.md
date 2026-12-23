@@ -126,6 +126,6 @@ El peor fotograma fue de 30 ms; en el vídeo hubo tirones de 217 a 333 ms.
   turnos. No tira si hay una pared, un coche u otra persona en medio, ni mientras detiene a
   alguien. Cada bala quita 8 de vida, 3 dentro de un coche. Corriendo al descubierto acierta
   más o menos una de cada cinco. Los valores están en `crates/city_app/src/police_fire.rs`.
-- 11 pruebas automáticas fallan igual que antes de empezar; 209 pasan.
+- Las 11 pruebas automáticas que fallaban se pusieron al día el 2026-12-23: pasan las 220.
 - `city_tools validate` sigue dando los mismos 13 errores de tamaño que antes
   de esta rama.

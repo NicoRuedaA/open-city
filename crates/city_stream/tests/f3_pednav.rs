@@ -103,9 +103,11 @@ fn parcel_nav(folder: &str) -> (city_types::ParcelPlacement, ParcelNav<RecastPol
     (placement, ParcelNav::new(RecastPolyanya::new(AGENT), pieces, links))
 }
 
+/// El distrito 0. Los edificios de la plaza (`d1_0_*`) no están en la red de aceras: allí la gente
+/// va en línea recta.
 fn district() -> city_sim::pednav::DistrictNav<RecastPolyanya> {
     let mut d = city_sim::pednav::DistrictNav::new(city_types::DistrictCoord::new(0, 0), RecastPolyanya { agent: AGENT, cell_size_fraction: 1.0 });
-    let mut folders: Vec<String> = std::fs::read_dir(format!("{ASSETS}/parcels")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut folders: Vec<String> = std::fs::read_dir(format!("{ASSETS}/parcels")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|f| f.starts_with("d0_0_")).collect();
     folders.sort();
     for f in folders {
         let (pl, nav) = parcel_nav(&f);
@@ -210,6 +212,7 @@ fn random_walkable_targets_are_reachable() {
         let p = d.street_point(id).unwrap();
         !(0.0..=256.0).contains(&p[0]) || !(0.0..=256.0).contains(&p[2])
     };
+    assert_eq!(ids.len(), 48);
     assert_eq!(ids.iter().filter(|id| edge(&d, **id)).count(), 12);
     let mut rng = Rng(7);
     let (mut tried, mut ok, mut upper_ok, mut upper_stairs, mut outside) = (0, 0, 0, 0, 0);

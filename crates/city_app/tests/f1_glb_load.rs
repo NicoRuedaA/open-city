@@ -183,13 +183,21 @@ fn procedural_parcel_loads_tags_and_collapses() {
     let collapsed = app.world().resource::<LoadedParcels>().0.values().next().unwrap().collapsed().len();
     // Forjado 1000 y todo lo que apoya en él: plantas 1–4 y sus forjados (cubierta incluida).
     assert!(collapsed > n_nodes / 2, "colapsados {collapsed} de {n_nodes}");
-    let w = app.world_mut();
-    let visible_collapsed = w
-        .query::<(&StructMesh, &StructActive, &InheritedVisibility)>()
-        .iter(w)
-        .filter(|(_, a, iv)| !a.0 && iv.get())
-        .count();
-    assert_eq!(visible_collapsed, 0, "nodos colapsados ocultos");
+    // Caen por partes: cada pieza cruje y se inclina antes de romperse. Al final no queda ninguna.
+    let visible_collapsed = |app: &mut App| {
+        let w = app.world_mut();
+        w.query::<(&StructMesh, &StructActive, &InheritedVisibility)>().iter(w).filter(|(_, a, iv)| !a.0 && iv.get()).count()
+    };
+    assert!(visible_collapsed(&mut app) > 0, "no desaparece de golpe");
+    let start = std::time::Instant::now();
+    let mut left = usize::MAX;
+    while left > 0 && start.elapsed().as_secs() < 30 {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        app.update();
+        left = visible_collapsed(&mut app);
+    }
+    println!("derrumbe completo en {:.1} s", start.elapsed().as_secs_f32());
+    assert_eq!(left, 0, "nodos colapsados ocultos");
 }
 
 /// Streaming por chunks (documento 06 §1): lejos, la parcela se descarga; al volver, se carga
@@ -213,9 +221,9 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     .add_observer(on_world_instance_ready)
     .insert_resource(AssetsRoot(ASSETS.into()))
     .insert_resource({
-        // El catálogo completo tiene el piloto y 47 parcelas procedurales; este test usa el piloto.
+        // Este test usa solo el piloto.
         let mut cat = build_catalog(std::path::Path::new(ASSETS));
-        assert_eq!(cat.0.len(), 48, "catálogo: el distrito completo (piloto y 47 procedurales)");
+        assert_eq!(cat.0.len(), parcels_on_disk(), "catálogo: todas las parcelas");
         cat.0.retain(|_, e| e.folder == "d0_0_m01_01");
         cat
     })
@@ -373,12 +381,17 @@ fn reload_with_saved_collapses_spawns_no_debris() {
     assert!(hidden > 0, "el edificio recargado está derrumbado");
 }
 
+/// Parcelas que hay en el disco.
+fn parcels_on_disk() -> usize {
+    std::fs::read_dir(format!("{ASSETS}/parcels")).unwrap().flatten().filter(|e| e.path().join("manifest.toml").is_file()).count()
+}
+
 fn load_pilot() -> ParcelSim {
     let m = std::fs::read_to_string(format!("{ASSETS}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
     ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap()
 }
 
-/// Distrito completo (48 parcelas: piloto y 47 procedurales) cargado por streaming como en el
+/// Distrito completo (todas las parcelas de `assets/parcels`) cargado por streaming como en el
 /// juego: todas las capas etiquetadas y un colisionador por nodo estructural.
 #[test]
 fn full_district_loads_through_streaming() {
@@ -386,7 +399,9 @@ fn full_district_loads_through_streaming() {
     let t0 = std::time::Instant::now();
     let cat = build_catalog(std::path::Path::new(ASSETS));
     let t_catalog = t0.elapsed();
-    assert_eq!(cat.0.len(), 48);
+    let n_parcels = parcels_on_disk();
+    assert!(n_parcels >= 62, "faltan parcelas: {n_parcels}");
+    assert_eq!(cat.0.len(), n_parcels);
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -405,11 +420,11 @@ fn full_district_loads_through_streaming() {
     .insert_resource(cat)
     .init_resource::<ParcelRoots>()
     .add_systems(Update, (apply_streaming, city_app::parcel::despawn_retired))
-    .insert_resource(ViewerPos([136.0, 1.7, 136.0])); // centro del distrito
+    .insert_resource(ViewerPos([256.0, 1.7, 136.0])); // entre el distrito y la plaza: todo a tiro de carga
     app.finish();
     app.cleanup();
     let t1 = std::time::Instant::now();
-    let expected = 48 * ParcelLayer::ALL.len();
+    let expected = n_parcels * ParcelLayer::ALL.len();
     let mut tagged = 0;
     for _ in 0..20_000 {
         app.update();
@@ -425,7 +440,7 @@ fn full_district_loads_through_streaming() {
         app.update();
     }
     let loaded = app.world().resource::<LoadedParcels>();
-    assert_eq!(loaded.0.len(), 48);
+    assert_eq!(loaded.0.len(), n_parcels);
     let n_nodes: usize = loaded.0.values().map(|p| p.graph.nodes().len()).sum();
     let w = app.world_mut();
     let mut with_col: Vec<(city_types::ParcelId, u32)> = w.query::<&StructCollider>().iter(w).map(|c| (c.parcel, c.node.0)).collect();
