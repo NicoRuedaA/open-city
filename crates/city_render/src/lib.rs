@@ -8,6 +8,7 @@ pub mod facade_materials;
 pub mod interior;
 pub mod jagged;
 pub mod pile;
+pub mod roots;
 pub mod meshy;
 pub mod plaza;
 pub mod polyhaven;
@@ -86,7 +87,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::add_debris_visuals,
                 destruction::add_mound_visuals,
                 destruction::add_scorch_visuals,
-                (jagged::add_torn_edges, jagged::add_wall_damage, destruction::add_crack_visuals, destruction::add_leaf_visuals)
+                (jagged::add_torn_edges, jagged::add_wall_damage, destruction::add_crack_visuals, destruction::add_leaf_visuals, roots::uproot)
                     .chain()
                     .run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
                 door_materials,
