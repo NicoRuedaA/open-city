@@ -52,7 +52,7 @@
     {
       "name": "taxi",
       "file": "taxi.glb",
-      "bytes": 469808,
+      "bytes": 640184,
       "source_sha256": "37548de48e2b2a9c1ac1ac6e896dcf82d0ee1e415b071e8675a2a2777331d3db",
       "dims_m": [
         4.348,
@@ -60,8 +60,8 @@
         1.894
       ],
       "origin": "suelo (y=0), eje largo en X, frente +X en vehículos",
-      "hi_tris": 13000,
-      "lo_tris": 4998,
+      "hi_tris": 15394,
+      "lo_tris": 7119,
       "texture": {
         "file": "tex/taxi_color.ktx2",
         "bytes": 1734948,

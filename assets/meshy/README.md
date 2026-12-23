@@ -9,7 +9,7 @@ las condiciones de su plan sin confirmarlo con él.
 | :--- | :--- | :--- | :--- | :--- |
 | `bus` | Bus EMT articulado verde/blanco | 12,2 × 3,25 × 2,55 | 35.626 / 11.880 | 1, circulando y parando en marquesinas |
 | `tren` | Coche-tranvía de Sóller con pantógrafo | 7,6 × 5,3 × 2,35 | 34.000 / 11.951 | 4 en convoy, con parada en andén |
-| `taxi` | Taxi | 4,35 × 1,55 × 1,89 | 13.000 / 4.998 | 1 en el tráfico |
+| `taxi` | Taxi | 4,35 × 1,55 × 1,89 | 15.394 / 7.119 | 1 en el tráfico |
 | `marquesina` | Marquesina de setas con tótem | 9,6 × 2,65 × 1,22 | 20.000 / 3.500 | 5 paradas de les Avingudes |
 | `banco` | Banco de listones | 1,9 × 0,8 × 0,81 | 14.000 / 1.663 | 15 |
 | `farola` | Farola alta con brazos | 1,13 × 7,6 × 0,75 | 9.000 / 1.500 | 16 |
@@ -78,3 +78,9 @@ python3 tools/meshy/import_estatua.py <estatua.fbx> <albedo.png>
 
 Requiere `ffmpeg` y `toktx`/`ktx` de KTX-Software (`OC_KTX_BIN`, PATH o
 la caché del importador Rocketbox en `.cache/rocketbox/`).
+
+## Manchas del taxi
+
+Algunos triángulos de la chapa apuntaban a la parte de la textura que es de las
+ventanillas y salían negros. `tools/meshy/limpia_taxi.py` los manda a una zona
+blanca. Si se vuelve a importar el taxi, hay que pasarlo otra vez.

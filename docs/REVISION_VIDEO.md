@@ -72,6 +72,8 @@ Fallos encontrados con esta prueba y corregidos:
   los pisos solo se les dibujaba la tapa y la base: se chocaba con ellos sin
   verlos, y al romper el edificio parecían listones flotando. Los muebles, además,
   se dibujaban del revés. Corregido en el generador (v14) y rehechos los 14 frentes.
+- **Taxi con manchas negras.** Algunos trozos de la chapa cogían el dibujo de las
+  ventanillas. `tools/meshy/limpia_taxi.py` los manda a una zona blanca.
 - **Trozos colgando sobre el vacío.** Un trozo enganchado en el borde de un piso
   se daba por apoyado tras tres empujones. Ahora se suelta y cae. En el derribo
   del primer edificio quedaban cinco; ahora ninguno desde el segundo 30.
