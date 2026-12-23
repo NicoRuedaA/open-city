@@ -212,6 +212,9 @@ impl Plugin for DiagPlugin {
                 quitar_particulas.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )
             .add_systems(Last, (cerrar_fotograma, pintar_panel).chain());
+        if std::env::var_os("OC_GENTE").is_some() {
+            app.add_systems(Update, gente_cerca);
+        }
         if std::env::var_os("OC_MISILES").is_some() {
             app.add_systems(Update, misiles_programados.before(crate::weapon::ExplosionSet));
         }
@@ -349,6 +352,25 @@ fn misiles_programados(
         }
         !ya
     });
+}
+
+/// `OC_GENTE="x,z"`: cuenta cada segundo la gente a pie cerca de un punto.
+fn gente_cerca(
+    time: Res<Time>,
+    mut ultimo: Local<u32>,
+    mut punto: Local<Option<Vec2>>,
+    gente: Query<&Transform, (With<crate::rocketbox::RocketboxPed>, Without<crate::driving::KnockedDown>)>,
+) {
+    let p = *punto.get_or_insert_with(|| {
+        let n: Vec<f32> = std::env::var("OC_GENTE").unwrap_or_default().split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        Vec2::new(n[0], n[1])
+    });
+    let s = time.elapsed_secs() as u32;
+    if s != *ultimo {
+        *ultimo = s;
+        let n = |r: f32| gente.iter().filter(|t| t.translation.xz().distance(p) < r).count();
+        info!("gente {s} : a 15 m {}, a 30 m {}, a 45 m {}", n(15.0), n(30.0), n(45.0));
+    }
 }
 
 /// `OC_FPS=1`: escribe cada segundo los fotogramas y el más lento.
