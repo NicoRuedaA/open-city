@@ -161,6 +161,7 @@ pub fn probar(
             return;
         };
         r.usados.insert(e);
+        commands.queue(move |w: &mut World| info!("PERSONAS {caso:?}: {:?}, policía {}", w.get::<Name>(e), w.get::<crate::police::Police>(e).is_some()));
         r.caso = Some(EnCurso { objetivo: e, crowd, vida0: hp, fase: 0, t: ahora, disparos: 0, coche: None, dir, cerca: (99.0, 0.0), antes: Vec3::ZERO });
     }
     let c = r.caso.as_mut().unwrap();

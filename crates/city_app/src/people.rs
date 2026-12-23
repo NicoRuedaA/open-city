@@ -153,7 +153,7 @@ fn rubble_hits_people(
             if let Some(mut ped) = ped {
                 ped.witness = None;
             }
-            if !down && damage > 8.0 {
+            if !down && (damage > 8.0 || vida.hp <= 0.0) {
                 commands.entity(e).insert(KnockedDown::thrown(pt, v.0.with_y(0.0).clamp_length_max(3.0) + Vec3::Y * 0.4, crowd));
             }
         }

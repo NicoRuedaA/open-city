@@ -585,11 +585,12 @@ fn knocked_down(
     spatial: Option<avian3d::prelude::SpatialQuery>,
     walls: Query<&RigidBody>,
     stains: Query<Entity, With<BloodStain>>,
-    mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Vida>, Has<crate::police::Police>), (Without<Vehicle>, Without<PlayerCharacter>)>,
+    mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Vida>, Has<crate::police::DeadOfficer>, Option<&Name>), (Without<Vehicle>, Without<PlayerCharacter>)>,
+    cam: Query<&Transform, (With<crate::player::MainCamera>, Without<KnockedDown>)>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let car_pos = driving.0.and_then(|e| cars.get(e).ok()).map(|t| t.translation);
-    for (e, mut t, mut kd, ped, crowd, vida, police) in &mut peds {
+    for (e, mut t, mut kd, ped, crowd, vida, officer, name) in &mut peds {
         if kd.airborne {
             kd.vel.y -= 9.81 * dt;
             // Contra una pared se para: antes la atravesaba.
@@ -632,13 +633,15 @@ fn knocked_down(
         if kd.down_s > 0.0 {
             continue;
         }
-        // Muerto: se queda tendido mientras el jugador esté cerca. Al alejarse,
-        // el policía desaparece y el civil vuelve a su paseo como otra persona.
+        // Muerto: se queda tendido mientras el jugador esté cerca o lo vea. Lejos y
+        // fuera de la vista, el policía desaparece y el civil vuelve como otra persona.
         if let Some(mut vida) = vida && vida.hp <= 0.0 {
-            if player.single().is_ok_and(|p| p.translation.distance(t.translation) < 45.0) {
+            let near = player.single().is_ok_and(|p| p.translation.distance(t.translation) < 45.0);
+            if near || cam.single().is_ok_and(|c| !crate::traffic::unseen(c, t.translation)) {
                 continue;
             }
-            if police {
+            // También la pareja de policías que pasea por la plaza.
+            if officer || name.is_some_and(|n| n.as_str().contains("Police")) {
                 commands.entity(e).despawn();
                 continue;
             }

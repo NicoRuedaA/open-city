@@ -189,8 +189,8 @@ fn collect_crimes(
     mut pending: ResMut<PendingReports>,
     mut notice: MessageWriter<Notice>,
     police: Query<&Transform, (With<Police>, Without<KnockedDown>)>,
-    peds: Query<(&Transform, &Pedestrian), Without<Police>>,
-    crowd: Query<&Transform, With<RocketboxPed>>,
+    peds: Query<(&Transform, &Pedestrian), (Without<Police>, Without<KnockedDown>)>,
+    crowd: Query<&Transform, (With<RocketboxPed>, Without<KnockedDown>)>,
 ) {
     let now = time.elapsed_secs();
     let mut all: Vec<Crime> = crimes.read().copied().collect();

@@ -44,7 +44,7 @@ fn send_disturbances(
     cfg: Option<Res<WitnessConfig>>,
     service: Res<NavService>,
     mut next_id: Local<u64>,
-    peds: Query<(Entity, &Pedestrian, &Transform), Without<Police>>,
+    peds: Query<(Entity, &Pedestrian, &Transform), (Without<Police>, Without<crate::driving::KnockedDown>)>,
 ) {
     let Some(cfg) = cfg else {
         events.clear();

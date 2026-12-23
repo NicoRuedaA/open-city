@@ -24,6 +24,7 @@ pub mod shake;
 pub mod sound;
 pub mod player;
 pub mod prueba_personas;
+pub mod prueba_bajas;
 pub mod prueba_camara;
 pub mod prueba_flotan;
 pub mod prueba_reglas;

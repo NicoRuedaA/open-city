@@ -29,6 +29,10 @@ use city_stream::{Debris, StructCollider};
 
 /// El empuje llega algo más lejos que el daño.
 const PUSH_REACH: f32 = 1.4;
+/// Empuje (m/s) a partir del cual una persona sale despedida.
+const FLUNG_MS: f32 = 4.0;
+/// Lo que se para un herido de bala (s).
+const FLINCH_S: f32 = 0.45;
 /// Daño que deja un coche a cero; el resto de vehículos, según su peso.
 const CAR_HP: f32 = 700.0;
 /// Un autobús aguanta un misil de lleno; con el segundo arde.
@@ -989,8 +993,8 @@ fn wrecks(
     }
 }
 
-/// Peatones, multitud y policías: salen despedidos, y con vida cero ya no se
-/// levantan. Los que sobreviven huyen (`knocked_down` y `react_to_threats`).
+/// Peatones, multitud y policías: con vida cero salen despedidos y ya no se
+/// levantan. Los que sobreviven siguen en pie y huyen (`react_to_threats`).
 /// Herir a alguien es delito.
 #[allow(clippy::type_complexity)]
 fn hit_people(
@@ -1018,7 +1022,9 @@ fn hit_people(
             let c = cover.factor(ex, e, at);
             let speed = push_speed(ex.force, d, ex.radius_m, 75.0, c, 9.0);
             if speed > 1.0 {
-                hits.push((e, damage_at(ex.damage, d, ex.radius_m, c), push_dir(ex.pos, at) * speed));
+                // Salir por los aires sin nada que tape mata, aunque la onda ya llegue floja.
+                let flung = if speed >= FLUNG_MS { 100.0 * c } else { 0.0 };
+                hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) + flung, push_dir(ex.pos, at) * speed));
             }
         }
     }
@@ -1034,15 +1040,18 @@ fn hit_people(
         }
         vida.hp -= damage;
         let crowd = ped.is_none();
-        // Un herido deja la llamada a medias.
+        // Un herido deja la llamada a medias y se para un momento.
         if let Some(mut ped) = ped {
             ped.witness = None;
+            ped.door_wait_s = ped.door_wait_s.max(FLINCH_S);
         }
         match down {
             Some(mut kd) => kd.again(vel),
-            None => {
+            // Solo cae quien muere: el herido que caía y se levantaba parecía resucitar.
+            None if vida.hp <= 0.0 => {
                 commands.entity(e).insert(KnockedDown::thrown(t, vel, crowd));
             }
+            None => {}
         }
     }
 }
