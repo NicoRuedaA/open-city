@@ -94,6 +94,8 @@ struct Palette {
     muro_cortina: Handle<StandardMaterial>,
     marco_torre: Handle<StandardMaterial>,
     teja_tex: Handle<StandardMaterial>,
+    /// Tablas bajo los tejados.
+    tablas: Handle<StandardMaterial>,
     asfalto: Handle<StandardMaterial>,
     /// Parches: asfalto más nuevo (oscuro) y más gastado (claro).
     asfalto_parche: [Handle<StandardMaterial>; 2],
@@ -695,6 +697,7 @@ pub fn spawn_plaza(
         }),
         // Lamas de persiana de ~7 cm (16 por tile × 3,5).
         teja_tex: own_mat(materials, assets, "teja", 3.6, Color::WHITE),
+        tablas: own_mat(materials, assets, "tablas", 1.2, Color::srgb(0.47, 0.32, 0.20)),
         // Suelos con UV en metros ya divididos por el tamaño de cada textura.
         asfalto: ktx_mat(materials, assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89)),
         asfalto_parche: [Color::srgb(0.70, 0.70, 0.72), Color::srgb(0.97, 0.96, 0.95)].map(|tint| ktx_mat(materials, assets, "asfalto", 1.6, tint)),
@@ -1798,6 +1801,8 @@ fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
                 rot * halls::uphill(-sgn * 0.52),
                 &b.pal.teja_tex.clone(),
             );
+            let slope = rot * halls::uphill(-sgn * 0.52);
+            b.box_rot(Vec3::new(x + ox, 3.55, z + oz) - slope * Vec3::Y * 0.092, Vec3::new(3.06, 0.03, 4.26), slope, &b.pal.tablas.clone());
         }
         // Puerta y ventanuco redondo en el frente (+Z local girado).
         let (fx, fz) = (yaw.sin(), yaw.cos());

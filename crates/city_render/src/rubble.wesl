@@ -12,14 +12,14 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var relief_map: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var arm_map: texture_2d_array<f32>;
 
-const GLASS: i32 = 6;
+const GLASS: i32 = 7;
 const EARTH: i32 = 4;
 const TILE: i32 = 5;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr = pbr_input_from_standard_material(in, is_front);
-    var tint = vec4(1.0, 1.0, 1.0, 7.0);
+    var tint = vec4(1.0, 1.0, 1.0, 8.0);
     @if(VERTEX_COLORS) {
         tint = in.color;
     }

@@ -180,6 +180,21 @@ impl Builder<'_, '_, '_> {
         self.facades.fronts
     }
 
+    /// Caja puesta en `at` cuya textura sigue el sitio que ocupa: las piezas
+    /// vecinas casan y no repiten todas la misma esquina del dibujo. `north`:
+    /// la cara que se ve mira a −Z, donde la U corre al revés.
+    fn laid(size: Vec3, at: Vec3, shift: Vec2, north: bool) -> Mesh {
+        let mut mesh = Self::box_mesh(size).transformed_by(Transform::from_translation(at));
+        let (lo, hi) = (at - size / 2.0, at + size / 2.0);
+        let from = (Vec2::new(if north { -hi.x } else { lo.x }, lo.y) + shift) / 4.0;
+        if let Some(bevy::mesh::VertexAttributeValues::Float32x2(uv)) = mesh.attribute_mut(Mesh::ATTRIBUTE_UV_0) {
+            for t in uv {
+                *t = [t[0] + from.x, t[1] + from.y];
+            }
+        }
+        mesh
+    }
+
     /// Lo que hay detrás de un tramo de fachada: forjados, tabiques y el
     /// fondo de cada habitación, con su puerta y algún mueble.
     pub(super) fn rooms(&mut self, look: &Look, column: &Front, first: bool, seed: u32) {
@@ -195,8 +210,12 @@ impl Builder<'_, '_, '_> {
         for floor in 0..look.floors {
             let (y, h) = (look.base(floor), look.height(floor));
             let k = floor * 11;
-            // 0 hormigón, 1-4 pinturas, 5 madera, 6 tela, 7 hueco oscuro.
+            // 0 hormigón, 1-4 pinturas, 5 madera, 6 tela, 7 hueco oscuro, 11 techo, 12 parqué, 13 baldosa.
             parts.push((0, Vec3::new(0.0, y + h - 0.13, mid), Vec3::new(w, 0.26, depth)));
+            parts.push((11, Vec3::new(0.0, y + h - 0.265, mid), Vec3::new(w, 0.03, depth - 0.03)));
+            // Suelo de la planta: baldosa abajo y parqué o baldosa arriba.
+            let paving = if floor == 0 || rnd(k + 3) < 0.35 { 13 } else { 12 };
+            parts.push((paving, Vec3::new(0.0, y + 0.01, mid), Vec3::new(w, 0.03, depth - 0.03)));
             let paint = 1 + (rnd(k) * 4.0) as usize % 4;
             parts.push((paint, Vec3::new(0.0, y + (h - 0.26) / 2.0, back + 0.03), Vec3::new(w, h - 0.26, 0.06)));
             parts.push((paint, Vec3::new(-w / 2.0 + 0.05, y + (h - 0.26) / 2.0, mid), Vec3::new(0.10, h - 0.26, depth)));
@@ -225,7 +244,7 @@ impl Builder<'_, '_, '_> {
         let materials = self.room_materials();
         let mut merged: Vec<Option<Mesh>> = vec![None; materials.len()];
         for (m, c, size) in parts {
-            let mesh = Self::box_mesh(size).transformed_by(Transform::from_translation(c));
+            let mesh = Self::laid(size, c, Vec2::new(rnd(990) * 40.0, 0.0), false);
             match &mut merged[m] {
                 Some(all) => all.merge(&mesh).expect("mismos atributos"),
                 none => *none = Some(mesh),
@@ -338,7 +357,7 @@ impl Builder<'_, '_, '_> {
         let materials = self.room_materials();
         let mut merged: Vec<Option<Mesh>> = vec![None; materials.len()];
         for (m, c, size) in parts {
-            let mesh = Self::box_mesh(size).transformed_by(Transform::from_translation(c));
+            let mesh = Self::laid(size, c, Vec2::ZERO, true);
             match &mut merged[m] {
                 Some(all) => all.merge(&mesh).expect("mismos atributos"),
                 none => *none = Some(mesh),
@@ -352,7 +371,7 @@ impl Builder<'_, '_, '_> {
     }
 
     pub(super) fn room_materials(&mut self) -> Vec<Handle<StandardMaterial>> {
-        const TINTS: [(&str, [f32; 3], f32); 11] = [
+        const TINTS: [(&str, [f32; 3], f32); 14] = [
             ("hormigon", [0.52, 0.51, 0.48], 0.95),
             ("pintura1", [0.80, 0.76, 0.68], 0.9),
             ("pintura2", [0.62, 0.72, 0.72], 0.9),
@@ -364,7 +383,21 @@ impl Builder<'_, '_, '_> {
             ("ladrillo", [0.55, 0.33, 0.25], 0.95),
             ("azulejo", [0.76, 0.84, 0.86], 0.35),
             ("mortero", [0.70, 0.66, 0.59], 0.95),
+            ("techo", [0.86, 0.84, 0.79], 0.95),
+            ("parque", [0.52, 0.37, 0.24], 0.5),
+            ("hidraulica", [0.92, 0.90, 0.86], 0.5),
         ];
+        // Textura y metros que cubre; el resto queda liso.
+        let texture = |name: &str| match name {
+            "hormigon" => Some(("hormigon", 1.4)),
+            "ladrillo" => Some(("ladrillo", 1.4)),
+            "madera" => Some(("veta", 1.2)),
+            "azulejo" => Some(("azulejo", 2.4)),
+            "parque" => Some(("parque", 2.0)),
+            "hidraulica" => Some(("hidraulica", 1.6)),
+            "tela" | "hueco" => None,
+            _ => Some(("pared", 4.0)),
+        };
         TINTS
             .iter()
             .map(|(name, c, rough)| {
@@ -372,7 +405,18 @@ impl Builder<'_, '_, '_> {
                 if let Some(h) = self.facades.materials.get(&key) {
                     return h.clone();
                 }
-                let h = self.materials.add(StandardMaterial { base_color: Color::srgb(c[0], c[1], c[2]), perceptual_roughness: *rough, reflectance: 0.2, ..default() });
+                let tint = Color::srgb(c[0], c[1], c[2]);
+                let h = match texture(name) {
+                    Some((set, tile)) => {
+                        let h = super::own_mat(self.materials, self.assets, set, tile, tint);
+                        // Bajo techo no hay cielo que reflejar.
+                        if let Some(mut m) = self.materials.get_mut(&h) {
+                            m.reflectance = if *name == "azulejo" { 0.35 } else { 0.15 };
+                        }
+                        h
+                    }
+                    None => self.materials.add(StandardMaterial { base_color: tint, perceptual_roughness: *rough, reflectance: 0.2, ..default() }),
+                };
                 self.facades.materials.insert(key, h.clone());
                 h
             })

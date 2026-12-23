@@ -14,6 +14,7 @@ pub mod plaza;
 pub mod polyhaven;
 pub mod district;
 pub mod roads;
+mod rooms;
 pub mod rubble;
 pub(crate) mod shape;
 pub mod water;
@@ -76,7 +77,7 @@ impl Plugin for CityRenderPlugin {
         // cargar): los grupos se hacen por material.
         app.init_resource::<facade_materials::FacadeMaterials>().add_systems(
             Update,
-            (facade_materials::dress_facades, district::dress_district)
+            (facade_materials::dress_facades, district::dress_district, rooms::dress_rooms)
                 .run_if(resource_exists::<Assets<StandardMaterial>>.and_then(resource_exists::<AssetServer>)),
         );
         app.add_systems(
