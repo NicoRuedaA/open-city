@@ -28,6 +28,8 @@ las condiciones de su plan sin confirmarlo con él.
   (estatua pasa a `lo` a 150 m).
 - `tex/<modelo>_color.ktx2`: textura de color en KTX2/BC7 con
   supercompresión zstd, como Rocketbox. Residente GPU total ≈ 26 MB.
+- `tex/bus_quemado.ktx2`: autobús calcinado, con las ventanas huecas. La
+  genera `tools/meshy/quema_bus.py` a partir de `bus.glb`.
 - `manifiesto.json`: procedencia, hash SHA-256 de cada GLB fuente,
   dimensiones medidas y presupuestos. Lo comprueba
   `cargo run -p city_tools -- validate` (comprobación 9).

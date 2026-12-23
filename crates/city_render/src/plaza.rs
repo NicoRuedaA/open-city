@@ -1929,6 +1929,12 @@ mod obstacle_tests {
         for (prop, tf) in world.query::<(&Breakable, &Transform)>().iter(world) {
             solids.extend(prop.boxes.iter().map(|x| (format!("{:?}", prop.kind), tf.translation + x.center, x.size, x.rot)));
         }
+        // Cubiertas y toldos van inclinados: cuenta la caja que los encierra.
+        for (_, _, size, rot) in solids.iter_mut().filter(|s| (s.3 * Vec3::Y).y < 0.999) {
+            let m = Mat3::from_quat(*rot);
+            *size = m.x_axis.abs() * size.x + m.y_axis.abs() * size.y + m.z_axis.abs() * size.z;
+            *rot = Quat::IDENTITY;
+        }
         assert!(solids.len() > 200, "plaza sin montar: {}", solids.len());
         let graph = LaneGraph::plaza();
         let mut bad = std::collections::BTreeSet::new();
