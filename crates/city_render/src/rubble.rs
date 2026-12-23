@@ -10,7 +10,7 @@ use bevy::shader::ShaderRef;
 
 pub type RubbleMaterial = ExtendedMaterial<StandardMaterial, Rubble>;
 
-/// De qué está hecha una cara. Las seis primeras son las capas de
+/// De qué está hecha una cara. Las siete primeras son las capas de
 /// `escombro_*.ktx2` (tools/materials/generate_realista.py); el resto no
 /// lleva textura.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -21,10 +21,12 @@ pub enum Surface {
     Rock = 3,
     Earth = 4,
     Tile = 5,
-    Glass = 6,
+    /// Tablazón de un tejado, por debajo.
+    Board = 6,
+    Glass = 7,
     /// Color liso: raíces, hierros, huecos.
     #[default]
-    Plain = 7,
+    Plain = 8,
 }
 
 impl Surface {

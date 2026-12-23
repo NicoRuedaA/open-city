@@ -274,8 +274,10 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
     if root.join("assets/materials/propios/manifiesto.json").exists() {
         s.push_str(
             "\n## Materiales realistas propios (CC0)\n\n\
-             Escombros (yeso, hormigón, ladrillo, piedra, tierra y teja), \
-             tejados, marès, piedra de Sóller y suciedad del suelo: texturas \
+             Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y \
+             tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, \
+             interiores (parqué, baldosa hidráulica, azulejo, madera y pared \
+             pintada) y suciedad del suelo: texturas \
              propias del proyecto, calculadas por \
              `tools/materials/generate_realista.py` sin fotos ni material de \
              terceros, licencia CC0-1.0. Hashes en \

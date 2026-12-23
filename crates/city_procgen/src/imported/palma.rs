@@ -139,6 +139,18 @@ enum Uv {
     Unit { left: f32, width: f32, top: f32, height: f32 },
     /// Metros a lo largo y de 0 a 1 en altura desde `top`.
     Rail { top: f32, height: f32 },
+    /// Cristal: metros desde la esquina de arriba a la izquierda, más lo que
+    /// mide el hueco y qué hay detrás (ver [`pane_code`]).
+    Pane { width: f32, height: f32, behind: u32 },
+}
+
+/// Cada tramo de 32 m de las coordenadas de un cristal es un dato: el dibujo
+/// que hay detrás (`city_render`, glass.wesl) necesita saber dónde acaba el
+/// hueco. En u, el ancho en decímetros; en v, el alto en decímetros por 16
+/// más lo que hay detrás: 0 una casa, 1.. la tienda de cada rótulo.
+pub fn pane_code(width: f32, height: f32, behind: u32) -> [f32; 2] {
+    let dm = |m: f32| libm::roundf(m * 10.0);
+    [32.0 * dm(width) + 1.0, 32.0 * (dm(height) * 16.0 + behind as f32) + 1.0]
 }
 
 /// Plano de trabajo: el mismo dibujo sirve para el frente de un mirador y
@@ -191,6 +203,8 @@ struct Pen<'a> {
     e: &'a Edge,
     parts: &'a mut Parts,
     skin: Skin,
+    /// Qué se ve tras los cristales: 0 una casa, 1.. la tienda del rótulo.
+    behind: u32,
 }
 
 fn dot(a: P3, b: P3) -> f32 {
@@ -247,6 +261,8 @@ impl Pen<'_> {
         let k = dot(tan, n);
         let Some(tan) = unit([tan[0] - n[0] * k, tan[1] - n[1] * k, tan[2] - n[2] * k]) else { return };
         let up = cross(n, tan);
+        let min = |a: P3| w.iter().map(|p| dot(*p, a)).fold(f32::MAX, f32::min);
+        let corner = [min(tan), min([-up[0], -up[1], -up[2]])];
         let uvs: Vec<[f32; 2]> = w
             .iter()
             .map(|p| match uv {
@@ -256,6 +272,10 @@ impl Pen<'_> {
                     ((left - ((p[0] - e.a[0]) * e.dir[0] + (p[2] - e.a[1]) * e.dir[1])) / width).clamp(0.0, 1.0),
                     ((top - p[1]) / height).clamp(0.0, 1.0),
                 ],
+                Uv::Pane { width, height, behind } => {
+                    let code = pane_code(width, height, behind);
+                    [code[0] + dot(*p, tan) - corner[0], code[1] - dot(*p, up) - corner[1]]
+                }
                 Uv::Rail { top, height } => [dot(*p, tan), ((top - p[1]) / height).clamp(0.0, 1.0)],
             })
             .collect();
@@ -265,7 +285,12 @@ impl Pen<'_> {
     /// Rectángulo en un plano, separado `out` de él.
     fn quad(&mut self, f: Finish, pl: Plane, r: Rect, out: f32) {
         let v = [pl.at(r.a.0, r.y.0, out), pl.at(r.a.1, r.y.0, out), pl.at(r.a.1, r.y.1, out), pl.at(r.a.0, r.y.1, out)];
-        self.face(f, &v, pl.normal(1.0), Uv::Metres);
+        let uv = if f.look == GLASS.look {
+            Uv::Pane { width: r.a.1 - r.a.0, height: r.y.1 - r.y.0, behind: self.behind }
+        } else {
+            Uv::Metres
+        };
+        self.face(f, &v, pl.normal(1.0), uv);
     }
 
     /// Caja sobre un plano, de `o.0` a `o.1`. `miter` alarga cada extremo en
@@ -574,7 +599,8 @@ impl Panel {
 /// Dibuja el paño en LOD0 (`p0`) y LOD1 (`p1`).
 pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
     let skin = skin(s.tone);
-    let mut near = Pen { e, parts: p0, skin };
+    let behind = if s.kind() == Kind::Shop { shop_name(s) as u32 + 1 } else { 0 };
+    let mut near = Pen { e, parts: p0, skin, behind };
     if s.near {
         masonry(&mut near, s);
         match s.kind() {
@@ -587,10 +613,10 @@ pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
             Kind::Loggia => loggia(&mut near, s),
             Kind::Strip => strip_window(&mut near, s),
         }
-        far(&mut Pen { e, parts: p1, skin }, s);
+        far(&mut Pen { e, parts: p1, skin, behind }, s);
     } else {
         far(&mut near, s);
-        plain(&mut Pen { e, parts: p1, skin }, s);
+        plain(&mut Pen { e, parts: p1, skin, behind }, s);
     }
 }
 
@@ -844,6 +870,11 @@ fn sign_y(s: &Panel) -> (f32, f32) {
     if s.low() { (s.y0 + 2.60, s.y0 + 2.98) } else { (s.y0 + 3.34, s.y0 + 3.70) }
 }
 
+/// Qué local es: seguidos en la fila, para que dos vecinos no sean el mismo.
+fn shop_name(s: &Panel) -> usize {
+    (s.count * 5 + s.tone as usize * 3 + s.index / 2 * 3) % SIGNS.len()
+}
+
 /// Rótulo con el nombre del local, uno cada dos tramos.
 fn sign(p: &mut Pen, s: &Panel) {
     if !s.index.is_multiple_of(2) {
@@ -856,9 +887,7 @@ fn sign(p: &mut Pen, s: &Panel) {
     let left = c + width / 2.0;
     let d = FACE + 0.066;
     let v = [[c - width / 2.0, top - height, d], [left, top - height, d], [left, top, d], [c - width / 2.0, top, d]];
-    // Seguidos en la fila, para que dos vecinos no tengan el mismo.
-    let name = (s.count * 5 + s.tone as usize * 3 + s.index / 2 * 3) % SIGNS.len();
-    p.face(SIGNS[name], &v, [0.0, 0.0, 1.0], Uv::Unit { left, width, top, height });
+    p.face(SIGNS[shop_name(s)], &v, [0.0, 0.0, 1.0], Uv::Unit { left, width, top, height });
 }
 
 /// Persiana enrollable bajada una parte del hueco.
@@ -979,7 +1008,10 @@ fn far(p: &mut Pen, s: &Panel) {
     match s.kind() {
         Kind::Blank | Kind::Door => {}
         Kind::Shop => {
-            p.quad(GLASS, wall, h, 0.03);
+            // Marco y antepecho en un solo plano, con la luna encima.
+            p.quad(SHOP_FRAME, wall, h, 0.03);
+            let riser = if s.index.is_multiple_of(2) { h.y.0 + 0.5 } else { h.y.0 + 0.10 };
+            p.quad(GLASS, wall, rect(h.a.0 + 0.07, h.a.1 - 0.07, riser, h.y.1 - 0.07), 0.035);
             sign(p, s);
             if !s.low() {
                 awning(p, s, false);
@@ -1039,7 +1071,7 @@ fn far(p: &mut Pen, s: &Panel) {
 /// Ocupa lo mismo que el peto normal, que es lo que marca su colisión.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn parapet(e: &Edge, parts: &mut Parts, look: (FacadeStyle, FacadeTone), t: (f32, f32), y: f32, h: f32, cap: bool, miter: (f32, f32), near: bool, thin: bool) {
-    let p = &mut Pen { e, parts, skin: skin(look.1) };
+    let p = &mut Pen { e, parts, skin: skin(look.1), behind: 0 };
     if thin {
         let all = rect(t.0, t.1, y, y + h + if cap { 0.13 } else { 0.0 });
         p.block_uv(p.skin.wall, Plane::Front(0.0), all, (-0.14, 0.14), F | K | T, miter, Uv::Metres);
@@ -1123,7 +1155,7 @@ mod tests {
     use crate::imported::{edges_of, generate};
     use city_proto::{ImportedBuilding, ManifestSource, ParcelManifest};
 
-    const DIGESTS: [u64; 5] = [0x34b50cca8909b9d9, 0x5b3cc162afaa21ab, 0x9e1a56c59987f907, 0xc8944f58a17515c6, 0x22794dba9c17db48];
+    const DIGESTS: [u64; 5] = [0x34b50cca8909b9d9, 0x5b3cc162afaa21ab, 0x9e1a56c59987f907, 0x0ec3c46f0c7d7a2d, 0x22794dba9c17db48];
 
     /// La parcela de la fase 0 (frente sureste de la plaza).
     fn parcel() -> (u64, Vec<ImportedBuilding>) {
@@ -1161,7 +1193,7 @@ mod tests {
     /// valores son de antes de existir este módulo; si cambia el generador a
     /// propósito, hay que subir `IMPORTED_GENERATOR_VERSION` y rehacerlos. La
     /// etiqueta se queda en v12 para seguir comparando con aquella geometría;
-    /// el interior (cuarto valor) es el de la v14.
+    /// el interior (cuarto valor) es el de la v15.
     #[test]
     fn plain_output_is_untouched() {
         let (_, plain) = both();
@@ -1222,6 +1254,27 @@ mod tests {
                 assert!(names.iter().any(|n| n.starts_with("palma_rotulo_")), "ningún rótulo");
             }
         }
+    }
+
+    /// Lo que lee el dibujo del cristal: medida del hueco, tienda y la
+    /// esquina de arriba a la izquierda en (1, 1).
+    #[test]
+    fn panes_tell_their_size_and_what_is_behind() {
+        let (detail, _) = both();
+        let (mut homes, mut shops) = (0, 0);
+        for (node, m) in (0..2).flat_map(|s| meshes(&detail, s)).filter(|(_, m)| m.look == GLASS.look) {
+            for q in m.uvs.chunks(4) {
+                let at = |i: usize| (q.iter().map(|t| t[i]).fold(f32::MAX, f32::min), q.iter().map(|t| t[i]).fold(f32::MIN, f32::max));
+                let ((u0, u1), (v0, v1)) = (at(0), at(1));
+                let (width, code) = ((u0 / 32.0).floor(), (v0 / 32.0).floor());
+                let (tall, behind) = ((code / 16.0).floor(), code % 16.0);
+                assert!((u1 - u0 - width * 0.1).abs() < 0.06 && (v1 - v0 - tall * 0.1).abs() < 0.06, "{node}: {q:?}");
+                assert!((u0 % 32.0 - 1.0).abs() < 0.01 && (v0 % 32.0 - 1.0).abs() < 0.01, "{node}: {q:?}");
+                assert!(behind as usize <= SIGNS.len());
+                if behind == 0.0 { homes += 1 } else { shops += 1 }
+            }
+        }
+        assert!(homes > 20 && shops > 4, "{homes} casas, {shops} tiendas");
     }
 
     /// Se pasa andando bajo el toldo y los balcones: nada sobresale del muro

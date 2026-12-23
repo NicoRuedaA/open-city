@@ -5,7 +5,9 @@ pub mod car;
 pub mod batch;
 pub mod destruction;
 pub mod facade_materials;
+pub mod glass;
 pub mod interior;
+pub mod lawn;
 pub mod jagged;
 pub mod pile;
 pub mod roots;
@@ -14,6 +16,7 @@ pub mod plaza;
 pub mod polyhaven;
 pub mod district;
 pub mod roads;
+mod rooms;
 pub mod rubble;
 pub mod speed_blur;
 pub(crate) mod shape;
@@ -50,6 +53,10 @@ impl Plugin for CityRenderPlugin {
             );
             bevy::asset::embedded_asset!(app, "speed_blur.wesl");
             app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<speed_blur::SpeedBlur>::default());
+            bevy::asset::embedded_asset!(app, "glass.wesl");
+            app.add_plugins(MaterialPlugin::<glass::GlassMaterial>::default()).add_systems(Update, glass::dress_glass.after(facade_materials::dress_facades));
+            bevy::asset::embedded_asset!(app, "lawn.wesl");
+            app.add_plugins(MaterialPlugin::<lawn::LawnMaterial>::default()).add_systems(Update, lawn::dress_lawn);
             bevy::asset::embedded_asset!(app, "water.wesl");
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
                 .add_systems(Update, (water::dress_pool, water::splash).chain());
@@ -77,9 +84,9 @@ impl Plugin for CityRenderPlugin {
         );
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.
-        app.init_resource::<facade_materials::FacadeMaterials>().add_systems(
+        app.init_resource::<glass::Panes>().init_resource::<facade_materials::FacadeMaterials>().add_systems(
             Update,
-            (facade_materials::dress_facades, district::dress_district)
+            (facade_materials::dress_facades, district::dress_district, rooms::dress_rooms)
                 .run_if(resource_exists::<Assets<StandardMaterial>>.and_then(resource_exists::<AssetServer>)),
         );
         app.add_systems(

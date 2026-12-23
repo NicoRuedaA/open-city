@@ -49,11 +49,13 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 
 use crate::facade_materials::{own_texture, polyhaven_texture};
 
+mod awnings;
 mod facades;
 mod furniture;
 mod garden;
 mod halls;
 mod monument;
+mod park;
 mod skyline;
 mod streets;
 
@@ -78,7 +80,6 @@ struct Group {
 pub const MASONRY: [f32; 3] = [0.62, 0.56, 0.47];
 
 struct Palette {
-    sand: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
@@ -94,6 +95,8 @@ struct Palette {
     muro_cortina: Handle<StandardMaterial>,
     marco_torre: Handle<StandardMaterial>,
     teja_tex: Handle<StandardMaterial>,
+    /// Tablas bajo los tejados.
+    tablas: Handle<StandardMaterial>,
     asfalto: Handle<StandardMaterial>,
     /// Parches: asfalto más nuevo (oscuro) y más gastado (claro).
     asfalto_parche: [Handle<StandardMaterial>; 2],
@@ -107,7 +110,6 @@ struct Palette {
     pintura_bus: Handle<StandardMaterial>,
     tapa: Handle<StandardMaterial>,
     acera: Handle<StandardMaterial>,
-    cesped: Handle<StandardMaterial>,
     seto_tex: Handle<StandardMaterial>,
     furniture: FurnitureMaterials,
     garden: GardenMaterials,
@@ -119,6 +121,10 @@ struct Palette {
     losas: Handle<StandardMaterial>,
     agua_tex: Handle<StandardMaterial>,
     glass_shop: Handle<StandardMaterial>,
+    /// Luna con una tienda dibujada detrás (`crate::glass`).
+    glass_deep: Handle<StandardMaterial>,
+    /// Luna de verdad transparente: detrás hay un interior.
+    glass_clear: Handle<StandardMaterial>,
     rotulo_terminus: Handle<StandardMaterial>,
     rotulo_soller: Handle<StandardMaterial>,
     rotulo_intermodal: Handle<StandardMaterial>,
@@ -129,9 +135,7 @@ struct Palette {
     cubierta_gris: Handle<StandardMaterial>,
     cubierta_marron: Handle<StandardMaterial>,
     crema_oscura: Handle<StandardMaterial>,
-    cesped_seco: Handle<StandardMaterial>,
-    awning_red: Handle<StandardMaterial>,
-    awning_green: Handle<StandardMaterial>,
+    lona: Handle<StandardMaterial>,
     playground_rubber: Handle<StandardMaterial>,
     playground_teal: Handle<StandardMaterial>,
     playground_rust: Handle<StandardMaterial>,
@@ -364,14 +368,6 @@ impl Builder<'_, '_, '_> {
         }
         let tf = Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw));
         self.commands.spawn((PlazaPiece, Mesh3d(self.meshes.add(mesh)), MeshMaterial3d(material.clone()), tf)).id()
-    }
-
-    /// Toldo con cuerpo: la cámara no lo atraviesa y una explosión lo suelta.
-    fn awning(&mut self, at: Vec3, size: Vec3, rot: Quat, material: &Handle<StandardMaterial>) -> Entity {
-        self.prop(PropKind::Awning, at, size.x, |b| {
-            b.box_rot(at, size, rot, material);
-            b.collider_rot(at, size, rot);
-        })
     }
 
     /// Pieza del kit modular: malla compartida por clave, instanciada en
@@ -671,7 +667,6 @@ pub fn spawn_plaza(
     assets: &AssetServer,
 ) -> Vec<(Vec3, Vec3, Quat)> {
     let pal = Palette {
-        sand: mat(materials, 0.52, 0.46, 0.36, 1.0),
         stone: mat(materials, 0.78, 0.73, 0.63, 0.92),
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
@@ -695,6 +690,7 @@ pub fn spawn_plaza(
         }),
         // Lamas de persiana de ~7 cm (16 por tile × 3,5).
         teja_tex: own_mat(materials, assets, "teja", 3.6, Color::WHITE),
+        tablas: own_mat(materials, assets, "tablas", 1.2, Color::srgb(0.47, 0.32, 0.20)),
         // Suelos con UV en metros ya divididos por el tamaño de cada textura.
         asfalto: ktx_mat(materials, assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89)),
         asfalto_parche: [Color::srgb(0.70, 0.70, 0.72), Color::srgb(0.97, 0.96, 0.95)].map(|tint| ktx_mat(materials, assets, "asfalto", 1.6, tint)),
@@ -713,7 +709,6 @@ pub fn spawn_plaza(
             ..default()
         }),
         acera: tex_mat(materials, assets, "acera_gris", Vec2::ONE, Color::WHITE),
-        cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.52, 0.60, 0.46)),
         // Seto de parque: misma hoja fina que el del monumento, un
         // punto más verde y oscuro. La UV del barrido va en metros/0,9,
         // así que el ritmo es 1 (antes césped a 2x: grano sin hoja).
@@ -741,6 +736,15 @@ pub fn spawn_plaza(
             uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(0.8)),
             ..default()
         }),
+        glass_deep: materials.add(StandardMaterial { base_color: Color::srgb(0.10, 0.16, 0.20), perceptual_roughness: 0.08, ..default() }),
+        glass_clear: materials.add(StandardMaterial {
+            // El color ya va multiplicado por la transparencia: el cristal
+            // apenas tiñe, pero refleja el cielo entero.
+            base_color: Color::linear_rgba(0.006, 0.010, 0.009, 0.16),
+            alpha_mode: AlphaMode::Premultiplied,
+            perceptual_roughness: 0.05,
+            ..default()
+        }),
         glass_shop: materials.add(StandardMaterial {
             base_color: Color::srgb(0.10, 0.16, 0.20),
             perceptual_roughness: 0.18,
@@ -756,9 +760,7 @@ pub fn spawn_plaza(
         cubierta_gris: tex_mat(materials, assets, "acera_gris", Vec2::splat(0.7), Color::srgb(0.62, 0.60, 0.56)),
         cubierta_marron: own_mat(materials, assets, "teja", 3.6, Color::srgb(0.76, 0.70, 0.66)),
         crema_oscura: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.78, 0.70, 0.60)),
-        cesped_seco: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.82, 0.76, 0.52)),
-        awning_red: mat(materials, 0.52, 0.16, 0.14, 0.9),
-        awning_green: mat(materials, 0.16, 0.34, 0.26, 0.9),
+        lona: materials.add(awnings::canvas(assets, Color::WHITE)),
         playground_rubber: mat(materials, 0.30, 0.42, 0.42, 1.0),
         playground_teal: mat(materials, 0.20, 0.36, 0.36, 0.85),
         playground_rust: mat(materials, 0.48, 0.30, 0.22, 0.9),
@@ -782,12 +784,14 @@ pub fn spawn_plaza(
         kit_meshes: Default::default(),
         shared_meshes: Default::default(),
     };
+    crate::glass::Panes::note(b.commands, &b.pal.glass_deep);
     ground(&mut b);
     skyline::skyline(&mut b);
     monument::monument(&mut b);
     monument_garden(&mut b);
     landmarks(&mut b);
     planting(&mut b);
+    park::park(&mut b);
     streets::grime(&mut b);
     let raised = b.raised;
     // Habitación piloto amueblada (Poly Haven CC0) en la planta baja de
@@ -817,45 +821,18 @@ fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> 
 /// WNW-ESE cruzando el centro y jardín del monumento al sur de la avenida.
 /// Pavimento de losas grises grandes (fotos a pie), no crema.
 fn ground(b: &mut Builder) {
-    let sand = b.pal.sand.clone();
     let cream = b.pal.acera.clone();
-    let lawn = b.pal.cesped.clone();
     // Calzadas, aceras y mediana; encima van el parque y las explanadas.
     streets::streets(b);
 
     // Parc de ses Estacions: dos franjas de césped N-S, paseo central y
     // caminos diagonales como en la aérea.
-    b.slab(378.0, 12.6, 424.9, 100.0, 0.0, 0.04, &sand);
-    b.slab(381.0, 14.0, 401.0, 96.0, 0.006, 0.04, &lawn);
-    b.slab(411.0, 14.0, LAWN_EAST, 96.0, 0.006, 0.04, &lawn);
     b.slab(401.0, 12.3, 411.0, 102.0, 0.01, 0.04, &cream);
-    // Caminos irregulares según la aérea: diagonales quebradas y un
-    // transversal ondulado, no la X simétrica de la iteración anterior.
-    let paths: &[&[(f32, f32)]] = &[
-        &[(382.0, 92.0), (390.0, 78.0), (397.0, 68.0), (401.0, 58.0)],
-        &[(383.0, 34.0), (392.0, 44.0), (398.0, 56.0), (401.0, 66.0)],
-        &[(430.0, 84.0), (422.0, 72.0), (415.0, 64.0), (411.0, 56.0)],
-        &[(429.0, 30.0), (421.0, 42.0), (414.0, 52.0), (411.0, 62.0)],
-        &[(381.0, 50.0), (392.0, 52.5), (406.0, 51.0), (420.0, 53.5), (431.0, 51.0)],
-        &[(384.0, 14.0), (394.0, 24.0), (401.0, 34.0)],
-        &[(428.0, 14.0), (419.0, 25.0), (411.0, 36.0)],
-    ];
-    for path in paths {
+    // El suelo de hierba y tierra lo pone `park::park`, ya con los árboles.
+    for path in park::PATHS {
         for w in path.windows(2) {
-            b.strip(park_x(w[0]), park_x(w[1]), 2.4, 0.015, 0.03, &cream);
+            b.strip(park_x(w[0]), park_x(w[1]), park::PATH_W, 0.015, 0.03, &cream);
         }
-    }
-    // Manchas de césped seco y tierra que rompen el verde plano.
-    let seco = b.pal.cesped_seco.clone();
-    let soil = b.pal.soil.clone();
-    for (pts, m) in [
-        (vec![(383.0, 16.0), (397.0, 18.0), (399.0, 30.0), (386.0, 34.0), (382.0, 26.0)], &seco),
-        (vec![(414.0, 66.0), (428.0, 68.0), (430.0, 80.0), (418.0, 84.0), (412.0, 76.0)], &seco),
-        (vec![(384.0, 72.0), (396.0, 74.0), (398.0, 86.0), (388.0, 92.0), (382.0, 84.0)], &soil),
-        (vec![(415.0, 16.0), (427.0, 20.0), (428.0, 32.0), (417.0, 36.0), (412.0, 26.0)], &soil),
-    ] {
-        let pts: Vec<_> = pts.into_iter().map(park_x).collect();
-        b.prism(&pts, 0.010, 0.03, m);
     }
     playground(b);
     // Hiladas oscuras en las explanadas del Intermodal, los pabellones y la
@@ -1048,17 +1025,16 @@ fn terminus_facade(b: &mut Builder) {
 
 /// Escaparate de aluminio oscuro: zócalo, montante alto, lunas y una puerta de
 /// dos hojas en el centro si `door` (su ancho) no es cero. `at` es el centro de la base, `yaw` hacia dónde mira.
-fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door: f32) {
+/// `shop` es la tienda que se dibuja detrás; sin ella, la luna es transparente.
+fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door: f32, shop: Option<u32>) {
     let rot = Quat::from_rotation_y(yaw);
     let frame = b.pal.marco_torre.clone();
-    let glass = b.pal.glass_shop.clone();
     let metal = b.pal.white.clone();
     // Todo en una malla por material: suelto eran más de diez piezas por luna.
     let mut parts: Vec<halls::Part> = Vec::new();
     let mut bar = |x: f32, y: f32, z: f32, size: Vec3, m: &Handle<StandardMaterial>| {
         parts.push((m.clone(), at + rot * Vec3::new(x, y, z), size, rot));
     };
-    bar(0.0, height / 2.0, 0.0, Vec3::new(width, height, 0.04), &glass);
     let side = (width - door) / 2.0;
     for s in [-1.0f32, 1.0] {
         let x = s * (door + side) / 2.0;
@@ -1084,8 +1060,15 @@ fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door:
         bar(0.0, 2.2, 0.04, Vec3::new(width, 0.07, 0.10), &frame);
     }
     b.assembly(at, &parts, None);
+    let (mesh, glass, out) = match shop {
+        Some(k) => (crate::glass::pane_mesh(Vec2::new(width, height), k), b.pal.glass_deep.clone(), 0.02),
+        None => (Builder::box_mesh(Vec3::new(width, height, 0.02)).translated_by(Vec3::Y * height / 2.0), b.pal.glass_clear.clone(), 0.0),
+    };
+    let tf = Transform::from_translation(at + rot * Vec3::Z * out).with_rotation(rot);
+    // El sol entra por el cristal.
+    let e = b.commands.spawn((PlazaPiece, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(glass), tf, bevy::light::NotShadowCaster)).id();
+    b.adopt(e, tf);
 }
-
 
 /// Masa de manzana de relleno (declarada: sin parcela ni interior) para que
 /// las manzanas del borde tengan la densidad que se ve en la aérea: bloques
@@ -1231,7 +1214,7 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
         &glass,
     );
     for i in 0..4 {
-        shopfront(b, Vec3::new(cx - 9.75 + i as f32 * 6.5, 0.0, cz + 10.03), 6.4, 2.2, 0.0, 1.8);
+        shopfront(b, Vec3::new(cx - 9.75 + i as f32 * 6.5, 0.0, cz + 10.03), 6.4, 2.2, 0.0, 1.8, Some([1, 4, 8, 1][i]));
     }
     b.box_at(Vec3::new(cx, 3.05, cz + 9.6), Vec3::new(26.0, 1.7, 0.9), &celosia);
     let rotulo = b.pal.rotulo_intermodal.clone();
@@ -1389,9 +1372,8 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     for i in 0..3 {
         let x = cx - 4.6 + i as f32 * 5.0;
         let z = cz + 8.32;
-        shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0, 1.8);
-        let cloth = b.pal.awning_red.clone();
-        b.awning(Vec3::new(x, 3.75, z + 0.85), Vec3::new(4.8, 0.06, 1.9), Quat::from_rotation_x(0.32), &cloth);
+        shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0, 1.8, Some([1, 4, 3][i]));
+        b.awning(Vec3::new(x, 3.75, z + 0.97), Vec2::new(4.8, 1.9), 0.32, awnings::RED);
         b.panel(Vec3::new(x, 4.55, z + 0.08), 4.2, 0.7, Quat::IDENTITY, &signs[i % signs.len()]);
         terrace(b, x, z + 3.4, 0.0, i % 2 == 0);
     }
@@ -1798,6 +1780,8 @@ fn kit_caseta(b: &mut Builder, x: f32, z: f32, yaw: f32) {
                 rot * halls::uphill(-sgn * 0.52),
                 &b.pal.teja_tex.clone(),
             );
+            let slope = rot * halls::uphill(-sgn * 0.52);
+            b.box_rot(Vec3::new(x + ox, 3.55, z + oz) - slope * Vec3::Y * 0.092, Vec3::new(3.06, 0.03, 4.26), slope, &b.pal.tablas.clone());
         }
         // Puerta y ventanuco redondo en el frente (+Z local girado).
         let (fx, fz) = (yaw.sin(), yaw.cos());

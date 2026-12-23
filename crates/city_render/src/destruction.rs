@@ -645,7 +645,7 @@ impl MeshBuf {
         let skin = |c: [f32; 3]| if c == s.side { core } else { Surface::Plaster };
         let (front, back, side) = match s.kind {
             ShardKind::Glass => (Surface::Glass, Surface::Glass, Surface::Glass),
-            ShardKind::Roof => (Surface::Tile, Surface::Earth, Surface::Concrete),
+            ShardKind::Roof => (Surface::Tile, Surface::Board, Surface::Concrete),
             ShardKind::Masonry => (Surface::Rock, Surface::Plaster, Surface::Rock),
             _ => (skin(s.front), skin(s.back), core),
         };

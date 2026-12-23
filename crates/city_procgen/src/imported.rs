@@ -10,7 +10,7 @@ use city_proto::{FacadeStyle, FacadeTone, ImportedBuilding, ManifestNode, Manife
 
 mod palma;
 
-pub use palma::{module as facade_module, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
+pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
 
 /// v8: paleta apagada (fachadas desaturadas/oscurecidas, teja marrón
 /// apagada con variación por edificio, azotea gris cálida), casetones y
@@ -33,7 +33,12 @@ pub use palma::{module as facade_module, Module as FacadeModule, PARAPET_H as FA
 /// v14: los tabiques a lo largo de x solo tenían la tapa y la base (eran
 /// invisibles y al romperse dejaban listones en el aire), y las cajas de los
 /// muebles miraban hacia dentro.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 14;
+///
+/// v15: al suelo de la planta baja le faltaba la cara de arriba y se veía el
+/// pavimento de la calle.
+///
+/// v16: los cristales dicen lo que mide su hueco y qué hay detrás.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 16;
 
 /// Rangos de id de las piezas que no son paños de fachada.
 const SLAB_IDS: u32 = 1_000_000;
@@ -3115,24 +3120,21 @@ impl Ctx<'_> {
                 parts
                     .mesh_emissive(color, emissive)
                     .push_polygon_prism_open(&cell, ya, y_top);
-                if layers.len() > 1 {
-                    let (color, emissive, _, yb) = layers[1];
-                    // Tarima con variación por celda (v7): el suelo de un
-                    // solo tono se leía como plano de color tras la brecha.
-                    let c = centroid(&cell);
-                    let hash = ((c[0] * 7.13).sin() * 43758.5 + (c[1] * 3.71).cos() * 12543.2)
-                        .fract()
-                        .abs();
-                    let shade = 0.88 + hash * 0.24;
-                    let varied = [
-                        (color[0] * shade).min(1.0),
-                        (color[1] * shade).min(1.0),
-                        (color[2] * shade * 0.98).min(1.0),
-                    ];
-                    parts
-                        .mesh_emissive(varied, emissive)
-                        .push_polygon_top(&cell, yb);
-                }
+                // En planta baja solo hay una capa, y también lleva tapa.
+                let (color, emissive, _, yb) = *layers.last().unwrap();
+                // Tarima con variación por celda (v7): el suelo de un
+                // solo tono se leía como plano de color tras la brecha.
+                let c = centroid(&cell);
+                let hash = ((c[0] * 7.13).sin() * 43758.5 + (c[1] * 3.71).cos() * 12543.2)
+                    .fract()
+                    .abs();
+                let shade = 0.88 + hash * 0.24;
+                let varied = [
+                    (color[0] * shade).min(1.0),
+                    (color[1] * shade).min(1.0),
+                    (color[2] * shade * 0.98).min(1.0),
+                ];
+                parts.mesh_emissive(varied, emissive).push_polygon_top(&cell, yb);
                 out.push(SlabCell { poly: cell, parts, y: (ya, y_top) });
             }
         }
@@ -3701,6 +3703,14 @@ mod tests {
         for n in of(SLAB_IDS) {
             assert!(n.boxes[0][3] <= 5.01 && n.boxes[0][5] <= 5.01, "celda demasiado ancha: {:?}", n.boxes);
         }
+        // Todo suelo se puede pisar con la vista: tiene cara de arriba.
+        let mut floors = 0;
+        for n in out.scenes[3].iter().filter(|n| n.name.starts_with("struct_10") && n.name.len() == "struct_1010000_mesh".len()) {
+            floors += 1;
+            let top = n.colored.iter().any(|(m, _, _)| m.normals.iter().any(|v| v[1] > 0.99));
+            assert!(top, "{} no tiene cara de arriba", n.name);
+        }
+        assert_eq!(floors, of(SLAB_IDS).len());
         assert!(!of(PARTITION_IDS).is_empty());
         for n in of(PARTITION_IDS) {
             for b in &n.boxes {

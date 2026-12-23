@@ -46,6 +46,9 @@ pub(crate) fn repeated_texture(assets: &AssetServer, path: String, srgb: bool) -
         .load(path)
 }
 
+/// Texturas de interior y metros que cubre cada una (`interior_<nombre>`).
+const ROOM_SETS: [(&str, f32); 6] = [("parque", 2.0), ("tablas", 1.2), ("veta", 1.2), ("azulejo", 2.4), ("hidraulica", 1.6), ("pared", 4.0)];
+
 /// Material definitivo de un nombre del generador. `None` si no es suyo.
 pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<StandardMaterial> {
     let plain = |perceptual_roughness| StandardMaterial { base_color: tint, perceptual_roughness, metallic: 0.0, ..default() };
@@ -61,10 +64,27 @@ pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<S
             ..plain(1.0)
         }
     };
+    let own = |set: &str, tile: f32| {
+        let arm = own_texture(assets, &format!("{set}_arm"), false);
+        StandardMaterial {
+            base_color_texture: Some(own_texture(assets, &format!("{set}_albedo"), true)),
+            normal_map_texture: Some(own_texture(assets, &format!("{set}_nor"), false)),
+            metallic_roughness_texture: Some(arm.clone()),
+            occlusion_texture: Some(arm),
+            uv_transform: Affine2::from_scale(Vec2::splat(1.0 / tile)),
+            ..plain(1.0)
+        }
+    };
+    if let Some(set) = name.strip_prefix("interior_") {
+        let tile = ROOM_SETS.iter().find(|s| s.0 == set)?.1;
+        // Bajo techo no hay cielo que reflejar.
+        let reflectance = if set == "azulejo" { 0.35 } else { 0.15 };
+        return Some(StandardMaterial { reflectance, ..own(set, tile) });
+    }
     Some(match name {
         "palma_sillar" => textured("sillar", 3.2),
         "palma_piedra" => textured("revoco", 2.0),
-        "palma_madera" => plain(0.6),
+        "palma_madera" => own("veta", 1.2),
         "palma_cristal" => StandardMaterial { reflectance: 0.5, ..plain(0.08) },
         "palma_hierro" => StandardMaterial {
             base_color_texture: Some(polyhaven_texture(assets, "barandilla_albedo", true)),
@@ -74,9 +94,9 @@ pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<S
             ..plain(0.55)
         },
         // Familias con varios colores: el tono viene en el nombre y en `tint`.
-        n if n.starts_with("palma_revoco") => textured("revoco", 2.0),
+        n if n.starts_with("palma_revoco") => own("fachada", 6.0),
         n if n.starts_with("palma_persiana") || n == "palma_enrollable" => textured("persiana", 1.0),
-        n if n.starts_with("palma_toldo") => plain(0.95),
+        n if n.starts_with("palma_toldo") => StandardMaterial { reflectance: 0.3, ..own("lona", 1.6) },
         n if n.starts_with("palma_rotulo_") => StandardMaterial {
             base_color_texture: Some(polyhaven_texture(assets, n.trim_start_matches("palma_"), true)),
             ..plain(0.6)
@@ -96,6 +116,7 @@ pub fn dress_facades(
     mut commands: Commands,
     assets: Res<AssetServer>,
     mut shared: ResMut<FacadeMaterials>,
+    mut panes: ResMut<crate::glass::Panes>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut parts: Query<(Entity, &GltfMaterialName, &mut MeshMaterial3d<StandardMaterial>), Added<GltfMaterialName>>,
 ) {
@@ -113,6 +134,9 @@ pub fn dress_facades(
         let Some(tint) = materials.get(&mat.0).map(|m| m.base_color) else { continue };
         let Some(new) = dressed(&assets, &name.0, tint) else { continue };
         let h = materials.add(new);
+        if name.0 == crate::glass::NAME {
+            panes.0.insert(h.id());
+        }
         shared.0.insert(name.0.clone(), h.clone());
         mat.0 = h;
     }
@@ -128,6 +152,7 @@ mod tests {
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::image::ImagePlugin::default()))
             .init_asset::<StandardMaterial>()
             .init_resource::<FacadeMaterials>()
+            .init_resource::<crate::glass::Panes>()
             .add_systems(Update, dress_facades);
         let tint = Color::linear_rgb(0.3, 0.2, 0.1);
         let raw = app.world_mut().resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial { base_color: tint, ..default() });

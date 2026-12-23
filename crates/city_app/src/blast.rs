@@ -615,7 +615,7 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
     };
     let (back, side, kind) = match b.kind {
         PropKind::Glass => (b.color, [0.62, 0.76, 0.78], ShardKind::Glass),
-        PropKind::Roof => ([0.33, 0.24, 0.17], [0.55, 0.47, 0.38], ShardKind::Roof),
+        PropKind::Roof => ([0.40, 0.27, 0.17], [0.55, 0.47, 0.38], ShardKind::Roof),
         _ if b.color == city_render::plaza::MASONRY => ([0.74, 0.70, 0.62], b.color, ShardKind::Masonry),
         _ => ([0.74, 0.70, 0.62], city_stream::BRICK, ShardKind::Wall),
     };

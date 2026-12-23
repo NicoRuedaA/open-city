@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Paños de fachada sueltos, para que `city_render` vista edificios que no son
 /// parcela sin depender del generador.
-pub use city_procgen::imported::{facade_module, FacadeModule, FACADE_PARAPET_H};
+pub use city_procgen::imported::{facade_module, pane_code, FacadeModule, FACADE_PARAPET_H};
 pub use city_procgen::mesh::Mesh as FacadeMesh;
 pub use contract::*;
 pub use lod::*;

@@ -45,17 +45,7 @@ impl FurnitureMaterials {
         let marble = m(0.86, 0.85, 0.82, 0.35, 0.0);
         let painted = m(0.90, 0.89, 0.85, 0.5, 0.0);
         let inside = m(0.42, 0.33, 0.24, 0.8, 0.0);
-        let mut cloth = |r: f32, g: f32, b: f32| {
-            materials.add(StandardMaterial {
-                base_color: Color::srgb(r, g, b),
-                perceptual_roughness: 0.92,
-                double_sided: true,
-                cull_mode: None,
-                // La lona deja pasar parte del sol: por debajo no es negra.
-                diffuse_transmission: 0.35,
-                ..default()
-            })
-        };
+        let mut cloth = |r: f32, g: f32, b: f32| materials.add(super::awnings::canvas(assets, Color::srgb(r, g, b)));
         let canvas = cloth(0.90, 0.86, 0.76);
         let stripe = cloth(0.66, 0.13, 0.12);
         let banner = cloth(0.05, 0.36, 0.38);
@@ -74,7 +64,7 @@ impl FurnitureMaterials {
 
 /// Malla que se compone a trozos.
 #[derive(Default)]
-struct Shape {
+pub(super) struct Shape {
     pos: Vec<[f32; 3]>,
     nor: Vec<[f32; 3]>,
     uv: Vec<[f32; 2]>,
@@ -99,7 +89,7 @@ impl Shape {
         self.quad(p, [n; 4]);
     }
 
-    fn cuboid(&mut self, center: Vec3, size: Vec3, rot: Quat) {
+    pub(super) fn cuboid(&mut self, center: Vec3, size: Vec3, rot: Quat) {
         let h = size / 2.0;
         for (n, u, v) in [(Vec3::X, Vec3::Y, Vec3::Z), (Vec3::Y, Vec3::Z, Vec3::X), (Vec3::Z, Vec3::X, Vec3::Y)] {
             for s in [-1.0f32, 1.0] {
@@ -110,7 +100,7 @@ impl Shape {
     }
 
     /// Tubo redondo a lo largo de una línea, con las puntas tapadas.
-    fn tube(&mut self, line: &[Vec3], r: f32, sides: usize) {
+    pub(super) fn tube(&mut self, line: &[Vec3], r: f32, sides: usize) {
         let last = line.len() - 1;
         let dir = |i: usize| (line[(i + 1).min(last)] - line[i.saturating_sub(1)]).normalize_or(Vec3::Y);
         let mut side = dir(0).any_orthonormal_vector();
@@ -155,7 +145,7 @@ impl Shape {
         }
     }
 
-    fn mesh(self) -> Mesh {
+    pub(super) fn mesh(self) -> Mesh {
         let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
         m.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.pos);
         m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor);
@@ -256,6 +246,10 @@ fn canopy_mesh() -> Mesh {
         let rib = 1.0 - (1.0 - (PI / 8.0).cos()) * (f * PI).sin();
         Vec3::new(a.cos() * R * t * rib, 2.86 - 0.50 * t - 0.05 * (t * PI).sin() - 0.05 * t * (f * PI).sin(), a.sin() * R * t * rib)
     };
+    let lay = |s: &mut Shape, at: [(f32, f32); 4]| {
+        let n = s.uv.len();
+        s.uv[n - 4..].copy_from_slice(&at.map(|(k, v)| [k / 8.0 * TAU * R, v]));
+    };
     for k in 0..16 {
         let (k0, k1) = (k as f32 / 2.0, (k + 1) as f32 / 2.0);
         // Un pelo antes de la varilla, para que `floor` quede en su gajo.
@@ -265,10 +259,13 @@ fn canopy_mesh() -> Mesh {
             let p = [at(k0, t0), at(k1, t0), at(k1, t1), at(k0, t1)];
             let n = (p[2] - p[0]).cross(p[3] - p[1]);
             s.flat(p, if n.y < 0.0 { -n } else { n });
+            // La tela sigue a cada gajo, de la punta al borde.
+            lay(&mut s, [(k0, t0 * R), (k1, t0 * R), (k1, t1 * R), (k0, t1 * R)]);
         }
         let (a, b) = (at(k0, 1.0), at(k1, 1.0));
         let drop = Vec3::Y * 0.16;
         s.flat([a, b, b - drop, a - drop], (a + b).with_y(0.0));
+        lay(&mut s, [(k0, R), (k1, R), (k1, R + 0.16), (k0, R + 0.16)]);
     }
     s.mesh()
 }

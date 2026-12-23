@@ -198,7 +198,11 @@ pub fn tag_interior_content(
         }
         for e in children.iter_descendants(root) {
             // Nodos glTF con nombre (no las entidades de primitiva), salvo volúmenes y enlaces.
-            if has_name.contains(e) && !skip.contains(e) && children.get(e).is_ok() {
+            // La raíz de la escena también tiene nombre e hijos, pero sus hijos son nodos: si se
+            // marca, un derrumbe en el centro del edificio la retira con todo el interior dentro.
+            let Ok(parts) = children.get(e) else { continue };
+            let holds_nodes = parts.iter().any(|c| children.contains(c));
+            if has_name.contains(e) && !skip.contains(e) && !holds_nodes {
                 commands.entity(e).insert(ParcelOf(r.parcel));
             }
         }
@@ -218,5 +222,21 @@ mod tests {
         assert_eq!(reachable_rooms(None, &open), BTreeSet::from([1, 2, 3]));
         assert_eq!(reachable_rooms(Some(3), &stairs), BTreeSet::from([1, 2, 3]));
         assert_eq!(reachable_rooms(Some(4), &stairs), BTreeSet::from([4]), "habitación aislada");
+    }
+
+    /// La raíz de la escena no es contenido: marcada, un derrumbe en el centro del edificio la
+    /// retiraba con todas las habitaciones dentro.
+    #[test]
+    fn only_pieces_are_content_not_the_scene_that_holds_them() {
+        use bevy_ecs::{hierarchy::ChildOf, name::Name, system::RunSystemOnce, world::World};
+        let mut w = World::new();
+        let parcel = ParcelId(7);
+        let root = w.spawn((ParcelLayerRoot { parcel, layer: ParcelLayer::Interior }, crate::LayerTagged)).id();
+        let scene = w.spawn((Name::new("Scene0"), ChildOf(root))).id();
+        let piece = w.spawn((Name::new("struct_10000_mesh"), ChildOf(scene))).id();
+        w.spawn((Name::new("primitiva"), ChildOf(piece)));
+        w.run_system_once(tag_interior_content).unwrap();
+        assert_eq!(w.get::<ParcelOf>(piece), Some(&ParcelOf(parcel)));
+        assert!(w.get::<ParcelOf>(scene).is_none(), "la escena no se retira");
     }
 }

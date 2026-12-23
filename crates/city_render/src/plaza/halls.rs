@@ -88,6 +88,8 @@ impl Builder<'_, '_, '_> {
     fn roof_slab(&mut self, at: Vec3, size: Vec2, tilt: f32, thick: f32, mut extra: Vec<Part>) -> Entity {
         let rot = uphill(tilt);
         extra.push((self.pal.teja_tex.clone(), at, Vec3::new(size.x, thick, size.y), rot));
+        // Tablazón vista desde abajo.
+        extra.push((self.pal.tablas.clone(), at - rot * Vec3::Y * (thick / 2.0 + 0.012), Vec3::new(size.x - 0.04, 0.03, size.y), rot));
         let e = self.prop(PropKind::Roof, at, size.y.min(4.0), |b| {
             b.assembly(at, &extra, None);
             // El lado fino en Z, como los muros: así se parte en trozos planos.
@@ -108,7 +110,7 @@ impl Builder<'_, '_, '_> {
     fn pane(&mut self, foot: Vec3, size: Vec2, yaw: f32, door: f32) -> Entity {
         let at = foot + Vec3::Y * size.y / 2.0;
         self.prop(PropKind::Glass, at, size.y, |b| {
-            shopfront(b, foot, size.x, size.y, yaw, door);
+            shopfront(b, foot, size.x, size.y, yaw, door, None);
             b.collider_rot(at, size.extend(0.12), Quat::from_rotation_y(yaw));
         })
     }
@@ -229,8 +231,8 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
         b.panel(Vec3::new(x, 3.85, Z1 + 0.02), 6.4, 1.05, Quat::IDENTITY, &sign);
     });
     b.rests(front, RestsOn::all(corners.iter().map(|e| (*e, 1.0)).collect()));
-    let cloth = if kind == 1 { b.pal.awning_green.clone() } else { b.pal.awning_red.clone() };
-    let awning = b.awning(Vec3::new(x, 3.15, 150.45), Vec3::new(8.6, 0.06, 2.0), Quat::from_rotation_x(0.32), &cloth);
+    let cloth = if kind == 1 { super::awnings::GREEN } else { super::awnings::RED };
+    let awning = b.awning(Vec3::new(x, 3.15, 150.45), Vec2::new(8.6, 2.0), 0.32, cloth);
     b.rests(awning, RestsOn::all(vec![(front, 1.0)]));
 
     // Cubierta: tres tramos por faldón, con sus tirantes de madera.
