@@ -338,10 +338,10 @@ fn deform(mut cars: Query<&mut VehicleDamage>, mut transforms: Query<&mut Transf
 fn smoke(
     time: Res<Time>,
     mut commands: Commands,
-    mut cars: Query<(&Transform, &LinearVelocity, &mut VehicleDamage)>,
+    mut cars: Query<(&Transform, &LinearVelocity, &mut VehicleDamage, Option<&Collider>)>,
 ) {
     let dt = time.delta_secs();
-    for (t, vel, mut dmg) in &mut cars {
+    for (t, vel, mut dmg, col) in &mut cars {
         if dmg.health > 0.55 || dmg.burnt_out {
             continue;
         }
@@ -351,13 +351,22 @@ fn smoke(
         }
         dmg.smoke_in = if dmg.health < 0.3 { 0.05 } else { 0.11 };
         let fwd = t.rotation * Vec3::NEG_Z;
-        let hood = t.translation + fwd * 1.85 + Vec3::Y * 0.55;
+        // En un autobús o el tren sale a lo largo, por ventanas y techo.
+        let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents)).filter(|h| h.z > 3.5);
+        let hood = match half {
+            Some(h) => {
+                let r = |k: f32| ((time.elapsed_secs() * 61.7 + t.translation.z * 3.1) * k).sin();
+                t.translation + t.rotation * Vec3::new(r(1.7) * h.x * 0.9, h.y * (0.55 + 0.4 * r(2.9)), r(1.0) * h.z * 0.8)
+            }
+            None => t.translation + fwd * 1.85 + Vec3::Y * 0.55,
+        };
+        let big = if half.is_some() { 1.9 } else { 1.0 };
         let dark = 1.0 - dmg.health;
         let grey = 0.55 - dark * 0.4;
         let mut puff = Puff::new(
             vel.0 * 0.35 + Vec3::Y * (1.3 + dark),
-            0.3 + dark * 0.18,
-            1.15,
+            (0.3 + dark * 0.18) * big,
+            1.15 * big,
             1.2,
             [grey, grey, grey * 1.02],
             0.34,
@@ -369,8 +378,8 @@ fn smoke(
         if dmg.health < 0.18 {
             let mut flame = Puff::new(
                 vel.0 * 0.3 + Vec3::Y * 1.4,
-                0.34,
-                1.1,
+                0.34 * big,
+                1.1 * big,
                 0.4,
                 [1.0, 0.5, 0.14],
                 0.85,

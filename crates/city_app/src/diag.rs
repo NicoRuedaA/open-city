@@ -314,13 +314,15 @@ fn fin_fisica(mut m: ResMut<Medida>) {
     }
 }
 
-/// `OC_MISILES="t;x,y,z;tx,ty,tz|…"`: misiles de verdad en instantes fijos,
+/// `OC_MISILES="t;x,y,z;tx,ty,tz|…"` (o `t;a:Nombre;dx,dy,dz` para disparar a
+/// un vehículo desde ese desplazamiento): misiles de verdad en instantes fijos,
 /// para capturas (`OC_SCREENSHOT`). El jugador es invulnerable.
 #[allow(clippy::type_complexity)]
 fn misiles_programados(
     time: Res<Time>,
     mut commands: Commands,
-    mut lista: Local<Option<Vec<(f32, Vec3, Vec3)>>>,
+    mut lista: Local<Option<Vec<(f32, Option<String>, Vec3, Vec3)>>>,
+    objetos: Query<(&Name, &GlobalTransform), With<Collider>>,
     mut vida: ResMut<PlayerHealth>,
 ) {
     let lista = lista.get_or_insert_with(|| {
@@ -330,13 +332,19 @@ fn misiles_programados(
         };
         std::env::var("OC_MISILES").unwrap_or_default().split('|').filter_map(|m| {
             let p: Vec<&str> = m.split(';').collect();
-            Some((p.first()?.trim().parse().ok()?, v(p.get(1)?), v(p.get(2)?)))
+            let nombre = p.get(1)?.strip_prefix("a:").map(str::to_string);
+            let de = if nombre.is_some() { Vec3::ZERO } else { v(p.get(1)?) };
+            Some((p.first()?.trim().parse().ok()?, nombre, de, v(p.get(2)?)))
         }).collect()
     });
     vida.hp = 100.0;
-    lista.retain(|(t, de, a)| {
+    lista.retain(|(t, nombre, de, a)| {
         let ya = time.elapsed_secs() >= *t;
-        if ya {
+        if let Some(n) = nombre.as_ref().filter(|_| ya) {
+            if let Some((_, o)) = objetos.iter().find(|(x, _)| x.as_str() == n) {
+                spawn_test_missile(&mut commands, o.translation() + *a, (-*a).normalize_or(Vec3::Z));
+            }
+        } else if ya {
             spawn_test_missile(&mut commands, *de, (*a - *de).normalize_or(Vec3::Z));
         }
         !ya

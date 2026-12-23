@@ -9,11 +9,13 @@
 //!
 //! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
 
+use crate::dents::Dents;
 use crate::driving::{spec_for, steal_car, KnockedDown, VehicleDamage};
 use crate::pedestrian::Pedestrian;
 use crate::police::{Police, PoliceCar};
 use crate::rocketbox::RocketboxPed;
 use crate::traffic::{AiCar, Traffic};
+use crate::train::TrainCar;
 use crate::wanted::{Crime, CrimeKind};
 use crate::weapon::{BulletHit, Explosion, ExplosionSet};
 use avian3d::dynamics::solver::islands::WakeBody;
@@ -707,10 +709,13 @@ fn hit_cars(
         Option<&mut VehicleDamage>,
         &mut LinearVelocity,
         &mut AngularVelocity,
-    ), Or<(With<AiCar>, With<Vehicle>, With<Wreck>)>>,
+        Has<TrainCar>,
+        Option<&mut Dents>,
+    ), Or<(With<AiCar>, With<Vehicle>, With<Wreck>, With<TrainCar>)>>,
 ) {
     // (coche, parte de salud que pierde, dirección, empuje, punto alcanzado)
     let mut hits: Vec<(Entity, f32, Vec3, f32)> = Vec::new();
+    let mut dents: std::collections::HashMap<Entity, Vec<(Vec3, Vec3, f32)>> = default();
     for ex in explosions.read() {
         for (e, t, col, ..) in &q {
             if t.translation.distance(ex.pos) > ex.radius_m * PUSH_REACH + 8.0 {
@@ -722,7 +727,14 @@ fn hit_cars(
                 continue;
             }
             let c = cover.factor(ex, e, at);
-            hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) / hp(col), push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, spec_for(col).mass_kg, c, 9.0)));
+            let loss = damage_at(ex.damage, d, ex.radius_m, c) / hp(col);
+            if loss > 0.06 {
+                // Se hunde hacia el eje del vehículo, a la altura del golpe.
+                let local = t.rotation.inverse() * (at - t.translation);
+                let inward = t.rotation * Vec3::new(-local.x, -local.y * 0.4, if local.x.abs() < 0.8 { -local.z } else { 0.0 });
+                dents.entry(e).or_default().push((at, inward.normalize_or(Vec3::NEG_Y), (loss * 1.1).clamp(0.15, 0.55)));
+            }
+            hits.push((e, loss, push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, spec_for(col).mass_kg, c, 9.0)));
         }
     }
     for hit in bullets.read() {
@@ -732,14 +744,26 @@ fn hit_cars(
     }
     let mut converted: Vec<Entity> = Vec::new();
     for (e, loss, dir, speed) in hits {
-        let Ok((_, t, col, ai, dmg, mut lv, mut av)) = q.get_mut(e) else { continue };
+        let Ok((_, t, col, ai, dmg, mut lv, mut av, train, own)) = q.get_mut(e) else { continue };
         let vel = dir * speed;
         let spin = Vec3::Y.cross(dir) * speed * 0.25;
+        let new = if loss >= 0.12 || dmg.is_some() { dents.remove(&e) } else { None };
+        if let Some(new) = new {
+            match own {
+                Some(mut d) => d.0.extend(new),
+                None => {
+                    commands.entity(e).insert(Dents(new));
+                }
+            }
+        }
         if let Some(mut dmg) = dmg {
             dmg.hurt(loss);
-            lv.0 += vel;
-            av.0 += spin;
-            commands.queue_silenced(WakeBody(e));
+            // El tren pesa demasiado para que lo mueva la onda.
+            if !train {
+                lv.0 += vel;
+                av.0 += spin;
+                commands.queue_silenced(WakeBody(e));
+            }
             if dmg.health < BURN_BELOW {
                 commands.entity(e).insert(Burning);
             }
@@ -824,7 +848,7 @@ fn wrecks(
     driving: Res<crate::player::Driving>,
     player: Query<&Transform, With<PlayerCharacter>>,
     cam: Query<&Transform, With<crate::player::MainCamera>>,
-    mut q: Query<(Entity, &Transform, &mut Wreck, &mut VehicleDamage), Without<PlayerCharacter>>,
+    mut q: Query<(Entity, &Transform, &mut Wreck, &mut VehicleDamage), (Without<PlayerCharacter>, Without<TrainCar>)>,
 ) {
     for (e, t, mut w, mut dmg) in &mut q {
         w.0 += time.delta_secs();

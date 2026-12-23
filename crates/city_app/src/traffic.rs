@@ -8,9 +8,8 @@
 //! En la plaza circulan además un taxi y el bus EMT articulado verde/blanco
 //! de 12,2 m, dentro de la simulación (longitud y anchura propias en el
 //! IDM), que para unos segundos en las marquesinas de les Avingudes
-//! (372/452 sur, 420/348 norte) y da la vuelta por el perímetro. El tren de
-//! Sóller (cuatro coches-tranvía) recorre la vía oeste de la estación, para
-//! en el andén y vuelve. Taxi, bus y tren son modelos Meshy de Nico (plan
+//! (372/452 sur, 420/348 norte) y da la vuelta por el perímetro. El tren va
+//! aparte (`train.rs`). Taxi, bus y tren son modelos Meshy de Nico (plan
 //! Pro con permiso comercial confirmado el 2026-12-19, `assets/meshy/`, no
 //! CC0); el resto de coches sigue procedural CC0 (ver CREDITS.md).
 
@@ -67,35 +66,13 @@ struct BusState {
     dwell: f32,
 }
 
-/// Tren de Sóller: centro del convoy en z, velocidad con signo y destino.
-#[derive(Resource)]
-struct TrainState {
-    z: f32,
-    v: f32,
-    target: usize,
-    dwell: f32,
-}
-
-/// Coche del tren, con su desplazamiento en z respecto al centro del convoy.
-#[derive(Component)]
-struct TrainCar {
-    offset: f32,
-}
-
-/// Destinos del tren en z: andén, extremo sur, andén, extremo norte.
-const TRAIN_TARGETS: [f32; 4] = [64.0, 88.0, 64.0, 40.0];
-/// Vía oeste de la estación: de (370, −2) a (368, 122), junto al andén.
-fn track_x(z: f32) -> f32 {
-    370.0 - 2.0 * (z + 2.0) / 124.0
-}
-
 pub struct TrafficPlugin;
 
 impl Plugin for TrafficPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TrafficConfig>()
             .add_systems(Startup, spawn_traffic)
-            .add_systems(FixedUpdate, (step_traffic, step_train).run_if(crate::diag::ia_encendida))
+            .add_systems(FixedUpdate, step_traffic.run_if(crate::diag::ia_encendida))
             .add_systems(Update, (update_lamps, clear_jams.run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
     }
 }
@@ -260,32 +237,6 @@ fn spawn_traffic(
         }
     }
     commands.insert_resource(LampMaterials(lamp_mats));
-    // Tren de Sóller parado en el andén al arrancar: cuatro coches-tranvía
-    // Meshy de Nico de 7,6 m (con pantógrafo, 5,3 m de alto total) en
-    // convoy, el automotor al norte mirando al norte (−Z).
-    for (i, offset) in [-12.0f32, -4.0, 4.0, 12.0].iter().enumerate() {
-        let z = TRAIN_TARGETS[0] + offset;
-        let entity = commands.spawn((
-            Name::new(if i == 0 { "automotor de Sóller".to_string() } else { format!("coche de Sóller {i}") }),
-            TrainCar { offset: *offset },
-            RigidBody::Kinematic,
-            Collider::cuboid(2.35, 3.4, 7.6),
-            Transform::from_xyz(track_x(z), 1.7, z).with_rotation(Quat::from_rotation_y(-0.016)),
-            Visibility::default(),
-        )).id();
-        // El modelo va con origen en el suelo y frente a +X: bajar 1,7 m
-        // del centro del colisionador y girar el frente a −Z.
-        city_render::meshy::spawn_meshy_child(
-            &mut commands,
-            &assets,
-            entity,
-            "tren",
-            Transform::from_xyz(0.0, -1.7, 0.0)
-                .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
-            60.0,
-        );
-    }
-    commands.insert_resource(TrainState { z: TRAIN_TARGETS[0], v: 0.0, target: 0, dwell: 6.0 });
     commands.insert_resource(Traffic(sims));
 }
 
@@ -405,36 +356,6 @@ fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic
         if sim.waiting_s(id) > STUCK_S && unseen(cam, t.translation) && sim.index_of(id).is_some_and(|i| sim.vehicles[i].length < 6.0) && sim.relocate(id, at, 70.0) {
             return;
         }
-    }
-}
-
-/// Tren de Sóller: va y viene por la vía oeste, parando en el andén (z 64)
-/// y en los extremos, con aceleración y frenada suaves.
-fn step_train(time: Res<Time>, mut train: ResMut<TrainState>, mut cars: Query<(&TrainCar, &mut Transform)>) {
-    let dt = time.delta_secs().min(0.05);
-    if train.dwell > 0.0 {
-        train.dwell -= dt;
-        train.v = 0.0;
-        if train.dwell <= 0.0 {
-            train.target = (train.target + 1) % TRAIN_TARGETS.len();
-        }
-    } else {
-        let goal = TRAIN_TARGETS[train.target];
-        let dist = goal - train.z;
-        let desired = dist.signum() * (2.0 * 0.45 * dist.abs()).sqrt().min(5.5);
-        let dv = (desired - train.v).clamp(-0.45 * dt, 0.45 * dt);
-        train.v += dv;
-        train.z += train.v * dt;
-        if dist.abs() < 0.35 && train.v.abs() < 0.25 {
-            train.z = goal;
-            train.v = 0.0;
-            // En el andén para más que en los extremos.
-            train.dwell = if goal == 64.0 { 9.0 } else { 6.0 };
-        }
-    }
-    for (car, mut t) in &mut cars {
-        let z = train.z + car.offset;
-        t.translation = Vec3::new(track_x(z), 1.7, z);
     }
 }
 

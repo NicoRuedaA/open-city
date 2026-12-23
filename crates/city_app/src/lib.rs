@@ -9,6 +9,7 @@ pub mod config;
 pub mod diag;
 #[cfg(feature = "perfil")]
 pub mod perfil;
+pub mod dents;
 pub mod driving;
 pub mod furniture;
 pub mod hud;
@@ -27,6 +28,7 @@ pub mod prueba_camara;
 pub mod prueba_flotan;
 pub mod prueba_reglas;
 pub mod traffic;
+pub mod train;
 pub mod wanted;
 pub mod weapon;
 pub mod witness;

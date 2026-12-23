@@ -169,7 +169,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::traffic::TrafficPlugin, city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
     }
     app.run();
 }
@@ -571,6 +571,7 @@ mod shot_tests {
 /// desplazamiento, mirándolo (para capturas en movimiento).
 #[allow(clippy::too_many_arguments)]
 fn auto_screenshot(
+    named: Query<(&Name, &GlobalTransform), With<Collider>>,
     time: Res<Time>,
     mut frame: Local<u32>,
     mut shot_done: Local<Vec<bool>>,
@@ -616,6 +617,14 @@ fn auto_screenshot(
                 *mode = CameraMode::Fly;
                 *tf = Transform::from_translation(pt.translation + off)
                     .looking_at(pt.translation + Vec3::new(0.0, -0.1, 0.0), Vec3::Y);
+                let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
+                (c.yaw, c.pitch) = (yaw, pitch);
+            }
+        } else if let Some((name, off)) = spec.strip_prefix("a:").and_then(|s| s.split_once(';')) {
+            // Pegada a un vehículo por su nombre.
+            if let (Some(off), Some((_, at)), Ok((mut c, mut tf))) = (v(off), named.iter().find(|(n, _)| n.as_str() == name), cam.single_mut()) {
+                *mode = CameraMode::Fly;
+                *tf = Transform::from_translation(at.translation() + off).looking_at(at.translation(), Vec3::Y);
                 let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
                 (c.yaw, c.pitch) = (yaw, pitch);
             }
