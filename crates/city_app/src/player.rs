@@ -15,7 +15,7 @@ use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M, FOLIAGE};
-use city_physics::vehicle::{VehicleIntent, VehicleSpec};
+use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{PortalPart, PortalPartKind, ViewerPos};
 
 /// Distancia máxima para interactuar con una puerta (m). Provisional.
@@ -276,7 +276,7 @@ pub fn third_person_camera(
     aiming: Res<crate::weapon::Aiming>,
     grip: Res<crate::weapon::GripState>,
     player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
-    vehicles: Query<(&Transform, &VehicleSpec), Without<MainCamera>>,
+    vehicles: Query<(&Transform, &VehicleSpec, &Vehicle), Without<MainCamera>>,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
     time: Res<Time>,
     mut smooth: Local<Option<(f32, Vec3)>>,
@@ -286,14 +286,16 @@ pub fn third_person_camera(
     }
     let Ok((pe, pt)) = player.single() else { return };
     // Conduciendo: la cámara vuelve detrás del vehículo cuando no se mueve el ratón.
-    if let Some((vt, _)) = driving.0.and_then(|v| vehicles.get(v).ok())
+    if let Some((vt, _, v)) = driving.0.and_then(|v| vehicles.get(v).ok())
         && motion.delta == Vec2::ZERO
         && let Ok((mut c, _, _)) = cam.single_mut()
     {
         let f = vt.rotation * Vec3::NEG_Z;
-        let target = (-f.x).atan2(-f.z);
+        // Derrapando mira a medio camino entre el morro y hacia donde va.
+        let slip = if v.speed_ms > 3.0 { v.slip_ms.atan2(v.speed_ms) } else { 0.0 };
+        let target = (-f.x).atan2(-f.z) - slip * 0.5 * v.drift;
         let diff = (target - c.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-        c.yaw += diff * (1.0 - (-CAM_FOLLOW_RATE * time.delta_secs()).exp());
+        c.yaw += diff * (1.0 - (-(CAM_FOLLOW_RATE + v.speed_ms.abs() * 0.08) * time.delta_secs()).exp());
     }
     if *zoom == 0.0 {
         *zoom = 1.0;
@@ -307,7 +309,7 @@ pub fn third_person_camera(
         && driving.0.is_none()
         && grip.kind == crate::weapon::WeaponKind::Launcher;
     let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
-        Some((v, (vt, spec))) => {
+        Some((v, (vt, spec, _))) => {
             let extra = spec.size_m - VehicleSpec::CAR.size_m;
             (v, vt.translation + Vec3::Y * extra.y * 0.5, (CAM_DISTANCE_VEHICLE_M + extra.z * 0.9) * *zoom)
         }
@@ -335,7 +337,9 @@ pub fn third_person_camera(
         } else if aiming.0 {
             0.80
         } else {
-            std::f32::consts::FRAC_PI_3
+            // Al volante se abre con la velocidad: se nota lo rápido que se va.
+            let fast = driving.0.and_then(|v| vehicles.get(v).ok()).map_or(0.0, |(_, _, v)| (v.speed_ms.abs() - 14.0) / 36.0);
+            std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.0)
         };
         p.fov += (want - p.fov) * (1.0 - (-time.delta_secs() * 10.0).exp());
     }

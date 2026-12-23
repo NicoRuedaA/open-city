@@ -12,7 +12,8 @@
 //!   [`RUNOVER_MIN_MS`], sale despedido, queda tendido unos segundos, se
 //!   levanta y huye corriendo. A velocidad, los peatones que van a ser
 //!   arrollados se apartan antes (susto).
-//! - **Daño**: cada colisión del chasis a velocidad resta salud; con salud
+//! - **Daño**: cada choque resta salud según la velocidad que hace perder
+//!   (rozar un muro apenas daña); con salud
 //!   baja sale humo del capó (oscuro y con llamas si está muy tocado), la
 //!   carrocería se deforma por etapas y el motor pierde potencia.
 //!
@@ -39,6 +40,10 @@ pub const RUNOVER_MIN_MS: f32 = 2.5;
 const SCARE_MIN_MS: f32 = 6.0;
 /// Impacto mínimo (m/s) que daña la carrocería.
 const DAMAGE_MIN_MS: f32 = 3.5;
+/// Salud que quita cada m/s perdido de golpe: de frente a 100 km/h, algo más de la mitad.
+const DAMAGE_PER_MS: f32 = 0.024;
+/// Tiempo (s) tras un contacto en el que un frenazo brusco cuenta como choque.
+const HIT_WINDOW_S: f32 = 0.12;
 
 /// Coche robado del tráfico: ya es físico y no vuelve a la simulación IA.
 /// Guarda lo que hay que bajar sus piezas visuales (m): el chasis físico
@@ -56,6 +61,8 @@ pub struct VehicleDamage {
     /// Velocidad del fotograma anterior: el impacto se mide antes de que el
     /// solver la frene.
     prev_vel: Vec3,
+    /// Tiempo (s) que queda atendiendo al último contacto.
+    hit_s: f32,
     smoke_in: f32,
     /// Calcinado y ya frío: no echa más humo.
     pub burnt_out: bool,
@@ -66,7 +73,7 @@ pub struct VehicleDamage {
 
 impl Default for VehicleDamage {
     fn default() -> Self {
-        Self { health: 1.0, stage: 0, applied_stage: 0, prev_vel: Vec3::ZERO, smoke_in: 0.0, burnt_out: false, parts: Vec::new(), captured: false }
+        Self { health: 1.0, stage: 0, applied_stage: 0, prev_vel: Vec3::ZERO, hit_s: 0.0, smoke_in: 0.0, burnt_out: false, parts: Vec::new(), captured: false }
     }
 }
 
@@ -164,7 +171,7 @@ impl Plugin for DrivingPlugin {
         app.add_message::<Notice>()
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke).chain().run_if(crate::hud::not_paused),
+                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, tyre_smoke).chain().run_if(crate::hud::not_paused),
             )
             .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
     }
@@ -282,6 +289,7 @@ fn apply_deformation(dmg: &VehicleDamage, transforms: &mut Query<&mut Transform>
 /// Daño por impactos del chasis contra lo que sea (paredes, coches IA,
 /// bordillos duros). El peatón no tiene colisionador: eso es `cars_hit_people`.
 fn impact_damage(
+    time: Res<Time>,
     mut hits: MessageReader<CollisionStart>,
     mut notice: MessageWriter<Notice>,
     driving: Res<Driving>,
@@ -296,13 +304,16 @@ fn impact_damage(
             if driving.0 == Some(e) && ai_cars.contains(other) && dmg.prev_vel.with_y(0.0).length() > 7.0 {
                 crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Collision, pos: t.translation });
             }
-            let impact = dmg.prev_vel.with_y(0.0).length();
-            if impact <= DAMAGE_MIN_MS {
-                continue;
-            }
+            dmg.hit_s = HIT_WINDOW_S;
+        }
+    }
+    for (_, mut dmg, mut vehicle, vel) in &mut cars {
+        // El contacto puede avisar un paso antes de frenar el coche: se mira
+        // durante un momento cuánta velocidad quita de golpe.
+        let impact = (dmg.prev_vel - vel.0).with_y(0.0).length();
+        if dmg.hit_s > 0.0 && impact > DAMAGE_MIN_MS {
             let before = dmg.stage;
-            dmg.health = (dmg.health - (impact - DAMAGE_MIN_MS) * 0.05).clamp(0.0, 1.0);
-            dmg.stage = damage_stage(dmg.health);
+            dmg.hurt((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS);
             if dmg.stage > before {
                 notice.write(Notice(match dmg.stage {
                     1 => "Golpe: carrocería tocada".into(),
@@ -311,9 +322,8 @@ fn impact_damage(
                 }));
             }
         }
-    }
-    // Velocidad de este fotograma: será la «previa» del próximo impacto.
-    for (_, mut dmg, mut vehicle, vel) in &mut cars {
+        dmg.hit_s = (dmg.hit_s - time.delta_secs()).max(0.0);
+        // Velocidad de este fotograma: será la «previa» del próximo impacto.
         dmg.prev_vel = vel.0;
         vehicle.power = power_for(dmg.health);
     }
@@ -387,6 +397,27 @@ fn smoke(
             flame.additive = true;
             flame.seed = puff.seed ^ 0x5eed;
             commands.spawn((flame, Transform::from_translation(hood), Visibility::default()));
+        }
+    }
+}
+
+/// Humo de las ruedas traseras al derrapar o quemar goma.
+fn tyre_smoke(time: Res<Time>, mut commands: Commands, mut wait: Local<f32>, cars: Query<(&Transform, &LinearVelocity, &Vehicle, &VehicleSpec)>) {
+    *wait -= time.delta_secs();
+    if *wait > 0.0 {
+        return;
+    }
+    *wait = 0.05;
+    for (t, vel, v, spec) in &cars {
+        if !v.skidding {
+            continue;
+        }
+        for (i, anchor) in spec.anchors.iter().enumerate().skip(2).filter(|(i, _)| v.grounded[*i]) {
+            let at = t.translation + t.rotation * (*anchor - Vec3::Y * (spec.rest_y_m + anchor.y - 0.12));
+            let mut puff = Puff::new(vel.0 * 0.18 + Vec3::Y * 0.5, 0.28, 1.7, 0.9, [0.95, 0.95, 0.96], 0.16 + 0.16 * v.drift);
+            puff.rise = 0.5;
+            puff.seed = (time.elapsed_secs() * 811.0) as u32 ^ (i as u32 * 7919);
+            commands.spawn((puff, Transform::from_translation(at), Visibility::default()));
         }
     }
 }

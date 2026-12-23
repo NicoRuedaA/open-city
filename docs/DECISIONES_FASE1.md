@@ -60,7 +60,7 @@
 `city_stream` calcula `StructActive` (nodo no `Collapsed`) y `LayerShown` (LOD/interior seleccionado). `city_render` aplica `Visibility` y `city_physics` aplica `ColliderDisabled` de Avian3D. Así se respetan las reglas 5–7 del documento 02 §3.
 
 ## 4. Valores del edificio piloto
-Valores provisionales del vehículo (`city_physics::vehicle`): chasis 1,8 × 0,6 × 4,2 m, 1.200 kg, ruedas r 0,35 m, suspensión de 0,30 m con compresión estática 0,10 m (k = 29.430 N/m, ζ = 0,5), tracción 3 m/s², frenada 7 m/s², velocidad máxima 13,9 m/s (50 km/h, límite genérico en vía urbana, RD 1428/2003 art. 50), giro máximo 0,55 rad, μ = 0,9; cámara a 7 m; alcance para subir 3 m.
+Valores provisionales del vehículo (`city_physics::vehicle`), sustituidos el 2026-12-23 por [CONDUCCION.md](CONDUCCION.md): chasis 1,8 × 0,6 × 4,2 m, 1.200 kg, ruedas r 0,35 m, suspensión de 0,30 m con compresión estática 0,10 m (k = 29.430 N/m, ζ = 0,5), tracción 3 m/s², frenada 7 m/s², velocidad máxima 13,9 m/s (50 km/h, límite genérico en vía urbana, RD 1428/2003 art. 50), giro máximo 0,55 rad, μ = 0,9; cámara a 7 m; alcance para subir 3 m.
 
 Valores provisionales del streaming: radio de carga 256 m, de descarga 288 m.
 

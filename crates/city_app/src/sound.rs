@@ -798,13 +798,12 @@ fn update_loops(
 
     let (rpm_target, engine_target, skid_target) = match car {
         Some((v, intent)) => {
-            let speed_norm = (v.speed_ms.abs() / 25.0).clamp(0.0, 1.0);
-            let rev = intent.throttle.max(0.0) * (1.0 - speed_norm * 0.55);
-            let rpm = 0.16 + 0.58 * speed_norm + 0.24 * rev;
+            // Vueltas reales del motor: se oye subir y caer en cada marcha.
+            let rpm = 0.08 + 0.78 * v.rpm + 0.1 * intent.throttle.max(0.0);
             let engine_vol = (0.13 + 0.21 * rpm) * gain;
             let slip = v.slip_ms.abs();
-            let skid_vol = if v.speed_ms.abs() > 4.0 && slip > 2.0 {
-                (0.12 + (slip - 2.0) / 6.0 * 0.38).min(0.5) * gain
+            let skid_vol = if v.skidding || (v.speed_ms.abs() > 4.0 && slip > 2.0) {
+                (0.12 + (slip - 2.0).max(0.0) / 6.0 * 0.38).min(0.5) * gain
             } else {
                 0.0
             };
@@ -814,7 +813,7 @@ fn update_loops(
     };
     let smooth =
         |cur: f32, target: f32, rate: f32| cur + (target - cur) * (1.0 - (-dt * rate).exp());
-    state.rpm = smooth(state.rpm, rpm_target, 3.2);
+    state.rpm = smooth(state.rpm, rpm_target, 11.0);
     state.engine_vol = smooth(state.engine_vol, engine_target, 5.0);
     // Derrape: ataque rápido, caída algo más lenta.
     let skid_rate = if skid_target > state.skid_vol {

@@ -106,6 +106,19 @@ impl PropKind {
         matches!(self, Self::Tree | Self::Lamp | Self::Statue | Self::Clock | Self::Parasol | Self::Awning | Self::Post)
     }
 
+    /// Velocidad (m/s) a la que un coche se lo lleva por delante; `None`, lo para.
+    pub fn ram_ms(self) -> Option<f32> {
+        match self {
+            Self::Chair | Self::Bin | Self::Parasol | Self::Furniture => Some(2.0),
+            Self::Hedge | Self::Glass => Some(3.5),
+            Self::Bench | Self::Planter => Some(5.0),
+            Self::Bollard | Self::Post => Some(7.0),
+            Self::Lamp | Self::Clock => Some(9.0),
+            Self::Shelter => Some(14.0),
+            Self::Tree | Self::Statue | Self::Stone | Self::Panel | Self::Facade | Self::Roof | Self::Awning => None,
+        }
+    }
+
     /// Un golpe que no lo rompe lo desplaza.
     pub fn slides(self) -> bool {
         matches!(self, Self::Bench | Self::Bin | Self::Planter | Self::Furniture | Self::Chair)

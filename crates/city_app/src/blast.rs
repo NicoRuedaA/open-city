@@ -119,6 +119,50 @@ pub struct Burning;
 #[derive(Component)]
 pub struct Wreck(pub f32);
 
+/// Un coche en marcha se lleva por delante un objeto de la calle.
+#[derive(Message)]
+struct CarHit {
+    target: Entity,
+    damage: f32,
+    dir: Vec3,
+    speed: f32,
+}
+
+/// Lo anclado se suelta en el mismo golpe: se mira lo que el coche va a tocar
+/// en los próximos pasos y se arranca antes, para que no lo pare como un muro.
+/// El coche solo pierde la velocidad que corresponde al peso de lo que aparta.
+#[allow(clippy::type_complexity)]
+fn ram_props(
+    spatial: SpatialQuery,
+    mut cars: Query<(Entity, &Transform, &mut LinearVelocity, &VehicleSpec), (With<Vehicle>, Without<Wreck>)>,
+    props: Query<(&Breakable, Option<&RigidBody>), Without<Fallen>>,
+    mut out: MessageWriter<CarHit>,
+) {
+    for (car, t, mut lv, spec) in &mut cars {
+        let flat = lv.0.with_y(0.0);
+        let speed = flat.length();
+        if speed < 2.0 {
+            continue;
+        }
+        let ahead = speed * 0.05 + 0.15;
+        // Desde casi el suelo: los bolardos y papeleras quedan por debajo del chasis.
+        let (low, high) = (0.12 - spec.rest_y_m, spec.size_m.y / 2.0);
+        let shape = Collider::cuboid(spec.size_m.x + 0.1, high - low, spec.size_m.z + 0.1);
+        let at = t.translation + t.rotation * Vec3::Y * (low + high) / 2.0 + flat / speed * ahead;
+        for e in spatial.shape_intersections(&shape, at, t.rotation, &SpatialQueryFilter::from_excluded_entities([car])) {
+            let Ok((b, body)) = props.get(e) else { continue };
+            if body == Some(&RigidBody::Dynamic) || b.kind.ram_ms().is_none_or(|v| speed < v) {
+                continue;
+            }
+            // Lo que se desplaza aguanta un golpe flojo; lo demás se suelta o se rompe.
+            let hp = b.kind.max_hp();
+            let damage = if b.kind.slides() { hp * speed / 16.0 } else { hp * 2.0 };
+            out.write(CarHit { target: e, damage, dir: (flat / speed + Vec3::Y * 0.2).normalize(), speed: speed * 0.9 });
+            lv.0 *= spec.mass_kg / (spec.mass_kg + b.kind.mass_kg() * 0.35);
+        }
+    }
+}
+
 pub struct BlastPlugin;
 
 impl Plugin for BlastPlugin {
@@ -126,13 +170,14 @@ impl Plugin for BlastPlugin {
         app.init_resource::<crate::config::DestructionConfig>()
             .add_message::<Explosion>()
             .add_message::<BulletHit>()
+            .add_message::<CarHit>()
             .add_message::<Crime>()
             .add_systems(
                 Update,
                 (
                     (setup_props, setup_people),
                     burn_cars.in_set(ExplosionSet),
-                    ((hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props, fall_in_water).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    ((ram_props, hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props, fall_in_water).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
                     settle,
                     thicken_falling,
@@ -174,6 +219,7 @@ fn hit_props(
     mut commands: Commands,
     mut explosions: MessageReader<Explosion>,
     mut bullets: MessageReader<BulletHit>,
+    mut rams: MessageReader<CarHit>,
     cover: Cover,
     mut props: Query<(
         Entity,
@@ -210,6 +256,7 @@ fn hit_props(
             }
         }
     }
+    hits.extend(rams.read().map(|r| (r.target, r.damage, r.dir, r.speed)));
     let mut gone: Vec<Entity> = Vec::new();
     for (e, damage, dir, speed) in hits {
         if gone.contains(&e) {
@@ -1090,6 +1137,39 @@ mod tests {
         assert!(v(1200.0) < v(300.0) || v(300.0) == 11.0);
         assert!(v(11000.0) < 1.0);
         assert_eq!(push_speed(6000.0, 20.0, 5.5, 50.0, 1.0, 11.0), 0.0);
+    }
+
+    /// Un seto se arranca antes de tocarlo y el coche sigue; un árbol lo para.
+    #[test]
+    fn cars_plough_through_hedges_but_not_trees() {
+        let run = |kind: PropKind| {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()))
+                .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 60.0)))
+                .add_message::<CarHit>()
+                .add_systems(Update, (ram_props, |mut commands: Commands, mut hits: MessageReader<CarHit>| {
+                    hits.read().for_each(|h| commands.entity(h.target).try_despawn());
+                }).chain());
+            app.finish();
+            app.world_mut().spawn(city_physics::ground());
+            let size = Vec3::new(1.0, 1.5, 6.0);
+            let boxes = vec![PropBox { center: Vec3::Y * 0.75, size, rot: Quat::IDENTITY }];
+            app.world_mut().spawn((
+                Breakable::new(kind, 1.5, boxes.clone()),
+                RigidBody::Static,
+                boxes_collider(&boxes).unwrap(),
+                Transform::from_xyz(0.0, 0.0, -12.0).with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+            ));
+            let spec = VehicleSpec::CAR;
+            let car = app.world_mut().spawn((spec.body(), GravityScale(0.0), Transform::from_xyz(0.0, spec.rest_y_m, 0.0), LinearVelocity(Vec3::NEG_Z * 17.0))).id();
+            for _ in 0..90 {
+                app.update();
+            }
+            -app.world().get::<LinearVelocity>(car).unwrap().z
+        };
+        let (hedge, tree) = (run(PropKind::Hedge), run(PropKind::Tree));
+        assert!(hedge > 14.0 && hedge < 17.0, "tras el seto: {hedge} m/s");
+        assert!(tree < 2.0, "contra el árbol: {tree} m/s");
     }
 
     #[test]

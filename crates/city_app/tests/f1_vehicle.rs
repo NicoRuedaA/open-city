@@ -53,8 +53,8 @@ fn rests_on_suspension_accelerates_turns_and_brakes() {
 
     let (t, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 7.0);
     let speed = v.dot(t.rotation * Vec3::NEG_Z);
-    // MVP GTA: salida alegre y tope arcade de 25 m/s (90 km/h).
-    assert!(speed > 17.0 && speed < 25.5, "acelera fuerte hacia 25 m/s: {speed}");
+    // De 0 a más de 100 km/h en 7 s, sin pasar del tope de 200.
+    assert!(speed > 28.0 && speed < MAX_SPEED_MS, "acelera fuerte: {speed}");
     assert!(t.translation.z.abs() < 0.5, "en línea recta: deriva lateral {}", t.translation.z);
 
     let h0 = heading(&t);
@@ -126,8 +126,9 @@ fn s_brakes_first_and_handbrake_drifts() {
     let fwd = |t: &Transform, v: Vec3| v.dot(t.rotation * Vec3::NEG_Z);
     assert!(fwd(&t, v) > 10.0, "en marcha: {}", fwd(&t, v));
     // S mantenido: primero frena hasta parar y solo entonces retrocede.
+    let fast = fwd(&t, v);
     let (t, v, _) = drive(&mut app, VehicleIntent { throttle: -1.0, ..default() }, 1.2);
-    assert!(fwd(&t, v) < 6.0 && fwd(&t, v) > -1.0, "S frena, aún no retrocede: {}", fwd(&t, v));
+    assert!(fwd(&t, v) < fast - 11.0 && fwd(&t, v) > -1.0, "S frena, aún no retrocede: {}", fwd(&t, v));
     let (t, v, _) = drive(&mut app, VehicleIntent { throttle: -1.0, ..default() }, 4.0);
     assert!(fwd(&t, v) < -2.0 && fwd(&t, v) > -8.5, "luego marcha atrás con tope: {}", fwd(&t, v));
 
@@ -151,4 +152,95 @@ fn s_brakes_first_and_handbrake_drifts() {
     assert!(max_slip > 2.0, "derrapa: velocidad lateral {max_slip} m/s");
     assert!((t.rotation * Vec3::Y).y > 0.7, "sin volcar: {:?}", t.rotation * Vec3::Y);
     assert_eq!(g, [true; 4], "ruedas en el suelo tras el derrape");
+}
+
+/// Conduce anotando cada paso: velocidad, ángulo de deslizamiento (grados),
+/// giro (rad/s) e inclinación.
+fn trace(app: &mut App, seconds: f64, mut mando: impl FnMut(f32) -> VehicleIntent) -> Vec<(f32, f32, f32, f32)> {
+    let mut slip = 0.0;
+    (0..(seconds * HZ) as u32)
+        .map(|_| {
+            let w = app.world_mut();
+            *w.query::<&mut VehicleIntent>().single_mut(w).unwrap() = mando(slip);
+            app.update();
+            let w = app.world_mut();
+            let (t, v, a, veh) = w.query::<(&Transform, &LinearVelocity, &AngularVelocity, &Vehicle)>().single(w).unwrap();
+            slip = veh.slip_ms.atan2(veh.speed_ms.abs()).to_degrees();
+            if std::env::var_os("OC_TRACE").is_some() {
+                println!("v {:5.1} km/h  marcha {} {:.2}  ángulo {slip:6.1}  giro {:5.2}  ruedas {:5.1}  derrape {:.2}  alto {:.2}", v.length() * 3.6, veh.gear, veh.rpm, a.y, veh.steer_angle.to_degrees(), veh.drift, (t.rotation * Vec3::Y).y);
+            }
+            (v.length(), slip, a.y, (t.rotation * Vec3::Y).y)
+        })
+        .collect()
+}
+
+fn rolling(seconds: f64) -> App {
+    let mut app = app();
+    drive(&mut app, VehicleIntent::default(), 2.0);
+    drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, seconds);
+    app
+}
+
+/// Derrape con teclado: freno de mano un instante y gas, con contravolante
+/// tardío, sin él o insistiendo hacia dentro, y a los dos lados. Se sostiene, no
+/// acaba en trompo ni vuelca, y al soltar el gas se endereza.
+#[test]
+fn a_drift_holds_with_throttle_and_recovers() {
+    for (name, late, steer) in [("contravolante", true, 0.0), ("sin tocar", false, 0.0), ("hacia dentro", false, 1.0)] {
+        for side in [1.0f32, -1.0] {
+            let mut app = rolling(4.0);
+            println!("== {name} {side}");
+            trace(&mut app, 0.4, |_| VehicleIntent { throttle: 1.0, steer: side, handbrake: true, ..default() });
+            let held = trace(&mut app, 1.8, |slip| VehicleIntent { throttle: 1.0, steer: side * if late && slip * side > 25.0 { -1.0 } else { steer }, ..default() });
+            let peak = held.iter().map(|s| s.1.abs()).fold(0.0, f32::max);
+            let long = held.iter().filter(|s| s.1.abs() > 12.0).count() as f64 / HZ;
+            assert!(long > 0.7 && peak < 70.0, "{name} {side}: derrape de {long:.1} s, ángulo máximo {peak:.0}°");
+            assert!(held.iter().all(|s| s.3 > 0.9), "{name}: sin volcar");
+            let after = trace(&mut app, 2.0, |_| VehicleIntent::default());
+            assert!(after.last().unwrap().1.abs() < 5.0, "{name} {side}: se endereza: {:.1}°", after.last().unwrap().1);
+        }
+    }
+}
+
+/// A fondo en curva sin freno de mano: gira y no se cruza solo.
+#[test]
+fn full_throttle_cornering_is_stable() {
+    let mut app = rolling(5.0);
+    let s = trace(&mut app, 2.5, |_| VehicleIntent { throttle: 1.0, steer: 1.0, ..default() });
+    assert!(s.iter().all(|s| s.1.abs() < 15.0 && s.3 > 0.95), "ángulo máximo {:.1}", s.iter().map(|s| s.1.abs()).fold(0.0, f32::max));
+    assert!(s.last().unwrap().2 > 0.35, "gira: {} rad/s", s.last().unwrap().2);
+}
+
+/// De morro contra un muro: no rebota ni se da la vuelta, y con gas y volante sale.
+#[test]
+fn a_wall_neither_bounces_nor_spins_the_car() {
+    let mut app = app();
+    drive(&mut app, VehicleIntent::default(), 2.0);
+    let wall = Transform::from_xyz(50.0, 3.0, 0.0).with_rotation(Quat::from_rotation_y(0.35));
+    app.world_mut().spawn((RigidBody::Static, Collider::cuboid(1.0, 6.0, 60.0), wall));
+    let (_, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 3.0);
+    assert!(v.length() > 12.0, "llega lanzado: {v}");
+    let mut back = 0.0f32;
+    for _ in 0..90 {
+        let (t, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 1.01 / HZ);
+        back = back.min(v.x);
+        assert!(heading(&t).abs().to_degrees() < 75.0, "no se da la vuelta: {:.0}°", heading(&t).to_degrees());
+    }
+    assert!(back > -1.5, "no rebota: {back}");
+    let (t0, _, _) = drive(&mut app, VehicleIntent::default(), 0.1);
+    let side = -heading(&t0).signum();
+    let (t, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, steer: if side == 0.0 { 1.0 } else { side }, ..default() }, 3.0);
+    assert!(v.length() > 2.0, "se despega: {v} rumbo {:.0}°", heading(&t).to_degrees());
+}
+
+/// Un salto cae sobre las ruedas y sin balanceo.
+#[test]
+fn jumps_land_on_the_wheels() {
+    let mut app = rolling(3.0);
+    let w = app.world_mut();
+    let (mut v, mut a) = w.query_filtered::<(&mut LinearVelocity, &mut AngularVelocity), With<Vehicle>>().single_mut(w).unwrap();
+    v.0.y = 9.0;
+    a.0 = Vec3::new(1.2, 0.0, 1.0);
+    let (t, _, g) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 4.0);
+    assert!((t.rotation * Vec3::Y).y > 0.98 && g == [true; 4], "{:?} {g:?}", t.rotation * Vec3::Y);
 }

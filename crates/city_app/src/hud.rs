@@ -950,7 +950,7 @@ fn health_system(
     if let Some(dmg) = driving.0.and_then(|e| driven_damage.get(e).ok()) {
         let drop = *prev_car_health - dmg.health;
         if *prev_car_health > 0.0 && drop > 0.08 {
-            let d = (drop * 120.0).min(35.0);
+            let d = (drop * 60.0).min(25.0);
             if d > damage {
                 damage = d;
                 cause = "choque";
@@ -1035,8 +1035,10 @@ fn hud_update(
         alert.0.level
     );
     let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg)| {
-        let drift = if v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
-        format!("{:.0} km/h | estado {:.0}%{drift}", v.speed_ms.abs() * 3.6, dmg.health * 100.0)
+        let drift = if v.drift > 0.5 && v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
+        let gear = if v.gear < 0 { "R".to_string() } else { format!("{}ª", v.gear) };
+        let speed = v.speed_ms.hypot(v.slip_ms) * 3.6;
+        format!("{speed:.0} km/h | {gear} | estado {:.0}%{drift}", dmg.health * 100.0)
     });
     let hints = if driving.0.is_some() {
         "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - F: bajar"
