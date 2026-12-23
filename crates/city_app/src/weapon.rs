@@ -877,36 +877,25 @@ fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: Weapo
             ));
         }
         WeaponKind::Launcher => {
-            // Rebufo: chorro de humo y polvo hacia atrás del tubo.
-            for _ in 0..9 {
-                let vel = -dir * rng.range(3.5, 6.5) + rng.dir() * 0.9 + Vec3::Y * 0.4;
+            // Rebufo pegado a la boca trasera del tubo: la cámara va detrás del
+            // personaje, así que ni sale lejos ni crece hasta taparlo.
+            let rear = origin - dir * 1.0;
+            for _ in 0..6 {
+                let vel = -dir * rng.range(1.2, 2.4) + rng.dir() * 0.5 - Vec3::Y * 0.3;
                 let grey = rng.range(0.62, 0.78);
-                let mut puff = Puff::new(
-                    vel,
-                    rng.range(0.5, 0.9),
-                    2.6,
-                    rng.range(0.5, 0.9),
-                    [grey, grey * 0.97, grey * 0.92],
-                    0.32,
-                );
-                puff.drag = 2.4;
-                puff.rise = 0.5;
+                let mut puff = Puff::new(vel, rng.range(0.12, 0.22), 2.2, rng.range(0.28, 0.5), [grey, grey * 0.97, grey * 0.92], 0.24);
+                puff.drag = 5.0;
+                puff.rise = 0.2;
                 puff.seed = rng.u32();
-                commands.spawn((
-                    puff,
-                    Transform::from_translation(origin - dir * 1.05 + rng.dir() * 0.12),
-                    Visibility::default(),
-                ));
+                commands.spawn((puff, Transform::from_translation(rear + rng.dir() * 0.05), Visibility::default()));
             }
-            let mut flash = Puff::new(-dir * 2.0, 0.8, 3.0, 0.10, [1.0, 0.66, 0.20], 0.9);
-            flash.additive = true;
-            flash.fade_exp = 1.8;
-            flash.seed = rng.u32();
-            commands.spawn((
-                flash,
-                Transform::from_translation(origin - dir * 1.0),
-                Visibility::default(),
-            ));
+            for (size, life, color, alpha) in [(0.26, 0.08, [1.0, 0.62, 0.18], 0.9), (0.14, 0.06, [1.0, 0.88, 0.55], 1.0)] {
+                let mut flash = Puff::new(-dir * 1.0, size, 1.8, life, color, alpha);
+                flash.additive = true;
+                flash.fade_exp = 1.8;
+                flash.seed = rng.u32();
+                commands.spawn((flash, Transform::from_translation(rear), Visibility::default()));
+            }
         }
     }
 }
@@ -1105,13 +1094,14 @@ fn step_projectiles(
             let flicker = 0.85 + 0.30 * (p.age * 55.0).sin() * (p.age * 23.0).cos();
             ft.scale = Vec3::new(1.0, flicker, 1.0);
         }
-        // Estela de humo del misil, desde la cola, que se disipa.
+        // Estela fina desde la cola: se tira mirando a lo largo de ella, y
+        // gruesa tapaba el blanco.
         if p.kind == WeaponKind::Launcher {
             p.trail_in -= dt;
             if p.trail_in <= 0.0 {
                 p.trail_in = 0.025;
                 let tail = from - p.vel.normalize_or_zero() * 0.35;
-                let mut puff = Puff::new(Vec3::Y * 0.45, 0.70, 1.9, 1.25, [0.84, 0.81, 0.76], 0.34);
+                let mut puff = Puff::new(Vec3::Y * 0.2, 0.20, 2.0, 0.85, [0.84, 0.81, 0.76], 0.26);
                 puff.drag = 2.2;
                 puff.rise = 0.35;
                 puff.seed = (from.x * 91.0) as u32 ^ ((from.z * 57.0) as u32) << 8;
