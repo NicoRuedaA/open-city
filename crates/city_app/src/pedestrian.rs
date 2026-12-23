@@ -60,7 +60,11 @@ const EXPLOSION_PANIC_RADIUS_M: f32 = 70.0;
 const RUNOVER_PANIC_RADIUS_M: f32 = 28.0;
 const CROUCH_S: f32 = 0.9;
 /// Tiempo en pánico tras la última amenaza (s); luego se calma.
-const PANIC_S: f32 = 8.0;
+const PANIC_S: f32 = 12.0;
+/// Lo más lejos de su recorrido que huye la multitud, y a qué distancia del
+/// peligro se para (m).
+const CROWD_FLEE_M: f32 = 60.0;
+const SAFE_M: f32 = 50.0;
 /// Margen lateral al rodear un vehículo (m) sobre su semiancho.
 pub const VEHICLE_CLEARANCE_M: f32 = 0.35;
 
@@ -505,6 +509,9 @@ pub struct Panic {
     /// Amenaza para la que ya se pidió ruta de huida (distrito).
     flee_sent_for: Option<Vec3>,
     repath_in: f32,
+    /// Rumbo para rodear un muro (multitud de la plaza).
+    steer: Option<Vec3>,
+    steer_in: f32,
 }
 
 impl Panic {
@@ -517,6 +524,8 @@ impl Panic {
             squash: 1.0,
             flee_sent_for: None,
             repath_in: 0.0,
+            steer: None,
+            steer_in: 0.0,
         }
     }
 }
@@ -606,6 +615,7 @@ impl Plugin for PedestrianPlugin {
             // quien los emite; `add_message` es idempotente).
             .add_message::<Crime>()
             .add_message::<Explosion>()
+            .add_message::<crate::weapon::ShotFired>()
             .add_systems(Startup, start_service)
             .add_systems(PostStartup, spawn_pedestrians)
             // La animación la pone rocketbox::drive_animation según la velocidad real.
@@ -781,6 +791,7 @@ fn react_to_threats(
     time: Res<Time>,
     mut crimes: MessageReader<Crime>,
     mut explosions: MessageReader<Explosion>,
+    mut shots: MessageReader<crate::weapon::ShotFired>,
     alert: Option<Res<Alert>>,
     driving: Option<Res<Driving>>,
     mut alert_throttle: Local<f32>,
@@ -806,6 +817,10 @@ fn react_to_threats(
             crouch_m: (ex.radius_m * 3.0).clamp(14.0, 26.0),
             refresh_s: PANIC_S,
         });
+    }
+    // Los tiros de la policía asustan igual que los del jugador.
+    for pos in shots.read().filter_map(|s| s.from) {
+        threats.push(Threat { pos, radius_m: SHOT_PANIC_RADIUS_M, crouch_m: 14.0, refresh_s: PANIC_S });
     }
     // Sospechoso buscado cerca: refresco periódico, sin agachado.
     *alert_throttle -= time.delta_secs();
@@ -842,10 +857,9 @@ fn react_to_threats(
         match panic {
             Some(mut panic) => {
                 panic.threat = th.pos;
+                // Solo se agacha con el primer susto: con cada tiro seguido no
+                // llegaría a correr.
                 panic.t = panic.t.max(th.refresh_s);
-                if crouch {
-                    panic.crouch_s = panic.crouch_s.max(CROUCH_S);
-                }
             }
             None => {
                 commands.entity(e).insert(Panic::new(th.pos, crouch, p.speed));
@@ -864,9 +878,6 @@ fn react_to_threats(
             Some(mut panic) => {
                 panic.threat = th.pos;
                 panic.t = panic.t.max(th.refresh_s);
-                if crouch {
-                    panic.crouch_s = panic.crouch_s.max(CROUCH_S);
-                }
             }
             None => {
                 commands.entity(e).insert(Panic::new(th.pos, crouch, WALK_SPEED));
@@ -883,8 +894,7 @@ fn crowd_flee_step(flee: Vec3, away: Vec3, dt: f32, crouching: bool) -> Vec3 {
     if crouching {
         return flee + away * 0.6 * dt;
     }
-    let flee = flee * (0.55 * dt).exp() + away * PANIC_RUN_SPEED * dt;
-    if flee.length() > 24.0 { flee.normalize() * 24.0 } else { flee }
+    (flee + away * PANIC_RUN_SPEED * dt).clamp_length_max(CROWD_FLEE_M)
 }
 
 /// Pánico en curso: agachado inicial, huida alejándose de la amenaza y
@@ -972,13 +982,44 @@ fn panic_tick(
             commands.entity(e).remove::<Panic>();
             continue;
         }
-        let away = away_dir(t.translation, panic.threat, e.to_bits());
+        if panic.crouch_s <= 0.0 && t.translation.with_y(0.0).distance(panic.threat.with_y(0.0)) > SAFE_M {
+            continue;
+        }
+        let away = panic.steer.unwrap_or_else(|| away_dir(t.translation, panic.threat, e.to_bits()));
+        ped.leave_trail();
         // La multitud mira a +Z (yaw_offset 0 en rocketbox).
         t.rotation = Quat::from_rotation_y(away.x.atan2(away.z));
         ped.flee = crowd_flee_step(ped.flee, away, dt, panic.crouch_s > 0.0);
         // No huir por dentro de un coche (tráfico, patrullas, aparcados).
         let corrected = capsule_push(t.translation, &capsules);
         ped.flee += (corrected - t.translation).with_y(0.0);
+    }
+}
+
+/// La multitud de la plaza no tiene red de caminos: cada poco mira si tiene un
+/// muro delante y elige el rumbo libre más parecido al de huida.
+pub(crate) fn steer_crowd(
+    time: Res<Time>,
+    spatial: avian3d::prelude::SpatialQuery,
+    bodies: Query<&avian3d::prelude::RigidBody>,
+    mut crowd: Query<(Entity, &Transform, &mut Panic), With<RocketboxPed>>,
+) {
+    let wall = |e: Entity| bodies.get(e).is_ok_and(|b| b.is_static());
+    for (e, t, mut panic) in &mut crowd {
+        panic.steer_in -= time.delta_secs();
+        if panic.steer_in > 0.0 {
+            continue;
+        }
+        panic.steer_in = 0.25;
+        let away = away_dir(t.translation, panic.threat, e.to_bits());
+        let free = |deg: f32| {
+            let dir = Quat::from_rotation_y(deg.to_radians()) * away;
+            let hit = Dir3::new(dir).ok().and_then(|d| spatial.cast_ray_predicate(t.translation + Vec3::Y, d, 3.0, true, &default(), &wall));
+            hit.is_none().then_some(dir)
+        };
+        // Cada cual rodea por su lado.
+        let side = if e.to_bits() % 2 == 0 { 1.0 } else { -1.0 };
+        panic.steer = [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0].into_iter().find_map(|d| free(d * side)).or(Some(Vec3::ZERO));
     }
 }
 
@@ -1114,6 +1155,12 @@ fn walk(
     }
 }
 
+/// Los sistemas de miedo, para probar otros módulos.
+#[cfg(test)]
+pub(crate) fn panic_for_tests(app: &mut App) {
+    app.add_systems(Update, (react_to_threats, panic_tick).chain());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1214,7 +1261,7 @@ mod tests {
         for _ in 0..200 {
             flee = crowd_flee_step(flee, Vec3::X, 0.05, false);
         }
-        assert!(flee.x > 20.0 && flee.length() <= 24.0, "flee = {flee}");
+        assert!(flee.x > 15.0 && flee.length() <= CROWD_FLEE_M, "flee = {flee}");
         assert!(crowd_flee_step(Vec3::ZERO, Vec3::X, 0.05, true).length() < 0.1);
     }
 
@@ -1228,6 +1275,7 @@ mod tests {
             .init_resource::<DoorHolds>()
             .add_message::<Crime>()
             .add_message::<Explosion>()
+            .add_message::<crate::weapon::ShotFired>()
             .add_systems(Update, (react_to_threats, panic_tick, walk).chain());
         (app, req_rx)
     }

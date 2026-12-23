@@ -333,8 +333,10 @@ impl RocketboxAvatar {
 /// Peatón de la multitud de la plaza: recorre una ruta en bucle.
 #[derive(Component)]
 pub struct RocketboxPed {
-    /// Desplazamiento de huida (susto/atropello): decae y vuelve a la ruta.
+    /// Desplazamiento de huida (susto/atropello) respecto a su ruta.
     pub flee: Vec3,
+    /// Por dónde ha huido, para volver por el mismo sitio sin cruzar muros.
+    trail: Vec<Vec3>,
     route: usize,
     seg: usize,
     dist: f32,
@@ -343,6 +345,15 @@ pub struct RocketboxPed {
     pause_timer: f32,
     pause_yaw: f32,
     pauses: bool,
+}
+
+impl RocketboxPed {
+    /// Apunta por dónde pasa al huir, cada 3 m.
+    pub(crate) fn leave_trail(&mut self) {
+        if self.trail.last().copied().unwrap_or(Vec3::ZERO).distance(self.flee) > 3.0 {
+            self.trail.push(self.flee);
+        }
+    }
 }
 
 #[derive(Resource, Default)]
@@ -366,7 +377,7 @@ impl Plugin for RocketboxPlugin {
             .add_systems(Update, match_hair)
             .add_systems(
                 Update,
-                (build_assets, spawn_plaza, ensure_scenes, configure_players, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida),
+                (build_assets, spawn_plaza, ensure_scenes, configure_players, crate::pedestrian::steer_crowd, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida),
             );
     }
 }
@@ -508,6 +519,7 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
             Visibility::default(),
             RocketboxPed {
                 flee: Vec3::ZERO,
+                trail: Vec::new(),
                 route: route_idx,
                 seg,
                 dist,
@@ -641,16 +653,35 @@ fn configure_players(
 #[derive(Component)]
 struct RocketboxConfigured;
 
-fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform), Without<crate::driving::KnockedDown>>) {
+fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform, Has<crate::pedestrian::Panic>), Without<crate::driving::KnockedDown>>) {
     if pose_frozen() {
         return;
     }
     let dt = time.delta_secs().min(0.05);
-    for (mut ped, mut tf) in &mut peds {
+    for (mut ped, mut tf, panicked) in &mut peds {
         if ped.bench {
             continue;
         }
         let Some(route) = routes.0.get(ped.route) else { continue };
+        // Con miedo no sigue su ruta (lo llevaría otra vez hacia el peligro);
+        // al calmarse vuelve andando por donde se fue.
+        if panicked || ped.flee != Vec3::ZERO {
+            let (pos, _) = route.pos(ped.seg, ped.dist);
+            if !panicked {
+                let to = ped.trail.last().copied().unwrap_or(Vec3::ZERO) - ped.flee;
+                let step = ped.speed * dt;
+                if to.length() <= step {
+                    ped.flee += to;
+                    ped.trail.pop();
+                } else {
+                    ped.flee += to.normalize() * step;
+                    let target = Quat::from_rotation_y(to.x.atan2(to.z));
+                    tf.rotation = tf.rotation.slerp(target, (dt * 6.0).min(1.0));
+                }
+            }
+            tf.translation = pos + ped.flee;
+            continue;
+        }
         if ped.pause_timer > 0.0 {
             ped.pause_timer -= dt;
             let target = Quat::from_rotation_y(ped.pause_yaw);
@@ -676,12 +707,7 @@ fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut R
             }
         }
         let (pos, yaw) = route.pos(ped.seg, ped.dist);
-        // Huida: el desplazamiento decae y el peatón vuelve a su ruta.
-        ped.flee *= (-dt * 0.55).exp();
-        if ped.flee.length() < 0.02 {
-            ped.flee = Vec3::ZERO;
-        }
-        tf.translation = pos + ped.flee;
+        tf.translation = pos;
         let target = Quat::from_rotation_y(yaw);
         tf.rotation = tf.rotation.slerp(target, (dt * 6.0).min(1.0));
     }
@@ -899,6 +925,43 @@ fn report_bench(count: usize, samples: &[f64], w: u32, h: u32, gpu: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panicked_crowd_never_walks_past_the_shooter() {
+        use crate::pedestrian::{panic_for_tests, Panic};
+        let routes = plaza_routes();
+        let (pos, _) = routes[0].pos(0, 0.0);
+        // El que dispara está justo en su camino, unos metros más adelante.
+        let (threat, _) = routes[0].pos(0, 6.0);
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(50)))
+            .insert_resource(PlazaRoutes(routes))
+            .add_message::<crate::wanted::Crime>()
+            .add_message::<crate::weapon::Explosion>()
+            .add_message::<crate::weapon::ShotFired>();
+        panic_for_tests(&mut app);
+        app.add_systems(Update, walk_crowd);
+        let ped = RocketboxPed { flee: Vec3::ZERO, trail: Vec::new(), route: 0, seg: 0, dist: 0.0, speed: 1.3, bench: false, pause_timer: 0.0, pause_yaw: 0.0, pauses: false };
+        let e = app.world_mut().spawn((ped, Transform::from_translation(pos))).id();
+        let far = |app: &App| app.world().get::<Transform>(e).unwrap().translation.distance(threat);
+        let mut last = far(&app);
+        for i in 0..300 {
+            if i % 10 == 0 {
+                app.world_mut().write_message(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Shot, pos: threat });
+            }
+            app.update();
+            assert!(far(&app) >= last - 0.02, "se acerca al tiroteo: {last} -> {}", far(&app));
+            last = far(&app);
+        }
+        assert!(last > 35.0, "a {last} m");
+        // Calmado, vuelve a su ruta y no se queda perdido.
+        for _ in 0..2400 {
+            app.update();
+        }
+        assert!(app.world().get::<Panic>(e).is_none());
+        assert_eq!(app.world().get::<RocketboxPed>(e).unwrap().flee, Vec3::ZERO);
+    }
 
     #[test]
     fn crowd_routes_cover_the_plaza() {
