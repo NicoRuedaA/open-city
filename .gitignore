@@ -9,3 +9,7 @@ logs/
 
 # Modelos de prueba: se generan con tools/coches/convierte.py
 assets/coches/
+
+# Música propia de la radio del coche
+assets/radio/mia/*
+!assets/radio/mia/LEEME.txt

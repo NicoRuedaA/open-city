@@ -1046,7 +1046,7 @@ fn hud_update(
     let hints = if clean {
         ""
     } else if driving.0.is_some() {
-        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - F: bajar"
+        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - Q: radio - F: bajar"
     } else {
         "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo"
     };

@@ -47,6 +47,19 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 El deportivo lleva el nitro máximo (×2 durante 5 s); el resto, el básico (×1,83 durante 3,3 s); el autobús, ninguno.
 Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 
+## Radio
+
+Se enciende al subir a un coche y se apaga al bajar. **Q** pasa a la siguiente emisora; tras la última, apagada. Mientras
+nadie elige, cada coche trae la suya: deportivo, Nit FM (electrónica); todoterreno, Ferro Rock; utilitario, Ràdio Terrat
+(lofi); el resto, Passeig Funk. La que se elige con Q se conserva al cambiar de coche.
+
+- Las emisoras emiten según la hora del ordenador, se escuchen o no: al sintonizar, la canción va ya empezada.
+- **Mi música:** lo que se ponga en `assets/radio/mia/`. Esta sí sigue por donde se dejó.
+- Son 22 canciones de dominio público (CC0) de OpenGameArt; autores y enlaces, en `assets/radio/CREDITOS.md`. Las baja y
+  prepara `tools/radio/importa.py`.
+- Con cámara lenta la música también se frena; en pausa se para; en un coche destrozado se calla. Código, en `radio.rs`.
+- `OC_RADIO=nit|ferro|terrat|passeig|mia|no` elige la primera.
+
 ## Modelos de prueba
 
 A petición de Nico (2026-12-23) se prueban los cuatro coches remasterizados de `MW-Coches-Blender`: los deportivos son

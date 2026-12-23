@@ -1,0 +1,162 @@
+[
+ {
+  "id": "nit",
+  "name": "Nit FM",
+  "genre": "electrónica",
+  "songs": [
+   {
+    "file": "nit/midnight-drive.ogg",
+    "title": "Midnight Drive",
+    "artist": "congusbongus",
+    "secs": 203.08
+   },
+   {
+    "file": "nit/synth-wave.ogg",
+    "title": "Synth Wave",
+    "artist": "Pro Sensory",
+    "secs": 191.79
+   },
+   {
+    "file": "nit/slampe-synthwave-house.ogg",
+    "title": "Slampe",
+    "artist": "Fupi",
+    "secs": 153.69
+   },
+   {
+    "file": "nit/synthwave-1.ogg",
+    "title": "Synthwave",
+    "artist": "G_P",
+    "secs": 192.06
+   },
+   {
+    "file": "nit/eyeless-retrowave.ogg",
+    "title": "Eyeless",
+    "artist": "Never Sleep",
+    "secs": 210.03
+   }
+  ]
+ },
+ {
+  "id": "ferro",
+  "name": "Ferro Rock",
+  "genre": "rock y metal",
+  "songs": [
+   {
+    "file": "ferro/steel-commander.ogg",
+    "title": "Steel Commander",
+    "artist": "vitalezzz",
+    "secs": 134.34
+   },
+   {
+    "file": "ferro/race-of-the-wasp.ogg",
+    "title": "Race of the Wasp",
+    "artist": "OwlishMedia",
+    "secs": 77.36
+   },
+   {
+    "file": "ferro/achilles.ogg",
+    "title": "Achilles",
+    "artist": "Zane Little Music",
+    "secs": 161.1
+   },
+   {
+    "file": "ferro/devoted-guard.ogg",
+    "title": "Devoted Guard",
+    "artist": "vitalezzz",
+    "secs": 181.19
+   },
+   {
+    "file": "ferro/boss-battle-9-metal.ogg",
+    "title": "Boss Battle 9",
+    "artist": "nene",
+    "secs": 101.95
+   },
+   {
+    "file": "ferro/action-track.ogg",
+    "title": "Action Track",
+    "artist": "LushoGames",
+    "secs": 138.48
+   }
+  ]
+ },
+ {
+  "id": "terrat",
+  "name": "Ràdio Terrat",
+  "genre": "lofi y hip hop",
+  "songs": [
+   {
+    "file": "terrat/chill-lofi-inspired.ogg",
+    "title": "Chill Lofi",
+    "artist": "omfgdude",
+    "secs": 118.42
+   },
+   {
+    "file": "terrat/funky-hip-hop-lofi-jam.ogg",
+    "title": "CVP701 Jam",
+    "artist": "omfgdude",
+    "secs": 186.54
+   },
+   {
+    "file": "terrat/japanese-lofi-hiphop-track.ogg",
+    "title": "God's Notebook",
+    "artist": "pickentcode",
+    "secs": 147.68
+   },
+   {
+    "file": "terrat/itchy.ogg",
+    "title": "Itchy",
+    "artist": "alleycat",
+    "secs": 161.28
+   },
+   {
+    "file": "terrat/lofi-hip-hop.ogg",
+    "title": "Lofi Hip Hop",
+    "artist": "omfgdude",
+    "secs": 145.96
+   }
+  ]
+ },
+ {
+  "id": "passeig",
+  "name": "Passeig Funk",
+  "genre": "funk y jazz",
+  "songs": [
+   {
+    "file": "passeig/midnight-cruiser.ogg",
+    "title": "Midnight Cruiser",
+    "artist": "Zane Little Music",
+    "secs": 144.36
+   },
+   {
+    "file": "passeig/wednesday-night-funk-fusion.ogg",
+    "title": "Wednesday Night",
+    "artist": "Zane Little Music",
+    "secs": 172.9
+   },
+   {
+    "file": "passeig/barriers.ogg",
+    "title": "Barriers",
+    "artist": "Zane Little Music",
+    "secs": 174.51
+   },
+   {
+    "file": "passeig/rhythm-factory.ogg",
+    "title": "Rhythm Factory",
+    "artist": "Zane Little Music",
+    "secs": 221.58
+   },
+   {
+    "file": "passeig/detour.ogg",
+    "title": "Detour",
+    "artist": "Zane Little Music",
+    "secs": 250.16
+   },
+   {
+    "file": "passeig/freeway-fumes.ogg",
+    "title": "Freeway Fumes",
+    "artist": "Zane Little Music",
+    "secs": 199.37
+   }
+  ]
+ }
+]

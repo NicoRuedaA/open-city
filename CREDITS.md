@@ -119,14 +119,22 @@ Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://pol
 
 ## Sonido sintetizado (CC0)
 
-Todo el sonido del juego —motor según velocidad, derrape, disparos de
+Todo el sonido del juego salvo la música de la radio —motor según velocidad, derrape, disparos de
 lanzamisiles/rifle/pistola, explosiones, derrumbes, ambiente urbano y pasos— se
 sintetiza por código al arrancar (`crates/city_app/src/sound.rs`:
 osciladores, ruido filtrado y envolventes deterministas, PCM mono a
-44,1 kHz reproducido con el AudioPlugin de Bevy). No hay archivos de
-audio ni samples de terceros. Obra propia del proyecto Open City,
-licencia CC0-1.0. Radio/música: omitida a propósito hasta disponer de
-música CC0 verificada; no se incluye ninguna pista.
+44,1 kHz reproducido con el AudioPlugin de Bevy). No usa samples de
+terceros. Obra propia del proyecto Open City,
+licencia CC0-1.0.
+
+## Música de la radio del coche (CC0)
+
+22 canciones de OpenGameArt (https://opengameart.org) que sus autores ofrecen
+como CC0-1.0: Fupi, G_P, LushoGames, Never Sleep, OwlishMedia, Pro Sensory,
+Zane Little Music, alleycat, congusbongus, nene, omfgdude, pickentcode y
+vitalezzz. Volumen igualado y silencios recortados. Título, autor y enlace de
+cada una en `assets/radio/CREDITOS.md`; importación reproducible con
+`tools/radio/importa.py`.
 
 ## Kit modular y materiales héroe de la plaza (CC0)
 

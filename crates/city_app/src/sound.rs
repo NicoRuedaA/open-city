@@ -1,14 +1,13 @@
 //! Sonido sintetizado por código (punto 6): motor según velocidad, derrape,
 //! disparos diferenciados por arma, explosiones, ambiente urbano y pasos.
 //!
-//! No hay ningún archivo de audio ni asset de terceros: cada clip se genera
+//! Aquí no hay ningún archivo de audio ni asset de terceros: cada clip se genera
 //! al arrancar como PCM mono a 44,1 kHz con osciladores, ruido filtrado y
 //! envolventes deterministas (misma semilla, mismo sonido), y se reproduce
 //! con el `AudioPlugin` de Bevy mediante un tipo [`Decodable`] propio. Así
 //! no hace falta activar la feature `wav`/`vorbis` ni añadir dependencias.
 //! Procedencia y licencia (CC0-1.0, obra propia del proyecto) en
-//! `CREDITS.md`. Radio: omitida a propósito; sin música CC0 verificada a
-//! mano, una melodía sintetizada de relleno bajaría el listón, no lo subiría.
+//! `CREDITS.md`. La radio del coche, con música CC0, va aparte en `radio.rs`.
 //!
 //! Controles: M silencia/restaura, +/− sube/baja el volumen general.
 //! `OC_SOUND=0` desactiva todo el sonido, `OC_MUTE=1` arranca silenciado y
@@ -505,6 +504,28 @@ fn synth_gravel() -> Vec<f32> {
     buf
 }
 
+/// Buscando emisora: soplido de radio con un silbido que barre y chasquidos.
+fn synth_tuning() -> Vec<f32> {
+    let n = secs(0.6);
+    let mut rng = Rng(0x2AD1_0017);
+    let (mut lp, mut hp) = (OnePole::new(3_400.0), OnePole::new(500.0));
+    let (mut phase, mut wander) = (0.0f32, 0.0f32);
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let white = lp.process(rng.next());
+        let hiss = white - hp.process(white);
+        wander += (rng.next() - wander) * 0.002;
+        phase += (900.0 + 1_500.0 * (t * 9.0).sin() + 2_500.0 * wander) / SAMPLE_RATE as f32;
+        let whistle = (phase * std::f32::consts::TAU).sin() * (-((t - 0.22) / 0.10).powi(2)).exp();
+        let crackle = if rng.next() > 0.9992 { rng.next() * 2.0 } else { 0.0 };
+        buf.push((hiss * (0.7 + 0.3 * (t * 47.0).sin()) + 0.16 * whistle + crackle) * (1.0 - t / 0.6));
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.7);
+    buf
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Clip {
     Engine,
@@ -523,10 +544,11 @@ enum Clip {
     KnockA,
     KnockB,
     Gravel,
+    Tuning,
 }
 
 impl Clip {
-    const ALL: [Clip; 16] = [
+    const ALL: [Clip; 17] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
@@ -543,6 +565,7 @@ impl Clip {
         Clip::KnockA,
         Clip::KnockB,
         Clip::Gravel,
+        Clip::Tuning,
     ];
     fn synth(self) -> Vec<f32> {
         match self {
@@ -562,6 +585,7 @@ impl Clip {
             Clip::KnockA => synth_knock(0),
             Clip::KnockB => synth_knock(1),
             Clip::Gravel => synth_gravel(),
+            Clip::Tuning => synth_tuning(),
         }
     }
     fn duration_s(self) -> f32 {
@@ -580,12 +604,13 @@ impl Clip {
             Clip::Slam => 0.9,
             Clip::KnockA | Clip::KnockB => 0.22,
             Clip::Gravel => 0.8,
+            Clip::Tuning => 0.6,
         }
     }
 }
 
 #[derive(Resource)]
-struct SoundBank {
+pub struct SoundBank {
     clips: Vec<Handle<SynthClip>>,
     master: f32,
     muted: bool,
@@ -593,7 +618,18 @@ struct SoundBank {
 }
 
 impl SoundBank {
-    fn gain(&self) -> f32 {
+    #[cfg(test)]
+    pub fn silent() -> Self {
+        Self { clips: Vec::new(), master: 1.0, muted: true, enabled: true }
+    }
+    pub fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+    /// Ruido de cambiar de emisora.
+    pub fn play_tuning(&self, commands: &mut Commands) {
+        play_oneshot(commands, self, Clip::Tuning, 0.22, 1.0);
+    }
+    pub fn gain(&self) -> f32 {
         if self.enabled && !self.muted {
             self.master
         } else {

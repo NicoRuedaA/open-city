@@ -20,6 +20,7 @@ pub mod pedestrian;
 pub mod people;
 pub mod police;
 pub mod police_fire;
+pub mod radio;
 pub mod ragdoll;
 pub mod rocketbox;
 pub mod shake;

@@ -1,0 +1,4 @@
+Mete aquí tus canciones (mp3, ogg, flac, wav o m4a; también en subcarpetas).
+Al arrancar el juego aparecen en la radio del coche como la emisora «Mi música».
+Si el archivo se llama «Artista - Título.mp3», en pantalla salen los dos.
+Nada de lo que pongas en esta carpeta se guarda en git.
