@@ -94,28 +94,33 @@ rama tras corregir los fallos y antes de los cambios gráficos.
 | Derribo, segundo más lento (fps) | 79 | 66 | 68 | 62 |
 | Derribo, peor fotograma (ms) | 23 | 34 | 26 | 40 |
 
-Con la versión final a 1080p, dos pasadas: media de 85 y 86 fps, y 66 y 53 en
-el segundo más lento. Ese segundo coincide con 1.600 trozos cayendo a la vez,
-tras derribar dos edificios seguidos; en 4 de 13 pasadas de la rama bajó de 60.
-Con solo cuatro núcleos del procesador baja a 26-28: si otro programa ocupa el
-procesador, el juego lo nota.
+Con la versión final a 1080p y el ordenador libre, ocho pasadas: media de 89 fps
+y entre 62 y 70 en el segundo más lento, con 1.600 trozos cayendo a la vez.
+
+La mejora sale de no repasar en cada paso las 14.000 piezas quietas de la ciudad
+(`city_physics/src/still.rs`): 1,2 ms menos por paso, con el mismo resultado.
+
+Otros programas sí lo bajan de 60. En una novena pasada arrancó el panel de uso
+del escritorio (`omarchy-agent-usage-update`, cada 15 minutos): ocupó 8 núcleos y
+hasta 14 GB de memoria, y el juego cayó a 24 fps con un tirón de 179 ms.
 
 Se probó a simplificar la física cuando el juego va lento. No mejoró (81-84 fps
-de media, 59-64 en el peor segundo) y se quitó.
+de media, 59-64 en el peor segundo) y se quitó. Compilar con más optimizaciones
+tampoco cambió nada.
 
 Los dos sitios exactos del vídeo, con la versión final (una pasada por caso,
 segundo más lento en fps; en el vídeo bajaban a 17-28 y a 12):
 
 | | 1080p quieto | 1080p disparando | 1440p quieto | 1440p disparando |
 | :--- | ---: | ---: | ---: | ---: |
-| Primer edificio (00:02-00:22), 16 misiles | 165 | 70 | 119 | 75 |
-| Monumento (00:48-00:54), 8 misiles | 136 | 87 | 105 | 77 |
+| Primer edificio (00:02-00:22), 16 misiles | 161 | 87 | 127 | 73 |
+| Monumento (00:48-00:54), 8 misiles | 136 | 92 | 108 | 79 |
 
-El peor fotograma fue de 37 ms; en el vídeo hubo tirones de 217 a 333 ms.
+El peor fotograma fue de 30 ms; en el vídeo hubo tirones de 217 a 333 ms.
 
 ## Límites
 
 - La policía apunta, pero no dispara: cambia la dificultad y queda por decidir.
-- 11 pruebas automáticas fallan igual que antes de empezar; 205 pasan.
+- 11 pruebas automáticas fallan igual que antes de empezar; 206 pasan.
 - `city_tools validate` sigue dando los mismos 13 errores de tamaño que antes
   de esta rama.

@@ -3,6 +3,7 @@
 pub mod character;
 pub mod debris;
 pub mod fracture;
+mod still;
 pub mod vehicle;
 
 use avian3d::prelude::*;
@@ -33,6 +34,10 @@ impl Plugin for CityPhysicsPlugin {
                 // Los trozos nacen ya colocados en su sitio este fotograma.
                 .before(TransformSystems::Propagate),
         );
+    }
+
+    fn finish(&self, app: &mut App) {
+        still::replace_collider_propagation(app);
     }
 }
 
