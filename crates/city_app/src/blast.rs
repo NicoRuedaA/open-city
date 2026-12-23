@@ -531,11 +531,12 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
 struct Settling(f32);
 
 /// Lo tumbado cae suelto y, ya en el suelo, se frena y se queda quieto: el
-/// mástil de una farola seguía girando sobre su banderola.
-fn settle(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &mut Settling)>) {
-    for (e, mut s) in &mut q {
+/// mástil de una farola seguía girando sobre su banderola. Lo que aún está de
+/// pie no se frena: una palmera sujeta un instante caería a cámara lenta.
+fn settle(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &Transform, &mut Settling)>) {
+    for (e, t, mut s) in &mut q {
         s.0 += time.delta_secs();
-        if s.0 > 2.2 {
+        if s.0 > 2.2 && t.up().y.abs() < 0.5 {
             commands.entity(e).remove::<Settling>().insert((AngularDamping(4.0), LinearDamping(2.5)));
         }
     }
@@ -1050,6 +1051,18 @@ fn hit_people(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_lies_down_is_slowed() {
+        let mut app = App::new();
+        app.init_resource::<Time>().add_systems(Update, settle);
+        let standing = app.world_mut().spawn((Transform::from_rotation(Quat::from_rotation_x(0.2)), Settling(0.0))).id();
+        let lying = app.world_mut().spawn((Transform::from_rotation(Quat::from_rotation_x(1.5)), Settling(0.0))).id();
+        app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_secs(3));
+        app.update();
+        assert!(!app.world().entity(standing).contains::<LinearDamping>(), "de pie caería a cámara lenta");
+        assert!(app.world().entity(lying).contains::<LinearDamping>());
+    }
 
     #[test]
     fn damage_drops_with_distance_and_cover() {
