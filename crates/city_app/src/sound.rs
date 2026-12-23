@@ -896,9 +896,11 @@ fn footsteps(
 fn shots(
     mut reader: MessageReader<ShotFired>,
     bank: Res<SoundBank>,
+    player: Query<&Transform, With<PlayerCharacter>>,
     mut commands: Commands,
     mut counter: Local<u32>,
 ) {
+    let ear = player.single().map_or(Vec3::ZERO, |t| t.translation);
     for shot in reader.read() {
         *counter = counter.wrapping_add(1);
         // Variación de tono mínima y determinista: ráfagas menos robóticas.
@@ -908,7 +910,8 @@ fn shots(
             WeaponKind::Rifle => (Clip::Rifle, 0.88),
             WeaponKind::Launcher => (Clip::Launcher, 0.85),
         };
-        play_oneshot(&mut commands, &bank, clip, volume, jitter);
+        let near = shot.from.map_or(1.0, |p| 0.85 / (1.0 + (p.distance(ear) / 22.0).powi(2)));
+        play_oneshot(&mut commands, &bank, clip, volume * near, jitter);
     }
 }
 

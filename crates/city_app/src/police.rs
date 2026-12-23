@@ -47,7 +47,8 @@
 //! (`crate::pedestrian`). Con 3+ estrellas y el sospechoso a pie o parado,
 //! las patrullas también se reparten en anillo alrededor en vez de apuntar
 //! todas al mismo punto. La policía no huye de disparos ni explosiones:
-//! mantiene posiciones y sigue cerrando.
+//! mantiene posiciones y sigue cerrando. Desde tres estrellas dispara
+//! (`crate::police_fire`).
 //!
 //! Depuración declarada: `OC_SIN_DETENCION=1` no detiene, para capturas.
 

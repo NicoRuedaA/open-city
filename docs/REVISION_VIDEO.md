@@ -122,7 +122,10 @@ El peor fotograma fue de 30 ms; en el vídeo hubo tirones de 217 a 333 ms.
 
 ## Límites
 
-- La policía apunta, pero no dispara: cambia la dificultad y queda por decidir.
-- 11 pruebas automáticas fallan igual que antes de empezar; 206 pasan.
+- La policía dispara desde tres estrellas (decidido el 2026-12-23), con mala puntería y por
+  turnos. No tira si hay una pared, un coche u otra persona en medio, ni mientras detiene a
+  alguien. Cada bala quita 8 de vida, 3 dentro de un coche. Corriendo al descubierto acierta
+  más o menos una de cada cinco. Los valores están en `crates/city_app/src/police_fire.rs`.
+- 11 pruebas automáticas fallan igual que antes de empezar; 209 pasan.
 - `city_tools validate` sigue dando los mismos 13 errores de tamaño que antes
   de esta rama.

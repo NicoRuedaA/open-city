@@ -37,8 +37,10 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use city_physics::character::{MoveIntent, PlayerCharacter, RUN_SPEED_MS, WALK_SPEED_MS};
+use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M, RUN_SPEED_MS, WALK_SPEED_MS};
 use crate::pedestrian::Pedestrian;
+use crate::people::PlayerHurt;
+use crate::police_fire::{PoliceFire, DAMAGE, DAMAGE_IN_CAR};
 use crate::rocketbox::RocketboxPed;
 use city_render::destruction::{Puff, Scorch, Shockwave};
 use std::collections::HashMap;
@@ -259,6 +261,8 @@ pub struct Aiming(pub bool);
 #[derive(Message, Debug, Clone, Copy)]
 pub struct ShotFired {
     pub kind: WeaponKind,
+    /// Desde dónde, si no es el jugador: de lejos se oye menos.
+    pub from: Option<Vec3>,
 }
 
 /// Explosión en un punto: la aplica `city_app` sobre los nodos estructurales.
@@ -331,6 +335,14 @@ struct Projectile {
     trail_in: f32,
     age: f32,
     gravity: f32,
+    /// Bala de un agente: puede dar al jugador.
+    police: Option<PoliceBullet>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PoliceBullet {
+    /// Coches tras los que se cubre quien dispara: la bala les pasa por encima.
+    cover: [Option<Entity>; 2],
 }
 
 #[derive(Component)]
@@ -394,6 +406,8 @@ impl Plugin for WeaponPlugin {
             .add_message::<Explosion>()
             .add_message::<BulletHit>()
             .add_message::<ShotFired>()
+            .add_message::<PlayerHurt>()
+            .init_resource::<PoliceFire>()
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
@@ -401,6 +415,7 @@ impl Plugin for WeaponPlugin {
                     attach_weapons,
                     update_aiming,
                     fire,
+                    crate::police_fire::open_fire.run_if(crate::diag::ia_encendida),
                     step_projectiles.in_set(ExplosionSet),
                     step_fx,
                     demo_stats,
@@ -727,6 +742,7 @@ fn fire(
                 trail_in: 0.0,
                 age: 0.0,
                 gravity,
+                police: None,
             },
             Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
             Visibility::default(),
@@ -804,6 +820,7 @@ fn fire(
                 trail_in: 0.0,
                 age: 0.0,
                 gravity,
+                police: None,
             });
         }
         WeaponKind::Rifle | WeaponKind::Pistol => {
@@ -819,7 +836,7 @@ fn fire(
         }
     }
     spawn_muzzle_fx(&mut commands, origin, dir, kind);
-    shots.write(ShotFired { kind });
+    shots.write(ShotFired { kind, from: None });
     crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Shot, pos: pt.translation });
 }
 
@@ -900,7 +917,7 @@ pub fn spawn_test_missile(commands: &mut Commands, origin: Vec3, dir: Vec3) {
     let (_, _, speed, gravity) = WeaponKind::Launcher.ballistics();
     commands.spawn((
         Name::new("misil de prueba"),
-        Projectile { kind: WeaponKind::Launcher, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity },
+        Projectile { kind: WeaponKind::Launcher, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity, police: None },
         Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
         Visibility::default(),
     ));
@@ -911,30 +928,47 @@ pub fn spawn_test_bullet(commands: &mut Commands, origin: Vec3, dir: Vec3) {
     let (_, _, speed, gravity) = WeaponKind::Rifle.ballistics();
     commands.spawn((
         Name::new("bala de prueba"),
-        Projectile { kind: WeaponKind::Rifle, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity },
+        Projectile { kind: WeaponKind::Rifle, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity, police: None },
         Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
         Visibility::default(),
     ));
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Bala de un agente, con su fogonazo.
+pub fn spawn_police_bullet(commands: &mut Commands, (mesh, material): &(Handle<Mesh>, Handle<StandardMaterial>), origin: Vec3, dir: Vec3, cover: [Option<Entity>; 2]) {
+    let (_, _, speed, gravity) = WeaponKind::Pistol.ballistics();
+    commands
+        .spawn((
+            Name::new("bala de la policía"),
+            Projectile { kind: WeaponKind::Pistol, flame: None, vel: dir * speed, trail_in: 0.0, age: 0.0, gravity, police: Some(PoliceBullet { cover }) },
+            Transform::from_translation(origin).looking_at(origin + dir, Vec3::Y),
+            Visibility::default(),
+        ))
+        .with_child((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
+    spawn_muzzle_fx(commands, origin, dir, WeaponKind::Pistol);
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn step_projectiles(
     time: Res<Time>,
     spatial: SpatialQuery,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     (mut materials, mut sparks, cfg): (ResMut<Assets<StandardMaterial>>, ResMut<SparkAssets>, Res<crate::config::DestructionConfig>),
-    player: Query<Entity, With<PlayerCharacter>>,
+    player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<Projectile>)>,
     mut projectiles: Query<(Entity, &mut Projectile, &mut Transform)>,
-    mut flames: Query<&mut Transform, (Without<Projectile>, Without<Pedestrian>, Without<RocketboxPed>)>,
+    mut flames: Query<&mut Transform, (Without<Projectile>, Without<PlayerCharacter>, Without<Pedestrian>, Without<RocketboxPed>)>,
     people: Query<(Entity, &Transform, Option<&Pedestrian>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Projectile>)>,
     walls: Query<&city_stream::StructCollider>,
     (fixed, names): (Query<&RigidBody, Without<city_render::breakable::Breakable>>, Query<&Name>),
     holes: Query<Entity, With<BulletHole>>,
     mut explosions: MessageWriter<Explosion>,
     mut bullets: MessageWriter<BulletHit>,
+    (driving, grace, mut tally, mut hurt): (Option<Res<Driving>>, Option<Res<crate::respawn::RespawnGrace>>, ResMut<PoliceFire>, MessageWriter<PlayerHurt>),
 ) {
     let dt = time.delta_secs();
+    let driven = driving.and_then(|d| d.0);
+    let safe = grace.is_some_and(|g| g.left_s > 0.0);
     for (e, mut p, mut t) in &mut projectiles {
         p.age += dt;
         p.vel.y -= p.gravity * dt; // caída leve: es un cohete, no una bala
@@ -948,17 +982,29 @@ fn step_projectiles(
         if dist > 1e-5
             && let Ok(dir) = Dir3::new(step / dist)
         {
-            let filter = match player.single() {
-                Ok(pe) => SpatialQueryFilter::from_excluded_entities([pe, e]),
+            let mut filter = match player.single() {
+                Ok((pe, _)) => SpatialQueryFilter::from_excluded_entities([pe, e]),
                 Err(_) => SpatialQueryFilter::from_excluded_entities([e]),
             };
+            filter.excluded_entities.extend(p.police.iter().flat_map(|b| b.cover).flatten());
             if let Some(h) = spatial.cast_ray(from, dir, dist, true, &filter) {
                 hit = Some(from + (step / dist) * h.distance);
                 touched = (Some(h.entity), h.normal);
             }
             // Las personas no tienen colisionador: se mira si el proyectil pasa
             // por su cuerpo, de pie o tumbado. El misil también les explota.
-            {
+            // Las balas de la policía solo buscan al jugador.
+            if p.police.is_some() {
+                let reach = hit.map_or(dist, |h| h.distance(from));
+                if driven.is_none()
+                    && let Ok((pe, pt)) = player.single()
+                    && let feet = pt.translation - Vec3::Y * FLOAT_HEIGHT_M
+                    && let Some((s, _)) = crate::people::hits_body(from, from + *dir * reach, (feet, feet + Vec3::Y * 1.75), crate::people::BODY_RADIUS_M)
+                {
+                    hit = Some(from + *dir * s);
+                    touched = (Some(pe), -*dir);
+                }
+            } else {
                 let reach = hit.map_or(dist, |h| h.distance(from));
                 let body = people
                     .iter()
@@ -984,8 +1030,18 @@ fn step_projectiles(
             let dir = p.vel.normalize_or_zero();
             if let Some(damage) = p.kind.bullet_damage() {
                 let (target, normal) = touched;
-                bullets.write(BulletHit { pos, dir, target, damage, zone });
-                let on_person = target.is_some_and(|t| people.contains(t));
+                let on_player = p.police.is_some() && target.is_some_and(|t| player.contains(t));
+                let on_ride = p.police.is_some() && target.is_some() && target == driven;
+                // Lo que rompe la policía no se le apunta al jugador: sus balas solo
+                // hacen daño a él y al coche que lleva.
+                if p.police.is_none() || on_ride {
+                    bullets.write(BulletHit { pos, dir, target, damage, zone });
+                }
+                if (on_player || on_ride) && !safe {
+                    tally.hits += 1;
+                    hurt.write(PlayerHurt { damage: if on_ride { DAMAGE_IN_CAR } else { DAMAGE }, cause: "disparo" });
+                }
+                let on_person = on_player || target.is_some_and(|t| people.contains(t));
                 let wall = target.and_then(|t| walls.get(t).ok());
                 debug!("bala en {pos:?}, normal {normal:?}, objeto {target:?} ({:?}), persona {on_person}, edificio {:?}", target.and_then(|t| names.get(t).ok()), wall.map(|w| w.node));
                 // En algo que se mueve, el agujero quedaría flotando.
@@ -1494,6 +1550,10 @@ fn apply_grips(
 pub struct Sidearm {
     pub drawn: bool,
     pub aim: bool,
+    /// Hacia arriba o hacia abajo al apuntar (rad).
+    pub pitch: f32,
+    /// Retroceso del último tiro (1 recién hecho, 0 pasado).
+    recoil: f32,
     /// Altura de los pies respecto al origen del agente (m).
     feet_y: f32,
     grip: GripState,
@@ -1503,7 +1563,26 @@ pub struct Sidearm {
 impl Sidearm {
     pub fn new(feet_y: f32) -> Self {
         let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2] };
-        Self { drawn: false, aim: false, feet_y, grip, group: None }
+        Self { drawn: false, aim: false, pitch: 0.0, recoil: 0.0, feet_y, grip, group: None }
+    }
+    #[cfg(test)]
+    pub fn aiming(feet_y: f32) -> Self {
+        let mut arm = Self::new(feet_y);
+        (arm.drawn, arm.aim, arm.grip.aim_weight) = (true, true, 1.0);
+        arm
+    }
+    /// Con el arma ya levantada.
+    pub fn raised(&self) -> bool {
+        self.aim && self.grip.aim_weight > 0.9
+    }
+    pub fn kick(&mut self) {
+        self.recoil = 1.0;
+    }
+    /// Boca del arma de un agente que apunta desde `at`.
+    pub fn muzzle(&self, at: &Transform) -> Vec3 {
+        let kind = WeaponKind::Pistol;
+        let hand = kind.pose().0 + Vec3::Y * self.feet_y;
+        at.transform_point(hand + Quat::from_rotation_x(self.pitch) * kind.ballistics().0)
     }
 }
 
@@ -1544,7 +1623,8 @@ fn hold_sidearms(
         let (aim_pos, carry_pos, carry_rot) = kind.pose();
         let w = arm.grip.aim_weight;
         let pos = carry_pos.lerp(aim_pos, w) + Vec3::Y * arm.feet_y;
-        let rot = carry_rot.slerp(Quat::IDENTITY, w);
+        arm.recoil *= (-dt * 11.0).exp();
+        let rot = carry_rot.slerp(Quat::from_rotation_x(arm.pitch + 0.22 * arm.recoil), w);
         if let Ok(mut t) = transforms.get_mut(group) {
             *t = Transform::from_translation(pos).with_rotation(rot);
         }

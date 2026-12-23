@@ -50,6 +50,9 @@ pub struct Reglas {
     recolocados: u32,
     muestras: Vec<(usize, usize, f32)>,
     n: u32,
+    /// Tiroteo: tiros y aciertos al empezar la fase, y vida perdida en ella.
+    tiros: (u32, u32),
+    perdida: f32,
 }
 
 impl Reglas {
@@ -85,7 +88,7 @@ fn mira(mc: &mut MainCamera, ojo: &mut Transform) {
 /// El paseo del jugador, después de leer el teclado.
 pub fn andar(r: Res<Reglas>, mut q: Query<&mut MoveIntent, With<PlayerCharacter>>) {
     if let Ok(mut i) = q.single_mut() {
-        *i = MoveIntent { direction: r.andar, run: false, jump: false };
+        *i = MoveIntent { direction: r.andar, run: (15..=16).contains(&r.paso), jump: false };
     }
 }
 
@@ -106,7 +109,7 @@ pub fn probar(
     escombros: Query<&Transform, (With<Debris>, Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
     agentes: Query<(&Transform, &Pedestrian, Entity), (With<Police>, Without<PlayerCharacter>, Without<Vehicle>, Without<AiCar>, Without<MainCamera>)>,
     patrullas: Query<&PoliceCar>,
-    (spatial, tapan, vistos): (SpatialQuery, Query<(), Or<(With<Vehicle>, With<PoliceCar>)>>, Query<&InheritedVisibility>),
+    (spatial, tapan, vistos, tiros): (SpatialQuery, Query<(), Or<(With<Vehicle>, With<PoliceCar>)>>, Query<&InheritedVisibility>, Res<crate::police_fire::PoliceFire>),
 ) {
     if real.elapsed_secs_f64() < 12.0 {
         return;
@@ -515,6 +518,61 @@ pub fn probar(
                 }
             }
             if pasa > 3.4 {
+                r.sigue(ahora);
+            }
+        }
+        // Tiros de la policía: andando con 2 estrellas y corriendo con 3 y 5.
+        14..=16 => {
+            let (nombre, nivel, dura) = [("2 estrellas", 2, 12.0), ("3 estrellas", 3, 20.0), ("5 estrellas", 5, 20.0)][r.paso as usize - 14];
+            if r.n == 0 {
+                yo.translation = suelo(CALLE);
+                vel.0 = Vec3::ZERO;
+                *modo = CameraMode::Fly;
+                salud.hp = 100.0;
+                r.vida = 100.0;
+                r.perdida = 0.0;
+                r.n = 1;
+            }
+            if alert.0.level < nivel {
+                alert.0.report(8_000_000 + (ahora * 10.0) as u64, yo.translation.to_array());
+            }
+            alert.0.level = alert.0.level.min(nivel);
+            r.andar = Quat::from_rotation_y(pasa * 0.6) * Vec3::X;
+            // Los agentes tardan en llegar: el reloj de la fase empieza con cuatro cerca.
+            let cerca = agentes.iter().filter(|a| a.1.placed && a.0.translation.distance(yo.translation) < 30.0).count();
+            if r.n == 1 {
+                if cerca < if nivel == 5 { 7 } else { 3 } && pasa < 45.0 {
+                    salud.hp = 100.0;
+                    r.vida = 100.0;
+                    mira(&mut mc, &mut ojo);
+                    return;
+                }
+                r.n = 2;
+                r.otra = ahora;
+                r.tiros = (tiros.shots, tiros.hits);
+            }
+            let fase = ahora - r.otra;
+            r.perdida += (r.vida - salud.hp).max(0.0);
+            if salud.hp < 25.0 {
+                salud.hp = 100.0;
+            }
+            r.vida = salud.hp;
+                        mira(&mut mc, &mut ojo);
+            // Una foto justo en un disparo.
+            if r.paso != 14
+                && r.n < 5
+                && fase > 4.0 * (r.n - 1) as f32
+                && let Some((boca, dir)) = tiros.just_shot()
+            {
+                *ojo = Transform::from_translation(boca + dir.cross(Vec3::Y).normalize_or_zero() * 2.6 - dir * 2.2 + Vec3::Y * 0.5).looking_at(boca + dir * 0.6, Vec3::Y);
+                (mc.yaw, mc.pitch, _) = ojo.rotation.to_euler(EulerRot::YXZ);
+                foto(&mut commands, &format!("7-tiros-{nivel}-{}", r.n));
+                r.n += 1;
+            }
+            if fase > dura {
+                r.andar = Vec3::ZERO;
+                let linea = format!("tiros, {nombre}: {} disparos y {} aciertos en {dura:.0} s, vida perdida {:.0}, agentes cerca {cerca}", tiros.shots - r.tiros.0, tiros.hits - r.tiros.1, r.perdida);
+                r.anota(linea);
                 r.sigue(ahora);
             }
         }
