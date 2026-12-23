@@ -326,7 +326,7 @@ pub(super) fn monument(b: &mut Builder) {
     }
     for (e, on) in built.iter().zip(&rests) {
         if !on.is_empty() {
-            b.commands.entity(*e).insert(RestsOn(on.iter().map(|(j, a)| (built[*j], *a)).collect()));
+            b.commands.entity(*e).insert(RestsOn::half(on.iter().map(|(j, a)| (built[*j], *a)).collect()));
         }
     }
 
@@ -338,7 +338,7 @@ pub(super) fn monument(b: &mut Builder) {
         b.collider_rot(Vec3::new(cx, 9.09 + 1.5, cz), Vec3::new(3.2, 3.0, 1.1), rot);
         b.collider_rot(Vec3::new(cx, 9.09 + 3.7, cz), Vec3::new(1.0, 1.7, 0.9), rot);
     });
-    b.commands.entity(statue).insert(RestsOn(vec![(built[cap], 1.0)]));
+    b.commands.entity(statue).insert(RestsOn::half(vec![(built[cap], 1.0)]));
     // Estatua a pie (Laurel Bearer, Meshy de Nico) sobre el saliente sur,
     // con el brazo del laurel hacia el oeste, como en la foto.
     let foot = Vec3::new(cx - 0.45, list[ledge].top() + 0.02, cz + 2.55);
@@ -347,7 +347,7 @@ pub(super) fn monument(b: &mut Builder) {
         b.meshy("laurel", tf, 40.0);
         b.collider(foot + Vec3::new(0.1, 1.75, 0.0), Vec3::new(1.3, 3.5, 0.9));
     });
-    b.commands.entity(laurel).insert(RestsOn(vec![(built[ledge], 1.0)]));
+    b.commands.entity(laurel).insert(RestsOn::half(vec![(built[ledge], 1.0)]));
 
     // Bordillo de piedra de la lámina, por tramos.
     const KERBS: usize = 28;

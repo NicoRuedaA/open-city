@@ -39,6 +39,14 @@ pub enum PropKind {
     Panel,
     /// Paño de fachada: se rompe; si pierde el de abajo, cae.
     Facade,
+    /// Tramo de cubierta: cae cuando pierde lo que lo sostiene.
+    Roof,
+    /// Luna de escaparate con su marco.
+    Glass,
+    /// Toldo: se desprende y se queda tendido.
+    Awning,
+    /// Poste de marquesina: se tumba.
+    Post,
 }
 
 impl PropKind {
@@ -62,6 +70,10 @@ impl PropKind {
             Self::Parasol => 90.0,
             Self::Panel => 200.0,
             Self::Facade => 400.0,
+            Self::Roof => 420.0,
+            Self::Glass => 45.0,
+            Self::Awning => 70.0,
+            Self::Post => 200.0,
         }
     }
 
@@ -82,12 +94,16 @@ impl PropKind {
             Self::Parasol => 14.0,
             Self::Panel => 200.0,
             Self::Facade => 2200.0,
+            Self::Roof => 1600.0,
+            Self::Glass => 70.0,
+            Self::Awning => 35.0,
+            Self::Post => 120.0,
         }
     }
 
     /// Al quedarse sin vida se tumba entero en vez de romperse en trozos.
     pub fn topples(self) -> bool {
-        matches!(self, Self::Tree | Self::Lamp | Self::Statue | Self::Clock | Self::Parasol)
+        matches!(self, Self::Tree | Self::Lamp | Self::Statue | Self::Clock | Self::Parasol | Self::Awning | Self::Post)
     }
 
     /// Un golpe que no lo rompe lo desplaza.
@@ -112,6 +128,10 @@ impl PropKind {
             Self::Shelter => [0.62, 0.60, 0.55],
             Self::Panel => [0.70, 0.68, 0.63],
             Self::Facade => [0.80, 0.71, 0.57],
+            Self::Roof => [0.58, 0.32, 0.22],
+            Self::Glass => [0.30, 0.42, 0.46],
+            Self::Awning => [0.50, 0.24, 0.20],
+            Self::Post => [0.24, 0.25, 0.26],
         }
     }
 }
@@ -140,15 +160,28 @@ impl Vida {
 }
 
 /// Objetos que lo sostienen y cuánto carga en cada uno. Cuando queda en pie
-/// menos de la mitad del apoyo, cae.
+/// menos de `need` (de 0 a 1) del apoyo, cae.
 #[derive(Component, Debug, Clone)]
-pub struct RestsOn(pub Vec<(Entity, f32)>);
+pub struct RestsOn {
+    pub on: Vec<(Entity, f32)>,
+    pub need: f32,
+}
 
 impl RestsOn {
+    /// Aguanta con la mitad de sus apoyos.
+    pub fn half(on: Vec<(Entity, f32)>) -> Self {
+        Self { on, need: 0.5 }
+    }
+
+    /// Los necesita todos.
+    pub fn all(on: Vec<(Entity, f32)>) -> Self {
+        Self { on, need: 0.99 }
+    }
+
     pub fn holds(&self, standing: impl Fn(Entity) -> bool) -> bool {
-        let all: f32 = self.0.iter().map(|x| x.1).sum();
-        let left: f32 = self.0.iter().filter(|x| standing(x.0)).map(|x| x.1).sum();
-        left >= all * 0.5
+        let all: f32 = self.on.iter().map(|x| x.1).sum();
+        let left: f32 = self.on.iter().filter(|x| standing(x.0)).map(|x| x.1).sum();
+        left >= all * self.need
     }
 }
 
@@ -244,11 +277,12 @@ mod tests {
     #[test]
     fn falls_when_less_than_half_the_support_is_left() {
         let [a, b, c] = [1, 2, 3].map(|i| Entity::from_raw_u32(i).unwrap());
-        let r = RestsOn(vec![(a, 2.0), (b, 1.0), (c, 1.0)]);
+        let r = RestsOn::half(vec![(a, 2.0), (b, 1.0), (c, 1.0)]);
         assert!(r.holds(|_| true));
         assert!(r.holds(|e| e == a));
         assert!(!r.holds(|e| e == b));
         assert!(!r.holds(|_| false));
+        assert!(!RestsOn::all(r.on).holds(|e| e != c), "un dintel no se queda cogido por un lado");
     }
 
     /// Un hueco pequeño no derriba lo de encima; uno ancho, sí.

@@ -351,7 +351,7 @@ impl Builder<'_, '_, '_> {
         }
     }
 
-    fn room_materials(&mut self) -> Vec<Handle<StandardMaterial>> {
+    pub(super) fn room_materials(&mut self) -> Vec<Handle<StandardMaterial>> {
         const TINTS: [(&str, [f32; 3], f32); 11] = [
             ("hormigon", [0.52, 0.51, 0.48], 0.95),
             ("pintura1", [0.80, 0.76, 0.68], 0.9),

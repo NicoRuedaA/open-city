@@ -52,6 +52,7 @@ use crate::facade_materials::polyhaven_texture;
 mod facades;
 mod furniture;
 mod garden;
+mod halls;
 mod monument;
 mod skyline;
 mod streets;
@@ -325,6 +326,14 @@ impl Builder<'_, '_, '_> {
             tf,
         )).id();
         self.adopt(e, tf);
+    }
+
+    /// Toldo con cuerpo: la cámara no lo atraviesa y una explosión lo suelta.
+    fn awning(&mut self, at: Vec3, size: Vec3, rot: Quat, material: &Handle<StandardMaterial>) -> Entity {
+        self.prop(PropKind::Awning, at, size.x, |b| {
+            b.box_rot(at, size, rot, material);
+            b.collider_rot(at, size, rot);
+        })
     }
 
     /// Pieza del kit modular: malla compartida por clave, instanciada en
@@ -993,8 +1002,8 @@ fn terminus_facade(b: &mut Builder) {
 }
 
 /// Escaparate de aluminio oscuro: zócalo, montante alto, lunas y una puerta de
-/// dos hojas en el centro. `at` es el centro de la base, `yaw` hacia dónde mira.
-fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32) {
+/// dos hojas en el centro si `door` (su ancho) no es cero. `at` es el centro de la base, `yaw` hacia dónde mira.
+fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32, door: f32) {
     let rot = Quat::from_rotation_y(yaw);
     let frame = b.pal.marco_torre.clone();
     let glass = b.pal.glass_shop.clone();
@@ -1003,11 +1012,12 @@ fn shopfront(b: &mut Builder, at: Vec3, width: f32, height: f32, yaw: f32) {
         b.box_rot(at + rot * Vec3::new(x, y, z), size, rot, m);
     };
     bar(b, 0.0, height / 2.0, 0.0, Vec3::new(width, height, 0.04), &glass);
-    let door = if width > 3.0 { 1.8 } else { 0.0 };
     let side = (width - door) / 2.0;
     for s in [-1.0f32, 1.0] {
         let x = s * (door + side) / 2.0;
-        bar(b, x, 0.2, 0.03, Vec3::new(side, 0.4, 0.10), &frame);
+        if side > 0.05 {
+            bar(b, x, 0.2, 0.03, Vec3::new(side, 0.4, 0.10), &frame);
+        }
         bar(b, s * (width / 2.0 - 0.04), height / 2.0, 0.04, Vec3::new(0.08, height, 0.12), &frame);
         let panes = (side / 1.7).round().max(1.0) as usize;
         for i in 0..panes {
@@ -1173,7 +1183,7 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
         &glass,
     );
     for i in 0..4 {
-        shopfront(b, Vec3::new(cx - 9.75 + i as f32 * 6.5, 0.0, cz + 10.03), 6.4, 2.2, 0.0);
+        shopfront(b, Vec3::new(cx - 9.75 + i as f32 * 6.5, 0.0, cz + 10.03), 6.4, 2.2, 0.0, 1.8);
     }
     b.box_at(Vec3::new(cx, 3.05, cz + 9.6), Vec3::new(26.0, 1.7, 0.9), &celosia);
     let rotulo = b.pal.rotulo_intermodal.clone();
@@ -1219,66 +1229,13 @@ fn intermodal_fan(b: &mut Builder, cx: f32, cz: f32) {
 /// Centros (x) de los pabellones: el último deja acera hasta la calle.
 const PAVILIONS: [f32; 3] = [379.0, 399.0, 419.0];
 
-/// Pabellones al sur del abanico: tres de teja orientados N-S y uno gris,
-/// como se ven en la aérea entre la marquesina y les Avingudes.
+/// Pabellones al sur del abanico, de teja y orientados N-S, como se ven en la
+/// aérea entre la marquesina y les Avingudes, cada uno con su terraza.
 fn pavilions(b: &mut Builder) {
-    let stone = b.pal.piedra.clone();
-    let terracotta = b.pal.teja_tex.clone();
-    for x in PAVILIONS.iter() {
-        // Los tres con teja, como en la aérea (antes el tercero iba gris).
-        let roof = &terracotta;
-        b.raised_box(
-            Vec3::new(*x, 2.1, 140.0),
-            Vec3::new(11.0, 4.2, 19.0),
-            &stone,
-        );
-        for s in [-1.0f32, 1.0] {
-            b.box_rot(
-                Vec3::new(x + s * 2.9, 5.15, 140.0),
-                Vec3::new(6.8, 0.26, 20.4),
-                Quat::from_rotation_z(-s * 0.42),
-                roof,
-            );
-        }
-        b.box_at(Vec3::new(*x, 6.35, 140.0), Vec3::new(0.7, 0.3, 20.4), roof);
-        // Local al sur: rótulo propio, toldo y terraza.
-        let signs = [
-            b.pal.rotulo_cafe.clone(),
-            b.pal.rotulo_forn.clone(),
-            b.pal.rotulo_llibreria.clone(),
-        ];
-        let si = ((*x as usize + 3) / 20) % signs.len();
-        b.panel(
-            Vec3::new(*x, 3.85, 149.62),
-            6.4,
-            1.05,
-            Quat::IDENTITY,
-            &signs[si],
-        );
-        let awning = if si == 1 {
-            b.pal.awning_green.clone()
-        } else {
-            b.pal.awning_red.clone()
-        };
-        b.box_rot(
-            Vec3::new(*x, 3.15, 150.55),
-            Vec3::new(8.6, 0.10, 2.0),
-            Quat::from_rotation_x(0.32),
-            &awning,
-        );
-        shopfront(b, Vec3::new(*x, 0.0, 149.55), 7.2, 2.9, 0.0);
-        terrace(b, *x - 2.2, 153.2, 0.0, true);
-        terrace(b, *x + 2.2, 153.2, 0.0, false);
-        for dz in [-6.0f32, 0.0, 6.0] {
-            for sgn in [-1.0f32, 1.0] {
-                b.box_at(
-                    Vec3::new(x + sgn * 5.52, 1.9, 140.0 + dz),
-                    Vec3::new(0.08, 2.85, 3.2),
-                    &b.pal.white.clone(),
-                );
-                shopfront(b, Vec3::new(x + sgn * 5.57, 0.6, 140.0 + dz), 2.9, 2.6, sgn * std::f32::consts::FRAC_PI_2);
-            }
-        }
+    for x in PAVILIONS {
+        halls::pavilion(b, x, ((x as usize + 3) / 20) % 3);
+        terrace(b, x - 2.2, 153.2, 0.0, true);
+        terrace(b, x + 2.2, 153.2, 0.0, false);
     }
 }
 
@@ -1451,13 +1408,9 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
     for i in 0..3 {
         let x = cx - 4.6 + i as f32 * 5.0;
         let z = cz + 8.32;
-        shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0);
-        b.box_rot(
-            Vec3::new(x, 3.75, z + 0.85),
-            Vec3::new(4.8, 0.10, 1.9),
-            Quat::from_rotation_x(0.32),
-            &b.pal.awning_red.clone(),
-        );
+        shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0, 1.8);
+        let cloth = b.pal.awning_red.clone();
+        b.awning(Vec3::new(x, 3.75, z + 0.85), Vec3::new(4.8, 0.06, 1.9), Quat::from_rotation_x(0.32), &cloth);
         b.panel(Vec3::new(x, 4.55, z + 0.08), 4.2, 0.7, Quat::IDENTITY, &signs[i % signs.len()]);
         terrace(b, x, z + 3.4, 0.0, i % 2 == 0);
     }

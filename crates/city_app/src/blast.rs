@@ -94,7 +94,7 @@ impl Cover<'_, '_> {
         let blocks = |e: Entity| {
             self.walls.contains(e)
                 || self.bodies.get(e).is_ok_and(|(b, prop)| {
-                    *b == RigidBody::Static && prop.is_none_or(|p| matches!(p.kind, PropKind::Panel | PropKind::Shelter | PropKind::Facade))
+                    *b == RigidBody::Static && prop.is_none_or(|p| matches!(p.kind, PropKind::Panel | PropKind::Shelter | PropKind::Facade | PropKind::Roof))
                 })
         };
         let filter = SpatialQueryFilter::from_excluded_entities([target]);
@@ -266,6 +266,9 @@ fn drop_unsupported(
             // Cada bloque se vence hacia un lado distinto.
             let turn = noise(Vec3::splat(e.index_u32() as f32), 3) * std::f32::consts::TAU;
             topple(&mut commands, e, b, Vec3::new(turn.cos(), 0.0, turn.sin()));
+            if matches!(b.kind, PropKind::Facade | PropKind::Roof) {
+                commands.entity(e).insert(FallingPanel(0.0));
+            }
         }
     }
 }
@@ -373,7 +376,7 @@ fn crush_props(
     }
     let dt = time.delta_secs();
     for (e, t, b, mut vida, fallen) in &mut props {
-        if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Panel | PropKind::Hedge) {
+        if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Panel | PropKind::Hedge | PropKind::Facade | PropKind::Roof) {
             continue;
         }
         // Lo que ya ha caído se queda tendido: si no, el tronco desaparecía al instante.
@@ -473,7 +476,7 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
     let flat = dir.with_y(0.0).normalize_or(Vec3::X);
     // La estatua conserva sus cajas; árboles y farolas caen como un poste
     // tan largo como se ven (de pie solo chocaba la base del tronco).
-    let col = if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Facade) {
+    let col = if matches!(b.kind, PropKind::Statue | PropKind::Stone | PropKind::Facade | PropKind::Roof | PropKind::Awning) {
         boxes_collider(&b.boxes)
     } else {
         let len = (b.height_m * 0.9).max(1.0);
@@ -486,13 +489,18 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
     };
     let Some(col) = col else { return };
     // El paño, algo encogido, sale sin rozar a sus vecinos.
-    let col = if b.kind == PropKind::Facade {
+    let panel = matches!(b.kind, PropKind::Facade | PropKind::Roof);
+    let col = if panel {
         let small: Vec<PropBox> = b.boxes.iter().map(|x| PropBox { size: x.size * Vec3::new(0.86, 0.86, 1.0), ..*x }).collect();
         boxes_collider(&small).unwrap_or(col)
     } else {
         col
     };
-    let omega = if b.kind == PropKind::Facade { 0.55 } else { 0.9 };
+    let omega = match b.kind {
+        PropKind::Facade => 0.55,
+        PropKind::Roof | PropKind::Awning => 0.2,
+        _ => 0.9,
+    };
     commands.entity(e).insert((
         RigidBody::Dynamic,
         col,
@@ -509,8 +517,7 @@ fn topple(commands: &mut Commands, e: Entity, b: &Breakable, dir: Vec3) {
 const FACADE_SHARDS: usize = 11;
 
 /// Un paño se rompe como un muro: trozos irregulares que encajan entre sí.
-fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
-    let Some(bx) = b.boxes.first() else { return };
+fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &PropBox, dir: Vec3, speed: f32) {
     let frame = *t * Transform::from_translation(bx.center).with_rotation(bx.rot);
     let mut k = 0;
     let mut rnd = || {
@@ -518,8 +525,20 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Ve
         noise(t.translation, 100 + k)
     };
     let at = Vec2::new(rnd() - 0.5, rnd() - 0.5) * bx.size.truncate() * 0.6;
-    let seeds = city_physics::fracture::seeds(bx.size.x, bx.size.y, FACADE_SHARDS, Some(at), &mut rnd);
-    let thick = bx.size.z * 0.8;
+    let glass = b.kind == PropKind::Glass;
+    // Un paño normal ronda los 9 m²; los pequeños, menos trozos.
+    let shards = match b.kind {
+        PropKind::Glass => 14,
+        PropKind::Roof => ((bx.size.x * bx.size.y * 0.55) as usize).clamp(4, 20),
+        _ => ((bx.size.x * bx.size.y * 1.2) as usize).clamp(4, FACADE_SHARDS),
+    };
+    let (back, side) = match b.kind {
+        PropKind::Glass => (b.color, [0.62, 0.76, 0.78]),
+        PropKind::Roof => ([0.33, 0.24, 0.17], [0.46, 0.27, 0.20]),
+        _ => ([0.74, 0.70, 0.62], city_stream::BRICK),
+    };
+    let seeds = city_physics::fracture::seeds(bx.size.x, bx.size.y, shards, Some(at), &mut rnd);
+    let thick = if glass { 0.03 } else { bx.size.z * 0.8 };
     let mass = b.kind.mass_kg() / (bx.size.x * bx.size.y).max(0.1);
     for cell in city_physics::fracture::voronoi(bx.size.x, bx.size.y, &seeds) {
         let (min, max) = cell.outline.iter().fold((Vec2::MAX, Vec2::MIN), |(a, b), p| (a.min(*p), b.max(*p)));
@@ -545,8 +564,8 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Ve
                 outline: cell.outline.iter().map(|p| p.to_array()).collect(),
                 thick,
                 front,
-                back: [0.74, 0.70, 0.62],
-                side: city_stream::BRICK,
+                back,
+                side,
             },
             Transform::from_translation(pos).with_rotation(frame.rotation),
             Visibility::default(),
@@ -591,7 +610,12 @@ fn burst_leaves(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3
 /// Cambia el objeto por trozos y polvo de su color.
 fn shatter(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, speed: f32) {
     match b.kind {
-        PropKind::Facade => return shatter_facade(commands, t, b, dir, speed),
+        PropKind::Facade | PropKind::Roof | PropKind::Glass => {
+            for bx in &b.boxes {
+                shatter_facade(commands, t, b, bx, dir, speed);
+            }
+            return;
+        }
         PropKind::Hedge => return burst_leaves(commands, t, b, dir, speed),
         PropKind::Planter => burst_leaves(commands, t, b, dir, speed),
         _ => {}

@@ -36,7 +36,7 @@ pub struct Obstacles<'w, 's> {
 
 /// Lo que se ve a través en vez de empujar la cámara.
 pub fn thin(kind: PropKind) -> bool {
-    matches!(kind, PropKind::Lamp | PropKind::Tree | PropKind::Clock | PropKind::Parasol | PropKind::Bollard | PropKind::Chair)
+    matches!(kind, PropKind::Lamp | PropKind::Post | PropKind::Tree | PropKind::Clock | PropKind::Parasol | PropKind::Bollard | PropKind::Chair)
 }
 
 impl Obstacles<'_, '_> {
