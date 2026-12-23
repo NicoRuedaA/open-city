@@ -27,9 +27,9 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 | Aire | La resistencia se duplica al soltar el gas; la presión contra el suelo crece con la velocidad |
 | Saltos | Cae antes, no da volteretas, se alinea con el suelo y no se balancea al aterrizar |
 | Choques | Dirección floja 1 s; contra un muro no rebota ni se da la vuelta; con gas y volante se despega solo |
-| Choque con el tráfico | El otro coche sale despedido y girando; quien embiste conserva entre el 60 y el 80 % de la velocidad. El autobús sí lo para |
+| Choque con el tráfico | El otro coche sale empujado y girando, sin despegar del suelo, y frena en unos 10-25 m. Quien embiste conserva unos dos tercios de la velocidad; menos de frente o con un utilitario. El autobús sí lo para |
 | Nitro (Mayús) | Empuja desde el chasis, así que se nota también girando y en marchas largas. Pide gas y 16 km/h; al soltarlo espera 1 s. Recarga en marcha a cualquier velocidad: de 40 s despacio a 15 s muy rápido |
-| Cámara lenta (C) | El mundo va al 35 %; el coche gira más y al instante y se pega al suelo. Se llena en 2 s de derrape a más de 56 km/h y 30° |
+| Cámara lenta (C) | El mundo va al 35 %; el coche gira más y al instante y se pega al suelo. Se llena en 2 s de derrape a más de 56 km/h y 30°. Cada vez hay que volver a pulsar C |
 | Salida perfecta | Parado, Espacio y W; al soltar Espacio con la barra del motor en verde, 4,5 s de empuje máximo o hasta 97 km/h |
 
 ## Coches
@@ -52,7 +52,7 @@ Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 - **Puntas recortadas:** el mapa actual mide 512 m de largo. El autobús conserva su peso y su tope de 60 km/h.
 - **Referencia de sensaciones:** el vídeo que eligió Nico (`youtube.com/watch?v=ZdP1qP8nfII`), rebajado a los coches y
   calles de aquí. De ahí salen los choques, las esquinas, la cámara baja, los bordes borrosos y las estelas.
-- **Coches golpeados:** pesan la cuarta parte y agarran la mitad mientras están sueltos (`crash.rs`); al subirse uno
+- **Coches golpeados:** pesan un tercio, pero agarran casi lo normal, mientras están sueltos (`crash.rs`); al subirse uno
   recuperan lo suyo. Tras 12 s parados y fuera de la vista vuelven a circular. Por debajo de 9 km/h de diferencia es un
   roce y no salen de su ruta; una patrulla aguanta hasta 29 km/h.
 - **Recargas:** el nitro también se llena derrapando (5 s) y la cámara lenta desde 100 km/h (y no 161): aquí hay pocas rectas.

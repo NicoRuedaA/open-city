@@ -53,22 +53,37 @@ const CAR_M: Vec3 = Vec3::new(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M);
 #[test]
 fn hitting_traffic_throws_it_and_keeps_the_player_moving() {
     for spec in [VehicleSpec::COMPACT, VehicleSpec::SUV, VehicleSpec::SPORT] {
-        for (name, own, head_on, side, keep) in [("alcance parado", 0.0, false, 0.0, 0.55), ("esquina parado", 0.0, false, 1.2, 0.6), ("de frente", 8.0, true, 0.0, 0.35), ("de frente de refilón", 8.0, true, 1.2, 0.5)] {
+        for (name, own, head_on, side, keep) in [("alcance parado", 0.0, false, 0.0, 0.5), ("esquina parado", 0.0, false, 1.2, 0.55), ("de frente", 8.0, true, 0.0, 0.35), ("de frente de refilón", 8.0, true, 1.2, 0.45)] {
             let (mut app, me, other, fwd) = crash(spec, CAR_M, 75.0, own, head_on, side);
             let (mut low, mut tilt, mut spin) = (f32::MAX, 1.0f32, 0.0f32);
+            let start = app.world().get::<Transform>(other).unwrap().translation;
+            let (mut rise, mut lean, mut fastest) = (0.0f32, 1.0f32, 0.0f32);
             for _ in 0..75 {
                 app.world_mut().get_mut::<VehicleIntent>(me).unwrap().throttle = 1.0;
                 app.update();
                 let w = app.world();
                 low = low.min(w.get::<LinearVelocity>(me).unwrap().0.dot(fwd));
                 tilt = tilt.min((w.get::<Transform>(me).unwrap().rotation * Vec3::Y).y);
+                let o = w.get::<Transform>(other).unwrap();
+                rise = rise.max(o.translation.y - VehicleSpec::SEDAN.rest_y_m);
+                lean = lean.min((o.rotation * Vec3::Y).y);
+                fastest = fastest.max(w.get::<LinearVelocity>(other).unwrap().0.length());
                 spin = spin.max(w.get::<AngularVelocity>(other).map_or(0.0, |a| a.0.y.abs()));
             }
+            // Sin nadie que lo empuje, hasta que se pare.
+            app.world_mut().despawn(me);
+            let mut stop_s = 0.0;
+            while app.world().get::<LinearVelocity>(other).unwrap().0.length() > 0.5 && stop_s < 10.0 {
+                app.update();
+                stop_s += 1.0 / 60.0;
+            }
             let w = app.world();
-            let thrown = w.get::<LinearVelocity>(other).unwrap().0.length();
-            println!("== {:<12} {name:<20} de 75 a {:3.0} km/h; el otro sale a {:3.0}, giro {spin:.1} rad/s, inclinación {tilt:.2}", spec.name, low * 3.6, thrown * 3.6);
+            let far = w.get::<Transform>(other).unwrap().translation.distance(start);
+            println!("== {:<12} {name:<20} de 75 a {:3.0} km/h; el otro: {:3.0} km/h, sube {rise:.2} m, vuelco {lean:.2}, giro {spin:.1} rad/s, para a {far:.0} m ({stop_s:.1} s después)", spec.name, low * 3.6, fastest * 3.6);
             assert!(w.get::<Knocked>(other).is_some() && w.get::<AiCar>(other).is_none(), "sale del tráfico");
             assert!(low * 3.6 > 75.0 * keep, "{} {name}: baja a {:.0} km/h", spec.name, low * 3.6);
+            // Con peso: no vuela ni resbala media calle.
+            assert!(rise < 0.1 && lean > 0.93 && far < 28.0, "{} {name}: sube {rise:.2} m, para a {far:.0} m", spec.name);
             assert!(tilt > 0.8, "{} {name}: vuelca", spec.name);
         }
     }

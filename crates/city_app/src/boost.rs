@@ -65,9 +65,15 @@ fn slow_motion(
 ) {
     let dt = real.delta_secs().min(0.1);
     let car = driving.0.and_then(|e| cars.get(e).ok());
-    let want = car.is_some() && (keys.pressed(KeyCode::KeyC) || demo_wants(clock.elapsed_secs()));
-    // Para empezar pide algo de carga: sin ella parpadearía al agotarse.
-    slow.active = want && slow.charge > if slow.active { 0.0 } else { 0.1 };
+    let demo = demo_wants(clock.elapsed_secs());
+    // Cada vez pide pulsar C de nuevo: con la tecla aún pulsada, derrapar la
+    // rellenaba y se volvía a encender sola.
+    slow.active = car.is_some()
+        && if slow.active {
+            slow.charge > 0.0 && (keys.pressed(KeyCode::KeyC) || demo)
+        } else {
+            slow.charge > 0.1 && (keys.just_pressed(KeyCode::KeyC) || demo)
+        };
     if slow.active {
         slow.charge = (slow.charge - dt / SLOW_S).max(0.0);
     } else if let Some(v) = car {
@@ -382,6 +388,8 @@ mod tests {
             .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<SlowMotion>()
+            // Como el juego: «recién pulsada» dura un fotograma.
+            .add_systems(Last, |mut keys: ResMut<ButtonInput<KeyCode>>| keys.clear())
             .add_systems(Update, slow_motion);
         let car = app.world_mut().spawn(Vehicle::default()).id();
         app.insert_resource(Driving(Some(car)));
@@ -398,6 +406,11 @@ mod tests {
         let back = app.world().resource::<Time<Fixed>>().timestep();
         assert!(back.abs_diff(step) < Duration::from_micros(1), "{back:?}");
         app.world_mut().get_mut::<Vehicle>(car).unwrap().show = 1.0;
+        for _ in 0..130 {
+            app.update();
+            assert!(!app.world().resource::<SlowMotion>().active, "derrapar con la C aún pulsada no la vuelve a encender");
+        }
+        app.world_mut().resource_mut::<SlowMotion>().charge = 0.0;
         app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release_all();
         (0..130).for_each(|_| app.update());
         assert!(app.world().resource::<SlowMotion>().charge > 0.95, "2 s de derrape la llenan");

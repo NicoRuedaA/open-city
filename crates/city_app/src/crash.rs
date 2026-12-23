@@ -14,12 +14,13 @@ use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 
 /// Peso y agarre del coche golpeado respecto a los suyos. Con esto quien
-/// embiste conserva entre la mitad y tres cuartos de su velocidad.
-const LIGHT: f32 = 0.25;
-const LOOSE: f32 = 0.45;
-/// Giro (rad/s) por m/s de choque y metro descentrado, y salto (parte de la velocidad).
-const SPIN: f32 = 0.16;
-const HOP: f32 = 0.06;
+/// embiste conserva unos dos tercios de su velocidad (con más peso lo clavaría).
+const LIGHT: f32 = 0.3;
+const LOOSE: f32 = 0.9;
+/// Tras el golpe, tiempo (s) sin despegar del suelo: volando parecería de cartón.
+const HEAVY_S: f32 = 0.6;
+/// Giro (rad/s) por m/s de choque y metro descentrado.
+const SPIN: f32 = 0.09;
 /// Velocidad de encuentro (m/s) que saca a un coche de su ruta; por debajo es
 /// un roce de atasco. Una patrulla aguanta más: lleva a los agentes dentro.
 const KNOCK_MS: f32 = 2.5;
@@ -38,6 +39,8 @@ pub struct Knocked {
     still_s: f32,
     /// Dirección y velocidad del que viene, hasta que lo toca.
     coming: Option<Vec3>,
+    /// Lo que queda de [`HEAVY_S`].
+    heavy_s: f32,
 }
 
 /// Devuelve al coche golpeado su peso y agarre: al subirse vuelve a ser normal.
@@ -90,7 +93,7 @@ pub fn knock_traffic(
             }
             let whole = who.map_or_else(|| spec_for(col), |c| c.0);
             let light = VehicleSpec { mass_kg: whole.mass_kg * LIGHT, grip: whole.grip * LOOSE, ..whole };
-            let knocked = Knocked { sim: ai.sim, y: ai.y, size, patrol, still_s: 0.0, coming: Some(meet) };
+            let knocked = Knocked { sim: ai.sim, y: ai.y, size, patrol, still_s: 0.0, coming: Some(meet), heavy_s: 0.0 };
             if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, at, light, f32::INFINITY).is_none() {
                 continue;
             }
@@ -103,17 +106,27 @@ pub fn knock_traffic(
     }
 }
 
-/// Al tocarlo, el golpeado gira según lo descentrado del golpe y da un salto.
+/// Al tocarlo, el golpeado gira según lo descentrado del golpe, sin levantarse.
 /// La física sola lo empuja de lado sin apenas girarlo.
-pub fn spin_out(mut hits: MessageReader<CollisionStart>, mut cars: Query<(&mut Knocked, &Transform, &mut LinearVelocity, &mut AngularVelocity)>, others: Query<&Transform, With<Vehicle>>) {
+pub fn spin_out(time: Res<Time>, mut hits: MessageReader<CollisionStart>, mut cars: Query<(&mut Knocked, &Transform, &mut LinearVelocity, &mut AngularVelocity)>, others: Query<&Transform, With<Vehicle>>) {
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
-            let (Ok((mut k, t, mut lv, mut av)), Ok(o)) = (cars.get_mut(e), others.get(other)) else { continue };
+            let (Ok((mut k, t, _, mut av)), Ok(o)) = (cars.get_mut(e), others.get(other)) else { continue };
             let Some(meet) = k.coming.take() else { continue };
             // El golpe cae a medio camino entre los dos centros.
             let lever = ((o.translation - t.translation) * 0.5).cross(meet.normalize_or_zero()).y;
             av.0.y += lever * meet.length() * SPIN;
-            lv.0.y += meet.length() * HOP;
+            k.heavy_s = HEAVY_S;
+        }
+    }
+    for (mut k, t, mut lv, mut av) in &mut cars {
+        if k.heavy_s > 0.0 {
+            k.heavy_s -= time.delta_secs();
+            lv.0.y = lv.0.y.min(0.0);
+            // Gira sobre sí mismo, pero no cabecea.
+            let up = t.rotation * Vec3::Y;
+            let spin = up * av.0.dot(up);
+            av.0 = spin + (av.0 - spin) * 0.7;
         }
     }
 }
