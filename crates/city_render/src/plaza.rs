@@ -49,11 +49,13 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 
 use crate::facade_materials::{own_texture, polyhaven_texture};
 
+mod awnings;
 mod facades;
 mod furniture;
 mod garden;
 mod halls;
 mod monument;
+mod park;
 mod skyline;
 mod streets;
 
@@ -78,7 +80,6 @@ struct Group {
 pub const MASONRY: [f32; 3] = [0.62, 0.56, 0.47];
 
 struct Palette {
-    sand: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
     iron: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
@@ -109,7 +110,6 @@ struct Palette {
     pintura_bus: Handle<StandardMaterial>,
     tapa: Handle<StandardMaterial>,
     acera: Handle<StandardMaterial>,
-    cesped: Handle<StandardMaterial>,
     seto_tex: Handle<StandardMaterial>,
     furniture: FurnitureMaterials,
     garden: GardenMaterials,
@@ -131,9 +131,7 @@ struct Palette {
     cubierta_gris: Handle<StandardMaterial>,
     cubierta_marron: Handle<StandardMaterial>,
     crema_oscura: Handle<StandardMaterial>,
-    cesped_seco: Handle<StandardMaterial>,
-    awning_red: Handle<StandardMaterial>,
-    awning_green: Handle<StandardMaterial>,
+    lona: Handle<StandardMaterial>,
     playground_rubber: Handle<StandardMaterial>,
     playground_teal: Handle<StandardMaterial>,
     playground_rust: Handle<StandardMaterial>,
@@ -366,14 +364,6 @@ impl Builder<'_, '_, '_> {
         }
         let tf = Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw));
         self.commands.spawn((PlazaPiece, Mesh3d(self.meshes.add(mesh)), MeshMaterial3d(material.clone()), tf)).id()
-    }
-
-    /// Toldo con cuerpo: la cámara no lo atraviesa y una explosión lo suelta.
-    fn awning(&mut self, at: Vec3, size: Vec3, rot: Quat, material: &Handle<StandardMaterial>) -> Entity {
-        self.prop(PropKind::Awning, at, size.x, |b| {
-            b.box_rot(at, size, rot, material);
-            b.collider_rot(at, size, rot);
-        })
     }
 
     /// Pieza del kit modular: malla compartida por clave, instanciada en
@@ -673,7 +663,6 @@ pub fn spawn_plaza(
     assets: &AssetServer,
 ) -> Vec<(Vec3, Vec3, Quat)> {
     let pal = Palette {
-        sand: mat(materials, 0.52, 0.46, 0.36, 1.0),
         stone: mat(materials, 0.78, 0.73, 0.63, 0.92),
         iron: mat(materials, 0.16, 0.17, 0.18, 0.6),
         wood: mat(materials, 0.52, 0.36, 0.22, 0.85),
@@ -716,7 +705,6 @@ pub fn spawn_plaza(
             ..default()
         }),
         acera: tex_mat(materials, assets, "acera_gris", Vec2::ONE, Color::WHITE),
-        cesped: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.52, 0.60, 0.46)),
         // Seto de parque: misma hoja fina que el del monumento, un
         // punto más verde y oscuro. La UV del barrido va en metros/0,9,
         // así que el ritmo es 1 (antes césped a 2x: grano sin hoja).
@@ -759,9 +747,7 @@ pub fn spawn_plaza(
         cubierta_gris: tex_mat(materials, assets, "acera_gris", Vec2::splat(0.7), Color::srgb(0.62, 0.60, 0.56)),
         cubierta_marron: own_mat(materials, assets, "teja", 3.6, Color::srgb(0.76, 0.70, 0.66)),
         crema_oscura: tex_mat(materials, assets, "crema_curvo", Vec2::splat(0.63), Color::srgb(0.78, 0.70, 0.60)),
-        cesped_seco: tex_mat(materials, assets, "cesped", Vec2::ONE, Color::srgb(0.82, 0.76, 0.52)),
-        awning_red: mat(materials, 0.52, 0.16, 0.14, 0.9),
-        awning_green: mat(materials, 0.16, 0.34, 0.26, 0.9),
+        lona: materials.add(awnings::canvas(assets, Color::WHITE)),
         playground_rubber: mat(materials, 0.30, 0.42, 0.42, 1.0),
         playground_teal: mat(materials, 0.20, 0.36, 0.36, 0.85),
         playground_rust: mat(materials, 0.48, 0.30, 0.22, 0.9),
@@ -791,6 +777,7 @@ pub fn spawn_plaza(
     monument_garden(&mut b);
     landmarks(&mut b);
     planting(&mut b);
+    park::park(&mut b);
     streets::grime(&mut b);
     let raised = b.raised;
     // Habitación piloto amueblada (Poly Haven CC0) en la planta baja de
@@ -820,45 +807,18 @@ fn ellipse_pts(cx: f32, cz: f32, rx: f32, rz: f32, n: usize) -> Vec<(f32, f32)> 
 /// WNW-ESE cruzando el centro y jardín del monumento al sur de la avenida.
 /// Pavimento de losas grises grandes (fotos a pie), no crema.
 fn ground(b: &mut Builder) {
-    let sand = b.pal.sand.clone();
     let cream = b.pal.acera.clone();
-    let lawn = b.pal.cesped.clone();
     // Calzadas, aceras y mediana; encima van el parque y las explanadas.
     streets::streets(b);
 
     // Parc de ses Estacions: dos franjas de césped N-S, paseo central y
     // caminos diagonales como en la aérea.
-    b.slab(378.0, 12.6, 424.9, 100.0, 0.0, 0.04, &sand);
-    b.slab(381.0, 14.0, 401.0, 96.0, 0.006, 0.04, &lawn);
-    b.slab(411.0, 14.0, LAWN_EAST, 96.0, 0.006, 0.04, &lawn);
     b.slab(401.0, 12.3, 411.0, 102.0, 0.01, 0.04, &cream);
-    // Caminos irregulares según la aérea: diagonales quebradas y un
-    // transversal ondulado, no la X simétrica de la iteración anterior.
-    let paths: &[&[(f32, f32)]] = &[
-        &[(382.0, 92.0), (390.0, 78.0), (397.0, 68.0), (401.0, 58.0)],
-        &[(383.0, 34.0), (392.0, 44.0), (398.0, 56.0), (401.0, 66.0)],
-        &[(430.0, 84.0), (422.0, 72.0), (415.0, 64.0), (411.0, 56.0)],
-        &[(429.0, 30.0), (421.0, 42.0), (414.0, 52.0), (411.0, 62.0)],
-        &[(381.0, 50.0), (392.0, 52.5), (406.0, 51.0), (420.0, 53.5), (431.0, 51.0)],
-        &[(384.0, 14.0), (394.0, 24.0), (401.0, 34.0)],
-        &[(428.0, 14.0), (419.0, 25.0), (411.0, 36.0)],
-    ];
-    for path in paths {
+    // El suelo de hierba y tierra lo pone `park::park`, ya con los árboles.
+    for path in park::PATHS {
         for w in path.windows(2) {
-            b.strip(park_x(w[0]), park_x(w[1]), 2.4, 0.015, 0.03, &cream);
+            b.strip(park_x(w[0]), park_x(w[1]), park::PATH_W, 0.015, 0.03, &cream);
         }
-    }
-    // Manchas de césped seco y tierra que rompen el verde plano.
-    let seco = b.pal.cesped_seco.clone();
-    let soil = b.pal.soil.clone();
-    for (pts, m) in [
-        (vec![(383.0, 16.0), (397.0, 18.0), (399.0, 30.0), (386.0, 34.0), (382.0, 26.0)], &seco),
-        (vec![(414.0, 66.0), (428.0, 68.0), (430.0, 80.0), (418.0, 84.0), (412.0, 76.0)], &seco),
-        (vec![(384.0, 72.0), (396.0, 74.0), (398.0, 86.0), (388.0, 92.0), (382.0, 84.0)], &soil),
-        (vec![(415.0, 16.0), (427.0, 20.0), (428.0, 32.0), (417.0, 36.0), (412.0, 26.0)], &soil),
-    ] {
-        let pts: Vec<_> = pts.into_iter().map(park_x).collect();
-        b.prism(&pts, 0.010, 0.03, m);
     }
     playground(b);
     // Hiladas oscuras en las explanadas del Intermodal, los pabellones y la
@@ -1393,8 +1353,7 @@ fn louver_tower(b: &mut Builder, cx: f32, cz: f32) {
         let x = cx - 4.6 + i as f32 * 5.0;
         let z = cz + 8.32;
         shopfront(b, Vec3::new(x, 0.0, z + 0.08), 4.4, 3.4, 0.0, 1.8);
-        let cloth = b.pal.awning_red.clone();
-        b.awning(Vec3::new(x, 3.75, z + 0.85), Vec3::new(4.8, 0.06, 1.9), Quat::from_rotation_x(0.32), &cloth);
+        b.awning(Vec3::new(x, 3.75, z + 0.97), Vec2::new(4.8, 1.9), 0.32, awnings::RED);
         b.panel(Vec3::new(x, 4.55, z + 0.08), 4.2, 0.7, Quat::IDENTITY, &signs[i % signs.len()]);
         terrace(b, x, z + 3.4, 0.0, i % 2 == 0);
     }

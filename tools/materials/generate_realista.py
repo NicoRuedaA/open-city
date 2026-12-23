@@ -12,9 +12,12 @@ hoyos, cantos gastados, chorretones). Escribe en assets/materials/propios/:
   y enfoscado viejo de calle. Son de tono neutro: el color lo pone el juego
   (media lineal 0,8; ver `NEUTRAL`).
 - `ladrillo_*`, `hormigon_*`: las mismas capas de los escombros, sueltas.
+- `suelo_parque_*`: césped y tierra pisada, dos capas con su altura en el azul
+  del arm. El orden es el de `lawn.wesl`.
+- `lona_*`: lona de toldo, de tono neutro.
 - `suciedad_*`: hoja de 4×4 manchas de suelo con transparencia.
 
-Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra suciedad interiores fachada]
+Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra suciedad interiores fachada parque lona]
 Requiere numpy, ffmpeg y KTX-Software (ver import_polyhaven.py).
 """
 import hashlib, json, subprocess, sys, tempfile
@@ -622,6 +625,112 @@ def fachada(tmp, n=2048, tile_m=6.0):
     save("fachada", [(neutral(c), nor, arm)], tmp)
 
 
+# ------------------------------------------------------------ parque y toldos
+PARK_M = 2.4
+
+
+def scatter_blades(n, tile_m, h, color, palette, count, length, width, seed, lift, lean=1.0):
+    """Pinta briznas sueltas, de la más baja a la más alta, sobre `h` y `color`."""
+    rng = np.random.default_rng(seed)
+    px = n / tile_m
+    L, w = rng.uniform(*length, count), rng.uniform(*width, count)
+    a, bend = rng.random(count) * 2 * np.pi, rng.normal(0, 0.7, count)
+    x, y, top = rng.random(count) * n, rng.random(count) * n, rng.uniform(0.45, 1.0, count) * lift
+    tone = pick(palette, rng.random(count).astype(np.float32)) * rng.normal(1, 0.10, (count, 1)).astype(np.float32)
+    along = np.linspace(0, 1, int(length[1] * px * 1.3) + 2, dtype=np.float32)
+    across = np.linspace(-1, 1, max(3, int(width[1] * px * 1.6) + 1), dtype=np.float32)
+    order = np.argsort(top)
+    for part in np.array_split(order, max(1, count // 6000)):
+        t, s = along[None, :, None], across[None, None, :]
+        ang = a[part, None, None] + bend[part, None, None] * t
+        r, half = L[part, None, None] * px * t * lean, w[part, None, None] * px / 2 * np.sqrt(np.clip(1 - t, 0, 1))
+        ix = np.floor(x[part, None, None] + r * np.cos(ang) - s * half * np.sin(ang)).astype(np.int64) % n
+        iy = np.floor(y[part, None, None] + r * np.sin(ang) + s * half * np.cos(ang)).astype(np.int64) % n
+        z = (top[part, None, None] * (0.25 + 0.75 * np.sin(np.clip(t * 1.9, 0, np.pi / 2)))).astype(np.float32) * (1 - 0.18 * s * s)
+        z = np.broadcast_to(z, ix.shape)
+        c = tone[part][:, None, None, :] * (0.50 + 0.62 * t[..., None]) * (1 - 0.12 * np.abs(s[..., None]) + 0.06 * s[..., None])
+        c = np.broadcast_to(c, (*ix.shape, 3))
+        flat, z, c = (iy * n + ix).ravel(), z.ravel(), c.reshape(-1, 3)
+        up = np.argsort(z, kind="stable")
+        flat, z, c = flat[up], z[up], c[up]
+        win = z > h.ravel()[flat]
+        h.reshape(-1)[flat[win]] = z[win]
+        color.reshape(-1, 3)[flat[win]] = c[win]
+
+
+def with_height(layer, h):
+    """La altura viaja en el azul del arm: decide quién asoma en las mezclas."""
+    c, nor, arm = layer
+    arm[..., 2] = np.clip(h, 0, 1)
+    return c, nor, arm
+
+
+def cesped(n=2048):
+    """Césped segado visto desde arriba, brizna a brizna."""
+    fine, mid, big = noise(n, 200, 900, 161, 0.3), noise(n, 12, 120, 162), noise(n, 1.5, 7, 163, 1.3)
+    h = np.zeros((n, n), np.float32) + 0.002
+    c = rgb(0.20, 0.17, 0.11) * (1 + 0.12 * fine + 0.10 * mid)[..., None]
+    green = [(0.24, 0.31, 0.11), (0.33, 0.42, 0.16), (0.40, 0.49, 0.20), (0.47, 0.53, 0.25), (0.52, 0.54, 0.29)]
+    straw = [(0.55, 0.47, 0.28), (0.68, 0.60, 0.38), (0.62, 0.56, 0.32)]
+    scatter_blades(n, PARK_M, h, c, straw, 9000, (0.02, 0.05), (0.0020, 0.0035), 164, 0.012)
+    scatter_blades(n, PARK_M, h, c, green, 95000, (0.022, 0.050), (0.0026, 0.0050), 165, 0.030)
+    scatter_blades(n, PARK_M, h, c, straw, 3500, (0.02, 0.045), (0.0018, 0.0030), 166, 0.031)
+    c = c * (1 + 0.07 * big + 0.05 * mid)[..., None]
+    c = mix(c, c * rgb(1.12, 1.02, 0.80), 0.5 * step(0.0, 1.8, big))
+    deep = hollow(h, PARK_M, (0.004, 0.012))
+    c = mix(c, c * 0.45, 0.7 * deep)
+    out = finish(c, blur(h, 0.8) * 0.55, 0.80 + 0.12 * deep, PARK_M, 0.8)
+    return with_height(out, h / 0.031)
+
+
+def tierra_parque(n=2048):
+    """Tierra pisada de parque: polvo, chinas, huellas borradas y pajas."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 200, 900, 171, 0.3), noise(n, 14, 140, 172, 0.9), noise(n, 1.5, 9, 173, 1.4)
+    h = 0.0035 * big + 0.0016 * mid + 0.0004 * fine
+    c = rgb(0.56, 0.46, 0.34) * (1 + 0.045 * fine + 0.05 * mid)[..., None]
+    c = mix(c, rgb(0.67, 0.58, 0.45), 0.55 * step(-0.2, 1.8, big + 0.35 * mid))
+    c = mix(c, rgb(0.40, 0.31, 0.22), 0.50 * step(0.3, 2.0, -big + 0.35 * mid))
+    for g, seed, keep, bump in [(150, 174, 0.40, 0.0016), (70, 175, 0.16, 0.0036), (30, 176, 0.07, 0.0075)]:
+        wx, wy = (x + 0.045 / g * noise(n, g, 5 * g, seed + 20)) % 1, (y + 0.045 / g * noise(n, g, 5 * g, seed + 30)) % 1
+        f1, _, _, _, who = cells(wx, wy, g, g, seed)
+        size = 0.18 + 0.22 * ((who * 31) % 1)
+        inside = step(size, size - 0.07, f1) * (who < keep)
+        h += bump * np.sqrt(np.clip(1 - (f1 / size) ** 2, 0, 1)) * inside
+        tone = pick([(0.50, 0.44, 0.36), (0.66, 0.60, 0.51), (0.76, 0.71, 0.62), (0.58, 0.47, 0.35)], (who * 97) % 1) * (1 + 0.05 * fine)[..., None]
+        c = mix(c, tone, 0.85 * inside)
+    level = np.clip(0.45 + h / 0.022, 0, 1)
+    blades = np.zeros_like(h)
+    straw = [(0.45, 0.36, 0.22), (0.64, 0.55, 0.36), (0.42, 0.43, 0.20)]
+    scatter_blades(n, PARK_M, blades, c, straw, 1500, (0.015, 0.045), (0.0014, 0.0026), 177, 0.004)
+    h = h + 0.5 * blades
+    c = mix(c, rgb(0.27, 0.20, 0.14), 0.45 * step(0.15, 0.8, hollow(h, PARK_M)))
+    return with_height(finish(c, h, 0.95 - 0.02 * mid, PARK_M, 0.8), level)
+
+
+def parque_suelo(tmp):
+    save("suelo_parque", [cesped(), tierra_parque()], tmp)
+
+
+def lona(tmp, n=1024, tile_m=1.6):
+    """Lona de toldo: trama, costuras, arrugas y chorretones de lluvia."""
+    x, y = grid(n)
+    fine, mid, big = noise(n, 120, 480, 181, 0.2), noise(n, 8, 90, 182), noise(n, 1.5, 8, 183, 1.4)
+    k = 2 * np.pi * 256
+    weave = 0.5 * np.sin(x * k) * np.cos(y * k)
+    fold = noise(n, 2, 22, 184, 1.5, (1.0, 4.0))
+    seam = np.abs(((x * 2 + 0.25) % 1) - 0.5) * tile_m / 2
+    ridge, stitch = step(0.011, 0.008, seam), step(0.0022, 0.0008, np.abs(seam - 0.0075)) * (np.sin(y * 2 * np.pi * 160) > -0.3)
+    run = step(0.8, 2.8, noise(n, 5, 60, 185, 0.8, (1.0, 9.0)) + 0.3 * mid)
+    c = rgb(0.90, 0.90, 0.89) * (1 + 0.035 * weave + 0.018 * fine + 0.020 * mid + 0.035 * big)[..., None]
+    c = mix(c, rgb(0.62, 0.59, 0.53), 0.26 * run + 0.18 * step(0.4, 2.2, big))
+    c = mix(c, c * 0.86, 0.6 * ridge)
+    c = mix(c, rgb(0.97, 0.96, 0.92), 0.5 * stitch)
+    h = 0.00016 * weave + 0.0022 * fold + 0.0003 * mid + 0.0009 * ridge - 0.0004 * stitch
+    c, nor, arm = finish(c, h, 0.86 + 0.03 * mid, tile_m, 0.5)
+    save("lona", [(neutral(c), nor, arm)], tmp)
+
+
 # ------------------------------------------------------------ suciedad
 def suciedad(tmp, n=512):
     """Hoja de 4×4 manchas. Por filas: aceite, grietas, chicles y goteos,
@@ -703,7 +812,7 @@ def suciedad(tmp, n=512):
 
 
 def main():
-    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "suciedad": suciedad, "interiores": interiores, "fachada": fachada}
+    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "suciedad": suciedad, "interiores": interiores, "fachada": fachada, "parque": parque_suelo, "lona": lona}
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or list(jobs):
         print(name)

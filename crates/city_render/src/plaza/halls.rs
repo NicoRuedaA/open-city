@@ -231,8 +231,8 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
         b.panel(Vec3::new(x, 3.85, Z1 + 0.02), 6.4, 1.05, Quat::IDENTITY, &sign);
     });
     b.rests(front, RestsOn::all(corners.iter().map(|e| (*e, 1.0)).collect()));
-    let cloth = if kind == 1 { b.pal.awning_green.clone() } else { b.pal.awning_red.clone() };
-    let awning = b.awning(Vec3::new(x, 3.15, 150.45), Vec3::new(8.6, 0.06, 2.0), Quat::from_rotation_x(0.32), &cloth);
+    let cloth = if kind == 1 { super::awnings::GREEN } else { super::awnings::RED };
+    let awning = b.awning(Vec3::new(x, 3.15, 150.45), Vec2::new(8.6, 2.0), 0.32, cloth);
     b.rests(awning, RestsOn::all(vec![(front, 1.0)]));
 
     // Cubierta: tres tramos por faldón, con sus tirantes de madera.

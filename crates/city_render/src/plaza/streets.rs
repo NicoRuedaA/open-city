@@ -147,16 +147,18 @@ impl Flat {
     }
 
     fn spawn(self, b: &mut Builder, material: &Handle<StandardMaterial>) {
-        if self.pos.is_empty() {
-            return;
+        if !self.pos.is_empty() {
+            b.piece(self.mesh(), material, Transform::default());
         }
+    }
+
+    fn mesh(self) -> Mesh {
         let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.pos);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uv);
         mesh.insert_indices(Indices::U32(self.idx));
-        let mesh = mesh.with_generated_tangents().expect("malla con normales y UV");
-        b.piece(mesh, material, Transform::default());
+        mesh.with_generated_tangents().expect("malla con normales y UV")
     }
 }
 
@@ -317,14 +319,15 @@ pub(super) fn streets(b: &mut Builder) {
         kerb(&mut stone, &outline, |p| KERB_Y + (RAMP_Y - KERB_Y) * ramp(p));
     }
     walk.spawn(b, &b.pal.baldosa.clone());
-    let mut grass = Flat::default();
     for span in ISLANDS {
         kerb(&mut stone, &island(span, MEDIAN_HALF), |_| ISLAND_KERB_Y);
-        grass.poly(&island(span, MEDIAN_HALF - 0.18), ISLAND_KERB_Y - 0.03, 4.0);
+        let (half, y) = (MEDIAN_HALF - 0.18, ISLAND_KERB_Y - 0.03);
+        let mut grass = Flat::default();
+        grass.poly(&island(span, half), y, 4.0);
+        park::strip(b, grass.mesh(), avenue, (span.0 + 0.4, span.1 - 0.4), half - 0.02, y);
         median_planting(b, span);
     }
     stone.spawn(b, &b.pal.bordillo.clone());
-    grass.spawn(b, &b.pal.cesped.clone());
 
     patches(b);
     markings(b, &graph);

@@ -233,18 +233,6 @@ def pale_hedge(seed):
         return alb[y][x], hgt[y][x], 1.0
     return fn
 
-def lawn(seed):
-    def fn(u, v, x, y):
-        n = fbm(u*14, v*14, seed)
-        blade = hash2(x//2, y//3, seed+4)
-        dry = max(0.0, fbm(u*5, v*5, seed+8) - 0.60) * 1.6
-        # v8: verde oliva apagado mediterráneo, no verde campo de golf
-        c = mix((58, 78, 38), (92, 110, 52), n)
-        c = mix(c, (128, 118, 72), min(0.55, dry))
-        c = shade(c, 0.82 + 0.36*blade)
-        return c, 0.4 + 0.6*blade, 1.0
-    return fn
-
 def rock(seed):
     def fn(u, v, x, y):
         n = fbm(u*7, v*7, seed)
@@ -444,7 +432,6 @@ def main():
         # Acera de losas grises rectangulares (v8: gris más oscuro)
         ("acera_gris", paving((96, 97, 98), (118, 118, 114), 3, 6,
                                {(2,4)}, 67, joint=(62,63,64)), 1.4),
-        ("cesped", lawn(71), 1.8),
         ("roca", rock(73), 3.2),
         ("agua", water_ripple(79), 1.0),
     ]

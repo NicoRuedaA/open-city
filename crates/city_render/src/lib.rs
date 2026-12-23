@@ -6,6 +6,7 @@ pub mod batch;
 pub mod destruction;
 pub mod facade_materials;
 pub mod interior;
+pub mod lawn;
 pub mod jagged;
 pub mod pile;
 pub mod roots;
@@ -48,6 +49,8 @@ impl Plugin for CityRenderPlugin {
                     fx.chunk_material = materials.add(rubble::material(&assets));
                 },
             );
+            bevy::asset::embedded_asset!(app, "lawn.wesl");
+            app.add_plugins(MaterialPlugin::<lawn::LawnMaterial>::default()).add_systems(Update, lawn::dress_lawn);
             bevy::asset::embedded_asset!(app, "water.wesl");
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
                 .add_systems(Update, (water::dress_pool, water::splash).chain());

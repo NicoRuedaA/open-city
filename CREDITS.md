@@ -91,11 +91,11 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
-Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celosía del Intermodal, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`. Los rótulos de tiendas y estaciones y los carteles de las paradas son dibujo propio (`tools/materials/import_polyhaven.py rotulos carteles`) con los tipos Noto (SIL OFL 1.1).
+Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celosía del Intermodal, teja, pavimento oscuro con piezas claras, acera gris, roca y agua del monumento) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`. Los rótulos de tiendas y estaciones y los carteles de las paradas son dibujo propio (`tools/materials/import_polyhaven.py rotulos carteles`) con los tipos Noto (SIL OFL 1.1).
 
 ## Materiales realistas propios (CC0)
 
-Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, interiores (parqué, baldosa hidráulica, azulejo, madera y pared pintada) y suciedad del suelo: texturas propias del proyecto, calculadas por `tools/materials/generate_realista.py` sin fotos ni material de terceros, licencia CC0-1.0. Hashes en `assets/materials/propios/manifiesto.json`.
+Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, interiores (parqué, baldosa hidráulica, azulejo, madera y pared pintada), césped y tierra del parque, lona de los toldos y suciedad del suelo: texturas propias del proyecto, calculadas por `tools/materials/generate_realista.py` sin fotos ni material de terceros, licencia CC0-1.0. Hashes en `assets/materials/propios/manifiesto.json`.
 
 ## Personajes Rocketbox
 

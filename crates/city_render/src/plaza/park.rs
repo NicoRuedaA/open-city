@@ -1,0 +1,295 @@
+//! Suelo del Parc de ses Estacions y de la mediana: hierba que clarea junto a
+//! los caminos y al pie de los árboles, y briznas sueltas cerca de la cámara.
+
+use super::*;
+use crate::lawn::LawnGround;
+use bevy::camera::visibility::VisibilityRange;
+use bevy::light::NotShadowCaster;
+
+type P = (f32, f32);
+
+/// Borde de lo ajardinado (x0, z0, x1, z1), con la tierra de los setos.
+const GROUND: [f32; 4] = [378.0, 12.6, 424.9, 100.0];
+/// Las dos franjas de césped.
+const LAWNS: [[f32; 4]; 2] = [[381.0, 14.0, 401.0, 96.0], [411.0, 14.0, LAWN_EAST, 96.0]];
+/// Paseo central, embaldosado: debajo no hace falta suelo.
+const PROMENADE: (f32, f32) = (401.4, 410.6);
+/// Suelo de caucho de la zona infantil.
+const PLAYGROUND_Z: f32 = 82.0;
+pub(super) const PATH_W: f32 = 2.4;
+const TOP_Y: f32 = 0.006;
+/// Separación entre puntos de la malla del suelo.
+const STEP_M: f32 = 0.4;
+
+/// Caminos irregulares según la aérea: diagonales quebradas y un transversal
+/// ondulado. Dibujados para una franja este de 20 m (ver `park_x`).
+pub(super) const PATHS: [&[P]; 7] = [
+    &[(382.0, 92.0), (390.0, 78.0), (397.0, 68.0), (401.0, 58.0)],
+    &[(383.0, 34.0), (392.0, 44.0), (398.0, 56.0), (401.0, 66.0)],
+    &[(430.0, 84.0), (422.0, 72.0), (415.0, 64.0), (411.0, 56.0)],
+    &[(429.0, 30.0), (421.0, 42.0), (414.0, 52.0), (411.0, 62.0)],
+    &[(381.0, 50.0), (392.0, 52.5), (406.0, 51.0), (420.0, 53.5), (431.0, 51.0)],
+    &[(384.0, 14.0), (394.0, 24.0), (401.0, 34.0)],
+    &[(428.0, 14.0), (419.0, 25.0), (411.0, 36.0)],
+];
+
+/// Calvas de tierra: centro y radios.
+const BALD: [(P, P); 4] = [((390.5, 81.0), (7.5, 9.0)), ((417.0, 26.0), (4.2, 9.0)), ((386.5, 58.5), (2.6, 3.4)), ((419.5, 63.0), (2.2, 3.0))];
+/// Donde el riego no llega: centro y radio.
+const DRY: [(P, f32); 3] = [((390.0, 25.0), 10.0), ((417.0, 74.0), 9.0), ((396.0, 48.0), 6.0)];
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Azar suave entre -1 y 1, con manchas de `size` metros.
+fn noise(p: Vec2, size: f32, seed: u32) -> f32 {
+    let q = p / size;
+    let (i, f) = (q.floor(), q - q.floor());
+    let f = f * f * (Vec2::splat(3.0) - 2.0 * f);
+    let at = |dx: f32, dy: f32| Rng::at(i + Vec2::new(dx, dy), seed).next();
+    let (a, b) = (at(0.0, 0.0).lerp(at(1.0, 0.0), f.x), at(0.0, 1.0).lerp(at(1.0, 1.0), f.x));
+    a.lerp(b, f.y) * 2.0 - 1.0
+}
+
+/// Números estables en [0, 1): el parque sale igual en cada partida.
+struct Rng(u32);
+
+impl Rng {
+    fn at(p: Vec2, seed: u32) -> Self {
+        Self((p.x as i32 as u32).wrapping_mul(0x9e37_79b1) ^ (p.y as i32 as u32).wrapping_mul(0x85eb_ca77) ^ seed.wrapping_mul(0xc2b2_ae3d))
+    }
+
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9);
+        let mut x = self.0;
+        x = (x ^ (x >> 16)).wrapping_mul(0x21f0_aaad);
+        x = (x ^ (x >> 15)).wrapping_mul(0x735a_2d97);
+        ((x ^ (x >> 15)) >> 8) as f32 / (1 << 24) as f32
+    }
+
+    fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.next()
+    }
+}
+
+/// Metros hasta el borde del camino más cercano; negativo si se pisa.
+fn to_path(p: Vec2) -> f32 {
+    let mut best = f32::MAX;
+    for path in PATHS {
+        for w in path.windows(2) {
+            let (a, b) = (Vec2::from(park_x(w[0])), Vec2::from(park_x(w[1])));
+            let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+            best = best.min(p.distance(a.lerp(b, t)));
+        }
+    }
+    best - PATH_W / 2.0
+}
+
+/// Metros que falta para salir del césped; negativo si ya se está fuera.
+fn inside_lawn(p: Vec2) -> f32 {
+    LAWNS.iter().map(|[x0, z0, x1, z1]| (p.x - x0).min(x1 - p.x).min(p.y - z0).min(z1 - p.y)).fold(f32::MIN, f32::max)
+}
+
+/// Cuánta tierra asoma en `p` (0..1).
+fn bareness(p: Vec2, trees: &[P]) -> f32 {
+    let n = 0.6 * noise(p, 2.6, 1) + 0.4 * noise(p, 0.9, 2);
+    let edge = smooth(0.35, -0.10, inside_lawn(p) + 0.25 * n);
+    let trodden = 0.62 * smooth(0.75, 0.0, to_path(p) + 0.45 * n);
+    let shade = trees.iter().map(|t| Vec2::from(*t).distance(p)).fold(f32::MAX, f32::min);
+    let shade = 0.85 * smooth(3.4, 1.5, shade + 0.9 * n);
+    let bald = BALD
+        .iter()
+        .map(|((x, z), (rx, rz))| smooth(-0.22, 0.30, 1.0 - ((p.x - x) / rx).hypot((p.y - z) / rz) + 0.42 * n))
+        .fold(0.0, f32::max);
+    let sparse = 0.42 * smooth(0.25, 0.75, noise(p, 5.5, 3) * 0.7 + n * 0.4);
+    edge.max(trodden).max(shade).max(bald).max(sparse)
+}
+
+fn dryness(p: Vec2) -> f32 {
+    let n = 0.6 * noise(p, 7.0, 4) + 0.4 * noise(p, 2.2, 5);
+    let spot = DRY.iter().map(|((x, z), r)| smooth(1.1, 0.3, p.distance(Vec2::new(*x, *z)) / r + 0.35 * n)).fold(0.0, f32::max);
+    (0.16 + 0.26 * n).max(0.75 * spot).clamp(0.0, 1.0)
+}
+
+/// Rejilla del suelo del parque con lo gastado de cada punto en el color.
+fn ground_mesh(trees: &[P]) -> Mesh {
+    let [x0, z0, x1, z1] = GROUND;
+    let (nx, nz) = (((x1 - x0) / STEP_M).ceil() as u32, ((z1 - z0) / STEP_M).ceil() as u32);
+    let (mut pos, mut col, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for j in 0..=nz {
+        for i in 0..=nx {
+            let p = Vec2::new(x0 + (x1 - x0) * i as f32 / nx as f32, z0 + (z1 - z0) * j as f32 / nz as f32);
+            pos.push([p.x, TOP_Y, p.y]);
+            uv.push([p.x, p.y]);
+            col.push([bareness(p, trees), dryness(p), 0.5 + 0.5 * noise(p, 3.1, 6), 1.0]);
+            let cell = x0 + (x1 - x0) * (i as f32 + 0.5) / nx as f32;
+            if i < nx && j < nz && !(PROMENADE.0..PROMENADE.1).contains(&cell) {
+                let (a, b) = (j * (nx + 1) + i, (j + 1) * (nx + 1) + i);
+                idx.extend([a, b, a + 1, a + 1, b, b + 1]);
+            }
+        }
+    }
+    let up = vec![[0.0, 1.0, 0.0]; pos.len()];
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, up)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
+        .with_inserted_indices(Indices::U32(idx))
+}
+
+/// Un trozo de césped con briznas, en metros.
+const PATCH_M: f32 = 4.0;
+/// Briznas por metro cuadrado donde la hierba está entera.
+const BLADES_M2: f32 = 170.0;
+/// Distancia a la que se van apagando.
+const BLADES_FAR_M: std::ops::Range<f32> = 17.0..25.0;
+
+/// Briznas de un cuadro: cada una es un triángulo que nace en el suelo.
+#[derive(Default)]
+struct Blades {
+    pos: Vec<[f32; 3]>,
+    nor: Vec<[f32; 3]>,
+    col: Vec<[f32; 4]>,
+}
+
+impl Blades {
+    /// `tall` es la altura media y `dry`, lo pajiza que sale.
+    fn push(&mut self, r: &mut Rng, root: Vec3, tall: f32, dry: f32) {
+        let a = r.range(0.0, std::f32::consts::TAU);
+        let side = Vec3::new(a.cos(), 0.0, a.sin()) * r.range(0.0035, 0.0060);
+        let lean = r.range(0.0, std::f32::consts::TAU);
+        let lean = Vec3::new(lean.cos(), 0.0, lean.sin()) * r.range(0.2, 0.9);
+        let tip = root + (Vec3::Y + lean) * tall * r.range(0.6, 1.25);
+        let straw = r.next() < 0.05 + 0.40 * dry;
+        let (green, straw_c) = (Vec3::new(0.058, 0.082, 0.020), Vec3::new(0.21, 0.165, 0.080));
+        let c = if straw { straw_c } else { green * Vec3::new(1.0 + 0.8 * dry, 1.0 + 0.3 * dry, 1.0) } * r.range(0.75, 1.30);
+        let n = (Vec3::Y + lean * 0.25).normalize().to_array();
+        for (p, light) in [(root - side, 0.45), (root + side, 0.45), (tip, 1.25)] {
+            self.pos.push(p.to_array());
+            self.nor.push(n);
+            self.col.push((c * light).extend(1.0).to_array());
+        }
+    }
+
+    fn spawn(self, b: &mut Builder, center: Vec3, material: &Handle<StandardMaterial>) {
+        if self.pos.is_empty() {
+            return;
+        }
+        let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col);
+        b.commands.spawn((
+            PlazaPiece,
+            Mesh3d(b.meshes.add(mesh)),
+            MeshMaterial3d(material.clone()),
+            Transform::from_translation(center),
+            NotShadowCaster,
+            VisibilityRange { start_margin: 0.0..0.0, end_margin: BLADES_FAR_M, use_aabb: false },
+        ));
+    }
+}
+
+/// Se ven por las dos caras, pero siempre con la luz de arriba, como el suelo.
+fn blade_material(b: &mut Builder) -> Handle<StandardMaterial> {
+    b.materials.add(StandardMaterial { perceptual_roughness: 0.75, reflectance: 0.25, cull_mode: None, ..default() })
+}
+
+/// Suelo del parque. Va después de plantar: la tierra asoma al pie de los
+/// árboles.
+pub(super) fn park(b: &mut Builder) {
+    let trees: Vec<P> = b.trees.iter().copied().filter(|t| (GROUND[0]..GROUND[2]).contains(&t.0) && (GROUND[1]..GROUND[3]).contains(&t.1)).collect();
+    let mesh = b.meshes.add(ground_mesh(&trees));
+    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), Transform::default()));
+
+    let material = blade_material(b);
+    for [x0, z0, x1, z1] in LAWNS {
+        let (nx, nz) = (((x1 - x0) / PATCH_M).round() as i32, ((z1 - z0) / PATCH_M).round() as i32);
+        let size = Vec2::new((x1 - x0) / nx as f32, (z1 - z0) / nz as f32);
+        for (i, j) in (0..nx).flat_map(|i| (0..nz).map(move |j| (i, j))) {
+            let corner = Vec2::new(x0, z0) + size * Vec2::new(i as f32, j as f32);
+            let center = corner + size / 2.0;
+            let mut r = Rng::at(corner, 7);
+            let mut blades = Blades::default();
+            for _ in 0..(size.x * size.y * BLADES_M2) as usize {
+                let p = corner + size * Vec2::new(r.next(), r.next());
+                if let Some(tall) = blade_height(p, &trees, &mut r) {
+                    let at = p - center;
+                    blades.push(&mut r, Vec3::new(at.x, 0.0, at.y), tall, dryness(p));
+                }
+            }
+            blades.spawn(b, Vec3::new(center.x, TOP_Y, center.y), &material);
+        }
+    }
+}
+
+/// Altura de una brizna en `p`, si ahí crece. La máquina no llega al borde.
+fn blade_height(p: Vec2, trees: &[P], r: &mut Rng) -> Option<f32> {
+    let border = to_path(p);
+    if border < 0.0 || (p.x > PROMENADE.1 && p.y > PLAYGROUND_Z - 0.1) || r.next() < bareness(p, trees) * 1.7 - 0.25 {
+        return None;
+    }
+    Some(0.034 + 0.030 * smooth(0.16, 0.02, border) + 0.010 * noise(p, 1.3, 8))
+}
+
+/// Césped de un tramo de mediana: malla ya recortada y su eje de briznas.
+pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P, (x0, x1): (f32, f32), half: f32, y: f32) {
+    let mesh = b.meshes.add(mesh);
+    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), Transform::default()));
+    let material = blade_material(b);
+    let n = ((x1 - x0) / PATCH_M).ceil() as i32;
+    let step = (x1 - x0) / n as f32;
+    for i in 0..n {
+        let from = x0 + step * i as f32;
+        let center = Vec2::from(axis(from + step / 2.0, 0.0));
+        let mut r = Rng::at(center, 9);
+        let mut blades = Blades::default();
+        for _ in 0..(step * half * 2.0 * BLADES_M2) as usize {
+            let p = Vec2::from(axis(from + step * r.next(), r.range(-half, half))) - center;
+            let tall = r.range(0.035, 0.060);
+            blades.push(&mut r, Vec3::new(p.x, 0.0, p.y), tall, 0.2);
+        }
+        blades.spawn(b, Vec3::new(center.x, y, center.y), &material);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grass_wears_out_where_people_step_and_nothing_grows_on_the_paths() {
+        let trees = [(391.0, 20.0)];
+        let path = Vec2::from(park_x(PATHS[4][1]));
+        assert!(to_path(path) < -1.0);
+        let mut r = Rng::at(path, 1);
+        assert!((0..50).all(|_| blade_height(path, &trees, &mut r).is_none()));
+        assert!(bareness(Vec2::new(391.6, 20.0), &trees) > 0.7, "tierra al pie del árbol");
+        assert!(bareness(Vec2::new(390.5, 81.0), &trees) > 0.9, "calva");
+        assert!(bareness(Vec2::new(379.0, 50.0), &trees) > 0.9, "fuera del césped");
+        let (mut green, mut all) = (0, 0);
+        for i in 0..40 {
+            for j in 0..160 {
+                all += 1;
+                green += (bareness(Vec2::new(381.25 + i as f32 * 0.5, 14.25 + j as f32 * 0.5), &trees) < 0.4) as u32;
+            }
+        }
+        assert!(green * 10 > all * 5, "debe quedar césped: {green}/{all}");
+    }
+
+    #[test]
+    fn the_ground_looks_up_and_leaves_the_promenade_out() {
+        let mesh = ground_mesh(&[]);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { panic!() };
+        let idx: Vec<usize> = mesh.indices().unwrap().iter().collect();
+        for t in idx.chunks(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(pos[i]));
+            assert!((b - a).cross(c - a).y > 0.0);
+            let x = (a.x + b.x + c.x) / 3.0;
+            assert!(!(402.0..410.0).contains(&x));
+        }
+    }
+}
