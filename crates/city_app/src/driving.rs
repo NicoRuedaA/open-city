@@ -23,6 +23,7 @@
 //! daño forzado al final para fotografiar el humo). Sirve para las capturas
 //! con `OC_SCREENSHOT`/`OC_SHOT_TIME`; no es jugabilidad.
 
+use crate::dents::{Dent, Dents};
 use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
 use crate::player::{Driving, Notice};
 use crate::rocketbox::RocketboxPed;
@@ -32,6 +33,7 @@ use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_render::breakable::Vida;
+use city_render::car_models::{Dentable, RealCar};
 use city_render::destruction::Puff;
 
 /// Velocidad mínima (m/s) para atropellar; por debajo el peatón se aparta.
@@ -269,7 +271,7 @@ fn damage_stage(health: f32) -> u8 {
 
 /// Deforma las piezas: morro hundido, cabina torcida y carrocería acortada,
 /// según la etapa. Simple y visible, sin tocar el colisionador.
-fn apply_deformation(dmg: &VehicleDamage, transforms: &mut Query<&mut Transform>) {
+fn apply_deformation(dmg: &VehicleDamage, transforms: &mut Query<&mut Transform, Without<Dentable>>) {
     let dent = dmg.stage as f32 / 3.0;
     for (child, orig) in &dmg.parts {
         let Ok(mut t) = transforms.get_mut(*child) else { continue };
@@ -302,11 +304,12 @@ fn impact_damage(
     ai_cars: Query<(), With<AiCar>>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
     mut commands: Commands,
-    mut cars: Query<(&Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity, &VehicleSpec)>,
+    mut cars: Query<(Entity, &Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity, &VehicleSpec)>,
+    mut dents: Query<&mut Dents>,
 ) {
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
-            let Ok((t, mut dmg, ..)) = cars.get_mut(e) else { continue };
+            let Ok((_, t, mut dmg, ..)) = cars.get_mut(e) else { continue };
             // Choque fuerte contra un coche del tráfico conduciendo: delito.
             if driving.0 == Some(e) && ai_cars.contains(other) && dmg.prev_vel.with_y(0.0).length() > 7.0 {
                 crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Collision, pos: t.translation });
@@ -314,14 +317,24 @@ fn impact_damage(
             dmg.hit_s = HIT_WINDOW_S;
         }
     }
-    for (t, mut dmg, mut vehicle, vel, spec) in &mut cars {
+    for (e, t, mut dmg, mut vehicle, vel, spec) in &mut cars {
         // El contacto puede avisar un paso antes de frenar el coche: se mira
         // durante un momento cuánta velocidad quita de golpe.
         let impact = (dmg.prev_vel - vel.0).with_y(0.0).length();
         if dmg.hit_s > 0.0 && impact > DAMAGE_MIN_MS {
             let before = dmg.stage;
             let left = (dmg.health - CRASH_FLOOR).max(0.0);
-            dmg.hurt(((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS).min(left));
+            let loss = ((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS).min(left);
+            dmg.hurt(loss);
+            if loss > 0.01 {
+                let new = crash_dent(t, spec, dmg.prev_vel - vel.0, loss);
+                match dents.get_mut(e) {
+                    Ok(mut d) => d.0.push(new),
+                    Err(_) => {
+                        commands.entity(e).insert(Dents(vec![new]));
+                    }
+                }
+            }
             sparks(&mut commands, t, spec, dmg.prev_vel, vel.0);
             if dmg.stage > before {
                 notice.write(Notice(match dmg.stage {
@@ -335,6 +348,19 @@ fn impact_damage(
         // Velocidad de este fotograma: será la «previa» del próximo impacto.
         dmg.prev_vel = vel.0;
         vehicle.power = power_for(dmg.health);
+    }
+}
+
+/// Hundimiento de un choque: en el lado que se ha llevado el golpe.
+fn crash_dent(t: &Transform, spec: &VehicleSpec, push: Vec3, loss: f32) -> Dent {
+    let half = spec.size_m / 2.0;
+    let side = (t.rotation.inverse() * push).with_y(0.0).normalize_or(Vec3::NEG_Z);
+    Dent {
+        at: t.transform_point(Vec3::new(side.x * half.x, 0.0, side.z * half.z)),
+        inward: t.rotation * -side,
+        depth: (0.06 + loss * 1.2).min(0.34),
+        radius: 1.0,
+        folds: 0.24,
     }
 }
 
@@ -361,7 +387,7 @@ fn sparks(commands: &mut Commands, t: &Transform, spec: &VehicleSpec, before: Ve
 }
 
 /// Aplica la deformación cuando la etapa deseada cambia (impactos o demo).
-fn deform(mut cars: Query<&mut VehicleDamage>, mut transforms: Query<&mut Transform>) {
+fn deform(mut cars: Query<&mut VehicleDamage>, mut transforms: Query<&mut Transform, Without<Dentable>>) {
     for mut dmg in &mut cars {
         if dmg.stage != dmg.applied_stage && dmg.captured {
             let snapshot = VehicleDamage {
@@ -774,7 +800,7 @@ fn drive_demo(
     slow: Option<Res<crate::boost::SlowMotion>>,
     mut traffic: Option<ResMut<Traffic>>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
-    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&Character>), Without<PlayerCharacter>>,
+    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&Character>, Option<&RealCar>), Without<PlayerCharacter>>,
     mut cars: Query<(&Transform, &Vehicle, &mut VehicleIntent, &mut VehicleDamage), Without<PlayerCharacter>>,
     mut started: Local<bool>,
     mut damaged: Local<bool>,
@@ -790,14 +816,17 @@ fn drive_demo(
         let (Some(mut traffic), Ok((pe, mut pt, mut vis))) = (traffic.as_deref_mut(), player.single_mut()) else {
             return;
         };
-        // Coche robable más cercano al jugador (la plaza al arrancar).
+        // Coche robable más cercano al jugador (la plaza al arrancar), del
+        // modelo que pida `OC_DEMO_CAR` (bmw, skyline, aspire, pizza).
+        let wanted = std::env::var("OC_DEMO_CAR").ok();
         let nearest = ai_cars
             .iter()
             .filter(|(_, c, ..)| c.stealable)
+            .filter(|c| wanted.as_deref().is_none_or(|w| c.5.is_some_and(|r| r.name() == w)))
             .min_by(|a, b| {
                 a.2.translation.distance(pt.translation).total_cmp(&b.2.translation.distance(pt.translation))
             });
-        let Some((e, car, ct, col, who)) = nearest else { return };
+        let Some((e, car, ct, col, who, _)) = nearest else { return };
         let (e, car_sim, car_id, ct) = (e, car.sim, car.id, *ct);
         if steal_car(&mut commands, &mut traffic, e, car_sim, car_id, &ct, who.map_or_else(|| spec_for(col), |c| c.0), f32::INFINITY).is_none() {
             return;
@@ -807,7 +836,7 @@ fn drive_demo(
         commands.entity(pe).insert((RigidBodyDisabled, ColliderDisabled));
         driving.0 = Some(e);
         *started = true;
-        info!("OC_DRIVE_DEMO: coche robado en ({:.0}, {:.0})", ct.translation.x, ct.translation.z);
+        info!("OC_DRIVE_DEMO: robado «vehículo IA {car_sim}-{car_id}» en ({:.0}, {:.0})", ct.translation.x, ct.translation.z);
         return;
     }
     let Some(car_e) = driving.0 else { return };
@@ -817,6 +846,8 @@ fn drive_demo(
         *damaged = true;
         dmg.health = 0.15;
         dmg.stage = damage_stage(dmg.health);
+        // Y un golpe de frente, algo ladeado, como a 100 km/h.
+        commands.entity(car_e).insert(Dents(vec![crash_dent(ct, &VehicleSpec::CAR, ct.rotation * Vec3::new(-0.3, 0.0, -1.0), 0.27)]));
         info!("OC_DRIVE_DEMO: daño forzado para la captura de humo y fuego");
     }
     // Objetivo: punto del carril más cercano, 16 m por delante. Si el carril

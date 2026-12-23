@@ -568,10 +568,12 @@ mod shot_tests {
 /// ventana tras 240 frames (o `OC_SHOT_FRAME`) y cierra. `OC_CAM="x,y,z;tx,ty,tz"`
 /// fija la cámara en cada fotograma (el ratón real no la gira durante
 /// la captura); `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
-/// desplazamiento, mirándolo (para capturas en movimiento).
+/// desplazamiento, mirándolo (para capturas en movimiento), y
+/// `OC_CAM="mio:dx,dy,dz"`, al coche que se conduce, en sus ejes.
 #[allow(clippy::too_many_arguments)]
 fn auto_screenshot(
     named: Query<(&Name, &GlobalTransform), With<Collider>>,
+    driving: Res<city_app::player::Driving>,
     time: Res<Time>,
     mut frame: Local<u32>,
     mut shot_done: Local<Vec<bool>>,
@@ -617,6 +619,14 @@ fn auto_screenshot(
                 *mode = CameraMode::Fly;
                 *tf = Transform::from_translation(pt.translation + off)
                     .looking_at(pt.translation + Vec3::new(0.0, -0.1, 0.0), Vec3::Y);
+                let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
+                (c.yaw, c.pitch) = (yaw, pitch);
+            }
+        } else if let Some(off) = spec.strip_prefix("mio:").and_then(v) {
+            // Pegada al coche que se conduce, en sus propios ejes.
+            if let (Some(Ok((_, at))), Ok((mut c, mut tf))) = (driving.0.map(|e| named.get(e)), cam.single_mut()) {
+                *mode = CameraMode::Fly;
+                *tf = Transform::from_translation(at.transform_point(off)).looking_at(at.translation(), Vec3::Y);
                 let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
                 (c.yaw, c.pitch) = (yaw, pitch);
             }

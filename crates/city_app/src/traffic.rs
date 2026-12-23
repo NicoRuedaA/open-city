@@ -16,8 +16,10 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use crate::driving::Character;
+use crate::parcel::AssetsRoot;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::VehicleSpec;
+use city_render::car_models::{RealCar, RealCars};
 use city_sim::traffic::{LaneGraph, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use city_types::DistrictCoord;
 
@@ -86,6 +88,19 @@ const SPORT_COLORS: [usize; 2] = [4, 8];
 const BUS_LENGTH: f32 = 12.2;
 const BUS_WIDTH: f32 = 2.55;
 
+/// Modelo de un coche según su carácter: los deportivos se reparten el BMW y el
+/// Skyline y los utilitarios son Aspire, alguno de reparto de pizzas. De berlinas
+/// y todoterrenos aún no hay modelo.
+fn real_model(spec: VehicleSpec, id: usize) -> Option<RealCar> {
+    if spec == VehicleSpec::SPORT {
+        Some(if id / 9 % 2 == 0 { RealCar::Bmw } else { RealCar::Skyline })
+    } else if spec == VehicleSpec::COMPACT {
+        Some(if id % 7 == 3 { RealCar::Pizza } else { RealCar::Aspire })
+    } else {
+        None
+    }
+}
+
 /// Hueco libre en un carril para colocar bus/taxi sin solapar el tráfico ya
 /// repartido al azar: primer candidato sin vehículos a 20 m en el carril.
 fn free_s(sim: &TrafficSim, lane: city_sim::traffic::LaneId, candidates: &[f32]) -> f32 {
@@ -103,6 +118,7 @@ fn spawn_traffic(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
+    root: Option<Res<AssetsRoot>>,
 ) {
     let mut sims = vec![
         TrafficSim::new(LaneGraph::district(DistrictCoord::new(0, 0)), cfg.count, cfg.seed),
@@ -133,6 +149,10 @@ fn spawn_traffic(
     commands.insert_resource(BusState { id: bus_id, stop: 0, dwell: 0.0 });
 
     let car = city_render::car::CarKit::new(&mut meshes, &mut materials);
+    // Para comparar con los coches de siempre.
+    let plain = std::env::var_os("OC_SIN_MODELOS").is_some();
+    let real = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &assets, &mut materials);
+    let mut real_paint: std::collections::HashMap<(RealCar, usize), Handle<StandardMaterial>> = default();
     // Lo que se ve por la calle: blancos, grises y negros, y algún color.
     let colors = [(0.88, 0.88, 0.86), (0.10, 0.20, 0.42), (0.55, 0.56, 0.58), (0.09, 0.09, 0.10), (0.62, 0.08, 0.07), (0.82, 0.80, 0.74), (0.24, 0.26, 0.28), (0.16, 0.32, 0.24), (0.80, 0.52, 0.10)];
     let mats: Vec<_> = colors.iter().map(|&(r, g, b)| materials.add(city_render::car::car_paint(r, g, b))).collect();
@@ -198,7 +218,19 @@ fn spawn_traffic(
                     CarModel::Sedan => VehicleSpec::SEDAN,
                     CarModel::Compact => VehicleSpec::COMPACT,
                 };
-                commands.entity(entity).insert(Character(spec)).with_children(|p| car.spawn(p, model, &mats[color], false));
+                commands.entity(entity).insert(Character(spec));
+                let kind = real_model(spec, v.id as usize).filter(|k| !plain && real.has(*k));
+                let Some(kind) = kind else {
+                    commands.entity(entity).with_children(|p| car.spawn(p, model, &mats[color], false));
+                    continue;
+                };
+                let tint = match kind {
+                    RealCar::Bmw => (1.0, 1.0, 1.0),
+                    RealCar::Pizza => (0.93, 0.68, 0.13),
+                    _ => colors[color],
+                };
+                let paint = real_paint.entry((kind, color)).or_insert_with(|| real.paint(kind, tint, &mut materials)).clone();
+                commands.entity(entity).insert(kind).with_children(|p| real.spawn(p, kind, &paint));
             }
         }
     }

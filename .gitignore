@@ -6,3 +6,6 @@ assets/generated/
 .cache/
 tools/rocketbox/node_modules/
 logs/
+
+# Modelos de prueba: se generan con tools/coches/convierte.py
+assets/coches/

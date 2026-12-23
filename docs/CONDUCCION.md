@@ -47,6 +47,20 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 El deportivo lleva el nitro máximo (×2 durante 5 s); el resto, el básico (×1,83 durante 3,3 s); el autobús, ninguno.
 Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 
+## Modelos de prueba
+
+A petición de Nico (2026-12-23) se prueban los cuatro coches remasterizados de `MW-Coches-Blender`: los deportivos son
+el BMW M3 GTR o el Skyline, y los utilitarios, el Ford Aspire (uno de cada siete, de reparto de pizzas). Berlinas,
+todoterrenos y patrullas siguen con el coche hecho por código (`car.rs`): en esa carpeta no hay remasterizados suyos.
+
+- **No están en git** (`assets/coches/`, ignorada): son material de un juego comercial, que el README no admite. Donde
+  falten salen los coches de siempre. Para generarlos:
+  `OC_KTX_BIN=<KTX-Software>/bin blender -b --factory-startup --python tools/coches/convierte.py -- <Remasterizados> assets/coches`
+- Tres niveles de detalle (hasta 18 m, hasta 55 m y más lejos) y las texturas de cada coche reunidas en una
+  (`tools/coches/convierte.py`, `car_models.rs`).
+- La chapa se hunde y se arruga donde pega el golpe (`dents.rs`), y vuelve a la de fábrica cuando el coche regresa al tráfico.
+- `OC_SIN_MODELOS=1` los quita, para comparar; `OC_DEMO_CAR=bmw|skyline|aspire|pizza` elige el de `OC_DRIVE_DEMO`.
+
 ## Decisiones propias
 
 - **Sujeción del ángulo:** pasados 38° el coche tira hacia la trayectoria. Sin ello, con teclado, acababa a 60-70°.

@@ -43,8 +43,17 @@ impl CarModel {
 pub struct CarGlass;
 
 /// Rueda que gira con el avance del coche.
-#[derive(Component, Default)]
-pub struct Wheel(Option<Vec3>);
+#[derive(Component)]
+pub struct Wheel {
+    before: Option<Vec3>,
+    radius: f32,
+}
+
+impl Wheel {
+    pub fn new(radius: f32) -> Self {
+        Self { before: None, radius }
+    }
+}
 
 struct ModelMeshes {
     body: Handle<Mesh>,
@@ -117,7 +126,7 @@ impl CarKit {
             for z in [-1.0f32, 1.0] {
                 parent.spawn((
                     Name::new("rueda"),
-                    Wheel::default(),
+                    Wheel::new(WHEEL_R),
                     Mesh3d(self.wheel.clone()),
                     MeshMaterial3d(self.trim.clone()),
                     Transform::from_translation(WHEEL_AT * Vec3::new(x, 1.0, z)),
@@ -137,16 +146,16 @@ pub fn spin_wheels(mut wheels: Query<(&mut Wheel, &mut Transform, &ChildOf)>, ca
     for (mut w, mut t, parent) in &mut wheels {
         let Ok(car) = cars.get(parent.parent()) else { continue };
         let now = car.translation();
-        if let Some(before) = w.0 {
+        if let Some(before) = w.before {
             let ahead = (now - before).dot(car.forward().as_vec3());
             if ahead.abs() < 1e-4 {
                 continue;
             }
             if ahead.abs() < 5.0 {
-                t.rotation = (Quat::from_rotation_x(-ahead / WHEEL_R) * t.rotation).normalize();
+                t.rotation = (Quat::from_rotation_x(-ahead / w.radius) * t.rotation).normalize();
             }
         }
-        w.0 = Some(now);
+        w.before = Some(now);
     }
 }
 

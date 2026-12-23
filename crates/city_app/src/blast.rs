@@ -9,7 +9,7 @@
 //!
 //! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
 
-use crate::dents::Dents;
+use crate::dents::{Dent, Dents, BLAST_RADIUS_M};
 use crate::driving::{spec_for, steal_car, KnockedDown, VehicleDamage};
 use crate::pedestrian::Pedestrian;
 use crate::police::{Police, PoliceCar};
@@ -875,7 +875,7 @@ fn hit_cars(
 ) {
     // (coche, parte de salud que pierde, dirección, empuje, punto alcanzado)
     let mut hits: Vec<(Entity, f32, Vec3, f32)> = Vec::new();
-    let mut dents: std::collections::HashMap<Entity, Vec<(Vec3, Vec3, f32)>> = default();
+    let mut dents: std::collections::HashMap<Entity, Vec<Dent>> = default();
     for ex in explosions.read() {
         for (e, t, col, ..) in &q {
             if t.translation.distance(ex.pos) > ex.radius_m * PUSH_REACH + 8.0 {
@@ -892,7 +892,7 @@ fn hit_cars(
                 // Se hunde hacia el eje del vehículo, a la altura del golpe.
                 let local = t.rotation.inverse() * (at - t.translation);
                 let inward = t.rotation * Vec3::new(-local.x, -local.y * 0.4, if local.x.abs() < 0.8 { -local.z } else { 0.0 });
-                dents.entry(e).or_default().push((at, inward.normalize_or(Vec3::NEG_Y), (loss * 1.1).clamp(0.15, 0.55)));
+                dents.entry(e).or_default().push(Dent { at, inward: inward.normalize_or(Vec3::NEG_Y), depth: (loss * 1.1).clamp(0.15, 0.55), radius: BLAST_RADIUS_M, folds: 0.22 });
             }
             hits.push((e, loss, push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, spec_for(col).mass_kg, c, 9.0)));
         }

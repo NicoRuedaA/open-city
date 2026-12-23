@@ -140,17 +140,19 @@ pub fn rejoin_traffic(
     traffic: Option<ResMut<Traffic>>,
     driving: Res<Driving>,
     cam: Query<&Transform, With<MainCamera>>,
-    mut cars: Query<(Entity, &mut Knocked, &Transform, &LinearVelocity, &VehicleDamage, &StolenCar, Has<crate::dents::Dents>), (Without<Wreck>, Without<Burning>)>,
+    mut cars: Query<(Entity, &mut Knocked, &Transform, &LinearVelocity, &VehicleDamage, &StolenCar), (Without<Wreck>, Without<Burning>)>,
     mut parts: Query<&mut Transform, (Without<Knocked>, Without<MainCamera>)>,
+    children: Query<&Children>,
+    bent: Query<&crate::dents::OwnMesh>,
 ) {
     let (Some(mut traffic), Ok(cam)) = (traffic, cam.single()) else { return };
-    for (e, mut k, t, vel, dmg, stolen, dented) in &mut cars {
+    for (e, mut k, t, vel, dmg, stolen) in &mut cars {
         k.still_s = if vel.0.length() < 0.4 { k.still_s + time.delta_secs() } else { 0.0 };
         if k.still_s < REJOIN_S || driving.0 == Some(e) || !unseen(cam, t.translation) {
             continue;
         }
-        // La patrulla la repone la policía; al de chapa hundida no se le puede arreglar.
-        if k.patrol || dented {
+        // La patrulla la repone la policía.
+        if k.patrol {
             commands.entity(e).despawn();
             continue;
         }
@@ -169,8 +171,14 @@ pub fn rejoin_traffic(
                 *p = orig.with_translation(orig.translation + Vec3::Y * stolen.0);
             }
         }
+        for part in children.iter_descendants(e) {
+            if let Ok(own) = bent.get(part) {
+                commands.entity(part).insert(Mesh3d(own.0.clone())).remove::<crate::dents::OwnMesh>();
+            }
+        }
         commands
             .entity(e)
+            .remove::<crate::dents::Dents>()
             .remove::<(Vehicle, VehicleIntent, VehicleSpec, VehicleDamage, StolenCar, Knocked)>()
             .remove::<(Mass, CenterOfMass, AngularDamping, CollisionEventsEnabled, SleepingDisabled)>()
             .insert((
