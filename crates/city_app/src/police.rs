@@ -328,7 +328,7 @@ fn dispatch(
     mut holds: ResMut<DoorHolds>,
     mut notice: MessageWriter<Notice>,
     chase_state: Res<Chase>,
-    mut last_reports: Local<u32>,
+    (mut last_reports, mut told): (Local<u32>, Local<usize>),
     mut reached: Local<bool>,
     visual: Option<Res<CarVisual>>,
     meshes: Option<ResMut<Assets<Mesh>>>,
@@ -339,6 +339,9 @@ fn dispatch(
     let (Some(cfg), Some(mut traffic)) = (cfg, traffic) else { return };
     let radius_m = cfg.0.sight_m;
     let a = &alert.0;
+    if a.level == 0 {
+        *told = 0;
+    }
     if visual.is_none() {
         if let (Some(mut meshes), Some(mut materials)) = (meshes, materials) {
             let lamp = |m: &mut Assets<StandardMaterial>, c: Color, e: LinearRgba| m.add(StandardMaterial { base_color: c, emissive: e, ..default() });
@@ -451,8 +454,10 @@ fn dispatch(
             }
             n += 1;
         }
-        if n > 0 {
-            notice.write(Notice(format!("Policía en camino: {} coches", active.len() + n)));
+        // Reponer un coche perdido no es noticia: solo si vienen más.
+        if n > 0 && active.len() + n > *told {
+            *told = active.len() + n;
+            notice.write(Notice(format!("Policía en camino: {} coches", *told)));
         }
     } else if active.len() > wanted {
         // Sobran: se van los últimos en llegar.

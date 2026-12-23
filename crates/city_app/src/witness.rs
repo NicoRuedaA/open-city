@@ -94,7 +94,8 @@ fn report(time: Res<Time>, mut alert: ResMut<Alert>, mut notice: MessageWriter<N
         }
         let (event, pos) = (w.event, w.pos);
         p.witness = None;
-        if alert.0.report(event, pos) {
+        let before = alert.0.level;
+        if alert.0.report(event, pos) && alert.0.level != before {
             notice.write(Notice(format!("Un testigo ha avisado a la policía: alerta {}/{MAX_ALERT_LEVEL}", alert.0.level)));
         }
     }

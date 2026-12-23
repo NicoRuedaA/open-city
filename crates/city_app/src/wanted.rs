@@ -166,17 +166,16 @@ pub fn stars_text(level: u8) -> String {
 }
 
 fn report(alert: &mut Alert, pending: &mut PendingReports, kind: CrimeKind, pos: Vec3, notice: &mut MessageWriter<Notice>) {
+    let before = alert.0.level;
     for _ in 0..kind.severity() {
         pending.next_event += 1;
         // Ids altos para no chocar con los eventos de destrucción.
         alert.0.report(1_000_000 + pending.next_event, [pos.x, pos.y, pos.z]);
     }
-    notice.write(Notice(format!(
-        "Buscado por {}: nivel {}/{}",
-        kind.label(),
-        alert.0.level,
-        MAX_ALERT_LEVEL
-    )));
+    // Solo si cambia algo: a tope de estrellas no se repite con cada tiro.
+    if alert.0.level != before {
+        notice.write(Notice(format!("Buscado por {}: nivel {}/{}", kind.label(), alert.0.level, MAX_ALERT_LEVEL)));
+    }
 }
 
 /// ¿Hay testigos? Agentes (denuncia inmediata) o civiles (con retardo).
@@ -221,8 +220,11 @@ fn collect_crimes(
         if police.iter().any(|t| t.translation.with_y(0.0).distance(crime.pos.with_y(0.0)) <= sight) {
             report(&mut alert, &mut pending, crime.kind, crime.pos, &mut notice);
         } else if peds.iter().any(|(t, p)| p.placed && near(t)) || crowd.iter().any(near) {
+            // Una llamada en marcha, o a tope de estrellas: ya lo sabe.
+            if pending.list.is_empty() && alert.0.level < MAX_ALERT_LEVEL {
+                notice.write(Notice("Un testigo está llamando a la policía".into()));
+            }
             pending.list.push((REPORT_DELAY_S, crime.kind, crime.pos));
-            notice.write(Notice("Un testigo está llamando a la policía".into()));
         }
         // Sin testigos: nadie denuncia. Así se pierde a la policía.
     }
