@@ -13,7 +13,7 @@ pub mod handling;
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use handling::{air_drag, tyre_curve, Drift, Gearbox, Motion, Steering, ROLLING_PER_S};
+use handling::{air_drag, tyre_curve, Drift, Gearbox, Launch, Motion, Nitro, Steering, ROLLING_PER_S};
 
 pub const CHASSIS_SIZE_M: Vec3 = Vec3::new(1.8, 0.6, 4.2);
 pub const MASS_KG: f32 = 1200.0;
@@ -68,6 +68,9 @@ pub struct VehicleIntent {
     pub steer: f32,
     pub brake: bool,
     pub handbrake: bool,
+    pub nitro: bool,
+    /// Cámara lenta en marcha: el coche responde mejor.
+    pub slow: bool,
 }
 
 /// Medidas y carácter de un vehículo. El origen es el centro del chasis; −Z, delante.
@@ -86,6 +89,11 @@ pub struct VehicleSpec {
     pub drive_ms2: f32,
     /// Agarre de los neumáticos (veces el peso que aguantan de lado).
     pub grip: f32,
+    /// Parte del empuje que va atrás: 1 tracción trasera, 0 delantera.
+    pub rear_drive: f32,
+    /// Nitro: por cuánto multiplica el empuje y cuánto dura (s). Sin nitro, 1 y 0.
+    pub nitro: (f32, f32),
+    pub name: &'static str,
 }
 
 impl VehicleSpec {
@@ -100,7 +108,18 @@ impl VehicleSpec {
         drive_ms2: 8.5,
         // Como un compacto de serie (doc, capítulo 8: 1,55 a 1,7).
         grip: 1.6,
+        rear_drive: 1.0,
+        nitro: (1.83, 3.3),
+        name: "coche",
     };
+    /// Coches de la calle. Pesos, agarres y proporciones de fuerza, en el orden
+    /// de los coches de serie del capítulo 8; las puntas, recortadas al mapa.
+    pub const COMPACT: Self = Self { mass_kg: 1100.0, drive_ms2: 8.0, grip: 1.55, rear_drive: 0.0, max_speed_ms: 185.0 / 3.6, name: "utilitario", ..Self::CAR };
+    pub const SEDAN: Self = Self { mass_kg: 1550.0, drive_ms2: 8.6, grip: 1.65, max_speed_ms: 205.0 / 3.6, name: "berlina", ..Self::CAR };
+    pub const SUV: Self = Self { mass_kg: 2000.0, drive_ms2: 7.4, grip: 1.4, rear_drive: 0.5, mass_y_m: -0.38, max_speed_ms: 175.0 / 3.6, name: "todoterreno", ..Self::CAR };
+    pub const TAXI: Self = Self { mass_kg: 1600.0, drive_ms2: 7.6, grip: 1.5, max_speed_ms: 185.0 / 3.6, name: "taxi", ..Self::CAR };
+    pub const SPORT: Self =
+        Self { mass_kg: 1400.0, drive_ms2: 11.5, grip: 1.85, max_speed_ms: 250.0 / 3.6, nitro: (2.0, 5.0), name: "deportivo", ..Self::CAR };
     /// Autobús de 12,2 m: pesado, lento en salir y con tope de 60 km/h.
     pub const BUS: Self = Self {
         size_m: Vec3::new(2.55, 2.9, 12.2),
@@ -112,6 +131,9 @@ impl VehicleSpec {
         max_speed_ms: 60.0 / 3.6,
         drive_ms2: 2.6,
         grip: 0.8,
+        rear_drive: 1.0,
+        nitro: (1.0, 0.0),
+        name: "autobús",
     };
 
     /// Cuerpo físico completo de un vehículo con estas medidas.
@@ -157,6 +179,14 @@ pub struct Vehicle {
     /// Marcha (−1 = atrás) y vueltas del motor [0, 1].
     pub gear: i8,
     pub rpm: f32,
+    /// Carga de nitro [0, 1] y si está encendido.
+    pub nitro: f32,
+    pub nitro_on: bool,
+    /// Preparando la salida perfecta y su calidad [0, 1] mientras dura.
+    pub revving: bool,
+    pub launch: f32,
+    /// Derrape de exhibición [0, 1]: recarga la cámara lenta.
+    pub show: f32,
     state: DriveState,
 }
 
@@ -166,6 +196,8 @@ struct DriveState {
     drift: Drift,
     steering: Steering,
     gearbox: Gearbox,
+    nitro: Nitro,
+    launch: Launch,
     prev: Option<(Vec3, f32)>,
     crash_s: f32,
     wall_s: f32,
@@ -184,6 +216,11 @@ impl Default for Vehicle {
             skidding: false,
             gear: 1,
             rpm: 0.0,
+            nitro: 1.0,
+            nitro_on: false,
+            revving: false,
+            launch: 0.0,
+            show: 0.0,
             state: DriveState::default(),
         }
     }
@@ -269,6 +306,7 @@ fn vehicle_forces(
             throttle: raw,
             steer: intent.steer.clamp(-1.0, 1.0),
             handbrake: intent.handbrake,
+            slow: intent.slow,
         };
         st.drift.update(&motion, dt);
         st.steering.update(&motion, st.drift.level, braking || intent.brake, st.crash_s / CRASH_STEER_S, dt);
@@ -277,7 +315,22 @@ fn vehicle_forces(
         // Motor.
         let settled = vehicle.grounded == [true; 4] && !vehicle.skidding;
         // Cruzado, el motor va a la velocidad del coche y no a la del morro.
-        let pull = st.gearbox.update(if st.drift.level > 0.3 && speed > 0.0 { flat } else { speed }, raw, spec.max_speed_ms, spec.drive_ms2, settled, dt);
+        let along = if st.drift.level > 0.3 && speed > 0.0 { flat } else { speed };
+        st.launch.update(&motion, st.gearbox.rpm, st.gearbox.shifting(), dt);
+        st.nitro.update(intent.nitro, &motion, st.gearbox.gear, st.drift.level, spec.nitro.1, intent.slow, dt);
+        let mut pull = if st.launch.revving {
+            st.gearbox.rev(raw, dt);
+            0.0
+        } else {
+            st.gearbox.update(along, raw, spec.max_speed_ms, spec.drive_ms2, settled, st.launch.quality > 0.0, dt)
+        };
+        // El nitro y la salida perfecta dan también el agarre para empujar, no
+        // para girar: con ese agarre en curva el coche volcaría.
+        let mut traction = 1.0 + 0.25 * st.launch.quality;
+        if st.nitro.on {
+            pull *= spec.nitro.0;
+            traction *= spec.nitro.0;
+        }
         let over = raw < 0.0 && speed < -MAX_REVERSE_MS;
         // Atascado contra un muro: gas y volante lo despegan sin maniobrar. Mientras
         // gira apenas empuja, y las ruedas no se resisten.
@@ -306,7 +359,7 @@ fn vehicle_forces(
         }
         let on_ground = vehicle.grounded.iter().filter(|g| **g).count();
 
-        let mut skidding = false;
+        let mut skidding = st.launch.revving && st.gearbox.rpm > 0.5;
         for i in 0..4 {
             if !vehicle.grounded[i] {
                 continue;
@@ -322,7 +375,9 @@ fn vehicle_forces(
             let wheel_fwd = if rear { fwd } else { Quat::from_axis_angle(up, steer) * fwd };
             let wheel_side = wheel_fwd.cross(up).normalize_or_zero();
             let (v_long, v_side) = (v.dot(wheel_fwd), v.dot(wheel_side));
-            let budget = spec.grip * load * if rear { st.drift.rear_grip(&motion) } else { 1.0 } * if stuck { 0.3 } else { 1.0 };
+            // En cámara lenta las de delante agarran más cuanto más se gira.
+            let axle = if rear { st.drift.rear_grip(&motion) } else if intent.slow { 1.0 + 0.4 * motion.steer.abs() } else { 1.0 };
+            let budget = spec.grip * load * axle * if stuck { 0.3 } else { 1.0 };
             // Fuerza que pararía la rueda en este paso: ningún freno pasa de ahí.
             let stop = |v: f32| v.abs() * mass / 4.0 / dt;
 
@@ -336,10 +391,12 @@ fn vehicle_forces(
             }
 
             let mut f_long = 0.0;
-            if rear {
+            let part = if rear { spec.rear_drive } else { 1.0 - spec.rear_drive };
+            if part > 0.0 {
                 // Fuera del derrape el gas nunca se come todo el agarre.
                 let share = TRACTION_SHARE + (1.0 - TRACTION_SHARE) * st.drift.level;
-                let ask = drive * mass / 2.0;
+                let ask = drive * part * mass / 2.0;
+                let budget = budget * traction;
                 skidding |= ask.abs() > budget * 1.05 && flat < 12.0 && spec.drive_ms2 > 5.0;
                 f_long += ask.clamp(-budget * share, budget * share);
             }
@@ -357,20 +414,23 @@ fn vehicle_forces(
             let angle = v_side.atan2(v_long.abs().max(1.5));
             let f_side = -(tyre_curve(angle.abs()) * budget).min(stop(v_side) * 0.5) * v_side.signum();
 
-            let mut f = wheel_fwd * f_long + wheel_side * f_side;
-            if f.length() > budget {
-                f = f.normalize_or_zero() * budget;
-            }
+            let over = (f_long / traction).hypot(f_side) / budget.max(1.0);
+            let f = (wheel_fwd * f_long + wheel_side * f_side) / over.max(1.0);
             skidding |= rear && flat > 6.0 && st.drift.level > 0.3 && v_side.abs() > 2.5;
             forces.apply_force_at_point(f, contact[i]);
         }
 
         // Aire: frena más al levantar el pie y aprieta contra el suelo.
-        let lift_off = if coasting { 2.0 } else { 1.0 };
+        let lift_off = if coasting { 2.0 } else { 1.0 } * if intent.slow { 0.25 } else { 1.0 };
         let drag = ROLLING_PER_S * flat + air_drag(spec.max_speed_ms, spec.drive_ms2) * flat * flat * lift_off;
         forces.apply_force(-vel.with_y(0.0).normalize_or_zero() * drag * mass);
         if on_ground > 0 {
             forces.apply_force(-up * DOWNFORCE_PER_M * flat * flat * motion.slip.cos().max(0.4) * mass);
+        }
+
+        if intent.slow && on_ground > 0 {
+            // Cámara lenta: apretado contra el suelo con otra vez su peso (doc).
+            forces.apply_force(-up * G * mass);
         }
 
         if driven && on_ground >= 2 {
@@ -411,6 +471,11 @@ fn vehicle_forces(
         vehicle.skidding = skidding && on_ground > 0;
         vehicle.gear = st.gearbox.gear;
         vehicle.rpm = st.gearbox.rpm;
+        vehicle.nitro = if spec.nitro.1 > 0.0 { st.nitro.charge } else { 0.0 };
+        vehicle.nitro_on = st.nitro.on;
+        vehicle.revving = st.launch.revving;
+        vehicle.launch = st.launch.quality;
+        vehicle.show = handling::show(&motion, st.drift.level);
         vehicle.state = st;
     }
 }

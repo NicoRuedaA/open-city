@@ -1,6 +1,6 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
-//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno), ratón orbitar,
+//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno de mano, Mayús nitro, C cámara lenta), ratón orbitar,
 //! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar, clic izquierdo disparar, T recargar. V alterna la cámara libre de depuración
 //! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. Esc/P pausa con menú (continuar/guardar/cargar/salir), F5 guardar partida
 //! (jugador en saves/partida.json + daño de edificios en el ChunkSave), F9 cargar. B romper forjado P1 del piloto.
@@ -169,7 +169,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
     }
     app.run();
 }

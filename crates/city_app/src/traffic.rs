@@ -15,7 +15,9 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use crate::driving::Character;
 use city_physics::character::PlayerCharacter;
+use city_physics::vehicle::VehicleSpec;
 use city_sim::traffic::{LaneGraph, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use city_types::DistrictCoord;
 
@@ -79,6 +81,8 @@ impl Plugin for TrafficPlugin {
 
 pub const CAR_HEIGHT: f32 = 1.5;
 const PLAZA_CARS: usize = 34;
+/// Pinturas de los deportivos (rojo y naranja) en la lista de `spawn_traffic`.
+const SPORT_COLORS: [usize; 2] = [4, 8];
 const BUS_LENGTH: f32 = 12.2;
 const BUS_WIDTH: f32 = 2.55;
 
@@ -162,6 +166,9 @@ fn spawn_traffic(
                 Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
                 Visibility::default(),
             )).id();
+            if is_taxi {
+                commands.entity(entity).insert(Character(VehicleSpec::TAXI));
+            }
             if is_bus || is_taxi {
                 // Modelo Meshy hijo del cuerpo: origen en el suelo y frente
                 // a +X, así que se baja a cota 0 y se gira para que el
@@ -181,8 +188,17 @@ fn spawn_traffic(
                     city_render::meshy::bus_front(&mut commands, &mut meshes, &mut materials, &assets, entity, root);
                 }
             } else {
-                let mat = &mats[(v.id as usize + sim_idx * 3) % mats.len()];
-                commands.entity(entity).with_children(|p| car.spawn(p, city_render::car::CarModel::pick(v.id as usize / 2 + sim_idx), mat, false));
+                use city_render::car::CarModel;
+                let color = (v.id as usize + sim_idx * 3) % mats.len();
+                let model = CarModel::pick(v.id as usize / 2 + sim_idx);
+                // Rojo o naranja y bajo: deportivo. Se reconoce de lejos.
+                let spec = match model {
+                    CarModel::Suv => VehicleSpec::SUV,
+                    _ if SPORT_COLORS.contains(&color) => VehicleSpec::SPORT,
+                    CarModel::Sedan => VehicleSpec::SEDAN,
+                    CarModel::Compact => VehicleSpec::COMPACT,
+                };
+                commands.entity(entity).insert(Character(spec)).with_children(|p| car.spawn(p, model, &mats[color], false));
             }
         }
     }

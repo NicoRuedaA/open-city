@@ -244,3 +244,68 @@ fn jumps_land_on_the_wheels() {
     let (t, _, g) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 4.0);
     assert!((t.rotation * Vec3::Y).y > 0.98 && g == [true; 4], "{:?} {g:?}", t.rotation * Vec3::Y);
 }
+
+const STREET: [VehicleSpec; 5] = [VehicleSpec::COMPACT, VehicleSpec::SEDAN, VehicleSpec::SUV, VehicleSpec::TAXI, VehicleSpec::SPORT];
+
+fn app_with(spec: VehicleSpec) -> App {
+    let mut app = app();
+    app.update();
+    let w = app.world_mut();
+    let e = w.query_filtered::<Entity, With<Vehicle>>().single(w).unwrap();
+    w.entity_mut(e).insert((spec, Mass(spec.mass_kg), CenterOfMass(Vec3::Y * spec.mass_y_m)));
+    drive(&mut app, VehicleIntent::default(), 2.0);
+    app
+}
+
+/// Segundos de 0 a 100 km/h (o los que se le den).
+fn to_100(app: &mut App, intent: VehicleIntent, limit: f64) -> f64 {
+    trace(app, limit, |_| intent).iter().position(|s| s.0 > 100.0 / 3.6).map_or(limit, |i| i as f64 / HZ)
+}
+
+/// Cada coche de la calle derrapa, no vuelca y se endereza; el deportivo es el
+/// más rápido y el todoterreno el más lento.
+#[test]
+fn every_street_car_drifts_and_has_its_own_pace() {
+    let mut pace = Vec::new();
+    for spec in STREET {
+        let mut app = app_with(spec);
+        pace.push(to_100(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 15.0));
+        println!("== {} 0-100 en {:.1} s", spec.name, pace.last().unwrap());
+        let mut app = app_with(spec);
+        drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 4.0);
+        trace(&mut app, 0.4, |_| VehicleIntent { throttle: 1.0, steer: 1.0, handbrake: true, ..default() });
+        let held = trace(&mut app, 1.8, |slip| VehicleIntent { throttle: 1.0, steer: if slip > 25.0 { -1.0 } else { 0.0 }, ..default() });
+        let peak = held.iter().map(|s| s.1.abs()).fold(0.0, f32::max);
+        let long = held.iter().filter(|s| s.1.abs() > 12.0).count() as f64 / HZ;
+        println!("   derrape {long:.1} s, hasta {peak:.0}°");
+        assert!(long > 0.5 && peak < 75.0, "{}: {long:.1} s, {peak:.0}°", spec.name);
+        assert!(held.iter().all(|s| s.3 > 0.85), "{} vuelca", spec.name);
+        let after = trace(&mut app, 2.0, |_| VehicleIntent::default());
+        assert!(after.last().unwrap().1.abs() < 5.0, "{} no se endereza", spec.name);
+        // Volantazos a fondo y con nitro, a los dos lados: no vuelca.
+        let mut app = app_with(spec);
+        drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 3.0);
+        for steer in [1.0, -1.0, 1.0] {
+            let s = trace(&mut app, 0.8, |_| VehicleIntent { throttle: 1.0, steer, nitro: true, slow: steer < 0.0, ..default() });
+            assert!(s.iter().all(|s| s.3 > 0.8), "{} vuelca con nitro", spec.name);
+        }
+    }
+    assert!(pace[4] < pace[1] && pace[1] < pace[2], "{pace:?}");
+}
+
+/// El nitro y la salida perfecta se notan; soltar el freno pasado de vueltas, no.
+#[test]
+fn nitro_and_a_perfect_launch_are_faster() {
+    let gas = VehicleIntent { throttle: 1.0, ..default() };
+    let plain = to_100(&mut app_with(VehicleSpec::SEDAN), gas, 15.0);
+    let nitro = to_100(&mut app_with(VehicleSpec::SEDAN), VehicleIntent { nitro: true, ..gas }, 15.0);
+    let launch = |hold: f64| {
+        let mut app = app_with(VehicleSpec::SEDAN);
+        let (t, v, _) = drive(&mut app, VehicleIntent { handbrake: true, ..gas }, hold);
+        assert!(v.length() < 0.3 && t.translation.x.abs() < 0.5, "parado mientras sube de vueltas");
+        to_100(&mut app, gas, 15.0)
+    };
+    let (perfect, late) = (launch(1.2), launch(2.2));
+    println!("== normal {plain:.2} s, nitro {nitro:.2}, salida perfecta {perfect:.2}, pasada {late:.2}");
+    assert!(nitro < plain - 0.7 && perfect < plain - 0.2 && late > perfect + 0.15);
+}

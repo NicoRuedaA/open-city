@@ -780,6 +780,7 @@ fn update_loops(
     paused: Option<Res<crate::hud::Paused>>,
     bank: Res<SoundBank>,
     driving: Res<Driving>,
+    slow: Option<Res<crate::boost::SlowMotion>>,
     vehicles: Query<(&Vehicle, &VehicleIntent)>,
     mut ambience: Query<
         &mut AudioSink,
@@ -799,7 +800,7 @@ fn update_loops(
     let (rpm_target, engine_target, skid_target) = match car {
         Some((v, intent)) => {
             // Vueltas reales del motor: se oye subir y caer en cada marcha.
-            let rpm = 0.08 + 0.78 * v.rpm + 0.1 * intent.throttle.max(0.0);
+            let rpm = 0.08 + 0.78 * v.rpm + 0.1 * intent.throttle.max(0.0) + if v.nitro_on { 0.16 } else { 0.0 };
             let engine_vol = (0.13 + 0.21 * rpm) * gain;
             let slip = v.slip_ms.abs();
             let skid_vol = if v.skidding || (v.speed_ms.abs() > 4.0 && slip > 2.0) {
@@ -830,7 +831,8 @@ fn update_loops(
     }
     if let Ok(mut sink) = engine.single_mut() {
         sink.set_volume(Volume::Linear(state.engine_vol));
-        sink.set_speed(0.72 + state.rpm * 1.55);
+        // En cámara lenta todo suena más grave.
+        sink.set_speed((0.72 + state.rpm * 1.55) * slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate));
     }
     if let Ok(mut sink) = skid.single_mut() {
         sink.set_volume(Volume::Linear(state.skid_vol));

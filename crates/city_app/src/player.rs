@@ -117,6 +117,7 @@ pub fn player_input(
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<CameraMode>,
     driving: Res<Driving>,
+    slow: Option<Res<crate::boost::SlowMotion>>,
     cam: Query<&MainCamera>,
     mut player: Query<&mut MoveIntent, With<PlayerCharacter>>,
     mut vehicles: Query<(Entity, &mut VehicleIntent)>,
@@ -125,7 +126,7 @@ pub fn player_input(
     let Ok(cam) = cam.single() else { return };
     let active = *mode == CameraMode::ThirdPerson;
     // Conducción: W acelerar, S frenar/marcha atrás, A/D dirección,
-    // Espacio freno de mano. Sin conductor, freno echado (aparcado).
+    // Espacio freno de mano, Mayús nitro. Sin conductor, freno echado (aparcado).
     for (e, mut v) in &mut vehicles {
         *v = if active && driving.0 == Some(e) {
             let axis = |pos: KeyCode, neg: KeyCode| keys.pressed(pos) as i8 as f32 - keys.pressed(neg) as i8 as f32;
@@ -134,6 +135,8 @@ pub fn player_input(
                 steer: axis(KeyCode::KeyA, KeyCode::KeyD),
                 brake: false,
                 handbrake: keys.pressed(KeyCode::Space),
+                nitro: keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight),
+                slow: slow.as_ref().is_some_and(|s| s.active),
             }
         } else {
             VehicleIntent { brake: true, ..default() }
@@ -338,8 +341,8 @@ pub fn third_person_camera(
             0.80
         } else {
             // Al volante se abre con la velocidad: se nota lo rápido que se va.
-            let fast = driving.0.and_then(|v| vehicles.get(v).ok()).map_or(0.0, |(_, _, v)| (v.speed_ms.abs() - 14.0) / 36.0);
-            std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.0)
+            let fast = driving.0.and_then(|v| vehicles.get(v).ok()).map_or(0.0, |(_, _, v)| (v.speed_ms.abs() - 14.0) / 36.0 + if v.nitro_on { 0.45 } else { 0.0 });
+            std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.3)
         };
         p.fov += (want - p.fov) * (1.0 - (-time.delta_secs() * 10.0).exp());
     }

@@ -72,7 +72,7 @@ pub fn enter_exit_vehicle(
     mut traffic: Option<ResMut<Traffic>>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
     vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>), (With<Vehicle>, Without<PlayerCharacter>)>,
-    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider), Without<PlayerCharacter>>,
+    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&crate::driving::Character>), Without<PlayerCharacter>>,
     mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
@@ -99,8 +99,8 @@ pub fn enter_exit_vehicle(
         };
         (gap(t, col), *t, offer)
     });
-    let moving = ai_cars.iter().map(|(e, c, t, col)| {
-        let offer = if c.stealable { Offer::Traffic(e, c.sim, c.id, spec_for(col)) } else { Offer::Refused("El coche patrulla está cerrado") };
+    let moving = ai_cars.iter().map(|(e, c, t, col, who)| {
+        let offer = if c.stealable { Offer::Traffic(e, c.sim, c.id, who.map_or_else(|| spec_for(col), |w| w.0)) } else { Offer::Refused("El coche patrulla está cerrado") };
         (gap(t, col), *t, offer)
     });
     // El más cercano al que se pueda subir; si no hay, se explica por qué no.
@@ -111,6 +111,11 @@ pub fn enter_exit_vehicle(
     let Some((_, vt, offer)) = nearest else {
         notice.write(Notice("No hay ningún vehículo al alcance: acércate más".into()));
         return;
+    };
+    let name = match &offer {
+        Offer::Traffic(.., spec) => spec.name,
+        Offer::Parked(e) => vehicles.get(*e).map_or("coche", |(_, _, _, spec, ..)| spec.name),
+        Offer::Refused(_) => "",
     };
     let (v, stolen) = match offer {
         Offer::Refused(why) => {
@@ -139,8 +144,8 @@ pub fn enter_exit_vehicle(
     if stolen {
         crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Theft, pos: vt.translation });
     }
-    let what = if stolen { "Vehículo robado" } else { "Conduciendo" };
-    notice.write(Notice(format!("{what}: W acelerar, S frenar/marcha atrás, Espacio derrape, F bajar")));
+    let what = if stolen { "Robado" } else { "Conduciendo" };
+    notice.write(Notice(format!("{what}: {name}. Espacio derrape, Mayús nitro, C cámara lenta, F bajar")));
 }
 
 /// Devuelve el cuerpo al jugador: vuelve a chocar y a verse.

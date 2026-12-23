@@ -1041,7 +1041,7 @@ fn hud_update(
         format!("{speed:.0} km/h | {gear} | estado {:.0}%{drift}", dmg.health * 100.0)
     });
     let hints = if driving.0.is_some() {
-        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - F: bajar"
+        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - F: bajar"
     } else {
         "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo"
     };

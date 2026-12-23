@@ -78,6 +78,8 @@ pub struct Motion {
     pub throttle: f32,
     pub steer: f32,
     pub handbrake: bool,
+    /// Cámara lenta: ruedas al instante y hasta 60° (doc).
+    pub slow: bool,
 }
 
 impl Motion {
@@ -134,6 +136,83 @@ impl Drift {
     }
 }
 
+/// Nitro: más empuje mientras quede carga.
+#[derive(Debug, Clone, Copy)]
+pub struct Nitro {
+    pub charge: f32,
+    pub on: bool,
+    /// Pausa (s) antes de volver a recargar.
+    pause_s: f32,
+}
+
+impl Default for Nitro {
+    fn default() -> Self {
+        Self { charge: 1.0, on: false, pause_s: 0.0 }
+    }
+}
+
+impl Nitro {
+    /// `seconds`: lo que dura una carga. `frozen`: con la cámara lenta no recarga.
+    pub fn update(&mut self, want: bool, m: &Motion, gear: i8, drift: f32, seconds: f32, frozen: bool, dt: f32) {
+        // Pide gas, marcha adelante y 16 km/h; ya encendido aguanta hasta 8 (doc).
+        let floor = if self.on { 8.0 } else { 16.0 } * KMH;
+        self.on = want && seconds > 0.0 && m.throttle > 0.0 && gear > 0 && m.speed > floor && self.charge > if self.on { 0.0 } else { 0.05 };
+        if self.on {
+            self.charge = (self.charge - dt / seconds).max(0.0);
+            self.pause_s = 1.0;
+            return;
+        }
+        self.pause_s = (self.pause_s - dt).max(0.0);
+        if frozen || self.pause_s > 0.0 {
+            return;
+        }
+        // Doc: 50 s a 80 km/h y 30 s desde 161; más despacio no recarga.
+        let kmh = m.speed / KMH;
+        let cruise = if kmh < 80.0 { 0.0 } else { 1.0 / table(&[(80.0, 50.0), (161.0, 30.0)], kmh) };
+        // Propio: la ciudad es pequeña, así que derrapar también lo llena (8 s).
+        self.charge = (self.charge + (cruise + show(m, drift) / 8.0) * dt).min(1.0);
+    }
+}
+
+/// Derrape de exhibición [0, 1]: a más de 56 km/h y más de 30° (doc).
+pub fn show(m: &Motion, drift: f32) -> f32 {
+    if m.speed > 56.0 * KMH && m.slip.abs() > 0.5236 { drift } else { 0.0 }
+}
+
+/// Franja de vueltas de la salida perfecta: por encima del punto de más
+/// fuerza y sin llegar al corte.
+pub const LAUNCH_REVS: std::ops::Range<f32> = 0.68..0.92;
+/// Duración (s) y velocidad a la que acaba (doc: 4,5 s o 97 km/h).
+const LAUNCH_S: f32 = 4.5;
+const LAUNCH_TOP_MS: f32 = 97.0 * KMH;
+
+/// Salida perfecta: parado, freno de mano y gas; se suelta el freno en la franja.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Launch {
+    /// Preparándola: el motor sube de vueltas sin mover el coche.
+    pub revving: bool,
+    /// Calidad [0, 1] mientras dura; 0, sin efecto.
+    pub quality: f32,
+    left_s: f32,
+}
+
+impl Launch {
+    pub fn update(&mut self, m: &Motion, rpm: f32, shifting: bool, dt: f32) {
+        if self.revving && !m.handbrake && m.throttle > 0.5 && LAUNCH_REVS.contains(&rpm) {
+            // Cuanto más arriba en la franja, mejor.
+            self.quality = 0.4 + 0.6 * (rpm - LAUNCH_REVS.start) / (LAUNCH_REVS.end - LAUNCH_REVS.start);
+            self.left_s = LAUNCH_S;
+        }
+        self.revving = m.handbrake && m.throttle > 0.0 && m.speed < 1.0;
+        if !shifting {
+            self.left_s -= dt;
+        }
+        if self.left_s <= 0.0 || m.throttle < 0.1 || m.handbrake || m.speed > LAUNCH_TOP_MS {
+            self.quality = 0.0;
+        }
+    }
+}
+
 /// Dirección con ayudas: el jugador pide un giro y esto decide cuánto y a qué ritmo.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Steering {
@@ -162,15 +241,16 @@ impl Steering {
         // Levantar el pie o frenar deja girar más: ayuda a entrar en la curva.
         // (doc: a 100 km/h, frenando, de 14° a 30°).
         let lift = if braking { 2.14 } else { 1.0 + 0.4 * (1.0 - m.throttle.clamp(0.0, 1.0)) };
-        let mut limit = (max_steer(m.speed) * lift * table(&STEER_HOLD, self.hold)).min(MAX_STEER);
+        let cap = if m.slow { 1.0472 } else { MAX_STEER };
+        let mut limit = (max_steer(m.speed) * lift * table(&STEER_HOLD, self.hold)).min(cap);
         // Con contravolante, permiso para llegar hasta el ángulo del derrape.
         if m.counter() > 0.0 {
             limit = limit.max(m.slip.abs().min(MAX_STEER));
         }
         // Derrapando, las ruedas ya buscan solas parte de la trayectoria.
         let caster = -m.slip.clamp(-MAX_STEER, MAX_STEER) * 0.55 * drift;
-        let target = (self.input * limit * (1.0 - 0.8 * weak) + caster).clamp(-MAX_STEER, MAX_STEER);
-        let rate = table(&STEER_RATE, m.speed / KMH).to_radians() * (1.0 + 0.4 * self.hold);
+        let target = (self.input * limit * (1.0 - 0.8 * weak) + caster).clamp(-cap, cap);
+        let rate = table(&STEER_RATE, m.speed / KMH).to_radians() * (1.0 + 0.4 * self.hold) * if m.slow { 6.0 } else { 1.0 };
         self.angle += (target - self.angle).clamp(-rate * dt, rate * dt);
     }
 }
@@ -218,7 +298,8 @@ pub fn air_drag(max_speed: f32, drive: f32) -> f32 {
 impl Gearbox {
     /// Cambia si toca y devuelve la aceleración (m/s²) a gas a fondo.
     /// `settled`: cuatro ruedas en el suelo y sin patinar; solo así sube.
-    pub fn update(&mut self, forward: f32, throttle: f32, max_speed: f32, drive: f32, settled: bool, dt: f32) -> f32 {
+    /// `launch`: con la salida perfecta empuja como en su mejor punto.
+    pub fn update(&mut self, forward: f32, throttle: f32, max_speed: f32, drive: f32, settled: bool, launch: bool, dt: f32) -> f32 {
         self.shift_s = (self.shift_s - dt).max(0.0);
         let speed = forward.abs();
         if throttle < 0.0 && forward < 1.0 {
@@ -249,7 +330,24 @@ impl Gearbox {
             }
         }
         self.spin(revs(self.gear), throttle, dt);
-        pull(self.gear, speed, max_speed, drive) * if self.shift_s > 0.0 { 0.25 } else { 1.0 }
+        let push = pull(self.gear, speed, max_speed, drive);
+        let best = drive * (GEAR_TOPS[0] / GEAR_TOPS[(self.gear - 1) as usize]).powf(0.8);
+        let force = if launch { best } else { push };
+        force * if self.shifting() { 0.25 } else { 1.0 }
+    }
+
+    pub fn shifting(&self) -> bool {
+        self.shift_s > 0.0
+    }
+
+    /// Parado con el freno de mano: el gas sube las vueltas en algo más de un
+    /// segundo hasta el corte, donde rebotan.
+    pub fn rev(&mut self, throttle: f32, dt: f32) {
+        self.gear = 1;
+        self.rpm += dt * if throttle > 0.0 { 0.62 * throttle } else { -0.8 };
+        if self.rpm > 1.0 {
+            self.rpm = 0.93;
+        }
     }
 
     fn spin(&mut self, revs: f32, throttle: f32, dt: f32) {
@@ -314,19 +412,49 @@ mod tests {
     }
 
     #[test]
+    fn nitro_burns_waits_and_recharges_with_speed_or_drift() {
+        let mut n = Nitro::default();
+        let at = |speed: f32| Motion { speed, throttle: 1.0, ..Default::default() };
+        n.update(true, &at(3.0), 1, 0.0, 4.0, false, DT);
+        assert!(!n.on, "por debajo de 16 km/h no entra");
+        for _ in 0..64 * 5 { n.update(true, &at(20.0), 2, 0.0, 4.0, false, DT); }
+        assert!(n.charge < 0.06 && !n.on, "se agota: {}", n.charge);
+        for _ in 0..64 * 5 { n.update(false, &at(20.0), 2, 0.0, 4.0, false, DT); }
+        assert!(n.charge < 0.06, "a 72 km/h no recarga");
+        for _ in 0..64 * 5 { n.update(false, &sliding(40.0), 2, 1.0, 4.0, false, DT); }
+        assert!(n.charge > 0.5, "derrapando sí: {}", n.charge);
+        let before = n.charge;
+        for _ in 0..64 { n.update(false, &sliding(40.0), 2, 1.0, 4.0, true, DT); }
+        assert_eq!(n.charge, before, "con cámara lenta no");
+    }
+
+    #[test]
+    fn a_perfect_launch_needs_the_right_revs() {
+        let try_at = |rpm: f32| {
+            let mut l = Launch::default();
+            l.update(&Motion { throttle: 1.0, handbrake: true, ..Default::default() }, rpm, false, DT);
+            assert!(l.revving);
+            l.update(&Motion { throttle: 1.0, ..Default::default() }, rpm, false, DT);
+            l.quality
+        };
+        assert_eq!((try_at(0.5), try_at(0.97)), (0.0, 0.0), "corto o pasado de vueltas");
+        assert!(try_at(0.7) > 0.3 && try_at(0.9) > try_at(0.7));
+    }
+
+    #[test]
     fn gearbox_climbs_to_the_top_speed_and_back() {
         let (mut b, mut v, max, drive) = (Gearbox::default(), 0.0f32, 56.0, 8.5);
         let mut gears = vec![1];
         for _ in 0..64 * 60 {
-            let a = b.update(v, 1.0, max, drive, true, DT);
+            let a = b.update(v, 1.0, max, drive, true, false, DT);
             v += (a - ROLLING_PER_S * v - air_drag(max, drive) * v * v) * DT;
             if *gears.last().unwrap() != b.gear { gears.push(b.gear); }
         }
         assert_eq!(gears, [1, 2, 3, 4, 5], "sin dudar entre marchas");
         assert!((v - max).abs() < 1.5, "punta {v}");
-        for _ in 0..64 { b.update(3.0, 0.0, max, drive, true, DT); }
+        for _ in 0..64 { b.update(3.0, 0.0, max, drive, true, false, DT); }
         assert_eq!(b.gear, 1);
-        b.update(20.0, 1.0, max, drive, false, DT);
+        b.update(20.0, 1.0, max, drive, false, false, DT);
         assert_eq!(b.gear, 1, "en el aire o patinando no sube");
     }
 }

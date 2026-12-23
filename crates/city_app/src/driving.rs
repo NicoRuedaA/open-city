@@ -177,6 +177,10 @@ impl Plugin for DrivingPlugin {
     }
 }
 
+/// Carácter del coche al conducirlo; sin él, se deduce por su tamaño.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Character(pub VehicleSpec);
+
 /// Medidas físicas de un vehículo del tráfico, por su caja de choque.
 pub fn spec_for(col: &Collider) -> VehicleSpec {
     let long = col.shape_scaled().as_cuboid().is_some_and(|c| c.half_extents.z > 3.5);
@@ -736,9 +740,10 @@ fn drive_demo(
     time: Res<Time>,
     mut commands: Commands,
     mut driving: ResMut<Driving>,
+    slow: Option<Res<crate::boost::SlowMotion>>,
     mut traffic: Option<ResMut<Traffic>>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
-    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider), Without<PlayerCharacter>>,
+    ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&Character>), Without<PlayerCharacter>>,
     mut cars: Query<(&Transform, &Vehicle, &mut VehicleIntent, &mut VehicleDamage), Without<PlayerCharacter>>,
     mut started: Local<bool>,
     mut damaged: Local<bool>,
@@ -761,9 +766,9 @@ fn drive_demo(
             .min_by(|a, b| {
                 a.2.translation.distance(pt.translation).total_cmp(&b.2.translation.distance(pt.translation))
             });
-        let Some((e, car, ct, col)) = nearest else { return };
+        let Some((e, car, ct, col, who)) = nearest else { return };
         let (e, car_sim, car_id, ct) = (e, car.sim, car.id, *ct);
-        if steal_car(&mut commands, &mut traffic, e, car_sim, car_id, &ct, spec_for(col), f32::INFINITY).is_none() {
+        if steal_car(&mut commands, &mut traffic, e, car_sim, car_id, &ct, who.map_or_else(|| spec_for(col), |c| c.0), f32::INFINITY).is_none() {
             return;
         }
         pt.translation = ct.translation;
@@ -802,11 +807,14 @@ fn drive_demo(
     }
     // Derrape de la secuencia: freno de mano con giro entre los 8,5 y 9,6 s.
     let drifting = (8.5..9.6).contains(&t) && vehicle.speed_ms > 7.0;
+    let nitro = (4.0..5.2).contains(&t);
     *intent = VehicleIntent {
-        throttle: if vehicle.speed_ms < 15.0 { 1.0 } else { 0.25 },
+        throttle: if vehicle.speed_ms < 15.0 || nitro { 1.0 } else { 0.25 },
         steer: if drifting { steer.signum().max(0.6) } else { steer },
         brake: false,
         handbrake: drifting,
+        nitro,
+        slow: slow.as_ref().is_some_and(|s| s.active),
     };
 }
 

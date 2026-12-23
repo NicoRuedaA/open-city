@@ -2,6 +2,7 @@
 
 pub mod bench;
 pub mod blast;
+pub mod boost;
 pub mod boarding;
 pub mod respawn;
 pub mod camera;
