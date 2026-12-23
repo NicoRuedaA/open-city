@@ -14,7 +14,7 @@ equipo: `/mnt/active/open-city/logs/revision-video-23-antes-despues.jpg`.
 | Estación de Sóller | Igual | Igual, con marquesina por tramos: cada uno cae si pierde su poste o su pared |
 | Tren | No recibía daño | Se abolla donde pega el misil, frena y no vuelve a andar; con el segundo, arde. Lo cambian por otro a los 120 s, si nadie lo ve |
 | Fogonazo | El humo salía hacia atrás, justo hacia la cámara | Pequeño y pegado al tubo; estela fina |
-| Policía | — | Sin cambios. Medido: con tres estrellas, 20 disparos y 3 aciertos en 20 s; con cinco, 29 y 5; con dos, ninguno |
+| Policía | — | Su forma de disparar no se ha tocado. En tres pasadas de 20 s: con tres estrellas, 14-16 disparos y 2-4 aciertos; con cinco, 9-32 y 2-7; con dos, ninguno. No se ha medido si se ponen en fila ante el que dispara |
 
 ## Detalles
 
@@ -24,7 +24,7 @@ equipo: `/mnt/active/open-city/logs/revision-video-23-antes-despues.jpg`.
 | Reloj | Base cerrada por debajo; al caer se parte en cascotes de piedra y pizarra |
 | Gente | Huía, pero seguía avanzando por su recorrido y acababa pasando por delante del que dispara. Ahora lo deja, rodea los muros y vuelve andando al calmarse. También la asustan los tiros de la policía |
 | Árboles | Dejan tierra removida, terrones y raíces rotas |
-| Farola caída | Se frena al llegar al suelo; solo la mueve un coche que la empuje |
+| Farola caída | Se frena cuando ya está tumbada; solo la mueve un coche que la empuje |
 | Monumento | Cascotes de piedra con cantos mordidos |
 | Autobús quemado | Ventanas huecas, óxido y hollín (`tools/meshy/quema_bus.py`); también se abolla |
 | Rectángulos negros (3:01) | Era el interior del muro gris: la cámara se metía dentro. En ese muro, 0 fotogramas dentro |
@@ -37,13 +37,15 @@ pasadas (tres en el edificio grande).
 | | Antes | Ahora |
 | :--- | ---: | ---: |
 | Plaza | 155 | 154 |
-| Pabellones intactos | 171 | 168 |
-| Estación intacta | 180 | 180 |
-| Tres misiles a un pabellón | 172 | 159 |
+| Pabellones intactos | 172 | 168 |
+| Estación intacta | 180 | 175 |
+| Tres misiles a un pabellón | 172 | 160 |
+| Tres misiles a un edificio | 158 | 150 |
 | Derrumbe de un edificio grande | 127 | 127 |
 
-«Ahora» en las cuatro primeras filas es una pasada con la versión final. El
-pabellón baja porque antes no se rompía nada.
+Baja entre un 1 y un 7 %, sobre todo al romper un pabellón, que antes era
+macizo y no soltaba trozos. El segundo más lento de esas escenas, 139 fps.
+En el derrumbe grande: 72 antes y 73 ahora.
 
 ## Cómo repetirlo
 
