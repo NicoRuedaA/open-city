@@ -127,22 +127,22 @@
     "cielo": {
       "sources": [
         {
-          "polyhaven_id": "kloofendal_48d_partly_cloudy_puresky",
-          "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+          "polyhaven_id": "table_mountain_1_puresky",
+          "url": "https://polyhaven.com/a/table_mountain_1_puresky",
           "license": "CC0",
           "authors": {
             "Greg Zaal": "Original",
             "Jarod Guest": "Sky edits"
           },
           "source_sha256": {
-            "kloofendal_48d_partly_cloudy_puresky_4k.hdr": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88"
+            "table_mountain_1_puresky_4k.hdr": "1b1c70d89fdd257b242c6790d1a3e92bcaa4e72ea5f6644641df29e9efbb8617"
           }
         }
       ],
       "files": {
-        "cielo_difusa.ktx2": "0f92d81f4d21fc0b4bc928c6b506a80c0be452ecb1d616d3c79230a9ac636ca8",
-        "cielo_fondo.ktx2": "f752f80f5a6c6c6c467eee11b60d17714fd03f72216873d595e605a65cbc6fd5",
-        "cielo_reflejos.ktx2": "cc481c41c3ddb355d3a74d1a46dd93b5325821ddbeeb6fb192be497462a6a393"
+        "cielo_difusa.ktx2": "3886ad0787ea3716619f010e617157a62ff4067920f3fd0660ad4c8409838fdd",
+        "cielo_fondo.ktx2": "af90572c83c267b482c3a56763628c61f816e40dd4f201fdc22f4f935ca730a3",
+        "cielo_reflejos.ktx2": "ff0f01405aa56f38382e8de7493ab161239197ce69529c770a149da3dc56dfb1"
       }
     },
     "letras": {

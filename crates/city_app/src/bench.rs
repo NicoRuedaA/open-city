@@ -246,6 +246,11 @@ impl Plugin for PerfPlugin {
         app.init_resource::<PerfSession>()
             .add_systems(Startup, spawn_perf_overlay)
             .add_systems(Last, drive_perf);
+        // Lo que tarda la gráfica en cada paso del dibujo, en el mismo log.
+        // Aparte, porque cronometrar también cuesta un poco.
+        if std::env::var("OC_PERF_GPU").is_ok_and(|v| v == "1") {
+            app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin).add_systems(Last, write_gpu_passes.after(drive_perf));
+        }
     }
 }
 
@@ -320,6 +325,27 @@ fn write_perf_log(session: &PerfSession, w: u32, h: u32, gpu: &str, elapsed_s: f
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let head = existing.split("== Sesión de juego libre ==").next().unwrap_or("");
     let _ = std::fs::write(&path, format!("{head}{block}"));
+}
+
+/// Añade al log, cada 5 s, los pasos de la gráfica de más a menos lentos.
+fn write_gpu_passes(time: Res<Time<Real>>, passes: Res<bevy::diagnostic::DiagnosticsStore>, mut last: Local<f64>) {
+    const HEAD: &str = "== Gráfica por pasos (ms) ==";
+    let now = time.elapsed_secs_f64();
+    if now - *last < 5.0 {
+        return;
+    }
+    *last = now;
+    let mut rows: Vec<(f64, String)> = passes
+        .iter()
+        .filter_map(|d| Some((d.average()?, d.path().as_str().strip_prefix("render/")?.strip_suffix("/elapsed_gpu")?.to_string())))
+        .collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let total: f64 = rows.iter().map(|r| r.0).sum();
+    let lines: String = rows.iter().map(|(ms, name)| format!("{ms:7.3}  {name}\n")).collect();
+    let path = perf_log_path();
+    let log = std::fs::read_to_string(&path).unwrap_or_default();
+    let head = log.split(HEAD).next().unwrap_or("").to_string();
+    let _ = std::fs::write(path, format!("{head}{HEAD}\n{total:7.3}  TOTAL\n{lines}"));
 }
 
 #[allow(clippy::too_many_arguments)]

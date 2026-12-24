@@ -17,6 +17,7 @@ pub mod digits;
 pub mod driving;
 pub mod furniture;
 pub mod hud;
+pub mod look;
 pub mod minimap;
 pub mod parcel;
 pub mod pedestrian;

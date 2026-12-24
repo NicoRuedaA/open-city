@@ -20,6 +20,7 @@ pub mod district;
 pub mod roads;
 mod rooms;
 pub mod rubble;
+pub mod reflections;
 pub mod speed_blur;
 pub(crate) mod shape;
 pub mod water;
@@ -44,6 +45,7 @@ impl Plugin for CityRenderPlugin {
         app.add_message::<city_stream::RubbleHit>().add_message::<water::Splash>();
         // En los tests no hay gráfica: sin ella no se registra el material.
         if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
+            reflections::replace_engine_shader(app);
             bevy::asset::embedded_asset!(app, "puff.wesl");
             app.add_plugins(MaterialPlugin::<destruction::PuffMaterial>::default());
             bevy::asset::embedded_asset!(app, "rubble.wesl");

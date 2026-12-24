@@ -33,7 +33,7 @@ OUT = ROOT / "assets" / "materials" / "polyhaven"
 CACHE = ROOT / ".cache" / "polyhaven"
 HEADERS = {"User-Agent": "CityAssetFetcher/1.0"}
 # Hacia el sol del juego (`setup` en city_app/src/main.rs).
-SUN = np.array([-95.0, 330.0, 310.0]) / np.linalg.norm([-95.0, 330.0, 310.0])
+SUN = np.array([-250.0, 145.0, 215.0]) / np.linalg.norm([-250.0, 145.0, 215.0])
 LUM = np.array([0.2126, 0.7152, 0.0722])
 
 
@@ -635,7 +635,7 @@ def cube_weights(n):
 
 
 def cielo(tmp):
-    p, src = asset("kloofendal_48d_partly_cloudy_puresky", {"hdri": ("4k", "hdr")})
+    p, src = asset("table_mountain_1_puresky", {"hdri": ("4k", "hdr")})
     w, h = 4096, 2048
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p["hdri"]), "-f", "rawvideo", "-pix_fmt", "gbrpf32le", "-"],
                          capture_output=True, check=True).stdout
@@ -645,13 +645,17 @@ def cielo(tmp):
     row, col = np.unravel_index(small.argmax(), small.shape)
     sun_u, sun_el = (col + 0.5) / (w // 8), 90 - (row + 0.5) / (h // 8) * 180
     turn = np.arctan2(SUN[0], -SUN[2]) / (2 * np.pi) + 0.5 - sun_u
-    print(f"  sol de la foto a {sun_el:.0f} grados; el del juego, a {np.degrees(np.arcsin(SUN[1])):.0f}")
+    game_el = np.degrees(np.arcsin(SUN[1]))
+    print(f"  sol de la foto a {sun_el:.0f} grados; el del juego, a {game_el:.0f}")
 
     def sample(d, box):
         img = sky if box == 1 else sky.reshape(h // box, box, w // box, box, 3).mean((1, 3))
         hh, ww, _ = img.shape
         u = (np.arctan2(d[..., 0], -d[..., 2]) / (2 * np.pi) + 0.5 - turn) % 1.0 * ww - 0.5
-        v = np.clip(np.arccos(np.clip(d[..., 1], -1, 1)) / np.pi * hh - 0.5, 0, hh - 1.001)
+        # El sol de la foto está más bajo que el del juego: el cielo se estira
+        # hacia arriba hasta que coinciden.
+        el = np.interp(np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1))), [-90, 0, game_el, 90], [-90, 0, sun_el, 90])
+        v = np.clip((90 - el) / 180 * hh - 0.5, 0, hh - 1.001)
         x0, y0 = np.floor(u).astype(int), np.floor(v).astype(int)
         fx, fy = (u - x0)[..., None], (v - y0)[..., None]
         g = lambda yy, xx: img[yy, xx % ww]
@@ -666,11 +670,11 @@ def cielo(tmp):
     env = np.minimum(env, np.median((env @ LUM)[up]) * 6)
     unit = (env * (wgt * np.clip(d[..., 1], 0, 1))[..., None]).sum((0, 1, 2)) @ LUM / np.pi
     env = env / unit
-    # Por debajo del horizonte, el suelo de la plaza: unas dos terceras partes
-    # al sol. Una losa clara (refleja un 35 %) con 15.500 lux a 41 grados da
-    # algo más que el brillo medio del cielo (720 cd/m2). Es la luz rebotada
-    # que da calidez a las paredes en sombra.
-    ground = np.array([1.06, 0.96, 0.83])
+    # Por debajo del horizonte, el suelo de la plaza: la mitad al sol. Una losa
+    # clara (refleja un 35 %) con el sol bajo de la tarde da unas tres cuartas
+    # partes del brillo medio del cielo. Es la luz rebotada que da calidez a
+    # las paredes en sombra.
+    ground = np.array([0.86, 0.72, 0.56])
     t = np.clip(0.5 - d[..., 1:2] / 0.08, 0, 1)
     env = env * (1 - t) + ground * t
 

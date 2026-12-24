@@ -30,10 +30,6 @@ struct PilotState {
     tick: u64,
 }
 
-/// Brillo medio del cielo (cd/m²), acorde con el sol de `setup`: la sombra
-/// recibe alrededor de un quinto de la luz que hay al sol.
-const SKY_LUMINANCE: f32 = 720.0;
-
 /// Arranque por defecto: Plaça d'Espanya importada (distrito 1), al sur del
 /// monumento a Jaume I (388, 212) mirando al norte, con la plaza, les Avingudes
 /// y los pabellones al fondo (docs/PLAN_IMPORTAR_MAPA.md). El antiguo punto de
@@ -145,7 +141,7 @@ fn main() {
         .add_systems(Update, (report_contract, auto_screenshot))
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin))
+        .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
         .add_systems(Startup, setup)
         .insert_resource(AssetsRoot(assets_dir()))
         .insert_resource(build_catalog(&assets_dir()))
@@ -258,34 +254,7 @@ fn setup(
     // esta vertical slice es el del chunk del piloto.
     let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
     commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
-    // Luz de mediodía mediterráneo (foto de Nico, 2026-12-20): sol alto
-    // y cálido del sureste (~32°, sombras largas hacia el noroeste) en vez
-    // del sol alto de mediodía (~48°) que aplanaba la plaza. El equilibrio
-    // anti-«peli de terror» (Nico, 2026-12-19: sol bajo del este a 29° con
-    // ambiente escaso dejaba la sombra ~10:1, casi negra) se mantiene por
-    // el ambiente, no por la altura del sol: ambiente cálido-neutro a
-    // 1_000 frente a sol 9_800 deja la sombra legible (~1/4 de la directa)
-    // sin lavar el contraste ni teñirla de azul. Desde el sureste ninguna
-    // fila de la plaza importada queda completamente en sombra.
-    // Ojo: `AmbientLight` suelto es un componente de cámara y no hace nada;
-    // el ambiente de la escena es este recurso (antes seguía al defecto 80
-    // y por eso todo salía oscuro pese al «ambiente 900» anterior).
-    // La luz del cielo la da ahora un mapa del propio cielo (abajo, en la
-    // cámara): ilumina distinto por arriba que por los lados y se refleja.
-    commands.insert_resource(bevy::light::GlobalAmbientLight { brightness: 0.0, ..default() });
-    commands.insert_resource(ClearColor(Color::srgb(0.62, 0.74, 0.90)));
-    commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(1.0, 0.93, 0.82),
-            illuminance: 15_500.0,
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        // Sol de mediodía desde el sur-suroeste (foto de Nico): la cara
-        // sur del monumento queda iluminada y las sombras del arbolado
-        // caen hacia el noreste, cruzando la explanada.
-        Transform::from_xyz(285.0, 330.0, 520.0).looking_at(Vec3::new(380.0, 0.0, 210.0), Vec3::Y),
-    ));
+    city_app::look::spawn_sun(&mut commands);
     // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
     // o con OC_START, hacia +Z (yaw π) como hasta ahora.
     let (yaw, pitch) = if start == PLAYER_START {
@@ -293,74 +262,20 @@ fn setup(
     } else {
         (std::f32::consts::PI, -0.2)
     };
-    // Exposición: la que deja el muro claro al sol sin quemar con 15_500 lux.
-    let camera = commands.spawn((
-        MainCamera { yaw, pitch },
-        Camera3d::default(),
-        bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
-            fov: 1.02,
-            // La sierra del horizonte está a 2,5 km.
-            far: 6000.0,
-            ..default()
-        }),
-        bevy::camera::Exposure { ev100: 9.75 },
-        // El revelado de la imagen apaga un poco los colores: se compensa.
-        bevy::render::view::ColorGrading {
-            global: bevy::render::view::ColorGradingGlobal { post_saturation: 1.06, ..default() },
-            ..default()
-        },
-        bevy::light::Skybox {
-            image: Some(assets.load("materials/polyhaven/cielo_fondo.ktx2")),
-            // El blanco del fondo vale 4 veces el brillo medio del cielo; un
-            // poco más para que siga igual de claro con la exposición nueva.
-            brightness: SKY_LUMINANCE * 5.0,
-            ..default()
-        },
-        bevy::light::EnvironmentMapLight {
-            diffuse_map: assets.load("materials/polyhaven/cielo_difusa.ktx2"),
-            specular_map: assets.load("materials/polyhaven/cielo_reflejos.ktx2"),
-            intensity: SKY_LUMINANCE,
-            ..default()
-        },
-        // Bruma mediterránea ligera: profundidad entre la plaza y los
-        // bloques del fondo sin lavar el primer plano (foto de Nico).
-        bevy::pbr::DistanceFog {
-            color: Color::srgba(0.66, 0.76, 0.90, 0.88),
-            directional_light_color: Color::srgba(1.0, 0.90, 0.72, 0.35),
-            directional_light_exponent: 24.0,
-            falloff: bevy::pbr::FogFalloff::Exponential { density: 0.0008 },
-        },
-        Transform::default(),
-    )).id();
-    // Profundidad de la escena antes de pintar: la usa el humo para fundirse
-    // con paredes y suelo (`puff.wesl`).
-    if std::env::var_os("OC_SIN_PREPASO").is_none() {
-        commands.entity(camera).insert(bevy::core_pipeline::prepass::DepthPrepass);
-    }
-    // Resplandor de lo que brilla de verdad: fuego, chispas, faros y sirenas.
-    commands.entity(camera).insert((
-        bevy::camera::Hdr,
-        bevy::post_process::bloom::Bloom { intensity: 0.035, low_frequency_boost: 0.35, ..bevy::post_process::bloom::Bloom::NATURAL },
-    ));
-    // Sombra de contacto fina (SSAO): asienta los escombros en el suelo.
-    // Obliga a cambiar el suavizado de bordes MSAA por FXAA. `OC_SSAO=0` la
-    // quita (2,7 ms menos por fotograma en un M1 Pro).
-    if std::env::var("OC_SSAO").map_or(true, |v| v != "0") {
-        commands.entity(camera).insert((
-            bevy::pbr::ScreenSpaceAmbientOcclusion { radius: 1.3, constant_object_thickness: 0.5, ..default() },
-            bevy::render::view::Msaa::Off,
-        ));
-        // Suavizado que promedia varios fotogramas: quita el parpadeo de
-        // rejas y ventanas lejanas. `OC_TAA=0` vuelve al de antes.
-        if std::env::var("OC_TAA").map_or(true, |v| v != "0") {
-            commands.entity(camera).insert((
-                bevy::anti_alias::taa::TemporalAntiAliasing::default(),
-                bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening { sharpening_strength: 0.35, ..default() },
-            ));
-        } else {
-            commands.entity(camera).insert(bevy::anti_alias::fxaa::Fxaa::default());
-        }
-    }
+    let camera = commands
+        .spawn((
+            MainCamera { yaw, pitch },
+            Camera3d::default(),
+            bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
+                fov: 1.02,
+                // La sierra del horizonte está a 2,5 km.
+                far: 6000.0,
+                ..default()
+            }),
+            Transform::default(),
+        ))
+        .id();
+    city_app::look::dress_camera(&mut commands, camera, &assets);
 }
 
 fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>, mut st: ResMut<PilotState>) {

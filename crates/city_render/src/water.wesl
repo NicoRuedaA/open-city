@@ -1,12 +1,26 @@
 // Agua del estanque: oleaje que se mueve, fondo de mosaico visto a través del
 // agua (se tuerce y se oscurece con la profundidad), reflejo que crece al
 // mirar de lado y ondas y espuma donde cae algo.
+// Se pinta en el paso diferido, para que salga en los reflejos y los reciba.
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
 import bevy_pbr::render::{
-    pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
-    mesh_view_bindings as view_bindings,
 };
+import bevy_pbr::render::{
+    pbr_fragment::pbr_input_from_standard_material,
+};
+@if(!PREPASS_PIPELINE)
+import bevy_pbr::render::mesh_view_bindings::globals;
+@if(PREPASS_PIPELINE)
+import bevy_render::globals::Globals;
+@if(PREPASS_PIPELINE)
+@group(0) @binding(1) var<uniform> globals: Globals;
 
 struct Water {
     // xy: dónde cayó; z: cuándo; w: fuerza.
@@ -28,7 +42,7 @@ fn wave(p: vec2<f32>, t: f32) -> vec2<f32> {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr = pbr_input_from_standard_material(in, is_front);
-    let t = view_bindings::globals.time;
+    let t = globals.time;
     let p = in.world_position.xz;
     var slope = wave(p, t);
     var foam = 0.0;
@@ -71,8 +85,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr.material.base_color = vec4(color, 1.0);
         pbr.material.perceptual_roughness = mix(0.07, 0.8, foam);
     }
+    @if(PREPASS_PIPELINE)
+    let out = deferred_output(in, pbr);
+    @if(!PREPASS_PIPELINE)
     var out: FragmentOutput;
+    @if(!PREPASS_PIPELINE)
     out.color = apply_pbr_lighting(pbr);
+    @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

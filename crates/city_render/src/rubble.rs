@@ -51,6 +51,10 @@ impl MaterialExtension for Rubble {
     fn fragment_shader() -> ShaderRef {
         "embedded://city_render/rubble.wesl".into()
     }
+
+    fn deferred_fragment_shader() -> ShaderRef {
+        "embedded://city_render/rubble.wesl".into()
+    }
 }
 
 pub fn material(assets: &AssetServer) -> RubbleMaterial {

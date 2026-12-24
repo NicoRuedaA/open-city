@@ -25,6 +25,10 @@ impl MaterialExtension for Water {
     fn fragment_shader() -> ShaderRef {
         "embedded://city_render/water.wesl".into()
     }
+
+    fn deferred_fragment_shader() -> ShaderRef {
+        "embedded://city_render/water.wesl".into()
+    }
 }
 
 /// Lámina de agua que aún no tiene su material.

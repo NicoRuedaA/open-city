@@ -1,10 +1,19 @@
 // Escombros: el color del vértice tiñe la capa que dice su alfa (el orden es
 // el de `rubble::Surface`). El relieve se orienta con las derivadas, así que
 // los trozos no necesitan tangentes.
+// Se pinta en el paso diferido, para que salga en los reflejos y los reciba.
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
 import bevy_pbr::render::{
-    pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
+};
+import bevy_pbr::render::{
+    pbr_fragment::pbr_input_from_standard_material,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var albedo_map: texture_2d_array<f32>;
@@ -55,8 +64,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr.material.reflectance = vec3(0.6);
     }
     pbr.material.base_color = vec4(color, 1.0);
+    @if(PREPASS_PIPELINE)
+    let out = deferred_output(in, pbr);
+    @if(!PREPASS_PIPELINE)
     var out: FragmentOutput;
+    @if(!PREPASS_PIPELINE)
     out.color = apply_pbr_lighting(pbr);
+    @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

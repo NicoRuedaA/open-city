@@ -1,10 +1,19 @@
 // Césped y tierra: el color del vértice dice cuánta tierra asoma (rojo), lo
 // seca que está la hierba (verde) y un azar suave (azul). En la frontera gana
 // lo que más sobresale, así que la hierba clarea a matas y no en línea recta.
+// Se pinta en el paso diferido, para que salga en los reflejos y los reciba.
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
 import bevy_pbr::render::{
-    pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
+};
+import bevy_pbr::render::{
+    pbr_fragment::pbr_input_from_standard_material,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var albedo_map: texture_2d_array<f32>;
@@ -51,8 +60,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.perceptual_roughness = clamp(arm.g, 0.3, 1.0);
     pbr.diffuse_occlusion = min(pbr.diffuse_occlusion, vec3(arm.r));
     pbr.specular_occlusion = min(pbr.specular_occlusion, arm.r);
+    @if(PREPASS_PIPELINE)
+    let out = deferred_output(in, pbr);
+    @if(!PREPASS_PIPELINE)
     var out: FragmentOutput;
+    @if(!PREPASS_PIPELINE)
     out.color = apply_pbr_lighting(pbr);
+    @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

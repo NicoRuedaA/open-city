@@ -30,6 +30,10 @@ impl MaterialExtension for Glass {
     fn fragment_shader() -> ShaderRef {
         "embedded://city_render/glass.wesl".into()
     }
+
+    fn deferred_fragment_shader() -> ShaderRef {
+        "embedded://city_render/glass.wesl".into()
+    }
 }
 
 /// Materiales normales que hay que cambiar por el cristal.

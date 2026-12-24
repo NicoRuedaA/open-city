@@ -26,6 +26,10 @@ impl MaterialExtension for Lawn {
     fn fragment_shader() -> ShaderRef {
         "embedded://city_render/lawn.wesl".into()
     }
+
+    fn deferred_fragment_shader() -> ShaderRef {
+        "embedded://city_render/lawn.wesl".into()
+    }
 }
 
 /// Malla de jardín que aún no tiene su material.

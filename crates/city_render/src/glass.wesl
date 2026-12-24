@@ -1,10 +1,19 @@
 // Cristal de fachada: lo que se ve detrás se calcula desde el ojo, sin
 // construirlo. Las coordenadas dicen la medida del hueco y qué hay dentro
 // (`city_procgen`, pane_code): una casa con cortinas o la tienda del rótulo.
+// Se pinta en el paso diferido, para que salga en los reflejos y los reciba.
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
 import bevy_pbr::render::{
-    pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
+};
+import bevy_pbr::render::{
+    pbr_fragment::pbr_input_from_standard_material,
     mesh_view_bindings as view_bindings,
 };
 
@@ -168,10 +177,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let dust = 0.05 * exp(-max(rim, 0.0) * 9.0) + 0.010;
     pbr.material.base_color = vec4(pbr.material.base_color.rgb + vec3(0.8, 0.76, 0.68) * dust, 1.0);
 
-    var out: FragmentOutput;
-    out.color = apply_pbr_lighting(pbr);
     let through = vec3(0.84, 0.91, 0.88) * (1.0 - 0.04 - 0.96 * grazing) * (1.0 - dust);
-    out.color = vec4(out.color.rgb + inside * through * view_bindings::view.exposure, 1.0);
+    pbr.material.emissive = vec4(inside * through * view_bindings::view.exposure, 0.0);
+    @if(PREPASS_PIPELINE)
+    let out = deferred_output(in, pbr);
+    @if(!PREPASS_PIPELINE)
+    var out: FragmentOutput;
+    @if(!PREPASS_PIPELINE)
+    out.color = apply_pbr_lighting(pbr);
+    @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
