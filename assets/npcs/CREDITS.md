@@ -1,6 +1,6 @@
 # Gente de Open City
 
-Vecinos y policías inventados por **face-generator-rust**, de Nico Rueda
+Protagonista, vecinos y policías inventados por **face-generator-rust**, de Nico Rueda
 (<https://github.com/NicoRuedaA/face-generator-rust>), y convertidos por
 `tools/npcs`. No son retratos de nadie.
 

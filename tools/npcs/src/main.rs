@@ -11,7 +11,9 @@ mod pintura;
 
 use body_core::{BodyGenerator, Clothes, Figure, Look, Material, Pose, Rig};
 use esqueleto::{Donor, Skeleton};
-use face_core::{Detail, Expression, FaceGenerator, Gaze, Presentation, Profile};
+use face_core::{
+    Detail, Expression, Extra, FaceGenerator, Feature, Gaze, Measure, Presentation, Profile, Trait,
+};
 use face_render::{AtlasPart, Component, Renderer, headless};
 use glam::{DMat4, DQuat, DVec3, Vec3};
 use malla::{Part, Shape, Vertex, Weights, strongest};
@@ -147,6 +149,43 @@ fn census(civilians: usize, police: usize) -> Vec<Person> {
     people
 }
 
+/// Quien lleva el jugador: gordo, calvo y con barba, en camiseta y vaqueros.
+fn hero() -> Person {
+    let seed = 502;
+    let usual = Profile::citizen(seed, 46, Presentation::Masculine);
+    let body = [
+        (Measure::Height, 176),
+        (Measure::Weight, 100),
+        (Measure::Waist, 100),
+        (Measure::Muscle, 45),
+    ]
+    .into_iter()
+    .fold(usual.physique(), |body, (measure, value)| {
+        body.with(measure, value)
+    });
+    let clothes = [
+        (Extra::StreetTop, "t-shirt"),
+        (Extra::StreetColor, "burgundy"),
+        (Extra::StreetPattern, "plain"),
+        (Extra::StreetBottom, "jeans"),
+        (Extra::BottomColor, "indigo"),
+        (Extra::StreetShoes, "court"),
+    ];
+    let bare = [Feature::HairVisible, Feature::Headwear, Feature::Glasses]
+        .into_iter()
+        .fold(usual, |profile, feature| profile.with(feature, 0));
+    let profile = clothes.into_iter().fold(bare, |profile, (item, name)| {
+        let value = item.names().iter().position(|own| *own == name);
+        profile.with_extra(item, value.expect("una prenda del generador") as u8)
+    });
+    Person {
+        id: "Protagonista".into(),
+        seed,
+        profile: profile.with_trait(Trait::Fullness, 95).with_physique(body),
+        trade: Some("player"),
+    }
+}
+
 struct Workshop {
     faces: FaceGenerator,
     bodies: BodyGenerator,
@@ -172,6 +211,18 @@ struct Binder<'a> {
     drapes: [usize; 2],
     /// Puntos de la piel en metros del juego.
     skin: Vec<Vec3>,
+    /// Lo que cuelga la barriga por delante de los muslos (m).
+    overhang: f32,
+}
+
+/// Por debajo de esto (m, desde la columna) la camisa cae sobre los muslos.
+const FLAT: f32 = 0.2;
+
+fn overhang(skin: &[Vec3], hip: f32) -> f32 {
+    let front = (skin.iter())
+        .filter(|p| p.x.abs() < 0.12 && (0.0..0.4).contains(&(p.y - hip)))
+        .map(|p| p.z);
+    (front.fold(0.0, f32::max) - FLAT).max(0.0)
 }
 
 impl Binder<'_> {
@@ -232,6 +283,9 @@ impl Binder<'_> {
         // Igual a todo lo ancho, o el bajo haría picos.
         let hip = self.hips[0].y;
         let legs = smooth(hip + 0.1, hip - 0.14, position.y);
+        // La camisa que cuelga de una barriga no llega a apoyarse en los muslos.
+        let clear = smooth(0.1, 0.2, position.z - self.hips[0].z);
+        let legs = legs * (1.0 - clear * (self.overhang * 10.0).min(0.65));
         let mut list: Vec<_> = (weights.0.into_iter().zip(weights.1))
             .map(|(bone, share)| (bone as usize, share))
             .filter(|(bone, _)| !self.legs.iter().flatten().any(|leg| leg == bone))
@@ -275,7 +329,12 @@ struct Pieces {
     sleeve: f32,
 }
 
-fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) -> Pieces {
+fn pieces(
+    shop: &Workshop,
+    figure: &Figure,
+    overhang: f32,
+    to_game: &dyn Fn(DVec3) -> DVec3,
+) -> Pieces {
     let topology = shop.faces.topology();
     let face = &figure.face;
     let range = |range: &std::ops::Range<u32>| {
@@ -369,17 +428,21 @@ fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) ->
             hem = hem.min(height);
         }
     }
+    // Un brazo gordo, al doblarse, la sacaría por el bajo de la manga.
+    let spare = (0.015 - overhang * 0.25).max(0.0);
     let hidden = |t: &[u32; 3]| {
         t.iter().all(|&v| {
             let [along, height] = own.uvs[v as usize];
             if along > 0.0 {
-                along < sleeve - 0.015
+                along < sleeve - spare
             } else {
                 height > hem + 0.05
             }
         })
     };
-    // La ropa de arriba va siempre por fuera: el pantalón que tapa sobra.
+    // La ropa de arriba va siempre por fuera: el pantalón que tapa sobra. Bajo
+    // una barriga queda más a la vista.
+    let tuck = 0.02 + overhang * 2.0;
     let kind = |v: u32| own.surface[v as usize][0] as i32;
     let long = (0..own.surface.len() as u32)
         .filter(|&v| {
@@ -396,7 +459,7 @@ fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) ->
         t.iter()
             .all(|&v| skirt && kind(v) == 11 && own.uvs[v as usize][0] < 0.0)
             || t.iter().all(|&v| {
-                [2, 6, 7, 18, 19].contains(&kind(v)) && own.uvs[v as usize][1] > long + 0.02
+                [2, 6, 7, 18, 19].contains(&kind(v)) && own.uvs[v as usize][1] > long + tuck
             })
     };
     let list = |skin: bool| -> Vec<[u32; 3]> {
@@ -545,6 +608,11 @@ impl Workshop {
         let donor = if female { &self.female } else { &self.male };
         let mut skeleton = Skeleton::fit(donor, &rig, &to_game);
         let drapes = skeleton.add_drapes();
+        let hips = ["R Thigh", "L Thigh"]
+            .map(|name| skeleton.bones[skeleton.number(name)].place.as_vec3());
+        let points: Vec<Vec3> = (rig.points.iter())
+            .map(|&p| to_game(DVec3::from(p)).as_vec3())
+            .collect();
         let binder = Binder {
             followers: Skeleton::followers(&rig),
             head: skeleton.number("Head"),
@@ -552,14 +620,10 @@ impl Workshop {
             legs: ["R", "L"].map(|side| {
                 ["Thigh", "Calf"].map(|part| skeleton.number(&format!("{side} {part}")))
             }),
-            hips: ["R Thigh", "L Thigh"]
-                .map(|name| skeleton.bones[skeleton.number(name)].place.as_vec3()),
+            hips,
             drapes,
-            skin: rig
-                .points
-                .iter()
-                .map(|&p| to_game(DVec3::from(p)).as_vec3())
-                .collect(),
+            overhang: overhang(&points, hips[0].y),
+            skin: points,
             rig: &rig,
         };
         let neck = skeleton.bones[skeleton.number("Neck")].place.y as f32;
@@ -572,7 +636,7 @@ impl Workshop {
             top,
             hem,
             sleeve,
-        } = pieces(self, &figure, &to_game);
+        } = pieces(self, &figure, binder.overhang, &to_game);
         full.find_tangents();
         let topology = self.faces.topology();
         // El borde de los labios no se toca, o de lejos se abriría la boca.
@@ -666,7 +730,9 @@ impl Workshop {
                             vertex.position -= vertex.normal * 0.018 * under;
                         } else if material == 0 && along > 0.0 {
                             let under = ((sleeve - along + 0.005) / 0.02).clamp(0.0, 1.0);
-                            vertex.position -= vertex.normal * 0.015 * under;
+                            // Un brazo gordo abulta más al doblarse.
+                            let deep = 0.015 + binder.overhang * 0.2;
+                            vertex.position -= vertex.normal * deep * under;
                         }
                         match material {
                             19 | 20 => binder.hang(vertex.position, weights, 0.6),
@@ -954,6 +1020,7 @@ impl Workshop {
                 "prims": shapes.iter().filter(|shape| shape.triangles() > 0).count(),
             }));
         }
+        let belly = belly(&skeleton, &levels[0][1]);
         let gpu = |t: &Value| t["width"].as_u64().unwrap() * t["height"].as_u64().unwrap() * 4 / 3;
         let walk = if female { FEMALE_WALK } else { MALE_WALK };
         json!({
@@ -965,6 +1032,7 @@ impl Workshop {
             "walk_speed": (walk * skeleton.stride * 1000.0).round() / 1000.0,
             "run_speed": (donor.run_speed * skeleton.stride * 1000.0).round() / 1000.0,
             "pelvis_m": (skeleton.bones[0].place.y * 1e4).round() / 1e4,
+            "belly_m": (f64::from(belly) * 1e3).round() / 1e3,
             "clips": skeleton.clips.iter().map(|clip| clip.name.clone()).collect::<Vec<_>>(),
             "lods": lods,
             "texture_bytes": textures.iter().map(|t| t["bytes"].as_u64().unwrap()).sum::<u64>(),
@@ -972,6 +1040,17 @@ impl Workshop {
             "textures": textures,
         })
     }
+}
+
+/// Hasta dónde sale la barriga por delante (m): el juego aparta de ella las armas.
+fn belly(skeleton: &Skeleton, body: &Shape) -> f32 {
+    let bones = ["Pelvis", "Spine", "Spine1", "Spine2"].map(|name| skeleton.number(name));
+    let hip = skeleton.bones[skeleton.number("R Thigh")].place.y as f32;
+    (body.vertices.iter())
+        .filter(|v| bones.contains(&usize::from(v.weights.0[0])))
+        .filter(|v| (0.1..0.4).contains(&(v.position.y - hip)) && v.position.x.abs() < 0.15)
+        .map(|v| v.position.z)
+        .fold(0.0, f32::max)
 }
 
 /// Sitio de un punto en un momento de una animación.
@@ -1240,6 +1319,7 @@ fn main() {
     std::fs::create_dir_all(&tmp).unwrap();
     let count = |name: &str, usual: &str| get(name, usual).parse::<usize>().expect("un número");
     let mut people = census(count("civilians", "27"), count("police", "4"));
+    people.push(hero());
     if let Some(only) = options.get("only") {
         people.retain(|person| only.split(',').any(|id| id == person.id));
     }
@@ -1332,6 +1412,19 @@ mod tests {
                 .iter()
                 .all(|person| person.trade == Some("police"))
         );
+    }
+
+    #[test]
+    fn hero_is_a_fat_bald_grown_man() {
+        let hero = hero();
+        assert_eq!(
+            (hero.id.as_str(), hero.trade),
+            ("Protagonista", Some("player"))
+        );
+        assert!(!hero.profile.is_minor());
+        assert_eq!(hero.profile.haircut(), None);
+        assert_eq!(hero.profile.get(Feature::Headwear), 0);
+        assert_eq!(hero.profile.physique().get(Measure::Weight), 100);
     }
 
     #[test]

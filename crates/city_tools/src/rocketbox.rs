@@ -25,9 +25,9 @@ const KTX_VERSION: &str = "4.4.2";
 const KTX_TARBALL_SHA256: &str = "a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245";
 
 /// Las 22 identidades residentes de la fase 2 (20 civiles + Police_Male_01/07;
-/// Police_Male_05/06 fuera por la gorra de capitán blanco). El juego carga solo
-/// la del jugador; la gente de la calle sale de `tools/npcs`, que toma de estas
-/// el esqueleto y las animaciones.
+/// Police_Male_05/06 fuera por la gorra de capitán blanco). El juego no carga
+/// ninguna, salvo que se pida con `OC_PLAYER_IDENTITY`: su gente sale de
+/// `tools/npcs`, que toma de estas el esqueleto y las animaciones.
 pub const RESIDENT_IDS: [&str; 22] = [
     "Female_Adult_03",
     "Male_Adult_04",
@@ -59,9 +59,9 @@ pub const RESIDENT_IDS: [&str; 22] = [
 const MAX_LOD_TRIS: [u64; 3] = [15_000, 5_000, 2_500];
 const MAX_TEXTURE_GPU_BYTES: u64 = 12_000_000;
 const MAX_RESIDENT_IDENTITIES: usize = 24;
-/// Texturas de toda la gente de `assets/npcs`, que sí se carga entera. Con las
-/// del jugador no pasa de los ~216 MB del plan.
-const MAX_NPCS_GPU_BYTES: u64 = 206_000_000;
+/// Texturas de toda la gente de `assets/npcs`, protagonista incluido, que sí se
+/// carga entera: los ~216 MB del plan.
+const MAX_NPCS_GPU_BYTES: u64 = 216_000_000;
 
 pub struct RocketboxArgs {
     pub source: Option<PathBuf>,

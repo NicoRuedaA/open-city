@@ -2,8 +2,8 @@
 
 Convierte a las personas que inventa
 [face-generator-rust](https://github.com/NicoRuedaA/face-generator-rust) en
-modelos que el juego puede mover y dibujar: los vecinos y los policías de
-`assets/npcs`.
+modelos que el juego puede mover y dibujar: el protagonista, los vecinos y los
+policías de `assets/npcs`.
 
 El generador tarda segundos en hacer una persona y otro tanto en dibujarla, así
 que no va dentro del juego. Se fabrican antes, una vez, y el juego solo abre
@@ -28,7 +28,12 @@ Para ver a la gente en el juego en lo que no es pasear (agacharse, correr, caer,
 apuntar), `OC_PRUEBA=gestos OC_PRUEBA_CASOS=Vecino_03,Vecino_20` deja fotos en
 `logs/gestos-*.png`.
 
-Para cambiar quién sale, `census` en `src/main.rs`: semillas, edades y
+El protagonista lo decide `hero` en `src/main.rs`: edad, estatura, peso, cara,
+pelo y ropa. `tools/npcs/fabrica.sh --only Protagonista` lo rehace solo a él, y
+`OC_PRUEBA=protagonista` deja fotos suyas con cada arma en
+`logs/protagonista-*.png`.
+
+Para cambiar quién sale por la calle, `census` en `src/main.rs`: semillas, edades y
 oficios. **Solo adultos**: a la gente del juego se la puede atropellar y
 disparar. El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
 en `city_app::rocketbox`), y hay una prueba que lo mira.
@@ -53,13 +58,13 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
    delantales y bajos de camisa llevan dos huesos propios, delante y detrás de
    las piernas (`add_drapes`).
 6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
-   `manifiesto.json`, de donde el juego saca quién hay y a qué velocidad anda y
-   corre.
+   `manifiesto.json`, de donde el juego saca quién hay, a qué velocidad anda y
+   corre y cuánta barriga tiene (`belly_m`), para que las armas no se le hundan.
 
 ## Límites
 
 - Triángulos: 15000 / 5000 / 2500 por nivel. Memoria de texturas: ~6,6 MB por
-  persona y 206 MB entre todas.
+  persona y 216 MB entre todas.
 - La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
   fabrica con expresión neutra.
 - La tela suelta acompaña a las piernas; no la mueve el viento ni la caída.

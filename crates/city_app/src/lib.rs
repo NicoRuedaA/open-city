@@ -29,6 +29,7 @@ pub mod player;
 pub mod prueba_personas;
 pub mod prueba_bajas;
 pub mod prueba_gestos;
+pub mod prueba_protagonista;
 pub mod prueba_camara;
 pub mod prueba_flotan;
 pub mod prueba_reglas;

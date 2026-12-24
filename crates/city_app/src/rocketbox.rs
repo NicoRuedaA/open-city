@@ -1,8 +1,7 @@
-//! Personajes con esqueleto Rocketbox (Microsoft, MIT). La gente de la calle
-//! y la policía las inventa el generador de personas de Nico
+//! Personajes con esqueleto Rocketbox (Microsoft, MIT). Al protagonista, la
+//! gente de la calle y la policía los inventa el generador de personas de Nico
 //! (`tools/npcs`, assets en `assets/npcs/`) y se mueven con el esqueleto y
-//! las animaciones de Rocketbox; el jugador es un avatar de Rocketbox
-//! (`assets/rocketbox/`). Salen en la multitud de la Plaça d'Espanya (36
+//! las animaciones de Rocketbox. Salen en la multitud de la Plaça d'Espanya (36
 //! peatones por rutas de aceras, parque, pabellones, estación y anillo del
 //! monumento, con pausas en marquesinas), los peatones del distrito generado
 //! y la policía del sistema de testigos/alerta. Cuántas personas distintas hay
@@ -13,8 +12,8 @@
 //! Animación: mezcla `idle_breathe`/`walk` según la velocidad real del
 //! dueño (desplazamiento por fotograma suavizado), con el ritmo del clip
 //! sincronizado a esa velocidad. La gente de `tools/npcs` trae además `run`
-//! (huir, perseguir) y `crouch` (el susto). El avatar de Rocketbox del jugador
-//! no: corre con la marcha acelerada (ritmo ≤ 2,4×) e inclinación hacia
+//! (correr, huir, perseguir) y `crouch` (el susto). Los avatares originales de
+//! Rocketbox (`assets/rocketbox/`, con `OC_PLAYER_IDENTITY`) no: corren con la marcha acelerada (ritmo ≤ 2,4×) e inclinación hacia
 //! delante —a 5 m/s se nota patinaje, declarado—. El salto es marcha rápida
 //! en el aire con inclinación, sin clip propio. Giros: el frente visual se suaviza
 //! (jugador y peatones), sin corte seco.
@@ -44,10 +43,12 @@ pub struct Identity {
     walk_speed: f32,
     /// Velocidad del clip run (m/s); los avatares de Rocketbox no lo traen.
     run_speed: Option<f32>,
+    /// Lo que la barriga sobresale de la de un cuerpo corriente (m).
+    pub paunch: f32,
 }
 
-/// Todas las identidades que se cargan: vecinos, policías y, la última, el
-/// jugador si no es ninguno de ellos.
+/// Todas las identidades que se cargan: vecinos, policías, el
+/// protagonista y, si el jugador pide un avatar de Rocketbox, ese al final.
 pub struct Cast {
     pub identities: Vec<Identity>,
     pub civilians: usize,
@@ -56,14 +57,18 @@ pub struct Cast {
 }
 
 /// Identidad por defecto del jugador.
-pub const DEFAULT_PLAYER_IDENTITY: &str = "Male_Adult_04";
-/// Velocidades del índice de animaciones Rocketbox.
+pub const DEFAULT_PLAYER_IDENTITY: &str = "Protagonista";
+/// Velocidades de los avatares de Rocketbox, que también puede llevar el jugador.
 const ROCKETBOX_WALK: [(&str, f32); 2] = [("Female", 1.214), ("", 1.012)];
 /// Salto entre instancias seguidas; no puede dividir al número de vecinos.
 const CIVILIAN_STEP: usize = 11;
+/// Hasta dónde sale por delante un cuerpo corriente (m): las armas están
+/// colocadas para él.
+const USUAL_BELLY: f32 = 0.18;
 
 impl Cast {
-    /// `people` es `assets/npcs/manifiesto.json`, con los vecinos delante.
+    /// `people` es `assets/npcs/manifiesto.json`, con los vecinos delante,
+    /// después la policía y al final el protagonista.
     fn new(people: &str, player: &str) -> Self {
         let manifest: serde_json::Value = serde_json::from_str(people).expect("assets/npcs/manifiesto.json");
         let list = manifest["identities"].as_array().expect("identidades en el manifiesto");
@@ -74,13 +79,14 @@ impl Cast {
                 folder: "npcs",
                 walk_speed: person["walk_speed"].as_f64().expect("walk_speed") as f32,
                 run_speed: person["run_speed"].as_f64().map(|v| v as f32),
+                paunch: (person["belly_m"].as_f64().unwrap_or(0.0) as f32 - USUAL_BELLY).max(0.0),
             })
             .collect();
         let police = list.iter().filter(|person| person["trade"] == "police").count();
-        let civilians = identities.len() - police;
+        let civilians = list.iter().filter(|person| person["trade"] != "police" && person["trade"] != "player").count();
         let player = identities.iter().position(|own| own.id == player).unwrap_or_else(|| {
             let walk_speed = ROCKETBOX_WALK.iter().find(|(start, _)| player.starts_with(start)).unwrap().1;
-            identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None });
+            identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None, paunch: 0.0 });
             identities.len() - 1
         });
         Self { identities, civilians, police, player }
@@ -1088,15 +1094,18 @@ mod tests {
     fn player_can_be_anyone() {
         let people = r#"{"identities": [
             {"id": "Vecino_01", "walk_speed": 1.1, "run_speed": 3.0, "trade": null},
-            {"id": "Policia_01", "walk_speed": 1.0, "trade": "police"}
+            {"id": "Policia_01", "walk_speed": 1.0, "trade": "police"},
+            {"id": "Protagonista", "walk_speed": 1.0, "run_speed": 3.1, "belly_m": 0.28, "trade": "player"}
         ]}"#;
         let usual = Cast::new(people, DEFAULT_PLAYER_IDENTITY);
-        assert_eq!((usual.civilians, usual.police, usual.player), (1, 1, 2));
-        assert_eq!(usual.identities[2], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012, run_speed: None });
-        assert_eq!(usual.identities[0].run_speed, Some(3.0));
-        assert_eq!(Cast::new(people, "Female_Adult_03").identities[2].walk_speed, 1.214);
-        let neighbour = Cast::new(people, "Vecino_01");
-        assert_eq!((neighbour.identities.len(), neighbour.player), (2, 0));
+        assert_eq!((usual.civilians, usual.police, usual.player, usual.identities.len()), (1, 1, 2, 3));
+        assert_eq!(usual.identities[2].run_speed, Some(3.1));
+        assert!((usual.identities[2].paunch - 0.1).abs() < 1e-6 && usual.identities[0].paunch == 0.0);
+        let rocketbox = Cast::new(people, "Male_Adult_04");
+        assert_eq!((rocketbox.civilians, rocketbox.police, rocketbox.player), (1, 1, 3));
+        assert_eq!(rocketbox.identities[3], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012, run_speed: None, paunch: 0.0 });
+        assert_eq!(Cast::new(people, "Female_Adult_03").identities[3].walk_speed, 1.214);
+        assert_eq!(Cast::new(people, "Vecino_01").player, 0);
     }
 
     #[test]

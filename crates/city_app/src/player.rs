@@ -424,8 +424,8 @@ pub struct PlayerVisualRoot {
     placed: bool,
 }
 
-/// Personaje Rocketbox del jugador (fase 2): identidad elegible con
-/// `OC_PLAYER_IDENTITY=<Id|índice>` (por defecto `Male_Adult_04`), sin
+/// Personaje del jugador: el `Protagonista` de `tools/npcs`, u otro con
+/// `OC_PLAYER_IDENTITY=<Id>`, sin
 /// tinte ni escala. La animación idle/andar/correr/salto la pone
 /// `rocketbox::drive_animation` según la velocidad real; la cápsula
 /// provisional se retira cuando la escena carga. Al conducir se oculta

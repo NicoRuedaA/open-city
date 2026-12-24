@@ -906,7 +906,7 @@ fn drive_cars(
                         let mut e = commands.spawn((
                             Name::new(format!("policía {}", *spawned)),
                             Police { arrived: true, sees_player: false, car: Some(ce), ..default() },
-                            crate::weapon::Sidearm::new(-HALF_HEIGHT),
+                            crate::weapon::Sidearm::new(-HALF_HEIGHT, crate::rocketbox::cast().identities[crate::rocketbox::police_identity(*spawned)].paunch),
                             Transform::from_xyz(from[0], from[1] + HALF_HEIGHT, from[2]),
                             Visibility::Hidden,
                         ));

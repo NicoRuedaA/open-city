@@ -124,9 +124,9 @@ impl WeaponKind {
     /// rifle y pistola, con la boca baja. Al apuntar la rotación es
     /// `Rx(pitch)` de la cámara y se interpola (slerp) desde la de
     /// transporte: antes era `Rx(-pitch)` y el tubo bajaba cuando la
-    /// mira subía.
-    fn pose(self) -> (Vec3, Vec3, Quat) {
-        match self {
+    /// mira subía. Con `paunch` (m) de barriga de más, todo va por delante.
+    fn pose(self, paunch: f32) -> (Vec3, Vec3, Quat) {
+        let (aim, carry, rot) = match self {
             Self::Launcher => (
                 Vec3::new(0.24, 1.47, -0.08),
                 Vec3::new(0.17, 1.27, -0.10),
@@ -142,7 +142,8 @@ impl WeaponKind {
                 Vec3::new(0.10, 1.14, -0.20),
                 Quat::from_rotation_x(-0.62),
             ),
-        }
+        };
+        (aim - Vec3::Z * paunch * 0.6, carry - Vec3::Z * paunch * 1.3, rot)
     }
     /// Puntos de agarre locales al arma: [mano derecha, mano izquierda].
     fn grips(self) -> [Vec3; 2] {
@@ -223,6 +224,12 @@ pub struct GripState {
     grip_weight: f32,
     grips: [Vec3; 2],
     hand_dirs: [Vec3; 2],
+    /// Barriga de más de quien la lleva (m).
+    paunch: f32,
+    /// Lo que se adelantan los hombros al correr, y el arma con ellos (m).
+    lean: f32,
+    /// Apunta sin que nadie pulse nada, para fotos y pruebas.
+    pub demo: bool,
 }
 
 impl Default for GripState {
@@ -242,6 +249,9 @@ impl Default for GripState {
             grip_weight: 0.0,
             grips: [Vec3::ZERO; 2],
             hand_dirs: [Vec3::NEG_Z; 2],
+            paunch: crate::rocketbox::cast().identities[crate::rocketbox::player_identity()].paunch,
+            lean: 0.0,
+            demo: grip_demo().is_some(),
         }
     }
 }
@@ -479,7 +489,7 @@ fn attach_weapons(
     }
     let Ok(root) = visual.single() else { return };
     for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol] {
-        let (aim_pos, _, _) = kind.pose();
+        let (aim_pos, _, _) = kind.pose(0.0);
         let group = commands
             .spawn((
                 Name::new(kind.label()),
@@ -576,7 +586,7 @@ fn update_aiming(
     }
     let demo = demo_enabled() && time.elapsed_secs() >= 4.0;
     aiming.0 = demo
-        || grip_demo().is_some()
+        || grip.demo
         || (*mode == CameraMode::ThirdPerson
             && driving.0.is_none()
             && (mouse.pressed(MouseButton::Right) || keys.pressed(KeyCode::KeyR)));
@@ -600,9 +610,9 @@ fn update_aiming(
     grip.grip_weight += (1.0 - grip.grip_weight) * (1.0 - (-dt * 7.0).exp());
     let pitch = cam.single().map(|c| c.pitch).unwrap_or(0.0);
     let kind = grip.kind;
-    let (aim_pos, carry_pos, carry_rot) = kind.pose();
+    let (aim_pos, carry_pos, carry_rot) = kind.pose(grip.paunch);
     let w = grip.aim_weight;
-    let mut pos = carry_pos.lerp(aim_pos, w);
+    let mut pos = carry_pos.lerp(aim_pos, w) - Vec3::Z * grip.lean;
     let rot = carry_rot.slerp(Quat::from_rotation_x(pitch), w);
     // Bob de transporte del lanzamisiles: balanceo con la zancada,
     // con amplitud proporcional a la velocidad y nulo al apuntar,
@@ -725,11 +735,11 @@ fn fire(
     // Origen: boca del arma, aproximada desde el cuerpo del jugador con
     // el desplazamiento lateral/frontal de su pose de apuntado.
     let right = cam_fwd.cross(Vec3::Y).normalize_or_zero();
-    let (aim_pos, _, _) = grip.kind.pose();
+    let (aim_pos, _, _) = grip.kind.pose(grip.paunch);
     let origin = pt.translation
         + Vec3::Y * (aim_pos.y + muzzle.y - 1.0)
         + right * aim_pos.x
-        + cam_fwd.with_y(0.0).normalize_or_zero() * (-aim_pos.z - muzzle.z);
+        + cam_fwd.with_y(0.0).normalize_or_zero() * (grip.lean - aim_pos.z - muzzle.z);
     let dir = (aim_point - origin).normalize_or_zero();
     let kind = grip.kind;
     let projectile = commands
@@ -1510,7 +1520,7 @@ fn find_arm_bones(
 /// agarre estable y sin saltos al apuntar.
 #[allow(clippy::too_many_arguments)]
 fn apply_grips(
-    grip: Res<GripState>,
+    mut grip: ResMut<GripState>,
     driving: Res<Driving>,
     visual: Query<Entity, With<PlayerVisualRoot>>,
     children: Query<&Children>,
@@ -1518,6 +1528,7 @@ fn apply_grips(
     parents: Query<&ChildOf>,
     globals: Query<&GlobalTransform>,
     mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
+    time: Res<Time>,
     mut debug_frame: Local<u32>,
 ) {
     *debug_frame += 1;
@@ -1531,6 +1542,11 @@ fn apply_grips(
     let Some(arms) = find_arm_bones(root, &children, &names) else {
         return;
     };
+    if let Some(middle) = between_shoulders(root_gt, &arms, &globals) {
+        // Despacio: que no dé tirones con cada zancada.
+        let lean = (-middle.z).clamp(0.0, 0.4);
+        grip.lean += (lean - grip.lean) * (1.0 - (-time.delta_secs().min(0.05) * 8.0).exp());
+    }
     pose_arms(root_gt, &grip, &arms, &parents, &globals, &mut transforms, *debug_frame == 240);
 }
 
@@ -1551,13 +1567,13 @@ pub struct Sidearm {
 }
 
 impl Sidearm {
-    pub fn new(feet_y: f32) -> Self {
-        let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2] };
+    pub fn new(feet_y: f32, paunch: f32) -> Self {
+        let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2], paunch, lean: 0.0, demo: false };
         Self { drawn: false, aim: false, pitch: 0.0, recoil: 0.0, feet_y, grip, group: None }
     }
     #[cfg(test)]
     pub fn aiming(feet_y: f32) -> Self {
-        let mut arm = Self::new(feet_y);
+        let mut arm = Self::new(feet_y, 0.0);
         (arm.drawn, arm.aim, arm.grip.aim_weight) = (true, true, 1.0);
         arm
     }
@@ -1571,7 +1587,7 @@ impl Sidearm {
     /// Boca del arma de un agente que apunta desde `at`.
     pub fn muzzle(&self, at: &Transform) -> Vec3 {
         let kind = WeaponKind::Pistol;
-        let hand = kind.pose().0 + Vec3::Y * self.feet_y;
+        let hand = kind.pose(self.grip.paunch).0 + Vec3::Y * self.feet_y;
         at.transform_point(hand + Quat::from_rotation_x(self.pitch) * kind.ballistics().0)
     }
 }
@@ -1610,16 +1626,14 @@ fn hold_sidearms(
             }
             None => continue,
         };
-        let (aim_pos, carry_pos, carry_rot) = kind.pose();
+        let (aim_pos, carry_pos, carry_rot) = kind.pose(arm.grip.paunch);
         let w = arm.grip.aim_weight;
         let mut pos = carry_pos.lerp(aim_pos, w) + Vec3::Y * arm.feet_y;
         let arms = find_arm_bones(e, &children, &names);
         // Con los hombros: quien corre va echado hacia delante, y quien es bajo
         // los tiene más abajo. Si no, la pistola le quedaría contra la cara.
         if let (Ok(gt), Some(arms)) = (globals.get(e), &arms) {
-            let shoulders: Vec<Vec3> = arms.iter().filter_map(|arm| globals.get(arm.upper).ok()).map(|g| g.translation()).collect();
-            if let [right, left] = shoulders[..] {
-                let middle = gt.affine().inverse().transform_point3((right + left) / 2.0);
+            if let Some(middle) = between_shoulders(gt, arms, &globals) {
                 pos.z += middle.z.clamp(-0.4, 0.0) * w;
                 pos.y += (middle.y + 0.04 - pos.y).clamp(-0.3, 0.0) * w;
             }
@@ -1644,6 +1658,16 @@ fn hold_sidearms(
     }
 }
 
+/// Punto medio entre los hombros, visto desde el cuerpo situado en `root`.
+fn between_shoulders(root: &GlobalTransform, arms: &[ArmBones; 2], globals: &Query<&GlobalTransform>) -> Option<Vec3> {
+    let [right, left] = [0, 1].map(|i| globals.get(arms[i].upper).map(|g| g.translation()));
+    Some(root.affine().inverse().transform_point3((right.ok()? + left.ok()?) / 2.0))
+}
+
+/// Con más barriga que esto (m) no se cruza el brazo por delante para sujetar
+/// una pistola bajada.
+const REACH_AROUND: f32 = 0.05;
+
 /// Lo más que se adelanta el hombro izquierdo al cruzar el brazo (rad).
 const SHOULDER_SWING: f32 = 0.4;
 
@@ -1658,7 +1682,9 @@ fn pose_arms(
     report: bool,
 ) {
     let root_rot = root_gt.rotation();
-    let w = grip.grip_weight.clamp(0.0, 1.0);
+    let both = grip.grip_weight.clamp(0.0, 1.0);
+    let one_handed = grip.kind == WeaponKind::Pistol && grip.paunch > REACH_AROUND;
+    let hold = [both, if one_handed { both * grip.aim_weight } else { both }];
 
     // Primera pasada inmutable: geometría actual y rotaciones deseadas.
     struct Solved {
@@ -1735,6 +1761,8 @@ fn pose_arms(
         } else {
             Vec3::new(-0.35, -1.0, 0.35)
         };
+        // Los codos, por fuera de la barriga.
+        let pole_local = pole_local + Vec3::X * pole_local.x.signum() * grip.paunch * 8.0;
         let pole = root_rot * pole_local;
         let axis = (target - shoulder).normalize_or_zero();
         let d = shoulder.distance(target).clamp(0.05, max_reach);
@@ -1778,10 +1806,11 @@ fn pose_arms(
     // Segunda pasada: mezcla pose animada → agarre y curl de dedos.
     for (e, want) in shoulders {
         if let Ok(mut t) = transforms.get_mut(e) {
-            t.rotation = t.rotation.slerp(want, w);
+            t.rotation = t.rotation.slerp(want, hold[1]);
         }
     }
     for (i, s) in solved.iter().enumerate() {
+        let w = hold[i];
         for (entity, want) in [
             (s.upper, s.upper_local),
             (s.forearm, s.forearm_local),
@@ -1804,6 +1833,20 @@ fn pose_arms(
                     t.rotation = t.rotation * Quat::from_rotation_z(angles[j] * w);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weapons_stay_in_front_of_a_big_belly() {
+        for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol] {
+            let (slim, fat) = (kind.pose(0.0), kind.pose(0.1));
+            assert!(fat.0.z < slim.0.z && fat.1.z < slim.1.z - 0.1);
+            assert_eq!((fat.0.xy(), fat.1.xy(), fat.2), (slim.0.xy(), slim.1.xy(), slim.2));
         }
     }
 }
