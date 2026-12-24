@@ -33,6 +33,10 @@ pelo y ropa. `tools/npcs/fabrica.sh --only Protagonista` lo rehace solo a él, y
 `OC_PRUEBA=protagonista` deja fotos suyas con cada arma en
 `logs/protagonista-*.png`.
 
+Las fotos engañan: para saber si un arma atraviesa el cuerpo, después de esa
+prueba `blender -b -P tools/npcs/choques.py` dice cuántos centímetros entra cada
+una en cada parte. Los 2 o 3 cm del antebrazo derecho son la muñeca que la agarra.
+
 Para cambiar quién sale por la calle, `census` en `src/main.rs`: semillas, edades y
 oficios. **Solo adultos**: a la gente del juego se la puede atropellar y
 disparar. El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,

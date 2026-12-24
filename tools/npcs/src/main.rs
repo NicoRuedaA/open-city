@@ -1276,6 +1276,8 @@ fn write(path: &Path, id: &str, clothes: &str, skeleton: &Skeleton, shapes: &[Sh
                 let surface = texture(format!("{name}_surface"));
                 json!({
                     "name": name,
+                    // Por la boca de una manga se ve la tela por dentro.
+                    "doubleSided": kind != "head",
                     "pbrMetallicRoughness": {
                         "baseColorTexture": texture(format!("{name}_color")),
                         "metallicRoughnessTexture": surface.clone(),

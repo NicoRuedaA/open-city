@@ -13,7 +13,7 @@
       "id": "Vecino_01",
       "lods": [
         {
-          "bytes": 1229884,
+          "bytes": 1229924,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -21,7 +21,7 @@
           "verts": 11878
         },
         {
-          "bytes": 636332,
+          "bytes": 636368,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -29,7 +29,7 @@
           "verts": 4318
         },
         {
-          "bytes": 482012,
+          "bytes": 482052,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -165,7 +165,7 @@
       "id": "Vecino_02",
       "lods": [
         {
-          "bytes": 1046076,
+          "bytes": 1046112,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -173,7 +173,7 @@
           "verts": 9132
         },
         {
-          "bytes": 597908,
+          "bytes": 597948,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -181,7 +181,7 @@
           "verts": 3749
         },
         {
-          "bytes": 464276,
+          "bytes": 464316,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -317,7 +317,7 @@
       "id": "Vecino_03",
       "lods": [
         {
-          "bytes": 1073672,
+          "bytes": 1073712,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -325,7 +325,7 @@
           "verts": 9752
         },
         {
-          "bytes": 594852,
+          "bytes": 594888,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -333,7 +333,7 @@
           "verts": 3881
         },
         {
-          "bytes": 450640,
+          "bytes": 450676,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -469,7 +469,7 @@
       "id": "Vecino_04",
       "lods": [
         {
-          "bytes": 968180,
+          "bytes": 968220,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 2,
@@ -477,7 +477,7 @@
           "verts": 8234
         },
         {
-          "bytes": 552180,
+          "bytes": 552220,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -485,7 +485,7 @@
           "verts": 3274
         },
         {
-          "bytes": 434996,
+          "bytes": 435036,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -613,7 +613,7 @@
       "id": "Vecino_05",
       "lods": [
         {
-          "bytes": 1022284,
+          "bytes": 1022324,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 2,
@@ -621,7 +621,7 @@
           "verts": 8924
         },
         {
-          "bytes": 577792,
+          "bytes": 577832,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -629,7 +629,7 @@
           "verts": 3615
         },
         {
-          "bytes": 450392,
+          "bytes": 450428,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -757,7 +757,7 @@
       "id": "Vecino_06",
       "lods": [
         {
-          "bytes": 971724,
+          "bytes": 971764,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 2,
@@ -765,7 +765,7 @@
           "verts": 8285
         },
         {
-          "bytes": 556124,
+          "bytes": 556164,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -773,7 +773,7 @@
           "verts": 3335
         },
         {
-          "bytes": 438104,
+          "bytes": 438144,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -901,7 +901,7 @@
       "id": "Vecino_07",
       "lods": [
         {
-          "bytes": 1071676,
+          "bytes": 1071712,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -909,7 +909,7 @@
           "verts": 9372
         },
         {
-          "bytes": 609068,
+          "bytes": 609108,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -917,7 +917,7 @@
           "verts": 3862
         },
         {
-          "bytes": 469120,
+          "bytes": 469160,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1053,7 +1053,7 @@
       "id": "Vecino_08",
       "lods": [
         {
-          "bytes": 1153532,
+          "bytes": 1153572,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1061,7 +1061,7 @@
           "verts": 10889
         },
         {
-          "bytes": 604628,
+          "bytes": 604668,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1069,7 +1069,7 @@
           "verts": 3875
         },
         {
-          "bytes": 462772,
+          "bytes": 462812,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1205,7 +1205,7 @@
       "id": "Vecino_09",
       "lods": [
         {
-          "bytes": 1178876,
+          "bytes": 1178916,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1213,7 +1213,7 @@
           "verts": 11423
         },
         {
-          "bytes": 617320,
+          "bytes": 617360,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1221,7 +1221,7 @@
           "verts": 4247
         },
         {
-          "bytes": 466628,
+          "bytes": 466668,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1357,7 +1357,7 @@
       "id": "Vecino_10",
       "lods": [
         {
-          "bytes": 1154808,
+          "bytes": 1154848,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1365,7 +1365,7 @@
           "verts": 10911
         },
         {
-          "bytes": 608180,
+          "bytes": 608220,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1373,7 +1373,7 @@
           "verts": 3944
         },
         {
-          "bytes": 462760,
+          "bytes": 462796,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1509,7 +1509,7 @@
       "id": "Vecino_11",
       "lods": [
         {
-          "bytes": 1146732,
+          "bytes": 1146768,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1517,7 +1517,7 @@
           "verts": 10788
         },
         {
-          "bytes": 613324,
+          "bytes": 613364,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1525,7 +1525,7 @@
           "verts": 4022
         },
         {
-          "bytes": 466460,
+          "bytes": 466496,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1661,7 +1661,7 @@
       "id": "Vecino_12",
       "lods": [
         {
-          "bytes": 1159276,
+          "bytes": 1159316,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1669,7 +1669,7 @@
           "verts": 10975
         },
         {
-          "bytes": 616372,
+          "bytes": 616412,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1677,7 +1677,7 @@
           "verts": 4070
         },
         {
-          "bytes": 465108,
+          "bytes": 465148,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1813,7 +1813,7 @@
       "id": "Vecino_13",
       "lods": [
         {
-          "bytes": 1216312,
+          "bytes": 1216352,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1821,7 +1821,7 @@
           "verts": 11677
         },
         {
-          "bytes": 629372,
+          "bytes": 629412,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1829,7 +1829,7 @@
           "verts": 4203
         },
         {
-          "bytes": 477964,
+          "bytes": 478004,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -1965,7 +1965,7 @@
       "id": "Vecino_14",
       "lods": [
         {
-          "bytes": 1260104,
+          "bytes": 1260140,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -1973,7 +1973,7 @@
           "verts": 12358
         },
         {
-          "bytes": 645112,
+          "bytes": 645152,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -1981,7 +1981,7 @@
           "verts": 4445
         },
         {
-          "bytes": 480516,
+          "bytes": 480556,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -2117,7 +2117,7 @@
       "id": "Vecino_15",
       "lods": [
         {
-          "bytes": 1146140,
+          "bytes": 1146176,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -2125,7 +2125,7 @@
           "verts": 10948
         },
         {
-          "bytes": 605644,
+          "bytes": 605680,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -2133,7 +2133,7 @@
           "verts": 4079
         },
         {
-          "bytes": 459636,
+          "bytes": 459676,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -2269,7 +2269,7 @@
       "id": "Vecino_16",
       "lods": [
         {
-          "bytes": 978980,
+          "bytes": 979020,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 2,
@@ -2277,7 +2277,7 @@
           "verts": 8393
         },
         {
-          "bytes": 560340,
+          "bytes": 560380,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -2285,7 +2285,7 @@
           "verts": 3396
         },
         {
-          "bytes": 440452,
+          "bytes": 440492,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -2413,7 +2413,7 @@
       "id": "Vecino_17",
       "lods": [
         {
-          "bytes": 1140116,
+          "bytes": 1140156,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -2421,7 +2421,7 @@
           "verts": 10861
         },
         {
-          "bytes": 608036,
+          "bytes": 608072,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -2429,7 +2429,7 @@
           "verts": 4115
         },
         {
-          "bytes": 457396,
+          "bytes": 457432,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -2565,7 +2565,7 @@
       "id": "Vecino_18",
       "lods": [
         {
-          "bytes": 1175096,
+          "bytes": 1175136,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -2573,7 +2573,7 @@
           "verts": 11329
         },
         {
-          "bytes": 619428,
+          "bytes": 619464,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -2581,7 +2581,7 @@
           "verts": 4267
         },
         {
-          "bytes": 465864,
+          "bytes": 465904,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -2717,7 +2717,7 @@
       "id": "Vecino_19",
       "lods": [
         {
-          "bytes": 1211760,
+          "bytes": 1211800,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -2725,7 +2725,7 @@
           "verts": 11656
         },
         {
-          "bytes": 627544,
+          "bytes": 627580,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -2733,7 +2733,7 @@
           "verts": 4207
         },
         {
-          "bytes": 474796,
+          "bytes": 474832,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -2869,7 +2869,7 @@
       "id": "Vecino_20",
       "lods": [
         {
-          "bytes": 1155812,
+          "bytes": 1155852,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -2877,7 +2877,7 @@
           "verts": 10922
         },
         {
-          "bytes": 612248,
+          "bytes": 612288,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -2885,7 +2885,7 @@
           "verts": 4007
         },
         {
-          "bytes": 465780,
+          "bytes": 465820,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -3021,7 +3021,7 @@
       "id": "Vecino_21",
       "lods": [
         {
-          "bytes": 1150704,
+          "bytes": 1150744,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3029,7 +3029,7 @@
           "verts": 11016
         },
         {
-          "bytes": 610264,
+          "bytes": 610300,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3037,7 +3037,7 @@
           "verts": 4148
         },
         {
-          "bytes": 457848,
+          "bytes": 457888,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -3173,7 +3173,7 @@
       "id": "Vecino_22",
       "lods": [
         {
-          "bytes": 1226516,
+          "bytes": 1226556,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3181,7 +3181,7 @@
           "verts": 11830
         },
         {
-          "bytes": 637420,
+          "bytes": 637460,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3189,7 +3189,7 @@
           "verts": 4323
         },
         {
-          "bytes": 480532,
+          "bytes": 480568,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -3325,7 +3325,7 @@
       "id": "Vecino_23",
       "lods": [
         {
-          "bytes": 1080048,
+          "bytes": 1080084,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3333,7 +3333,7 @@
           "verts": 9824
         },
         {
-          "bytes": 600632,
+          "bytes": 600672,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3341,7 +3341,7 @@
           "verts": 3952
         },
         {
-          "bytes": 449896,
+          "bytes": 449936,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -3477,7 +3477,7 @@
       "id": "Vecino_24",
       "lods": [
         {
-          "bytes": 1136964,
+          "bytes": 1137000,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3485,7 +3485,7 @@
           "verts": 10815
         },
         {
-          "bytes": 594308,
+          "bytes": 594348,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3493,7 +3493,7 @@
           "verts": 3900
         },
         {
-          "bytes": 454744,
+          "bytes": 454780,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -3629,7 +3629,7 @@
       "id": "Vecino_25",
       "lods": [
         {
-          "bytes": 1169416,
+          "bytes": 1169456,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3637,7 +3637,7 @@
           "verts": 11080
         },
         {
-          "bytes": 612684,
+          "bytes": 612724,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3645,7 +3645,7 @@
           "verts": 3989
         },
         {
-          "bytes": 468740,
+          "bytes": 468776,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -3781,7 +3781,7 @@
       "id": "Vecino_26",
       "lods": [
         {
-          "bytes": 1154756,
+          "bytes": 1154796,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3789,7 +3789,7 @@
           "verts": 10910
         },
         {
-          "bytes": 609628,
+          "bytes": 609668,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3797,7 +3797,7 @@
           "verts": 3954
         },
         {
-          "bytes": 461560,
+          "bytes": 461600,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -3933,7 +3933,7 @@
       "id": "Vecino_27",
       "lods": [
         {
-          "bytes": 1220836,
+          "bytes": 1220876,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -3941,7 +3941,7 @@
           "verts": 11791
         },
         {
-          "bytes": 632556,
+          "bytes": 632596,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -3949,7 +3949,7 @@
           "verts": 4284
         },
         {
-          "bytes": 478020,
+          "bytes": 478060,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -4085,7 +4085,7 @@
       "id": "Policia_01",
       "lods": [
         {
-          "bytes": 1215968,
+          "bytes": 1216008,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -4093,7 +4093,7 @@
           "verts": 11885
         },
         {
-          "bytes": 627140,
+          "bytes": 627180,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -4101,7 +4101,7 @@
           "verts": 4369
         },
         {
-          "bytes": 464924,
+          "bytes": 464964,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -4237,7 +4237,7 @@
       "id": "Policia_02",
       "lods": [
         {
-          "bytes": 1023144,
+          "bytes": 1023180,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -4245,7 +4245,7 @@
           "verts": 8758
         },
         {
-          "bytes": 581668,
+          "bytes": 581708,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -4253,7 +4253,7 @@
           "verts": 3504
         },
         {
-          "bytes": 459404,
+          "bytes": 459440,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -4389,7 +4389,7 @@
       "id": "Policia_03",
       "lods": [
         {
-          "bytes": 1029300,
+          "bytes": 1029336,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -4397,7 +4397,7 @@
           "verts": 8886
         },
         {
-          "bytes": 585132,
+          "bytes": 585172,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -4405,7 +4405,7 @@
           "verts": 3562
         },
         {
-          "bytes": 456844,
+          "bytes": 456880,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -4541,7 +4541,7 @@
       "id": "Policia_04",
       "lods": [
         {
-          "bytes": 1151184,
+          "bytes": 1151220,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
@@ -4549,7 +4549,7 @@
           "verts": 10903
         },
         {
-          "bytes": 610892,
+          "bytes": 610932,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
@@ -4557,7 +4557,7 @@
           "verts": 4112
         },
         {
-          "bytes": 463820,
+          "bytes": 463860,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
@@ -4693,7 +4693,7 @@
       "id": "Protagonista",
       "lods": [
         {
-          "bytes": 957172,
+          "bytes": 957208,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 2,
@@ -4701,7 +4701,7 @@
           "verts": 8071
         },
         {
-          "bytes": 552336,
+          "bytes": 552372,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -4709,7 +4709,7 @@
           "verts": 3260
         },
         {
-          "bytes": 431612,
+          "bytes": 431652,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,

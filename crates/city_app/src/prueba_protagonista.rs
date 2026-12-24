@@ -1,10 +1,10 @@
 //! `OC_PRUEBA=protagonista`: fotos del personaje del jugador con cada arma,
 //! parado, andando, corriendo y apuntando, de frente y de los dos lados. Deja
-//! `logs/protagonista-*.png`. Sirve para ver si un cuerpo nuevo atraviesa las
+//! `logs/protagonista-*.png` y `logs/protagonista.jsonl`. Sirve para ver si un cuerpo nuevo atraviesa las
 //! armas (`OC_PLAYER_IDENTITY` elige otro).
 
 use crate::hud::PlayerHealth;
-use crate::player::{CameraMode, MainCamera};
+use crate::player::{CameraMode, MainCamera, PlayerVisualRoot};
 use crate::weapon::{GripState, WeaponKind};
 use bevy::prelude::*;
 use city_physics::character::{MoveIntent, PlayerCharacter};
@@ -37,6 +37,9 @@ pub struct Protagonista {
     caso: usize,
     desde: Option<f32>,
     fotos: usize,
+    /// Dónde está cada hueso y cada arma, un renglón por momento.
+    medidas: String,
+    medido: f32,
 }
 
 /// Coloca al personaje después de leer el teclado.
@@ -57,6 +60,7 @@ pub fn posar(
         return;
     }
     let Some(&(_, anda, corre, apunta)) = POSTURAS.get(r.caso % POSTURAS.len()).filter(|_| r.caso < POSTURAS.len() * ARMAS.len()) else {
+        let _ = std::fs::write("logs/protagonista.jsonl", &r.medidas);
         salir.write(AppExit::Success);
         return;
     };
@@ -100,4 +104,30 @@ pub fn retratar(
         let postura = POSTURAS[r.caso % POSTURAS.len()].0;
         commands.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("logs/protagonista-{arma}-{postura}-{nombre}.png")));
     }
+}
+
+/// Apunta la postura entera varias veces por caso, para que
+/// `tools/npcs/choques.py` mida cuánto se meten las armas en el cuerpo.
+pub fn anotar(
+    time: Res<Time>,
+    mut r: ResMut<Protagonista>,
+    raiz: Query<(Entity, &GlobalTransform), With<PlayerVisualRoot>>,
+    hijos: Query<&Children>,
+    nombres: Query<(&Name, &GlobalTransform, &InheritedVisibility)>,
+) {
+    let (Some(desde), Ok((e, raiz))) = (r.desde, raiz.single()) else { return };
+    let ahora = time.elapsed_secs();
+    if ahora - desde < ESPERA_S || ahora - r.medido < 0.04 || r.caso >= POSTURAS.len() * ARMAS.len() {
+        return;
+    }
+    r.medido = ahora;
+    let vuelta = raiz.affine().inverse();
+    let sitios: serde_json::Map<String, serde_json::Value> = hijos
+        .iter_descendants(e)
+        .filter_map(|e| nombres.get(e).ok())
+        .filter(|(_, _, visible)| visible.get())
+        .map(|(nombre, sitio, _)| (nombre.to_string(), Mat4::from(vuelta * sitio.affine()).to_cols_array().to_vec().into()))
+        .collect();
+    let caso = format!("{} {}", ARMAS[r.caso / POSTURAS.len()].name(), POSTURAS[r.caso % POSTURAS.len()].0);
+    r.medidas += &format!("{}\n", serde_json::json!({ "caso": caso, "sitios": sitios }));
 }

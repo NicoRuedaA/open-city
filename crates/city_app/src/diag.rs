@@ -242,7 +242,7 @@ impl Plugin for DiagPlugin {
             use crate::{player, prueba_protagonista as pp};
             app.insert_resource(EscenaPrueba)
                 .init_resource::<pp::Protagonista>()
-                .add_systems(Update, (pp::posar.after(player::player_input).before(player::third_person_camera), pp::retratar.after(player::third_person_camera)));
+                .add_systems(Update, (pp::posar.after(player::player_input).before(player::third_person_camera), pp::retratar.after(player::third_person_camera), pp::anotar.after(pp::posar)));
         } else if crate::prueba_flotan::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_flotan::Flotan>()
