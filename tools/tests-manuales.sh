@@ -40,7 +40,7 @@ run cargo test -p city_stream --test f3_pednav -- \
     wall_breach_opens_a_shorter_route_through_the_gap
 run cargo test -p city_sim --lib -- ten_thousand_ticks_without_collisions
 
-# Personajes Rocketbox: selección residente y presupuestos del manifiesto.
+# Gente de tools/npcs y jugador: selección residente y presupuestos del manifiesto.
 run cargo test -p city_app --test manual_aceptacion -- --ignored manual_rocketbox_
 
 echo

@@ -569,10 +569,11 @@ mod shot_tests {
 /// fija la cámara en cada fotograma (el ratón real no la gira durante
 /// la captura); `OC_CAM="follow:dx,dy,dz"` la pega al jugador con ese
 /// desplazamiento, mirándolo (para capturas en movimiento), y
-/// `OC_CAM="mio:dx,dy,dz"`, al coche que se conduce, en sus ejes.
+/// `OC_CAM="mio:dx,dy,dz"`, al coche que se conduce, en sus ejes, y
+/// `OC_CAM="a:<nombre>;dx,dy,dz"`, a un vehículo o a alguien de la plaza.
 #[allow(clippy::too_many_arguments)]
 fn auto_screenshot(
-    named: Query<(&Name, &GlobalTransform), With<Collider>>,
+    named: Query<(&Name, &GlobalTransform, Has<city_app::rocketbox::RocketboxPed>), Or<(With<Collider>, With<city_app::rocketbox::RocketboxPed>)>>,
     driving: Res<city_app::player::Driving>,
     time: Res<Time>,
     mut frame: Local<u32>,
@@ -624,17 +625,19 @@ fn auto_screenshot(
             }
         } else if let Some(off) = spec.strip_prefix("mio:").and_then(v) {
             // Pegada al coche que se conduce, en sus propios ejes.
-            if let (Some(Ok((_, at))), Ok((mut c, mut tf))) = (driving.0.map(|e| named.get(e)), cam.single_mut()) {
+            if let (Some(Ok((_, at, _))), Ok((mut c, mut tf))) = (driving.0.map(|e| named.get(e)), cam.single_mut()) {
                 *mode = CameraMode::Fly;
                 *tf = Transform::from_translation(at.transform_point(off)).looking_at(at.translation(), Vec3::Y);
                 let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
                 (c.yaw, c.pitch) = (yaw, pitch);
             }
         } else if let Some((name, off)) = spec.strip_prefix("a:").and_then(|s| s.split_once(';')) {
-            // Pegada a un vehículo por su nombre.
-            if let (Some(off), Some((_, at)), Ok((mut c, mut tf))) = (v(off), named.iter().find(|(n, _)| n.as_str() == name), cam.single_mut()) {
+            // Pegada por su nombre a un vehículo o a alguien de la plaza (que
+            // tiene el origen en los pies: se le mira al pecho).
+            if let (Some(off), Some((_, at, person)), Ok((mut c, mut tf))) = (v(off), named.iter().find(|(n, ..)| n.as_str() == name), cam.single_mut()) {
                 *mode = CameraMode::Fly;
-                *tf = Transform::from_translation(at.translation() + off).looking_at(at.translation(), Vec3::Y);
+                let target = at.translation() + if person { Vec3::Y * 1.25 } else { Vec3::ZERO };
+                *tf = Transform::from_translation(at.translation() + off).looking_at(target, Vec3::Y);
                 let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
                 (c.yaw, c.pitch) = (yaw, pitch);
             }

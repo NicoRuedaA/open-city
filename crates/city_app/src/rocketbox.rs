@@ -1,13 +1,14 @@
-//! Personajes Rocketbox (Microsoft, MIT): fase 2 de personajes realistas.
-//! Sustituye a los peatones MakeHuman en todo el juego: multitud de la
-//! Plaça d'Espanya (36 peatones por rutas de aceras, parque, pabellones,
-//! estación y anillo del monumento, con pausas en marquesinas), peatones del distrito generado, policía del sistema de
-//! testigos/alerta y jugador. 22 identidades residentes (20 civiles +
-//! `Police_Male_01/07`; `Police_Male_05/06` fuera por la gorra de capitán
-//! blanco), dentro del presupuesto de 24 identidades /
-//! ~216 MB de texturas KTX2/BC7. Variedad por tinte y escala leve por
-//! instancia; la identidad se asigna por paso coprimo para no repetir
-//! cerca.
+//! Personajes con esqueleto Rocketbox (Microsoft, MIT). La gente de la calle
+//! y la policía las inventa el generador de personas de Nico
+//! (`tools/npcs`, assets en `assets/npcs/`) y se mueven con el esqueleto y
+//! las animaciones de Rocketbox; el jugador es un avatar de Rocketbox
+//! (`assets/rocketbox/`). Salen en la multitud de la Plaça d'Espanya (36
+//! peatones por rutas de aceras, parque, pabellones, estación y anillo del
+//! monumento, con pausas en marquesinas), los peatones del distrito generado
+//! y la policía del sistema de testigos/alerta. Cuántas personas distintas hay
+//! lo dice `assets/npcs/manifiesto.json`, dentro del presupuesto de ~216 MB de
+//! texturas KTX2/BC7. Variedad por tinte y escala leve por instancia; la
+//! identidad se asigna por paso coprimo para no repetir cerca.
 //!
 //! Animación: mezcla `idle_breathe`/`walk` según la velocidad real del
 //! dueño (desplazamiento por fotograma suavizado), con el ritmo del clip
@@ -18,75 +19,99 @@
 //! inclinación, sin clip propio. Giros: el frente visual se suaviza
 //! (jugador y peatones), sin corte seco.
 //!
-//! Assets en `assets/rocketbox/<Id>/lod{0,1,2}.glb` + `tex/*.ktx2` (BC7),
-//! generados por `cargo run -p city_tools -- rocketbox` (ver su README).
+//! Assets en `assets/{npcs,rocketbox}/<Id>/lod{0,1,2}.glb` + `tex/*.ktx2`
+//! (BC7), generados por `tools/npcs` y `city_tools rocketbox` (ver sus README).
 //! LOD por distancia a cámara: LOD0 < 18 m, LOD1 < 45 m, LOD2 resto.
 //!
 //! Variables: `OC_ROCKETBOX=0` apaga solo la multitud de la plaza;
 //! `OC_ROCKETBOX_POSE=1` congela fase (capturas deterministas);
 //! `OC_ROCKETBOX_BENCH=40|100` rejilla en la plaza a 1080p sin vsync con
 //! LOD0 forzado, mide 10 s tras calentamiento y sale;
-//! `OC_PLAYER_IDENTITY=<Id|índice>` identidad del jugador.
+//! `OC_PLAYER_IDENTITY=<Id>` identidad del jugador: cualquier carpeta de
+//! `assets/rocketbox` o de `assets/npcs`.
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use crate::player::MainCamera;
 
-/// Identidades residentes: (id, velocidad del clip walk en m/s).
-/// Velocidades del índice de animaciones Rocketbox (female 1,214; male 1,012).
-/// Las 20 primeras son civiles; las 2 últimas, policía.
-pub const IDENTITIES: [(&str, f32); 22] = [
-    ("Female_Adult_03", 1.214),
-    ("Male_Adult_04", 1.012),
-    ("Female_Adult_01", 1.214),
-    ("Male_Adult_03", 1.012),
-    ("Female_Adult_07", 1.214),
-    ("Male_Adult_08", 1.012),
-    ("Female_Adult_11", 1.214),
-    ("Male_Adult_15", 1.012),
-    ("Female_Adult_14", 1.214),
-    ("Male_Adult_20", 1.012),
-    ("Female_Adult_02", 1.214),
-    ("Male_Adult_01", 1.012),
-    ("Female_Adult_05", 1.214),
-    ("Male_Adult_06", 1.012),
-    ("Female_Adult_09", 1.214),
-    ("Male_Adult_09", 1.012),
-    ("Female_Adult_13", 1.214),
-    ("Male_Adult_13", 1.012),
-    ("Female_Adult_17", 1.214),
-    ("Male_Adult_17", 1.012),
-    ("Police_Male_01", 1.012),
-    ("Police_Male_07", 1.012),
-];
-pub const CIVILIAN_COUNT: usize = 20;
-/// Índices de las identidades de policía en [`IDENTITIES`].
-pub const POLICE_IDENTITIES: [usize; 2] = [20, 21];
+/// Alguien que puede salir en el juego.
+#[derive(Debug, PartialEq)]
+pub struct Identity {
+    pub id: String,
+    /// Carpeta de `assets` donde están sus archivos.
+    folder: &'static str,
+    /// Velocidad del clip walk (m/s).
+    walk_speed: f32,
+}
+
+/// Todas las identidades que se cargan: vecinos, policías y, la última, el
+/// jugador si no es ninguno de ellos.
+pub struct Cast {
+    pub identities: Vec<Identity>,
+    pub civilians: usize,
+    pub police: usize,
+    pub player: usize,
+}
+
 /// Identidad por defecto del jugador.
-pub const DEFAULT_PLAYER_IDENTITY: usize = 1; // Male_Adult_04
+pub const DEFAULT_PLAYER_IDENTITY: &str = "Male_Adult_04";
+/// Velocidades del índice de animaciones Rocketbox.
+const ROCKETBOX_WALK: [(&str, f32); 2] = [("Female", 1.214), ("", 1.012)];
+/// Salto entre instancias seguidas; no puede dividir al número de vecinos.
+const CIVILIAN_STEP: usize = 11;
 
-/// Identidad civil para la instancia `i`: paso 7 coprimo con 20, así
-/// instancias consecutivas nunca comparten identidad ni se repite el
-/// ciclo hasta agotar las 20.
-pub fn civilian_identity(i: usize) -> usize {
-    (i * 7 + 3) % CIVILIAN_COUNT
-}
-
-/// Identidad de policía para el agente `n`: alterna las dos variantes.
-pub fn police_identity(n: u64) -> usize {
-    POLICE_IDENTITIES[(n % 2) as usize]
-}
-
-/// Identidad del jugador: `OC_PLAYER_IDENTITY` por nombre exacto o índice.
-pub fn player_identity() -> usize {
-    match std::env::var("OC_PLAYER_IDENTITY") {
-        Ok(v) => IDENTITIES
+impl Cast {
+    /// `people` es `assets/npcs/manifiesto.json`, con los vecinos delante.
+    fn new(people: &str, player: &str) -> Self {
+        let manifest: serde_json::Value = serde_json::from_str(people).expect("assets/npcs/manifiesto.json");
+        let list = manifest["identities"].as_array().expect("identidades en el manifiesto");
+        let mut identities: Vec<Identity> = list
             .iter()
-            .position(|(id, _)| *id == v)
-            .or_else(|| v.parse::<usize>().ok().filter(|i| *i < IDENTITIES.len()))
-            .unwrap_or(DEFAULT_PLAYER_IDENTITY),
-        Err(_) => DEFAULT_PLAYER_IDENTITY,
+            .map(|person| Identity {
+                id: person["id"].as_str().expect("id").to_owned(),
+                folder: "npcs",
+                walk_speed: person["walk_speed"].as_f64().expect("walk_speed") as f32,
+            })
+            .collect();
+        let police = list.iter().filter(|person| person["trade"] == "police").count();
+        let civilians = identities.len() - police;
+        let player = identities.iter().position(|own| own.id == player).unwrap_or_else(|| {
+            let walk_speed = ROCKETBOX_WALK.iter().find(|(start, _)| player.starts_with(start)).unwrap().1;
+            identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed });
+            identities.len() - 1
+        });
+        Self { identities, civilians, police, player }
     }
+}
+
+pub fn cast() -> &'static Cast {
+    static CAST: std::sync::LazyLock<Cast> = std::sync::LazyLock::new(|| {
+        // Lo que venga de fuera es un nombre de carpeta y nada más.
+        let player = std::env::var("OC_PLAYER_IDENTITY").ok();
+        let player = player.filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
+        Cast::new(
+            include_str!("../../../assets/npcs/manifiesto.json"),
+            player.as_deref().unwrap_or(DEFAULT_PLAYER_IDENTITY),
+        )
+    });
+    &CAST
+}
+
+/// Identidad civil para la instancia `i`: con un paso coprimo con el número de
+/// vecinos, las instancias consecutivas nunca comparten identidad ni se repite
+/// el ciclo hasta agotarlos.
+pub fn civilian_identity(i: usize) -> usize {
+    (i * CIVILIAN_STEP + 3) % cast().civilians
+}
+
+/// Identidad de policía para el agente `n`: van saliendo todos por turno.
+pub fn police_identity(n: u64) -> usize {
+    cast().civilians + (n % cast().police as u64) as usize
+}
+
+/// Identidad del jugador: `OC_PLAYER_IDENTITY` o la de siempre.
+pub fn player_identity() -> usize {
+    cast().player
 }
 
 const RING_CENTER: (f32, f32) = (388.0, 212.0);
@@ -401,17 +426,17 @@ fn match_hair(
 
 fn load_assets(mut commands: Commands, assets: Res<AssetServer>) {
     let mut state = RocketboxAssets::default();
-    for (id, _) in IDENTITIES {
+    for Identity { id, folder, .. } in &cast().identities {
         let mut row = [Handle::default(), Handle::default(), Handle::default()];
         for (lod, h) in row.iter_mut().enumerate() {
-            *h = assets.load(format!("rocketbox/{id}/lod{lod}.glb"));
+            *h = assets.load(format!("{folder}/{id}/lod{lod}.glb"));
         }
         state.gltfs.push(row);
     }
     commands.insert_resource(state);
 }
 
-/// Cuando los 66 GLB (22 × 3 LOD) están cargados, prepara escenas y grafos.
+/// Cuando todos los GLB (3 LOD por identidad) están cargados, prepara escenas y grafos.
 fn build_assets(
     mut state: ResMut<RocketboxAssets>,
     gltfs: Res<Assets<Gltf>>,
@@ -442,7 +467,7 @@ fn build_assets(
         state.nodes.push((nodes[0], nodes[1]));
     }
     state.ready = true;
-    info!("rocketbox: {} identidades listas", IDENTITIES.len());
+    info!("rocketbox: {} identidades listas", cast().identities.len());
 }
 
 fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<PlazaRoutes>) {
@@ -453,7 +478,7 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
     routes.0 = plaza_routes();
     let bench = bench_count();
     // Multitud: (ruta, fracción del recorrido, identidad forzada o None).
-    // La pareja de policía va junta en el anillo; Female_Adult_03 queda al
+    // La pareja de policía va junta en el anillo; el primer vecino queda al
     // sur del monumento (fracción del punto sur del anillo) para la captura
     // de cerca. Identidades civiles reutilizadas con tinte por instancia.
     let mut crowd: Vec<(usize, f32, Option<usize>)> = Vec::new();
@@ -471,10 +496,10 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
             }
         }
         // Anillo: punto sur en la fracción 0,75 (ángulo decreciente desde el
-        // este); Female_Adult_03 ahí, policía junta al oeste (0,48/0,51).
+        // este); el primer vecino ahí, policía junta al oeste (0,48/0,51).
         crowd.push((ROUTE_RING, 0.75, Some(0)));
-        crowd.push((ROUTE_RING, 0.48, Some(20)));
-        crowd.push((ROUTE_RING, 0.515, Some(21)));
+        crowd.push((ROUTE_RING, 0.48, Some(police_identity(0))));
+        crowd.push((ROUTE_RING, 0.515, Some(police_identity(1))));
         for frac in [0.08, 0.28, 0.90] {
             crowd.push((ROUTE_RING, frac, None));
         }
@@ -490,7 +515,7 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
         };
         let seed = 0x5000 + i as u64;
         let (scale, _, pace) = variation(seed);
-        let clip_speed = IDENTITIES[identity].1;
+        let clip_speed = cast().identities[identity].walk_speed;
         let (pos, yaw, is_bench, seg, dist) = match bench {
             Some(n) => {
                 // Rejilla centrada en el paseo (388, 229), mirando al sur
@@ -514,7 +539,7 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
             avatar = avatar.with_forced_speed(clip_speed * scale.y * pace);
         }
         commands.spawn((
-            Name::new(format!("rocketbox {} #{i}", IDENTITIES[identity].0)),
+            Name::new(format!("rocketbox {} #{i}", cast().identities[identity].id)),
             Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
             Visibility::default(),
             RocketboxPed {
@@ -561,7 +586,7 @@ fn ensure_scenes(
         spawned += 1;
         let wrapper = commands
             .spawn((
-                Name::new(format!("avatar {}", IDENTITIES[avatar.identity].0)),
+                Name::new(format!("avatar {}", cast().identities[avatar.identity].id)),
                 Transform::from_xyz(0.0, avatar.y_offset, 0.0)
                     .with_rotation(Quat::from_rotation_y(avatar.yaw_offset))
                     .with_scale(avatar.scale),
@@ -764,7 +789,7 @@ fn drive_animation(
         }
         let in_air = avatar.air > 0.5;
 
-        let clip_speed = IDENTITIES[avatar.identity].1 * avatar.scale.y;
+        let clip_speed = cast().identities[avatar.identity].walk_speed * avatar.scale.y;
         let s = avatar.speed_smooth;
         let mut walk_w = smoothstep(0.05, 0.55, s);
         if in_air {
@@ -915,7 +940,7 @@ fn report_bench(count: usize, samples: &[f64], w: u32, h: u32, gpu: &str) {
         "Bench Rocketbox fase 2: {count} peatones LOD0 caminando en rejilla en la plaza (marcha en sitio, mezcla idle/walk, sombras activas, sin vsync)\n\
          GPU: {gpu}\nResolución: {w} × {h}\nIdentidades residentes: {} (texturas KTX2/BC7 compartidas por instancia)\n\
          Fotogramas: {} en 10 s\nMedia: {:.2} ms ({fps:.1} FPS)\np50: {:.2} ms\np99: {:.2} ms\nMáximo: {:.2} ms\nFotogramas > 33.3 ms: {}\n",
-        IDENTITIES.len(), s.frames, s.mean_ms, s.p50_ms, s.p99_ms, s.max_ms, s.over_max
+        cast().identities.len(), s.frames, s.mean_ms, s.p50_ms, s.p99_ms, s.max_ms, s.over_max
     );
     let _ = std::fs::write(base.with_extension("csv"), csv);
     let _ = std::fs::write(base.with_extension("txt"), &txt);
@@ -972,32 +997,55 @@ mod tests {
             let e = ((x - 388.0) / 23.2).powi(2) + ((z - 212.0) / 15.2).powi(2);
             assert!(e > 1.0 && e < 1.45, "anillo en ({x}, {z})");
         }
-        // Sin la gorra blanca (decisión 06) entre los residentes.
-        assert!(!IDENTITIES.iter().any(|(id, _)| *id == "Police_Male_05" || *id == "Police_Male_06"));
     }
 
     #[test]
-    fn resident_selection_within_budget() {
-        assert!(IDENTITIES.len() <= 24);
-        assert_eq!(CIVILIAN_COUNT + POLICE_IDENTITIES.len(), IDENTITIES.len());
-        let mut ids: Vec<&str> = IDENTITIES.iter().map(|(id, _)| *id).collect();
+    fn cast_has_neighbours_police_and_player() {
+        let cast = cast();
+        assert!(cast.civilians >= 20 && cast.police >= 2);
+        let mut ids: Vec<&str> = cast.identities.iter().map(|own| own.id.as_str()).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), IDENTITIES.len(), "sin identidades repetidas");
+        assert_eq!(ids.len(), cast.identities.len(), "sin identidades repetidas");
+        // Quien anda, anda: ni parado ni corriendo.
+        assert!(cast.identities.iter().all(|own| (0.8..1.6).contains(&own.walk_speed)));
+        let assets = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+        for own in &cast.identities {
+            for lod in 0..3 {
+                let path = assets.join(own.folder).join(&own.id).join(format!("lod{lod}.glb"));
+                assert!(path.exists(), "falta {}", path.display());
+            }
+        }
+    }
+
+    #[test]
+    fn player_can_be_anyone() {
+        let people = r#"{"identities": [
+            {"id": "Vecino_01", "walk_speed": 1.1, "trade": null},
+            {"id": "Policia_01", "walk_speed": 1.0, "trade": "police"}
+        ]}"#;
+        let usual = Cast::new(people, DEFAULT_PLAYER_IDENTITY);
+        assert_eq!((usual.civilians, usual.police, usual.player), (1, 1, 2));
+        assert_eq!(usual.identities[2], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012 });
+        assert_eq!(Cast::new(people, "Female_Adult_03").identities[2].walk_speed, 1.214);
+        let neighbour = Cast::new(people, "Vecino_01");
+        assert_eq!((neighbour.identities.len(), neighbour.player), (2, 0));
     }
 
     #[test]
     fn civilian_assignment_never_repeats_nearby() {
+        let count = cast().civilians;
         for i in 0..200 {
-            assert!(civilian_identity(i) < CIVILIAN_COUNT);
+            assert!(civilian_identity(i) < count);
             assert_ne!(civilian_identity(i), civilian_identity(i + 1));
             assert_ne!(civilian_identity(i), civilian_identity(i + 2));
         }
-        // Ciclo completo: las 20 civiles aparecen en 20 instancias.
-        let mut seen: Vec<usize> = (0..CIVILIAN_COUNT).map(civilian_identity).collect();
+        // Ciclo completo: salen todos los vecinos antes de repetir.
+        let mut seen: Vec<usize> = (0..count).map(civilian_identity).collect();
         seen.sort_unstable();
-        assert_eq!(seen, (0..CIVILIAN_COUNT).collect::<Vec<_>>());
+        assert_eq!(seen, (0..count).collect::<Vec<_>>());
         assert_ne!(police_identity(0), police_identity(1));
+        assert!((0..9).all(|n| (count..count + cast().police).contains(&police_identity(n))));
     }
 
     #[test]

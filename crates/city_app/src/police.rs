@@ -22,7 +22,7 @@
 //! [`RespawnPoint`]. Con el coche en marcha no pueden detenerle; los coches de policía no le
 //! embisten: se detienen detrás (el coche del jugador es un obstáculo del tráfico).
 //!
-//! Los agentes usan la navegación y el movimiento de los peatones (`crate::pedestrian`) y avatar Rocketbox de policía (`crate::rocketbox`).
+//! Los agentes usan la navegación y el movimiento de los peatones (`crate::pedestrian`) y avatar de policía (`crate::rocketbox`).
 //!
 //! **Plaza (MVP GTA punto 2).** La respuesta vale en las dos simulaciones de
 //! tráfico: distrito generado (0) y Plaça d'Espanya (1), según dónde esté la
@@ -911,8 +911,7 @@ fn drive_cars(
                             Visibility::Hidden,
                         ));
                         if visual.is_some() {
-                            // Avatar Rocketbox de policía (fase 2): alterna
-                            // Police_Male_01/07, sin gorra de capitán blanco.
+                            // Los policías de `assets/npcs`, por turno.
                             e.insert(crate::rocketbox::RocketboxAvatar::new(
                                 crate::rocketbox::police_identity(*spawned),
                                 0x9_0000 ^ *spawned,

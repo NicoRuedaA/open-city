@@ -1,0 +1,4565 @@
+{
+  "identities": [
+    {
+      "age": 64,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_01",
+      "lods": [
+        {
+          "bytes": 1124220,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13841,
+          "verts": 11918
+        },
+        {
+          "bytes": 531500,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4541,
+          "verts": 4368
+        },
+        {
+          "bytes": 370040,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2226,
+          "verts": 2303
+        }
+      ],
+      "pelvis_m": 0.8604,
+      "seed": 1000,
+      "sex": "female",
+      "texture_bytes": 3130951,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 745545,
+          "file": "tex/Vecino_01_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_01_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 41476,
+          "file": "tex/Vecino_01_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_01_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 183312,
+          "file": "tex/Vecino_01_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_01_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 705499,
+          "file": "tex/Vecino_01_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_01_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 196842,
+          "file": "tex/Vecino_01_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_01_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 209784,
+          "file": "tex/Vecino_01_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_01_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 181808,
+          "file": "tex/Vecino_01_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_01_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51971,
+          "file": "tex/Vecino_01_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_01_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 58188,
+          "file": "tex/Vecino_01_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_01_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 180334,
+          "file": "tex/Vecino_01_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_01_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52771,
+          "file": "tex/Vecino_01_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_01_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56742,
+          "file": "tex/Vecino_01_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_01_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 466679,
+          "file": "tex/Vecino_01_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_01_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.102
+    },
+    {
+      "age": 49,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_02",
+      "lods": [
+        {
+          "bytes": 938032,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 11372,
+          "verts": 9136
+        },
+        {
+          "bytes": 485440,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3916,
+          "verts": 3687
+        },
+        {
+          "bytes": 351036,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2039,
+          "verts": 2011
+        }
+      ],
+      "pelvis_m": 0.8608,
+      "seed": 1001,
+      "sex": "female",
+      "texture_bytes": 3203597,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 761997,
+          "file": "tex/Vecino_02_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_02_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 38577,
+          "file": "tex/Vecino_02_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_02_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 175465,
+          "file": "tex/Vecino_02_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_02_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 731677,
+          "file": "tex/Vecino_02_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_02_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 192912,
+          "file": "tex/Vecino_02_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_02_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 226719,
+          "file": "tex/Vecino_02_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_02_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 197240,
+          "file": "tex/Vecino_02_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_02_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52241,
+          "file": "tex/Vecino_02_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_02_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 61312,
+          "file": "tex/Vecino_02_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_02_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 194315,
+          "file": "tex/Vecino_02_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_02_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52323,
+          "file": "tex/Vecino_02_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_02_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60232,
+          "file": "tex/Vecino_02_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_02_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 458587,
+          "file": "tex/Vecino_02_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_02_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.103
+    },
+    {
+      "age": 45,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_03",
+      "lods": [
+        {
+          "bytes": 987624,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 11027,
+          "verts": 9823
+        },
+        {
+          "bytes": 503352,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3756,
+          "verts": 3872
+        },
+        {
+          "bytes": 358484,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1859,
+          "verts": 2054
+        }
+      ],
+      "pelvis_m": 1.0001,
+      "seed": 1002,
+      "sex": "male",
+      "texture_bytes": 2893477,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 771152,
+          "file": "tex/Vecino_03_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_03_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 40251,
+          "file": "tex/Vecino_03_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_03_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 153948,
+          "file": "tex/Vecino_03_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_03_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 703685,
+          "file": "tex/Vecino_03_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_03_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 189979,
+          "file": "tex/Vecino_03_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_03_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 217220,
+          "file": "tex/Vecino_03_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_03_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 180079,
+          "file": "tex/Vecino_03_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_03_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51414,
+          "file": "tex/Vecino_03_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_03_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 58589,
+          "file": "tex/Vecino_03_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_03_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 180306,
+          "file": "tex/Vecino_03_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_03_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52561,
+          "file": "tex/Vecino_03_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_03_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56879,
+          "file": "tex/Vecino_03_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_03_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 237414,
+          "file": "tex/Vecino_03_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_03_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.105
+    },
+    {
+      "age": 81,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_04",
+      "lods": [
+        {
+          "bytes": 878780,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 10070,
+          "verts": 8256
+        },
+        {
+          "bytes": 465592,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3514,
+          "verts": 3337
+        },
+        {
+          "bytes": 343716,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1813,
+          "verts": 1845
+        }
+      ],
+      "pelvis_m": 0.9545,
+      "seed": 1003,
+      "sex": "male",
+      "texture_bytes": 2693579,
+      "texture_gpu_bytes": 5242876,
+      "textures": [
+        {
+          "bytes": 772524,
+          "file": "tex/Vecino_04_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_04_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 38709,
+          "file": "tex/Vecino_04_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_04_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 171320,
+          "file": "tex/Vecino_04_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_04_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 717512,
+          "file": "tex/Vecino_04_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_04_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 187497,
+          "file": "tex/Vecino_04_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_04_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 209403,
+          "file": "tex/Vecino_04_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_04_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 191010,
+          "file": "tex/Vecino_04_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_04_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50221,
+          "file": "tex/Vecino_04_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_04_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57321,
+          "file": "tex/Vecino_04_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_04_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 190545,
+          "file": "tex/Vecino_04_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_04_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51331,
+          "file": "tex/Vecino_04_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_04_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56186,
+          "file": "tex/Vecino_04_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_04_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.054
+    },
+    {
+      "age": 75,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_05",
+      "lods": [
+        {
+          "bytes": 924708,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 10669,
+          "verts": 8826
+        },
+        {
+          "bytes": 487132,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3717,
+          "verts": 3618
+        },
+        {
+          "bytes": 358796,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1965,
+          "verts": 2040
+        }
+      ],
+      "pelvis_m": 0.9461,
+      "seed": 1004,
+      "sex": "male",
+      "texture_bytes": 2515553,
+      "texture_gpu_bytes": 5242876,
+      "textures": [
+        {
+          "bytes": 764935,
+          "file": "tex/Vecino_05_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_05_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39129,
+          "file": "tex/Vecino_05_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_05_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 166584,
+          "file": "tex/Vecino_05_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_05_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 622295,
+          "file": "tex/Vecino_05_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_05_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 184951,
+          "file": "tex/Vecino_05_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_05_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 204462,
+          "file": "tex/Vecino_05_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_05_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 159730,
+          "file": "tex/Vecino_05_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_05_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51252,
+          "file": "tex/Vecino_05_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_05_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 58167,
+          "file": "tex/Vecino_05_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_05_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 155685,
+          "file": "tex/Vecino_05_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_05_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51774,
+          "file": "tex/Vecino_05_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_05_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56589,
+          "file": "tex/Vecino_05_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_05_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.045
+    },
+    {
+      "age": 67,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_06",
+      "lods": [
+        {
+          "bytes": 881516,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 10076,
+          "verts": 8295
+        },
+        {
+          "bytes": 469500,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3499,
+          "verts": 3397
+        },
+        {
+          "bytes": 348736,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1811,
+          "verts": 1919
+        }
+      ],
+      "pelvis_m": 0.9112,
+      "seed": 1005,
+      "sex": "male",
+      "texture_bytes": 2483613,
+      "texture_gpu_bytes": 5242876,
+      "textures": [
+        {
+          "bytes": 765401,
+          "file": "tex/Vecino_06_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_06_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39098,
+          "file": "tex/Vecino_06_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_06_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 147737,
+          "file": "tex/Vecino_06_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_06_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 622904,
+          "file": "tex/Vecino_06_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_06_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 169497,
+          "file": "tex/Vecino_06_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_06_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 220568,
+          "file": "tex/Vecino_06_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_06_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 149425,
+          "file": "tex/Vecino_06_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_06_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48601,
+          "file": "tex/Vecino_06_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_06_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 61236,
+          "file": "tex/Vecino_06_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_06_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 147950,
+          "file": "tex/Vecino_06_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_06_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50506,
+          "file": "tex/Vecino_06_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_06_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60690,
+          "file": "tex/Vecino_06_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_06_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.006
+    },
+    {
+      "age": 41,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_07",
+      "lods": [
+        {
+          "bytes": 1085820,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 11332,
+          "verts": 11668
+        },
+        {
+          "bytes": 612532,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3958,
+          "verts": 6010
+        },
+        {
+          "bytes": 474644,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2113,
+          "verts": 4308
+        }
+      ],
+      "pelvis_m": 0.949,
+      "seed": 1006,
+      "sex": "female",
+      "texture_bytes": 2674822,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 630052,
+          "file": "tex/Vecino_07_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_07_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 38093,
+          "file": "tex/Vecino_07_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_07_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 166086,
+          "file": "tex/Vecino_07_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_07_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 610362,
+          "file": "tex/Vecino_07_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_07_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 171801,
+          "file": "tex/Vecino_07_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_07_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 210669,
+          "file": "tex/Vecino_07_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_07_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 151752,
+          "file": "tex/Vecino_07_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_07_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48655,
+          "file": "tex/Vecino_07_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_07_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59367,
+          "file": "tex/Vecino_07_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_07_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 146311,
+          "file": "tex/Vecino_07_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_07_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49979,
+          "file": "tex/Vecino_07_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_07_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57796,
+          "file": "tex/Vecino_07_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_07_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 333899,
+          "file": "tex/Vecino_07_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_07_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "builder",
+      "walk_speed": 1.218
+    },
+    {
+      "age": 58,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_08",
+      "lods": [
+        {
+          "bytes": 1047076,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13073,
+          "verts": 10917
+        },
+        {
+          "bytes": 498224,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4384,
+          "verts": 3902
+        },
+        {
+          "bytes": 355064,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2093,
+          "verts": 2103
+        }
+      ],
+      "pelvis_m": 0.8401,
+      "seed": 1007,
+      "sex": "female",
+      "texture_bytes": 3005253,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 731046,
+          "file": "tex/Vecino_08_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_08_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39911,
+          "file": "tex/Vecino_08_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_08_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 168527,
+          "file": "tex/Vecino_08_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_08_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 609746,
+          "file": "tex/Vecino_08_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_08_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 195235,
+          "file": "tex/Vecino_08_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_08_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 207963,
+          "file": "tex/Vecino_08_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_08_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 142375,
+          "file": "tex/Vecino_08_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_08_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49791,
+          "file": "tex/Vecino_08_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_08_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57369,
+          "file": "tex/Vecino_08_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_08_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 144249,
+          "file": "tex/Vecino_08_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_08_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52440,
+          "file": "tex/Vecino_08_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_08_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57154,
+          "file": "tex/Vecino_08_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_08_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 549447,
+          "file": "tex/Vecino_08_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_08_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.077
+    },
+    {
+      "age": 42,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_09",
+      "lods": [
+        {
+          "bytes": 1075688,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13336,
+          "verts": 11208
+        },
+        {
+          "bytes": 524796,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4367,
+          "verts": 4213
+        },
+        {
+          "bytes": 375332,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2164,
+          "verts": 2305
+        }
+      ],
+      "pelvis_m": 1.0243,
+      "seed": 1008,
+      "sex": "male",
+      "texture_bytes": 3062460,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 690347,
+          "file": "tex/Vecino_09_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_09_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39686,
+          "file": "tex/Vecino_09_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_09_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 182820,
+          "file": "tex/Vecino_09_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_09_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 686941,
+          "file": "tex/Vecino_09_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_09_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 182793,
+          "file": "tex/Vecino_09_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_09_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 209901,
+          "file": "tex/Vecino_09_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_09_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 186425,
+          "file": "tex/Vecino_09_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_09_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50681,
+          "file": "tex/Vecino_09_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_09_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59244,
+          "file": "tex/Vecino_09_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_09_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 185276,
+          "file": "tex/Vecino_09_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_09_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51842,
+          "file": "tex/Vecino_09_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_09_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 58376,
+          "file": "tex/Vecino_09_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_09_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 478128,
+          "file": "tex/Vecino_09_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_09_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.131
+    },
+    {
+      "age": 42,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_10",
+      "lods": [
+        {
+          "bytes": 1048404,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13072,
+          "verts": 10940
+        },
+        {
+          "bytes": 500848,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4313,
+          "verts": 3957
+        },
+        {
+          "bytes": 355280,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2128,
+          "verts": 2102
+        }
+      ],
+      "pelvis_m": 0.8789,
+      "seed": 1009,
+      "sex": "female",
+      "texture_bytes": 2730461,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 708629,
+          "file": "tex/Vecino_10_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_10_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39354,
+          "file": "tex/Vecino_10_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_10_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 155518,
+          "file": "tex/Vecino_10_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_10_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 496140,
+          "file": "tex/Vecino_10_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_10_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 179976,
+          "file": "tex/Vecino_10_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_10_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 210943,
+          "file": "tex/Vecino_10_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_10_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 118399,
+          "file": "tex/Vecino_10_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_10_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 47689,
+          "file": "tex/Vecino_10_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_10_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 58269,
+          "file": "tex/Vecino_10_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_10_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 114761,
+          "file": "tex/Vecino_10_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_10_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 47983,
+          "file": "tex/Vecino_10_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_10_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56613,
+          "file": "tex/Vecino_10_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_10_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 496187,
+          "file": "tex/Vecino_10_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_10_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.127
+    },
+    {
+      "age": 37,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_11",
+      "lods": [
+        {
+          "bytes": 1043420,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13078,
+          "verts": 10862
+        },
+        {
+          "bytes": 503896,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4274,
+          "verts": 4005
+        },
+        {
+          "bytes": 356908,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2160,
+          "verts": 2119
+        }
+      ],
+      "pelvis_m": 0.9413,
+      "seed": 1010,
+      "sex": "female",
+      "texture_bytes": 2780774,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 671497,
+          "file": "tex/Vecino_11_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_11_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39542,
+          "file": "tex/Vecino_11_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_11_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 168131,
+          "file": "tex/Vecino_11_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_11_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 495039,
+          "file": "tex/Vecino_11_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_11_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 173786,
+          "file": "tex/Vecino_11_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_11_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 193908,
+          "file": "tex/Vecino_11_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_11_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 134464,
+          "file": "tex/Vecino_11_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_11_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50037,
+          "file": "tex/Vecino_11_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_11_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56980,
+          "file": "tex/Vecino_11_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_11_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 131309,
+          "file": "tex/Vecino_11_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_11_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48666,
+          "file": "tex/Vecino_11_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_11_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 55648,
+          "file": "tex/Vecino_11_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_11_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 561767,
+          "file": "tex/Vecino_11_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_11_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "courier",
+      "walk_speed": 1.208
+    },
+    {
+      "age": 45,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_12",
+      "lods": [
+        {
+          "bytes": 1047448,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13073,
+          "verts": 10924
+        },
+        {
+          "bytes": 504856,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4275,
+          "verts": 4022
+        },
+        {
+          "bytes": 359612,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2181,
+          "verts": 2156
+        }
+      ],
+      "pelvis_m": 0.809,
+      "seed": 1011,
+      "sex": "female",
+      "texture_bytes": 2791364,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 688975,
+          "file": "tex/Vecino_12_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_12_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 41578,
+          "file": "tex/Vecino_12_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_12_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 173571,
+          "file": "tex/Vecino_12_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_12_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 536718,
+          "file": "tex/Vecino_12_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_12_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 194460,
+          "file": "tex/Vecino_12_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_12_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 204826,
+          "file": "tex/Vecino_12_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_12_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 145556,
+          "file": "tex/Vecino_12_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_12_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51504,
+          "file": "tex/Vecino_12_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_12_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57683,
+          "file": "tex/Vecino_12_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_12_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 141145,
+          "file": "tex/Vecino_12_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_12_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51392,
+          "file": "tex/Vecino_12_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_12_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 55434,
+          "file": "tex/Vecino_12_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_12_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 448522,
+          "file": "tex/Vecino_12_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_12_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.036
+    },
+    {
+      "age": 62,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_13",
+      "lods": [
+        {
+          "bytes": 1105440,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13839,
+          "verts": 11641
+        },
+        {
+          "bytes": 524324,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4606,
+          "verts": 4250
+        },
+        {
+          "bytes": 368472,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2196,
+          "verts": 2284
+        }
+      ],
+      "pelvis_m": 0.8691,
+      "seed": 1012,
+      "sex": "female",
+      "texture_bytes": 2978196,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 754726,
+          "file": "tex/Vecino_13_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_13_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39872,
+          "file": "tex/Vecino_13_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_13_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 166755,
+          "file": "tex/Vecino_13_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_13_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 543592,
+          "file": "tex/Vecino_13_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_13_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 186155,
+          "file": "tex/Vecino_13_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_13_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 202801,
+          "file": "tex/Vecino_13_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_13_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 139588,
+          "file": "tex/Vecino_13_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_13_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49705,
+          "file": "tex/Vecino_13_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_13_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57296,
+          "file": "tex/Vecino_13_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_13_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 137030,
+          "file": "tex/Vecino_13_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_13_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52431,
+          "file": "tex/Vecino_13_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_13_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56449,
+          "file": "tex/Vecino_13_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_13_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 591796,
+          "file": "tex/Vecino_13_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_13_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.115
+    },
+    {
+      "age": 78,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_14",
+      "lods": [
+        {
+          "bytes": 1127572,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13844,
+          "verts": 11967
+        },
+        {
+          "bytes": 527892,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4613,
+          "verts": 4303
+        },
+        {
+          "bytes": 371240,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2194,
+          "verts": 2327
+        }
+      ],
+      "pelvis_m": 0.8104,
+      "seed": 1013,
+      "sex": "female",
+      "texture_bytes": 3126336,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 711120,
+          "file": "tex/Vecino_14_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_14_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39013,
+          "file": "tex/Vecino_14_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_14_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 184233,
+          "file": "tex/Vecino_14_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_14_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 692811,
+          "file": "tex/Vecino_14_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_14_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 182754,
+          "file": "tex/Vecino_14_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_14_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 219650,
+          "file": "tex/Vecino_14_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_14_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 176360,
+          "file": "tex/Vecino_14_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_14_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49031,
+          "file": "tex/Vecino_14_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_14_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60370,
+          "file": "tex/Vecino_14_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_14_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 177312,
+          "file": "tex/Vecino_14_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_14_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52060,
+          "file": "tex/Vecino_14_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_14_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59505,
+          "file": "tex/Vecino_14_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_14_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 522117,
+          "file": "tex/Vecino_14_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_14_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.038
+    },
+    {
+      "age": 65,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_15",
+      "lods": [
+        {
+          "bytes": 1061372,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13075,
+          "verts": 11040
+        },
+        {
+          "bytes": 516124,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4277,
+          "verts": 4099
+        },
+        {
+          "bytes": 365600,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2157,
+          "verts": 2162
+        }
+      ],
+      "pelvis_m": 1.0402,
+      "seed": 1015,
+      "sex": "male",
+      "texture_bytes": 3004760,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 731966,
+          "file": "tex/Vecino_15_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_15_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 38536,
+          "file": "tex/Vecino_15_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_15_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 162421,
+          "file": "tex/Vecino_15_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_15_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 647305,
+          "file": "tex/Vecino_15_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_15_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 174920,
+          "file": "tex/Vecino_15_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_15_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 222309,
+          "file": "tex/Vecino_15_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_15_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 151103,
+          "file": "tex/Vecino_15_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_15_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48101,
+          "file": "tex/Vecino_15_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_15_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60571,
+          "file": "tex/Vecino_15_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_15_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 149966,
+          "file": "tex/Vecino_15_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_15_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48341,
+          "file": "tex/Vecino_15_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_15_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59646,
+          "file": "tex/Vecino_15_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_15_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 509575,
+          "file": "tex/Vecino_15_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_15_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.149
+    },
+    {
+      "age": 68,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_16",
+      "lods": [
+        {
+          "bytes": 883724,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 2,
+          "tris": 10075,
+          "verts": 8328
+        },
+        {
+          "bytes": 471464,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 2,
+          "tris": 3504,
+          "verts": 3425
+        },
+        {
+          "bytes": 347688,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1832,
+          "verts": 1900
+        }
+      ],
+      "pelvis_m": 0.9113,
+      "seed": 1016,
+      "sex": "male",
+      "texture_bytes": 2644376,
+      "texture_gpu_bytes": 5242876,
+      "textures": [
+        {
+          "bytes": 709216,
+          "file": "tex/Vecino_16_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_16_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 40338,
+          "file": "tex/Vecino_16_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_16_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 184977,
+          "file": "tex/Vecino_16_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_16_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 712055,
+          "file": "tex/Vecino_16_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_16_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 179817,
+          "file": "tex/Vecino_16_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_16_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 224625,
+          "file": "tex/Vecino_16_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_16_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 188270,
+          "file": "tex/Vecino_16_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_16_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50374,
+          "file": "tex/Vecino_16_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_16_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 62079,
+          "file": "tex/Vecino_16_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_16_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 183033,
+          "file": "tex/Vecino_16_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_16_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49911,
+          "file": "tex/Vecino_16_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_16_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59681,
+          "file": "tex/Vecino_16_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_16_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.006
+    },
+    {
+      "age": 50,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_17",
+      "lods": [
+        {
+          "bytes": 1056756,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13076,
+          "verts": 10973
+        },
+        {
+          "bytes": 517584,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4274,
+          "verts": 4121
+        },
+        {
+          "bytes": 366220,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2168,
+          "verts": 2171
+        }
+      ],
+      "pelvis_m": 0.9142,
+      "seed": 1017,
+      "sex": "male",
+      "texture_bytes": 3056729,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 722012,
+          "file": "tex/Vecino_17_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_17_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 41869,
+          "file": "tex/Vecino_17_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_17_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 190274,
+          "file": "tex/Vecino_17_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_17_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 669786,
+          "file": "tex/Vecino_17_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_17_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 182460,
+          "file": "tex/Vecino_17_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_17_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 211695,
+          "file": "tex/Vecino_17_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_17_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 178718,
+          "file": "tex/Vecino_17_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_17_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50346,
+          "file": "tex/Vecino_17_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_17_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59760,
+          "file": "tex/Vecino_17_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_17_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 176483,
+          "file": "tex/Vecino_17_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_17_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49735,
+          "file": "tex/Vecino_17_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_17_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57512,
+          "file": "tex/Vecino_17_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_17_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 466079,
+          "file": "tex/Vecino_17_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_17_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "street-cleaner",
+      "walk_speed": 1.009
+    },
+    {
+      "age": 26,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_18",
+      "lods": [
+        {
+          "bytes": 1080720,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13336,
+          "verts": 11279
+        },
+        {
+          "bytes": 528900,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4366,
+          "verts": 4272
+        },
+        {
+          "bytes": 373344,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2178,
+          "verts": 2273
+        }
+      ],
+      "pelvis_m": 0.8619,
+      "seed": 1018,
+      "sex": "male",
+      "texture_bytes": 3149464,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 736568,
+          "file": "tex/Vecino_18_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_18_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39975,
+          "file": "tex/Vecino_18_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_18_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 186214,
+          "file": "tex/Vecino_18_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_18_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 727087,
+          "file": "tex/Vecino_18_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_18_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 187014,
+          "file": "tex/Vecino_18_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_18_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 206230,
+          "file": "tex/Vecino_18_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_18_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 198168,
+          "file": "tex/Vecino_18_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_18_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52171,
+          "file": "tex/Vecino_18_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_18_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57693,
+          "file": "tex/Vecino_18_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_18_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 194361,
+          "file": "tex/Vecino_18_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_18_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52356,
+          "file": "tex/Vecino_18_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_18_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56355,
+          "file": "tex/Vecino_18_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_18_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 455272,
+          "file": "tex/Vecino_18_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_18_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 0.95
+    },
+    {
+      "age": 29,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_19",
+      "lods": [
+        {
+          "bytes": 1101484,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13568,
+          "verts": 11628
+        },
+        {
+          "bytes": 517260,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4416,
+          "verts": 4177
+        },
+        {
+          "bytes": 367044,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2217,
+          "verts": 2258
+        }
+      ],
+      "pelvis_m": 0.8211,
+      "seed": 1019,
+      "sex": "female",
+      "texture_bytes": 3117891,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 662900,
+          "file": "tex/Vecino_19_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_19_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 41104,
+          "file": "tex/Vecino_19_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_19_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 169810,
+          "file": "tex/Vecino_19_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_19_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 726706,
+          "file": "tex/Vecino_19_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_19_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 187254,
+          "file": "tex/Vecino_19_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_19_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 213242,
+          "file": "tex/Vecino_19_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_19_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 197679,
+          "file": "tex/Vecino_19_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_19_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50352,
+          "file": "tex/Vecino_19_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_19_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59553,
+          "file": "tex/Vecino_19_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_19_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 197193,
+          "file": "tex/Vecino_19_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_19_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52399,
+          "file": "tex/Vecino_19_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_19_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59112,
+          "file": "tex/Vecino_19_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_19_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 500587,
+          "file": "tex/Vecino_19_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_19_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.052
+    },
+    {
+      "age": 71,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_20",
+      "lods": [
+        {
+          "bytes": 1041072,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13074,
+          "verts": 10828
+        },
+        {
+          "bytes": 502788,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4276,
+          "verts": 3989
+        },
+        {
+          "bytes": 358980,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2172,
+          "verts": 2147
+        }
+      ],
+      "pelvis_m": 0.8882,
+      "seed": 1020,
+      "sex": "female",
+      "texture_bytes": 3187552,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 669766,
+          "file": "tex/Vecino_20_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_20_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39158,
+          "file": "tex/Vecino_20_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_20_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 164779,
+          "file": "tex/Vecino_20_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_20_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 727443,
+          "file": "tex/Vecino_20_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_20_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 198639,
+          "file": "tex/Vecino_20_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_20_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 220420,
+          "file": "tex/Vecino_20_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_20_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 191435,
+          "file": "tex/Vecino_20_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_20_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52476,
+          "file": "tex/Vecino_20_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_20_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60630,
+          "file": "tex/Vecino_20_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_20_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 189734,
+          "file": "tex/Vecino_20_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_20_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52151,
+          "file": "tex/Vecino_20_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_20_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59598,
+          "file": "tex/Vecino_20_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_20_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 561323,
+          "file": "tex/Vecino_20_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_20_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.14
+    },
+    {
+      "age": 23,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_21",
+      "lods": [
+        {
+          "bytes": 1057108,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13071,
+          "verts": 10978
+        },
+        {
+          "bytes": 521788,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4274,
+          "verts": 4183
+        },
+        {
+          "bytes": 367468,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2181,
+          "verts": 2184
+        }
+      ],
+      "pelvis_m": 0.8548,
+      "seed": 1021,
+      "sex": "male",
+      "texture_bytes": 2915829,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 684838,
+          "file": "tex/Vecino_21_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_21_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 41492,
+          "file": "tex/Vecino_21_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_21_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 168710,
+          "file": "tex/Vecino_21_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_21_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 627671,
+          "file": "tex/Vecino_21_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_21_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 173570,
+          "file": "tex/Vecino_21_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_21_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 220079,
+          "file": "tex/Vecino_21_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_21_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 162078,
+          "file": "tex/Vecino_21_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_21_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48320,
+          "file": "tex/Vecino_21_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_21_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60850,
+          "file": "tex/Vecino_21_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_21_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 160773,
+          "file": "tex/Vecino_21_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_21_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49257,
+          "file": "tex/Vecino_21_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_21_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59225,
+          "file": "tex/Vecino_21_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_21_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 458966,
+          "file": "tex/Vecino_21_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_21_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 0.942
+    },
+    {
+      "age": 54,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_22",
+      "lods": [
+        {
+          "bytes": 1115232,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13838,
+          "verts": 11787
+        },
+        {
+          "bytes": 528396,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4614,
+          "verts": 4311
+        },
+        {
+          "bytes": 372764,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2195,
+          "verts": 2349
+        }
+      ],
+      "pelvis_m": 0.8523,
+      "seed": 1022,
+      "sex": "female",
+      "texture_bytes": 2837128,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 679601,
+          "file": "tex/Vecino_22_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_22_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39677,
+          "file": "tex/Vecino_22_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_22_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 186264,
+          "file": "tex/Vecino_22_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_22_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 553832,
+          "file": "tex/Vecino_22_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_22_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 174421,
+          "file": "tex/Vecino_22_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_22_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 224469,
+          "file": "tex/Vecino_22_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_22_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 128931,
+          "file": "tex/Vecino_22_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_22_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 47297,
+          "file": "tex/Vecino_22_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_22_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60859,
+          "file": "tex/Vecino_22_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_22_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 127491,
+          "file": "tex/Vecino_22_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_22_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49906,
+          "file": "tex/Vecino_22_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_22_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 61035,
+          "file": "tex/Vecino_22_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_22_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 503345,
+          "file": "tex/Vecino_22_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_22_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "waiter",
+      "walk_speed": 1.093
+    },
+    {
+      "age": 23,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_23",
+      "lods": [
+        {
+          "bytes": 1210752,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 11149,
+          "verts": 14080
+        },
+        {
+          "bytes": 646764,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3838,
+          "verts": 6599
+        },
+        {
+          "bytes": 359908,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 2,
+          "tris": 1949,
+          "verts": 4460
+        }
+      ],
+      "pelvis_m": 0.9447,
+      "seed": 1023,
+      "sex": "male",
+      "texture_bytes": 2749827,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 667383,
+          "file": "tex/Vecino_23_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_23_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39938,
+          "file": "tex/Vecino_23_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_23_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 180631,
+          "file": "tex/Vecino_23_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_23_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 667621,
+          "file": "tex/Vecino_23_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_23_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 198278,
+          "file": "tex/Vecino_23_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_23_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 209396,
+          "file": "tex/Vecino_23_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_23_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 169080,
+          "file": "tex/Vecino_23_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_23_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 54101,
+          "file": "tex/Vecino_23_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_23_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57817,
+          "file": "tex/Vecino_23_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_23_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 167345,
+          "file": "tex/Vecino_23_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_23_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52920,
+          "file": "tex/Vecino_23_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_23_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57272,
+          "file": "tex/Vecino_23_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_23_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 228045,
+          "file": "tex/Vecino_23_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_23_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.041
+    },
+    {
+      "age": 45,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_24",
+      "lods": [
+        {
+          "bytes": 1046956,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13074,
+          "verts": 10830
+        },
+        {
+          "bytes": 506888,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4358,
+          "verts": 3950
+        },
+        {
+          "bytes": 364552,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2105,
+          "verts": 2156
+        }
+      ],
+      "pelvis_m": 0.9474,
+      "seed": 1024,
+      "sex": "male",
+      "texture_bytes": 3261600,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 732953,
+          "file": "tex/Vecino_24_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_24_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39995,
+          "file": "tex/Vecino_24_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_24_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 187256,
+          "file": "tex/Vecino_24_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_24_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 786258,
+          "file": "tex/Vecino_24_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_24_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 178140,
+          "file": "tex/Vecino_24_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_24_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 223171,
+          "file": "tex/Vecino_24_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_24_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 210127,
+          "file": "tex/Vecino_24_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_24_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 47552,
+          "file": "tex/Vecino_24_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_24_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60567,
+          "file": "tex/Vecino_24_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_24_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 211538,
+          "file": "tex/Vecino_24_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_24_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50341,
+          "file": "tex/Vecino_24_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_24_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 60653,
+          "file": "tex/Vecino_24_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_24_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 473049,
+          "file": "tex/Vecino_24_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_24_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.045
+    },
+    {
+      "age": 35,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_25",
+      "lods": [
+        {
+          "bytes": 1064080,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13339,
+          "verts": 11125
+        },
+        {
+          "bytes": 501816,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4441,
+          "verts": 3950
+        },
+        {
+          "bytes": 358980,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2150,
+          "verts": 2155
+        }
+      ],
+      "pelvis_m": 0.8362,
+      "seed": 1026,
+      "sex": "female",
+      "texture_bytes": 3137480,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 699087,
+          "file": "tex/Vecino_25_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_25_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39173,
+          "file": "tex/Vecino_25_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_25_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 184558,
+          "file": "tex/Vecino_25_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_25_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 688396,
+          "file": "tex/Vecino_25_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_25_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 193821,
+          "file": "tex/Vecino_25_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_25_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 203984,
+          "file": "tex/Vecino_25_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_25_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 195119,
+          "file": "tex/Vecino_25_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_25_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 49773,
+          "file": "tex/Vecino_25_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_25_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56598,
+          "file": "tex/Vecino_25_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_25_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 195982,
+          "file": "tex/Vecino_25_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_25_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 52139,
+          "file": "tex/Vecino_25_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_25_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56496,
+          "file": "tex/Vecino_25_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_25_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 522354,
+          "file": "tex/Vecino_25_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_25_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.073
+    },
+    {
+      "age": 61,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_26",
+      "lods": [
+        {
+          "bytes": 1042700,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13074,
+          "verts": 10856
+        },
+        {
+          "bytes": 501728,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4379,
+          "verts": 3959
+        },
+        {
+          "bytes": 353716,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2091,
+          "verts": 2086
+        }
+      ],
+      "pelvis_m": 0.7576,
+      "seed": 1027,
+      "sex": "female",
+      "texture_bytes": 3307141,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 777925,
+          "file": "tex/Vecino_26_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_26_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 40791,
+          "file": "tex/Vecino_26_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_26_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 167506,
+          "file": "tex/Vecino_26_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_26_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 711368,
+          "file": "tex/Vecino_26_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_26_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 183794,
+          "file": "tex/Vecino_26_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_26_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 214208,
+          "file": "tex/Vecino_26_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_26_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 180374,
+          "file": "tex/Vecino_26_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_26_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 48214,
+          "file": "tex/Vecino_26_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_26_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59231,
+          "file": "tex/Vecino_26_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_26_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 184952,
+          "file": "tex/Vecino_26_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_26_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51992,
+          "file": "tex/Vecino_26_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_26_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59397,
+          "file": "tex/Vecino_26_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_26_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 627389,
+          "file": "tex/Vecino_26_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_26_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "nurse",
+      "walk_speed": 0.97
+    },
+    {
+      "age": 62,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Vecino_27",
+      "lods": [
+        {
+          "bytes": 1113396,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13572,
+          "verts": 11805
+        },
+        {
+          "bytes": 528560,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4411,
+          "verts": 4347
+        },
+        {
+          "bytes": 370892,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2237,
+          "verts": 2314
+        }
+      ],
+      "pelvis_m": 0.8494,
+      "seed": 1028,
+      "sex": "female",
+      "texture_bytes": 3253980,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 760300,
+          "file": "tex/Vecino_27_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_27_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 38820,
+          "file": "tex/Vecino_27_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_27_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 195568,
+          "file": "tex/Vecino_27_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_27_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 677134,
+          "file": "tex/Vecino_27_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_27_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 186207,
+          "file": "tex/Vecino_27_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_27_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 219165,
+          "file": "tex/Vecino_27_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_27_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 179532,
+          "file": "tex/Vecino_27_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_27_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50529,
+          "file": "tex/Vecino_27_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_27_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 61433,
+          "file": "tex/Vecino_27_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_27_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 176987,
+          "file": "tex/Vecino_27_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_27_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50421,
+          "file": "tex/Vecino_27_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_27_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59117,
+          "file": "tex/Vecino_27_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_27_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 598767,
+          "file": "tex/Vecino_27_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_27_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.089
+    },
+    {
+      "age": 54,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Policia_01",
+      "lods": [
+        {
+          "bytes": 1113292,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13576,
+          "verts": 11713
+        },
+        {
+          "bytes": 542056,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4412,
+          "verts": 4454
+        },
+        {
+          "bytes": 374468,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2233,
+          "verts": 2276
+        }
+      ],
+      "pelvis_m": 0.8962,
+      "seed": 9000,
+      "sex": "male",
+      "texture_bytes": 2789912,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 683227,
+          "file": "tex/Policia_01_head_color.ktx2",
+          "height": 1024,
+          "name": "Policia_01_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 39431,
+          "file": "tex/Policia_01_head_normal.ktx2",
+          "height": 512,
+          "name": "Policia_01_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 164468,
+          "file": "tex/Policia_01_head_surface.ktx2",
+          "height": 512,
+          "name": "Policia_01_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 480316,
+          "file": "tex/Policia_01_body_color.ktx2",
+          "height": 1024,
+          "name": "Policia_01_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 191867,
+          "file": "tex/Policia_01_body_normal.ktx2",
+          "height": 512,
+          "name": "Policia_01_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 210911,
+          "file": "tex/Policia_01_body_surface.ktx2",
+          "height": 512,
+          "name": "Policia_01_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 127806,
+          "file": "tex/Policia_01_mid_color.ktx2",
+          "height": 512,
+          "name": "Policia_01_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51298,
+          "file": "tex/Policia_01_mid_normal.ktx2",
+          "height": 256,
+          "name": "Policia_01_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 58077,
+          "file": "tex/Policia_01_mid_surface.ktx2",
+          "height": 256,
+          "name": "Policia_01_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 125626,
+          "file": "tex/Policia_01_far_color.ktx2",
+          "height": 512,
+          "name": "Policia_01_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51395,
+          "file": "tex/Policia_01_far_normal.ktx2",
+          "height": 256,
+          "name": "Policia_01_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56947,
+          "file": "tex/Policia_01_far_surface.ktx2",
+          "height": 256,
+          "name": "Policia_01_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 548543,
+          "file": "tex/Policia_01_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Policia_01_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 0.989
+    },
+    {
+      "age": 44,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Policia_02",
+      "lods": [
+        {
+          "bytes": 1132264,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 11024,
+          "verts": 12913
+        },
+        {
+          "bytes": 625936,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3786,
+          "verts": 6379
+        },
+        {
+          "bytes": 485936,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2032,
+          "verts": 4562
+        }
+      ],
+      "pelvis_m": 0.9123,
+      "seed": 9003,
+      "sex": "female",
+      "texture_bytes": 2731041,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 696871,
+          "file": "tex/Policia_02_head_color.ktx2",
+          "height": 1024,
+          "name": "Policia_02_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 40330,
+          "file": "tex/Policia_02_head_normal.ktx2",
+          "height": 512,
+          "name": "Policia_02_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 173277,
+          "file": "tex/Policia_02_head_surface.ktx2",
+          "height": 512,
+          "name": "Policia_02_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 485976,
+          "file": "tex/Policia_02_body_color.ktx2",
+          "height": 1024,
+          "name": "Policia_02_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 186493,
+          "file": "tex/Policia_02_body_normal.ktx2",
+          "height": 512,
+          "name": "Policia_02_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 199704,
+          "file": "tex/Policia_02_body_surface.ktx2",
+          "height": 512,
+          "name": "Policia_02_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 129982,
+          "file": "tex/Policia_02_mid_color.ktx2",
+          "height": 512,
+          "name": "Policia_02_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50549,
+          "file": "tex/Policia_02_mid_normal.ktx2",
+          "height": 256,
+          "name": "Policia_02_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56624,
+          "file": "tex/Policia_02_mid_surface.ktx2",
+          "height": 256,
+          "name": "Policia_02_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 127065,
+          "file": "tex/Policia_02_far_color.ktx2",
+          "height": 512,
+          "name": "Policia_02_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51765,
+          "file": "tex/Policia_02_far_normal.ktx2",
+          "height": 256,
+          "name": "Policia_02_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56623,
+          "file": "tex/Policia_02_far_surface.ktx2",
+          "height": 256,
+          "name": "Policia_02_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 475782,
+          "file": "tex/Policia_02_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Policia_02_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.17
+    },
+    {
+      "age": 39,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Policia_03",
+      "lods": [
+        {
+          "bytes": 913676,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 11369,
+          "verts": 8778
+        },
+        {
+          "bytes": 478104,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 3914,
+          "verts": 3580
+        },
+        {
+          "bytes": 348728,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2047,
+          "verts": 1975
+        }
+      ],
+      "pelvis_m": 0.8128,
+      "seed": 9005,
+      "sex": "female",
+      "texture_bytes": 2786128,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 762862,
+          "file": "tex/Policia_03_head_color.ktx2",
+          "height": 1024,
+          "name": "Policia_03_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 40494,
+          "file": "tex/Policia_03_head_normal.ktx2",
+          "height": 512,
+          "name": "Policia_03_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 182195,
+          "file": "tex/Policia_03_head_surface.ktx2",
+          "height": 512,
+          "name": "Policia_03_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 472390,
+          "file": "tex/Policia_03_body_color.ktx2",
+          "height": 1024,
+          "name": "Policia_03_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 190166,
+          "file": "tex/Policia_03_body_normal.ktx2",
+          "height": 512,
+          "name": "Policia_03_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 205805,
+          "file": "tex/Policia_03_body_surface.ktx2",
+          "height": 512,
+          "name": "Policia_03_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 121912,
+          "file": "tex/Policia_03_mid_color.ktx2",
+          "height": 512,
+          "name": "Policia_03_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50187,
+          "file": "tex/Policia_03_mid_normal.ktx2",
+          "height": 256,
+          "name": "Policia_03_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57000,
+          "file": "tex/Policia_03_mid_surface.ktx2",
+          "height": 256,
+          "name": "Policia_03_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 121767,
+          "file": "tex/Policia_03_far_color.ktx2",
+          "height": 512,
+          "name": "Policia_03_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 51255,
+          "file": "tex/Policia_03_far_normal.ktx2",
+          "height": 256,
+          "name": "Policia_03_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56433,
+          "file": "tex/Policia_03_far_surface.ktx2",
+          "height": 256,
+          "name": "Policia_03_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 473662,
+          "file": "tex/Policia_03_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Policia_03_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.042
+    },
+    {
+      "age": 43,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll"
+      ],
+      "id": "Policia_04",
+      "lods": [
+        {
+          "bytes": 1198080,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13151,
+          "verts": 13543
+        },
+        {
+          "bytes": 531148,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4290,
+          "verts": 4322
+        },
+        {
+          "bytes": 380544,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2171,
+          "verts": 2386
+        }
+      ],
+      "pelvis_m": 0.9648,
+      "seed": 9007,
+      "sex": "male",
+      "texture_bytes": 2725876,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 681322,
+          "file": "tex/Policia_04_head_color.ktx2",
+          "height": 1024,
+          "name": "Policia_04_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 38174,
+          "file": "tex/Policia_04_head_normal.ktx2",
+          "height": 512,
+          "name": "Policia_04_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 169353,
+          "file": "tex/Policia_04_head_surface.ktx2",
+          "height": 512,
+          "name": "Policia_04_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 473364,
+          "file": "tex/Policia_04_body_color.ktx2",
+          "height": 1024,
+          "name": "Policia_04_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 185683,
+          "file": "tex/Policia_04_body_normal.ktx2",
+          "height": 512,
+          "name": "Policia_04_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 204055,
+          "file": "tex/Policia_04_body_surface.ktx2",
+          "height": 512,
+          "name": "Policia_04_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 128703,
+          "file": "tex/Policia_04_mid_color.ktx2",
+          "height": 512,
+          "name": "Policia_04_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50445,
+          "file": "tex/Policia_04_mid_normal.ktx2",
+          "height": 256,
+          "name": "Policia_04_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 57107,
+          "file": "tex/Policia_04_mid_surface.ktx2",
+          "height": 256,
+          "name": "Policia_04_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 124805,
+          "file": "tex/Policia_04_far_color.ktx2",
+          "height": 512,
+          "name": "Policia_04_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 50753,
+          "file": "tex/Policia_04_far_normal.ktx2",
+          "height": 256,
+          "name": "Policia_04_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 56079,
+          "file": "tex/Policia_04_far_surface.ktx2",
+          "height": 256,
+          "name": "Policia_04_far_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 506033,
+          "file": "tex/Policia_04_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Policia_04_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.064
+    }
+  ],
+  "source": {
+    "commit": "d22a42576771c67f4df3bf7fffb3fe8b495ccf05",
+    "generator": "face-generator-rust",
+    "license": "ver CREDITS.md"
+  }
+}

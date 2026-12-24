@@ -646,7 +646,7 @@ fn spawn_pedestrians(
         let mut ped = Pedestrian::new(seed, Task::Wander, WALK_SPEED);
         let mut e = commands.spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden));
         if cfg.visual {
-            // Avatar Rocketbox (fase 2): identidad civil por paso coprimo
+            // Uno de los vecinos de `assets/npcs`, por paso coprimo
             // (sin repetir cerca), tinte/escala por semilla. El dueño mira
             // a -Z al caminar y va a HALF_HEIGHT sobre los pies.
             e.insert(crate::rocketbox::RocketboxAvatar::new(

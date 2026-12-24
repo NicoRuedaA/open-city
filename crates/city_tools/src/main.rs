@@ -284,10 +284,26 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              `assets/materials/propios/manifiesto.json`.\n",
         );
     }
+    if root.join("assets/npcs/manifiesto.json").exists() {
+        s.push_str(
+            "\n## Gente de la calle y policía\n\n\
+             Vecinos y policías inventados con face-generator-rust, el \
+             generador de personas de Nico \
+             (https://github.com/NicoRuedaA/face-generator-rust), y \
+             convertidos por `tools/npcs`. Contienen partes modificadas de: \
+             «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); \
+             fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan \
+             y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); \
+             gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y \
+             Mindfront (CC BY 4.0); GNM Head y GNM Body de Google \
+             (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle \
+             y enlaces en `assets/npcs/CREDITS.md`.\n",
+        );
+    }
     if root.join("assets/rocketbox/manifiesto.json").exists() {
         s.push_str(
             "\n## Personajes Rocketbox\n\n\
-             Avatares y animaciones de la biblioteca Microsoft Rocketbox, \
+             El jugador, y el esqueleto y las animaciones de todos. Avatares y animaciones de la biblioteca Microsoft Rocketbox, \
              licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en \
              `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en \
              `assets/rocketbox/README.md`.\n",

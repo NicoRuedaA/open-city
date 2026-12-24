@@ -25,8 +25,9 @@ const KTX_VERSION: &str = "4.4.2";
 const KTX_TARBALL_SHA256: &str = "a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245";
 
 /// Las 22 identidades residentes de la fase 2 (20 civiles + Police_Male_01/07;
-/// Police_Male_05/06 fuera por la gorra de capitán blanco). Sincronizar con
-/// city_app::rocketbox::IDENTITIES.
+/// Police_Male_05/06 fuera por la gorra de capitán blanco). El juego carga solo
+/// la del jugador; la gente de la calle sale de `tools/npcs`, que toma de estas
+/// el esqueleto y las animaciones.
 pub const RESIDENT_IDS: [&str; 22] = [
     "Female_Adult_03",
     "Male_Adult_04",
@@ -58,6 +59,9 @@ pub const RESIDENT_IDS: [&str; 22] = [
 const MAX_LOD_TRIS: [u64; 3] = [15_000, 5_000, 2_500];
 const MAX_TEXTURE_GPU_BYTES: u64 = 12_000_000;
 const MAX_RESIDENT_IDENTITIES: usize = 24;
+/// Texturas de toda la gente de `assets/npcs`, que sí se carga entera. Con las
+/// del jugador no pasa de los ~216 MB del plan.
+const MAX_NPCS_GPU_BYTES: u64 = 206_000_000;
 
 pub struct RocketboxArgs {
     pub source: Option<PathBuf>,
@@ -280,75 +284,93 @@ fn import(root: &Path, args: &RocketboxArgs) -> Result<(), String> {
     Ok(())
 }
 
-/// Comprobación 8 de `validate`: manifiesto Rocketbox, presupuestos, GLB
-/// limpio para Bevy (sin extensiones requeridas, clip walk, imágenes KTX2
-/// BC7 externas) y licencia presente. Con LFS sin descargar, no aplica.
+/// Comprobación 8 de `validate`: manifiestos de Rocketbox y de la gente de
+/// `tools/npcs`, presupuestos, GLB limpio para Bevy (sin extensiones
+/// requeridas, clip walk, imágenes KTX2 BC7 externas) y licencias presentes.
+/// Con LFS sin descargar, no aplica.
 pub fn validate(root: &Path, report: &mut Report) {
-    let dir = root.join("assets/rocketbox");
-    let manifest_path = dir.join("manifiesto.json");
-    let Ok(text) = std::fs::read_to_string(&manifest_path) else {
-        report.add("rocketbox", 8, Status::Error, "falta assets/rocketbox/manifiesto.json (cargo run -p city_tools -- rocketbox)".into());
-        return;
+    let credits = |folder: &str, file: &str, words: &[&str]| {
+        let text = std::fs::read_to_string(root.join("assets").join(folder).join(file)).unwrap_or_default();
+        match words.iter().find(|word| !text.contains(**word)) {
+            Some(word) => Err(format!("{file} ausente o sin «{word}»")),
+            None => Ok(()),
+        }
+    };
+    let license = credits("rocketbox", "LICENSE-ROCKETBOX.md", &["MIT License", "Microsoft"]);
+    let list = check_people(root, "rocketbox", "cargo run -p city_tools -- rocketbox", license, report);
+    if list.len() > MAX_RESIDENT_IDENTITIES {
+        report.add("rocketbox", 8, Status::Error, format!("{} identidades > {MAX_RESIDENT_IDENTITIES}", list.len()));
+    }
+    // Las atribuciones que piden los datos del generador (CC BY).
+    let license = credits("npcs", "CREDITS.md", &["Lee Perry-Smith", "Elvaerwyn", "Thomas Tolkien", "GNM"]);
+    let list = check_people(root, "npcs", "tools/npcs/fabrica.sh", license, report);
+    let gpu: u64 = list.iter().filter_map(|id| id["texture_gpu_bytes"].as_u64()).sum();
+    if gpu > MAX_NPCS_GPU_BYTES {
+        report.add("npcs", 8, Status::Error, format!("texturas de toda la gente: {gpu} bytes > {MAX_NPCS_GPU_BYTES}"));
+    }
+}
+
+/// Comprueba las personas de `assets/<folder>` y devuelve su manifiesto.
+fn check_people(root: &Path, folder: &str, maker: &str, license: Result<(), String>, report: &mut Report) -> Vec<serde_json::Value> {
+    let dir = root.join("assets").join(folder);
+    let text = match std::fs::read_to_string(dir.join("manifiesto.json")) {
+        Ok(text) => text,
+        Err(_) => {
+            report.add(folder, 8, Status::Error, format!("falta assets/{folder}/manifiesto.json ({maker})"));
+            return Vec::new();
+        }
     };
     let manifest: serde_json::Value = match serde_json::from_str(&text) {
         Ok(m) => m,
         Err(e) => {
-            report.add("rocketbox", 8, Status::Error, format!("manifiesto.json: {e}"));
-            return;
+            report.add(folder, 8, Status::Error, format!("manifiesto.json: {e}"));
+            return Vec::new();
         }
     };
-    let license_ok = std::fs::read_to_string(dir.join("LICENSE-ROCKETBOX.md"))
-        .is_ok_and(|l| l.contains("MIT License") && l.contains("Microsoft"));
-    if !license_ok {
-        report.add("rocketbox", 8, Status::Error, "LICENSE-ROCKETBOX.md ausente o no es la MIT de Microsoft".into());
+    let mut errors = 0;
+    let mut fail = |text: String| {
+        errors += 1;
+        report.add(folder, 8, Status::Error, text);
+    };
+    if let Err(e) = license {
+        fail(e);
     }
     let identities = manifest["identities"].as_array().cloned().unwrap_or_default();
-    if identities.len() > MAX_RESIDENT_IDENTITIES {
-        report.add("rocketbox", 8, Status::Error, format!("{} identidades residentes > {MAX_RESIDENT_IDENTITIES}", identities.len()));
-    }
-    let mut errors = 0;
     let mut lfs_pending = false;
     for id in &identities {
         let name = id["id"].as_str().unwrap_or("?");
         if id["texture_gpu_bytes"].as_u64().unwrap_or(u64::MAX) > MAX_TEXTURE_GPU_BYTES {
-            errors += 1;
-            report.add("rocketbox", 8, Status::Error, format!("{name}: texturas GPU por encima de presupuesto"));
+            fail(format!("{name}: texturas GPU por encima de presupuesto"));
         }
         for (lod, max) in MAX_LOD_TRIS.iter().enumerate() {
             let tris = id["lods"][lod]["tris"].as_u64().unwrap_or(u64::MAX);
             if tris > *max {
-                errors += 1;
-                report.add("rocketbox", 8, Status::Error, format!("{name} lod{lod}: {tris} tris > {max}"));
+                fail(format!("{name} lod{lod}: {tris} tris > {max}"));
             }
-            let glb_path = dir.join(name).join(format!("lod{lod}.glb"));
-            match check_glb(&glb_path) {
+            match check_glb(&dir.join(name).join(format!("lod{lod}.glb"))) {
                 Ok(()) => {}
                 Err(e) if e == "lfs" => lfs_pending = true,
-                Err(e) => {
-                    errors += 1;
-                    report.add("rocketbox", 8, Status::Error, format!("{name} lod{lod}: {e}"));
-                }
+                Err(e) => fail(format!("{name} lod{lod}: {e}")),
             }
         }
         for tex in id["textures"].as_array().cloned().unwrap_or_default() {
-            let path = dir.join(name).join(tex["file"].as_str().unwrap_or(""));
-            match check_ktx2(&path) {
+            let file = tex["file"].as_str().unwrap_or("?");
+            match check_ktx2(&dir.join(name).join(file)) {
                 Ok(()) => {}
                 Err(e) if e == "lfs" => lfs_pending = true,
-                Err(e) => {
-                    errors += 1;
-                    report.add("rocketbox", 8, Status::Error, format!("{name} {}: {e}", tex["file"].as_str().unwrap_or("?")));
-                }
+                Err(e) => fail(format!("{name} {file}: {e}")),
             }
         }
     }
-    if errors == 0 && license_ok {
+    if errors == 0 {
+        let count = identities.len();
         if lfs_pending {
-            report.add("rocketbox", 8, Status::NotApplicable, format!("{} identidades en manifiesto; binarios LFS sin descargar", identities.len()));
+            report.add(folder, 8, Status::NotApplicable, format!("{count} identidades en manifiesto; binarios LFS sin descargar"));
         } else {
-            report.add("rocketbox", 8, Status::Ok, format!("{} identidades, LOD/texturas en presupuesto, GLB limpio Bevy, MIT presente", identities.len()));
+            report.add(folder, 8, Status::Ok, format!("{count} identidades, LOD/texturas en presupuesto, GLB limpio Bevy, licencias presentes"));
         }
     }
+    identities
 }
 
 fn read_maybe_lfs(path: &Path) -> Result<Vec<u8>, String> {

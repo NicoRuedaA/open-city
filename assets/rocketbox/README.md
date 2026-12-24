@@ -1,5 +1,11 @@
 # Peatones Rocketbox (Microsoft, MIT)
 
+> Desde el 2026-12-24 la gente de la calle y la policía salen de
+> [`tools/npcs`](../../tools/npcs/README.md). De aquí el juego carga solo al
+> jugador (`Male_Adult_04`, o el que diga `OC_PLAYER_IDENTITY`), y la fábrica de
+> personas toma el esqueleto y las animaciones de `Male_Adult_04` y
+> `Female_Adult_03`. Los demás se quedan como opciones para el jugador.
+
 Avatares realistas de la biblioteca **Microsoft Rocketbox**
 (<https://github.com/microsoft/Microsoft-Rocketbox>), licencia MIT
 (Copyright © 2020 Microsoft; texto íntegro en
