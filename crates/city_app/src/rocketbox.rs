@@ -420,6 +420,8 @@ fn match_hair(
             m.double_sided = false;
             m.cull_mode = None;
             m.perceptual_roughness = 0.82;
+            // A contraluz el cielo se refleja casi entero y aclara el pelo.
+            m.reflectance = 0.15;
         }
     }
 }

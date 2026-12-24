@@ -10,6 +10,9 @@ use body_core::Rig;
 use glam::{DMat4, DQuat, DVec3};
 use std::path::Path;
 
+/// Lo que se abre el antebrazo por cada grado que se abre el brazo.
+pub const ELBOW: f64 = 0.55;
+
 pub struct Track {
     /// Hueso del esqueleto nuevo.
     pub bone: usize,
@@ -333,6 +336,79 @@ impl Skeleton {
             .collect()
     }
 
+    /// Separa un brazo del cuerpo, desde el hombro, los radianes que se dicen
+    /// para cada momento de la animación. El codo recoge parte.
+    pub fn open_arm(&mut self, clip: usize, arm: usize, elbow: usize, angles: &[f64]) {
+        let own = &self.clips[clip];
+        let above = self.bones[arm].parent.unwrap();
+        let (mut upper, mut lower) = (Vec::new(), Vec::new());
+        for (frame, &angle) in angles.iter().enumerate() {
+            let posed = self.posed(own, frame);
+            let turn = |bone: usize| posed[bone].to_scale_rotation_translation().1;
+            let opened = DQuat::from_rotation_z(angle) * turn(arm);
+            let bent = DQuat::from_rotation_z(angle * ELBOW) * turn(elbow);
+            upper.push((turn(above).inverse() * opened).normalize());
+            lower.push((opened.inverse() * bent).normalize());
+        }
+        self.replace(clip, arm, upper);
+        self.replace(clip, elbow, lower);
+    }
+
+    fn replace(&mut self, clip: usize, bone: usize, turns: Vec<DQuat>) {
+        let own = &mut self.clips[clip];
+        own.tracks.retain(|track| track.bone != bone);
+        own.tracks.push(Track {
+            bone,
+            times: own.pelvis_times.clone(),
+            turns,
+        });
+    }
+
+    /// Añade dos huesos para la tela que cuelga delante y detrás de las
+    /// piernas: a la de delante la empuja la pierna más adelantada, y a la de
+    /// detrás, la más retrasada. Devuelve sus números.
+    pub fn add_drapes(&mut self) -> [usize; 2] {
+        let legs = ["R", "L"]
+            .map(|side| ["Thigh", "Calf"].map(|part| self.number(&format!("{side} {part}"))));
+        let middle = (self.bones[legs[0][0]].place + self.bones[legs[1][0]].place) / 2.0;
+        let first = self.bones.len();
+        for name in ["Drape Front", "Drape Back"] {
+            self.bones.push(Bone {
+                name: format!("Bip01 {name}"),
+                parent: Some(0),
+                turn: DQuat::IDENTITY,
+                place: middle,
+            });
+        }
+        let rest = self.bones[0].turn;
+        for clip in 0..self.clips.len() {
+            let own = &self.clips[clip];
+            let mut turns = [Vec::new(), Vec::new()];
+            for frame in 0..own.pelvis.len() {
+                let posed = self.posed(own, frame);
+                let pelvis = posed[0].to_scale_rotation_translation().1 * rest.inverse();
+                // Cuánto va cada muslo hacia delante (la cara mira a +Z).
+                let swings = legs.map(|[thigh, calf]| {
+                    let swing = |way: DVec3| way.z.atan2(-way.y);
+                    let now = (posed[calf].w_axis - posed[thigh].w_axis).truncate();
+                    let still = self.bones[calf].place - self.bones[thigh].place;
+                    swing(pelvis.inverse() * now) - swing(still)
+                });
+                let [front, back] = [
+                    swings[0].max(swings[1]).max(0.0),
+                    swings[0].min(swings[1]).min(0.0),
+                ];
+                for (list, swing) in turns.iter_mut().zip([front, back]) {
+                    list.push((rest.inverse() * DQuat::from_rotation_x(-swing)).normalize());
+                }
+            }
+            let [front, back] = turns;
+            self.replace(clip, first, front);
+            self.replace(clip, first + 1, back);
+        }
+        [first, first + 1]
+    }
+
     pub fn number(&self, name: &str) -> usize {
         let full = format!("Bip01 {name}");
         self.bones
@@ -356,9 +432,8 @@ impl Skeleton {
         }
     }
 
-    /// Lo que mueve cada hueso los puntos atados a él, en un momento de una
-    /// animación.
-    pub fn moved(&self, clip: &Clip, frame: usize) -> Vec<DMat4> {
+    /// Dónde está cada hueso en un momento de una animación.
+    pub fn posed(&self, clip: &Clip, frame: usize) -> Vec<DMat4> {
         let time = clip.pelvis_times[frame];
         let mut locals: Vec<_> = (0..self.bones.len()).map(|bone| self.local(bone)).collect();
         locals[0].1 = clip.pelvis[frame];
@@ -378,6 +453,12 @@ impl Skeleton {
             });
         }
         globals
+    }
+
+    /// Lo que mueve cada hueso los puntos atados a él, en un momento de una
+    /// animación.
+    pub fn moved(&self, clip: &Clip, frame: usize) -> Vec<DMat4> {
+        self.posed(clip, frame)
             .iter()
             .zip(&self.bones)
             .map(|(now, bone)| *now * bone.matrix().inverse())

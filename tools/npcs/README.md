@@ -24,6 +24,10 @@ KTX-Software (lo baja `city_tools rocketbox`; si no, `OC_KTX_BIN`). La misma
 lista de semillas da las mismas personas. Con `OC_NPCS_PNG=1` deja además las
 texturas en PNG en `.cache/npcs/tmp`, para mirarlas.
 
+Para ver a la gente en el juego en lo que no es pasear (agacharse, correr, caer,
+apuntar), `OC_PRUEBA=gestos OC_PRUEBA_CASOS=Vecino_03,Vecino_20` deja fotos en
+`logs/gestos-*.png`.
+
 Para cambiar quién sale, `census` en `src/main.rs`: semillas, edades y
 oficios. **Solo adultos**: a la gente del juego se la puede atropellar y
 disparar. El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
@@ -43,7 +47,10 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
 5. `esqueleto.rs` le pone el esqueleto de Rocketbox a su medida y le copia sus
    animaciones (`walk`, `idle_breathe`, `stroll`). La velocidad de la marcha se
    ajusta al largo de sus piernas y cada clip se baja hasta que las suelas tocan
-   el suelo.
+   el suelo. A quien es más ancho que el modelo de origen se le separan los
+   brazos lo justo para que no atraviesen la ropa (`clear_arms`), y faldas,
+   delantales y bajos de camisa llevan dos huesos propios, delante y detrás de
+   las piernas (`add_drapes`).
 6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
    `manifiesto.json`, de donde el juego saca quién hay y a qué velocidad anda.
 
@@ -53,7 +60,7 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
   persona y 206 MB entre todas.
 - La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
   fabrica con expresión neutra.
-- Las faldas siguen a las piernas, sin vuelo propio.
+- La tela suelta acompaña a las piernas; no la mueve el viento ni la caída.
 
 ## Generador y parche
 

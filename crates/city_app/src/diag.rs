@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -234,6 +234,10 @@ impl Plugin for DiagPlugin {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_bajas::Bajas>()
                 .add_systems(Update, crate::prueba_bajas::probar.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if crate::prueba_gestos::activa() {
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<crate::prueba_gestos::Gestos>()
+                .add_systems(Update, crate::prueba_gestos::probar.before(teclas).before(crate::weapon::ExplosionSet));
         } else if crate::prueba_flotan::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_flotan::Flotan>()

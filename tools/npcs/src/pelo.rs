@@ -265,6 +265,9 @@ pub struct Cards {
 
 /// Tiras que siguen a unas cuantas hebras, escogidas por igual entre todas.
 /// Lo que `weights` ata al cuerpo es el pelo que cuelga por debajo del cuello.
+///
+/// Las trenzas y coletas (`kind` 3) son pocas hebras y largas: llevan su parte
+/// fija. Las de un moño (4) van pintadas en él.
 pub fn cards(
     strands: &[Strand],
     shell: Option<&Ground>,
@@ -273,23 +276,30 @@ pub fn cards(
     weights: &dyn Fn(Vec3) -> Weights,
 ) -> Shape {
     let mut shape = Shape::default();
-    let whole = strands
-        .iter()
-        .filter(|strand| cards.beard || strand.kind < 0.5 || strand.kind > 2.5);
+    let whole = (strands.iter()).filter(|strand| cards.beard || strand.kind < 0.5);
     let mut list: Vec<(&Strand, f32)> = whole.map(|strand| (strand, strand.length())).collect();
     // Las más cortas no asoman.
     let mean = list.iter().map(|(_, length)| length).sum::<f32>() / list.len().max(1) as f32;
     list.retain(|(_, length)| *length > mean * 0.6);
-    if list.is_empty() || cards.count == 0 {
+    if cards.count == 0 {
         return shape;
     }
-    let every = (list.len() as f32 / cards.count as f32).max(1.0);
-    let mut at = every / 2.0;
-    let mut number = 0usize;
-    while (at as usize) < list.len() {
-        let (strand, length) = list[at as usize];
-        at += every;
-        number += 1;
+    let choose = |list: &[(&Strand, f32)], count: usize| -> Vec<usize> {
+        let every = (list.len() as f32 / count as f32).max(1.0);
+        let some = (0..count).map(|k| ((k as f32 + 0.5) * every) as usize);
+        let some = some.take_while(|&at| at < list.len());
+        some.collect()
+    };
+    let mut chosen: Vec<_> = (choose(&list, cards.count).into_iter())
+        .map(|at| (list[at], 1.0))
+        .collect();
+    let braids: Vec<_> = (strands.iter())
+        .filter(|strand| !cards.beard && (2.5..3.5).contains(&strand.kind))
+        .map(|strand| (strand, strand.length()))
+        .collect();
+    let some = choose(&braids, cards.count / 5);
+    chosen.extend(some.into_iter().map(|at| (braids[at], 0.7)));
+    for (number, ((strand, length), wide)) in chosen.into_iter().enumerate() {
         let first = if cards.beard { 0.0 } else { 0.12 };
         let points: Vec<Vec3> = (0..=cards.pieces)
             .map(|k| strand.at(first + (1.0 - first) * k as f32 / cards.pieces as f32))
@@ -298,7 +308,8 @@ pub fn cards(
             true => COLUMNS - BEARD_COLUMNS + number % BEARD_COLUMNS,
             false => number % (COLUMNS - BEARD_COLUMNS),
         };
-        let width = cards.width * (0.8 + 0.4 * strand.random) * (length / 0.05).clamp(0.5, 1.0);
+        let width =
+            cards.width * wide * (0.8 + 0.4 * strand.random) * (length / 0.05).clamp(0.5, 1.0);
         let base = shape.vertices.len() as u32;
         for (k, &point) in points.iter().enumerate() {
             let way = (points[(k + 1).min(cards.pieces)] - points[k.saturating_sub(1)])

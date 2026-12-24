@@ -8,7 +8,7 @@ use std::collections::HashMap;
 /// Huesos que sigue un punto y cuánto.
 pub type Weights = ([u8; 4], [f32; 4]);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Vertex {
     pub position: Vec3,
     pub normal: Vec3,
@@ -200,6 +200,59 @@ impl Shape {
     }
 
     /// Ejes de la textura sobre la superficie, para el relieve.
+    /// Reparte los huesos de cada punto con los de sus vecinos, para que ninguno
+    /// tire por su cuenta. Los puntos repetidos en un corte del dibujo cuentan
+    /// como uno. Por debajo de `above` no se toca nada.
+    pub fn blend_weights(&mut self, times: usize, above: f32) {
+        let mut names = std::collections::HashMap::new();
+        let own: Vec<usize> = (self.vertices.iter())
+            .map(|vertex| {
+                let next = names.len();
+                let place = vertex.position.to_array().map(f32::to_bits);
+                *names.entry(place).or_insert(next)
+            })
+            .collect();
+        let mut near = vec![std::collections::BTreeSet::new(); names.len()];
+        for triangle in self.indices.as_chunks::<3>().0 {
+            let points = triangle.map(|v| own[v as usize]);
+            for a in points {
+                near[a].extend(points.into_iter().filter(|&b| b != a));
+            }
+        }
+        for (vertex, &point) in self.vertices.iter().zip(&own) {
+            if vertex.position.y < above {
+                near[point].clear();
+            }
+        }
+        type Shares = std::collections::BTreeMap<u8, f32>;
+        let mut shares = vec![Shares::new(); names.len()];
+        for (vertex, &point) in self.vertices.iter().zip(&own) {
+            let list = vertex.weights.0.into_iter().zip(vertex.weights.1);
+            shares[point] = Shares::new();
+            for (bone, share) in list {
+                *shares[point].entry(bone).or_default() += share;
+            }
+        }
+        for _ in 0..times {
+            let before = shares.clone();
+            for (point, list) in near.iter().enumerate().filter(|(_, list)| !list.is_empty()) {
+                let part = 0.5 / list.len() as f32;
+                let mut sum = Shares::new();
+                let all = list.iter().map(|&k| (k, part)).chain([(point, 0.5)]);
+                for (k, part) in all {
+                    for (&bone, share) in &before[k] {
+                        *sum.entry(bone).or_default() += share * part;
+                    }
+                }
+                shares[point] = sum;
+            }
+        }
+        for (vertex, &point) in self.vertices.iter_mut().zip(&own) {
+            let list = shares[point].iter();
+            vertex.weights = strongest(list.map(|(&bone, &share)| (bone.into(), share)).collect());
+        }
+    }
+
     pub fn find_tangents(&mut self) {
         let mut sums = vec![(Vec3::ZERO, Vec3::ZERO); self.vertices.len()];
         for t in self.indices.as_chunks::<3>().0 {
@@ -366,4 +419,25 @@ impl Near {
         }
         best
     }
+}
+
+/// Los cuatro huesos que más cuentan, sin repetir y sumando uno.
+pub fn strongest(mut list: Vec<(usize, f32)>) -> Weights {
+    list.sort_by_key(|(bone, _)| *bone);
+    list.dedup_by(|b, a| {
+        let same = a.0 == b.0;
+        if same {
+            a.1 += b.1;
+        }
+        same
+    });
+    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+    list.truncate(4);
+    let sum: f32 = list.iter().map(|(_, share)| share).sum();
+    let mut weights: Weights = ([0; 4], [0.0; 4]);
+    for (k, (bone, share)) in list.into_iter().enumerate() {
+        weights.0[k] = bone as u8;
+        weights.1[k] = share / sum;
+    }
+    weights
 }

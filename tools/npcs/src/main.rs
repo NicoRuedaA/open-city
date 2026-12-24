@@ -13,8 +13,8 @@ use body_core::{BodyGenerator, Clothes, Figure, Look, Material, Pose, Rig};
 use esqueleto::{Donor, Skeleton};
 use face_core::{Detail, Expression, FaceGenerator, Gaze, Presentation, Profile};
 use face_render::{AtlasPart, Component, Renderer, headless};
-use glam::{DVec3, Vec3};
-use malla::{Part, Shape, Vertex, Weights};
+use glam::{DMat4, DQuat, DVec3, Vec3};
+use malla::{Part, Shape, Vertex, Weights, strongest};
 use meshopt::SimplifyVertex;
 use pelo::{Ground, Strand, Tones};
 use pintura::Canvas;
@@ -164,28 +164,14 @@ struct Binder<'a> {
     followers: Vec<usize>,
     head: usize,
     chest: usize,
+    /// Muslo y pantorrilla, de derecha a izquierda.
+    legs: [[usize; 2]; 2],
+    /// Dónde queda cada cadera.
+    hips: [Vec3; 2],
+    /// Huesos de la tela suelta, delante y detrás.
+    drapes: [usize; 2],
     /// Puntos de la piel en metros del juego.
     skin: Vec<Vec3>,
-}
-
-fn strongest(mut list: Vec<(usize, f32)>) -> Weights {
-    list.sort_by_key(|(bone, _)| *bone);
-    list.dedup_by(|b, a| {
-        let same = a.0 == b.0;
-        if same {
-            a.1 += b.1;
-        }
-        same
-    });
-    list.sort_by(|a, b| b.1.total_cmp(&a.1));
-    list.truncate(4);
-    let sum: f32 = list.iter().map(|(_, share)| share).sum();
-    let mut weights: Weights = ([0; 4], [0.0; 4]);
-    for (k, (bone, share)) in list.into_iter().enumerate() {
-        weights.0[k] = bone as u8;
-        weights.1[k] = share / sum;
-    }
-    weights
 }
 
 impl Binder<'_> {
@@ -235,6 +221,40 @@ impl Binder<'_> {
         strongest(list.collect())
     }
 
+    /// Lo que cuelga suelto alrededor de las dos piernas (faldas, delantales,
+    /// bajos de camisa): si cada punto siguiera solo a la suya, al andar se
+    /// abriría por el medio. `loose` es cuánto va por libre.
+    fn hang(&self, position: Vec3, weights: Weights, loose: f32) -> Weights {
+        let smooth = |from: f32, to: f32, at: f32| {
+            let t = ((at - from) / (to - from)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        // Igual a todo lo ancho, o el bajo haría picos.
+        let hip = self.hips[0].y;
+        let legs = smooth(hip + 0.1, hip - 0.14, position.y);
+        let mut list: Vec<_> = (weights.0.into_iter().zip(weights.1))
+            .map(|(bone, share)| (bone as usize, share))
+            .filter(|(bone, _)| !self.legs.iter().flatten().any(|leg| leg == bone))
+            .collect();
+        let rest: f32 = list.iter().map(|(_, share)| share).sum();
+        if rest > 0.0 {
+            for (_, share) in &mut list {
+                *share *= (1.0 - legs) / rest;
+            }
+        } else {
+            list.push((0, 1.0 - legs));
+        }
+        let [right, left] = self.hips.map(|hip| hip.x);
+        let left = smooth(right, left, position.x);
+        let front = smooth(-0.08, 0.08, position.z - self.hips[0].z);
+        let [ahead, behind] = self.drapes;
+        list.push((ahead, legs * loose * front));
+        list.push((behind, legs * loose * (1.0 - front)));
+        list.push((self.legs[0][0], legs * (1.0 - loose) * (1.0 - left)));
+        list.push((self.legs[1][0], legs * (1.0 - loose) * left));
+        strongest(list)
+    }
+
     /// El pelo sigue a la cabeza, y el que cuelga por debajo de la nuca se queda
     /// sobre la espalda.
     fn hair(&self, position: Vec3, neck: f32) -> Weights {
@@ -248,6 +268,11 @@ struct Pieces {
     skin: Shape,
     /// Lo que comparte textura con el cuerpo.
     others: Vec<Part>,
+    /// Altura del bajo de la camisa y el de toda la ropa, sin calzado.
+    top: f32,
+    hem: f32,
+    /// Hasta dónde llega la manga, desde el hombro.
+    sleeve: f32,
 }
 
 fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) -> Pieces {
@@ -393,9 +418,20 @@ fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) ->
         add(Component::Hat, solid(&hat.mesh), 1.4);
     }
     if let Some(bun) = &face.bun {
-        add(Component::Bun, solid(bun), 1.0);
+        // Viene del revés.
+        let mut shape = solid(bun);
+        for triangle in shape.indices.as_chunks_mut::<3>().0 {
+            triangle.swap(1, 2);
+        }
+        add(Component::Bun, shape, 1.0);
     }
-    Pieces { skin, others }
+    Pieces {
+        skin,
+        others,
+        top: long,
+        hem,
+        sleeve,
+    }
 }
 
 fn atlas_part<'a>(
@@ -439,6 +475,8 @@ impl Workshop {
         name: &str,
         baked: usize,
         atlas: face_render::Atlas,
+        // Cuánto cuenta la sombra de los pliegues (0 a 1).
+        depth: f32,
         paint: impl FnOnce(&mut Canvas),
     ) -> Vec<Value> {
         let cover: Vec<f32> = atlas.color.iter().map(|own| own[3].min(1.0)).collect();
@@ -450,6 +488,7 @@ impl Workshop {
         let color = pintura::reduce(baked, &canvas.color, fine);
         let mut relief: Vec<[f32; 5]> = (atlas.relief.iter().zip(&atlas.color))
             .map(|(&[x, y, rough, shade], own)| {
+                let shade = 1.0 - (1.0 - shade) * depth;
                 [x, y, shade, rough, (own[3] - 1.0).clamp(0.0, 1.0)]
             })
             .collect();
@@ -505,10 +544,17 @@ impl Workshop {
         };
         let donor = if female { &self.female } else { &self.male };
         let mut skeleton = Skeleton::fit(donor, &rig, &to_game);
+        let drapes = skeleton.add_drapes();
         let binder = Binder {
             followers: Skeleton::followers(&rig),
             head: skeleton.number("Head"),
             chest: skeleton.number("Spine2"),
+            legs: ["R", "L"].map(|side| {
+                ["Thigh", "Calf"].map(|part| skeleton.number(&format!("{side} {part}")))
+            }),
+            hips: ["R Thigh", "L Thigh"]
+                .map(|name| skeleton.bones[skeleton.number(name)].place.as_vec3()),
+            drapes,
             skin: rig
                 .points
                 .iter()
@@ -523,6 +569,9 @@ impl Workshop {
         let Pieces {
             skin: mut full,
             others,
+            top,
+            hem,
+            sleeve,
         } = pieces(self, &figure, &to_game);
         full.find_tangents();
         let topology = self.faces.topology();
@@ -589,7 +638,11 @@ impl Workshop {
         for (parts, size) in dressed.iter_mut().zip(SHEETS) {
             malla::unfold(parts, size as u32);
         }
-        for part in dressed.iter_mut().flatten() {
+        let mut surfaces = figure.body.surface.iter();
+        let skirt = surfaces.any(|surface| [19, 20].contains(&(surface[0] as i32)));
+        for (lod, part) in (dressed.iter_mut().enumerate())
+            .flat_map(|(lod, parts)| parts.iter_mut().map(move |part| (lod, part)))
+        {
             part.shape.find_tangents();
             for vertex in &mut part.shape.vertices {
                 vertex.weights = match part.component {
@@ -598,10 +651,41 @@ impl Workshop {
                         let material = figure.body.surface[v][0] as i32;
                         let shoe = [4, 8, 9, 21, 22].contains(&material);
                         let along = (!shoe).then(|| figure.body.uvs[v][0]);
-                        binder.cloth(vertex.position, along)
+                        let weights = binder.cloth(vertex.position, along);
+                        let [along, height] = figure.body.uvs[v];
+                        let trunk = along < 0.0;
+                        // Lo que empieza a taparse va un poco hacia dentro, o
+                        // al moverse asomaría a través de la tela.
+                        let cover = match material {
+                            0 => hem,
+                            2 | 6 | 7 | 18 => top,
+                            _ => f32::MAX,
+                        };
+                        if trunk && cover < f32::MAX {
+                            let under = ((height - cover + 0.03) / 0.05).clamp(0.0, 1.0);
+                            vertex.position -= vertex.normal * 0.018 * under;
+                        } else if material == 0 && along > 0.0 {
+                            let under = ((sleeve - along + 0.005) / 0.02).clamp(0.0, 1.0);
+                            vertex.position -= vertex.normal * 0.015 * under;
+                        }
+                        match material {
+                            19 | 20 => binder.hang(vertex.position, weights, 0.6),
+                            // Encima de una falda, al compás de ella.
+                            1 | 5 | 12..=17 if trunk => {
+                                binder.hang(vertex.position, weights, if skirt { 0.6 } else { 0.5 })
+                            }
+                            _ => weights,
+                        }
                     }
                     _ => ([binder.head as u8, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]),
                 };
+            }
+            // La piel no: se ablandarían los dedos. Y solo de la cintura para
+            // arriba, donde se juntan mangas y costado.
+            let first = part.shape.vertices.first().map_or(0, |v| v.source as usize);
+            if part.component == Component::Body && figure.body.surface[first][0] as i32 != 0 {
+                part.shape
+                    .blend_weights(if lod == 0 { 3 } else { 1 }, binder.hips[0].y + 0.15);
             }
         }
 
@@ -738,20 +822,34 @@ impl Workshop {
             (head, clothes.collect::<Vec<_>>())
         };
         let scalp = Ground::new(&full);
-        let mut textures = self.textures(id, &format!("{id}_head"), BAKED, sheets.0, |canvas| {
-            let same = |place| place;
-            scalp.paint(canvas, &hair, &tones, (1.6, 0.8, 0.004), same);
-            scalp.paint(canvas, &beard, &beard_tones, (1.5, 0.75, 0.012), same);
-            scalp.paint(
-                canvas,
-                &brows,
-                &Tones::new(&appearance.brow, None),
-                (1.5, 0.6, 0.01),
-                same,
-            );
-        });
-        for ((sheet, size), name) in sheets.1.into_iter().zip(SHEETS).zip(CLOTHES) {
-            textures.extend(self.textures(id, &format!("{id}_{name}"), size, sheet, |_| {}));
+        let same = |place| place;
+        let mut textures =
+            self.textures(id, &format!("{id}_head"), BAKED, sheets.0, 1.0, |canvas| {
+                scalp.paint(canvas, &hair, &tones, (1.6, 0.8, 0.004), same);
+                scalp.paint(canvas, &beard, &beard_tones, (1.5, 0.75, 0.012), same);
+                scalp.paint(
+                    canvas,
+                    &brows,
+                    &Tones::new(&appearance.brow, None),
+                    (1.5, 0.6, 0.01),
+                    same,
+                );
+            });
+        let (wound, loose): (Vec<_>, Vec<_>) =
+            hair.into_iter().partition(|strand| strand.kind > 3.5);
+        let hair = loose;
+        for (k, (sheet, name)) in sheets.1.into_iter().zip(CLOTHES).enumerate() {
+            let name = format!("{id}_{name}");
+            // Está calculada con los brazos caídos: entera, al levantarlos se
+            // vería una mancha negra en el costado.
+            textures.extend(self.textures(id, &name, SHEETS[k], sheet, 0.4, |canvas| {
+                let parts = dressed[k].iter();
+                // El moño, con sus hebras.
+                for part in parts.filter(|part| part.component == Component::Bun) {
+                    let thick = (6.0, 1.0, f32::MAX);
+                    Ground::new(&part.shape).paint(canvas, &wound, &tones, thick, same);
+                }
+            }));
         }
         let has_hair = simple_shell.triangles() > 0 || long_beard || long_hair;
         if has_hair {
@@ -823,6 +921,10 @@ impl Workshop {
                 ));
             }
             uncover(&mut strips, levels.is_empty());
+            if !hat.is_empty() {
+                // Puntas que quedarían flotando.
+                strips = strips.without_bits(0.05);
+            }
             if long_beard {
                 strips.append(&pelo::cards(
                     &beard,
@@ -834,6 +936,7 @@ impl Workshop {
             }
             levels.push([skin.simplified(budget.skin, features), body, strips]);
         }
+        clear_arms(&mut skeleton, &levels[0][1], id);
         settle(&mut skeleton, &levels[2]);
 
         let mut lods = Vec::new();
@@ -870,6 +973,94 @@ impl Workshop {
     }
 }
 
+/// Sitio de un punto en un momento de una animación.
+fn place(moved: &[DMat4], vertex: &Vertex) -> DVec3 {
+    let own = vertex.position.as_dvec3();
+    (vertex.weights.0.iter().zip(vertex.weights.1))
+        .map(|(&bone, share)| moved[bone as usize].transform_point3(own) * f64::from(share))
+        .sum()
+}
+
+/// Separa los brazos lo justo para que no se metan en el cuerpo: las
+/// animaciones son de alguien más delgado.
+fn clear_arms(skeleton: &mut Skeleton, body: &Shape, id: &str) {
+    const CELL: f64 = 0.02;
+    const MOST: usize = 24;
+    /// El brazo puede apoyarse en la ropa y hundirla un poco.
+    const PRESS: f64 = 0.03;
+    let hip = skeleton.bones[skeleton.number("R Thigh")].place.y as f32;
+    for side in ["R", "L"] {
+        let named = |part: &str| skeleton.number(&format!("{side} {part}"));
+        let (arm, below) = (named("UpperArm"), named("Forearm"));
+        // Los dedos y la mano van detrás del antebrazo en la lista.
+        let last = named("Finger42");
+        let out = skeleton.bones[arm].place.x.signum();
+        let share = |vertex: &Vertex, bones: std::ops::RangeInclusive<usize>| -> f32 {
+            (vertex.weights.0.iter().zip(vertex.weights.1))
+                .filter(|&(&bone, _)| bones.contains(&(bone as usize)))
+                .map(|(_, share)| share)
+                .sum()
+        };
+        let own = body.vertices.iter();
+        let sleeve: Vec<_> = own.filter(|v| share(v, below..=last) > 0.5).collect();
+        let trunk: Vec<_> = (body.vertices.iter())
+            .filter(|v| share(v, arm..=last) < 0.05 && v.position.y > hip - 0.3)
+            .filter(|v| f64::from(v.position.x) * out > 0.0)
+            .collect();
+        for clip in 0..skeleton.clips.len() {
+            let own = &skeleton.clips[clip];
+            let frames = own.pelvis.len();
+            let need: Vec<f64> = (0..frames)
+                .map(|frame| {
+                    let moved = skeleton.moved(own, frame);
+                    let posed = skeleton.posed(own, frame);
+                    let [shoulder, elbow] = [arm, below].map(|bone| posed[bone].w_axis.truncate());
+                    // Hasta dónde sale el cuerpo a cada altura y fondo.
+                    let cell = |p: DVec3| [p.y, p.z].map(|v| (v / CELL).floor() as i32);
+                    let mut wide = std::collections::HashMap::<[i32; 2], f64>::new();
+                    for vertex in &trunk {
+                        let p = place(&moved, vertex);
+                        let [y, z] = cell(p);
+                        for (dy, dz) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dz| (dy, dz))) {
+                            let most = wide.entry([y + dy, z + dz]).or_insert(f64::MIN);
+                            *most = most.max(p.x * out);
+                        }
+                    }
+                    let arms: Vec<_> = sleeve.iter().map(|v| place(&moved, v)).collect();
+                    let clear = |degrees: usize| {
+                        let angle = (degrees as f64).to_radians() * out;
+                        let bent = DQuat::from_rotation_z(angle * esqueleto::ELBOW);
+                        let elbow = DQuat::from_rotation_z(angle) * (elbow - shoulder) + shoulder
+                            - bent * elbow;
+                        arms.iter().all(|&p| {
+                            let p = elbow + bent * p;
+                            wide.get(&cell(p))
+                                .is_none_or(|&most| p.x * out > most - PRESS)
+                        })
+                    };
+                    (0..MOST).find(|&degrees| clear(degrees)).unwrap_or(MOST) as f64
+                })
+                .collect();
+            // Sin tirones: se abre un poco antes y se cierra un poco después. El
+            // último momento es otra vez el primero.
+            let turn = frames - 1;
+            let near = |frame: usize| (0..9).map(move |k| (frame + turn + k - 4) % turn);
+            let held: Vec<f64> = (0..turn)
+                .map(|frame| near(frame).map(|k| need[k]).fold(0.0, f64::max))
+                .collect();
+            let angles: Vec<f64> = (0..frames)
+                .map(|frame| near(frame % turn).map(|k| held[k]).sum::<f64>() / 9.0)
+                .map(|degrees| degrees.to_radians() * out)
+                .collect();
+            if std::env::var_os("OC_NPCS_PNG").is_some() {
+                let most = need.iter().copied().fold(0.0, f64::max);
+                println!("{id}: brazo {side}, {}: {most}°", skeleton.clips[clip].name);
+            }
+            skeleton.open_arm(clip, arm, below, &angles);
+        }
+    }
+}
+
 /// Baja o sube cada animación hasta que las suelas tocan el suelo.
 fn settle(skeleton: &mut Skeleton, shapes: &[Shape; 3]) {
     let low: Vec<&Vertex> = shapes[1]
@@ -883,19 +1074,12 @@ fn settle(skeleton: &mut Skeleton, shapes: &[Shape; 3]) {
         for frame in 0..clip.pelvis.len() {
             let moved = skeleton.moved(clip, frame);
             for vertex in &low {
-                let height: f64 = (vertex.weights.0.iter().zip(vertex.weights.1))
-                    .map(|(&bone, share)| {
-                        let place =
-                            moved[bone as usize].transform_point3(vertex.position.as_dvec3());
-                        place.y * f64::from(share)
-                    })
-                    .sum();
-                least = least.min(height);
+                least = least.min(place(&moved, vertex).y);
             }
         }
         assert!(least.abs() < 0.5, "los pies no están en su sitio: {least}");
-        for place in &mut skeleton.clips[k].pelvis {
-            place.y -= least;
+        for pelvis in &mut skeleton.clips[k].pelvis {
+            pelvis.y -= least;
         }
     }
 }
@@ -1173,5 +1357,34 @@ mod tests {
         ]);
         assert_eq!((bones[0], bones[1]), (3, 1));
         assert!((shares.iter().sum::<f32>() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn blending_evens_out_a_stray_point_and_keeps_seams_together() {
+        let point = |x: f32, y: f32, bone: u8| Vertex {
+            position: Vec3::new(x, y, 0.0),
+            weights: ([bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]),
+            ..Default::default()
+        };
+        // Dos triángulos con un lado común repetido, como en un corte.
+        let mut shape = Shape {
+            vertices: vec![
+                point(0.0, 1.0, 5),
+                point(1.0, 1.0, 2),
+                point(0.0, 2.0, 2),
+                point(1.0, 1.0, 2),
+                point(0.0, 2.0, 2),
+                point(1.0, 0.0, 7),
+            ],
+            indices: vec![0, 1, 2, 4, 3, 5],
+        };
+        shape.blend_weights(1, 0.5);
+        let own = |v: usize| shape.vertices[v].weights;
+        assert_eq!((own(1), own(2)), (own(3), own(4)));
+        assert!(
+            own(0).0.contains(&2),
+            "el punto suelto toma parte de sus vecinos"
+        );
+        assert_eq!(own(5).1[0], 1.0, "por debajo del límite no se toca");
     }
 }
