@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_muertes::activa() || crate::prueba_protagonista::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_muertes::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -238,6 +238,10 @@ impl Plugin for DiagPlugin {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_gestos::Gestos>()
                 .add_systems(Update, crate::prueba_gestos::probar.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if crate::prueba_mapa::activa() {
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<crate::prueba_mapa::Mapa>()
+                .add_systems(Update, crate::prueba_mapa::probar.before(teclas));
         } else if crate::prueba_muertes::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_muertes::Muertes>()
@@ -473,8 +477,8 @@ fn crear_panel(mut commands: Commands) {
         BackgroundColor(Color::srgba(0.04, 0.06, 0.09, 0.82)),
         Node {
             position_type: PositionType::Absolute,
-            right: Val::Px(16.0),
-            top: Val::Px(80.0),
+            right: Val::Px(34.0),
+            top: Val::Px(270.0),
             padding: UiRect::all(Val::Px(10.0)),
             ..default()
         },

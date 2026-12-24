@@ -1,14 +1,16 @@
 //! HUD y menús (MVP GTA punto 7, 2026-12-20): minimapa, vida, arma y
 //! munición, pausa con menú y guardado/carga de partida.
 //!
-//! - **Minimapa** (abajo a la izquierda, norte arriba, centrado en el
-//!   jugador o en el coche conducido, 230 m de lado): suelo de la plaza
-//!   según las coordenadas de `city_render::plaza` (parque, explanadas,
-//!   les Avingudes en diagonal, monumento), rejilla de calles cada 64 m,
-//!   flecha del jugador con su orientación (cámara a pie, morro en coche),
-//!   patrullas parpadeando rojo/azul, agentes a pie en naranja y última
-//!   posición denunciada en amarillo si hay búsqueda. Las estrellas de
-//!   `crate::wanted` siguen arriba a la derecha, ahora sobre panel.
+//! - **Marcador** (Nico, 2026-12-24, al estilo de los GTA clásicos): hora y
+//!   estrellas arriba a la izquierda, dinero y arma con sus balas arriba a la
+//!   derecha, chaleco, vida y minimapa redondo (`crate::minimap`) abajo a la
+//!   izquierda. Cifras e iconos propios (`crate::digits`, `tools/ui`). Las
+//!   medidas son para 1080 de alto y crecen con la ventana (`scale_ui`).
+//! - **Hora**: corre a la par que el reloj de verdad desde las 13:45, porque
+//!   el sol del juego está quieto a esa altura.
+//! - **Dinero**: se ve y se guarda; aún no hay nada que lo dé ni lo gaste.
+//! - **Chaleco**: 100 puntos que se gastan antes que la vida, menos en las
+//!   caídas. Vuelve entero al reaparecer.
 //! - **Vida** (no existía): 100 puntos. Daño por explosión cercana (menos
 //!   dentro del coche), caída fuerte, atropello de un coche del tráfico y
 //!   choque conduciendo (según la salud de la carrocería). Regenera
@@ -26,8 +28,8 @@
 //!   y orientación (yaw/pitch de cámara), vida, arma y cargadores, nivel
 //!   de búsqueda y última posición denunciada. El daño de edificios lo
 //!   sigue guardando el `ChunkSave` existente (`saves/chunk_*.ocsv`): el
-//!   mismo F5/F9 o el menú disparan los dos guardados. No hay dinero en
-//!   el juego, así que no se guarda economía alguna. Si guardas
+//!   mismo F5/F9 o el menú disparan los dos guardados. También van la hora,
+//!   el dinero y el chaleco (partidas viejas: los del arranque). Si guardas
 //!   conduciendo, al cargar apareces a pie junto a ese punto: el coche
 //!   conducido no persiste (declarado).
 //!
@@ -42,7 +44,9 @@
 
 use crate::driving::VehicleDamage;
 use crate::player::{Driving, MainCamera, Notice};
-use crate::police::{Police, PoliceCar, RespawnPoint};
+use crate::digits::{spawn_digits, Digits};
+use crate::minimap::{spawn_minimap, MapMaterial};
+use crate::police::RespawnPoint;
 use crate::traffic::AiCar;
 use crate::weapon::{Ammo, Explosion, GripState, WeaponKind};
 use crate::witness::Alert;
@@ -55,14 +59,17 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub const MAX_HEALTH: f32 = 100.0;
-/// Lado del minimapa en píxeles y metros que representa.
-const MAP_PX: f32 = 184.0;
-const MAP_RANGE_M: f32 = 230.0;
-const MAP_SCALE: f32 = MAP_PX / MAP_RANGE_M;
+pub const MAX_ARMOR: f32 = 100.0;
+/// Alto de ventana para el que están dadas las medidas (px).
+const DESIGN_HEIGHT: f32 = 1080.0;
+/// Margen a los bordes de la ventana (px).
+const MARGIN: f32 = 34.0;
 
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct PlayerHealth {
     pub hp: f32,
+    /// Chaleco: se gasta antes que la vida.
+    pub armor: f32,
     /// Segundos desde el último daño (para regenerar y el velo rojo).
     pub since_damage_s: f32,
 }
@@ -71,8 +78,38 @@ impl Default for PlayerHealth {
     fn default() -> Self {
         Self {
             hp: MAX_HEALTH,
+            armor: MAX_ARMOR,
             since_damage_s: 99.0,
         }
+    }
+}
+
+/// Dinero del jugador.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wallet(pub u32);
+
+impl Default for Wallet {
+    fn default() -> Self {
+        Self(250)
+    }
+}
+
+/// Hora del juego, en segundos desde medianoche.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct Clock(pub f32);
+
+impl Default for Clock {
+    fn default() -> Self {
+        Self(13.75 * 3600.0)
+    }
+}
+
+impl Clock {
+    /// Como la escribe el marcador: `01:45 pm`.
+    fn text(self) -> String {
+        let minutes = (self.0 / 60.0) as u32 % (24 * 60);
+        let (hour, half) = (minutes / 60, if minutes < 12 * 60 { "am" } else { "pm" });
+        format!("{:02}:{:02} {half}", (hour + 11) % 12 + 1, minutes % 60)
     }
 }
 
@@ -106,6 +143,9 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerHealth>()
             .init_resource::<Paused>()
+            .init_resource::<Wallet>()
+            .init_resource::<Clock>()
+            .add_plugins((crate::digits::DigitsPlugin, crate::minimap::MinimapPlugin))
             .init_resource::<crate::shake::CameraShake>()
             .add_message::<Notice>()
             .add_message::<crate::people::PlayerHurt>()
@@ -120,7 +160,8 @@ impl Plugin for HudPlugin {
                     save_load,
                     health_system.after(crate::weapon::ExplosionSet),
                     hud_update,
-                    minimap_update,
+                    scoreboard,
+                    scale_ui,
                     hud_demo,
                 )
                     .chain(),
@@ -132,9 +173,6 @@ impl Plugin for HudPlugin {
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum HudText {
-    Health,
-    Weapon,
-    Zone,
     MenuSummary,
     MenuStatus,
     MenuShake,
@@ -144,8 +182,19 @@ enum HudText {
     Hints,
 }
 
+/// Cifras del marcador.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum Figure {
+    Clock,
+    Money,
+    Ammo,
+    Armor,
+    Health,
+    Speed,
+}
+/// Dibujo del arma en la mano.
 #[derive(Component)]
-struct HealthFill;
+struct WeaponIcon;
 #[derive(Component)]
 struct DamageVignette;
 #[derive(Component)]
@@ -160,21 +209,6 @@ enum MenuAction {
 }
 #[derive(Component)]
 struct MenuButton(MenuAction);
-
-fn panel_node(left: f32, top: f32, width: f32) -> Node {
-    Node {
-        position_type: PositionType::Absolute,
-        left: Val::Px(left),
-        top: Val::Px(top),
-        width: Val::Px(width),
-        flex_direction: FlexDirection::Column,
-        row_gap: Val::Px(5.0),
-        padding: UiRect::all(Val::Px(10.0)),
-        border: UiRect::all(Val::Px(1.0)),
-        border_radius: BorderRadius::all(Val::Px(8.0)),
-        ..default()
-    }
-}
 
 /// Fuente del juego: la Fira Mono completa en lugar del recorte que trae
 /// Bevy, que no tiene tildes ni eñes. Vale para todos los textos.
@@ -194,10 +228,12 @@ fn text_node(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
     )
 }
 
+const HEALTH_RED: Color = Color::srgb(0.84, 0.03, 0.03);
+const MONEY_GREEN: Color = Color::srgb(0.25, 0.52, 0.19);
 const PANEL_BG: Color = Color::srgba(0.04, 0.06, 0.09, 0.78);
 const PANEL_BORDER: Color = Color::srgba(1.0, 1.0, 1.0, 0.22);
 
-fn spawn_hud(mut commands: Commands) {
+fn spawn_hud(mut commands: Commands, assets: Res<AssetServer>, mut maps: ResMut<Assets<MapMaterial>>) {
     // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1`.
     if std::env::var_os("OC_HIDE_HUD").is_some() {
         return;
@@ -216,59 +252,39 @@ fn spawn_hud(mut commands: Commands) {
         BackgroundColor(Color::srgba(0.55, 0.02, 0.02, 0.0)),
         ZIndex(10),
     ));
-    // Vida + arma, arriba a la izquierda (las estrellas van a la derecha).
-    commands
-        .spawn((
-            panel_node(16.0, 14.0, 250.0),
-            BackgroundColor(PANEL_BG),
-            BorderColor::all(PANEL_BORDER),
-            ZIndex(20),
-        ))
-        .with_children(|p| {
-            p.spawn((
-                HudText::Health,
-                text_node("Vida 100", 19.0, Color::srgb(0.95, 0.96, 0.94)),
-            ));
-            p.spawn((
-                Node {
-                    width: Val::Percent(100.0),
-                    height: Val::Px(11.0),
-                    border_radius: BorderRadius::all(Val::Px(5.0)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.16)),
-            ))
-            .with_children(|bar| {
-                bar.spawn((
-                    HealthFill,
-                    Node {
-                        width: Val::Percent(100.0),
-                        height: Val::Percent(100.0),
-                        border_radius: BorderRadius::all(Val::Px(5.0)),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgb(0.35, 0.85, 0.4)),
-                ));
-            });
-            p.spawn((
-                HudText::Weapon,
-                text_node("", 17.0, Color::srgb(1.0, 0.9, 0.55)),
-                TextLayout::linebreak(LineBreak::NoWrap),
-            ));
-            p.spawn(text_node(
-                "Esc/P: pausa\nF5 guardar - F9 cargar",
-                13.0,
-                Color::srgba(1.0, 1.0, 1.0, 0.62),
-            ));
+    let corner = |node: Node| (Node { position_type: PositionType::Absolute, flex_direction: FlexDirection::Column, ..node }, ZIndex(20));
+    let (edge, icon) = (Val::Px(MARGIN), |file: &'static str, size: f32| (ImageNode::new(assets.load(file)), Node { width: Val::Px(size), height: Val::Px(size), ..default() }));
+    // Arriba a la izquierda: hora y estrellas de búsqueda.
+    commands.spawn(corner(Node { left: edge, top: edge, row_gap: Val::Px(4.0), ..default() })).with_children(|p| {
+        spawn_digits(p, &assets, Figure::Clock, 36.0, 8);
+        crate::wanted::spawn_stars(p, &assets);
+    });
+    // Arriba a la derecha: dinero, arma y balas.
+    commands.spawn(corner(Node { right: edge, top: edge, row_gap: Val::Px(9.0), align_items: AlignItems::FlexEnd, ..default() })).with_children(|p| {
+        spawn_digits(p, &assets, Figure::Money, 40.0, 10);
+        p.spawn((WeaponIcon, icon("ui/pistol.png", 126.0)));
+        spawn_digits(p, &assets, Figure::Ammo, 32.0, 8);
+    });
+    // Abajo a la izquierda: chaleco y vida sobre el mapa.
+    commands.spawn(corner(Node { left: edge, bottom: edge, row_gap: Val::Px(8.0), ..default() })).with_children(|p| {
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
+            row.spawn(icon("ui/escudo.png", 40.0));
+            spawn_digits(row, &assets, Figure::Armor, 38.0, 3);
+            let (mut heart, node) = icon("ui/corazon.png", 40.0);
+            heart.color = HEALTH_RED;
+            row.spawn((heart, Node { margin: UiRect::left(Val::Px(8.0)), ..node }));
+            spawn_digits(row, &assets, Figure::Health, 38.0, 3);
         });
+        spawn_minimap(p, &assets, &mut maps);
+    });
     // Abajo a la derecha: velocidad (al conducir) sobre los controles, cada una en su pastilla
     // oscura para que se lean sobre la piedra clara.
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: Val::Px(16.0),
-                bottom: Val::Px(16.0),
+                right: Val::Px(MARGIN),
+                bottom: Val::Px(MARGIN),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::FlexEnd,
                 row_gap: Val::Px(6.0),
@@ -277,7 +293,8 @@ fn spawn_hud(mut commands: Commands) {
             ZIndex(20),
         ))
         .with_children(|p| {
-            for (marker, size, color) in [(HudText::Speed, 22.0, Color::srgb(0.96, 0.96, 0.93)), (HudText::Hints, 15.0, Color::srgba(1.0, 1.0, 1.0, 0.85))] {
+            spawn_digits(p, &assets, Figure::Speed, 52.0, 8);
+            for (marker, size, color) in [(HudText::Speed, 17.0, Color::srgb(0.96, 0.96, 0.93)), (HudText::Hints, 15.0, Color::srgba(1.0, 1.0, 1.0, 0.85))] {
                 p.spawn((
                     marker,
                     text_node("", size, color),
@@ -287,338 +304,7 @@ fn spawn_hud(mut commands: Commands) {
                 ));
             }
         });
-    spawn_minimap(&mut commands);
     spawn_pause_menu(&mut commands);
-}
-
-// --------------------------------------------------------------- minimapa
-
-#[derive(Component, Clone, Copy)]
-struct MapFeature(usize);
-#[derive(Component, Clone, Copy)]
-struct MapGrid {
-    vertical: bool,
-    index: usize,
-}
-#[derive(Component, Clone, Copy)]
-struct MapDot(usize);
-#[derive(Component)]
-struct MapArrow;
-#[derive(Component)]
-struct MapObjective;
-#[derive(Component)]
-struct MapAvenue;
-
-/// Rectángulos del suelo de la plaza (x0, z0, x1, z1, rgba), copiados de
-/// las coordenadas de `city_render::plaza::ground`. Norte = -z (arriba).
-const FEATURES: &[(f32, f32, f32, f32, (f32, f32, f32, f32))] = &[
-    (296.0, 182.0, 448.0, 234.0, (0.62, 0.60, 0.55, 1.0)), // plaza sur
-    (338.0, 96.0, 425.5, 176.0, (0.58, 0.57, 0.53, 1.0)),  // explanada pabellones
-    (270.0, 62.0, 342.0, 120.0, (0.58, 0.57, 0.53, 1.0)),  // explanada oeste
-    (378.0, 12.0, 425.0, 100.0, (0.72, 0.66, 0.52, 1.0)),   // Parc de ses Estacions
-    (381.0, 14.0, 401.0, 96.0, (0.30, 0.55, 0.28, 1.0)),   // césped oeste
-    (411.0, 14.0, 423.0, 96.0, (0.30, 0.55, 0.28, 1.0)),   // césped este
-    (342.0, 30.0, 366.0, 112.0, (0.55, 0.47, 0.38, 1.0)),  // estación de Sóller
-    (256.0, 0.0, 270.0, 256.0, (0.16, 0.16, 0.18, 1.0)),   // calle oeste
-    (256.0, 0.0, 512.0, 12.0, (0.16, 0.16, 0.18, 1.0)),    // calle norte
-    (425.5, 0.0, 433.5, 180.0, (0.16, 0.16, 0.18, 1.0)),   // calle E del parque
-    (433.0, 117.0, 480.0, 125.0, (0.16, 0.16, 0.18, 1.0)), // calle E-W
-    (370.0, 201.0, 406.0, 223.0, (0.20, 0.45, 0.62, 1.0)), // lámina del monumento
-    (380.0, 207.0, 396.0, 217.0, (0.35, 0.52, 0.30, 1.0)), // isla del monumento
-    (296.0, 236.0, 452.0, 260.0, (0.52, 0.44, 0.36, 1.0)), // frente sur (parcelas)
-    (256.0, 182.0, 296.0, 256.0, (0.40, 0.38, 0.34, 1.0)), // manzanas SO
-    (448.0, 198.0, 500.0, 256.0, (0.40, 0.38, 0.34, 1.0)), // manzanas SE
-];
-const MAX_DOTS: usize = 16;
-
-fn abs_node(left: f32, top: f32, w: f32, h: f32) -> Node {
-    Node {
-        position_type: PositionType::Absolute,
-        left: Val::Px(left),
-        top: Val::Px(top),
-        width: Val::Px(w),
-        height: Val::Px(h),
-        ..default()
-    }
-}
-
-fn spawn_minimap(commands: &mut Commands) {
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(16.0),
-                bottom: Val::Px(16.0),
-                width: Val::Px(MAP_PX + 16.0),
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(4.0),
-                padding: UiRect::all(Val::Px(8.0)),
-                border: UiRect::all(Val::Px(1.0)),
-                border_radius: BorderRadius::all(Val::Px(8.0)),
-                ..default()
-            },
-            BackgroundColor(PANEL_BG),
-            BorderColor::all(PANEL_BORDER),
-            ZIndex(20),
-        ))
-        .with_children(|p| {
-            // Título con zona y norte.
-            p.spawn(Node {
-                flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::SpaceBetween,
-                width: Val::Percent(100.0),
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn((
-                    HudText::Zone,
-                    text_node("Plaza España", 14.0, Color::srgb(0.95, 0.96, 0.94)),
-                ));
-                row.spawn(text_node("N", 14.0, Color::srgb(1.0, 0.85, 0.3)));
-            });
-            p.spawn((
-                Node {
-                    width: Val::Px(MAP_PX),
-                    height: Val::Px(MAP_PX),
-                    overflow: Overflow::clip(),
-                    border_radius: BorderRadius::all(Val::Px(6.0)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.23, 0.25, 0.24)),
-            ))
-            .with_children(|map| {
-                for (i, f) in FEATURES.iter().enumerate() {
-                    map.spawn((
-                        MapFeature(i),
-                        abs_node(0.0, 0.0, 1.0, 1.0),
-                        BackgroundColor(Color::srgba(f.4.0, f.4.1, f.4.2, f.4.3)),
-                        UiTransform::default(),
-                        Visibility::Hidden,
-                    ));
-                }
-                // Les Avingudes: banda diagonal WNW-ESE (z 166 en x 256,
-                // z 186 en x 430, z 196 en x 512; ancho 22 m).
-                map.spawn((
-                    MapAvenue,
-                    abs_node(0.0, 0.0, 300.0 * MAP_SCALE, 17.0 * MAP_SCALE),
-                    BackgroundColor(Color::srgb(0.16, 0.16, 0.18)),
-                    UiTransform::from_rotation(Rot2::radians((30.0f32 / 256.0).atan())),
-                    Visibility::Hidden,
-                ));
-                for vertical in [true, false] {
-                    for index in 0..6 {
-                        map.spawn((
-                            MapGrid { vertical, index },
-                            abs_node(0.0, 0.0, 1.0, 1.0),
-                            BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.10)),
-                            UiTransform::default(),
-                            Visibility::Hidden,
-                        ));
-                    }
-                }
-                map.spawn((
-                    MapObjective,
-                    abs_node(0.0, 0.0, 10.0, 10.0),
-                    BackgroundColor(Color::srgb(1.0, 0.82, 0.2)),
-                    BorderColor::all(Color::srgb(0.1, 0.1, 0.1)),
-                    UiTransform::from_rotation(Rot2::radians(std::f32::consts::FRAC_PI_4)),
-                    Visibility::Hidden,
-                ));
-                for i in 0..MAX_DOTS {
-                    map.spawn((
-                        MapDot(i),
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: Val::Px(0.0),
-                            top: Val::Px(0.0),
-                            width: Val::Px(10.0),
-                            height: Val::Px(10.0),
-                            border: UiRect::all(Val::Px(2.0)),
-                            border_radius: BorderRadius::all(Val::Px(5.0)),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgb(0.9, 0.15, 0.15)),
-                        BorderColor::all(Color::WHITE),
-                        UiTransform::default(),
-                        Visibility::Hidden,
-                    ));
-                }
-                // Flecha del jugador en el centro: rombo-cabeza + vástago,
-                // apunta al norte sin rotar; el contenedor gira al rumbo.
-                map.spawn((
-                    MapArrow,
-                    abs_node(MAP_PX / 2.0 - 11.0, MAP_PX / 2.0 - 11.0, 22.0, 22.0),
-                    BackgroundColor(Color::NONE),
-                    UiTransform::default(),
-                    Visibility::Inherited,
-                ))
-                .with_children(|a| {
-                    a.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: Val::Px(4.0),
-                            top: Val::Px(0.0),
-                            width: Val::Px(14.0),
-                            height: Val::Px(14.0),
-                            border: UiRect::all(Val::Px(2.0)),
-                            ..default()
-                        },
-                        BackgroundColor(Color::WHITE),
-                        BorderColor::all(Color::srgb(0.05, 0.05, 0.08)),
-                        UiTransform::from_rotation(Rot2::radians(std::f32::consts::FRAC_PI_4)),
-                    ));
-                    a.spawn((abs_node(8.5, 12.0, 5.0, 10.0), BackgroundColor(Color::WHITE)));
-                });
-            });
-        });
-}
-
-/// Mundo (x, z) → píxel del minimapa centrado en `center`.
-fn to_map(center: Vec3, x: f32, z: f32) -> Vec2 {
-    Vec2::new(
-        MAP_PX / 2.0 + (x - center.x) * MAP_SCALE,
-        MAP_PX / 2.0 + (z - center.z) * MAP_SCALE,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
-fn minimap_update(
-    time: Res<Time>,
-    driving: Res<Driving>,
-    alert: Res<Alert>,
-    player: Query<&Transform, With<PlayerCharacter>>,
-    cam: Query<&MainCamera>,
-    cars: Query<&Transform, With<Vehicle>>,
-    police_cars: Query<&Transform, With<PoliceCar>>,
-    police: Query<&Transform, With<Police>>,
-    mut items: Query<(
-        Option<&MapFeature>,
-        Option<&MapGrid>,
-        Option<&MapDot>,
-        Option<&MapArrow>,
-        Option<&MapObjective>,
-        Option<&MapAvenue>,
-        &mut Node,
-        &mut Visibility,
-        &mut BackgroundColor,
-        &mut UiTransform,
-    )>,
-    mut dots: Local<Vec<(Vec3, bool)>>,
-) {
-    let Ok(pt) = player.single() else { return };
-    let car_t = driving.0.and_then(|e| cars.get(e).ok());
-    let center = car_t.map_or(pt.translation, |t| t.translation);
-    // Rumbo: morro del coche o hacia donde mira la cámara.
-    let fwd = if let Some(t) = car_t {
-        t.rotation * Vec3::NEG_Z
-    } else if let Ok(c) = cam.single() {
-        Vec3::new(-c.yaw.sin(), 0.0, -c.yaw.cos())
-    } else {
-        Vec3::NEG_Z
-    };
-    let heading = fwd.x.atan2(-fwd.z);
-    // Puntos: patrullas primero (grandes, sirena), agentes después.
-    dots.clear();
-    dots.extend(police_cars.iter().map(|t| (t.translation, true)));
-    dots.extend(police.iter().map(|t| (t.translation, false)));
-    let siren_blue = (time.elapsed_secs() * 2.5) as u32 % 2 == 0;
-    for (feature, grid, dot, arrow, objective, avenue, mut node, mut vis, mut bg, mut tf) in
-        &mut items
-    {
-        if let Some(MapFeature(i)) = feature {
-            let f = FEATURES[*i];
-            let a = to_map(center, f.0, f.1);
-            let b = to_map(center, f.2, f.3);
-            let visible = b.x > 0.0 && a.x < MAP_PX && b.y > 0.0 && a.y < MAP_PX;
-            let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
-            if *vis != want_vis { *vis = want_vis; }
-            if node.left != Val::Px(a.x) { node.left = Val::Px(a.x); }
-            if node.top != Val::Px(a.y) { node.top = Val::Px(a.y); }
-            if node.width != Val::Px((b.x - a.x).max(1.0)) { node.width = Val::Px((b.x - a.x).max(1.0)); }
-            if node.height != Val::Px((b.y - a.y).max(1.0)) { node.height = Val::Px((b.y - a.y).max(1.0)); }
-        } else if avenue.is_some() {
-            // Centro de la banda en (384, 181); rota sobre su centro.
-            let c = to_map(center, 384.0, 181.0);
-            let visible =
-                c.x > -160.0 && c.x < MAP_PX + 160.0 && c.y > -60.0 && c.y < MAP_PX + 60.0;
-            let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
-            if *vis != want_vis { *vis = want_vis; }
-            if node.left != Val::Px(c.x - 150.0 * MAP_SCALE) { node.left = Val::Px(c.x - 150.0 * MAP_SCALE); }
-            if node.top != Val::Px(c.y - 8.5 * MAP_SCALE) { node.top = Val::Px(c.y - 8.5 * MAP_SCALE); }
-        } else if let Some(g) = grid {
-            // Calles cada 64 m: líneas en múltiplos de 64 cerca del centro.
-            let base = if g.vertical { center.x } else { center.z };
-            let first = ((base - MAP_RANGE_M / 2.0) / 64.0).floor() * 64.0;
-            let at = first + g.index as f32 * 64.0;
-            let p = if g.vertical {
-                to_map(center, at, center.z).x
-            } else {
-                to_map(center, center.x, at).y
-            };
-            let visible = (0.0..=MAP_PX).contains(&p);
-            let want_vis = if visible { Visibility::Inherited } else { Visibility::Hidden };
-            if *vis != want_vis { *vis = want_vis; }
-            if g.vertical {
-                if node.left != Val::Px(p) { node.left = Val::Px(p); }
-                if node.top != Val::Px(0.0) { node.top = Val::Px(0.0); }
-                if node.width != Val::Px(1.0) { node.width = Val::Px(1.0); }
-                if node.height != Val::Px(MAP_PX) { node.height = Val::Px(MAP_PX); }
-            } else {
-                if node.left != Val::Px(0.0) { node.left = Val::Px(0.0); }
-                if node.top != Val::Px(p) { node.top = Val::Px(p); }
-                if node.width != Val::Px(MAP_PX) { node.width = Val::Px(MAP_PX); }
-                if node.height != Val::Px(1.0) { node.height = Val::Px(1.0); }
-            }
-        } else if let Some(MapDot(i)) = dot {
-            match dots.get(*i) {
-                Some((pos, is_car)) => {
-                    let size = if *is_car { 11.0 } else { 8.0 };
-                    let p = to_map(center, pos.x, pos.z);
-                    // Fuera de rango: pegado al borde, para saber por dónde viene.
-                    let p = p.clamp(Vec2::splat(6.0), Vec2::splat(MAP_PX - 6.0));
-                    if *vis != Visibility::Inherited { *vis = Visibility::Inherited; }
-                    if node.left != Val::Px(p.x - size / 2.0) { node.left = Val::Px(p.x - size / 2.0); }
-                    if node.top != Val::Px(p.y - size / 2.0) { node.top = Val::Px(p.y - size / 2.0); }
-                    if node.width != Val::Px(size) { node.width = Val::Px(size); }
-                    if node.height != Val::Px(size) { node.height = Val::Px(size); }
-                    let want_bg = if *is_car {
-                        if siren_blue {
-                            Color::srgb(0.15, 0.35, 1.0)
-                        } else {
-                            Color::srgb(0.95, 0.15, 0.15)
-                        }
-                    } else {
-                        Color::srgb(1.0, 0.45, 0.1)
-                    };
-                    if bg.0 != want_bg { bg.0 = want_bg; }
-                }
-                None => {
-                    if *vis != Visibility::Hidden { *vis = Visibility::Hidden; }
-                }
-            }
-        } else if objective.is_some() {
-            match (alert.0.level > 0)
-                .then_some(alert.0.last_position)
-                .flatten()
-                .filter(|pos| Vec2::new(pos[0] - center.x, pos[2] - center.z).length() > 10.0)
-            {
-                Some(pos) => {
-                    let p = to_map(center, pos[0], pos[2])
-                        .clamp(Vec2::splat(7.0), Vec2::splat(MAP_PX - 7.0));
-                    if *vis != Visibility::Inherited { *vis = Visibility::Inherited; }
-                    if node.left != Val::Px(p.x - 5.0) { node.left = Val::Px(p.x - 5.0); }
-                    if node.top != Val::Px(p.y - 5.0) { node.top = Val::Px(p.y - 5.0); }
-                }
-                None => {
-                    if *vis != Visibility::Hidden { *vis = Visibility::Hidden; }
-                }
-            }
-        } else if arrow.is_some() {
-            let want = Rot2::radians(heading);
-            if tf.rotation != want { tf.rotation = want; }
-        }
-    }
 }
 
 // ------------------------------------------------------------------ pausa
@@ -853,6 +539,13 @@ fn fall_damage(height_m: f32) -> f32 {
     ((2.0 * 9.81 * height_m.max(0.0)).sqrt() - 10.0).max(0.0) * 7.0
 }
 
+/// Reparte el daño entre el chaleco y la vida: (chaleco, vida). De una caída
+/// no protege.
+fn split_damage(damage: f32, armor: f32, cause: &str) -> (f32, f32) {
+    let vest = if cause == "caída" { 0.0 } else { damage.min(armor) };
+    (vest, damage - vest)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn health_system(
     time: Res<Time>,
@@ -961,11 +654,14 @@ fn health_system(
         *prev_car_health = 0.0;
     }
     if damage >= 1.0 {
-        health.hp = (health.hp - damage).max(0.0);
+        let (vest, body) = split_damage(damage, health.armor, cause);
+        health.armor -= vest;
+        health.hp = (health.hp - body).max(0.0);
         health.since_damage_s = 0.0;
         *hit_cooldown = 1.2;
-        notice.write(Notice(format!("Vida {:.0} (daño por {cause})", health.hp)));
-        info!("daño por {cause}: -{damage:.0}, vida {:.0}", health.hp);
+        let left = if body > 0.0 { format!("Vida {:.0}", health.hp) } else { format!("Chaleco {:.0}", health.armor) };
+        notice.write(Notice(format!("{left} (daño por {cause})")));
+        info!("daño por {cause}: -{damage:.0}, chaleco {:.0}, vida {:.0}", health.armor, health.hp);
     } else if health.since_damage_s > 7.0 && health.hp > 0.0 && health.hp < MAX_HEALTH {
         health.hp = (health.hp + 5.0 * dt).min(MAX_HEALTH);
     }
@@ -982,8 +678,7 @@ fn health_system(
         commands
             .entity(pe)
             .remove::<(RigidBodyDisabled, ColliderDisabled)>();
-        health.hp = MAX_HEALTH;
-        health.since_damage_s = 99.0;
+        *health = PlayerHealth::default();
         alert.0.clear();
         notice.write(Notice(
             "Has muerto: reapareces en la plaza, búsqueda terminada".into(),
@@ -1002,22 +697,11 @@ fn hud_update(
     (driving, shake, slow, style): (Res<Driving>, Res<crate::shake::CameraShake>, Option<Res<crate::boost::SlowMotion>>, Option<Res<HandlingStyle>>),
     cars: Query<(&Vehicle, &VehicleDamage, &VehicleSpec)>,
     player: Query<&Transform, With<PlayerCharacter>>,
-    mut texts: Query<(&HudText, &mut Text, &mut Node), Without<HealthFill>>,
-    mut fill: Query<(&mut Node, &mut BackgroundColor), With<HealthFill>>,
-    mut vignette: Query<&mut BackgroundColor, (With<DamageVignette>, Without<HealthFill>)>,
+    mut texts: Query<(&HudText, &mut Text, &mut Node)>,
+    mut vignette: Query<&mut BackgroundColor, With<DamageVignette>>,
     mut last: Local<HashMap<&'static str, String>>,
 ) {
     let hp = health.hp.round() as i32;
-    let weapon = match ammo.reloading {
-        Some((kind, _)) if kind == grip.kind => {
-            format!("{}  cargando", grip.kind.short_label())
-        }
-        _ => format!(
-            "{}  {} / ∞",
-            grip.kind.short_label(),
-            ammo.mag[grip.kind.index()]
-        ),
-    };
     let zone = player
         .single()
         .map_or("Plaza España", |t| {
@@ -1026,10 +710,9 @@ fn hud_update(
             } else {
                 "Distrito piloto"
             }
-        })
-        .to_string();
+        });
     let summary = format!(
-        "Vida {hp} - {} {} - búsqueda {}/5",
+        "{zone} - vida {hp} - {} {} - búsqueda {}/5",
         grip.kind.short_label(),
         ammo.mag[grip.kind.index()],
         alert.0.level
@@ -1037,9 +720,8 @@ fn hud_update(
     let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg, spec)| {
         let drift = if v.drift > 0.5 && v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
         let gear = if v.gear < 0 { "R".to_string() } else { format!("{}ª", v.gear) };
-        let speed = v.speed_ms.hypot(v.slip_ms) * 3.6;
         let style = if style.as_ref().is_some_and(|s| **s == HandlingStyle::Classic) { " | clásica" } else { "" };
-        format!("{}{style} | {speed:.0} km/h | {gear} | estado {:.0}%{drift}", spec.name, dmg.health * 100.0)
+        format!("{}{style} | {gear} | estado {:.0}%{drift}", spec.name, dmg.health * 100.0)
     });
     // En cámara lenta la pantalla se queda limpia: solo su barra bajo el coche.
     let clean = driving.0.is_some() && slow.is_some_and(|s| s.active);
@@ -1047,18 +729,15 @@ fn hud_update(
     let hints = if clean {
         ""
     } else if driving.0.is_some() {
-        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar"
+        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar - Esc: pausa"
     } else {
-        "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo"
+        "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo - Esc: pausa"
     };
     let shake = format!("Sacudida de cámara: {}  (K)", if shake.enabled { "sí" } else { "no" });
-    let wanted: [(&'static str, HudText, String); 7] = [
+    let wanted: [(&'static str, HudText, String); 4] = [
         ("speed", HudText::Speed, speed),
         ("hints", HudText::Hints, hints.into()),
         ("shake", HudText::MenuShake, shake),
-        ("health", HudText::Health, format!("Vida {hp}")),
-        ("weapon", HudText::Weapon, weapon),
-        ("zone", HudText::Zone, zone),
         ("summary", HudText::MenuSummary, summary),
     ];
     for (key, marker, value) in wanted {
@@ -1073,17 +752,6 @@ fn hud_update(
             }
         }
     }
-    if let Ok((mut node, mut bg)) = fill.single_mut() {
-        if node.width != Val::Percent((health.hp / MAX_HEALTH * 100.0).clamp(0.0, 100.0)) { node.width = Val::Percent((health.hp / MAX_HEALTH * 100.0).clamp(0.0, 100.0)); }
-        let want_bg = if health.hp > 50.0 {
-            Color::srgb(0.35, 0.85, 0.4)
-        } else if health.hp > 25.0 {
-            Color::srgb(0.95, 0.75, 0.25)
-        } else {
-            Color::srgb(0.9, 0.25, 0.2)
-        };
-        if bg.0 != want_bg { bg.0 = want_bg; }
-    }
     if let Ok(mut bg) = vignette.single_mut() {
         let recent = (1.0 - health.since_damage_s / 0.9).clamp(0.0, 1.0) * 0.30;
         let low = if health.hp < 30.0 && health.hp > 0.0 {
@@ -1093,6 +761,51 @@ fn hud_update(
         };
         let want_bg = Color::srgba(0.55, 0.02, 0.02, recent.max(low));
         if bg.0 != want_bg { bg.0 = want_bg; }
+    }
+}
+
+/// Todo lo que se ve crece con la ventana: igual de grande a 1080 que a 1440.
+fn scale_ui(windows: Query<&Window, With<PrimaryWindow>>, mut scale: ResMut<UiScale>) {
+    let Ok(window) = windows.single() else { return };
+    let want = (window.height() / DESIGN_HEIGHT).clamp(0.5, 3.0);
+    if scale.0 != want {
+        scale.0 = want;
+    }
+}
+
+/// Cifras y arma del marcador.
+#[allow(clippy::too_many_arguments)]
+fn scoreboard(
+    time: Res<Time>,
+    assets: Res<AssetServer>,
+    mut clock: ResMut<Clock>,
+    (health, wallet, grip, ammo): (Res<PlayerHealth>, Res<Wallet>, Res<GripState>, Res<Ammo>),
+    (driving, slow): (Res<Driving>, Option<Res<crate::boost::SlowMotion>>),
+    cars: Query<&Vehicle>,
+    mut figures: Query<(&Figure, &mut Digits)>,
+    mut icon: Query<&mut ImageNode, With<WeaponIcon>>,
+    mut held: Local<Option<WeaponKind>>,
+) {
+    clock.0 = (clock.0 + time.delta_secs()) % 86_400.0;
+    let reloading = ammo.reloading.is_some_and(|(kind, _)| kind == grip.kind);
+    let speed = driving.0.filter(|_| !slow.is_some_and(|s| s.active)).and_then(|e| cars.get(e).ok());
+    for (figure, mut digits) in &mut figures {
+        let (text, color) = match figure {
+            Figure::Clock => (clock.text(), Color::WHITE),
+            Figure::Money => (format!("${:09}", wallet.0), MONEY_GREEN),
+            // En gris mientras recarga.
+            Figure::Ammo => (format!("{}/∞", ammo.mag[grip.kind.index()]), if reloading { Color::srgb(0.5, 0.5, 0.5) } else { Color::WHITE }),
+            Figure::Armor => (format!("{:.0}", health.armor), Color::WHITE),
+            Figure::Health => (format!("{:.0}", health.hp), HEALTH_RED),
+            Figure::Speed => (speed.map_or(String::new(), |v| format!("{:.0} km/h", v.speed_ms.hypot(v.slip_ms) * 3.6)), Color::WHITE),
+        };
+        Digits::show(&mut digits, &text, color);
+    }
+    if *held != Some(grip.kind)
+        && let Ok(mut image) = icon.single_mut()
+    {
+        *held = Some(grip.kind);
+        image.image = assets.load(format!("ui/{}.png", grip.kind.name()));
     }
 }
 
@@ -1106,6 +819,9 @@ pub struct SaveData {
     pub cam_yaw: f32,
     pub cam_pitch: f32,
     pub health: f32,
+    pub armor: f32,
+    pub money: u32,
+    pub clock_s: f32,
     pub weapon: WeaponKind,
     pub ammo: [u32; 3],
     pub alert_level: u8,
@@ -1124,6 +840,9 @@ impl SaveData {
             "cam_yaw": self.cam_yaw,
             "cam_pitch": self.cam_pitch,
             "health": self.health,
+            "armor": self.armor,
+            "money": self.money,
+            "clock_s": self.clock_s,
             "weapon": self.weapon.name(),
             "ammo": self.ammo,
             "alert_level": self.alert_level,
@@ -1161,6 +880,9 @@ impl SaveData {
             cam_yaw: v.get("cam_yaw")?.as_f64()? as f32,
             cam_pitch: v.get("cam_pitch")?.as_f64()? as f32,
             health: (v.get("health")?.as_f64()? as f32).clamp(1.0, MAX_HEALTH),
+            armor: v.get("armor").and_then(|a| a.as_f64()).map_or(MAX_ARMOR, |a| (a as f32).clamp(0.0, MAX_ARMOR)),
+            money: v.get("money").and_then(|m| m.as_u64()).map_or(Wallet::default().0, |m| m.min(u32::MAX as u64) as u32),
+            clock_s: v.get("clock_s").and_then(|c| c.as_f64()).map_or(Clock::default().0, |c| (c as f32).rem_euclid(86_400.0)),
             weapon: WeaponKind::from_name(v.get("weapon")?.as_str()?)?,
             ammo,
             alert_level: (v.get("alert_level")?.as_u64()? as u8).min(5),
@@ -1179,7 +901,7 @@ fn save_load(
     mut load_req: MessageReader<LoadGameRequest>,
     mut commands: Commands,
     mut driving: ResMut<Driving>,
-    mut health: ResMut<PlayerHealth>,
+    (mut health, mut wallet, mut clock): (ResMut<PlayerHealth>, ResMut<Wallet>, ResMut<Clock>),
     mut grip: ResMut<GripState>,
     mut ammo: ResMut<Ammo>,
     mut alert: ResMut<Alert>,
@@ -1216,6 +938,9 @@ fn save_load(
                 cam_yaw: yaw,
                 cam_pitch: pitch,
                 health: health.hp,
+                armor: health.armor,
+                money: wallet.0,
+                clock_s: clock.0,
                 weapon: grip.kind,
                 ammo: ammo.mag,
                 alert_level: alert.0.level,
@@ -1263,7 +988,8 @@ fn save_load(
                     c.yaw = d.cam_yaw;
                     c.pitch = d.cam_pitch;
                 }
-                health.hp = d.health;
+                (health.hp, health.armor) = (d.health, d.armor);
+                (wallet.0, clock.0) = (d.money, d.clock_s);
                 // Sin regeneracion inmediata al cargar: cuenta desde ahora.
                 health.since_damage_s = 0.0;
                 grip.kind = d.weapon;
@@ -1321,7 +1047,7 @@ fn hud_demo(
         "1" | "pause" => {
             if *stage == 0 && t >= 2.0 {
                 *stage = 1;
-                health.hp = 72.0;
+                (health.hp, health.armor) = (72.0, 45.0);
                 health.since_damage_s = 0.0;
                 grip.kind = WeaponKind::Rifle;
                 ammo.mag[WeaponKind::Rifle.index()] = 24;
@@ -1407,6 +1133,9 @@ mod tests {
             cam_yaw: 0.5,
             cam_pitch: -0.15,
             health: 64.0,
+            armor: 35.0,
+            money: 1250,
+            clock_s: 3600.0,
             weapon: WeaponKind::Pistol,
             ammo: [0, 17, 9],
             alert_level: 2,
@@ -1426,6 +1155,23 @@ mod tests {
         assert_eq!(d.health, MAX_HEALTH);
         assert_eq!(d.alert_level, 5);
         assert_eq!(d.alert_pos, None);
+        // Partida de antes de que hubiera chaleco, dinero y hora.
+        assert_eq!((d.armor, d.money, d.clock_s), (MAX_ARMOR, Wallet::default().0, Clock::default().0));
+    }
+
+    #[test]
+    fn clock_reads_in_twelve_hours() {
+        assert_eq!(Clock(0.0).text(), "12:00 am");
+        assert_eq!(Clock(6.0 * 3600.0 + 23.0 * 60.0).text(), "06:23 am");
+        assert_eq!(Clock(12.0 * 3600.0).text(), "12:00 pm");
+        assert_eq!(Clock::default().text(), "01:45 pm");
+    }
+
+    #[test]
+    fn the_vest_takes_the_hit_first_except_when_falling() {
+        assert_eq!(split_damage(30.0, 100.0, "disparo"), (30.0, 0.0));
+        assert_eq!(split_damage(30.0, 10.0, "explosión"), (10.0, 20.0));
+        assert_eq!(split_damage(30.0, 100.0, "caída"), (0.0, 30.0));
     }
 
     #[test]
@@ -1434,16 +1180,5 @@ mod tests {
         assert_eq!(fall_damage(4.0), 0.0);
         assert!((10.0..25.0).contains(&fall_damage(8.0)));
         assert!(fall_damage(20.0) > 60.0);
-    }
-
-    #[test]
-    fn minimap_projection_north_up() {
-        let center = Vec3::new(388.0, 0.0, 212.0);
-        let c = to_map(center, 388.0, 212.0);
-        assert_eq!(c, Vec2::splat(MAP_PX / 2.0));
-        // Norte (-z) arriba, este (+x) a la derecha.
-        assert!(to_map(center, 388.0, 112.0).y < c.y);
-        assert!(to_map(center, 488.0, 212.0).x > c.x);
-        assert!((to_map(center, 488.0, 212.0).x - c.x - 100.0 * MAP_SCALE).abs() < 0.01);
     }
 }

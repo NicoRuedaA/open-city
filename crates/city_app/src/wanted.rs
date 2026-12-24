@@ -90,12 +90,9 @@ struct PendingReports {
     next_event: u64,
 }
 
-/// Una estrella del HUD (índice 0–4). Se dibuja con dos cuadrados girados:
-/// la fuente por defecto no tiene el glifo ★ (se veía como cajitas).
+/// Una estrella del marcador (índice 0–4).
 #[derive(Component)]
-struct StarPart {
-    index: u8,
-}
+struct Star(u8);
 
 pub struct WantedPlugin;
 
@@ -104,59 +101,17 @@ impl Plugin for WantedPlugin {
         app.add_message::<Crime>()
             .add_message::<Notice>()
             .init_resource::<PendingReports>()
-            .add_systems(Startup, spawn_hud)
             .add_systems(Update, (collect_crimes.after(crate::weapon::ExplosionSet), pending_reports, stars_hud, wanted_demo).chain().run_if(crate::hud::not_paused));
     }
 }
 
-fn spawn_hud(mut commands: Commands) {
-    // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1`.
-    if std::env::var_os("OC_HIDE_HUD").is_some() {
-        return;
-    }
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                right: Val::Px(16.0),
-                top: Val::Px(14.0),
-                flex_direction: FlexDirection::Row,
-                column_gap: Val::Px(7.0),
-                padding: UiRect::all(Val::Px(9.0)),
-                border: UiRect::all(Val::Px(1.0)),
-                border_radius: BorderRadius::all(Val::Px(8.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.04, 0.06, 0.09, 0.78)),
-            BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.22)),
-            ZIndex(20),
-        ))
-        .with_children(|row| {
-            for index in 0..MAX_ALERT_LEVEL {
-                row.spawn(Node {
-                    width: Val::Px(26.0),
-                    height: Val::Px(26.0),
-                    ..default()
-                })
-                .with_children(|star| {
-                    for angle in [0.0f32, std::f32::consts::FRAC_PI_4] {
-                        star.spawn((
-                            StarPart { index },
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: Val::Px(5.0),
-                                top: Val::Px(5.0),
-                                width: Val::Px(16.0),
-                                height: Val::Px(16.0),
-                                ..default()
-                            },
-                            UiTransform::from_rotation(Rot2::radians(angle)),
-                            BackgroundColor(Color::NONE),
-                        ));
-                    }
-                });
-            }
-        });
+/// Fila de estrellas; la monta `crate::hud` bajo la hora.
+pub fn spawn_stars(parent: &mut ChildSpawnerCommands, assets: &AssetServer) {
+    parent.spawn(Node { column_gap: Val::Px(2.0), ..default() }).with_children(|row| {
+        for index in 0..MAX_ALERT_LEVEL {
+            row.spawn((Star(index), ImageNode::new(assets.load("ui/estrella.png")), Node { width: Val::Px(36.0), height: Val::Px(36.0), ..default() }));
+        }
+    });
 }
 
 /// Texto de estrellas: llenas hasta el nivel, huecas hasta el máximo.
@@ -252,27 +207,30 @@ fn pending_reports(
     }
 }
 
-/// Estrellas arriba a la derecha: amarillas si te ven, parpadeando en gris
-/// si te han perdido (la alerta está bajando), huecas las que no tienes.
+/// Estrellas: amarillas si te ven, parpadeando en gris
+/// si te han perdido (la alerta está bajando), negras las que no tienes.
 fn stars_hud(
     time: Res<Time>,
     alert: Res<Alert>,
     chase: Option<Res<Chase>>,
-    mut parts: Query<(&StarPart, &mut BackgroundColor)>,
+    mut stars: Query<(&Star, &mut ImageNode)>,
 ) {
     let level = alert.0.level;
     let seen = chase.is_some_and(|c| c.seen);
     let blink_on = (time.elapsed_secs() * 2.0) as u32 % 2 == 0;
-    for (part, mut bg) in &mut parts {
-        bg.0 = if part.index >= level {
-            Color::srgba(0.9, 0.9, 0.9, 0.14)
+    for (star, mut image) in &mut stars {
+        let color = if star.0 >= level {
+            Color::srgba(0.0, 0.0, 0.0, 0.75)
         } else if seen {
             Color::srgb(1.0, 0.82, 0.2)
         } else if blink_on {
-            Color::srgba(0.88, 0.88, 0.88, 0.75)
+            Color::srgb(0.88, 0.88, 0.88)
         } else {
-            Color::srgba(0.88, 0.88, 0.88, 0.22)
+            Color::srgb(0.3, 0.3, 0.3)
         };
+        if image.color != color {
+            image.color = color;
+        }
     }
 }
 

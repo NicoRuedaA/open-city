@@ -301,8 +301,8 @@ fn spawn_gauges(mut commands: Commands) {
     spawn_slow_bar(&mut commands);
     let root = Node {
         position_type: PositionType::Absolute,
-        right: Val::Px(16.0),
-        bottom: Val::Px(98.0),
+        right: Val::Px(34.0),
+        bottom: Val::Px(178.0),
         flex_direction: FlexDirection::Column,
         row_gap: Val::Px(5.0),
         padding: UiRect::all(Val::Px(9.0)),

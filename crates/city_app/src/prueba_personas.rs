@@ -125,7 +125,7 @@ pub fn probar(
         t.translation + t.rotation * Vec3::Y * (1.15 - pies) * t.scale.y
     };
     if r.caso.is_none() {
-        salud.hp = 100.0;
+        (salud.hp, salud.armor) = (100.0, 0.0);
         *modo = CameraMode::ThirdPerson;
         let quiere_crowd = r.turno % 2 == 0;
         let centro = Vec3::new(388.0, 0.0, 205.0);

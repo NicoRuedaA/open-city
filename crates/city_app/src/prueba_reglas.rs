@@ -127,6 +127,8 @@ pub fn probar(
         *modo = CameraMode::ThirdPerson;
     }
     let pasa = ahora - r.t;
+    // Aquí se mide la vida: sin chaleco.
+    salud.armor = 0.0;
     r.vida_min = r.vida_min.min(salud.hp);
 
     // Siempre: coches recolocados tras un atasco y retirada del autobús.

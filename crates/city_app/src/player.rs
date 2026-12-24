@@ -239,11 +239,11 @@ fn spawn_notice_text(mut commands: Commands) {
         NoticeText { until: 0.0 },
         Text::new(""),
         TextFont { font_size: bevy::text::FontSize::Px(19.0), ..default() },
-        // Sobre el minimapa (punto 7), con panel para leerse sobre la calle.
+        // Sobre la vida y el minimapa, con panel para leerse sobre la calle.
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Px(16.0),
-            bottom: Val::Px(252.0),
+            left: Val::Px(34.0),
+            bottom: Val::Px(342.0),
             padding: UiRect::axes(Val::Px(10.0), Val::Px(6.0)),
             border_radius: BorderRadius::all(Val::Px(7.0)),
             ..default()
