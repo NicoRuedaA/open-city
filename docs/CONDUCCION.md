@@ -34,6 +34,30 @@ comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores 
 | Cámara lenta (C) | El mundo va al 35 %; el coche gira más y al instante y se pega al suelo. Se llena en 2 s de derrape a más de 56 km/h y 30°. Cada vez hay que volver a pulsar C |
 | Salida perfecta | Parado, Espacio y W; al soltar Espacio con la barra del motor en verde, 4,5 s de empuje máximo o hasta 97 km/h |
 
+## Dos formas de conducir (tecla G)
+
+La de siempre es la **de ciudad**. Con **G**, al volante, se pasa a la **clásica** (`HandlingStyle::Classic`), que sigue la
+documentación y, donde esta y el realismo chocan, manda parecerse al juego de referencia. Al arrancar vuelve la de ciudad; `OC_CONDUCCION=clasica` arranca con la otra.
+
+| | De ciudad | Clásica |
+| :--- | :--- | :--- |
+| Esquinas | Una ayuda tira hacia dentro | Solo giran las ruedas: a 50 km/h y sin gas, unos 11-13 m |
+| Entrar en derrape | Freno de mano, o frenar y girar | Freno de mano más de medio segundo |
+| Derrape con gas | Muerde y se endereza | Con contravolante dura varios segundos; al soltar el volante se endereza en unos 2 s y sale lanzado |
+| Velocidad en el derrape | La guarda la mordida | Con gas se perdona el 85 % de lo que frenan las ruedas cruzadas (`Drift::glide`, propio): el deportivo entra a 110, baja a unos 83 y sale por encima de 110 km/h |
+| Trompo | Lo evitan la sujeción del ángulo y las ruedas que se giran solas | Lo frenan `VehicleSpec::turn_in` y la misma sujeción del ángulo |
+| Nitro | Empuja desde el chasis | Multiplica el motor y lo que aguantan las ruedas al empujar |
+| Recarga del nitro | 40 a 15 s, y 5 s derrapando | 50 s a 80 km/h y 30 s desde 161; por debajo de 80, nada |
+| Coche golpeado | 30 % de su peso | 40 % de su peso, resbala más y sale apartado (propio): el deportivo pasa de 117 a unos 82 km/h, como en el vídeo de referencia |
+| Tu coche al chocar con otro | Puede inclinarse | Ni levanta el morro ni se sube encima, y apenas gira |
+| Dirección tras un choque | Queda el 20 % | 79 % a 50 km/h, 58 % a 100, 20 % desde 190; se recupera en 0,7 s |
+| Cámara lenta | 1 g contra el suelo y 40 % más de agarre delante | 2 g y 75 % |
+| Soltar el gas | Gira un 40 % más | Un 72 % más hasta 128 km/h, y menos después |
+| Teclado | El giro crece poco a poco | Solo limita lo que tardan las ruedas |
+| Rueda que patina | Solo pierde agarre con el freno de mano | Agarra un 12 % menos |
+
+No incluye lo que la documentación da a cada coche: suspensión, frenos, marchas, turbo ni control de tracción.
+
 ## Coches
 
 | Coche | Cómo se reconoce | Peso | Agarre | Tracción | Punta | 0-100 km/h |
@@ -118,5 +142,5 @@ todoterrenos y patrullas siguen con el coche hecho por código (`car.rs`): en es
 
 `cargo test -p city_physics --lib handling` (reglas) y `cargo test -p city_app --test f1_vehicle` (coche completo).
 `cargo test -p city_app --test f1_choque -- --nocapture` escribe a cuánto queda cada coche tras chocar;
-`… --test f1_vehicle street_corners -- --nocapture`, lo que ocupa cada esquina.
+`… --test f1_vehicle street_corners -- --nocapture`, lo que ocupa cada esquina; con `classic`, las medidas de la clásica.
 `OC_TRACE=1 cargo test -p city_app --test f1_vehicle a_drift -- --nocapture` escribe velocidad, marcha y ángulo paso a paso.

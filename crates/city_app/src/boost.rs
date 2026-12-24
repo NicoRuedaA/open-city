@@ -1,4 +1,5 @@
-//! Ayudas del conductor: cámara lenta (C), nitro (Mayús) y salida perfecta.
+//! Ayudas del conductor: cámara lenta (C), nitro (Mayús), salida perfecta y
+//! cambio de conducción (G; `OC_CONDUCCION=clasica` arranca con la clásica).
 //! La física está en `city_physics::vehicle`; aquí van el reloj del juego, las
 //! barras de carga, las llamas del escape, las estelas y los bordes borrosos.
 
@@ -7,7 +8,7 @@ use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::time::{Fixed, Real, Virtual};
-use city_physics::vehicle::{handling::LAUNCH_REVS, Vehicle, VehicleSpec};
+use city_physics::vehicle::{handling::{HandlingStyle, LAUNCH_REVS}, Vehicle, VehicleSpec};
 use city_render::destruction::Puff;
 use city_render::speed_blur::SpeedBlur;
 use std::collections::VecDeque;
@@ -42,8 +43,9 @@ pub struct BoostPlugin;
 impl Plugin for BoostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SlowMotion>()
-            .add_systems(Startup, (spawn_gauges, spawn_trails))
-            .add_systems(Update, ((slow_motion, flames, announce).run_if(crate::hud::not_paused), show_gauges).chain())
+            .init_resource::<HandlingStyle>()
+            .add_systems(Startup, (spawn_gauges, spawn_trails, starting_style))
+            .add_systems(Update, ((switch_style, slow_motion, flames, announce).run_if(crate::hud::not_paused), show_gauges).chain())
             // Con el coche y la cámara ya en su sitio de este fotograma.
             .add_systems(PostUpdate, (trails, edge_blur).before(TransformSystems::Propagate));
     }
@@ -90,6 +92,25 @@ fn slow_motion(
     // Pasos de física más cortos y no más espaciados: si no, iría a tirones.
     let step = *slow.step_s.get_or_insert(fixed.timestep().as_secs_f64());
     fixed.set_timestep_seconds(step * slow.rate as f64);
+}
+
+fn starting_style(mut style: ResMut<HandlingStyle>) {
+    if std::env::var("OC_CONDUCCION").is_ok_and(|v| v == "clasica") {
+        *style = HandlingStyle::Classic;
+    }
+}
+
+/// G, al volante: alterna la conducción con ayudas de ciudad y la clásica.
+fn switch_style(keys: Res<ButtonInput<KeyCode>>, driving: Res<Driving>, mut style: ResMut<HandlingStyle>, mut notice: MessageWriter<Notice>) {
+    if driving.0.is_none() || !keys.just_pressed(KeyCode::KeyG) {
+        return;
+    }
+    let (next, what) = match *style {
+        HandlingStyle::City => (HandlingStyle::Classic, "clásica: giran solo las ruedas y el gas mantiene el derrape"),
+        HandlingStyle::Classic => (HandlingStyle::City, "de ciudad: ayuda en las esquinas y agarra al dar gas"),
+    };
+    *style = next;
+    notice.write(Notice(format!("Conducción {what} (G)")));
 }
 
 /// Llamas del escape con el nitro.
@@ -378,6 +399,25 @@ mod tests {
         assert!((TRAIL_M..TRAIL_M + 0.51).contains(&len), "{len}");
         assert_eq!(blur_for(15.0, false), 0.0, "a 54 km/h se ve nítido");
         assert!(blur_for(20.0, true) > 0.3 && blur_for(60.0, true) <= 1.0);
+    }
+
+    /// G alterna la conducción, pero solo al volante.
+    #[test]
+    fn g_switches_the_handling_only_while_driving() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>().init_resource::<HandlingStyle>().add_message::<Notice>().add_systems(Update, switch_style);
+        let mut press = |car: Option<Entity>| {
+            app.insert_resource(Driving(car));
+            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+            keys.release_all();
+            keys.clear();
+            keys.press(KeyCode::KeyG);
+            app.update();
+            *app.world().resource::<HandlingStyle>()
+        };
+        assert_eq!(press(None), HandlingStyle::City, "a pie no hace nada");
+        assert_eq!(press(Some(Entity::PLACEHOLDER)), HandlingStyle::Classic);
+        assert_eq!(press(Some(Entity::PLACEHOLDER)), HandlingStyle::City);
     }
 
     /// La cámara lenta frena el reloj, se agota y devuelve el paso de la física.

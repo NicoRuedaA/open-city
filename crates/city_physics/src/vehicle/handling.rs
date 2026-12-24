@@ -8,8 +8,19 @@
 //! Signos: dirección positiva = izquierda; deslizamiento positivo = el coche
 //! se va hacia su derecha (el morro apunta a la izquierda de la trayectoria).
 
+use bevy::prelude::Resource;
 
 const KMH: f32 = 1.0 / 3.6;
+
+/// Cómo se conduce. Afecta a todos los coches con conductor.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum HandlingStyle {
+    /// Con ayudas para calles estrechas: esquinas, mordida y nitro generoso.
+    #[default]
+    City,
+    /// Como la documentación: solo giran las ruedas y el gas sostiene el derrape.
+    Classic,
+}
 
 /// Velocidad mínima (m/s) para derrapar (doc: 48 km/h) y para que no se corte.
 pub const DRIFT_ENTER_MS: f32 = 48.0 * KMH;
@@ -21,6 +32,11 @@ const DRIFT_IN_S: f32 = 0.13;
 const DRIFT_OUT_S: f32 = 0.5;
 /// Agarre trasero mínimo derrapando (doc).
 const DRIFT_MIN_GRIP: f32 = 0.34;
+/// Clásica: cuánto deja de girar al soltar el volante; menos que en la de ciudad, para que el gas sostenga el derrape.
+const CLASSIC_CATCH: f32 = 2.0;
+/// Clásica: frenada perdonada en derrape con gas, y con el freno de mano sin gas y con él.
+const GLIDE_GAS: f32 = 0.85;
+const GLIDE_HAND: (f32, f32) = (0.3, 0.5);
 /// Freno invisible del giro (doc: 1,7 / 0,4 / 0,2 / 0,18 s en reducirlo a la mitad).
 const YAW_DAMPING: [(f32, f32); 6] = [(0.0, 0.0), (15.0, 0.41), (30.0, 1.73), (45.0, 3.47), (60.0, 3.85), (90.0, 0.0)];
 
@@ -38,6 +54,14 @@ pub const MAX_STEER: f32 = 0.7854;
 const STEER_LIMIT: [(f32, f32); 6] = [(0.0, 40.0), (50.0, 24.0), (100.0, 14.0), (150.0, 8.5), (200.0, 5.4), (300.0, 3.6)];
 /// Cuánto se amplía al mantener el giro (doc, tabla corregida del original).
 const STEER_HOLD: [(f32, f32); 6] = [(0.0, 1.0), (0.2, 1.0), (0.4, 1.1), (0.6, 1.2), (0.8, 1.25), (1.0, 1.35)];
+/// Conducción clásica: cuánto amplían el giro soltar el gas y frenar, según la
+/// velocidad (km/h) (doc). A gas a fondo, nada.
+const LIFT_STEER: f32 = 1.45;
+const LIFT_STEER_FADE: [(f32, f32); 5] = [(128.0, 1.0), (192.0, 0.56), (256.0, 0.5), (320.0, 0.35), (384.0, 0.3)];
+/// Conducción clásica: giro que queda tras un choque según los segundos que han
+/// pasado, yendo a [`CRASH_FULL_MS`] o más; más despacio se nota menos (doc).
+const CRASH_STEER: [(f32, f32); 4] = [(0.0, 0.2), (0.2, 0.5), (0.5, 0.7), (0.7, 1.0)];
+const CRASH_FULL_MS: f32 = 191.5 * KMH;
 /// Rapidez de giro (grados/s) según la velocidad (km/h) (doc).
 const STEER_RATE: [(f32, f32); 2] = [(130.0, 180.0), (300.0, 70.0)];
 /// Agarre lateral según el ángulo del neumático en grados (doc).
@@ -90,13 +114,15 @@ pub struct Motion {
     pub braking: bool,
     /// Cámara lenta: ruedas al instante y hasta 60° (doc).
     pub slow: bool,
+    /// Conducción clásica: sin las ayudas propias de la de ciudad.
+    pub classic: bool,
 }
 
 impl Motion {
     /// Entrar en la curva frenando y girando a la vez [0, 1]: cruza el coche
     /// igual que el freno de mano.
     pub fn brake_turn(&self) -> f32 {
-        if self.braking { smoothstep(0.3, 0.8, self.steer.abs()) * smoothstep(20.0 * KMH, 40.0 * KMH, self.speed) } else { 0.0 }
+        if self.braking && !self.classic { smoothstep(0.3, 0.8, self.steer.abs()) * smoothstep(20.0 * KMH, 40.0 * KMH, self.speed) } else { 0.0 }
     }
 
     /// Ayuda en las esquinas (m/s²): tira del coche hacia el lado al que se
@@ -104,7 +130,7 @@ impl Motion {
     /// calles de 10 m; en el juego de referencia el giro equivale a 2,5 g.
     /// Contravolanteando no actúa.
     pub fn corner_pull(&self, slow: bool) -> f32 {
-        if self.steer * self.slip < -0.02 {
+        if self.classic || self.steer * self.slip < -0.02 {
             return 0.0;
         }
         let entry = if self.handbrake { 1.0 } else { self.brake_turn() };
@@ -117,7 +143,7 @@ impl Motion {
     /// apunta el morro sin perder velocidad. Sin ella el coche cruzado seguía
     /// recto hasta la fachada. El nitro la hace casi inmediata.
     pub fn bite(&self, nitro: bool) -> f32 {
-        if self.handbrake || self.braking || self.throttle <= 0.0 {
+        if self.classic || self.handbrake || self.braking || self.throttle <= 0.0 {
             return 0.0;
         }
         let (rate, most) = if nitro { BITE_NITRO } else { BITE_GAS };
@@ -130,10 +156,25 @@ impl Motion {
     /// Frenada (m/s²) al ir cruzado con el freno de mano y el volante suelto:
     /// las ruedas de lado arañan el suelo. Sin ella patinaba 70 m.
     pub fn scrub(&self) -> f32 {
-        if !self.handbrake {
+        if self.classic || !self.handbrake {
             return 0.0;
         }
         SCRUB_MS2 * smoothstep(0.1, 0.4, self.slip.abs()) * (1.0 - self.steer.abs()) * smoothstep(3.0 * KMH, 20.0 * KMH, self.speed)
+    }
+
+    /// Clásica: cuánto amplían el giro soltar el gas, frenar o el freno de mano.
+    fn classic_lift(&self, braking: bool) -> f32 {
+        let pedals = 0.5 * (1.0 - self.throttle.clamp(0.0, 1.0)) + 0.25 * (braking as u8 + self.handbrake as u8) as f32;
+        1.0 + LIFT_STEER * pedals * table(&LIFT_STEER_FADE, self.speed / KMH)
+    }
+
+    /// Clásica: parte del giro que queda tras un choque. `weak`: 1 recién dado, 0 pasado.
+    fn classic_crash(&self, weak: f32) -> f32 {
+        if weak <= 0.0 {
+            return 1.0;
+        }
+        let kept = table(&CRASH_STEER, 1.0 - weak);
+        kept + (1.0 - kept) * (1.0 - self.speed / CRASH_FULL_MS).max(0.0)
     }
 
     /// Contravolante [0, 1]: girar hacia donde se desliza el coche.
@@ -171,6 +212,18 @@ impl Drift {
         (stable + (loose.max(DRIFT_MIN_GRIP) - stable) * self.level) * slow
     }
 
+    /// Clásica: parte de la frenada de las ruedas cruzadas que se perdona [0, 1].
+    /// El juego de referencia perdona un 15 % y sus coches tienen motor de sobra;
+    /// aquí es más (propio) para salir de la curva lanzado, no parado.
+    pub fn glide(&self, m: &Motion) -> f32 {
+        if !m.classic || m.braking {
+            return 0.0;
+        }
+        let gas = m.throttle.max(0.0);
+        let most = if m.handbrake { GLIDE_HAND.0 + (GLIDE_HAND.1 - GLIDE_HAND.0) * gas } else { GLIDE_GAS * gas };
+        self.level * most * smoothstep(0.1, 0.35, m.slip.abs())
+    }
+
     /// Freno invisible del giro (1/s): solo si el deslizamiento crece; con
     /// poco ángulo no se nota y pasados 30° sujeta el coche.
     pub fn yaw_damping(&self, m: &Motion) -> f32 {
@@ -188,7 +241,7 @@ impl Drift {
         let hold = -m.slip.signum() * (m.slip.abs() - 0.66).clamp(0.0, 0.5) * 14.0 * self.level;
         // Al soltar el volante el coche deja de girar: sale de la esquina hacia
         // donde apunta en vez de seguir dando la vuelta.
-        let catch = if m.steer.abs() < 0.2 && m.yaw_rate * m.slip > 0.0 { -m.yaw_rate * 4.5 } else { 0.0 };
+        let catch = if m.steer.abs() < 0.2 && m.yaw_rate * m.slip > 0.0 { -m.yaw_rate * if m.classic { CLASSIC_CATCH } else { 4.5 } } else { 0.0 };
         hold + catch
     }
 }
@@ -226,6 +279,13 @@ impl Nitro {
         // Propio: recarga en marcha a cualquier velocidad (doc: solo desde 80 km/h),
         // porque un coche tocado o en callejuelas se quedaba sin nitro para siempre.
         let kmh = m.speed / KMH;
+        if m.classic {
+            // Solo yendo rápido y sin premio por derrapar (doc).
+            if kmh >= 80.0 {
+                self.charge = (self.charge + dt / table(&[(80.0, 50.0), (161.0, 30.0)], kmh)).min(1.0);
+            }
+            return;
+        }
         let cruise = if kmh < 5.0 { 0.0 } else { 1.0 / table(&[(20.0, 40.0), (80.0, 25.0), (161.0, 15.0)], kmh) };
         // Y derrapando se llena en 5 s: la ciudad es pequeña.
         let sliding = if m.slip.abs() > DRIFT_ANGLE { drift } else { 0.0 };
@@ -294,21 +354,28 @@ impl Steering {
         // Soltar el mando o cambiar de lado responde antes que empezar a girar.
         let back = m.steer.abs() < self.input.abs() || m.steer * self.input < 0.0;
         let rate = if back { 7.5 } else { 4.5 };
-        self.input += (m.steer - self.input).clamp(-rate * dt, rate * dt);
+        // En la clásica la tecla llega entera: solo limita lo que tardan las ruedas.
+        self.input = if m.classic { m.steer } else { self.input + (m.steer - self.input).clamp(-rate * dt, rate * dt) };
         self.hold += (m.steer.abs() - self.hold) * (1.0 - (-dt / 0.7).exp());
 
         // Levantar el pie o frenar deja girar más: ayuda a entrar en la curva.
         // (doc: a 100 km/h, frenando, de 14° a 30°).
-        let lift = if braking { 2.14 } else { 1.0 + 0.4 * (1.0 - m.throttle.clamp(0.0, 1.0)) };
+        let lift = if m.classic { m.classic_lift(braking) } else if braking { 2.14 } else { 1.0 + 0.4 * (1.0 - m.throttle.clamp(0.0, 1.0)) };
         let cap = if m.slow { 1.0472 } else { MAX_STEER };
         let mut limit = (max_steer(m.speed) * lift * table(&STEER_HOLD, self.hold)).min(cap);
+        let mut crash = 1.0 - 0.8 * weak;
+        if m.classic {
+            // El contravolante se libra del castigo: por eso va antes.
+            limit *= m.classic_crash(weak);
+            crash = 1.0;
+        }
         // Con contravolante, permiso para llegar hasta el ángulo del derrape.
         if m.counter() > 0.0 {
             limit = limit.max(m.slip.abs().min(MAX_STEER));
         }
         // Derrapando, las ruedas ya buscan solas parte de la trayectoria.
-        let caster = -m.slip.clamp(-MAX_STEER, MAX_STEER) * 0.55 * drift;
-        let target = (self.input * limit * (1.0 - 0.8 * weak) + caster).clamp(-cap, cap);
+        let caster = if m.classic { 0.0 } else { -m.slip.clamp(-MAX_STEER, MAX_STEER) * 0.55 * drift };
+        let target = (self.input * limit * crash + caster).clamp(-cap, cap);
         let rate = table(&STEER_RATE, m.speed / KMH).to_radians() * (1.0 + 0.4 * self.hold) * if m.slow { 6.0 } else { 1.0 };
         self.angle += (target - self.angle).clamp(-rate * dt, rate * dt);
     }
@@ -468,6 +535,50 @@ mod tests {
         let m = Motion { steer: -1.0, speed: 35.0, ..sliding(35.0) };
         for _ in 0..64 { s.update(&m, 0.0, false, 0.0, DT); }
         assert!(s.angle < -0.6, "contravolante hasta el ángulo del derrape: {}", s.angle);
+    }
+
+    /// La clásica: los números de la documentación y las ayudas para parecerse al juego de referencia.
+    #[test]
+    fn classic_handling_follows_the_book() {
+        let classic = |kmh: f32, m: Motion| Motion { speed: kmh * KMH, classic: true, ..m };
+        let m = classic(90.0, Motion { steer: 1.0, handbrake: true, ..sliding(45.0) });
+        let d = Drift { level: 1.0, ..Default::default() };
+        assert_eq!((m.corner_pull(false), m.scrub()), (0.0, 0.0));
+        // El derrape perdona la frenada con gas; menos con el freno de mano, y nada al frenar o en la de ciudad.
+        let gas = Motion { throttle: 1.0, handbrake: false, ..m };
+        assert!((d.glide(&gas) - GLIDE_GAS).abs() < 0.01 && d.glide(&m) < d.glide(&gas));
+        assert_eq!((d.glide(&Motion { braking: true, ..gas }), d.glide(&Motion { classic: false, ..gas })), (0.0, 0.0));
+        assert_eq!(classic(90.0, sliding(30.0)).bite(true), 0.0);
+        assert_eq!(classic(60.0, Motion { braking: true, steer: 1.0, ..Default::default() }).brake_turn(), 0.0);
+
+        // Giro tras un choque: 79 % a 50 km/h, 58 % a 100 y 20 % a 200.
+        for (kmh, left) in [(50.0, 0.79), (100.0, 0.58), (200.0, 0.2)] {
+            assert!((classic(kmh, Motion::default()).classic_crash(1.0) - left).abs() < 0.01, "{kmh} km/h");
+        }
+        assert_eq!(classic(200.0, Motion::default()).classic_crash(0.0), 1.0);
+
+        // Soltar el gas gira un 72 % más; frenar, el doble; a 200 km/h, bastante menos.
+        let lift = |kmh: f32, throttle: f32, braking: bool| classic(kmh, Motion { throttle, ..Default::default() }).classic_lift(braking);
+        assert_eq!(lift(50.0, 1.0, false), 1.0);
+        assert!((lift(50.0, 0.0, false) - 1.725).abs() < 0.01 && (lift(50.0, -1.0, true) - 2.09).abs() < 0.01);
+        assert!((1.5..1.65).contains(&lift(200.0, -1.0, true)));
+
+        // Con teclado, giro completo a 100 km/h en menos de 0,1 s; la otra tarda más.
+        let time = |classic: bool| {
+            let m = Motion { steer: 1.0, speed: 100.0 * KMH, throttle: 1.0, classic, ..Default::default() };
+            let mut s = Steering::default();
+            (1..).take_while(|_| { s.update(&m, 0.0, false, 0.0, DT); s.angle < max_steer(m.speed) * 0.99 }).count() as f32 * DT
+        };
+        assert!(time(true) < 0.1 && time(false) > 0.15, "{} {}", time(true), time(false));
+
+        // Nitro: nada por debajo de 80 km/h ni derrapando; 50 s a 80 y 30 s a 161.
+        let filled = |kmh: f32| {
+            let mut n = Nitro { charge: 0.0, ..Default::default() };
+            for _ in 0..64 * 10 { n.update(false, &classic(kmh, sliding(40.0)), 3, 1.0, 4.0, false, DT); }
+            n.charge
+        };
+        assert_eq!(filled(70.0), 0.0);
+        assert!((filled(80.0) - 0.2).abs() < 0.01 && (filled(161.0) - 0.333).abs() < 0.01);
     }
 
     #[test]

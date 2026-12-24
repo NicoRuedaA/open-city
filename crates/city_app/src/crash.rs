@@ -10,13 +10,21 @@ use crate::police::PoliceCar;
 use crate::traffic::{unseen, AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
+use city_physics::vehicle::{handling::HandlingStyle, Vehicle, VehicleIntent, VehicleSpec};
 use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 
 /// Peso y agarre del coche golpeado respecto a los suyos. Con esto quien
 /// embiste conserva unos dos tercios de su velocidad (con más peso lo clavaría).
 const LIGHT: f32 = 0.3;
 const LOOSE: f32 = 0.9;
+/// En la conducción clásica pesa algo más que en la de ciudad y el choque se nota,
+/// pero resbala más: como en el vídeo de referencia, quien embiste conserva unos dos
+/// tercios de la velocidad.
+const CLASSIC_LIGHT: f32 = 0.4;
+const CLASSIC_LOOSE: f32 = 0.35;
+/// Clásica: velocidad extra del golpeado al tocarlo, hacia delante y hacia fuera,
+/// respecto a la del choque. Lo aparta en vez de llevarlo pegado al morro (propio).
+const CLASSIC_SHOVE: (f32, f32) = (0.2, 0.15);
 /// Tras el golpe, tiempo (s) sin despegar del suelo: volando parecería de cartón.
 const HEAVY_S: f32 = 0.6;
 /// Giro (rad/s) por m/s de choque y metro descentrado.
@@ -63,11 +71,13 @@ pub fn knock_traffic(
     spatial: SpatialQuery,
     traffic: Option<ResMut<Traffic>>,
     driving: Res<Driving>,
+    style: Option<Res<HandlingStyle>>,
     rams: Query<(Entity, &Transform, &LinearVelocity, &VehicleSpec), With<Vehicle>>,
     targets: Query<(&AiCar, &Transform, &Collider, Option<&Character>, Has<PoliceCar>)>,
     mut crimes: MessageWriter<crate::wanted::Crime>,
 ) {
     let Some(mut traffic) = traffic else { return };
+    let (weight, hold) = if style.is_some_and(|s| *s == HandlingStyle::Classic) { (CLASSIC_LIGHT, CLASSIC_LOOSE) } else { (LIGHT, LOOSE) };
     let mut done: Vec<Entity> = Vec::new();
     for (me, t, vel, spec) in &rams {
         let flat = vel.0.with_y(0.0);
@@ -92,7 +102,7 @@ pub fn knock_traffic(
                 continue;
             }
             let whole = who.map_or_else(|| spec_for(col), |c| c.0);
-            let light = VehicleSpec { mass_kg: whole.mass_kg * LIGHT, grip: whole.grip * LOOSE, ..whole };
+            let light = VehicleSpec { mass_kg: whole.mass_kg * weight, grip: whole.grip * hold, ..whole };
             let knocked = Knocked { sim: ai.sim, y: ai.y, size, patrol, still_s: 0.0, coming: Some(meet), heavy_s: 0.0 };
             if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, at, light, f32::INFINITY).is_none() {
                 continue;
@@ -108,15 +118,28 @@ pub fn knock_traffic(
 
 /// Al tocarlo, el golpeado gira según lo descentrado del golpe, sin levantarse.
 /// La física sola lo empuja de lado sin apenas girarlo.
-pub fn spin_out(time: Res<Time>, mut hits: MessageReader<CollisionStart>, mut cars: Query<(&mut Knocked, &Transform, &mut LinearVelocity, &mut AngularVelocity)>, others: Query<&Transform, With<Vehicle>>) {
+#[allow(clippy::type_complexity)]
+pub fn spin_out(
+    time: Res<Time>,
+    style: Option<Res<HandlingStyle>>,
+    mut hits: MessageReader<CollisionStart>,
+    mut cars: Query<(&mut Knocked, &Transform, &mut LinearVelocity, &mut AngularVelocity)>,
+    others: Query<&Transform, With<Vehicle>>,
+) {
+    let classic = style.is_some_and(|s| *s == HandlingStyle::Classic);
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
-            let (Ok((mut k, t, _, mut av)), Ok(o)) = (cars.get_mut(e), others.get(other)) else { continue };
+            let (Ok((mut k, t, mut lv, mut av)), Ok(o)) = (cars.get_mut(e), others.get(other)) else { continue };
             let Some(meet) = k.coming.take() else { continue };
             // El golpe cae a medio camino entre los dos centros.
             let lever = ((o.translation - t.translation) * 0.5).cross(meet.normalize_or_zero()).y;
             av.0.y += lever * meet.length() * SPIN;
             k.heavy_s = HEAVY_S;
+            if classic {
+                let out = meet.with_y(0.0).cross(Vec3::Y).normalize_or_zero();
+                let side = if (t.translation - o.translation).dot(out) < 0.0 { -1.0 } else { 1.0 };
+                lv.0 += meet * CLASSIC_SHOVE.0 + out * side * meet.length() * CLASSIC_SHOVE.1;
+            }
         }
     }
     for (mut k, t, mut lv, mut av) in &mut cars {

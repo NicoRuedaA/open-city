@@ -50,7 +50,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::{Vehicle, VehicleSpec};
+use city_physics::vehicle::{handling::HandlingStyle, Vehicle, VehicleSpec};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -999,7 +999,7 @@ fn hud_update(
     grip: Res<GripState>,
     ammo: Res<Ammo>,
     alert: Res<Alert>,
-    (driving, shake, slow): (Res<Driving>, Res<crate::shake::CameraShake>, Option<Res<crate::boost::SlowMotion>>),
+    (driving, shake, slow, style): (Res<Driving>, Res<crate::shake::CameraShake>, Option<Res<crate::boost::SlowMotion>>, Option<Res<HandlingStyle>>),
     cars: Query<(&Vehicle, &VehicleDamage, &VehicleSpec)>,
     player: Query<&Transform, With<PlayerCharacter>>,
     mut texts: Query<(&HudText, &mut Text, &mut Node), Without<HealthFill>>,
@@ -1038,7 +1038,8 @@ fn hud_update(
         let drift = if v.drift > 0.5 && v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
         let gear = if v.gear < 0 { "R".to_string() } else { format!("{}ª", v.gear) };
         let speed = v.speed_ms.hypot(v.slip_ms) * 3.6;
-        format!("{} | {speed:.0} km/h | {gear} | estado {:.0}%{drift}", spec.name, dmg.health * 100.0)
+        let style = if style.as_ref().is_some_and(|s| **s == HandlingStyle::Classic) { " | clásica" } else { "" };
+        format!("{}{style} | {speed:.0} km/h | {gear} | estado {:.0}%{drift}", spec.name, dmg.health * 100.0)
     });
     // En cámara lenta la pantalla se queda limpia: solo su barra bajo el coche.
     let clean = driving.0.is_some() && slow.is_some_and(|s| s.active);
@@ -1046,7 +1047,7 @@ fn hud_update(
     let hints = if clean {
         ""
     } else if driving.0.is_some() {
-        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - Q: emisora - X: canción - F: bajar"
+        "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar"
     } else {
         "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo"
     };

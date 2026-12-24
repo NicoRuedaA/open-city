@@ -3,7 +3,7 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
-use city_physics::vehicle::*;
+use city_physics::vehicle::{handling::HandlingStyle, *};
 use std::time::Duration;
 
 const HZ: f64 = 60.0;
@@ -315,8 +315,13 @@ fn nitro_and_a_perfect_launch_are_faster() {
 /// Llega a `kmh`, dobla 80° a la izquierda con `mando` y sale con gas.
 /// Devuelve (m que se come hacia delante, s, km/h a la salida, giro final en grados).
 fn corner(spec: VehicleSpec, kmh: f32, mando: VehicleIntent) -> (f32, f64, f32, f32) {
+    corner_with(HandlingStyle::City, spec, kmh, mando)
+}
+
+fn corner_with(style: HandlingStyle, spec: VehicleSpec, kmh: f32, mando: VehicleIntent) -> (f32, f64, f32, f32) {
     let trail = std::env::var_os("OC_TRACE").is_some();
     let mut app = app_with(spec);
+    app.insert_resource(style);
     let gas = VehicleIntent { throttle: 1.0, ..default() };
     let mut now = drive(&mut app, gas, 1.0 / HZ);
     for _ in 0..1200 {
@@ -420,6 +425,85 @@ fn the_car_bites_and_goes_where_it_points() {
                 // El freno de mano sin girar para el coche en vez de dejarlo patinando de lado.
                 "mano fija sin girar" => assert!(far < 52.0 && end < 45.0, "{} {name}: {far:.0} m, {end:.0} km/h", spec.name),
                 _ => {}
+            }
+        }
+    }
+}
+
+fn classic(mut app: App) -> App {
+    app.insert_resource(HandlingStyle::Classic);
+    app
+}
+
+/// Conducción clásica (tecla G): cruzado con el freno de mano, gas y algo de
+/// contravolante sostienen el derrape sin trompo; en la de ciudad se corta antes.
+#[test]
+fn classic_throttle_and_countersteer_sustain_the_drift() {
+    let gas = VehicleIntent { throttle: 1.0, ..default() };
+    for spec in STREET {
+        let slide = |mut app: App, steer: f32| {
+            drive(&mut app, gas, 4.0);
+            trace(&mut app, 0.8, |_| VehicleIntent { steer: 1.0, handbrake: true, ..gas });
+            let s = trace(&mut app, 4.0, |_| VehicleIntent { steer, ..gas });
+            let long = s.iter().filter(|s| s.1.abs() > 12.0).count() as f64 / HZ;
+            let peak = s.iter().map(|s| s.1.abs()).fold(0.0, f32::max);
+            assert!(s.iter().all(|s| s.3 > 0.9), "{} vuelca", spec.name);
+            let after = trace(&mut app, 2.5, |_| VehicleIntent::default()).last().unwrap().1;
+            assert!(after.abs() < 5.0, "{} no se endereza: {after:.0}°", spec.name);
+            (long, peak)
+        };
+        let (city, held, free) = (slide(app_with(spec), 0.0), slide(classic(app_with(spec)), -0.4), slide(classic(app_with(spec)), 0.0));
+        println!("== {:<12} solo gas: ciudad {:.1} s, clásica {:.1} s y {:.0}° | con contravolante {:.1} s y {:.0}°", spec.name, city.0, free.0, free.1, held.0, held.1);
+        assert!(held.0 > 3.0 && held.1 < 60.0, "{}: {held:?}", spec.name);
+        // Sin tocar el volante sale solo; de tracción trasera, tras cruzarse un rato.
+        assert!(free.1 < 60.0 && (spec.rear_drive < 1.0 || free.0 > city.0), "{}: {free:?} {city:?}", spec.name);
+    }
+}
+
+/// Vídeo del 2026-12-23 22-20: en la clásica cada derrape acababa casi parado (de 148 a
+/// 14 km/h). Con gas tiene que conservar buena parte y volver a ganar velocidad.
+#[test]
+fn classic_drift_keeps_its_speed() {
+    for spec in STREET {
+        for (hold, keep) in [(0.4, 0.6), (0.8, 0.55), (2.0, 0.4)] {
+            let mut app = classic(app_with(spec));
+            let gas = VehicleIntent { throttle: 1.0, ..default() };
+            let start = (0..400).map(|_| trace(&mut app, 0.05, |_| gas)[2].0 * 3.6).find(|v| *v > 110.0).unwrap();
+            let h0 = heading(&drive(&mut app, gas, 0.02).0);
+            let mut s = trace(&mut app, hold, |_| VehicleIntent { steer: 1.0, handbrake: true, ..gas });
+            // Al soltar freno de mano y volante, el gas lo saca de la curva.
+            s.extend(trace(&mut app, 4.0, |_| gas));
+            let slide = s.iter().filter(|s| s.1.abs() > 12.0).count() as f64 / HZ;
+            let turned = (heading(&drive(&mut app, gas, 0.02).0) - h0).to_degrees();
+            let (low, end) = (s.iter().map(|s| s.0 * 3.6).fold(f32::MAX, f32::min), s.last().unwrap().0 * 3.6);
+            let peak = s.iter().map(|s| s.1.abs()).fold(0.0, f32::max);
+            println!("== {:<12} mano {hold} s: de {start:.0} baja a {low:.0} y a los 4 s va a {end:.0} km/h; {peak:.0}° de ángulo, {slide:.1} s cruzado, gira {turned:.0}°", spec.name);
+            assert!(end > low + 15.0 || slide < 0.1, "{} {hold}: no recupera, {low:.0} a {end:.0}", spec.name);
+            assert!(low > start * keep, "{} {hold}: {low:.0} de {start:.0}", spec.name);
+            assert!(peak < 75.0 && s.iter().all(|s| s.3 > 0.9), "{} {hold}: {peak:.0}°", spec.name);
+        }
+    }
+}
+
+/// Clásica: sin ayuda hay que levantar el pie para doblar una esquina, el nitro
+/// empuja por las ruedas y nadie vuelca dando volantazos, tampoco en cámara lenta.
+#[test]
+fn classic_corners_nitro_and_swerves() {
+    let gas = VehicleIntent { throttle: 1.0, ..default() };
+    for spec in STREET {
+        let turn = |style, kmh, throttle| corner_with(style, spec, kmh, VehicleIntent { throttle, steer: 1.0, ..default() }).0;
+        let (lifting, flat_out, city) = (turn(HandlingStyle::Classic, 50.0, 0.0), turn(HandlingStyle::Classic, 50.0, 1.0), turn(HandlingStyle::City, 50.0, 1.0));
+        let plain = to_100(&mut classic(app_with(spec)), gas, 15.0);
+        let nitro = to_100(&mut classic(app_with(spec)), VehicleIntent { nitro: true, ..gas }, 15.0);
+        println!("== {:<12} esquina a 50: {lifting:.0} m sin gas, {flat_out:.0} m con gas ({city:.0} m en la de ciudad) | 0-100 {plain:.1} s, con nitro {nitro:.1}", spec.name);
+        assert!(lifting < 16.0 && flat_out > lifting + 3.0 && flat_out > city, "{}", spec.name);
+        assert!(nitro < plain - 0.7, "{}: {nitro:.1} {plain:.1}", spec.name);
+        for slow in [false, true] {
+            let mut app = classic(app_with(spec));
+            drive(&mut app, gas, 3.0);
+            for steer in [1.0, -1.0, 1.0, -1.0] {
+                let s = trace(&mut app, 0.8, |_| VehicleIntent { steer, nitro: true, slow, ..gas });
+                assert!(s.iter().all(|s| s.3 > 0.9), "{} vuelca, cámara lenta {slow}", spec.name);
             }
         }
     }

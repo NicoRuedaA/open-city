@@ -1,6 +1,6 @@
 //! Open City — vertical slice de la Fase 1 (documento 06 §1).
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
-//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno de mano, Mayús nitro, C cámara lenta), ratón orbitar,
+//! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno de mano, Mayús nitro, C cámara lenta, G cambia la conducción), ratón orbitar,
 //! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar, clic izquierdo disparar, T recargar. V alterna la cámara libre de depuración
 //! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. Esc/P pausa con menú (continuar/guardar/cargar/salir), F5 guardar partida
 //! (jugador en saves/partida.json + daño de edificios en el ChunkSave), F9 cargar. B romper forjado P1 del piloto.

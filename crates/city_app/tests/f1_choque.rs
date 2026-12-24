@@ -9,7 +9,7 @@ use city_app::driving::Character;
 use city_app::player::{Driving, MainCamera};
 use city_app::traffic::{AiCar, Traffic, CAR_HEIGHT};
 use city_app::wanted::Crime;
-use city_physics::vehicle::*;
+use city_physics::vehicle::{handling::HandlingStyle, *};
 use city_sim::traffic::{LaneGraph, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use std::time::Duration;
 
@@ -85,6 +85,35 @@ fn hitting_traffic_throws_it_and_keeps_the_player_moving() {
             // Con peso: no vuela ni resbala media calle.
             assert!(rise < 0.1 && lean > 0.93 && far < 28.0, "{} {name}: sube {rise:.2} m, para a {far:.0} m", spec.name);
             assert!(tilt > 0.8, "{} {name}: vuelca", spec.name);
+        }
+    }
+}
+
+/// Vídeo del 2026-12-23 22-20: en la clásica el coche se subía encima del otro y se
+/// quedaba inclinado. Ha de seguir pegado al suelo y apartarlo.
+#[test]
+fn classic_crashes_stay_flat_and_keep_going() {
+    for spec in [VehicleSpec::COMPACT, VehicleSpec::SUV, VehicleSpec::SPORT] {
+        for (kmh, own, head_on, side) in [(75.0, 0.0, false, 0.0), (75.0, 0.0, false, 1.2), (117.0, 8.0, false, 0.0), (117.0, 0.0, false, 0.6), (90.0, 8.0, true, 1.2)] {
+            let (mut app, me, other, fwd) = crash(spec, CAR_M, kmh, own, head_on, side);
+            app.insert_resource(HandlingStyle::Classic);
+            let (mut low, mut tilt, mut rise, mut aside) = (f32::MAX, 1.0f32, 0.0f32, 1.0f32);
+            for _ in 0..150 {
+                app.world_mut().get_mut::<VehicleIntent>(me).unwrap().throttle = 1.0;
+                app.update();
+                let w = app.world();
+                low = low.min(w.get::<LinearVelocity>(me).unwrap().0.dot(fwd) * 3.6);
+                aside = aside.min((w.get::<Transform>(me).unwrap().rotation * Vec3::NEG_Z).dot(fwd));
+                for (e, rest) in [(me, spec.rest_y_m), (other, VehicleSpec::SEDAN.rest_y_m)] {
+                    let t = w.get::<Transform>(e).unwrap();
+                    tilt = tilt.min((t.rotation * Vec3::Y).y);
+                    rise = rise.max(t.translation.y - rest);
+                }
+            }
+            let end = app.world().get::<LinearVelocity>(me).unwrap().0.length() * 3.6;
+            println!("== {:<12} a {kmh:.0} (otro {own:.0} m/s, frente {head_on}, lado {side}): baja a {low:.0}, a los 2,5 s {end:.0} km/h; alto {tilt:.3}, sube {rise:.2} m, se desvía {:.0}°", spec.name, aside.min(1.0).acos().to_degrees());
+            assert!(tilt > 0.97 && rise < 0.2, "{}: alto {tilt:.3}, sube {rise:.2}", spec.name);
+            assert!(low > kmh * if head_on { 0.4 } else { 0.5 } && end > kmh * 0.6, "{}: {low:.0} {end:.0}", spec.name);
         }
     }
 }
