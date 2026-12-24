@@ -105,6 +105,9 @@ pub struct KnockedDown {
     spin: f32,
     /// Ya ha dejado su mancha.
     bled: bool,
+    /// Tiempo desde que cayó (s), y dónde tiene el pecho.
+    since_s: f32,
+    chest: Option<Vec3>,
     /// Veces que otro golpe lo ha vuelto a lanzar.
     pushes: u32,
 }
@@ -122,6 +125,8 @@ impl KnockedDown {
             start: t.translation,
             spin: 5.0,
             bled: false,
+            since_s: 0.0,
+            chest: None,
             pushes: 0,
         }
     }
@@ -129,6 +134,15 @@ impl KnockedDown {
     /// Cuántas veces lo han lanzado y a qué velocidad va (`crate::ragdoll`).
     pub fn push(&self) -> (u32, Vec3) {
         (self.pushes, self.vel)
+    }
+
+    /// El cuerpo articulado dice dónde ha quedado el pecho.
+    pub fn carried(&mut self, chest: Vec3) {
+        self.chest = Some(chest);
+    }
+
+    pub fn landed(&self) -> bool {
+        !self.airborne
     }
 
     /// Cota del suelo bajo el cuerpo.
@@ -157,6 +171,8 @@ fn lying_y(base_y: f32, feet_origin: bool) -> f32 {
 #[derive(Component)]
 struct BloodStain;
 const MAX_STAINS: usize = 30;
+/// Lo que tarda en caer del todo y empezar a sangrar (s).
+const BLEED_S: f32 = 1.6;
 
 /// Peatón huyendo tras el susto/atropello: restaura su velocidad al acabar.
 #[derive(Component, Debug)]
@@ -683,6 +699,7 @@ fn knocked_down(
     let dt = time.delta_secs().min(0.05);
     let car_pos = driving.0.and_then(|e| cars.get(e).ok()).map(|t| t.translation);
     for (e, mut t, mut kd, ped, crowd, vida, officer, name) in &mut peds {
+        kd.since_s += dt;
         if kd.airborne {
             kd.vel.y -= 9.81 * dt;
             // Contra una pared se para: antes la atravesaba.
@@ -708,7 +725,9 @@ fn knocked_down(
             }
             continue;
         }
-            if !kd.bled && vida.as_ref().is_some_and(|v| v.hp <= 0.0) {
+            // La sangre, cuando ya está en el suelo y bajo el pecho.
+            if !kd.bled && kd.since_s > BLEED_S && vida.as_ref().is_some_and(|v| v.hp <= 0.0) {
+                let under = kd.chest.unwrap_or(t.translation);
                 kd.bled = true;
                 if stains.iter().len() >= MAX_STAINS && let Some(old) = stains.iter().min() {
                     commands.entity(old).despawn();
@@ -716,8 +735,8 @@ fn knocked_down(
                 commands.spawn((
                     Name::new("sangre en el suelo"),
                     BloodStain,
-                    city_render::destruction::Scorch { radius_m: 0.55, seed: (t.translation.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
-                    Transform::from_xyz(t.translation.x, kd.floor_y - 0.15 + 0.02, t.translation.z).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                    city_render::destruction::Scorch { radius_m: 0.85, seed: (under.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
+                    Transform::from_xyz(under.x, kd.floor_y - 0.15 + 0.02, under.z).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                     Visibility::default(),
                 ));
             }

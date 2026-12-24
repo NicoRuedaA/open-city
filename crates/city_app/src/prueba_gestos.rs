@@ -182,7 +182,9 @@ pub fn probar(
         return;
     };
     let vista = if dentro < 0.8 { Vec3::new(0.9, 0.6, 1.9) } else { Vec3::new(2.0, 0.6, 0.3) };
-    mirar(t.translation + Vec3::Y * if dentro < 1.5 { 0.3 } else { -0.4 }, t.rotation * vista + Vec3::Y * if dentro < 1.5 { 0.0 } else { 0.9 });
+    // Caído gira con el cuerpo: la cámara, no.
+    let desde = if dentro < 1.5 { t.rotation * vista } else { Vec3::new(1.8, 1.9, 1.2) };
+    mirar(t.translation + Vec3::Y * if dentro < 1.5 { 0.3 } else { 0.0 }, desde);
     let paso = quien * 4 + r.paso % 4;
     let toca = [0.6, 1.4, 1.5, 5.2][paso % 4];
     if r.paso / 4 == quien && dentro >= toca {
