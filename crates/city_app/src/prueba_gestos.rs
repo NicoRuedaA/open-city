@@ -1,22 +1,25 @@
 //! `OC_PRUEBA=gestos`: fotos de cerca de la gente en lo que no es pasear.
 //! Agachados y corriendo por una explosión, cayendo y tendidos, y la policía
-//! apuntando y caída. Deja `logs/gestos-*.png`. `OC_PRUEBA_CASOS=Vecino_20,…`
+//! apuntando y caída. Deja `logs/gestos-*.png` y dice cuánto pisa setos y
+//! jardineras la gente que huye. `OC_PRUEBA_CASOS=Vecino_20,…`
 //! elige a quién seguir por la plaza.
 
 use crate::driving::KnockedDown;
 use crate::hud::PlayerHealth;
-use crate::pedestrian::Pedestrian;
+use crate::pedestrian::{Panic, Pedestrian};
 use crate::player::{CameraMode, MainCamera};
 use crate::police::Police;
 use crate::rocketbox::RocketboxPed;
 use crate::weapon::Explosion;
 use crate::witness::Alert;
+use avian3d::prelude::{Collider, SpatialQuery};
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
+use city_render::breakable::{Breakable, PropKind};
 
 const CALLE: Vec3 = Vec3::new(409.0, 1.0, 193.0);
 /// Lo que se está con cada persona de la plaza (s).
-const TURNO_S: f32 = 7.0;
+const TURNO_S: f32 = 7.4;
 
 pub fn activa() -> bool {
     static A: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -31,6 +34,11 @@ pub struct Gestos {
     paso: usize,
     agentes: Vec<Entity>,
     quien: Option<Entity>,
+    /// Cuándo vio venir al primer policía.
+    visto: f32,
+    /// Fotogramas de gente huyendo, y cuántos de ellos dentro de una planta.
+    huyendo: u32,
+    pisando: u32,
 }
 
 type Persona<'a> = (Entity, &'a Transform, &'a Name, Has<KnockedDown>);
@@ -47,6 +55,8 @@ pub fn probar(
     mut cam: Query<(&mut MainCamera, &mut Transform), Without<PlayerCharacter>>,
     plaza: Query<Persona, (With<RocketboxPed>, Without<PlayerCharacter>, Without<MainCamera>)>,
     agentes: Query<(Entity, &Transform, &Pedestrian), (With<Police>, Without<PlayerCharacter>, Without<MainCamera>)>,
+    huidos: Query<(&Transform, &Name, &Panic), (With<RocketboxPed>, Without<PlayerCharacter>, Without<MainCamera>)>,
+    (espacio, plantas): (SpatialQuery, Query<&Breakable>),
     mut misiles: MessageWriter<Explosion>,
     mut salir: MessageWriter<AppExit>,
 ) {
@@ -62,6 +72,23 @@ pub fn probar(
     let pasa = ahora - r.t;
     salud.hp = 100.0;
     *modo = CameraMode::Fly;
+    for (t, nombre, panico) in &huidos {
+        if panico.crouching() {
+            continue;
+        }
+        r.huyendo += 1;
+        let mut dentro = None;
+        espacio.shape_intersections_callback(&Collider::sphere(0.1), t.translation + Vec3::Y * 0.42, Quat::IDENTITY, &default(), |e| {
+            dentro = plantas.get(e).ok().filter(|b| matches!(b.kind, PropKind::Hedge | PropKind::Planter)).map(|b| b.kind);
+            dentro.is_none()
+        });
+        if let Some(kind) = dentro {
+            if r.pisando.is_multiple_of(30) {
+                info!("GESTOS: {nombre} pisa {kind:?} en {:.1}", t.translation);
+            }
+            r.pisando += 1;
+        }
+    }
     let mut mirar = |a: Vec3, desde: Vec3| {
         *ojo = Transform::from_translation(a + desde).looking_at(a, Vec3::Y);
         (mc.yaw, mc.pitch, _) = ojo.rotation.to_euler(EulerRot::YXZ);
@@ -92,7 +119,7 @@ pub fn probar(
             mirar(t.translation + Vec3::Y * 0.95, al_lado + Vec3::Y * 0.4);
         }
         const PASOS: [(f32, &str); 8] =
-            [(0.0, ""), (0.7, "1-agachado"), (2.4, "2-corre"), (2.6, "3-corre"), (2.8, "4-corre"), (2.9, ""), (3.25, "5-cae"), (6.0, "6-tendido")];
+            [(0.0, ""), (1.1, "1-agachado"), (2.9, "2-corre"), (3.1, "3-corre"), (3.3, "4-corre"), (3.4, ""), (3.75, "5-cae"), (6.6, "6-tendido")];
         let Some(&(cuando, nombre)) = PASOS.get(r.paso) else {
             if pasa > TURNO_S {
                 r.quien = None;
@@ -120,10 +147,24 @@ pub fn probar(
     }
     alert.0.level = alert.0.level.min(3);
     if r.agentes.is_empty() {
-        mirar(CALLE, Vec3::new(-5.0, 3.2, 4.0));
+        // Mientras llegan, el que viene corriendo más cerca.
+        let vienen = agentes.iter().filter(|a| a.2.placed && a.2.moving() && a.1.translation.distance(CALLE) > 6.0);
+        match vienen.min_by(|a, b| a.1.translation.distance(CALLE).total_cmp(&b.1.translation.distance(CALLE))) {
+            Some((_, t, _)) => {
+                mirar(t.translation, t.rotation * Vec3::new(2.2, 0.5, -0.8));
+                if r.paso < 4 && ahora > r.visto + 2.0 + r.paso as f32 * 0.4 && r.quien.is_some() {
+                    r.paso += 1;
+                    foto(&mut commands, format!("policia-corre-{}", r.paso));
+                } else if r.quien.is_none() {
+                    // Primero baja del coche.
+                    (r.quien, r.visto) = (Some(Entity::PLACEHOLDER), ahora);
+                }
+            }
+            None => mirar(CALLE, Vec3::new(-5.0, 3.2, 4.0)),
+        }
         let cerca: Vec<_> = agentes.iter().filter(|a| a.2.placed && a.1.translation.distance(CALLE) < 14.0).map(|a| a.0).collect();
         if cerca.len() >= 4 || pasa > 45.0 {
-            info!("GESTOS: {} agentes", cerca.len());
+            info!("GESTOS: {} agentes; huyendo, dentro de plantas {} de {} fotogramas", cerca.len(), r.pisando, r.huyendo);
             if cerca.is_empty() {
                 salir.write(AppExit::Success);
             }

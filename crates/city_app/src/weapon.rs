@@ -1612,7 +1612,18 @@ fn hold_sidearms(
         };
         let (aim_pos, carry_pos, carry_rot) = kind.pose();
         let w = arm.grip.aim_weight;
-        let pos = carry_pos.lerp(aim_pos, w) + Vec3::Y * arm.feet_y;
+        let mut pos = carry_pos.lerp(aim_pos, w) + Vec3::Y * arm.feet_y;
+        let arms = find_arm_bones(e, &children, &names);
+        // Con los hombros: quien corre va echado hacia delante, y quien es bajo
+        // los tiene más abajo. Si no, la pistola le quedaría contra la cara.
+        if let (Ok(gt), Some(arms)) = (globals.get(e), &arms) {
+            let shoulders: Vec<Vec3> = arms.iter().filter_map(|arm| globals.get(arm.upper).ok()).map(|g| g.translation()).collect();
+            if let [right, left] = shoulders[..] {
+                let middle = gt.affine().inverse().transform_point3((right + left) / 2.0);
+                pos.z += middle.z.clamp(-0.4, 0.0) * w;
+                pos.y += (middle.y + 0.04 - pos.y).clamp(-0.3, 0.0) * w;
+            }
+        }
         arm.recoil *= (-dt * 11.0).exp();
         let rot = carry_rot.slerp(Quat::from_rotation_x(arm.pitch + 0.22 * arm.recoil), w);
         if let Ok(mut t) = transforms.get_mut(group) {
@@ -1627,7 +1638,7 @@ fn hold_sidearms(
             arm.grip.grips[i] = pos + rot * kind.grips()[i];
             arm.grip.hand_dirs[i] = (rot * kind.hand_dirs()[i]).normalize_or_zero();
         }
-        if let (Ok(gt), Some(arms)) = (globals.get(e), find_arm_bones(e, &children, &names)) {
+        if let (Ok(gt), Some(arms)) = (globals.get(e), arms) {
             pose_arms(gt, &arm.grip, &arms, &parents, &globals, &mut transforms, false);
         }
     }

@@ -12,11 +12,11 @@
 //!
 //! Animación: mezcla `idle_breathe`/`walk` según la velocidad real del
 //! dueño (desplazamiento por fotograma suavizado), con el ritmo del clip
-//! sincronizado a esa velocidad. La conversión Rocketbox disponible trae
-//! 25 clips y ninguno de correr ni saltar: correr es la marcha acelerada
-//! (ritmo ≤ 2,4×) con inclinación hacia delante —a 5 m/s del jugador se
-//! nota patinaje, declarado— y el salto marcha rápida en el aire con
-//! inclinación, sin clip propio. Giros: el frente visual se suaviza
+//! sincronizado a esa velocidad. La gente de `tools/npcs` trae además `run`
+//! (huir, perseguir) y `crouch` (el susto). El avatar de Rocketbox del jugador
+//! no: corre con la marcha acelerada (ritmo ≤ 2,4×) e inclinación hacia
+//! delante —a 5 m/s se nota patinaje, declarado—. El salto es marcha rápida
+//! en el aire con inclinación, sin clip propio. Giros: el frente visual se suaviza
 //! (jugador y peatones), sin corte seco.
 //!
 //! Assets en `assets/{npcs,rocketbox}/<Id>/lod{0,1,2}.glb` + `tex/*.ktx2`
@@ -42,6 +42,8 @@ pub struct Identity {
     folder: &'static str,
     /// Velocidad del clip walk (m/s).
     walk_speed: f32,
+    /// Velocidad del clip run (m/s); los avatares de Rocketbox no lo traen.
+    run_speed: Option<f32>,
 }
 
 /// Todas las identidades que se cargan: vecinos, policías y, la última, el
@@ -71,13 +73,14 @@ impl Cast {
                 id: person["id"].as_str().expect("id").to_owned(),
                 folder: "npcs",
                 walk_speed: person["walk_speed"].as_f64().expect("walk_speed") as f32,
+                run_speed: person["run_speed"].as_f64().map(|v| v as f32),
             })
             .collect();
         let police = list.iter().filter(|person| person["trade"] == "police").count();
         let civilians = identities.len() - police;
         let player = identities.iter().position(|own| own.id == player).unwrap_or_else(|| {
             let walk_speed = ROCKETBOX_WALK.iter().find(|(start, _)| player.starts_with(start)).unwrap().1;
-            identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed });
+            identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None });
             identities.len() - 1
         });
         Self { identities, civilians, police, player }
@@ -107,6 +110,12 @@ pub fn civilian_identity(i: usize) -> usize {
 /// Identidad de policía para el agente `n`: van saliendo todos por turno.
 pub fn police_identity(n: u64) -> usize {
     cast().civilians + (n % cast().police as u64) as usize
+}
+
+/// Si el nombre de alguien de la plaza es el de un policía.
+pub fn is_police(name: &str) -> bool {
+    let cast = cast();
+    cast.identities[cast.civilians..cast.civilians + cast.police].iter().any(|own| name.contains(&own.id))
 }
 
 /// Identidad del jugador: `OC_PLAYER_IDENTITY` o la de siempre.
@@ -242,8 +251,11 @@ struct PlazaRoutes(Vec<Route>);
 
 const GROUND_Y: f32 = 0.01;
 const LOD_DIST: [f32; 2] = [18.0, 45.0];
-/// Ritmo máximo del clip walk al correr (sin clip de carrera en la fuente).
+/// Ritmo máximo del clip walk, para quien corre sin tener clip de carrera.
 const MAX_WALK_PLAYBACK: f32 = 2.4;
+/// Velocidades (m/s) a las que rompe a correr y a las que vuelve a andar.
+const RUN_FROM: f32 = 2.1;
+const RUN_UNTIL: f32 = 1.7;
 
 pub fn bench_count() -> Option<usize> {
     // Cacheado: se consulta cada fotograma (lod_swap, bench_drive) y el
@@ -306,6 +318,9 @@ pub struct RocketboxAvatar {
     speed_smooth: f32,
     ground_y: f32,
     air: f32,
+    /// Cuánto está corriendo y cuánto agachado (0 a 1).
+    run: f32,
+    crouch: f32,
     /// Tiempo sin subir ni bajar (s).
     level_s: f32,
 }
@@ -331,6 +346,8 @@ impl RocketboxAvatar {
             speed_smooth: 0.0,
             ground_y: f32::NAN,
             air: 0.0,
+            run: 0.0,
+            crouch: 0.0,
             level_s: 0.0,
         }
     }
@@ -373,6 +390,12 @@ pub struct RocketboxPed {
 }
 
 impl RocketboxPed {
+    /// Alguien sin ruta que recorrer.
+    #[cfg(test)]
+    pub(crate) fn standing() -> Self {
+        Self { flee: Vec3::ZERO, trail: Vec::new(), route: 0, seg: 0, dist: 0.0, speed: 1.3, bench: false, pause_timer: 0.0, pause_yaw: 0.0, pauses: false }
+    }
+
     /// Apunta por dónde pasa al huir, cada 3 m.
     pub(crate) fn leave_trail(&mut self) {
         if self.trail.last().copied().unwrap_or(Vec3::ZERO).distance(self.flee) > 3.0 {
@@ -381,13 +404,21 @@ impl RocketboxPed {
     }
 }
 
+/// Clips de una identidad dentro de su grafo.
+#[derive(Clone, Copy)]
+struct Moves {
+    idle: AnimationNodeIndex,
+    walk: AnimationNodeIndex,
+    run: Option<AnimationNodeIndex>,
+    crouch: Option<AnimationNodeIndex>,
+}
+
 #[derive(Resource, Default)]
 struct RocketboxAssets {
     gltfs: Vec<[Handle<Gltf>; 3]>,
     scenes: Vec<[Handle<WorldAsset>; 3]>,
     graphs: Vec<Handle<AnimationGraph>>,
-    /// Nodos (idle_breathe, walk) por identidad.
-    nodes: Vec<(AnimationNodeIndex, AnimationNodeIndex)>,
+    moves: Vec<Moves>,
     ready: bool,
     plaza_spawned: bool,
 }
@@ -463,10 +494,18 @@ fn build_assets(
         // Grafo compartido por identidad desde los clips del LOD0; los
         // AnimationTargetId casan por nombre de hueso en los tres LOD.
         let named = &gltfs.get(&row[0]).unwrap().named_animations;
-        let (graph, nodes) = AnimationGraph::from_clips([named["idle_breathe"].clone(), named["walk"].clone()]);
+        let mut graph = AnimationGraph::new();
+        let root = graph.root;
+        let mut add = |name: &str| named.get(name).map(|clip| graph.add_clip(clip.clone(), 1.0, root));
+        let moves = Moves {
+            idle: add("idle_breathe").expect("clip idle_breathe"),
+            walk: add("walk").expect("clip walk"),
+            run: add("run"),
+            crouch: add("crouch"),
+        };
         state.scenes.push(scenes);
         state.graphs.push(graphs.add(graph));
-        state.nodes.push((nodes[0], nodes[1]));
+        state.moves.push(moves);
     }
     state.ready = true;
     info!("rocketbox: {} identidades listas", cast().identities.len());
@@ -650,10 +689,11 @@ fn configure_players(
             .entity(entity)
             .insert(AnimationGraphHandle(state.graphs[identity].clone()))
             .insert(RocketboxConfigured);
-        let (idle_node, walk_node) = state.nodes[identity];
-        player.play(idle_node).repeat().set_weight(1.0);
-        let walk = player.play(walk_node);
-        walk.repeat().seek_to(phase).set_weight(0.0);
+        let moves = state.moves[identity];
+        player.play(moves.idle).repeat().set_weight(1.0);
+        for node in [Some(moves.walk), moves.run, moves.crouch].into_iter().flatten() {
+            player.play(node).repeat().seek_to(phase).set_weight(0.0);
+        }
         if let Some(capsule) = capsule {
             commands.entity(capsule).remove::<(Mesh3d, MeshMaterial3d<StandardMaterial>)>();
         }
@@ -740,15 +780,17 @@ fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut R
     }
 }
 
-/// Mezcla idle/marcha según la velocidad real del dueño: peso de marcha
-/// con smoothstep 0,05–0,55 m/s (parada suave a idle) y ritmo del clip
-/// sincronizado a la velocidad (sin patinaje a paso normal; al correr,
-/// ritmo capado a 2,4× e inclinación). En el aire (salto del jugador)
+/// Mezcla idle/marcha/carrera según la velocidad real del dueño: peso de
+/// marcha con smoothstep 0,05–0,55 m/s (parada suave a idle) y ritmo del clip
+/// sincronizado a la velocidad (sin patinaje). Sin clip de carrera, marcha a
+/// ritmo capado a 2,4× e inclinación. Quien tiene miedo y no huye se agacha:
+/// su dueño ya está aplastado para los choques, y aquí se deshace en el
+/// modelo, que se encoge doblando las piernas. En el aire (salto del jugador)
 /// congela la zancada. La inclinación va en la escena hija.
 fn drive_animation(
     time: Res<Time>,
     state: Res<RocketboxAssets>,
-    mut avatars: Query<(&GlobalTransform, &mut RocketboxAvatar)>,
+    mut avatars: Query<(&GlobalTransform, &mut RocketboxAvatar, Option<&crate::pedestrian::Panic>)>,
     mut players: Query<&mut AnimationPlayer>,
     mut wrappers: Query<&mut Transform>,
 ) {
@@ -756,7 +798,7 @@ fn drive_animation(
         return;
     }
     let dt = time.delta_secs().clamp(0.0001, 0.05);
-    for (gt, mut avatar) in &mut avatars {
+    for (gt, mut avatar, panic) in &mut avatars {
         let pos = gt.translation();
         let (mut speed, mut vy) = (0.0, 0.0);
         if let Some(prev) = avatar.prev_pos {
@@ -791,8 +833,16 @@ fn drive_animation(
         }
         let in_air = avatar.air > 0.5;
 
-        let clip_speed = cast().identities[avatar.identity].walk_speed * avatar.scale.y;
+        let own = &cast().identities[avatar.identity];
+        let clip_speed = own.walk_speed * avatar.scale.y;
+        let run_speed = own.run_speed.map(|v| v * avatar.scale.y);
+        let moves = state.moves[avatar.identity];
         let s = avatar.speed_smooth;
+        let running = run_speed.is_some() && !in_air && s > if avatar.run > 0.5 { RUN_UNTIL } else { RUN_FROM };
+        let crouching = moves.crouch.is_some() && panic.is_some_and(|panic| panic.crouching());
+        let soon = 1.0 - (-dt * 9.0).exp();
+        avatar.run += (f32::from(running) - avatar.run) * soon;
+        avatar.crouch += (f32::from(crouching) - avatar.crouch) * soon;
         let mut walk_w = smoothstep(0.05, 0.55, s);
         if in_air {
             walk_w = 1.0;
@@ -811,20 +861,28 @@ fn drive_animation(
         if let Some(pe) = avatar.player_entity
             && let Ok(mut player) = players.get_mut(pe)
         {
-            let (idle_node, walk_node) = state.nodes[avatar.identity];
-            if let Some(idle) = player.animation_mut(idle_node) {
-                idle.set_weight(1.0 - walk_w);
-            }
-            if let Some(walk) = player.animation_mut(walk_node) {
-                walk.set_weight(walk_w).set_speed(playback);
+            let up = 1.0 - avatar.crouch;
+            let run_playback = run_speed.map_or(1.0, |v| (s / v).clamp(0.7, 1.7));
+            for (node, weight, speed) in [
+                (Some(moves.idle), (1.0 - walk_w) * up, 1.0),
+                (Some(moves.walk), walk_w * (1.0 - avatar.run) * up, playback),
+                (moves.run, walk_w * avatar.run * up, run_playback),
+                (moves.crouch, avatar.crouch, 1.0),
+            ] {
+                if let Some(clip) = node.and_then(|node| player.animation_mut(node)) {
+                    clip.set_weight(weight).set_speed(speed);
+                }
             }
         }
-        // Inclinación hacia delante al correr y en el aire.
-        let lean = ((s - 1.6) / 3.4).clamp(0.0, 1.0) * 0.18 + avatar.air * 0.12;
+        // Inclinación hacia delante en el aire y al correr sin clip propio.
+        let hurry = if run_speed.is_some() { 0.0 } else { ((s - 1.6) / 3.4).clamp(0.0, 1.0) };
+        let lean = hurry * 0.18 + avatar.air * 0.12;
+        let squash = if moves.crouch.is_some() && panic.is_some() { gt.scale().y.clamp(0.4, 1.0) } else { 1.0 };
         if let Some(w) = avatar.wrapper
             && let Ok(mut tf) = wrappers.get_mut(w)
         {
             tf.rotation = Quat::from_rotation_y(avatar.yaw_offset) * Quat::from_rotation_x(lean);
+            tf.scale.y = avatar.scale.y / squash;
         }
     }
 }
@@ -969,8 +1027,7 @@ mod tests {
             .add_message::<crate::weapon::ShotFired>();
         panic_for_tests(&mut app);
         app.add_systems(Update, walk_crowd);
-        let ped = RocketboxPed { flee: Vec3::ZERO, trail: Vec::new(), route: 0, seg: 0, dist: 0.0, speed: 1.3, bench: false, pause_timer: 0.0, pause_yaw: 0.0, pauses: false };
-        let e = app.world_mut().spawn((ped, Transform::from_translation(pos))).id();
+        let e = app.world_mut().spawn((RocketboxPed::standing(), Transform::from_translation(pos))).id();
         let far = |app: &App| app.world().get::<Transform>(e).unwrap().translation.distance(threat);
         let mut last = far(&app);
         for i in 0..300 {
@@ -988,6 +1045,13 @@ mod tests {
         }
         assert!(app.world().get::<Panic>(e).is_none());
         assert_eq!(app.world().get::<RocketboxPed>(e).unwrap().flee, Vec3::ZERO);
+    }
+
+    #[test]
+    fn plaza_officers_are_recognised_by_name() {
+        let name = |identity: usize| format!("rocketbox {} #3", cast().identities[identity].id);
+        assert!(is_police(&name(police_identity(0))) && is_police(&name(police_identity(1))));
+        assert!(!is_police(&name(civilian_identity(0))));
     }
 
     #[test]
@@ -1023,12 +1087,13 @@ mod tests {
     #[test]
     fn player_can_be_anyone() {
         let people = r#"{"identities": [
-            {"id": "Vecino_01", "walk_speed": 1.1, "trade": null},
+            {"id": "Vecino_01", "walk_speed": 1.1, "run_speed": 3.0, "trade": null},
             {"id": "Policia_01", "walk_speed": 1.0, "trade": "police"}
         ]}"#;
         let usual = Cast::new(people, DEFAULT_PLAYER_IDENTITY);
         assert_eq!((usual.civilians, usual.police, usual.player), (1, 1, 2));
-        assert_eq!(usual.identities[2], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012 });
+        assert_eq!(usual.identities[2], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012, run_speed: None });
+        assert_eq!(usual.identities[0].run_speed, Some(3.0));
         assert_eq!(Cast::new(people, "Female_Adult_03").identities[2].walk_speed, 1.214);
         let neighbour = Cast::new(people, "Vecino_01");
         assert_eq!((neighbour.identities.len(), neighbour.player), (2, 0));

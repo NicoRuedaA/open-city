@@ -34,6 +34,8 @@ pub struct Donor {
     turns: Vec<DQuat>,
     places: Vec<DVec3>,
     clips: Vec<Clip>,
+    /// Velocidad (m/s) a la que corre.
+    pub run_speed: f64,
 }
 
 pub struct Bone {
@@ -146,7 +148,8 @@ fn vec3(v: [f64; 3]) -> DVec3 {
 }
 
 impl Donor {
-    pub fn load(path: &Path) -> Self {
+    /// `moves` son las animaciones que no trae el modelo (`animaciones.json`).
+    pub fn load(path: &Path, moves: &serde_json::Value) -> Self {
         let glb = Glb::read(path);
         let nodes = glb.json["nodes"].as_array().unwrap();
         let number = |name: &str| {
@@ -237,11 +240,40 @@ impl Donor {
                 }
                 own_clip
             });
-        let clips = clips.collect();
+        let mut clips: Vec<Clip> = clips.collect();
+        for (name, clip) in moves.as_object().expect("animaciones por nombre") {
+            let floats = |value: &serde_json::Value| -> Vec<f32> {
+                list(value).into_iter().map(|v| v as f32).collect()
+            };
+            let times = floats(&clip["times"]);
+            let rows = |value: &serde_json::Value| -> Vec<Vec<f64>> {
+                let rows: Vec<_> = value.as_array().unwrap().iter().map(list).collect();
+                assert_eq!(rows.len(), times.len(), "{name}: faltan momentos");
+                rows
+            };
+            let tracks = specs.iter().enumerate().map(|(bone, spec)| Track {
+                bone,
+                times: times.clone(),
+                turns: rows(&clip["turns"][format!("Bip01 {}", spec.name)])
+                    .iter()
+                    .map(|v| DQuat::from_xyzw(v[0], v[1], v[2], v[3]).normalize())
+                    .collect(),
+            });
+            clips.push(Clip {
+                name: name.clone(),
+                tracks: tracks.collect(),
+                pelvis: rows(&clip["pelvis"])
+                    .iter()
+                    .map(|v| DVec3::new(v[0], v[1], v[2]))
+                    .collect(),
+                pelvis_times: times.clone(),
+            });
+        }
         Self {
             turns,
             places,
             clips,
+            run_speed: moves["run"]["speed"].as_f64().expect("velocidad de correr"),
         }
     }
 }

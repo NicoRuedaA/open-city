@@ -373,7 +373,7 @@ fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) ->
         t.iter().all(|&v| {
             let [along, height] = own.uvs[v as usize];
             if along > 0.0 {
-                along < sleeve - 0.03
+                along < sleeve - 0.015
             } else {
                 height > hem + 0.05
             }
@@ -963,6 +963,7 @@ impl Workshop {
             "age": profile.age(),
             "sex": if female { "female" } else { "male" },
             "walk_speed": (walk * skeleton.stride * 1000.0).round() / 1000.0,
+            "run_speed": (donor.run_speed * skeleton.stride * 1000.0).round() / 1000.0,
             "pelvis_m": (skeleton.bones[0].place.y * 1e4).round() / 1e4,
             "clips": skeleton.clips.iter().map(|clip| clip.name.clone()).collect::<Vec<_>>(),
             "lods": lods,
@@ -1244,14 +1245,19 @@ fn main() {
     }
     let faces = FaceGenerator::new();
     let (device, queue) = headless().expect("tarjeta gráfica");
-    let donor = |id: &str| Donor::load(&root.join("assets/rocketbox").join(id).join("lod2.glb"));
+    let moves: Value =
+        serde_json::from_str(include_str!("../animaciones.json")).expect("animaciones.json");
+    let donor = |id: &str, sex: &str| {
+        let model = root.join("assets/rocketbox").join(id).join("lod2.glb");
+        Donor::load(&model, &moves[sex])
+    };
     let ktx = root.join(".cache/rocketbox/KTX-Software-4.4.2-Linux-x86_64/bin");
     let shop = Workshop {
         bodies: BodyGenerator::new(&faces),
         renderer: Mutex::new(Renderer::new(&device, &queue, faces.topology())),
         faces,
-        female: donor("Female_Adult_03"),
-        male: donor("Male_Adult_04"),
+        female: donor("Female_Adult_03", "female"),
+        male: donor("Male_Adult_04", "male"),
         out: out.clone(),
         tmp,
         ktx: std::env::var_os("OC_KTX_BIN").map_or(ktx, PathBuf::from),

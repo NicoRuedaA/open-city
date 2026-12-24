@@ -45,14 +45,16 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
    (`Renderer::bake`, del parche). Encima van las cejas, la barba y el pelo
    corto; el pelo largo es un casco pintado más tiras sueltas (`pelo.rs`).
 5. `esqueleto.rs` le pone el esqueleto de Rocketbox a su medida y le copia sus
-   animaciones (`walk`, `idle_breathe`, `stroll`). La velocidad de la marcha se
+   animaciones: `walk`, `idle_breathe` y `stroll`, que vienen en el modelo, y
+   `run` y `crouch`, de `animaciones.json`. La velocidad al andar y al correr se
    ajusta al largo de sus piernas y cada clip se baja hasta que las suelas tocan
    el suelo. A quien es más ancho que el modelo de origen se le separan los
    brazos lo justo para que no atraviesen la ropa (`clear_arms`), y faldas,
    delantales y bajos de camisa llevan dos huesos propios, delante y detrás de
    las piernas (`add_drapes`).
 6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
-   `manifiesto.json`, de donde el juego saca quién hay y a qué velocidad anda.
+   `manifiesto.json`, de donde el juego saca quién hay y a qué velocidad anda y
+   corre.
 
 ## Límites
 
@@ -61,6 +63,18 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
 - La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
   fabrica con expresión neutra.
 - La tela suelta acompaña a las piernas; no la mueve el viento ni la caída.
+
+## Más animaciones
+
+`animaciones.py` baja de la biblioteca original de Microsoft Rocketbox (MIT) las
+que se le digan en `CLIPS` y las deja en `animaciones.json`. Son del mismo
+esqueleto, así que sirven sin adaptar nada. Hay 471, para hombre y mujer. Hace
+falta Blender:
+
+    blender -b -P tools/npcs/animaciones.py
+
+Después, `fabrica.sh` se las pone a todos; para que se vean hay que mezclarlas en
+`drive_animation` (`city_app::rocketbox`).
 
 ## Generador y parche
 

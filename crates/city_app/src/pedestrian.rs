@@ -31,7 +31,7 @@ use crate::weapon::Explosion;
 use crate::witness::Alert;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
-use avian3d::prelude::Collider;
+use avian3d::prelude::{Collider, ShapeCastConfig};
 use city_physics::vehicle::Vehicle;
 use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{DistrictNav, DistrictRoute, NavLink, NavPiece, ParcelNav};
@@ -58,7 +58,9 @@ pub const PANIC_RUN_SPEED: f32 = 3.6;
 const SHOT_PANIC_RADIUS_M: f32 = 45.0;
 const EXPLOSION_PANIC_RADIUS_M: f32 = 70.0;
 const RUNOVER_PANIC_RADIUS_M: f32 = 28.0;
-const CROUCH_S: f32 = 0.9;
+const CROUCH_S: f32 = 1.4;
+/// Alto que queda agachado, frente a de pie: es lo que se puede tocar o acertar.
+const CROUCH_HEIGHT: f32 = 0.6;
 /// Tiempo en pánico tras la última amenaza (s); luego se calma.
 const PANIC_S: f32 = 12.0;
 /// Lo más lejos de su recorrido que huye la multitud, y a qué distancia del
@@ -437,6 +439,11 @@ pub struct Pedestrian {
 }
 
 impl Pedestrian {
+    /// Tiene camino por delante.
+    pub fn moving(&self) -> bool {
+        !self.pending && self.next < self.route.len()
+    }
+
     /// Agente sin colocar, a la espera de su primera ruta.
     pub fn new(seed: u64, task: Task, speed: f32) -> Self {
         Self {
@@ -512,9 +519,16 @@ pub struct Panic {
     /// Rumbo para rodear un muro (multitud de la plaza).
     steer: Option<Vec3>,
     steer_in: f32,
+    /// No tiene por dónde huir (multitud de la plaza).
+    cornered: bool,
 }
 
 impl Panic {
+    /// Encogido en el sitio: con el primer susto o acorralado.
+    pub fn crouching(&self) -> bool {
+        self.t > 0.0 && (self.crouch_s > 0.0 || self.cornered)
+    }
+
     fn new(threat: Vec3, crouch: bool, orig_speed: f32) -> Self {
         Self {
             threat,
@@ -526,6 +540,7 @@ impl Panic {
             repath_in: 0.0,
             steer: None,
             steer_in: 0.0,
+            cornered: false,
         }
     }
 }
@@ -869,7 +884,7 @@ fn react_to_threats(
     for (e, t, name, panic) in &mut crowd {
         // Pareja ambiental de policía de la plaza: no huye (sin marcador
         // propio en rocketbox; se reconoce por el nombre de la identidad).
-        if name.is_some_and(|n| n.as_str().contains("Police")) {
+        if name.is_some_and(|n| crate::rocketbox::is_police(n)) {
             continue;
         }
         let Some(th) = nearest(t.translation) else { continue };
@@ -887,12 +902,12 @@ fn react_to_threats(
 }
 
 /// Paso de huida de la multitud de la plaza sobre su desplazamiento
-/// `flee`: agachado apenas se mueve; corriendo, compensa el decaimiento
+/// `flee`: agachado no se mueve; corriendo, compensa el decaimiento
 /// que `walk_crowd` aplica para volver a la ruta (exp(-0,55·dt)), con tope
 /// para no salir de la plaza. Al calmarse, ese decaimiento lo devuelve.
 fn crowd_flee_step(flee: Vec3, away: Vec3, dt: f32, crouching: bool) -> Vec3 {
     if crouching {
-        return flee + away * 0.6 * dt;
+        return flee;
     }
     (flee + away * PANIC_RUN_SPEED * dt).clamp_length_max(CROWD_FLEE_M)
 }
@@ -923,8 +938,9 @@ fn panic_tick(
         panic.t -= dt;
         panic.crouch_s = (panic.crouch_s - dt).max(0.0);
         panic.repath_in -= dt;
-        // Agachado: aplastado vertical con los pies en el suelo.
-        let target_squash = if panic.crouch_s > 0.0 { 0.72 } else { 1.0 };
+        // Agachado: más bajo, con los pies en el suelo (`rocketbox` pone la
+        // postura).
+        let target_squash = if panic.crouching() { CROUCH_HEIGHT } else { 1.0 };
         let prev = panic.squash;
         panic.squash += (target_squash - panic.squash) * (dt * 7.0).min(1.0);
         t.scale.y = panic.squash;
@@ -973,7 +989,7 @@ fn panic_tick(
     for (e, mut ped, mut t, mut panic) in &mut crowd {
         panic.t -= dt;
         panic.crouch_s = (panic.crouch_s - dt).max(0.0);
-        let target_squash = if panic.crouch_s > 0.0 { 0.72 } else { 1.0 };
+        let target_squash = if panic.crouching() { CROUCH_HEIGHT } else { 1.0 };
         panic.squash += (target_squash - panic.squash) * (dt * 7.0).min(1.0);
         // La multitud lleva el origen en los pies: aplastar no la hunde.
         t.scale.y = panic.squash;
@@ -988,16 +1004,20 @@ fn panic_tick(
         let away = panic.steer.unwrap_or_else(|| away_dir(t.translation, panic.threat, e.to_bits()));
         ped.leave_trail();
         // La multitud mira a +Z (yaw_offset 0 en rocketbox).
-        t.rotation = Quat::from_rotation_y(away.x.atan2(away.z));
-        ped.flee = crowd_flee_step(ped.flee, away, dt, panic.crouch_s > 0.0);
+        if away != Vec3::ZERO {
+            let target = Quat::from_rotation_y(away.x.atan2(away.z));
+            t.rotation = t.rotation.slerp(target, (dt * 10.0).min(1.0));
+        }
+        ped.flee = crowd_flee_step(ped.flee, away, dt, panic.crouching());
         // No huir por dentro de un coche (tráfico, patrullas, aparcados).
         let corrected = capsule_push(t.translation, &capsules);
         ped.flee += (corrected - t.translation).with_y(0.0);
     }
 }
 
-/// La multitud de la plaza no tiene red de caminos: cada poco mira si tiene un
-/// muro delante y elige el rumbo libre más parecido al de huida.
+/// La multitud de la plaza no tiene red de caminos: cada poco mira si tiene
+/// delante algo fijo (muro, seto, jardinera, banco) y elige el rumbo libre más
+/// parecido al de huida. Sin ninguno, se encoge donde está.
 pub(crate) fn steer_crowd(
     time: Res<Time>,
     spatial: avian3d::prelude::SpatialQuery,
@@ -1005,6 +1025,8 @@ pub(crate) fn steer_crowd(
     mut crowd: Query<(Entity, &Transform, &mut Panic), With<RocketboxPed>>,
 ) {
     let wall = |e: Entity| bodies.get(e).is_ok_and(|b| b.is_static());
+    // A la altura de las piernas, que es lo que levanta un parterre.
+    let legs = Collider::sphere(0.25);
     for (e, t, mut panic) in &mut crowd {
         panic.steer_in -= time.delta_secs();
         if panic.steer_in > 0.0 {
@@ -1012,14 +1034,22 @@ pub(crate) fn steer_crowd(
         }
         panic.steer_in = 0.25;
         let away = away_dir(t.translation, panic.threat, e.to_bits());
-        let free = |deg: f32| {
+        let free = |deg: f32, reach: f32| {
             let dir = Quat::from_rotation_y(deg.to_radians()) * away;
-            let hit = Dir3::new(dir).ok().and_then(|d| spatial.cast_ray_predicate(t.translation + Vec3::Y, d, 3.0, true, &default(), &wall));
-            hit.is_none().then_some(dir)
+            let way = Dir3::new(dir).ok()?;
+            // Si ya está tocando algo, que pueda salir.
+            let config = ShapeCastConfig { ignore_origin_penetration: true, ..ShapeCastConfig::from_max_distance(reach) };
+            let low = spatial.cast_shape_predicate(&legs, t.translation + Vec3::Y * 0.42, Quat::IDENTITY, way, &config, &default(), &wall);
+            let high = spatial.cast_ray_predicate(t.translation + Vec3::Y, way, reach, true, &default(), &wall);
+            (low.is_none() && high.is_none()).then_some(dir)
         };
         // Cada cual rodea por su lado.
         let side = if e.to_bits() % 2 == 0 { 1.0 } else { -1.0 };
-        panic.steer = [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0].into_iter().find_map(|d| free(d * side)).or(Some(Vec3::ZERO));
+        let way = [3.0, 1.2]
+            .into_iter()
+            .find_map(|reach| [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0].into_iter().find_map(|d| free(d * side, reach)));
+        panic.cornered = way.is_none();
+        panic.steer = Some(way.unwrap_or(Vec3::ZERO));
     }
 }
 
@@ -1265,6 +1295,41 @@ mod tests {
         assert!(crowd_flee_step(Vec3::ZERO, Vec3::X, 0.05, true).length() < 0.1);
     }
 
+    /// La multitud no se mete en un seto bajo: lo rodea. Entre setos por todos
+    /// lados se encoge donde está.
+    #[test]
+    fn crowd_goes_around_low_hedges_and_cowers_when_boxed_in() {
+        use avian3d::prelude::{PhysicsPlugins, RigidBody};
+        let steer = |hedges: &[(Vec3, Vec3)]| {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), PhysicsPlugins::default()))
+                .init_asset::<Mesh>()
+                .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(50)))
+                .add_systems(Update, steer_crowd);
+            for &(at, size) in hedges {
+                app.world_mut().spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(at)));
+            }
+            let panic = Panic::new(Vec3::new(-10.0, 0.0, 0.0), false, WALK_SPEED);
+            let e = app.world_mut().spawn((RocketboxPed::standing(), Transform::default(), panic)).id();
+            app.finish();
+            app.cleanup();
+            for _ in 0..20 {
+                app.update();
+            }
+            let panic = app.world().get::<Panic>(e).unwrap();
+            (panic.steer.unwrap(), panic.crouching())
+        };
+        let (free, _) = steer(&[]);
+        assert!(free.x > 0.9, "sin nada delante, recto: {free}");
+        // Un seto de 60 cm cruzado delante, que un rayo a 1 m no ve.
+        let ahead = (Vec3::new(2.0, 0.3, 0.0), Vec3::new(0.8, 0.6, 5.0));
+        let (around, crouching) = steer(&[ahead]);
+        assert!(around.x < 0.8 && around.length() > 0.9 && !crouching, "lo rodea: {around}");
+        let wall = |x: f32, z: f32| (Vec3::new(x, 0.3, z), Vec3::new(if x == 0.0 { 4.0 } else { 0.4 }, 0.6, if x == 0.0 { 0.4 } else { 4.0 }));
+        let (stuck, crouching) = steer(&[wall(0.9, 0.0), wall(-0.9, 0.0), wall(0.0, 0.9), wall(0.0, -0.9)]);
+        assert!(stuck == Vec3::ZERO && crouching, "acorralado: {stuck}");
+    }
+
     fn panic_app() -> (App, std::sync::mpsc::Receiver<NavRequest>) {
         use bevy::time::TimeUpdateStrategy;
         let (service, req_rx) = test_nav_service();
@@ -1298,8 +1363,8 @@ mod tests {
         }
         let scale_y = app.world().get::<Transform>(e).unwrap().scale.y;
         assert!(scale_y < 0.85, "agachado: scale.y = {scale_y}");
-        // Tras el agachado (~0,9 s) pide huida y corre.
-        for _ in 0..20 {
+        // Tras el agachado (1,4 s, a 0,05 s por paso) pide huida y corre.
+        for _ in 0..30 {
             app.update();
         }
         let req = req_rx.try_recv().expect("petición de huida");

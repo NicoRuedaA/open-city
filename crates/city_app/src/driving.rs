@@ -733,7 +733,7 @@ fn knocked_down(
                 continue;
             }
             // También la pareja de policías que pasea por la plaza.
-            if officer || name.is_some_and(|n| n.as_str().contains("Police")) {
+            if officer || name.is_some_and(|n| crate::rocketbox::is_police(n)) {
                 commands.entity(e).despawn();
                 continue;
             }
