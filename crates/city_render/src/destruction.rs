@@ -1400,6 +1400,7 @@ pub fn add_scorch_visuals(
         let mat = fx.scorch_material(materials, images, scorch.color, scorch.strength);
         commands.spawn((
             Name::new("quemado"),
+            crate::decal::NoMarks,
             bevy::light::NotShadowCaster,
             Mesh3d(quad),
             MeshMaterial3d(mat),

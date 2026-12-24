@@ -4,6 +4,7 @@ pub mod breakable;
 pub mod car;
 pub mod car_models;
 pub mod batch;
+pub mod decal;
 pub mod destruction;
 pub mod facade_materials;
 pub mod glass;

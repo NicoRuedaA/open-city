@@ -42,6 +42,8 @@ use crate::pedestrian::Pedestrian;
 use crate::people::PlayerHurt;
 use crate::police_fire::{PoliceFire, DAMAGE, DAMAGE_IN_CAR};
 use crate::rocketbox::RocketboxPed;
+use crate::bullet_marks::Impact;
+use city_render::decal::NoMarks;
 use city_render::destruction::{Puff, Scorch, Shockwave};
 use std::collections::HashMap;
 
@@ -307,7 +309,7 @@ pub struct Explosion {
     pub force: f32,
 }
 
-/// Impacto de bala: agujero, polvo y daño solo a lo que toca.
+/// Impacto de bala: daño solo a lo que toca. La huella, en [`Impact`].
 #[derive(Message, Debug, Clone, Copy)]
 pub struct BulletHit {
     pub pos: Vec3,
@@ -317,11 +319,6 @@ pub struct BulletHit {
     /// En una persona, según dónde da (cabeza, cuerpo, piernas).
     pub zone: f32,
 }
-
-/// Agujero de bala en una superficie; se limita el número total.
-#[derive(Component)]
-struct BulletHole;
-const MAX_BULLET_HOLES: usize = 120;
 
 /// Sistemas que emiten [`Explosion`]. Quien reacciona a ella va detrás para
 /// que luz, sonido, daño y rotura salgan en el mismo fotograma.
@@ -395,10 +392,50 @@ pub struct Spark {
 #[derive(Resource, Default)]
 pub struct SparkAssets(Option<(Handle<Mesh>, [Handle<StandardMaterial>; 4])>);
 
+impl SparkAssets {
+    fn get(&mut self, cube: impl FnOnce() -> Handle<Mesh>, materials: &mut Assets<StandardMaterial>) -> &(Handle<Mesh>, [Handle<StandardMaterial>; 4]) {
+        self.0.get_or_insert_with(|| {
+            // De naranja vivo a rojo oscuro: se apagan mientras caen.
+            let mats = [(1.0, 0.62, 0.22, 9.0), (1.0, 0.45, 0.10, 6.0), (0.85, 0.25, 0.04, 3.0), (0.35, 0.08, 0.02, 0.8)]
+                .map(|(r, g, b, k)| {
+                    materials.add(StandardMaterial {
+                        // Más claro que el blanco: es lo que enciende el resplandor.
+                        base_color: LinearRgba::rgb(r * k, g * g * k, b * b * k).into(),
+                        unlit: true,
+                        ..default()
+                    })
+                });
+            (cube(), mats)
+        })
+    }
+
+    /// Chispas de una bala contra el metal.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn throw(&mut self, commands: &mut Commands, assets: &AssetServer, materials: &mut Assets<StandardMaterial>, rng: &mut FxRng, count: u32, at: Vec3, out: Vec3) {
+        let (mesh, mats) = self.get(|| assets.add(Cuboid::new(1.0, 1.0, 1.0).into()), materials);
+        for _ in 0..count {
+            let vel = (out + rng.dir() * 0.75).normalize_or(out) * rng.range(2.5, 8.0);
+            commands.spawn((
+                Spark { vel, age: 0.0, life: rng.range(0.12, 0.40), width: rng.range(0.0025, 0.005) },
+                NoMarks,
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(mats[0].clone()),
+                bevy::light::NotShadowCaster,
+                Transform::from_translation(at).with_scale(Vec3::ZERO),
+                Visibility::default(),
+            ));
+        }
+    }
+}
+
 /// RNG determinista pequeño para el FX (misma explosión, mismo aspecto).
-struct FxRng(u32);
+pub(crate) struct FxRng(u32);
 impl FxRng {
-    fn f32(&mut self) -> f32 {
+    pub(crate) fn at(p: Vec3) -> Self {
+        Self(((p.x * 311.0) as i32 ^ (p.y * 733.0) as i32 ^ (p.z * 97.0) as i32) as u32 | 1)
+    }
+
+    pub(crate) fn f32(&mut self) -> f32 {
         let mut x = if self.0 == 0 { 0x9e37_79b9 } else { self.0 };
         x ^= x << 13;
         x ^= x >> 17;
@@ -406,14 +443,14 @@ impl FxRng {
         self.0 = x;
         (x >> 8) as f32 / (1 << 24) as f32
     }
-    fn range(&mut self, lo: f32, hi: f32) -> f32 {
+    pub(crate) fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.f32()
     }
-    fn u32(&mut self) -> u32 {
+    pub(crate) fn u32(&mut self) -> u32 {
         let _ = self.f32();
         self.0
     }
-    fn dir(&mut self) -> Vec3 {
+    pub(crate) fn dir(&mut self) -> Vec3 {
         Vec3::new(
             self.range(-1.0, 1.0),
             self.range(-0.35, 1.0),
@@ -427,7 +464,8 @@ pub struct WeaponPlugin;
 
 impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SparkAssets>()
+        app.add_plugins(crate::bullet_marks::BulletMarksPlugin)
+            .init_resource::<SparkAssets>()
             .init_resource::<crate::config::DestructionConfig>()
             .init_resource::<Aiming>()
             .init_resource::<GripState>()
@@ -446,6 +484,8 @@ impl Plugin for WeaponPlugin {
                     fire,
                     crate::police_fire::open_fire.run_if(crate::diag::ia_encendida),
                     step_projectiles.in_set(ExplosionSet),
+                    // Antes de que el golpe rompa lo que toca.
+                    crate::bullet_marks::mark.in_set(ExplosionSet),
                     step_fx,
                     demo_stats,
                 )
@@ -975,11 +1015,8 @@ fn step_projectiles(
     mut projectiles: Query<(Entity, &mut Projectile, &mut Transform)>,
     mut flames: Query<&mut Transform, (Without<Projectile>, Without<PlayerCharacter>, Without<Pedestrian>, Without<RocketboxPed>)>,
     people: Query<(Entity, &Transform, Option<&Pedestrian>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Projectile>)>,
-    walls: Query<&city_stream::StructCollider>,
-    (fixed, names): (Query<&RigidBody, Without<city_render::breakable::Breakable>>, Query<&Name>),
-    holes: Query<Entity, With<BulletHole>>,
     mut explosions: MessageWriter<Explosion>,
-    mut bullets: MessageWriter<BulletHit>,
+    (mut bullets, mut impacts): (MessageWriter<BulletHit>, MessageWriter<Impact>),
     (driving, grace, mut tally, mut hurt): (Option<Res<Driving>>, Option<Res<crate::respawn::RespawnGrace>>, ResMut<PoliceFire>, MessageWriter<PlayerHurt>),
 ) {
     let dt = time.delta_secs();
@@ -1058,14 +1095,10 @@ fn step_projectiles(
                     hurt.write(PlayerHurt { damage: if on_ride { DAMAGE_IN_CAR } else { DAMAGE }, cause: "disparo" });
                 }
                 let on_person = on_player || target.is_some_and(|t| people.contains(t));
-                let wall = target.and_then(|t| walls.get(t).ok());
-                debug!("bala en {pos:?}, normal {normal:?}, objeto {target:?} ({:?}), persona {on_person}, edificio {:?}", target.and_then(|t| names.get(t).ok()), wall.map(|w| w.node));
-                // En algo que se mueve, el agujero quedaría flotando.
-                let still = target.is_none() || wall.is_some() || target.and_then(|t| fixed.get(t).ok()) == Some(&RigidBody::Static);
-                spawn_bullet_fx(&mut commands, pos, normal, wall, still, on_person);
-                // El más viejo deja sitio al nuevo.
-                if holes.iter().len() >= MAX_BULLET_HOLES && let Some(old) = holes.iter().min() {
-                    commands.entity(old).despawn();
+                if on_person {
+                    spawn_blood_fx(&mut commands, pos, normal);
+                } else {
+                    impacts.write(Impact { pos, dir, normal, target, flown: pos.distance(from) + (p.age - dt).max(0.0) * p.vel.length() });
                 }
                 continue;
             }
@@ -1308,24 +1341,13 @@ pub(crate) fn spawn_blast_fx(
         commands.spawn((puff, tf, Visibility::default()));
     }
     // Chispas y cascotes incandescentes.
-    let (spark_mesh, spark_mats) = sparks.0.get_or_insert_with(|| {
-        // De naranja vivo a rojo oscuro: se apagan mientras caen.
-        let mats = [(1.0, 0.62, 0.22, 9.0), (1.0, 0.45, 0.10, 6.0), (0.85, 0.25, 0.04, 3.0), (0.35, 0.08, 0.02, 0.8)]
-            .map(|(r, g, b, k)| {
-                materials.add(StandardMaterial {
-                    // Más claro que el blanco: es lo que enciende el resplandor.
-                    base_color: LinearRgba::rgb(r * k, g * g * k, b * b * k).into(),
-                    unlit: true,
-                    ..default()
-                })
-            });
-        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), mats)
-    });
+    let (spark_mesh, spark_mats) = sparks.get(|| meshes.add(Cuboid::new(1.0, 1.0, 1.0)), materials);
     for _ in 0..44 {
         let vel = (rng.dir() + back * 0.85).normalize_or_zero() * rng.range(5.0, 16.0)
             + Vec3::Y * rng.range(1.0, 4.0);
         commands.spawn((
             Spark { vel, age: 0.0, life: rng.range(0.35, 1.1), width: rng.range(0.018, 0.045) },
+            NoMarks,
             Mesh3d(spark_mesh.clone()),
             MeshMaterial3d(spark_mats[0].clone()),
             bevy::light::NotShadowCaster,
@@ -1348,50 +1370,13 @@ pub(crate) fn spawn_blast_fx(
     ));
 }
 
-/// Impacto de bala: agujero en paredes y suelo, y un poco de polvo.
-fn spawn_bullet_fx(
-    commands: &mut Commands,
-    pos: Vec3,
-    normal: Vec3,
-    wall: Option<&city_stream::StructCollider>,
-    still: bool,
-    on_person: bool,
-) {
-    if on_person {
-        // Salpicadura breve hacia fuera.
-        for i in 0..4 {
-            let side = Vec3::new((i as f32 * 2.4).cos(), 0.35, (i as f32 * 2.4).sin());
-            let mut puff = Puff::new(normal * 0.9 + side * 0.5, 0.07, 1.6, 0.35, [0.30, 0.015, 0.01], 0.85);
-            puff.seed = i;
-            commands.spawn((puff, Transform::from_translation(pos + normal * 0.05), Visibility::default()));
-        }
-        return;
-    }
-    let seed = ((pos.x * 311.0) as i32 ^ (pos.y * 733.0) as i32 ^ (pos.z * 97.0) as i32) as u32;
-    let mut rng = FxRng(seed | 1);
-    for _ in 0..3 {
-        let vel = normal * rng.range(0.8, 2.0) + rng.dir() * 0.5;
-        let (mut puff, tf) = Puff::dust(pos + normal * 0.05, vel, 0.16, [0.66, 0.60, 0.52]);
-        puff.life = 0.55;
-        puff.alpha = 0.4;
-        puff.seed = rng.u32();
-        commands.spawn((puff, tf, Visibility::default()));
-    }
-    if !still {
-        return;
-    }
-    let up = if normal.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
-    let hole = commands
-        .spawn((
-            Name::new("agujero de bala"),
-            BulletHole,
-            Scorch { radius_m: 0.075, seed, strength: 0.95, color: [0.05, 0.045, 0.04] },
-            Transform::from_translation(pos + normal * 0.07).looking_to(-normal, up),
-            Visibility::default(),
-        ))
-        .id();
-    if let Some(w) = wall {
-        commands.entity(hole).insert(city_stream::DamageMark { parcel: w.parcel, node: w.node });
+/// Bala en una persona: salpicadura breve hacia fuera.
+fn spawn_blood_fx(commands: &mut Commands, pos: Vec3, normal: Vec3) {
+    for i in 0..4 {
+        let side = Vec3::new((i as f32 * 2.4).cos(), 0.35, (i as f32 * 2.4).sin());
+        let mut puff = Puff::new(normal * 0.9 + side * 0.5, 0.07, 1.6, 0.35, [0.30, 0.015, 0.01], 0.85);
+        puff.seed = i;
+        commands.spawn((puff, Transform::from_translation(pos + normal * 0.05), Visibility::default()));
     }
 }
 
