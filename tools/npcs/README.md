@@ -1,0 +1,68 @@
+# Fábrica de personas
+
+Convierte a las personas que inventa
+[face-generator-rust](https://github.com/NicoRuedaA/face-generator-rust) en
+modelos que el juego puede mover y dibujar: los vecinos y los policías de
+`assets/npcs`.
+
+El generador tarda segundos en hacer una persona y otro tanto en dibujarla, así
+que no va dentro del juego. Se fabrican antes, una vez, y el juego solo abre
+los archivos que quedan.
+
+## Uso
+
+```sh
+tools/npcs/fabrica.sh                                 # todas (unos 2 minutos)
+tools/npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas; no toca el manifiesto
+tools/npcs/fabrica.sh --civilians 27 --police 4       # cuántas
+cargo run -p city_tools -- validate                   # comprobación 8
+cargo build --release -p city_app                     # el juego lee la lista al compilar
+```
+
+Hace falta tarjeta gráfica con Vulkan, acceso al repositorio del generador y
+KTX-Software (lo baja `city_tools rocketbox`; si no, `OC_KTX_BIN`). La misma
+lista de semillas da las mismas personas. Con `OC_NPCS_PNG=1` deja además las
+texturas en PNG en `.cache/npcs/tmp`, para mirarlas.
+
+Para cambiar quién sale, `census` en `src/main.rs`: semillas, edades y
+oficios. **Solo adultos**: a la gente del juego se la puede atropellar y
+disparar. El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
+en `city_app::rocketbox`), y hay una prueba que lo mira.
+
+## Cómo se hace una persona
+
+1. El generador da cara, cuerpo vestido, pelo, gafas y sombrero, de pie y con
+   los brazos caídos (`BodyGenerator::rigged`, del parche).
+2. Se quita lo que no se ve: piel bajo la ropa, pantalón bajo la camisa,
+   interior de la boca, pelo bajo la gorra.
+3. `malla.rs` baja los triángulos a tres niveles de detalle y reparte cada
+   nivel en su textura.
+4. El propio generador pinta esas texturas con su color y su relieve
+   (`Renderer::bake`, del parche). Encima van las cejas, la barba y el pelo
+   corto; el pelo largo es un casco pintado más tiras sueltas (`pelo.rs`).
+5. `esqueleto.rs` le pone el esqueleto de Rocketbox a su medida y le copia sus
+   animaciones (`walk`, `idle_breathe`, `stroll`). La velocidad de la marcha se
+   ajusta al largo de sus piernas y cada clip se baja hasta que las suelas tocan
+   el suelo.
+6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
+   `manifiesto.json`, de donde el juego saca quién hay y a qué velocidad anda.
+
+## Límites
+
+- Triángulos: 15000 / 5000 / 2500 por nivel. Memoria de texturas: ~6,6 MB por
+  persona y 206 MB entre todas.
+- La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
+  fabrica con expresión neutra.
+- Las faldas siguen a las piernas, sin vuelo propio.
+
+## Generador y parche
+
+`generador.txt` es la versión exacta y `generador.patch` lo que se le añade
+(postura neutra con huesos y pintado de texturas). Para subir de versión:
+cambia `generador.txt`, borra `.cache/npcs/face-generator-rust` y vuelve a
+lanzar `fabrica.sh`; si el parche no entra, hay que rehacerlo.
+
+El generador es GPL-2.0, y por eso esta herramienta también lo es y tiene su
+propio espacio de Cargo: el juego no enlaza ni una cosa ni la otra. Las
+atribuciones de lo que contienen los modelos están en
+[`assets/npcs/CREDITS.md`](../../assets/npcs/CREDITS.md).

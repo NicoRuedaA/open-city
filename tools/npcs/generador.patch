@@ -1,0 +1,880 @@
+diff --git i/crates/body-core/src/anatomy.rs w/crates/body-core/src/anatomy.rs
+index d10766d..af74e25 100644
+--- i/crates/body-core/src/anatomy.rs
++++ w/crates/body-core/src/anatomy.rs
+@@ -204,7 +204,19 @@ impl Anatomy {
+         if pose == Pose::Standing {
+             self.rest_arms(data, profile, &mut turns, Stance::of(profile));
+         }
+-        let turns = &turns;
++        self.posed(data, &turns).0
++    }
++
++    /// Straight and with hanging arms, the same for everybody: what a skeleton
++    /// is tied to. Also the turn of every joint, and where the joints are.
++    pub fn neutral(&self, data: &Data) -> (Vec<Transform>, Vec<[f32; 4]>, Vec<Vec3>) {
++        let turns = &data.poses[Pose::Standing as usize];
++        let turns = raise_shoulders(data, &self.joints, self.with_room(data, turns));
++        let (points, places) = self.posed(data, &turns);
++        (points, turns, places)
++    }
++
++    fn posed(&self, data: &Data, turns: &[[f32; 4]]) -> (Vec<Transform>, Vec<Vec3>) {
+         let places = self.places(data, turns);
+         let back = sub(self.joints[joint::HEAD], places[joint::HEAD]);
+         let parts: Vec<Transform> = data
+@@ -241,7 +253,7 @@ impl Anatomy {
+                 transform.0[1][3] += 0.8 * near;
+             }
+         }
+-        result
++        (result, places.iter().map(|&place| add(place, back)).collect())
+     }
+ 
+     /// Whoever moves is seen at one of three moments of a step, which is longer
+diff --git i/crates/body-core/src/lib.rs w/crates/body-core/src/lib.rs
+index aa7d996..0df7171 100644
+--- i/crates/body-core/src/lib.rs
++++ w/crates/body-core/src/lib.rs
+@@ -126,6 +126,26 @@ pub struct Figure {
+     pub scale: f64,
+ }
+ 
++/// What moves a figure: for programs that animate it.
++#[derive(Clone, Debug)]
++pub struct Rig {
++    /// Joint above each one.
++    pub parents: Vec<Option<usize>>,
++    /// Place of the joints before the pose, and in it.
++    pub rest: Vec<[f64; 3]>,
++    pub joints: Vec<[f64; 3]>,
++    /// Turn of the joints from the rest to the pose (quaternion x, y, z, w).
++    pub turns: Vec<[f32; 4]>,
++    /// Points of the skin in the pose: those of the head, then the body.
++    pub points: Vec<[f64; 3]>,
++    /// Distance along the arm and height over the ground on the average body.
++    pub places: Vec<[f32; 2]>,
++    /// Joints that every point follows, and how much. Empty for the head.
++    pub follows: Vec<Vec<(usize, f32)>>,
++    /// How much of the generated head the points of the head keep.
++    pub share: Vec<f32>,
++}
++
+ /// Makes bodies. Building one takes a moment, so share it.
+ pub struct BodyGenerator {
+     data: Data,
+@@ -194,7 +214,48 @@ impl BodyGenerator {
+     }
+ 
+     pub fn generate_with(&self, faces: &FaceGenerator, profile: &Profile, look: Look) -> Figure {
+-        self.dressed(faces, profile, look).0
++        self.dressed(faces, profile, look, false).0
++    }
++
++    /// A figure in a straight pose that is the same for everybody, and what it
++    /// takes to move it. The pose of the look is not used.
++    pub fn rigged(&self, faces: &FaceGenerator, profile: &Profile, look: Look) -> (Figure, Rig) {
++        let look = Look {
++            pose: Pose::Standing,
++            ..look
++        };
++        let (figure, points, _) = self.dressed(faces, profile, look, true);
++        let Bare {
++            anatomy, shift, ..
++        } = self.bare(faces, profile, look, true);
++        let (_, turns, places) = anatomy.neutral(&self.data);
++        let mut own = vec![[0.0, 0.0, 0.0, 1.0]; places.len()];
++        for (&joint, &turn) in self.data.parts.iter().zip(&turns) {
++            // Some joints have a second part, for the twist.
++            if own[joint] == [0.0, 0.0, 0.0, 1.0] {
++                own[joint] = turn;
++            }
++        }
++        let follows = self.numbers.iter().map(|&number| {
++            let Some((parts, shares)) = self.data.follows.get(number as usize) else {
++                return Vec::new();
++            };
++            (parts.iter().zip(shares))
++                .filter(|(_, share)| **share > 0)
++                .map(|(&part, &share)| (self.data.parts[part as usize], f32::from(share) / 255.0))
++                .collect()
++        });
++        let rig = Rig {
++            parents: self.data.parents.clone(),
++            rest: anatomy.joints.clone(),
++            joints: places.iter().map(|&place| math::add(place, shift)).collect(),
++            turns: own,
++            points,
++            places: self.data.places.clone(),
++            follows: follows.collect(),
++            share: self.data.share.clone(),
++        };
++        (figure, rig)
+     }
+ 
+     /// A player, and the points of the skin under the clothes with their
+@@ -204,6 +265,7 @@ impl BodyGenerator {
+         faces: &FaceGenerator,
+         profile: &Profile,
+         look: Look,
++        neutral: bool,
+     ) -> (Figure, Vec<Vec3>, Vec<[f32; 3]>) {
+         let on_the_pitch;
+         let profile = if look.clothes == Clothes::Kit {
+@@ -217,7 +279,8 @@ impl BodyGenerator {
+             pose,
+             face,
+             points,
+-        } = self.bare(faces, profile, look);
++            ..
++        } = self.bare(faces, profile, look, neutral);
+         let normals = smooth_normals(&points, &self.triangles);
+ 
+         // The normals of the standing body, for all of its points.
+@@ -235,7 +298,7 @@ impl BodyGenerator {
+             }
+         }
+ 
+-        let stance = (look.pose == Pose::Standing).then(|| Stance::of(profile));
++        let stance = (look.pose == Pose::Standing && !neutral).then(|| Stance::of(profile));
+         let wearer = Wearer {
+             touching: [0, 1].map(|side| stance.is_some_and(|stance| stance.touches(side))),
+             data: &self.data,
+@@ -262,9 +325,12 @@ impl BodyGenerator {
+     }
+ 
+     /// The shape of a player in a pose, before the clothes.
+-    fn bare(&self, faces: &FaceGenerator, profile: &Profile, look: Look) -> Bare {
++    fn bare(&self, faces: &FaceGenerator, profile: &Profile, look: Look, neutral: bool) -> Bare {
+         let anatomy = Anatomy::of(&self.data, profile, faces.head_ends(profile));
+-        let pose = anatomy.pose(&self.data, look.pose, profile);
++        let pose = match neutral {
++            true => anatomy.neutral(&self.data).0,
++            false => anatomy.pose(&self.data, look.pose, profile),
++        };
+         let posed: Vec<Vec3> = anatomy
+             .points
+             .iter()
+@@ -291,6 +357,7 @@ impl BodyGenerator {
+             anatomy,
+             pose,
+             face,
++            shift,
+         }
+     }
+ }
+@@ -302,6 +369,8 @@ struct Bare {
+     face: Face,
+     /// All points of the skin, in the pose.
+     points: Vec<Vec3>,
++    /// How far the body moved to meet the neck.
++    shift: Vec3,
+ }
+ 
+ #[cfg(test)]
+@@ -376,7 +445,7 @@ mod tests {
+         profile: &Profile,
+         look: Look,
+     ) -> ([Sunk; 24], Sunk) {
+-        let (figure, points, normals) = generator.dressed(faces, profile, look);
++        let (figure, points, normals) = generator.dressed(faces, profile, look, false);
+         let shoes = through(&figure.body);
+         let trunk = Trunk::new(generator, &points);
+         let cell = |p: Vec3| p.map(|value| (value / 0.03).floor() as i32);
+@@ -513,7 +582,7 @@ mod tests {
+             face,
+             points,
+             ..
+-        } = bodies.bare(faces, profile, look);
++        } = bodies.bare(faces, profile, look, false);
+         let base = points[bodies.triangles[0][0] as usize];
+         let volume = bodies.triangles.iter().map(|triangle| {
+             let [a, b, c] = triangle.map(|v| math::sub(points[v as usize], base));
+diff --git i/crates/face-render/shaders/mesh.frag w/crates/face-render/shaders/mesh.frag
+index 70facb5..d18a95b 100644
+--- i/crates/face-render/shaders/mesh.frag
++++ w/crates/face-render/shaders/mesh.frag
+@@ -15,6 +15,9 @@ layout(location = 13) in vec2 vFacialHair; // skin: beard and brow root density
+ layout(location = 0) out vec4 color;
+ layout(location = 1) out vec4 scattered; // light on the skin times the luminance of its color, and that luminance
+ 
++#ifdef BAKE
++layout(location = 14) in vec4 vTangent;
++#endif
+ const float PI = 3.14159265;
+ // Scatter scale: the physical profile is very narrow at portrait scale, so its
+ // distances are scaled (Penner's curvature scale); the result stays subtle.
+@@ -1036,7 +1039,12 @@ float softbox(vec3 direction, vec3 axis, vec2 halfSize) {
+ }
+ void main() {
+   scattered = vec4(0.0);
++#ifdef BAKE
++  // Every place is seen straight on, from right before it.
++  vec3 viewDirection = safeNormalize(vViewNormal, vec3(0.0, 0.0, 1.0));
++#else
+   vec3 viewDirection = safeNormalize(-vViewPosition, vec3(0.0, 0.0, 1.0));
++#endif
+   vec3 normal = safeNormalize(vViewNormal, viewDirection);
+   float facing = dot(normal, viewDirection) > 0.0 ? 1.0 : -1.0;
+   normal = faceforward(normal, -viewDirection, normal);
+@@ -1097,7 +1105,9 @@ void main() {
+     return;
+   }
+   if (uComponent == 0) {
++#ifndef BAKE
+     if (overCollar(vObject) < (uSkinDetail2.z > 0.5 ? -0.004 : -0.001)) discard;
++#endif
+     float variation = noise3(vObject * 900.0) * 0.6 + noise3(vObject * 180.0) * 0.4;
+     // Subpixel pore detail fades out rather than sparkling in gallery thumbnails.
+     float footprint = max(length(dFdx(vObject)), length(dFdy(vObject)));
+@@ -1286,7 +1296,9 @@ void main() {
+     if (wet > 0.0 || vB.w > 0.25) {
+       int eye = nearestEye(vObject);
+       float gap = eyeEnvelopeGap(eye, vObject);
++#ifndef BAKE
+       if (gap < 0.00008) discard;
++#endif
+       // In the concave lid/eye corner the tear meniscus fills the crevice:
+       // near the eyeball the lining takes the meniscus orientation (out of
+       // the eye opening) instead of its rolled, light-facing-away normal,
+@@ -1785,7 +1797,9 @@ void main() {
+     // vSurface.y where sleeves or legs end (the way to the side on shoes),
+     // vEyeMask.x the distance to the collar, vTemplate the color.
+     // Raised arms go above the collar.
++#ifndef BAKE
+     if (vUv.x < 0.0 && vEyeMask.x > -0.5 && overCollar(vObject) > 0.0) discard;
++#endif
+     int material = int(vSurface.x + 0.5);
+     float along = vUv.x, height = vUv.y;
+     bareBody = material == 0;
+@@ -2313,6 +2327,22 @@ void main() {
+     normal = safeNormalize(mix(normal, open, turned), normal);
+     geometricNormal = safeNormalize(mix(geometricNormal, open, turned), geometricNormal);
+   }
++#ifdef BAKE
++  // Always so: the compiler wants a way to the rest.
++  if (uComponent >= 0) {
++    vec3 own = mix(albedo, metalColor, metal) * occlusion;
++    if (any(isnan(own)) || any(isinf(own))) own = uSkin;
++    vec3 across = cross(vViewNormal, vTangent.xyz) * vTangent.w;
++    vec3 turned = vec3(dot(normal, vTangent.xyz), dot(normal, across), dot(normal, vViewNormal));
++    if (any(isnan(turned)) || any(isinf(turned))) turned = vec3(0.0, 0.0, 1.0);
++    turned = safeNormalize(turned, vec3(0.0, 0.0, 1.0));
++    float shade = clamp(max(vSurface.z, aoFloor), 0.0, 1.0) * (1.0 - cavity * 0.4);
++    // Covered places have an alpha from one on.
++    color = vec4(clamp(own, 0.0, 1.0), 1.0 + clamp(metal, 0.0, 1.0));
++    scattered = vec4(turned.xy, clamp(roughness, 0.03, 1.0), shade);
++    return;
++  }
++#endif
+   vec3 mirrorNormal = safeNormalize(normal - pits * 0.5, normal);
+   float nv = max(dot(normal, viewDirection), 1e-3);
+   float bakedOcclusion = mix(max(clamp(vSurface.z, 0.0, 1.0), aoFloor), 0.6, lipInside);
+diff --git i/crates/face-render/shaders/mesh.vert w/crates/face-render/shaders/mesh.vert
+index 8d6e29a..0c1bc14 100644
+--- i/crates/face-render/shaders/mesh.vert
++++ w/crates/face-render/shaders/mesh.vert
+@@ -36,6 +36,12 @@ float bakedOcclusion(int index) {
+   int width = textureSize(uAoTexture, 0).x;
+   return texelFetch(uAoTexture, ivec2(index % width, index / width), 0).r;
+ }
++#ifdef BAKE
++// Place on the atlas; number of the vertex, for the shade; tangent.
++layout(location = 12) in vec4 aBake;
++layout(location = 13) in vec4 aTangent;
++layout(location = 14) out vec4 vTangent;
++#endif
+ void main() {
+   vec3 position = aPosition;
+   float coverage = 1.0;
+@@ -57,8 +63,13 @@ void main() {
+   vWorldNormal = aNormal;
+   vTemplate = aTemplate;
+   float occlusion = 1.0;
++#ifdef BAKE
++  occlusion = bakedOcclusion(uAo.x + int(aBake.z + 0.5));
++  vTangent = aTangent;
++#else
+   if (uAo.y == 1 && uAo.x >= 0) occlusion = bakedOcclusion(uAo.x + int(gl_VertexIndex));
+   else if (uAo.y == 1 && uAo.x == -1) occlusion = bakedOcclusion(int(aAoIndex + 0.5)) * mix(uStrandRootFactor, 1.0, aUv.y);
++#endif
+   vSurface = uStrand == 1 ? vec4(aSurface.z, 0.0, occlusion, 0.0) : vec4(aSurface.xy, occlusion, aAoIndex);
+   vEyeMask = uStrand == 1 ? vec2(coverage, aSurface.y) : aSurface.zw;
+   vFacialHair = aFacialHair;
+@@ -70,4 +81,7 @@ void main() {
+   vE = mix(uFieldMin[4], uFieldMax[4], aFieldE);
+   gl_Position = uProjection * view;
+   gl_Position = targetClip(gl_Position);
++#ifdef BAKE
++  gl_Position = vec4(aBake.x * 2.0 - 1.0, 1.0 - aBake.y * 2.0, 0.5, 1.0);
++#endif
+ }
+diff --git i/crates/face-render/src/bake.rs w/crates/face-render/src/bake.rs
+new file mode 100644
+index 0000000..900bcb7
+--- /dev/null
++++ w/crates/face-render/src/bake.rs
+@@ -0,0 +1,280 @@
++//! Writing the look of a figure down on an atlas, for programs that draw it
++//! with their own lights.
++
++use face_core::{Face, HeadTopology, Mesh};
++use glam::DMat4;
++use wgpu::util::DeviceExt;
++use wgpu::{BindingResource, Color, LoadOp, StoreOp, TextureUsages};
++
++use crate::lighting::{Lighting, Volume, light_matrix, place_harmonics};
++use crate::model::{MeshVertex, head_vertices, index_buffer, solid_vertices};
++use crate::pipelines::{DEPTH_FORMAT, SCENE_FORMAT};
++use crate::places::Place;
++use crate::portrait::{FaceModel, Renderer, Surroundings, texture};
++use crate::uniforms::{Arena, Uniforms};
++
++/// What a part is made of; the numbers are those of the shader.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++#[repr(i32)]
++pub enum Component {
++    Skin = 0,
++    Eye = 1,
++    Teeth = 2,
++    Tongue = 3,
++    Frame = 7,
++    Bun = 9,
++    Hat = 15,
++    Body = 16,
++}
++
++/// Triangles of one material, and where they go.
++pub struct AtlasPart<'a> {
++    pub component: Component,
++    /// Vertices of the generated mesh that these are.
++    pub vertices: &'a [u32],
++    /// Place on the atlas (0 to 1).
++    pub places: &'a [[f32; 2]],
++    /// Tangent, and the side of the third axis.
++    pub tangents: &'a [[f32; 4]],
++    pub indices: &'a [u32],
++}
++
++/// Pixels, top row first.
++pub struct Atlas {
++    /// Linear color; the last number is 0 where there is nothing, and 1 plus
++    /// the share of metal elsewhere.
++    pub color: Vec<[f32; 4]>,
++    /// Two axes of the normal against the tangent, roughness and soft shade.
++    pub relief: Vec<[f32; 4]>,
++}
++
++fn wide([low, high]: [u8; 2]) -> f32 {
++    let bits = u16::from_le_bytes([low, high]);
++    let (exponent, fraction) = (i32::from(bits >> 10 & 31), f32::from(bits & 1023));
++    let value = match exponent {
++        0 => fraction / 16_777_216.0,
++        _ => (1.0 + fraction / 1024.0) * 2f32.powi(exponent - 15),
++    };
++    if bits >> 15 == 1 { -value } else { value }
++}
++
++impl Renderer {
++    /// Write the look of parts of a figure down. Faces need traits and extras,
++    /// as those of citizens.
++    pub fn bake(
++        &self,
++        topology: &HeadTopology,
++        model: &FaceModel,
++        face: &Face,
++        body: &Mesh,
++        size: u32,
++        parts: &[AtlasPart],
++    ) -> Atlas {
++        let FaceModel {
++            face: data,
++            occlusion,
++        } = model;
++        let device = &self.device;
++        let program = &self.programs.bake;
++        let lighting = Lighting::default();
++        let around = self.surroundings[lighting as usize].get_or_init(|| {
++            let place = Place::load(device, &self.queue, lighting);
++            let drawn = &self.diffuse[lighting as usize];
++            let (diffuse, brightness) = place_harmonics(lighting, &place, drawn);
++            Surroundings {
++                place,
++                diffuse,
++                brightness,
++            }
++        });
++        let setup = lighting.setup();
++        let [key, rim] = [setup.key_direction(), setup.rim_direction()];
++        let mut look: Uniforms = data.look.clone();
++        let plain = DMat4::IDENTITY.to_cols_array();
++        look.set("uProjection", &plain)
++            .set("uView", &plain)
++            .set("uCameraPosition", &[0.0, 0.0, 1.0])
++            .set("uViewport", &[f64::from(size); 2])
++            .set(
++                "uKeyLightMatrix",
++                &light_matrix(key, &Volume::HEAD).to_cols_array(),
++            )
++            .set(
++                "uRimLightMatrix",
++                &light_matrix(rim, &Volume::HEAD).to_cols_array(),
++            )
++            .set("uShadowParams", &[0.0; 4])
++            .set("uRimShadowParams", &[0.0; 4])
++            .set("uPlaceMap", &[0.0; 4])
++            .set("uTake", &[-1.0, 0.0])
++            .set("uStrandRootFactor", &[0.55])
++            .set("uStrandMinPixels", &[0.75])
++            .set("uSkinLutCurvature", &[1.0]);
++        setup.set_lights(&mut look, &around.diffuse, 1.0);
++        setup.set_environment(&mut look);
++
++        let mut arena = Arena::default();
++        let head = head_vertices(topology, face);
++        let blocks = &data.blocks;
++        let draws: Vec<_> = (parts.iter())
++            .filter(|part| !part.indices.is_empty())
++            .map(|part| {
++                let of = |mesh: Option<&Mesh>| mesh.map(solid_vertices).unwrap_or_default();
++                let (own, first) = match part.component {
++                    Component::Skin | Component::Eye | Component::Teeth | Component::Tongue => {
++                        (None, 0)
++                    }
++                    Component::Frame => {
++                        let frames = face.glasses.as_ref().map(|glasses| &glasses.frames);
++                        (Some(of(frames)), blocks.frames)
++                    }
++                    Component::Bun => (Some(of(face.bun.as_ref())), blocks.bun),
++                    Component::Hat => {
++                        (Some(of(face.hat.as_ref().map(|hat| &hat.mesh))), blocks.hat)
++                    }
++                    Component::Body => (Some(of(Some(body))), blocks.bust),
++                };
++                let all: &[MeshVertex] = own.as_deref().unwrap_or(&head);
++                let vertices: Vec<MeshVertex> =
++                    part.vertices.iter().map(|&v| all[v as usize]).collect();
++                let more: Vec<[f32; 8]> = (part.vertices.iter())
++                    .zip(part.places)
++                    .zip(part.tangents)
++                    .map(|((&v, &[x, y]), &[a, b, c, d])| [x, y, v as f32, 0.0, a, b, c, d])
++                    .collect();
++                let buffer = |contents| {
++                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
++                        label: Some("face atlas"),
++                        contents,
++                        usage: wgpu::BufferUsages::VERTEX,
++                    })
++                };
++                look.set_int("uComponent", &[part.component as i32])
++                    .set_int("uAo", &[first as i32, 1])
++                    .set_int("uStrand", &[0]);
++                (
++                    buffer(bytemuck::cast_slice(&vertices)),
++                    buffer(bytemuck::cast_slice(&more)),
++                    index_buffer(device, part.indices),
++                    part.indices.len() as u32,
++                    arena.push(&look),
++                )
++            })
++            .collect();
++
++        let uniforms = arena.upload(device);
++        // No light, so no shadows either.
++        let depth = texture(
++            device,
++            [16; 2],
++            DEPTH_FORMAT,
++            1,
++            TextureUsages::TEXTURE_BINDING,
++        )
++        .create_view(&Default::default());
++        let view_of = BindingResource::TextureView;
++        let inputs = [
++            BindingResource::Sampler(&self.samplers.nearest),
++            BindingResource::Sampler(&self.samplers.linear),
++            BindingResource::Sampler(&self.samplers.compare),
++            view_of(occlusion),
++            view_of(&depth),
++            view_of(&depth),
++            view_of(&depth),
++            view_of(&self.skin_table),
++            view_of(&self.skin_scan.relief),
++            view_of(&self.skin_scan.tone),
++            view_of(&around.place.texture),
++            BindingResource::Sampler(&self.samplers.around),
++            view_of(&self.skin_scan.ages),
++            view_of(&self.skin_scan.irises),
++            view_of(&self.skin_scan.micro),
++            BindingResource::Sampler(&self.samplers.tiles),
++            view_of(&self.skin_scan.hats),
++            view_of(&self.skin_scan.wrinkles),
++            view_of(&self.skin_scan.fabrics),
++            view_of(&self.skin_scan.marks),
++            view_of(&self.skin_scan.more_irises),
++        ];
++        let bindings = self.bind(&self.pipelines.layouts.scene, program, &uniforms, &inputs);
++        let images = [0, 1].map(|_| {
++            texture(
++                device,
++                [size; 2],
++                SCENE_FORMAT,
++                1,
++                TextureUsages::COPY_SRC,
++            )
++        });
++        let views = images
++            .each_ref()
++            .map(|image| image.create_view(&Default::default()));
++        let mut encoder = device.create_command_encoder(&Default::default());
++        {
++            let targets = views.each_ref().map(|view| {
++                Some(wgpu::RenderPassColorAttachment {
++                    view,
++                    depth_slice: None,
++                    resolve_target: None,
++                    ops: wgpu::Operations {
++                        load: LoadOp::Clear(Color::TRANSPARENT),
++                        store: StoreOp::Store,
++                    },
++                })
++            });
++            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
++                label: Some("face atlas"),
++                color_attachments: &targets,
++                ..Default::default()
++            });
++            pass.set_pipeline(&self.pipelines.bake);
++            for (vertices, more, indices, count, uniforms) in &draws {
++                pass.set_bind_group(0, &bindings, &[*uniforms]);
++                pass.set_vertex_buffer(0, vertices.slice(..));
++                pass.set_vertex_buffer(1, more.slice(..));
++                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
++                pass.draw_indexed(0..*count, 0, 0..1);
++            }
++        }
++        let stride = (size * 8).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
++        let buffers = images.each_ref().map(|image| {
++            let buffer = device.create_buffer(&wgpu::BufferDescriptor {
++                label: Some("face atlas readback"),
++                size: u64::from(stride) * u64::from(size),
++                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
++                mapped_at_creation: false,
++            });
++            encoder.copy_texture_to_buffer(
++                image.as_image_copy(),
++                wgpu::TexelCopyBufferInfo {
++                    buffer: &buffer,
++                    layout: wgpu::TexelCopyBufferLayout {
++                        offset: 0,
++                        bytes_per_row: Some(stride),
++                        rows_per_image: None,
++                    },
++                },
++                image.size(),
++            );
++            buffer
++        });
++        self.queue.submit([encoder.finish()]);
++        for buffer in &buffers {
++            buffer.map_async(wgpu::MapMode::Read, .., |result| {
++                result.expect("the graphics card stopped responding");
++            });
++        }
++        device
++            .poll(wgpu::PollType::wait_indefinitely())
++            .expect("the graphics card stopped responding");
++        let [color, relief] = buffers.map(|buffer| {
++            let mapped = buffer.get_mapped_range(..).expect("mapped atlas");
++            mapped
++                .chunks(stride as usize)
++                .flat_map(|row| row[..size as usize * 8].chunks(8))
++                .map(|pixel| [0, 1, 2, 3].map(|k| wide([pixel[k * 2], pixel[k * 2 + 1]])))
++                .collect()
++        });
++        Atlas { color, relief }
++    }
++}
+diff --git i/crates/face-render/src/lib.rs w/crates/face-render/src/lib.rs
+index 42dc9b2..aa4661f 100644
+--- i/crates/face-render/src/lib.rs
++++ w/crates/face-render/src/lib.rs
+@@ -17,6 +17,7 @@
+ //! let rgba = renderer.read(&texture).wait(&device).unwrap();
+ //! ```
+ 
++mod bake;
+ mod camera;
+ mod casters;
+ mod lighting;
+@@ -30,6 +31,7 @@ mod scan;
+ mod shaders;
+ mod uniforms;
+ 
++pub use bake::{Atlas, AtlasPart, Component};
+ pub use camera::{Camera, Framing, View};
+ pub use lighting::Lighting;
+ pub use portrait::{FaceModel, Renderer};
+diff --git i/crates/face-render/src/model.rs w/crates/face-render/src/model.rs
+index 45ea724..74eb86e 100644
+--- i/crates/face-render/src/model.rs
++++ w/crates/face-render/src/model.rs
+@@ -102,6 +102,20 @@ pub fn index_buffer(device: &wgpu::Device, indices: &[u32]) -> wgpu::Buffer {
+     )
+ }
+ 
++pub fn solid_vertices(mesh: &Mesh) -> Vec<MeshVertex> {
++    (0..mesh.positions.len())
++        .map(|vertex| MeshVertex {
++            position: mesh.positions[vertex],
++            normal: mesh.normals[vertex],
++            uv: mesh.uvs[vertex],
++            surface: mesh.surface.get(vertex).copied().unwrap_or_default(),
++            template: mesh.colors.get(vertex).copied().unwrap_or_default(),
++            root: mesh.roots.get(vertex).map_or(0.0, |&root| root as f32),
++            ..Default::default()
++        })
++        .collect()
++}
++
+ /// Mesh ready to draw.
+ pub struct Solid {
+     pub vertices: wgpu::Buffer,
+@@ -112,17 +126,7 @@ pub struct Solid {
+ 
+ impl Solid {
+     fn new(device: &wgpu::Device, mesh: &Mesh) -> Self {
+-        let vertices: Vec<MeshVertex> = (0..mesh.positions.len())
+-            .map(|vertex| MeshVertex {
+-                position: mesh.positions[vertex],
+-                normal: mesh.normals[vertex],
+-                uv: mesh.uvs[vertex],
+-                surface: mesh.surface.get(vertex).copied().unwrap_or_default(),
+-                template: mesh.colors.get(vertex).copied().unwrap_or_default(),
+-                root: mesh.roots.get(vertex).map_or(0.0, |&root| root as f32),
+-                ..Default::default()
+-            })
+-            .collect();
++        let vertices = solid_vertices(mesh);
+         Self {
+             vertices: vertex_buffer(device, &vertices),
+             indices: index_buffer(device, &mesh.indices),
+@@ -394,6 +398,25 @@ fn shade(color: Rgb) -> [f64; 3] {
+     color.channels().map(|channel| f64::from(channel) / 255.0)
+ }
+ 
++pub fn head_vertices(topology: &HeadTopology, face: &Face) -> Vec<MeshVertex> {
++        (0..topology.vertex_count)
++            .map(|vertex| {
++                let ([crease, curvature], [lash, wet]) =
++                    (face.surface[vertex], topology.eye_masks[vertex]);
++                MeshVertex {
++                    position: face.positions[vertex],
++                    normal: face.normals[vertex],
++                    uv: topology.uvs[vertex],
++                    fields: topology.fields[vertex],
++                    surface: [crease, curvature, lash, wet],
++                    template: topology.template[vertex],
++                    root: topology.thickness[vertex],
++                    facial_density: face.facial_density[vertex],
++                }
++            })
++            .collect()
++}
++
+ /// Static inputs shared by every face.
+ pub struct Loader<'a> {
+     pub device: &'a wgpu::Device,
+@@ -526,25 +549,8 @@ impl Loader<'_> {
+     }
+ 
+     fn head(&self, face: &Face) -> Vec<MeshVertex> {
+-        let topology = self.topology;
+-        (0..topology.vertex_count)
+-            .map(|vertex| {
+-                let ([crease, curvature], [lash, wet]) =
+-                    (face.surface[vertex], topology.eye_masks[vertex]);
+-                MeshVertex {
+-                    position: face.positions[vertex],
+-                    normal: face.normals[vertex],
+-                    uv: topology.uvs[vertex],
+-                    fields: topology.fields[vertex],
+-                    surface: [crease, curvature, lash, wet],
+-                    template: topology.template[vertex],
+-                    root: topology.thickness[vertex],
+-                    facial_density: face.facial_density[vertex],
+-                }
+-            })
+-            .collect()
++        head_vertices(self.topology, face)
+     }
+-
+     fn strands(&self, mesh: &StrandMesh, pigment: &Pigment, style: StrandStyle) -> Strands {
+         let base = linear(if style.real > 0.5 {
+             living_hair(pigment.base)
+diff --git i/crates/face-render/src/pipelines.rs w/crates/face-render/src/pipelines.rs
+index d40509a..11da077 100644
+--- i/crates/face-render/src/pipelines.rs
++++ w/crates/face-render/src/pipelines.rs
+@@ -124,6 +124,16 @@ const NEIGHBORS: VertexBufferLayout = VertexBufferLayout {
+     ],
+ };
+ 
++/// Place on an atlas and number of the vertex, and the tangent.
++const ATLAS: VertexBufferLayout = VertexBufferLayout {
++    array_stride: 32,
++    step_mode: VertexStepMode::Vertex,
++    attributes: &[
++        attribute(12, VertexFormat::Float32x4, 0),
++        attribute(13, VertexFormat::Float32x4, 16),
++    ],
++};
++
+ /// Depth-only pipelines for one kind of shadow map.
+ pub struct ShadowPipelines {
+     pub mesh: wgpu::RenderPipeline,
+@@ -163,6 +173,7 @@ pub struct Pipelines {
+     pub smooth: wgpu::RenderPipeline,
+     pub depth_copy: wgpu::RenderPipeline,
+     pub add: wgpu::RenderPipeline,
++    pub bake: wgpu::RenderPipeline,
+     pub scatter: wgpu::RenderPipeline,
+     pub scatter_finish: wgpu::RenderPipeline,
+     pub blur: wgpu::RenderPipeline,
+@@ -177,6 +188,7 @@ struct Setup<'a> {
+     vertex: (&'a wgpu::ShaderModule, &'a str),
+     fragment: (&'a wgpu::ShaderModule, &'a str),
+     buffer: Option<VertexBufferLayout<'a>>,
++    more: Option<VertexBufferLayout<'a>>,
+     topology: PrimitiveTopology,
+     color: Option<TextureFormat>,
+     /// A second image of the same format.
+@@ -197,6 +209,7 @@ impl<'a> Setup<'a> {
+             vertex: (&program.vertex, "main"),
+             fragment: (&program.fragment, "main"),
+             buffer: None,
++            more: None,
+             topology: PrimitiveTopology::TriangleList,
+             color: None,
+             pair: false,
+@@ -228,7 +241,9 @@ impl<'a> Setup<'a> {
+                 module: self.vertex.0,
+                 entry_point: Some(self.vertex.1),
+                 compilation_options: Default::default(),
+-                buffers: self.buffer.map(Some).as_slice(),
++                buffers: &(self.buffer.into_iter().chain(self.more))
++                    .map(Some)
++                    .collect::<Vec<_>>(),
+             },
+             primitive: wgpu::PrimitiveState {
+                 topology: self.topology,
+@@ -471,6 +486,14 @@ impl Pipelines {
+                 ..Setup::new("face takes", &programs.blur, &layouts.add)
+             }
+             .build(device),
++            bake: Setup {
++                buffer: Some(MESH_VERTEX),
++                more: Some(ATLAS),
++                color: Some(SCENE_FORMAT),
++                pair: true,
++                ..Setup::new("face atlas", &programs.bake, &layouts.scene)
++            }
++            .build(device),
+             scatter: screen("face scattering", &programs.scatter, SCENE_FORMAT),
+             scatter_finish: Setup {
+                 color: Some(SCENE_FORMAT),
+diff --git i/crates/face-render/src/portrait.rs w/crates/face-render/src/portrait.rs
+index b958b44..894a06a 100644
+--- i/crates/face-render/src/portrait.rs
++++ w/crates/face-render/src/portrait.rs
+@@ -68,14 +68,14 @@ pub(crate) struct Samplers {
+ }
+ 
+ /// A photographed place with its light.
+-struct Surroundings {
+-    place: Place,
+-    diffuse: [f64; 27],
+-    brightness: f64,
++pub(crate) struct Surroundings {
++    pub(crate) place: Place,
++    pub(crate) diffuse: [f64; 27],
++    pub(crate) brightness: f64,
+ }
+ 
+ /// Images whose size depends on the portrait.
+-struct Targets {
++pub(crate) struct Targets {
+     /// Made for whole players.
+     figure: bool,
+     width: u32,
+@@ -97,7 +97,7 @@ struct Targets {
+     glow: [wgpu::Texture; 2],
+ }
+ 
+-fn texture(
++pub(crate) fn texture(
+     device: &wgpu::Device,
+     [width, height]: [u32; 2],
+     format: TextureFormat,
+@@ -175,20 +175,20 @@ pub struct Renderer {
+     pub(crate) head_indices: wgpu::Buffer,
+     pub(crate) head_neighbors: wgpu::Buffer,
+     pub(crate) occlusion_depths: [wgpu::Texture; 2],
+-    skin_table: TextureView,
+-    scatter_kernel: Vec<f64>,
+-    skin_scan: SkinScan,
++    pub(crate) skin_table: TextureView,
++    pub(crate) scatter_kernel: Vec<f64>,
++    pub(crate) skin_scan: SkinScan,
+     /// Diffuse surroundings of every [`Lighting`].
+-    diffuse: [[f64; 27]; Lighting::ALL.len()],
++    pub(crate) diffuse: [[f64; 27]; Lighting::ALL.len()],
+     /// Loaded when a portrait is first taken there.
+-    surroundings: [OnceLock<Surroundings>; Lighting::ALL.len()],
+-    targets: Option<Targets>,
++    pub(crate) surroundings: [OnceLock<Surroundings>; Lighting::ALL.len()],
++    pub(crate) targets: Option<Targets>,
+ }
+ 
+ /// A face in graphics memory, ready to be drawn from any side.
+ pub struct FaceModel {
+-    face: FaceData,
+-    occlusion: TextureView,
++    pub(crate) face: FaceData,
++    pub(crate) occlusion: TextureView,
+ }
+ 
+ /// Focus distance, blur strength and lash visibility for one view.
+diff --git i/crates/face-render/src/shaders.rs w/crates/face-render/src/shaders.rs
+index 5b108bc..39a8880 100644
+--- i/crates/face-render/src/shaders.rs
++++ w/crates/face-render/src/shaders.rs
+@@ -70,6 +70,8 @@ pub struct Programs {
+     pub real: LookPrograms,
+     pub styled: LookPrograms,
+     pub depth: Program,
++    /// Writes colors down on an atlas instead of taking a picture.
++    pub bake: Program,
+     pub occlusion: Program,
+     pub smooth: Program,
+     pub blur: Program,
+@@ -132,6 +134,19 @@ impl Programs {
+             classic: look!("classic/", ""),
+             real: look!("", ""),
+             styled: look!("", "#define STYLED\n"),
++            bake: program(
++                "face atlas",
++                [
++                    source!("scene.bindings.glsl"),
++                    source!("mesh.uniforms.glsl"),
++                ],
++                concat!("#define BAKE\n", include_str!("../shaders/mesh.vert")),
++                &[
++                    "#define BAKE\n#define WHOLE_BODY\n#define STYLED\n",
++                    source!("studio.glsl"),
++                    source!("mesh.frag"),
++                ],
++            ),
+             depth: program(
+                 "face shadows",
+                 ["", source!("depth.uniforms.glsl")],

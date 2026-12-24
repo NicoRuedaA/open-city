@@ -1,0 +1,1177 @@
+//! Fabrica las personas de Open City: el generador inventa a cada una y aquí se
+//! convierte en un modelo como los que el juego ya sabe mover y dibujar.
+//!
+//! La misma lista de semillas da siempre las mismas personas. Ver `README.md`.
+
+mod esqueleto;
+mod glb;
+mod malla;
+mod pelo;
+mod pintura;
+
+use body_core::{BodyGenerator, Clothes, Figure, Look, Material, Pose, Rig};
+use esqueleto::{Donor, Skeleton};
+use face_core::{Detail, Expression, FaceGenerator, Gaze, Presentation, Profile};
+use face_render::{AtlasPart, Component, Renderer, headless};
+use glam::{DVec3, Vec3};
+use malla::{Part, Shape, Vertex, Weights};
+use meshopt::SimplifyVertex;
+use pelo::{Ground, Strand, Tones};
+use pintura::Canvas;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Triángulos de cada pieza en los tres niveles de detalle. Las sumas quedan
+/// por debajo de lo que admite `city_tools validate` (15000, 5000 y 2500).
+struct Budget {
+    skin: usize,
+    eyes: usize,
+    body: usize,
+    frame: usize,
+    hat: usize,
+    bun: usize,
+    shell: usize,
+    /// Tiras de pelo, tramos de cada una y cuánto se ensanchan.
+    cards: (usize, usize, f32),
+    beard: (usize, usize, f32),
+}
+
+const BUDGETS: [Budget; 3] = [
+    Budget {
+        skin: 3400,
+        eyes: 280,
+        body: 6400,
+        frame: 500,
+        hat: 600,
+        bun: 260,
+        shell: 1300,
+        cards: (170, 5, 1.0),
+        beard: (110, 2, 1.0),
+    },
+    Budget {
+        skin: 1050,
+        eyes: 100,
+        body: 2350,
+        frame: 140,
+        hat: 220,
+        bun: 90,
+        shell: 420,
+        cards: (60, 3, 1.7),
+        beard: (30, 2, 1.8),
+    },
+    Budget {
+        skin: 520,
+        eyes: 40,
+        body: 1200,
+        frame: 60,
+        hat: 120,
+        bun: 40,
+        shell: 200,
+        cards: (32, 2, 2.4),
+        beard: (0, 1, 1.0),
+    },
+];
+
+/// Velocidad (m/s) a la que andan las animaciones de los modelos de origen.
+const FEMALE_WALK: f64 = 1.214;
+const MALE_WALK: f64 = 1.012;
+
+/// Por debajo de este largo medio (m) el pelo va solo pintado.
+const SHORT: f32 = 0.012;
+
+/// Lado al que se pintan las texturas: el color se guarda a la mitad y el
+/// relieve a la cuarta parte.
+const BAKED: usize = 2048;
+/// Y las del cuerpo en cada nivel de detalle, con su nombre.
+const SHEETS: [usize; 3] = [2048, 1024, 1024];
+const CLOTHES: [&str; 3] = ["body", "mid", "far"];
+
+/// Alguien del censo.
+struct Person {
+    id: String,
+    seed: u32,
+    profile: Profile,
+    /// Oficio que se le ha dado, si no va a su aire.
+    trade: Option<&'static str>,
+}
+
+/// Oficios que se ven por la calle, con su número en el generador.
+const TRADES: [(u8, &str); 6] = [
+    (4, "builder"),
+    (6, "courier"),
+    (7, "street-cleaner"),
+    (5, "waiter"),
+    (2, "nurse"),
+    (8, "mechanic"),
+];
+
+/// Vecinos de un pueblo español, tantos de cada edad y sexo como en la calle,
+/// pero solo adultos: en el juego se les puede atropellar y disparar.
+fn census(civilians: usize, police: usize) -> Vec<Person> {
+    let adults = |from: u32, ages: std::ops::RangeInclusive<u8>| {
+        (from..).filter_map(move |seed| {
+            let profile = Profile::someone(seed);
+            (!profile.is_minor() && ages.contains(&profile.age())).then_some((seed, profile))
+        })
+    };
+    let mut free = 0;
+    let mut people: Vec<Person> = adults(1000, 18..=85)
+        .take(civilians)
+        .enumerate()
+        .map(|(k, (seed, profile))| {
+            // De los que están en edad, uno de cada cuatro va a trabajar.
+            free += usize::from(profile.age() < 66);
+            let trade = (profile.age() < 66 && free % 4 == 0)
+                .then(|| TRADES[(free / 4 - 1) % TRADES.len()]);
+            Person {
+                id: format!("Vecino_{:02}", k + 1),
+                seed,
+                profile: trade.map_or(profile, |(number, _)| profile.working_as(number)),
+                trade: trade.map(|(_, name)| name),
+            }
+        })
+        .collect();
+    people.extend(
+        adults(9000, 24..=55)
+            .take(police)
+            .enumerate()
+            .map(|(k, (seed, profile))| Person {
+                id: format!("Policia_{:02}", k + 1),
+                seed,
+                profile: profile.working_as(1),
+                trade: Some("police"),
+            }),
+    );
+    people
+}
+
+struct Workshop {
+    faces: FaceGenerator,
+    bodies: BodyGenerator,
+    renderer: Mutex<Renderer>,
+    female: Donor,
+    male: Donor,
+    out: PathBuf,
+    tmp: PathBuf,
+    ktx: PathBuf,
+}
+
+/// Lo que sigue cada punto de la persona.
+struct Binder<'a> {
+    rig: &'a Rig,
+    followers: Vec<usize>,
+    head: usize,
+    chest: usize,
+    /// Puntos de la piel en metros del juego.
+    skin: Vec<Vec3>,
+}
+
+fn strongest(mut list: Vec<(usize, f32)>) -> Weights {
+    list.sort_by_key(|(bone, _)| *bone);
+    list.dedup_by(|b, a| {
+        let same = a.0 == b.0;
+        if same {
+            a.1 += b.1;
+        }
+        same
+    });
+    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+    list.truncate(4);
+    let sum: f32 = list.iter().map(|(_, share)| share).sum();
+    let mut weights: Weights = ([0; 4], [0.0; 4]);
+    for (k, (bone, share)) in list.into_iter().enumerate() {
+        weights.0[k] = bone as u8;
+        weights.1[k] = share / sum;
+    }
+    weights
+}
+
+impl Binder<'_> {
+    fn point(&self, point: usize) -> Vec<(usize, f32)> {
+        let body = &self.rig.follows[point];
+        // De la mandíbula para arriba no hay cuerpo que seguir.
+        let own = match self.rig.share.get(point) {
+            _ if body.is_empty() => 1.0,
+            Some(&share) => share,
+            None => 0.0,
+        };
+        let mut list: Vec<_> = body
+            .iter()
+            .map(|&(joint, share)| (self.followers[joint], share * (1.0 - own)))
+            .collect();
+        list.push((self.head, own));
+        list
+    }
+
+    /// La ropa sigue a la piel que tiene debajo. `along` es la distancia por el
+    /// brazo desde el hombro: evita que una manga se ate al costado.
+    fn cloth(&self, position: Vec3, along: Option<f32>) -> Weights {
+        let mut best = [(f32::MAX, 0usize); 5];
+        for (point, skin) in self.skin.iter().enumerate() {
+            if self.rig.follows[point].is_empty() {
+                continue;
+            }
+            let mut gap = skin.distance_squared(position);
+            if let Some(along) = along {
+                let own = self.rig.places[point][0].max(0.0) - along.max(0.0);
+                gap += own * own * 2.0;
+            }
+            if gap < best[4].0 {
+                best[4] = (gap, point);
+                best.sort_by(|a, b| a.0.total_cmp(&b.0));
+            }
+        }
+        let list = best
+            .iter()
+            .filter(|(gap, _)| *gap < f32::MAX)
+            .flat_map(|&(gap, point)| {
+                let share = 1.0 / (gap + 1e-5);
+                self.point(point)
+                    .into_iter()
+                    .map(move |(bone, own)| (bone, own * share))
+            });
+        strongest(list.collect())
+    }
+
+    /// El pelo sigue a la cabeza, y el que cuelga por debajo de la nuca se queda
+    /// sobre la espalda.
+    fn hair(&self, position: Vec3, neck: f32) -> Weights {
+        let low = ((neck + 0.02 - position.y) / 0.12).clamp(0.0, 1.0) * 0.8;
+        strongest(vec![(self.head, 1.0 - low), (self.chest, low)])
+    }
+}
+
+/// Una persona a medio hacer: las piezas en su máximo detalle.
+struct Pieces {
+    skin: Shape,
+    /// Lo que comparte textura con el cuerpo.
+    others: Vec<Part>,
+}
+
+fn pieces(shop: &Workshop, figure: &Figure, to_game: &dyn Fn(DVec3) -> DVec3) -> Pieces {
+    let topology = shop.faces.topology();
+    let face = &figure.face;
+    let range = |range: &std::ops::Range<u32>| {
+        topology.indices[range.start as usize..range.end as usize]
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .copied()
+    };
+    let head = |v: u32| {
+        let v = v as usize;
+        let place = to_game(DVec3::from(face.positions[v].map(f64::from)));
+        (place, face.normals[v], topology.uvs[v])
+    };
+    let inside = |v: u32| {
+        let (low, high) = topology.field_ranges[1];
+        low + (high - low) * f64::from(topology.fields[v as usize][1]) / 255.0
+    };
+    // Fuera lo que tapa el cuello de la ropa y el interior de la boca, cerrada.
+    let seen = |t: &[u32; 3]| {
+        t.iter().any(|&v| {
+            face.bust
+                .above_collar(face.positions[v as usize].map(f64::from))
+                > -0.012
+        }) && t.iter().any(|&v| inside(v) < 0.75)
+    };
+    let skin = Shape::cut(range(&topology.parts.skin).filter(seen), head);
+
+    let solid = |mesh: &face_core::Mesh| {
+        let triangles = mesh.indices.as_chunks::<3>().0.iter().copied();
+        Shape::cut(triangles, |v| {
+            let v = v as usize;
+            (
+                to_game(DVec3::from(mesh.positions[v].map(f64::from))),
+                mesh.normals[v],
+                mesh.uvs[v],
+            )
+        })
+    };
+    let mut others = vec![];
+    let mut add = |component, shape: Shape, detail| {
+        others.push(Part {
+            component,
+            shape,
+            detail,
+        });
+    };
+    // De los ojos solo asoma la parte de delante.
+    let front = |t: &[u32; 3]| t.iter().all(|&v| face.normals[v as usize][2] > 0.15);
+    add(
+        Component::Eye,
+        Shape::cut(range(&topology.parts.eyes).filter(front), head),
+        5.0,
+    );
+    let bare = |t: &[u32; 3]| figure.body.surface[t[0] as usize][0] as i32 == Material::Skin as i32;
+    let triangles = figure.body.indices.as_chunks::<3>().0;
+    let body = |list: Vec<[u32; 3]>| {
+        Shape::cut(list.into_iter(), |v| {
+            let v = v as usize;
+            let mesh = &figure.body;
+            (
+                to_game(DVec3::from(mesh.positions[v].map(f64::from))),
+                mesh.normals[v],
+                mesh.uvs[v],
+            )
+        })
+    };
+    let own = &figure.body;
+    // La ropa se corta por el cuello, menos sus bordes.
+    let over_collar = |t: &[u32; 3]| {
+        let place = t.map(|v| DVec3::from(own.positions[v as usize].map(f64::from)));
+        t.iter()
+            .all(|&v| own.uvs[v as usize][0] < 0.0 && own.surface[v as usize][2] > -0.5)
+            && face
+                .bust
+                .above_collar(((place[0] + place[1] + place[2]) / 3.0).to_array())
+                > 0.0
+    };
+    // Hasta dónde llegan las mangas y las perneras: la piel de más adentro
+    // sobra, y al moverse asomaría por las axilas.
+    let shoe = |material: i32| [3, 4, 8, 9, 21, 22].contains(&material);
+    let foot = |t: &[u32; 3]| shoe(own.surface[t[0] as usize][0] as i32);
+    let (mut sleeve, mut hem) = (0.0f32, f32::MAX);
+    for (surface, &[along, height]) in own.surface.iter().zip(&own.uvs) {
+        let material = surface[0] as i32;
+        if material == Material::Skin as i32 || shoe(material) {
+            continue;
+        }
+        sleeve = sleeve.max(along);
+        if along < 0.0 {
+            hem = hem.min(height);
+        }
+    }
+    let hidden = |t: &[u32; 3]| {
+        t.iter().all(|&v| {
+            let [along, height] = own.uvs[v as usize];
+            if along > 0.0 {
+                along < sleeve - 0.03
+            } else {
+                height > hem + 0.05
+            }
+        })
+    };
+    // La ropa de arriba va siempre por fuera: el pantalón que tapa sobra.
+    let kind = |v: u32| own.surface[v as usize][0] as i32;
+    let long = (0..own.surface.len() as u32)
+        .filter(|&v| {
+            [1, 5, 12, 13, 14, 15, 16, 17].contains(&kind(v)) && own.uvs[v as usize][0] < 0.0
+        })
+        .map(|v| own.uvs[v as usize][1])
+        .fold(f32::MAX, f32::min);
+    let skirt = own
+        .surface
+        .iter()
+        .any(|surface| [19, 20].contains(&(surface[0] as i32)));
+    let tucked = |t: &[u32; 3]| {
+        // Las mallas de debajo de una falda, tampoco.
+        t.iter()
+            .all(|&v| skirt && kind(v) == 11 && own.uvs[v as usize][0] < 0.0)
+            || t.iter().all(|&v| {
+                [2, 6, 7, 18, 19].contains(&kind(v)) && own.uvs[v as usize][1] > long + 0.02
+            })
+    };
+    let list = |skin: bool| -> Vec<[u32; 3]> {
+        let extra = |t: &[u32; 3]| if skin { hidden(t) } else { tucked(t) };
+        let own = triangles.iter();
+        own.filter(|t| bare(t) == skin && !extra(t) && !over_collar(t))
+            .copied()
+            .collect()
+    };
+    add(Component::Body, body(list(true)), 1.5);
+    // El calzado, aparte: al quitar detalle no se lo puede comer la ropa.
+    let (feet, cloth) = list(false).into_iter().partition(foot);
+    add(Component::Body, body(feet), 1.0);
+    add(Component::Body, body(cloth), 1.0);
+    if let Some(glasses) = &face.glasses {
+        add(Component::Frame, solid(&glasses.frames), 1.6);
+    }
+    if let Some(hat) = &face.hat {
+        add(Component::Hat, solid(&hat.mesh), 1.4);
+    }
+    if let Some(bun) = &face.bun {
+        add(Component::Bun, solid(bun), 1.0);
+    }
+    Pieces { skin, others }
+}
+
+fn atlas_part<'a>(
+    component: Component,
+    shape: &'a Shape,
+    lists: &'a (Vec<u32>, Vec<[f32; 2]>, Vec<[f32; 4]>),
+) -> AtlasPart<'a> {
+    AtlasPart {
+        component,
+        vertices: &lists.0,
+        places: &lists.1,
+        tangents: &lists.2,
+        indices: &shape.indices,
+    }
+}
+
+fn lists(shape: &Shape) -> (Vec<u32>, Vec<[f32; 2]>, Vec<[f32; 4]>) {
+    let of = |vertex: &Vertex| (vertex.source, (vertex.uv, vertex.tangent));
+    let (sources, (places, tangents)) = shape.vertices.iter().map(of).unzip();
+    (sources, places, tangents)
+}
+
+impl Workshop {
+    /// Guarda una textura y apunta lo que ocupa.
+    fn save(&self, id: &str, name: String, size: usize, pixels: &[u8], srgb: bool) -> Value {
+        let png = self.tmp.join(format!("{name}.png"));
+        pintura::write_png(&png, size, pixels);
+        let file = format!("tex/{name}.ktx2");
+        let bytes = pintura::to_ktx2(&self.ktx, &png, &self.out.join(id).join(&file), srgb);
+        if std::env::var_os("OC_NPCS_PNG").is_none() {
+            std::fs::remove_file(&png).unwrap();
+        }
+        json!({"name": name, "file": file, "width": size, "height": size, "srgb": srgb, "bytes": bytes})
+    }
+
+    /// Color, relieve y brillo de un pintado del generador, con lo que se le
+    /// añada encima.
+    fn textures(
+        &self,
+        id: &str,
+        name: &str,
+        baked: usize,
+        atlas: face_render::Atlas,
+        paint: impl FnOnce(&mut Canvas),
+    ) -> Vec<Value> {
+        let cover: Vec<f32> = atlas.color.iter().map(|own| own[3].min(1.0)).collect();
+        let color = atlas.color.iter().map(|&[r, g, b, _]| [r, g, b]).collect();
+        let mut canvas = Canvas::over(baked, color, cover.clone());
+        paint(&mut canvas);
+        pintura::fill(baked, &mut canvas.color, &cover);
+        let (fine, coarse) = (baked / 2, baked / 4);
+        let color = pintura::reduce(baked, &canvas.color, fine);
+        let mut relief: Vec<[f32; 5]> = (atlas.relief.iter().zip(&atlas.color))
+            .map(|(&[x, y, rough, shade], own)| {
+                [x, y, shade, rough, (own[3] - 1.0).clamp(0.0, 1.0)]
+            })
+            .collect();
+        pintura::fill(baked, &mut relief, &cover);
+        let relief = pintura::reduce(baked, &relief, coarse);
+        let normal: Vec<[f32; 2]> = relief.iter().map(|&[x, y, ..]| [x, y]).collect();
+        let surface: Vec<[f32; 3]> = relief.iter().map(|&[_, _, s, r, m]| [s, r, m]).collect();
+        vec![
+            self.save(
+                id,
+                format!("{name}_color"),
+                fine,
+                &pintura::color_bytes(&color, None),
+                true,
+            ),
+            self.save(
+                id,
+                format!("{name}_normal"),
+                coarse,
+                &pintura::relief_bytes(&normal),
+                false,
+            ),
+            self.save(
+                id,
+                format!("{name}_surface"),
+                coarse,
+                &pintura::plain_bytes(&surface),
+                false,
+            ),
+        ]
+    }
+
+    fn make(&self, person: &Person) -> Value {
+        let id = &person.id;
+        let profile = &person.profile;
+        std::fs::create_dir_all(self.out.join(id).join("tex")).unwrap();
+        let look = Look {
+            expression: Expression::Neutral,
+            gaze: Gaze::Ahead,
+            clothes: Clothes::Street,
+            pose: Pose::Standing,
+            detail: Detail::Full,
+        };
+        let (figure, rig) = self.bodies.rigged(&self.faces, profile, look);
+        let face = &figure.face;
+        let unit = figure.scale;
+        let base = DVec3::new(rig.joints[0][0], figure.ground, rig.joints[0][2]);
+        let to_game = |point: DVec3| (point - base) * unit;
+        let female = match profile.presentation() {
+            Presentation::Feminine => true,
+            Presentation::Masculine => false,
+            Presentation::Neutral => person.seed.is_multiple_of(2),
+        };
+        let donor = if female { &self.female } else { &self.male };
+        let mut skeleton = Skeleton::fit(donor, &rig, &to_game);
+        let binder = Binder {
+            followers: Skeleton::followers(&rig),
+            head: skeleton.number("Head"),
+            chest: skeleton.number("Spine2"),
+            skin: rig
+                .points
+                .iter()
+                .map(|&p| to_game(DVec3::from(p)).as_vec3())
+                .collect(),
+            rig: &rig,
+        };
+        let neck = skeleton.bones[skeleton.number("Neck")].place.y as f32;
+
+        // Mallas, de más a menos detalle; las dos últimas salen de la primera y
+        // comparten sus texturas.
+        let Pieces {
+            skin: mut full,
+            others,
+        } = pieces(self, &figure, &to_game);
+        full.find_tangents();
+        let topology = self.faces.topology();
+        // El borde de los labios no se toca, o de lejos se abriría la boca.
+        let border = full.border();
+        let lips: std::collections::HashSet<u32> = (border.into_iter())
+            .filter(|&v| {
+                let [x, y, z] = topology.template[v as usize];
+                z > 0.03 && y > 0.15 && x.abs() < 0.05 && topology.fields[v as usize][1] > 0
+            })
+            .collect();
+        let features = |vertex: &Vertex| {
+            if lips.contains(&vertex.source) {
+                return SimplifyVertex::Lock;
+            }
+            // Ojos, nariz, boca y orejas.
+            let [x, y, z] = topology.template[vertex.source as usize];
+            let shown = (z > 0.03 && (0.19..0.33).contains(&y) && x.abs() < 0.05)
+                || topology.fields[vertex.source as usize][6] > 128;
+            if shown {
+                SimplifyVertex::Priority
+            } else {
+                SimplifyVertex::None
+            }
+        };
+        let mut skin = full.simplified(BUDGETS[0].skin, features);
+        for vertex in &mut skin.vertices {
+            vertex.weights =
+                strongest(binder.point(topology.sources[vertex.source as usize] as usize));
+        }
+        let target = |budget: &Budget, part: &Part, all: usize| match part.component {
+            Component::Eye => budget.eyes,
+            Component::Frame => budget.frame,
+            Component::Hat => budget.hat,
+            Component::Bun => budget.bun,
+            // Las piezas pequeñas (el calzado) no bajan de unos pocos.
+            _ => (budget.body * part.shape.triangles() / all.max(1)).max(budget.body / 6),
+        };
+        // Cada nivel de detalle lleva su propio reparto y su propia textura: si
+        // los de lejos usaran la del primero, al quitar puntos se mezclarían
+        // trozos que en ella no se tocan.
+        let mut dressed: Vec<Vec<Part>> = Vec::new();
+        for budget in &BUDGETS {
+            let mut parts = dressed.last().cloned().unwrap_or_else(|| others.clone());
+            // De lejos, sin cordones ni botones.
+            if !dressed.is_empty() {
+                for part in &mut parts {
+                    if part.component == Component::Body {
+                        part.shape = part.shape.without_bits(0.09);
+                    }
+                }
+            }
+            let own = parts
+                .iter()
+                .filter(|part| part.component == Component::Body);
+            let all: usize = own.map(|part| part.shape.triangles()).sum();
+            for part in &mut parts {
+                part.shape = part
+                    .shape
+                    .simplified(target(budget, part, all), |_| SimplifyVertex::None);
+            }
+            dressed.push(parts);
+        }
+        for (parts, size) in dressed.iter_mut().zip(SHEETS) {
+            malla::unfold(parts, size as u32);
+        }
+        for part in dressed.iter_mut().flatten() {
+            part.shape.find_tangents();
+            for vertex in &mut part.shape.vertices {
+                vertex.weights = match part.component {
+                    Component::Body => {
+                        let v = vertex.source as usize;
+                        let material = figure.body.surface[v][0] as i32;
+                        let shoe = [4, 8, 9, 21, 22].contains(&material);
+                        let along = (!shoe).then(|| figure.body.uvs[v][0]);
+                        binder.cloth(vertex.position, along)
+                    }
+                    _ => ([binder.head as u8, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]),
+                };
+            }
+        }
+
+        // Pelo.
+        let appearance = &face.appearance;
+        let tones = Tones::new(&appearance.hair, appearance.dye);
+        let beard_tones = Tones::new(&appearance.beard, None);
+        let hair = pelo::strands(&face.hair, &to_game);
+        let beard = pelo::strands(&face.beard, &to_game);
+        let brows = pelo::strands(&face.brows, &to_game);
+        let raised = |v: u32| {
+            let [a, b] = [&face.positions, &face.envelope_positions]
+                .map(|list| Vec3::from(list[v as usize]));
+            a.distance(b)
+        };
+        let envelope = &topology.parts.envelope;
+        let envelope = topology.indices[envelope.start as usize..envelope.end as usize]
+            .as_chunks::<3>()
+            .0;
+        // Dos filas más allá de lo que se levanta, para que el borde lo dé lo
+        // pintado y no el corte de la malla.
+        let mut inside: Vec<bool> = (0..face.positions.len() as u32)
+            .map(|v| raised(v) > 0.0004)
+            .collect();
+        for _ in 0..2 {
+            let before = inside.clone();
+            for t in envelope
+                .iter()
+                .filter(|t| t.iter().any(|&v| before[v as usize]))
+            {
+                for &v in t {
+                    inside[v as usize] = true;
+                }
+            }
+        }
+        let mean = |list: &[Strand]| {
+            list.iter().map(Strand::length).sum::<f32>() / list.len().max(1) as f32
+        };
+        // Los dos lados de un corte del dibujo, a la misma altura: si no, se abre.
+        let mut heights = vec![(DVec3::ZERO, 0.0); topology.sources.len()];
+        for (v, hair) in face.envelope_positions.iter().enumerate() {
+            let sum = &mut heights[topology.sources[v] as usize];
+            sum.0 += DVec3::from(hair.map(f64::from));
+            sum.1 += 1.0;
+        }
+        let mut shell = match mean(&hair) < SHORT {
+            true => Shape::default(),
+            false => Shape::cut(
+                envelope
+                    .iter()
+                    .copied()
+                    .filter(|t| t.iter().any(|&v| inside[v as usize])),
+                |v| {
+                    let v = v as usize;
+                    let skin = DVec3::from(face.positions[v].map(f64::from));
+                    let (sum, count) = heights[topology.sources[v] as usize];
+                    let hair = sum / count;
+                    // Un milímetro por lo menos, para que no se mezcle con la piel.
+                    let out = DVec3::from(face.normals[v].map(f64::from));
+                    let up = (hair - skin).length() * 0.85;
+                    let place = if up < 0.001 {
+                        skin + out * 0.001
+                    } else {
+                        skin.lerp(hair, 0.85)
+                    };
+                    (to_game(place), face.envelope_normals[v], topology.uvs[v])
+                },
+            ),
+        };
+        // Lo que queda dentro del sombrero no se ve, y de lejos asomaría.
+        let hat = others.iter().find(|part| part.component == Component::Hat);
+        let hat = hat.map_or(&[][..], |part| &part.shape.vertices);
+        let brim = malla::Near::new(
+            hat.iter().enumerate().map(|(k, v)| (k as u32, v.position)),
+            0.01,
+        );
+        let uncover = |shape: &mut Shape, close: bool| {
+            let near = |place: Vec3| {
+                brim.best(place, 4, |v| hat[v as usize].position.distance(place))
+                    .is_some()
+            };
+            // Tiene sombrero al lado y también un poco más arriba.
+            let under: Vec<bool> = (shape.vertices.iter())
+                .map(|v| v.position + v.normal * 0.012)
+                .map(|place| near(place) && near(place + Vec3::Y * 0.015))
+                .collect();
+            let list = shape.indices.as_chunks::<3>().0.iter();
+            shape.indices = list
+                .filter(|t| {
+                    let count = t.iter().filter(|&&v| under[v as usize]).count();
+                    // De cerca se queda lo que asoma por el borde.
+                    count < if close { 3 } else { 1 }
+                })
+                .flatten()
+                .copied()
+                .collect();
+        };
+        uncover(&mut shell, true);
+        for vertex in &mut shell.vertices {
+            vertex.weights = binder.hair(vertex.position, neck);
+        }
+        let ground = (shell.triangles() > 0).then(|| Ground::new(&shell));
+        let center = to_game(DVec3::from(face_core::HEAD_CENTER)).as_vec3();
+        let long_beard = beard.len() > 200 && mean(&beard) > 0.009;
+        // El pelo muy corto va pintado: en tiras haría grumos.
+        let long_hair = mean(&hair) > 0.035;
+        let bind = |position: Vec3| binder.hair(position, neck);
+        let on_head = |_: Vec3| ([binder.head as u8, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]);
+        let mut simple_shell = shell.simplified(BUDGETS[0].shell, |_| SimplifyVertex::None);
+        for vertex in &mut simple_shell.vertices {
+            vertex.uv = pelo::on_shell(vertex.uv);
+        }
+
+        // Texturas.
+        let sheets = {
+            let renderer = self.renderer.lock().unwrap();
+            let model = renderer.load_figure(face, &figure.body, unit);
+            let own = lists(&full);
+            let head = renderer.bake(
+                topology,
+                &model,
+                face,
+                &figure.body,
+                BAKED as u32,
+                &[atlas_part(Component::Skin, &full, &own)],
+            );
+            let clothes = dressed.iter().zip(SHEETS).map(|(parts, size)| {
+                let own: Vec<_> = parts.iter().map(|part| lists(&part.shape)).collect();
+                let parts: Vec<_> = (parts.iter().zip(&own))
+                    .map(|(part, own)| atlas_part(part.component, &part.shape, own))
+                    .collect();
+                renderer.bake(topology, &model, face, &figure.body, size as u32, &parts)
+            });
+            (head, clothes.collect::<Vec<_>>())
+        };
+        let scalp = Ground::new(&full);
+        let mut textures = self.textures(id, &format!("{id}_head"), BAKED, sheets.0, |canvas| {
+            let same = |place| place;
+            scalp.paint(canvas, &hair, &tones, (1.6, 0.8, 0.004), same);
+            scalp.paint(canvas, &beard, &beard_tones, (1.5, 0.75, 0.012), same);
+            scalp.paint(
+                canvas,
+                &brows,
+                &Tones::new(&appearance.brow, None),
+                (1.5, 0.6, 0.01),
+                same,
+            );
+        });
+        for ((sheet, size), name) in sheets.1.into_iter().zip(SHEETS).zip(CLOTHES) {
+            textures.extend(self.textures(id, &format!("{id}_{name}"), size, sheet, |_| {}));
+        }
+        let has_hair = simple_shell.triangles() > 0 || long_beard || long_hair;
+        if has_hair {
+            let mut canvas = Canvas::new(BAKED);
+            if let Some(ground) = &ground {
+                ground.paint(
+                    &mut canvas,
+                    &hair,
+                    &tones,
+                    (2.6, 1.0, f32::MAX),
+                    pelo::on_shell,
+                );
+                let list = shell.indices.as_chunks::<3>().0.iter();
+                let used = pintura::used(
+                    BAKED,
+                    list.map(|t| t.map(|v| pelo::on_shell(shell.vertices[v as usize].uv))),
+                );
+                canvas.close_gaps(0..(BAKED as f32 * pelo::SHELL) as usize, 48, &used);
+            }
+            pelo::paint_columns(&mut canvas, Some(&tones), Some(&beard_tones));
+            let alpha: Vec<[f32; 1]> = canvas.alpha.iter().map(|&a| [a]).collect();
+            // Solo cuenta el color de lo pintado de verdad.
+            let cover: Vec<f32> = canvas
+                .alpha
+                .iter()
+                .map(|&a| if a > 0.02 { a } else { 0.0 })
+                .collect();
+            let painted: Vec<f32> = (cover.iter().zip(&canvas.color))
+                .map(|(&a, color)| {
+                    if color.iter().sum::<f32>() > 0.0 {
+                        a
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            pintura::fill(BAKED, &mut canvas.color, &painted);
+            let fine = BAKED / 2;
+            let color = pintura::reduce(BAKED, &canvas.color, fine);
+            let alpha: Vec<f32> = pintura::reduce(BAKED, &alpha, fine)
+                .into_iter()
+                .map(|[a]| a)
+                .collect();
+            let pixels = pintura::color_bytes(&color, Some(&alpha));
+            textures.push(self.save(id, format!("{id}_opacity_color"), fine, &pixels, true));
+        }
+
+        // Los tres niveles.
+        let mut levels = Vec::new();
+        for (budget, parts) in BUDGETS.iter().zip(&dressed) {
+            let mut body = Shape::default();
+            for part in parts {
+                body.append(&part.shape);
+            }
+            let mut strips = simple_shell.simplified(budget.shell, |_| SimplifyVertex::None);
+            let card = |(count, pieces, wide): (usize, usize, f32), beard| pelo::Cards {
+                count,
+                pieces,
+                width: if beard { 0.007 } else { 0.017 } * wide,
+                beard,
+            };
+            if long_hair {
+                strips.append(&pelo::cards(
+                    &hair,
+                    ground.as_ref(),
+                    center,
+                    card(budget.cards, false),
+                    &bind,
+                ));
+            }
+            uncover(&mut strips, levels.is_empty());
+            if long_beard {
+                strips.append(&pelo::cards(
+                    &beard,
+                    None,
+                    center,
+                    card(budget.beard, true),
+                    &on_head,
+                ));
+            }
+            levels.push([skin.simplified(budget.skin, features), body, strips]);
+        }
+        settle(&mut skeleton, &levels[2]);
+
+        let mut lods = Vec::new();
+        for (lod, shapes) in levels.iter().enumerate() {
+            let file = format!("lod{lod}.glb");
+            let path = self.out.join(id).join(&file);
+            write(&path, id, CLOTHES[lod], &skeleton, shapes);
+            let count = |f: fn(&Shape) -> usize| shapes.iter().map(f).sum::<usize>();
+            lods.push(json!({
+                "name": format!("lod{lod}"),
+                "file": file,
+                "bytes": std::fs::metadata(&path).unwrap().len(),
+                "tris": count(Shape::triangles),
+                "verts": count(|shape| shape.vertices.len()),
+                "prims": shapes.iter().filter(|shape| shape.triangles() > 0).count(),
+            }));
+        }
+        let gpu = |t: &Value| t["width"].as_u64().unwrap() * t["height"].as_u64().unwrap() * 4 / 3;
+        let walk = if female { FEMALE_WALK } else { MALE_WALK };
+        json!({
+            "id": id,
+            "seed": person.seed,
+            "trade": person.trade,
+            "age": profile.age(),
+            "sex": if female { "female" } else { "male" },
+            "walk_speed": (walk * skeleton.stride * 1000.0).round() / 1000.0,
+            "pelvis_m": (skeleton.bones[0].place.y * 1e4).round() / 1e4,
+            "clips": skeleton.clips.iter().map(|clip| clip.name.clone()).collect::<Vec<_>>(),
+            "lods": lods,
+            "texture_bytes": textures.iter().map(|t| t["bytes"].as_u64().unwrap()).sum::<u64>(),
+            "texture_gpu_bytes": textures.iter().map(gpu).sum::<u64>(),
+            "textures": textures,
+        })
+    }
+}
+
+/// Baja o sube cada animación hasta que las suelas tocan el suelo.
+fn settle(skeleton: &mut Skeleton, shapes: &[Shape; 3]) {
+    let low: Vec<&Vertex> = shapes[1]
+        .vertices
+        .iter()
+        .filter(|v| v.position.y < 0.12)
+        .collect();
+    for k in 0..skeleton.clips.len() {
+        let clip = &skeleton.clips[k];
+        let mut least = f64::MAX;
+        for frame in 0..clip.pelvis.len() {
+            let moved = skeleton.moved(clip, frame);
+            for vertex in &low {
+                let height: f64 = (vertex.weights.0.iter().zip(vertex.weights.1))
+                    .map(|(&bone, share)| {
+                        let place =
+                            moved[bone as usize].transform_point3(vertex.position.as_dvec3());
+                        place.y * f64::from(share)
+                    })
+                    .sum();
+                least = least.min(height);
+            }
+        }
+        assert!(least.abs() < 0.5, "los pies no están en su sitio: {least}");
+        for place in &mut skeleton.clips[k].pelvis {
+            place.y -= least;
+        }
+    }
+}
+
+fn write(path: &Path, id: &str, clothes: &str, skeleton: &Skeleton, shapes: &[Shape; 3]) {
+    let mut data = glb::Writer::default();
+    let mut primitives = Vec::new();
+    for (material, shape) in shapes
+        .iter()
+        .enumerate()
+        .filter(|(_, shape)| shape.triangles() > 0)
+    {
+        let all = &shape.vertices;
+        let list = |f: &dyn Fn(&Vertex) -> [f32; 3]| all.iter().map(f).collect::<Vec<_>>();
+        let position = data.floats(&list(&|v| v.position.to_array()), true, true);
+        let normal = data.floats(&list(&|v| v.normal.to_array()), true, false);
+        let uv = data.floats(&all.iter().map(|v| v.uv).collect::<Vec<_>>(), true, false);
+        let joints = data.joints(&all.iter().map(|v| v.weights.0).collect::<Vec<_>>());
+        let weights = data.floats(
+            &all.iter().map(|v| v.weights.1).collect::<Vec<_>>(),
+            true,
+            false,
+        );
+        let mut attributes = json!({
+            "POSITION": position, "NORMAL": normal, "TEXCOORD_0": uv, "JOINTS_0": joints, "WEIGHTS_0": weights,
+        });
+        if material < 2 {
+            let tangents: Vec<_> = all.iter().map(|v| v.tangent).collect();
+            attributes["TANGENT"] = json!(data.floats(&tangents, true, false));
+        }
+        primitives.push(json!({
+            "attributes": attributes, "indices": data.indices(&shape.indices), "material": primitives.len(),
+        }));
+    }
+    let single = |v: DVec3| v.as_vec3().to_array();
+    let turned = |q: glam::DQuat| q.as_quat().to_array();
+    // Nodo 0, la raíz; 1, la malla; luego los huesos.
+    let mut nodes = vec![
+        json!({"name": "Bip01", "children": [1, 2]}),
+        json!({"name": id, "mesh": 0, "skin": 0}),
+    ];
+    for (bone, own) in skeleton.bones.iter().enumerate() {
+        let (turn, place) = skeleton.local(bone);
+        let children: Vec<usize> = (skeleton.bones.iter().enumerate())
+            .filter(|(_, other)| other.parent == Some(bone))
+            .map(|(child, _)| child + 2)
+            .collect();
+        let mut node =
+            json!({"name": own.name, "translation": single(place), "rotation": turned(turn)});
+        if !children.is_empty() {
+            node["children"] = json!(children);
+        }
+        nodes.push(node);
+    }
+    let inverse: Vec<[f32; 16]> = (skeleton.bones.iter())
+        .map(|bone| bone.matrix().inverse().as_mat4().to_cols_array())
+        .collect();
+    let inverse = data.floats(&inverse, false, false);
+    let mut animations = Vec::new();
+    for clip in &skeleton.clips {
+        let (mut channels, mut samplers) = (Vec::new(), Vec::new());
+        let mut add = |node: usize, path: &str, input: usize, output: usize| {
+            channels
+                .push(json!({"sampler": samplers.len(), "target": {"node": node, "path": path}}));
+            samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
+        };
+        let mut known: Vec<(Vec<f32>, usize)> = Vec::new();
+        let mut input = |data: &mut glb::Writer, times: &Vec<f32>| {
+            if let Some((_, number)) = known.iter().find(|(own, _)| own == times) {
+                return *number;
+            }
+            let number = data.floats(&times.iter().map(|&t| [t]).collect::<Vec<_>>(), false, true);
+            known.push((times.clone(), number));
+            number
+        };
+        let times = input(&mut data, &clip.pelvis_times);
+        let places: Vec<_> = clip.pelvis.iter().map(|&v| single(v)).collect();
+        let output = data.floats(&places, false, false);
+        add(2, "translation", times, output);
+        for track in &clip.tracks {
+            let times = input(&mut data, &track.times);
+            let turns: Vec<_> = track.turns.iter().map(|&q| turned(q)).collect();
+            let output = data.floats(&turns, false, false);
+            add(track.bone + 2, "rotation", times, output);
+        }
+        animations.push(json!({"name": clip.name, "channels": channels, "samplers": samplers}));
+    }
+    // Materiales y texturas, solo los que esta persona usa.
+    let (mut materials, mut textures, mut images) = (Vec::new(), Vec::new(), Vec::new());
+    let mut texture = |name: String| {
+        images.push(
+            json!({"name": name, "uri": format!("tex/{name}.ktx2"), "mimeType": "image/ktx2"}),
+        );
+        textures.push(json!({"source": images.len() - 1, "sampler": 0}));
+        json!({"index": textures.len() - 1})
+    };
+    for (kind, _) in ["head", clothes, "opacity"]
+        .into_iter()
+        .zip(shapes)
+        .filter(|(_, s)| s.triangles() > 0)
+    {
+        let name = format!("{id}_{kind}");
+        materials.push(match kind as &str {
+            "opacity" => json!({
+                "name": name,
+                "alphaMode": "MASK",
+                "alphaCutoff": 0.45,
+                "doubleSided": true,
+                "pbrMetallicRoughness": {
+                    "metallicFactor": 0, "roughnessFactor": 0.7, "baseColorTexture": texture(format!("{name}_color")),
+                },
+            }),
+            _ => {
+                let surface = texture(format!("{name}_surface"));
+                json!({
+                    "name": name,
+                    "pbrMetallicRoughness": {
+                        "baseColorTexture": texture(format!("{name}_color")),
+                        "metallicRoughnessTexture": surface.clone(),
+                    },
+                    "normalTexture": texture(format!("{name}_normal")),
+                    "occlusionTexture": surface,
+                })
+            }
+        });
+    }
+    let bones: Vec<usize> = (0..skeleton.bones.len()).map(|bone| bone + 2).collect();
+    let json = json!({
+        "asset": {"version": "2.0", "generator": "open-city tools/npcs"},
+        "scene": 0,
+        "scenes": [{"name": "Scene", "nodes": [0]}],
+        "nodes": nodes,
+        "meshes": [{"name": id, "primitives": primitives}],
+        "skins": [{"inverseBindMatrices": inverse, "joints": bones, "skeleton": 2}],
+        "animations": animations,
+        "materials": materials,
+        "textures": textures,
+        "images": images,
+        "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
+    });
+    data.write(json, path);
+}
+
+fn main() {
+    let mut options = std::collections::HashMap::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(name) = args.next() {
+        let value = args
+            .next()
+            .unwrap_or_else(|| panic!("falta el valor de {name}"));
+        options.insert(name.trim_start_matches("--").to_owned(), value);
+    }
+    let get = |name: &str, usual: &str| options.get(name).cloned().unwrap_or(usual.into());
+    let root = PathBuf::from(get("root", "."));
+    let out = root.join(get("out", "assets/npcs"));
+    let tmp = root.join(".cache/npcs/tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let count = |name: &str, usual: &str| get(name, usual).parse::<usize>().expect("un número");
+    let mut people = census(count("civilians", "27"), count("police", "4"));
+    if let Some(only) = options.get("only") {
+        people.retain(|person| only.split(',').any(|id| id == person.id));
+    }
+    let faces = FaceGenerator::new();
+    let (device, queue) = headless().expect("tarjeta gráfica");
+    let donor = |id: &str| Donor::load(&root.join("assets/rocketbox").join(id).join("lod2.glb"));
+    let ktx = root.join(".cache/rocketbox/KTX-Software-4.4.2-Linux-x86_64/bin");
+    let shop = Workshop {
+        bodies: BodyGenerator::new(&faces),
+        renderer: Mutex::new(Renderer::new(&device, &queue, faces.topology())),
+        faces,
+        female: donor("Female_Adult_03"),
+        male: donor("Male_Adult_04"),
+        out: out.clone(),
+        tmp,
+        ktx: std::env::var_os("OC_KTX_BIN").map_or(ktx, PathBuf::from),
+    };
+    let next = AtomicUsize::new(0);
+    let made: Mutex<Vec<(usize, Value)>> = Mutex::default();
+    std::thread::scope(|scope| {
+        for _ in 0..count("jobs", "4") {
+            scope.spawn(|| {
+                while let Some((k, person)) = Some(next.fetch_add(1, Ordering::Relaxed))
+                    .and_then(|k| Some((k, people.get(k)?)))
+                {
+                    let start = std::time::Instant::now();
+                    let value = shop.make(person);
+                    println!(
+                        "{}: {} años, {}, LOD {}/{}/{}, {:.1} MB en la tarjeta ({:.1} s)",
+                        person.id,
+                        value["age"],
+                        person.trade.unwrap_or("de calle"),
+                        value["lods"][0]["tris"],
+                        value["lods"][1]["tris"],
+                        value["lods"][2]["tris"],
+                        value["texture_gpu_bytes"].as_f64().unwrap() / 1e6,
+                        start.elapsed().as_secs_f32(),
+                    );
+                    made.lock().unwrap().push((k, value));
+                }
+            });
+        }
+    });
+    if options.contains_key("only") {
+        println!("solo una parte: el manifiesto se queda como estaba");
+        return;
+    }
+    let mut made = made.into_inner().unwrap();
+    made.sort_by_key(|(k, _)| *k);
+    let manifest = json!({
+        "source": {
+            "generator": "face-generator-rust",
+            "commit": include_str!("../generador.txt").trim(),
+            "license": "ver CREDITS.md",
+        },
+        "identities": made.into_iter().map(|(_, value)| value).collect::<Vec<_>>(),
+    });
+    let text = serde_json::to_string_pretty(&manifest).unwrap() + "\n";
+    std::fs::write(out.join("manifiesto.json"), text).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everyone_is_an_adult() {
+        let people = census(60, 10);
+        assert_eq!(people.len(), 70);
+        assert!(
+            people
+                .iter()
+                .all(|person| !person.profile.is_minor() && person.profile.age() >= 18)
+        );
+        assert_eq!(
+            people
+                .iter()
+                .filter(|person| person.trade == Some("police"))
+                .count(),
+            10
+        );
+        // La policía va detrás: el juego cuenta con ello.
+        assert!(
+            people[60..]
+                .iter()
+                .all(|person| person.trade == Some("police"))
+        );
+    }
+
+    #[test]
+    fn small_bits_go_and_the_rest_stays() {
+        let square = |x: f64, size: f64| {
+            let corner = move |v: u32| {
+                let place = DVec3::new(x + size * f64::from(v % 2), size * f64::from(v / 2), 0.0);
+                (place, [0.0, 0.0, 1.0], [0.0, 0.0])
+            };
+            Shape::cut([[0, 1, 2], [2, 1, 3]].into_iter(), corner)
+        };
+        let mut shape = square(0.0, 0.5);
+        shape.append(&square(2.0, 0.01));
+        let kept = shape.without_bits(0.09);
+        assert_eq!((shape.triangles(), kept.triangles()), (4, 2));
+        assert!(kept.vertices.iter().all(|vertex| vertex.position.x < 1.0));
+        assert_eq!(kept.border().len(), 4);
+    }
+
+    #[test]
+    fn weights_add_up_and_join_repeated_bones() {
+        let (bones, shares) = strongest(vec![
+            (3, 0.2),
+            (1, 0.5),
+            (3, 0.4),
+            (7, 0.0),
+            (8, 0.1),
+            (9, 0.05),
+        ]);
+        assert_eq!((bones[0], bones[1]), (3, 1));
+        assert!((shares.iter().sum::<f32>() - 1.0).abs() < 1e-6);
+    }
+}
