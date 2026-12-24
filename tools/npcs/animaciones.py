@@ -26,6 +26,8 @@ SOURCE = (
 )
 # Nombre en el juego, archivo de origen y cada cuántos fotogramas se guarda uno.
 CLIPS = [("run", "motextr_xy/{}_run_neutral", 1), ("crouch", "motextr_static/{}_crouch_idle", 5)]
+# El protagonista corre a 5 m/s: el trote de los demás, acelerado, daba pasitos.
+FAST = ("run_fast", "motextr_xy/{}_run_fast_01", 1)
 BONE = re.compile(r"Bip01 (Pelvis|Spine\d?|Neck|Head|[RL] (Thigh|Calf|Foot|Toe0|Clavicle|UpperArm|Forearm|Hand|Finger\d[12]?))")
 
 
@@ -117,13 +119,23 @@ def read(url, every, folder):
     }
 
 
+def evened(clip):
+    """Con el mismo empuje en los dos pasos: en la carrera rápida la cadera daba
+    un tirón de 18 cm una vez por zancada, y el juego avanza siempre igual."""
+    times, pelvis = np.array(clip["times"]), np.array(clip["pelvis"])
+    other = np.interp((times + times[-1] / 2) % times[-1], times, pelvis[:, 2])
+    pelvis[:, 2] = (pelvis[:, 2] + other) / 2
+    return clip | {"pelvis": pelvis.round(5).tolist()}
+
+
 made = {}
 with tempfile.TemporaryDirectory() as folder:
     for sex in ["female", "male"]:
         made[sex] = {
             name: read(SOURCE + path.format(sex[0]) + ".max.fbx", every, Path(folder))
-            for name, path, every in CLIPS
+            for name, path, every in CLIPS + [FAST] * (sex == "male")
         }
+made["male"][FAST[0]] = evened(made["male"][FAST[0]])
 out = Path(__file__).with_name("animaciones.json")
 out.write_text(json.dumps(made, separators=(",", ":")) + "\n")
 for sex, clips in made.items():

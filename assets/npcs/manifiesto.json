@@ -4693,7 +4693,7 @@
       "id": "Protagonista",
       "lods": [
         {
-          "bytes": 957208,
+          "bytes": 952812,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 2,
@@ -4701,7 +4701,7 @@
           "verts": 8071
         },
         {
-          "bytes": 552372,
+          "bytes": 547976,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 2,
@@ -4709,7 +4709,7 @@
           "verts": 3260
         },
         {
-          "bytes": 431652,
+          "bytes": 427252,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
@@ -4718,7 +4718,7 @@
         }
       ],
       "pelvis_m": 0.9349,
-      "run_speed": 3.135,
+      "run_speed": 5.952,
       "seed": 502,
       "sex": "male",
       "texture_bytes": 2594651,

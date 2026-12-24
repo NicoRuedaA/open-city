@@ -192,6 +192,8 @@ struct Workshop {
     renderer: Mutex<Renderer>,
     female: Donor,
     male: Donor,
+    /// Como `male`, pero corre de verdad: el jugador va a 5 m/s.
+    hero: Donor,
     out: PathBuf,
     tmp: PathBuf,
     ktx: PathBuf,
@@ -605,7 +607,11 @@ impl Workshop {
             Presentation::Masculine => false,
             Presentation::Neutral => person.seed.is_multiple_of(2),
         };
-        let donor = if female { &self.female } else { &self.male };
+        let donor = match person.trade {
+            Some("player") => &self.hero,
+            _ if female => &self.female,
+            _ => &self.male,
+        };
         let mut skeleton = Skeleton::fit(donor, &rig, &to_game);
         let drapes = skeleton.add_drapes();
         let hips = ["R Thigh", "L Thigh"]
@@ -1327,8 +1333,11 @@ fn main() {
     }
     let faces = FaceGenerator::new();
     let (device, queue) = headless().expect("tarjeta gráfica");
-    let moves: Value =
+    let mut moves: Value =
         serde_json::from_str(include_str!("../animaciones.json")).expect("animaciones.json");
+    let fast = moves["male"].as_object_mut().unwrap().remove("run_fast");
+    moves["hero"] = moves["male"].clone();
+    moves["hero"]["run"] = fast.expect("la carrera rápida");
     let donor = |id: &str, sex: &str| {
         let model = root.join("assets/rocketbox").join(id).join("lod2.glb");
         Donor::load(&model, &moves[sex])
@@ -1340,6 +1349,7 @@ fn main() {
         faces,
         female: donor("Female_Adult_03", "female"),
         male: donor("Male_Adult_04", "male"),
+        hero: donor("Male_Adult_04", "hero"),
         out: out.clone(),
         tmp,
         ktx: std::env::var_os("OC_KTX_BIN").map_or(ktx, PathBuf::from),
@@ -1370,12 +1380,20 @@ fn main() {
             });
         }
     });
-    if options.contains_key("only") {
-        println!("solo una parte: el manifiesto se queda como estaba");
-        return;
-    }
     let mut made = made.into_inner().unwrap();
     made.sort_by_key(|(k, _)| *k);
+    let list = out.join("manifiesto.json");
+    if options.contains_key("only") {
+        let old = std::fs::read_to_string(&list).expect("manifiesto.json");
+        let mut old: Value = serde_json::from_str(&old).expect("manifiesto.json");
+        for own in old["identities"].as_array_mut().unwrap() {
+            if let Some((_, new)) = made.iter().find(|(_, new)| new["id"] == own["id"]) {
+                *own = new.clone();
+            }
+        }
+        std::fs::write(&list, serde_json::to_string_pretty(&old).unwrap() + "\n").unwrap();
+        return;
+    }
     let manifest = json!({
         "source": {
             "generator": "face-generator-rust",
@@ -1385,7 +1403,7 @@ fn main() {
         "identities": made.into_iter().map(|(_, value)| value).collect::<Vec<_>>(),
     });
     let text = serde_json::to_string_pretty(&manifest).unwrap() + "\n";
-    std::fs::write(out.join("manifiesto.json"), text).unwrap();
+    std::fs::write(list, text).unwrap();
 }
 
 #[cfg(test)]

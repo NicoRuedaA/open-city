@@ -332,6 +332,11 @@ pub struct RocketboxAvatar {
 }
 
 impl RocketboxAvatar {
+    /// Cuánto está corriendo (0 a 1).
+    pub fn running(&self) -> f32 {
+        self.run
+    }
+
     pub fn new(identity: usize, seed: u64, y_offset: f32, yaw_offset: f32) -> Self {
         let (scale, tint, pace) = variation(seed);
         Self {

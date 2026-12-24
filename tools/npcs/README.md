@@ -13,7 +13,7 @@ los archivos que quedan.
 
 ```sh
 tools/npcs/fabrica.sh                                 # todas (unos 2 minutos)
-tools/npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas; no toca el manifiesto
+tools/npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas, si ya estaban en la lista
 tools/npcs/fabrica.sh --civilians 27 --police 4       # cuántas
 cargo run -p city_tools -- validate                   # comprobación 8
 cargo build --release -p city_app                     # el juego lee la lista al compilar
@@ -31,7 +31,8 @@ apuntar), `OC_PRUEBA=gestos OC_PRUEBA_CASOS=Vecino_03,Vecino_20` deja fotos en
 El protagonista lo decide `hero` en `src/main.rs`: edad, estatura, peso, cara,
 pelo y ropa. `tools/npcs/fabrica.sh --only Protagonista` lo rehace solo a él, y
 `OC_PRUEBA=protagonista` deja fotos suyas con cada arma en
-`logs/protagonista-*.png`.
+`logs/protagonista-*.png`. Con `OC_PRUEBA_CASOS=corre,anda` hace solo esas
+posturas y una tira de seis fotos seguidas de cada una, para juzgar el movimiento.
 
 Las fotos engañan: para saber si un arma atraviesa el cuerpo, después de esa
 prueba `blender -b -P tools/npcs/choques.py` dice cuántos centímetros entra cada
@@ -55,7 +56,8 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
    corto; el pelo largo es un casco pintado más tiras sueltas (`pelo.rs`).
 5. `esqueleto.rs` le pone el esqueleto de Rocketbox a su medida y le copia sus
    animaciones: `walk`, `idle_breathe` y `stroll`, que vienen en el modelo, y
-   `run` y `crouch`, de `animaciones.json`. La velocidad al andar y al correr se
+   `run` y `crouch`, de `animaciones.json`. El protagonista lleva ahí una carrera
+   más rápida (`run_fast`), porque va a 5 m/s. La velocidad al andar y al correr se
    ajusta al largo de sus piernas y cada clip se baja hasta que las suelas tocan
    el suelo. A quien es más ancho que el modelo de origen se le separan los
    brazos lo justo para que no atraviesen la ropa (`clear_arms`), y faldas,

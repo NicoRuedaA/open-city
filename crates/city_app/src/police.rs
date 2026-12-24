@@ -618,6 +618,12 @@ fn chase(
     }
 }
 
+/// Corriendo se apunta solo para tirar, y de cerca: de lejos no daría a nada y
+/// nadie corre media calle con los brazos estirados.
+fn aims_on_the_run(level: u8, distance_m: f32) -> bool {
+    level >= crate::police_fire::MIN_LEVEL && distance_m < 15.0
+}
+
 /// Con el sospechoso a la vista, posiciones alrededor de él (punto 4):
 /// los dos agentes más cercanos cierran hasta distancia de detención; el
 /// resto le rodea a [`standoff_m`] según estrellas, mirándole al llegar.
@@ -639,17 +645,19 @@ fn position_agents(
     mut police: Query<(Entity, &mut Pedestrian, &mut Police, &mut Transform, Option<&mut crate::weapon::Sidearm>), Without<KnockedDown>>,
 ) {
     let level = alert.0.level;
-    for (_, p, pol, _, arm) in &mut police {
+    let target = suspect(&player, driving.as_deref(), &vehicles);
+    for (_, p, pol, t, arm) in &mut police {
         if let Some(mut arm) = arm {
             // Desde dos estrellas, pistola en mano; apuntan al verle.
             arm.drawn = level >= 2 && searching(&p);
-            arm.aim = arm.drawn && state.seen && pol.sees_player;
+            let far = target.map_or(f32::MAX, |(at, ..)| at.distance(t.translation));
+            arm.aim = arm.drawn && state.seen && pol.sees_player && (!p.moving() || aims_on_the_run(level, far));
         }
     }
     if level == 0 || !state.seen {
         return;
     }
-    let Some((suspect_pos, in_car, suspect_vel)) = suspect(&player, driving.as_deref(), &vehicles) else { return };
+    let Some((suspect_pos, in_car, suspect_vel)) = target else { return };
     let dt = time.delta_secs();
     let suspect_foot = suspect_pos - Vec3::Y * FLOAT_HEIGHT_M;
     let driving_fast = in_car && suspect_vel.with_y(0.0).length() >= CAR_STOPPED_MS;
@@ -1113,6 +1121,13 @@ fn flash(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn runners_only_aim_when_close_enough_to_shoot() {
+        assert!(aims_on_the_run(3, 10.0));
+        assert!(!aims_on_the_run(3, 25.0));
+        assert!(!aims_on_the_run(2, 5.0));
+    }
 
     #[test]
     fn standoff_and_search_radius_scale_with_stars() {
