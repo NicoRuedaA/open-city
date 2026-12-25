@@ -112,6 +112,67 @@ fn free_s(sim: &TrafficSim, lane: city_sim::traffic::LaneId, candidates: &[f32])
     candidates[0]
 }
 
+/// Pinturas de la calle: blancos, grises y negros, y algún color.
+const COLORS: [(f32, f32, f32); 9] = [(0.88, 0.88, 0.86), (0.10, 0.20, 0.42), (0.55, 0.56, 0.58), (0.09, 0.09, 0.10), (0.62, 0.08, 0.07), (0.82, 0.80, 0.74), (0.24, 0.26, 0.28), (0.16, 0.32, 0.24), (0.80, 0.52, 0.10)];
+
+/// Pintura y número de un coche: con ellos se puede volver a sacar igual.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarLook {
+    pub color: usize,
+    pub id: usize,
+}
+
+/// Carrocerías y pinturas de los coches de la calle.
+#[derive(Resource)]
+pub struct CarLooks {
+    kit: city_render::car::CarKit,
+    real: RealCars,
+    paints: Vec<Handle<StandardMaterial>>,
+    real_paint: std::collections::HashMap<(RealCar, usize), Handle<StandardMaterial>>,
+    /// Para comparar con los coches de siempre.
+    plain: bool,
+}
+
+impl CarLooks {
+    fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook) {
+        let color = look.color % COLORS.len();
+        commands.entity(e).insert(CarLook { color, ..look });
+        let Some(kind) = real_model(spec, look.id).filter(|k| !self.plain && self.real.has(*k)) else {
+            commands.entity(e).with_children(|p| self.kit.spawn(p, model, &self.paints[color], false));
+            return;
+        };
+        let tint = match kind {
+            RealCar::Bmw => (1.0, 1.0, 1.0),
+            RealCar::Pizza => (0.93, 0.68, 0.13),
+            _ => COLORS[color],
+        };
+        let paint = self.real_paint.entry((kind, color)).or_insert_with(|| self.real.paint(kind, tint, materials)).clone();
+        commands.entity(e).insert(kind).with_children(|p| self.real.spawn(p, kind, &paint));
+    }
+}
+
+/// Coche vacío y aparcado, ya físico: los de los encargos y el de la partida guardada.
+pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut Assets<StandardMaterial>, spec: VehicleSpec, look: CarLook, at: Vec3, dir: Vec3) -> Entity {
+    use city_render::car::CarModel;
+    let model = match spec.name {
+        n if n == VehicleSpec::SUV.name => CarModel::Suv,
+        n if n == VehicleSpec::SEDAN.name => CarModel::Sedan,
+        _ => CarModel::Compact,
+    };
+    let e = commands
+        .spawn((
+            Name::new("coche aparcado"),
+            spec.body(),
+            crate::driving::VehicleDamage::default(),
+            crate::driving::StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
+            Transform::from_translation(at.with_y(at.y + spec.rest_y_m)).looking_to(dir, Vec3::Y),
+            Visibility::default(),
+        ))
+        .id();
+    looks.dress(commands, materials, e, model, spec, look);
+    e
+}
+
 fn spawn_traffic(
     mut commands: Commands,
     cfg: Res<TrafficConfig>,
@@ -148,14 +209,15 @@ fn spawn_traffic(
     plaza.set_destination_lane(bus_id, stop0.lane, stop0.s);
     commands.insert_resource(BusState { id: bus_id, stop: 0, dwell: 0.0 });
 
-    let car = city_render::car::CarKit::new(&mut meshes, &mut materials);
-    // Para comparar con los coches de siempre.
-    let plain = std::env::var_os("OC_SIN_MODELOS").is_some();
-    let real = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &assets, &mut materials);
-    let mut real_paint: std::collections::HashMap<(RealCar, usize), Handle<StandardMaterial>> = default();
-    // Lo que se ve por la calle: blancos, grises y negros, y algún color.
-    let colors = [(0.88, 0.88, 0.86), (0.10, 0.20, 0.42), (0.55, 0.56, 0.58), (0.09, 0.09, 0.10), (0.62, 0.08, 0.07), (0.82, 0.80, 0.74), (0.24, 0.26, 0.28), (0.16, 0.32, 0.24), (0.80, 0.52, 0.10)];
-    let mats: Vec<_> = colors.iter().map(|&(r, g, b)| materials.add(city_render::car::car_paint(r, g, b))).collect();
+    let mut looks = CarLooks {
+        kit: city_render::car::CarKit::new(&mut meshes, &mut materials),
+        real: RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &assets, &mut materials),
+        paints: COLORS.iter().map(|&(r, g, b)| materials.add(city_render::car::car_paint(r, g, b))).collect(),
+        real_paint: default(),
+        plain: std::env::var_os("OC_SIN_MODELOS").is_some(),
+    };
+    looks.kit.note_lamps(&mut commands);
+    looks.real.note_lamps(&mut commands);
     for (sim_idx, sim) in sims.iter().enumerate() {
         for v in &sim.vehicles {
             let (c, d) = sim.pose(v);
@@ -209,7 +271,7 @@ fn spawn_traffic(
                 }
             } else {
                 use city_render::car::CarModel;
-                let color = (v.id as usize + sim_idx * 3) % mats.len();
+                let color = (v.id as usize + sim_idx * 3) % COLORS.len();
                 let model = CarModel::pick(v.id as usize / 2 + sim_idx);
                 // Rojo o naranja y bajo: deportivo. Se reconoce de lejos.
                 let spec = match model {
@@ -219,21 +281,11 @@ fn spawn_traffic(
                     CarModel::Compact => VehicleSpec::COMPACT,
                 };
                 commands.entity(entity).insert(Character(spec));
-                let kind = real_model(spec, v.id as usize).filter(|k| !plain && real.has(*k));
-                let Some(kind) = kind else {
-                    commands.entity(entity).with_children(|p| car.spawn(p, model, &mats[color], false));
-                    continue;
-                };
-                let tint = match kind {
-                    RealCar::Bmw => (1.0, 1.0, 1.0),
-                    RealCar::Pizza => (0.93, 0.68, 0.13),
-                    _ => colors[color],
-                };
-                let paint = real_paint.entry((kind, color)).or_insert_with(|| real.paint(kind, tint, &mut materials)).clone();
-                commands.entity(entity).insert(kind).with_children(|p| real.spawn(p, kind, &paint));
+                looks.dress(&mut commands, &mut materials, entity, model, spec, CarLook { color, id: v.id as usize });
             }
         }
     }
+    commands.insert_resource(looks);
     // Semáforos: un báculo por acceso semaforizado, a la derecha del carril,
     // junto a la línea de detención y fuera de la calzada.
     let lamp_mats = [

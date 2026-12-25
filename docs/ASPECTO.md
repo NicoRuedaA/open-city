@@ -11,8 +11,25 @@ Nico el 2026-12-24 (de colores planos a acabado de gran producción).
 | Desenfoque de movimiento | `MotionBlur`, poco a pie y más conduciendo | `OC_DESENFOQUE=0` |
 | Reflejos | `ScreenSpaceReflections` con nuestro cálculo (`reflections.wesl`) | `OC_REFLEJOS=0` |
 
+## Noche y lluvia
+
+`city_app/src/weather.rs` decide la hora y cuándo llueve; `city_render/src/weather.rs` lo pinta.
+
+| Qué | Cómo |
+| :--- | :--- |
+| Hora | Un segundo es un minuto del juego. Anochece de 20:15 a 21:30 y amanece de 6:00 a 7:15 |
+| Cielo | Estrellas, luna y nubes (`sky.wesl`) encima del cielo de día, que se apaga |
+| Farolas | Una luz por farola, sin sombras. Tumbadas, se apagan. El barrio oeste tiene ahora las suyas |
+| Ventanas | Unas casas encendidas y otras no (`glass.wesl`); las de los bloques lejanos y del barrio oeste, a oscuras |
+| Faros | Alumbran el coche del jugador y los 9 más cercanos con conductor |
+| Lluvia | Ratos secos de 5 a 9 minutos y chaparrones de 2,5 a 4 |
+| Suelo mojado | Más oscuro y pulido, para que lo recojan los reflejos, y con charcos. Agarra un 18 % menos |
+
+Para probar: `OC_HORA=22.5` empieza a esa hora; `OC_LLUVIA=1` llueve siempre y `0`, nunca.
+
 ## Reglas
 
+- Un suelo nuevo solo se moja si se apunta con `Wettable::note`; una bombilla nueva se enciende con `note_bulb`.
 - Los reflejos solo ven lo que se pinta en el paso diferido. Un material propio nuevo necesita también
   `deferred_fragment_shader`, como `water.wesl`; si no, sale blanco.
 - Solo se refleja lo que está en pantalla. Lo que queda fuera se rellena con el cielo.
@@ -33,3 +50,13 @@ Tiempo de la gráfica por fotograma (RTX 4060, 1920 × 1080), con `OC_PERF=1 OC_
 
 La primera versión (dos rayos y 24 pasos en todo) costaba 4,2 ms en la explanada. Ahora los suelos llevan un
 rayo y la búsqueda, 14 pasos. El total de fotograma no se ha medido en una ventana normal.
+
+Fotograma completo, sin ventana, 1920 × 1080, RTX 4060 (2026-12-24), unos 12 s por medida:
+
+| Escena | Antes de la noche y la lluvia (`a54c6f0`) | Después |
+| :--- | :--- | :--- |
+| Conduciendo, de día | 12,6 ms (p99 21,4) | 12,9 ms (p99 20,1) |
+| A pie en la explanada, de día | 14,2 ms (p99 24,4) | 15,1 ms (p99 23,9) |
+| Conduciendo, de noche y lloviendo | — | 14,3 y 15,2 ms (p99 21,0 y 20,9) |
+
+El objetivo del proyecto (p99 ≤ 16,7 ms) no se cumple en ninguna de las dos versiones.

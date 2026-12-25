@@ -125,18 +125,32 @@ todoterrenos y patrullas siguen con el coche hecho por código (`car.rs`): en es
   las ruedas traseras; chispas en los golpes; el motor suena según vueltas y marchas. En pantalla sale el nombre del
   coche; en cámara lenta, solo su barra.
 
+## Persecuciones
+
+Petición de Nico del 2026-12-23, hecha el 2026-12-24 (`pursuit.rs`, `roadblock.rs`; decisión 2.39).
+
+- **Patrullas:** cuando huyes en coche dejan el tráfico y pasan a ser coches físicos. Llegan a 150 km/h con una
+  estrella y a 238 con cinco (`patrol_spec`). Con una estrella solo te siguen; desde dos embisten por detrás, te
+  cogen por los lados y se cruzan delante.
+- **Fuera de combate:** destrozada, volcada o ardiendo, la patrulla se queda donde está. Un toque lateral en su parte
+  trasera la hace perder el control 1,7 s.
+- **Controles:** desde tres estrellas cortan la calle con una patrulla cruzada y una banda de pinchos. Con las ruedas
+  pinchadas no se pasa de 80 km/h hasta arreglarlas en el taller o cambiar de coche.
+- **Barra «te atrapan / escapas»:** la parte verde se llena mientras no te ve nadie (12 s con una estrella, 28 s con
+  cinco). Llena, la alerta queda a 0 y, si te habían visto, se cobra.
+
+## Dinero y encargos
+
+- **Taller** (T en el minimapa, en coche) y **armería** (A, a pie), en `shop.rs`. Las mejoras de motor, ruedas, blindaje
+  y nitro son del coche: si se pierde, se van con él.
+- Se empieza solo con la pistola y 48 balas de reserva; `OC_ARMAS=1` las da todas.
+- **Encargos** (1, 2 y 3 en el minimapa), en `missions.rs`: reparto, contrarreloj y aguantar dos minutos con cinco
+  estrellas. `OC_ENCARGO=1|2|3` empieza uno.
+
 ## Pendiente
 
-- **Modo persecución de la policía** (petición de Nico, 2026-12-23). Hoy las patrullas no pasan de 60 km/h y es muy fácil
-  escapar. Falta que persigan de verdad: más velocidad, cortar el paso, embestir y rendirse si las pierdes.
-  Visto en el vídeo de referencia y apuntado para entonces:
-  - controles que cortan la calle, con bandas de pinchos;
-  - patrullas que embisten por detrás y de lado, y todoterrenos pesados que vienen de frente;
-  - patrullas que quedan fuera de combate al golpearlas (hoy ya salen despedidas);
-  - barra de «te atrapan / escapas» y cuenta atrás de refuerzos;
-  - estructuras que se tiran encima de los perseguidores.
-- Que un toque lateral por detrás haga perder el control a una patrulla.
-- Mejoras de piezas y turbo.
+- Todoterrenos policiales pesados que vienen de frente, cuenta atrás de refuerzos y estructuras que se tiran encima de
+  los perseguidores (vistos en el vídeo de referencia).
 
 ## Pruebas
 
@@ -144,3 +158,4 @@ todoterrenos y patrullas siguen con el coche hecho por código (`car.rs`): en es
 `cargo test -p city_app --test f1_choque -- --nocapture` escribe a cuánto queda cada coche tras chocar;
 `… --test f1_vehicle street_corners -- --nocapture`, lo que ocupa cada esquina; con `classic`, las medidas de la clásica.
 `OC_TRACE=1 cargo test -p city_app --test f1_vehicle a_drift -- --nocapture` escribe velocidad, marcha y ángulo paso a paso.
+`cargo test -p city_app --test f3_persecucion -- --nocapture` escribe la velocidad y la distancia de las patrullas.

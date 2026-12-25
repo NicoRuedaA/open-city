@@ -526,6 +526,85 @@ fn synth_tuning() -> Vec<f32> {
     buf
 }
 
+/// Sirena: dos tonos que suben y bajan sin cortes, con algo de megafonía. Dos
+/// vaivenes enteros de 1,6 s, así que el bucle no se nota.
+fn synth_siren() -> Vec<f32> {
+    let fade = secs(0.05);
+    let n = secs(3.2) + fade;
+    let mut horn = OnePole::new(3_200.0);
+    let mut phase = 0.0f32;
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let sweep = 0.5 - 0.5 * (std::f32::consts::TAU * t / 1.6).cos();
+        phase = (phase + (620.0 + 760.0 * sweep.powf(0.8)) / SAMPLE_RATE as f32).fract();
+        let w = phase * std::f32::consts::TAU;
+        buf.push(horn.process(w.sin() + 0.42 * (2.0 * w).sin() + 0.30 * (3.0 * w).sin() + 0.12 * (5.0 * w).sin()));
+    }
+    let mut buf = make_loop(buf, fade);
+    normalize(&mut buf, 0.6);
+    buf
+}
+
+/// Lluvia: siseo con gotas sueltas más cerca. 5 s en bucle.
+fn synth_rain() -> Vec<f32> {
+    let fade = secs(0.5);
+    let n = secs(5.0) + fade;
+    let mut rng = Rng(0x4A11_0D05);
+    let (mut lo, mut hi, mut body) = (OnePole::new(900.0), OnePole::new(7_500.0), OnePole::new(420.0));
+    let (mut drop, mut tone, mut phase) = (0.0f32, 0.0f32, 0.0f32);
+    let mut buf = Vec::with_capacity(n);
+    for _ in 0..n {
+        let white = rng.next();
+        let hiss = hi.process(white) - lo.process(white);
+        if rng.next() > 0.9988 {
+            drop = 0.35 + 0.5 * rng.next().abs();
+            tone = 1_400.0 + 2_600.0 * rng.next().abs();
+        }
+        drop *= 0.9955;
+        phase = (phase + tone / SAMPLE_RATE as f32).fract();
+        buf.push(hiss + 1.1 * body.process(white) + drop * 0.55 * (phase * std::f32::consts::TAU).sin());
+    }
+    let mut buf = make_loop(buf, fade);
+    normalize(&mut buf, 0.6);
+    buf
+}
+
+/// Reventón de rueda: estallido seco y el aire que se escapa.
+fn synth_burst() -> Vec<f32> {
+    let n = secs(0.7);
+    let mut rng = Rng(0xB0B5_7001);
+    let (mut lp, mut hp) = (OnePole::new(1_500.0), OnePole::new(2_200.0));
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let white = rng.next();
+        let crack = lp.process(white) * 2.4 * (-t / 0.028).exp();
+        let air = (white - hp.process(white)) * 0.5 * (-t / 0.22).exp() * (t / 0.02).min(1.0);
+        buf.push(crack + air);
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.85);
+    buf
+}
+
+/// Dinero: dos campanillas.
+fn synth_coins() -> Vec<f32> {
+    let n = secs(0.7);
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let bell = |at: f32, f: f32| {
+            let u = t - at;
+            if u < 0.0 { 0.0 } else { (std::f32::consts::TAU * f * u).sin() * (-u / 0.16).exp() + 0.4 * (std::f32::consts::TAU * f * 2.76 * u).sin() * (-u / 0.06).exp() }
+        };
+        buf.push(bell(0.0, 1_318.5) + bell(0.09, 1_975.5));
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.6);
+    buf
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Clip {
     Engine,
@@ -545,10 +624,14 @@ enum Clip {
     KnockB,
     Gravel,
     Tuning,
+    Siren,
+    Rain,
+    Burst,
+    Coins,
 }
 
 impl Clip {
-    const ALL: [Clip; 17] = [
+    const ALL: [Clip; 21] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
@@ -566,6 +649,10 @@ impl Clip {
         Clip::KnockB,
         Clip::Gravel,
         Clip::Tuning,
+        Clip::Siren,
+        Clip::Rain,
+        Clip::Burst,
+        Clip::Coins,
     ];
     fn synth(self) -> Vec<f32> {
         match self {
@@ -586,6 +673,10 @@ impl Clip {
             Clip::KnockB => synth_knock(1),
             Clip::Gravel => synth_gravel(),
             Clip::Tuning => synth_tuning(),
+            Clip::Siren => synth_siren(),
+            Clip::Rain => synth_rain(),
+            Clip::Burst => synth_burst(),
+            Clip::Coins => synth_coins(),
         }
     }
     fn duration_s(self) -> f32 {
@@ -605,6 +696,9 @@ impl Clip {
             Clip::KnockA | Clip::KnockB => 0.22,
             Clip::Gravel => 0.8,
             Clip::Tuning => 0.6,
+            Clip::Siren => 3.2,
+            Clip::Rain => 5.0,
+            Clip::Burst | Clip::Coins => 0.7,
         }
     }
 }
@@ -629,6 +723,14 @@ impl SoundBank {
     pub fn play_tuning(&self, commands: &mut Commands) {
         play_oneshot(commands, self, Clip::Tuning, 0.22, 1.0);
     }
+    /// Reventón de una rueda.
+    pub fn play_burst(&self, commands: &mut Commands) {
+        play_oneshot(commands, self, Clip::Burst, 0.7, 1.0);
+    }
+    /// Se cobra o se paga algo.
+    pub fn play_coins(&self, commands: &mut Commands) {
+        play_oneshot(commands, self, Clip::Coins, 0.4, 1.0);
+    }
     pub fn gain(&self) -> f32 {
         if self.enabled && !self.muted {
             self.master
@@ -649,6 +751,10 @@ struct EngineLoop;
 struct SkidLoop;
 #[derive(Component)]
 struct RumbleLoop;
+#[derive(Component)]
+struct SirenLoop;
+#[derive(Component)]
+struct RainLoop;
 /// Efecto de derrumbe que está sonando: cuenta para el tope.
 #[derive(Component)]
 struct RubbleVoice;
@@ -695,6 +801,7 @@ impl Plugin for SoundPlugin {
                 (
                     controls,
                     update_loops,
+                    outside_loops,
                     footsteps,
                     shots,
                     explosions.after(crate::weapon::ExplosionSet),
@@ -747,6 +854,61 @@ fn spawn_loops(
         AudioPlayer(bank.handle(Clip::Skid)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
+    commands.spawn((
+        Name::new("sonido: sirena"),
+        SirenLoop,
+        AudioPlayer(bank.handle(Clip::Siren)),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
+    ));
+    commands.spawn((
+        Name::new("sonido: lluvia"),
+        RainLoop,
+        AudioPlayer(bank.handle(Clip::Rain)),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
+    ));
+}
+
+/// Volumen de una sirena a `d` m.
+fn siren_level(d: f32) -> f32 {
+    0.22 / (1.0 + (d / 26.0).powi(2))
+}
+
+/// La sirena se oye según lo cerca que esté la patrulla más próxima, y la lluvia
+/// según lo que llueva.
+#[allow(clippy::type_complexity)]
+fn outside_loops(
+    time: Res<Time>,
+    paused: Option<Res<crate::hud::Paused>>,
+    bank: Res<SoundBank>,
+    weather: Option<Res<city_render::weather::Ambience>>,
+    slow: Option<Res<crate::boost::SlowMotion>>,
+    cam: Query<&Transform, With<crate::player::MainCamera>>,
+    patrols: Query<(&Transform, Option<&crate::police::PoliceCar>), Or<(With<crate::police::PoliceCar>, With<crate::roadblock::Barricade>)>>,
+    mut siren: Query<&mut AudioSink, (With<SirenLoop>, Without<RainLoop>)>,
+    mut rain: Query<&mut AudioSink, (With<RainLoop>, Without<SirenLoop>)>,
+    mut now: Local<(f32, f32)>,
+) {
+    let paused = crate::hud::is_paused(&paused);
+    let dt = if paused { 1.0 / 60.0 } else { time.delta_secs().min(0.05) };
+    let gain = if paused { 0.0 } else { bank.gain() };
+    let near = cam.single().map_or(f32::INFINITY, |c| {
+        patrols
+            .iter()
+            .filter(|(_, p)| p.is_some_and(|p| p.crew > 0 && matches!(p.state, crate::police::CarState::Responding | crate::police::CarState::Deployed)))
+            .map(|(t, _)| t.translation.distance(c.translation))
+            .fold(f32::INFINITY, f32::min)
+    });
+    let k = 1.0 - (-dt * 4.0).exp();
+    let want = (siren_level(near) * gain, weather.map_or(0.0, |w| w.rain * if w.under_roof { 0.10 } else { 0.30 }) * gain);
+    now.0 += (want.0 - now.0) * k;
+    now.1 += (want.1 - now.1) * k;
+    if let Ok(mut sink) = siren.single_mut() {
+        sink.set_volume(Volume::Linear(now.0));
+        sink.set_speed(slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate));
+    }
+    if let Ok(mut sink) = rain.single_mut() {
+        sink.set_volume(Volume::Linear(now.1));
+    }
 }
 
 fn play_oneshot(commands: &mut Commands, bank: &SoundBank, clip: Clip, volume: f32, speed: f32) -> Option<Entity> {

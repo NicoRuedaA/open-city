@@ -24,6 +24,7 @@ pub mod reflections;
 pub mod speed_blur;
 pub(crate) mod shape;
 pub mod water;
+pub mod weather;
 
 use bevy::prelude::*;
 use bevy::camera::primitives::Aabb;
@@ -42,6 +43,7 @@ impl Plugin for CityRenderPlugin {
             Update,
             pile::join_still_debris.run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
         );
+        app.init_resource::<weather::Ambience>();
         app.add_message::<city_stream::RubbleHit>().add_message::<water::Splash>();
         // En los tests no hay gráfica: sin ella no se registra el material.
         if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
@@ -64,6 +66,7 @@ impl Plugin for CityRenderPlugin {
             bevy::asset::embedded_asset!(app, "water.wesl");
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
                 .add_systems(Update, (water::dress_pool, water::splash).chain());
+            weather::plugin(app);
         }
         app.add_systems(
             Update,

@@ -245,11 +245,21 @@ impl Default for Vehicle {
     }
 }
 
+/// Agarre del suelo: 1 en seco, menos mojado.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct RoadGrip(pub f32);
+
+impl Default for RoadGrip {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
+
 pub struct VehiclePlugin;
 
 impl Plugin for VehiclePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<HandlingStyle>().add_systems(FixedUpdate, vehicle_forces);
+        app.init_resource::<HandlingStyle>().init_resource::<RoadGrip>().add_systems(FixedUpdate, vehicle_forces);
     }
 }
 
@@ -279,6 +289,7 @@ fn vehicle_forces(
     contacts: Collisions,
     bodies: Query<&RigidBody>,
     style: Res<HandlingStyle>,
+    road: Res<RoadGrip>,
     mut q: Query<(Entity, &mut Vehicle, &VehicleIntent, &GlobalTransform, &VehicleSpec, &ComputedMass, Forces)>,
 ) {
     let dt = time.delta_secs().max(1e-4);
@@ -443,7 +454,7 @@ fn vehicle_forces(
             let wheel_side = wheel_fwd.cross(up).normalize_or_zero();
             let (v_long, v_side) = (v.dot(wheel_fwd), v.dot(wheel_side));
             let axle = if rear { st.drift.rear_grip(&motion) } else if intent.slow { 1.0 + front_bite * motion.steer.abs() } else { 1.0 };
-            let budget = spec.grip * load * axle * if stuck { 0.3 } else { 1.0 };
+            let budget = spec.grip * road.0 * load * axle * if stuck { 0.3 } else { 1.0 };
             // Clásica: patinando agarra menos. Derrapando, el eje trasero ya lo lleva
             // descontado en `rear_grip`.
             let sliding = if !classic { 1.0 } else if rear { SLIDING_GRIP + (1.0 - SLIDING_GRIP) * st.drift.level } else { SLIDING_GRIP };

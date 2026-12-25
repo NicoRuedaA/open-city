@@ -785,6 +785,12 @@ pub fn spawn_plaza(
         shared_meshes: Default::default(),
     };
     crate::glass::Panes::note(b.commands, &b.pal.glass_deep);
+    let p = &b.pal;
+    let grounds = [&p.asfalto, &p.baldosa, &p.baldosa_oscura, &p.bordillo, &p.tactil, &p.pintura_bus, &p.acera, &p.losas, &p.franja_roja];
+    for ground in grounds.into_iter().chain(&p.asfalto_parche).chain(&p.pintura) {
+        crate::weather::Wettable::note(b.commands, ground);
+    }
+    crate::weather::note_bulb(b.commands, &p.furniture.lens, LinearRgba::BLACK, LinearRgba::rgb(9000.0, 6200.0, 3400.0));
     ground(&mut b);
     skyline::skyline(&mut b);
     monument::monument(&mut b);
@@ -1730,10 +1736,11 @@ fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
 /// Farola Meshy de Nico (7,6 m, brazos en lo alto) en el sitio de la de
 /// racimo procedural, con colisión simple del poste.
 fn lamp_cluster(b: &mut Builder, x: f32, z: f32) {
-    b.prop(PropKind::Lamp, Vec3::new(x, 0.0, z), 7.6, |b| {
+    let root = b.prop(PropKind::Lamp, Vec3::new(x, 0.0, z), 7.6, |b| {
         b.meshy("farola", Transform::from_xyz(x, 0.0, z), 30.0);
         b.collider(Vec3::new(x, 1.2, z), Vec3::new(0.45, 2.4, 0.45));
     });
+    crate::weather::hang_light(b.commands, root, Vec3::Y * 7.1, 1_500_000.0, 32.0);
 }
 
 /// Banco Meshy de Nico (1,9 m, frente a +Z local como el procedural) con

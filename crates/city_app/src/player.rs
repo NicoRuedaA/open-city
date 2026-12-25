@@ -122,9 +122,10 @@ pub fn player_input(
     mode: Res<CameraMode>,
     driving: Res<Driving>,
     slow: Option<Res<crate::boost::SlowMotion>>,
+    counter: Option<Res<crate::shop::Counter>>,
     cam: Query<&MainCamera>,
     mut player: Query<&mut MoveIntent, With<PlayerCharacter>>,
-    mut vehicles: Query<(Entity, &mut VehicleIntent)>,
+    mut vehicles: Query<(Entity, &mut VehicleIntent), Without<crate::pursuit::Pursuer>>,
 ) {
     let Ok(mut intent) = player.single_mut() else { return };
     let Ok(cam) = cam.single() else { return };
@@ -153,8 +154,10 @@ pub fn player_input(
     let fwd = Vec3::new(-cam.yaw.sin(), 0.0, -cam.yaw.cos());
     let right = Vec3::new(cam.yaw.cos(), 0.0, -cam.yaw.sin());
     let mut d = Vec3::ZERO;
-    if keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp) { d += fwd; }
-    if keys.pressed(KeyCode::KeyS) || keys.pressed(KeyCode::ArrowDown) { d -= fwd; }
+    // En una tienda las flechas eligen en la lista.
+    let arrows = !counter.is_some_and(|c| c.shop.is_some());
+    if keys.pressed(KeyCode::KeyW) || arrows && keys.pressed(KeyCode::ArrowUp) { d += fwd; }
+    if keys.pressed(KeyCode::KeyS) || arrows && keys.pressed(KeyCode::ArrowDown) { d -= fwd; }
     if keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight) { d += right; }
     if keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft) { d -= right; }
     *intent = MoveIntent {
@@ -185,13 +188,15 @@ fn wade_through_hedges(spatial: SpatialQuery, mut player: Query<(&Transform, &mu
 fn interact(
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<CameraMode>,
+    counter: Option<Res<crate::shop::Counter>>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
     frames: Query<(&PortalPart, &Children)>,
     prims: Query<(&Aabb, &GlobalTransform)>,
     mut out: MessageWriter<ToggleDoor>,
     mut notice: MessageWriter<Notice>,
 ) {
-    if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyE) {
+    // En una tienda o ante un encargo, la E es para comprar o aceptar.
+    if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyE) || counter.is_some_and(|c| c.takes_e()) {
         return;
     }
     let Ok(p) = player.single() else { return };

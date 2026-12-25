@@ -99,7 +99,7 @@ impl WeaponKind {
             Self::Pistol => 2,
         }
     }
-    /// Balas por cargador (reserva infinita, declarada en el HUD).
+    /// Balas por cargador.
     pub fn magazine(self) -> u32 {
         match self {
             Self::Launcher => 1,
@@ -370,17 +370,66 @@ pub struct ExplosionSet;
 #[derive(Component)]
 pub struct Crosshair;
 
-/// Munición (punto 7): cargador por arma y recarga en curso
-/// (arma, segundos que quedan). Reserva infinita.
-#[derive(Resource, Debug, Clone, Copy)]
+/// Armas que tienes y su munición: cargador y reserva por arma, y recarga en curso (arma,
+/// segundos que quedan). Se compran en la armería (`crate::shop`).
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct Ammo {
     pub mag: [u32; 3],
+    pub reserve: [u32; 3],
+    pub owned: [bool; 3],
     pub reloading: Option<(WeaponKind, f32)>,
 }
 
+impl Ammo {
+    /// Al empezar: la pistola y cuatro cargadores más.
+    pub fn starting() -> Self {
+        let pistol = WeaponKind::Pistol;
+        let mut a = Self { mag: [0; 3], reserve: [0; 3], owned: [false; 3], reloading: None };
+        a.give(pistol, pistol.magazine() * 5);
+        a
+    }
+
+    /// Arma nueva con `rounds` balas, o más balas para la que ya tienes.
+    pub fn give(&mut self, kind: WeaponKind, rounds: u32) {
+        let i = kind.index();
+        let load = if self.owned[i] { 0 } else { kind.magazine().min(rounds) };
+        self.owned[i] = true;
+        self.mag[i] += load;
+        self.reserve[i] = (self.reserve[i] + rounds - load).min(MAX_RESERVE);
+    }
+
+    /// Pasa balas de la reserva al cargador hasta llenarlo.
+    fn refill(&mut self, kind: WeaponKind) {
+        let i = kind.index();
+        let n = kind.magazine().saturating_sub(self.mag[i]).min(self.reserve[i]);
+        self.mag[i] += n;
+        self.reserve[i] -= n;
+    }
+
+    /// Empieza a recargar si hay con qué.
+    fn reload(&mut self, kind: WeaponKind) -> bool {
+        let can = self.reloading.is_none() && self.reserve[kind.index()] > 0 && self.mag[kind.index()] < kind.magazine();
+        if can {
+            self.reloading = Some((kind, kind.reload_s()));
+        }
+        can
+    }
+}
+
+/// Tope de balas guardadas por arma.
+pub const MAX_RESERVE: u32 = 999;
+
+/// Las demos y las escenas de prueba usan cualquier arma. Con `OC_ARMAS=1`, también una partida.
+fn full_arsenal() -> bool {
+    ["OC_ARMAS", "OC_WEAPON", "OC_GRIP_DEMO", "OC_WEAPON_DEMO", "OC_HUD_DEMO", "OC_PRUEBA", "OC_MISILES", "OC_PRUEBA_CASOS"].iter().any(|v| std::env::var_os(v).is_some())
+}
+
+/// Todas las armas y balas de sobra.
 impl Default for Ammo {
     fn default() -> Self {
         Self {
+            reserve: [MAX_RESERVE; 3],
+            owned: [true; 3],
             mag: [
                 WeaponKind::Launcher.magazine(),
                 WeaponKind::Rifle.magazine(),
@@ -510,8 +559,8 @@ impl Plugin for WeaponPlugin {
             .init_resource::<SparkAssets>()
             .init_resource::<crate::config::DestructionConfig>()
             .init_resource::<Aiming>()
-            .init_resource::<GripState>()
-            .init_resource::<Ammo>()
+            .insert_resource(GripState { kind: if full_arsenal() { GripState::default().kind } else { WeaponKind::Pistol }, ..default() })
+            .insert_resource(if full_arsenal() { Ammo::default() } else { Ammo::starting() })
             .add_message::<Explosion>()
             .add_message::<BulletHit>()
             .add_message::<ShotFired>()
@@ -660,7 +709,9 @@ fn update_aiming(
         (KeyCode::Digit2, WeaponKind::Rifle),
         (KeyCode::Digit3, WeaponKind::Pistol),
     ] {
-        if keys.just_pressed(key) && grip.kind != kind {
+        if keys.just_pressed(key) && !ammo.owned[kind.index()] {
+            notice.write(Notice(format!("No tienes {}: cómpralo en la armería", kind.short_label().to_lowercase())));
+        } else if keys.just_pressed(key) && grip.kind != kind {
             grip.kind = kind;
             grip.grip_weight = 0.15;
             notice.write(Notice(kind.label().into()));
@@ -671,17 +722,13 @@ fn update_aiming(
     if let Some((kind, left)) = ammo.reloading {
         let left = left - time.delta_secs();
         if left <= 0.0 {
-            ammo.mag[kind.index()] = kind.magazine();
+            ammo.refill(kind);
             ammo.reloading = None;
         } else {
             ammo.reloading = Some((kind, left));
         }
     }
-    if keys.just_pressed(KeyCode::KeyT)
-        && ammo.reloading.is_none()
-        && ammo.mag[grip.kind.index()] < grip.kind.magazine()
-    {
-        ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
+    if keys.just_pressed(KeyCode::KeyT) && ammo.reload(grip.kind) {
         notice.write(Notice(format!("Recargando {}", grip.kind.short_label().to_lowercase())));
     }
     let demo = demo_enabled() && time.elapsed_secs() >= 4.0;
@@ -733,7 +780,7 @@ fn fire(
     cam: Query<&Transform, With<MainCamera>>,
     grip: Res<GripState>,
     mut ammo: ResMut<Ammo>,
-    (mut crimes, mut shots): (MessageWriter<crate::wanted::Crime>, MessageWriter<ShotFired>),
+    (mut crimes, mut shots, mut notice): (MessageWriter<crate::wanted::Crime>, MessageWriter<ShotFired>, MessageWriter<Notice>),
     people: Query<(&Transform, Option<&Pedestrian>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
@@ -755,7 +802,9 @@ fn fire(
         return;
     }
     if ammo.mag[grip.kind.index()] == 0 {
-        ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
+        if !ammo.reload(grip.kind) && ammo.reloading.is_none() {
+            notice.write(Notice("Sin munición: compra más en la armería".into()));
+        }
         return;
     }
     let (Ok((pe, pt)), Ok(ct)) = (player.single(), cam.single()) else {
@@ -763,7 +812,7 @@ fn fire(
     };
     ammo.mag[grip.kind.index()] -= 1;
     if ammo.mag[grip.kind.index()] == 0 {
-        ammo.reloading = Some((grip.kind, grip.kind.reload_s()));
+        ammo.reload(grip.kind);
     }
     let (_, cooldown_s, speed, gravity) = grip.kind.ballistics();
     *cooldown = cooldown_s;

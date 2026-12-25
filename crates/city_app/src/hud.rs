@@ -6,9 +6,11 @@
 //!   derecha, chaleco, vida y minimapa redondo (`crate::minimap`) abajo a la
 //!   izquierda. Cifras e iconos propios (`crate::digits`, `tools/ui`). Las
 //!   medidas son para 1080 de alto y crecen con la ventana (`scale_ui`).
-//! - **Hora**: corre a la par que el reloj de verdad desde las 13:45, porque
-//!   el sol del juego está quieto a esa altura.
-//! - **Dinero**: se ve y se guarda; aún no hay nada que lo dé ni lo gaste.
+//! - **Hora**: empieza a las 13:45 y corre a un minuto por segundo; con ella
+//!   anochece y amanece (`crate::weather`).
+//! - **Dinero**: se gana escapando de la policía (`crate::pursuit`) y con los
+//!   encargos (`crate::missions`); se gasta en el taller y la armería
+//!   (`crate::shop`).
 //! - **Chaleco**: 100 puntos que se gastan antes que la vida, menos en las
 //!   caídas. Vuelve entero al reaparecer.
 //! - **Vida** (no existía): 100 puntos. Daño por explosión cercana (menos
@@ -18,7 +20,8 @@
 //!   con la alerta a 0. Velo rojo al recibir daño y con vida baja.
 //! - **Munición** (no existía; era infinita sin cargador): cargador por
 //!   arma (lanzamisiles 1, rifle 30, pistola 12), recarga automática al
-//!   vaciarse o con T, reserva infinita declarada en el HUD (`/ inf`).
+//!   vaciarse o con T. La reserva se compra en la armería; con todas las
+//!   armas (`OC_ARMAS=1` y las demos) no se acaba y se ve `/∞`.
 //!   La R sigue siendo apuntar, por eso recargar no va en la R.
 //! - **Pausa** (Esc o P): menú con Continuar, Guardar, Cargar y Salir al
 //!   escritorio (ratón o flechas + Intro). El juego se congela de verdad:
@@ -30,8 +33,9 @@
 //!   sigue guardando el `ChunkSave` existente (`saves/chunk_*.ocsv`): el
 //!   mismo F5/F9 o el menú disparan los dos guardados. También van la hora,
 //!   el dinero y el chaleco (partidas viejas: los del arranque). Si guardas
-//!   conduciendo, al cargar apareces a pie junto a ese punto: el coche
-//!   conducido no persiste (declarado).
+//!   conduciendo, al cargar apareces a pie junto a tu coche. También se
+//!   guarda el último coche que has conducido, con sus golpes y mejoras
+//!   ([`SavedCar`]); taxi, autobús y coches quemados, no.
 //!
 //! La fuente por defecto de Bevy no trae acentos ni ñ (se ven cajitas,
 //! comprobado en captura; ya pasaba con avisos antiguos): los textos
@@ -42,13 +46,17 @@
 //! 4 s; `OC_HUD_DEMO=save-test` guarda un estado A, lo cambia a B, carga
 //! y registra si vuelve A (prueba real de guardado/carga en el log).
 
+use crate::blast::Wreck;
 use crate::driving::VehicleDamage;
+use crate::missions::{BestLap, Mission};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::digits::{spawn_digits, Digits};
 use crate::minimap::{spawn_minimap, MapMaterial};
 use crate::police::RespawnPoint;
-use crate::traffic::AiCar;
-use crate::weapon::{Ammo, Explosion, GripState, WeaponKind};
+use crate::roadblock::Punctured;
+use crate::shop::{fit, Parts, Tuned, MAX_PART};
+use crate::traffic::{park_car, AiCar, CarLook, CarLooks};
+use crate::weapon::{Ammo, Explosion, GripState, WeaponKind, MAX_RESERVE};
 use crate::witness::Alert;
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -145,6 +153,9 @@ impl Plugin for HudPlugin {
             .init_resource::<Paused>()
             .init_resource::<Wallet>()
             .init_resource::<Clock>()
+            .init_resource::<MyCar>()
+            .init_resource::<BestLap>()
+            .init_resource::<Mission>()
             .add_plugins((crate::digits::DigitsPlugin, crate::minimap::MinimapPlugin))
             .init_resource::<crate::shake::CameraShake>()
             .add_message::<Notice>()
@@ -157,6 +168,7 @@ impl Plugin for HudPlugin {
                 (
                     pause_input,
                     apply_pause,
+                    remember_car,
                     save_load,
                     health_system.after(crate::weapon::ExplosionSet),
                     hud_update,
@@ -731,7 +743,7 @@ fn hud_update(
     } else if driving.0.is_some() {
         "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar - Esc: pausa"
     } else {
-        "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - F: subir a un vehículo - Esc: pausa"
+        "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - E: abrir, comprar o aceptar - F: subir a un vehículo - Esc: pausa"
     };
     let shake = format!("Sacudida de cámara: {}  (K)", if shake.enabled { "sí" } else { "no" });
     let wanted: [(&'static str, HudText, String); 4] = [
@@ -786,7 +798,7 @@ fn scoreboard(
     mut icon: Query<&mut ImageNode, With<WeaponIcon>>,
     mut held: Local<Option<WeaponKind>>,
 ) {
-    clock.0 = (clock.0 + time.delta_secs()) % 86_400.0;
+    clock.0 = (clock.0 + time.delta_secs() * crate::weather::CLOCK_RATE) % 86_400.0;
     let reloading = ammo.reloading.is_some_and(|(kind, _)| kind == grip.kind);
     let speed = driving.0.filter(|_| !slow.is_some_and(|s| s.active)).and_then(|e| cars.get(e).ok());
     for (figure, mut digits) in &mut figures {
@@ -794,7 +806,7 @@ fn scoreboard(
             Figure::Clock => (clock.text(), Color::WHITE),
             Figure::Money => (format!("${:09}", wallet.0), MONEY_GREEN),
             // En gris mientras recarga.
-            Figure::Ammo => (format!("{}/∞", ammo.mag[grip.kind.index()]), if reloading { Color::srgb(0.5, 0.5, 0.5) } else { Color::WHITE }),
+            Figure::Ammo => (format!("{}/{}", ammo.mag[grip.kind.index()], if ammo.reserve[grip.kind.index()] >= MAX_RESERVE { "∞".into() } else { ammo.reserve[grip.kind.index()].to_string() }), if reloading { Color::srgb(0.5, 0.5, 0.5) } else { Color::WHITE }),
             Figure::Armor => (format!("{:.0}", health.armor), Color::WHITE),
             Figure::Health => (format!("{:.0}", health.hp), HEALTH_RED),
             Figure::Speed => (speed.map_or(String::new(), |v| format!("{:.0} km/h", v.speed_ms.hypot(v.slip_ms) * 3.6)), Color::WHITE),
@@ -824,8 +836,64 @@ pub struct SaveData {
     pub clock_s: f32,
     pub weapon: WeaponKind,
     pub ammo: [u32; 3],
+    pub reserve: [u32; 3],
+    pub owned: [bool; 3],
     pub alert_level: u8,
     pub alert_pos: Option<[f32; 3]>,
+    /// Mejor vuelta de la contrarreloj (s).
+    pub best_lap_s: Option<f32>,
+    pub car: Option<SavedCar>,
+}
+
+/// Tu último coche, con sus golpes y sus mejoras.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedCar {
+    pub stock: VehicleSpec,
+    pub look: CarLook,
+    pub parts: Parts,
+    pub health: f32,
+    pub flat: bool,
+    pub pos: [f32; 3],
+    /// Hacia dónde mira (x, z).
+    pub dir: [f32; 2],
+}
+
+impl SavedCar {
+    fn to_json(&self) -> serde_json::Value {
+        let p = self.parts;
+        serde_json::json!({
+            "model": self.stock.name, "color": self.look.color, "id": self.look.id,
+            "parts": [p.engine, p.tyres, p.armour, p.nitro],
+            "health": self.health, "flat": self.flat, "pos": self.pos, "dir": self.dir,
+        })
+    }
+
+    fn from_json(v: &serde_json::Value) -> Option<Self> {
+        let numbers = |k: &str, n: usize| v.get(k)?.as_array().filter(|a| a.len() == n)?.iter().map(|x| x.as_f64().map(|x| x as f32)).collect::<Option<Vec<f32>>>();
+        let model = v.get("model")?.as_str()?;
+        let stock = [VehicleSpec::COMPACT, VehicleSpec::SEDAN, VehicleSpec::SUV, VehicleSpec::SPORT].into_iter().find(|s| s.name == model)?;
+        let (parts, pos, dir) = (numbers("parts", 4)?, numbers("pos", 3)?, numbers("dir", 2)?);
+        let level = |i: usize| (parts[i].max(0.0) as u8).min(MAX_PART);
+        Some(Self {
+            stock,
+            look: CarLook { color: v.get("color")?.as_u64()? as usize, id: v.get("id")?.as_u64()? as usize },
+            parts: Parts { engine: level(0), tyres: level(1), armour: level(2), nitro: level(3) },
+            health: (v.get("health")?.as_f64()? as f32).clamp(0.05, 1.0),
+            flat: v.get("flat")?.as_bool()?,
+            pos: [pos[0], pos[1], pos[2]],
+            dir: [dir[0], dir[1]],
+        })
+    }
+}
+
+/// Último coche conducido: es el que se guarda.
+#[derive(Resource, Debug, Default)]
+pub struct MyCar(pub Option<Entity>);
+
+fn remember_car(driving: Res<Driving>, mut mine: ResMut<MyCar>) {
+    if driving.0.is_some() && mine.0 != driving.0 {
+        mine.0 = driving.0;
+    }
 }
 
 pub fn save_file() -> PathBuf {
@@ -845,8 +913,12 @@ impl SaveData {
             "clock_s": self.clock_s,
             "weapon": self.weapon.name(),
             "ammo": self.ammo,
+            "reserve": self.reserve,
+            "owned": self.owned,
             "alert_level": self.alert_level,
             "alert_pos": self.alert_pos,
+            "best_lap_s": self.best_lap_s,
+            "car": self.car.as_ref().map(SavedCar::to_json),
         })
         .to_string()
     }
@@ -875,6 +947,10 @@ impl SaveData {
         for (i, a) in ammo_a.iter().enumerate() {
             ammo[i] = a.as_u64()? as u32;
         }
+        // Partidas de antes de la armería: se quedan con todas las armas.
+        let list = |k: &str| v.get(k).and_then(|a| a.as_array()).filter(|a| a.len() == 3);
+        let reserve = list("reserve").map_or([MAX_RESERVE; 3], |a| std::array::from_fn(|i| a[i].as_u64().unwrap_or(0).min(MAX_RESERVE as u64) as u32));
+        let owned = list("owned").map_or([true; 3], |a| std::array::from_fn(|i| a[i].as_bool().unwrap_or(false)));
         Some(Self {
             pos: arr3("pos")?,
             cam_yaw: v.get("cam_yaw")?.as_f64()? as f32,
@@ -885,6 +961,10 @@ impl SaveData {
             clock_s: v.get("clock_s").and_then(|c| c.as_f64()).map_or(Clock::default().0, |c| (c as f32).rem_euclid(86_400.0)),
             weapon: WeaponKind::from_name(v.get("weapon")?.as_str()?)?,
             ammo,
+            reserve,
+            owned,
+            best_lap_s: v.get("best_lap_s").and_then(|b| b.as_f64()).map(|b| b as f32),
+            car: v.get("car").and_then(SavedCar::from_json),
             alert_level: (v.get("alert_level")?.as_u64()? as u8).min(5),
             alert_pos: match v.get("alert_pos") {
                 Some(serde_json::Value::Null) | None => None,
@@ -914,7 +994,8 @@ fn save_load(
         ),
         With<PlayerCharacter>,
     >,
-    cars: Query<&Transform, (With<Vehicle>, Without<PlayerCharacter>)>,
+    cars: Query<(&Transform, &VehicleSpec, Option<&VehicleDamage>, Option<&CarLook>, Option<&Tuned>, Option<&Punctured>), (With<Vehicle>, Without<Wreck>, Without<PlayerCharacter>)>,
+    (mut mine, mut best, mut mission, looks, materials): (ResMut<MyCar>, ResMut<BestLap>, ResMut<Mission>, Option<ResMut<CarLooks>>, Option<ResMut<Assets<StandardMaterial>>>),
     mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
     mut menu_status: Query<(&HudText, &mut Text)>,
@@ -931,7 +1012,13 @@ fn save_load(
             let pos = driving
                 .0
                 .and_then(|e| cars.get(e).ok())
-                .map_or(pt.translation, |t| t.translation);
+                .map_or(pt.translation, |c| c.0.translation - c.0.rotation * Vec3::X * 2.0);
+            let car = mine.0.and_then(|e| cars.get(e).ok()).and_then(|(t, spec, dmg, look, tuned, flat)| {
+                let whole = flat.map_or(*spec, |f| f.whole());
+                let (stock, parts) = tuned.map_or((whole, Parts::default()), |t| (t.stock, t.parts));
+                let dir = (t.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
+                Some(SavedCar { stock, look: *look?, parts, health: dmg.map_or(1.0, |d| d.health), flat: flat.is_some(), pos: (t.translation - Vec3::Y * spec.rest_y_m).to_array(), dir: [dir.x, dir.z] })
+            });
             let (yaw, pitch) = cam.single().map_or((0.0, -0.2), |c| (c.yaw, c.pitch));
             let data = SaveData {
                 pos: [pos.x, pos.y.max(0.15), pos.z],
@@ -943,8 +1030,12 @@ fn save_load(
                 clock_s: clock.0,
                 weapon: grip.kind,
                 ammo: ammo.mag,
+                reserve: ammo.reserve,
+                owned: ammo.owned,
                 alert_level: alert.0.level,
                 alert_pos: alert.0.last_position,
+                best_lap_s: best.0,
+                car,
             };
             let path = save_file();
             let result = std::fs::create_dir_all(path.parent().unwrap())
@@ -993,8 +1084,23 @@ fn save_load(
                 // Sin regeneracion inmediata al cargar: cuenta desde ahora.
                 health.since_damage_s = 0.0;
                 grip.kind = d.weapon;
-                ammo.mag = d.ammo;
+                (ammo.mag, ammo.reserve, ammo.owned) = (d.ammo, d.reserve, d.owned);
                 ammo.reloading = None;
+                best.0 = d.best_lap_s;
+                // Un encargo a medias no se guarda: se pierde sin cobrar.
+                if let Some(m) = &mut mission.0 {
+                    m.left_s = 0.0;
+                }
+                if let (Some(c), Some(mut looks), Some(mut materials)) = (&d.car, looks, materials) {
+                    if let Some(old) = mine.0.filter(|e| cars.contains(*e)) {
+                        commands.entity(old).despawn();
+                    }
+                    let e = park_car(&mut commands, &mut looks, &mut materials, c.stock, c.look, Vec3::from(c.pos).max(Vec3::new(f32::MIN, 0.02, f32::MIN)), Vec3::new(c.dir[0], 0.0, c.dir[1]).normalize_or(Vec3::NEG_Z));
+                    let (mut spec, mut dmg) = (c.stock, VehicleDamage::at(c.health));
+                    fit(&mut commands, e, Tuned { stock: c.stock, parts: c.parts }, &mut spec, &mut dmg, c.flat);
+                    commands.entity(e).insert((spec, dmg));
+                    mine.0 = Some(e);
+                }
                 alert.0.level = d.alert_level;
                 alert.0.last_position = d.alert_pos;
                 status = format!(
@@ -1138,8 +1244,20 @@ mod tests {
             clock_s: 3600.0,
             weapon: WeaponKind::Pistol,
             ammo: [0, 17, 9],
+            reserve: [2, 60, 48],
+            owned: [true, false, true],
             alert_level: 2,
             alert_pos: Some([388.0, 0.0, 238.0]),
+            best_lap_s: Some(48.5),
+            car: Some(SavedCar {
+                stock: VehicleSpec::SPORT,
+                look: CarLook { color: 4, id: 13 },
+                parts: Parts { engine: 2, tyres: 1, armour: 3, nitro: 0 },
+                health: 0.5,
+                flat: true,
+                pos: [360.0, 0.0, 182.0],
+                dir: [1.0, 0.0],
+            }),
         };
         assert_eq!(SaveData::from_json(&d.to_json()), Some(d));
     }
@@ -1157,6 +1275,8 @@ mod tests {
         assert_eq!(d.alert_pos, None);
         // Partida de antes de que hubiera chaleco, dinero y hora.
         assert_eq!((d.armor, d.money, d.clock_s), (MAX_ARMOR, Wallet::default().0, Clock::default().0));
+        // Y de antes de la armería: con todas las armas y sin coche.
+        assert_eq!((d.owned, d.reserve, d.best_lap_s, d.car), ([true; 3], [MAX_RESERVE; 3], None, None));
     }
 
     #[test]

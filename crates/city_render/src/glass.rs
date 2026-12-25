@@ -24,6 +24,9 @@ pub struct Glass {
     /// Lo expuesto junto al cristal.
     #[texture(102, dimension = "2d_array")]
     pub goods: Handle<Image>,
+    /// Noche, de 0 a 1 (`crate::weather`).
+    #[uniform(104)]
+    pub night: Vec4,
 }
 
 impl MaterialExtension for Glass {
@@ -83,7 +86,7 @@ pub fn dress_glass(
             let load = |name: &str| crate::facade_materials::own_texture(&assets, name, true);
             materials.add(GlassMaterial {
                 base: StandardMaterial { perceptual_roughness: 0.05, reflectance: 0.5, ..default() },
-                extension: Glass { walls: load("tienda_fondo"), goods: load("tienda_muestra") },
+                extension: Glass { walls: load("tienda_fondo"), goods: load("tienda_muestra"), night: Vec4::ZERO },
             })
         });
         commands.entity(e).remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(glass.clone()));

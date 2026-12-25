@@ -71,7 +71,7 @@ pub fn enter_exit_vehicle(
     mut commands: Commands,
     mut traffic: Option<ResMut<Traffic>>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
-    vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>), (With<Vehicle>, Without<PlayerCharacter>)>,
+    vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>, (Has<crate::police::PoliceCar>, Has<crate::roadblock::Barricade>)), (With<Vehicle>, Without<PlayerCharacter>)>,
     ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&crate::driving::Character>), Without<PlayerCharacter>>,
     knocked: Query<(&Collider, Option<&crate::driving::Character>), With<crate::crash::Knocked>>,
     mut cam: Query<&mut MainCamera>,
@@ -90,8 +90,10 @@ pub fn enter_exit_vehicle(
         return;
     }
     let gap = |t: &Transform, col: &Collider| col.distance_to_point(t.translation, t.rotation, pt.translation, true);
-    let parked = vehicles.iter().map(|(e, t, col, _, dmg, wreck)| {
-        let offer = if wreck {
+    let parked = vehicles.iter().map(|(e, t, col, _, dmg, wreck, (patrol, barricade))| {
+        let offer = if patrol || barricade {
+            Offer::Refused("El coche patrulla está cerrado")
+        } else if wreck {
             Offer::Refused("Está calcinado: no arranca")
         } else if dmg.is_some_and(|d| d.health <= DEAD_ENGINE) {
             Offer::Refused("Tiene el motor destrozado: no arranca")

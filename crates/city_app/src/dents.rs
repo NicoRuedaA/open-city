@@ -80,6 +80,16 @@ fn deform(mesh: &mut Mesh, c: Vec3, inward: Vec3, d: &Dent) {
     }
 }
 
+/// Devuelve a un coche su chapa de fábrica.
+pub fn unbend(commands: &mut Commands, car: Entity, children: &Query<&Children>, own: &Query<&OwnMesh>) {
+    for part in children.iter_descendants(car) {
+        if let Ok(OwnMesh(factory)) = own.get(part) {
+            commands.entity(part).insert(Mesh3d(factory.clone())).remove::<OwnMesh>();
+        }
+    }
+    commands.entity(car).remove::<Dents>();
+}
+
 fn dent(
     mut commands: Commands,
     mut cars: Query<(Entity, &mut Dents), Changed<Dents>>,

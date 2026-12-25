@@ -69,6 +69,22 @@ impl Lane {
         Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] } }
     }
 
+    /// Lo más cerca que pasa de `p`: distancia desde el inicio y hasta `p` (m).
+    pub fn nearest(&self, p: [f32; 2]) -> (f32, f32) {
+        let mut best = (0.0, f32::INFINITY);
+        for (k, w) in self.waypoints.windows(2).enumerate() {
+            let ab = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
+            let len2 = ab[0] * ab[0] + ab[1] * ab[1];
+            let t = if len2 > 0.0 { (((p[0] - w[0][0]) * ab[0] + (p[1] - w[0][1]) * ab[1]) / len2).clamp(0.0, 1.0) } else { 0.0 };
+            let q = [w[0][0] + ab[0] * t, w[0][1] + ab[1] * t];
+            let d = (p[0] - q[0]).hypot(p[1] - q[1]);
+            if d < best.1 {
+                best = (self.cum[k] + len2.sqrt() * t, d);
+            }
+        }
+        best
+    }
+
     /// Punto y dirección unitaria a la distancia `s` del inicio (acotada al carril).
     pub fn pose_at(&self, s: f32) -> ([f32; 2], [f32; 2]) {
         let s = s.clamp(0.0, self.length);
@@ -84,6 +100,9 @@ impl Lane {
         ([a[0] + d[0] * t, a[1] + d[1] * t], [d[0] / n, d[1] / n])
     }
 }
+
+/// Separación entre los puntos de [`TrafficSim::road_route`] (m).
+pub const ROUTE_STEP_M: f32 = 4.0;
 
 /// Distancia al eje de los dos carriles por sentido de les Avingudes (m). Deja
 /// mediana en el centro y a los edificios del norte fuera de los coches.
@@ -748,15 +767,9 @@ impl TrafficSim {
     pub fn nearest_road_point(&self, p: [f32; 2]) -> Option<(LaneId, f32, f32)> {
         let mut best: Option<(LaneId, f32, f32)> = None;
         for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road) {
-            for (k, w) in l.waypoints.windows(2).enumerate() {
-                let ab = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
-                let len2 = ab[0] * ab[0] + ab[1] * ab[1];
-                let t = if len2 > 0.0 { (((p[0] - w[0][0]) * ab[0] + (p[1] - w[0][1]) * ab[1]) / len2).clamp(0.0, 1.0) } else { 0.0 };
-                let q = [w[0][0] + ab[0] * t, w[0][1] + ab[1] * t];
-                let d = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt();
-                if best.is_none_or(|b| d < b.2) {
-                    best = Some((l.id, l.cum[k] + len2.sqrt() * t, d));
-                }
+            let (s, d) = l.nearest(p);
+            if best.is_none_or(|b| d < b.2) {
+                best = Some((l.id, s, d));
             }
         }
         best
@@ -905,6 +918,105 @@ impl TrafficSim {
             }
         }
         None
+    }
+
+    /// Camino por la calzada para quien no circula en la simulación (una patrulla en plena
+    /// persecución): de `from`, mirando hacia `dir`, a lo más cerca posible de `to` por la derecha.
+    /// Devuelve puntos cada [`ROUTE_STEP_M`] m, hasta `max_m`. Dar la vuelta cuenta como un rodeo:
+    /// solo se elige cuando compensa.
+    pub fn road_route(&self, from: [f32; 2], dir: [f32; 2], to: [f32; 2], max_m: f32) -> Option<Vec<[f32; 2]>> {
+        use std::cmp::Reverse;
+        /// Rodeo (m) equivalente a salir en sentido contrario y holgura (m) para elegir carril.
+        const TURN_BACK_M: f32 = 30.0;
+        const START_SLACK_M: f32 = 6.0;
+        const GOAL_SLACK_M: f32 = 9.0;
+        let lanes = &self.graph.lanes;
+        let near: Vec<(f32, f32, f32)> = lanes
+            .iter()
+            .map(|l| {
+                let (s, d) = l.nearest(from);
+                (s, d, l.nearest(to).1)
+            })
+            .collect();
+        let closest = near.iter().map(|n| n.1).fold(f32::INFINITY, f32::min);
+        let closest_goal = lanes.iter().zip(&near).filter(|(l, _)| l.kind == LaneKind::Road).map(|(_, n)| n.2).fold(f32::INFINITY, f32::min);
+        let goal = |k: usize| (lanes[k].kind == LaneKind::Road && near[k].2 <= closest_goal + GOAL_SLACK_M).then(|| lanes[k].nearest(to).0);
+        let n = lanes.len();
+        let mut dist = vec![f32::INFINITY; n];
+        let mut prev = vec![u32::MAX; n];
+        // Carril del que se sale y por dónde, para los primeros de cada camino.
+        let mut origin: Vec<Option<(usize, f32)>> = vec![None; n];
+        let mut heap = std::collections::BinaryHeap::new();
+        let mut best: Option<(f32, Vec<(usize, f32, f32)>)> = None;
+        for (k, l) in lanes.iter().enumerate() {
+            let (s, d, _) = near[k];
+            if d > closest + START_SLACK_M {
+                continue;
+            }
+            let along = l.pose_at(s).1;
+            let cost = d + (1.0 - (along[0] * dir[0] + along[1] * dir[1])) * 0.5 * TURN_BACK_M;
+            if let Some(gs) = goal(k).filter(|gs| *gs >= s) {
+                let total = cost + gs - s;
+                if best.as_ref().is_none_or(|b| total < b.0) {
+                    best = Some((total, vec![(k, s, gs)]));
+                }
+            }
+            let lead = cost + l.length - s;
+            for nx in &l.next_lanes {
+                let m = nx.0 as usize;
+                if lead < dist[m] {
+                    dist[m] = lead;
+                    prev[m] = u32::MAX;
+                    origin[m] = Some((k, s));
+                    heap.push(Reverse((lead.to_bits(), nx.0)));
+                }
+            }
+        }
+        while let Some(Reverse((bits, u))) = heap.pop() {
+            let (d, k) = (f32::from_bits(bits), u as usize);
+            if d > dist[k] || best.as_ref().is_some_and(|b| d >= b.0) {
+                continue;
+            }
+            if let Some(gs) = goal(k) {
+                let total = d + gs;
+                if best.as_ref().is_none_or(|b| total < b.0) {
+                    let mut path = vec![(k, 0.0, gs)];
+                    let mut at = k;
+                    while prev[at] != u32::MAX {
+                        at = prev[at] as usize;
+                        path.push((at, 0.0, lanes[at].length));
+                    }
+                    if let Some((first, s)) = origin[at] {
+                        path.push((first, s, lanes[first].length));
+                    }
+                    path.reverse();
+                    best = Some((total, path));
+                }
+            }
+            let du = d + lanes[k].length;
+            for nx in &lanes[k].next_lanes {
+                let m = nx.0 as usize;
+                if du < dist[m] {
+                    dist[m] = du;
+                    prev[m] = u;
+                    origin[m] = None;
+                    heap.push(Reverse((du.to_bits(), nx.0)));
+                }
+            }
+        }
+        let (_, path) = best?;
+        let (mut out, mut walked, mut next) = (Vec::new(), 0.0, ROUTE_STEP_M);
+        for (k, a, b) in path {
+            while next <= walked + (b - a) {
+                out.push(lanes[k].pose_at(a + next - walked).0);
+                if next >= max_m {
+                    return Some(out);
+                }
+                next += ROUTE_STEP_M;
+            }
+            walked += b - a;
+        }
+        Some(out)
     }
 
     /// Fija el destino del vehículo `id`: el punto de carril de tramo más cercano a `target`
@@ -1842,6 +1954,33 @@ mod tests {
         }
         assert!(parked_at.is_some() && passed.len() >= 3, "aparca {parked_at:?}, la rodean {passed:?}");
     }
+
+    /// El camino de una patrulla es seguido, va por la calzada, llega, y dar la
+    /// vuelta sale más largo que seguir de frente.
+    #[test]
+    fn road_routes_are_continuous_and_arrive() {
+        for graph in [LaneGraph::plaza(), LaneGraph::district(DistrictCoord::new(0, 0))] {
+            let sim = TrafficSim::new(graph, 0, 1);
+            let roads: Vec<&Lane> = sim.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 20.0).collect();
+            for (i, from) in roads.iter().enumerate().step_by(5) {
+                let to = roads[(i * 7 + 3) % roads.len()];
+                let (a, dir) = from.pose_at(from.length * 0.4);
+                let b = to.pose_at(to.length * 0.6).0;
+                let path = sim.road_route(a, dir, b, 5000.0).expect("hay camino");
+                let end = path.last().copied().unwrap_or(a);
+                assert!((end[0] - b[0]).hypot(end[1] - b[1]) < GOAL_NEAR_M, "llega a {b:?}: {end:?}");
+                let mut before = a;
+                for p in &path {
+                    assert!((p[0] - before[0]).hypot(p[1] - before[1]) < 12.0, "salto de {before:?} a {p:?}");
+                    before = *p;
+                }
+                let short = sim.road_route(a, dir, b, 40.0).unwrap();
+                assert!(short.len() as f32 * ROUTE_STEP_M <= 44.0, "se corta a los 40 m");
+            }
+        }
+    }
+    /// Se puede acabar en el carril de al lado: nueve metros y el último paso.
+    const GOAL_NEAR_M: f32 = 14.0;
 
     #[test]
     fn stuck_vehicles_can_be_moved_away() {

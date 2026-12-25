@@ -2,6 +2,7 @@
 //! Sección: acera 3 m + calzada 10 m + acera 3 m. Sin modelos de arte: cajas planas.
 //! Calzada y manzanas a cota 0 (planta baja de las parcelas a cota 0); aceras elevadas.
 
+use crate::breakable::{Breakable, PropBox, PropKind};
 use bevy::prelude::*;
 use city_types::*;
 
@@ -27,6 +28,8 @@ pub fn spawn_district_roads(
     let mut raised = Vec::new();
     let road_mat = crate::plaza::ktx_mat(materials, assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89));
     let walk_mat = crate::plaza::ktx_mat(materials, assets, "acera", 1.0, Color::srgb(0.84, 0.83, 0.82));
+    crate::weather::Wettable::note(commands, &road_mat);
+    crate::weather::Wettable::note(commands, &walk_mat);
     let block_mat = materials.add(StandardMaterial { base_color: Color::srgb(0.32, 0.42, 0.28), perceptual_roughness: 1.0, ..default() });
     let o = district.min_chunk().origin_m();
     let m = MODULE_SIZE_M;
@@ -48,6 +51,7 @@ pub fn spawn_district_roads(
             Transform::from_xyz(cx, (top + bottom) / 2.0, cz),
         ));
     };
+    let mut lamps = Vec::new();
     // Incluye los viales de linde Este y Sur (decisión 2.33).
     for r in district_street_cells() {
         let x0 = o[0] as f32 + r.mx as f32 * m;
@@ -56,10 +60,16 @@ pub fn spawn_district_roads(
         piece(cx, cz, m, m, 0.0, &road_mat);
         match r.kind {
             RoadKind::NorthSouth => {
+                if r.mz % 2 == 0 {
+                    lamps.push((if r.mz % 4 == 0 { x0 + w - 0.45 } else { x0 + m - w + 0.45 }, cz));
+                }
                 piece(x0 + w / 2.0, cz, w, m, h, &walk_mat);
                 piece(x0 + m - w / 2.0, cz, w, m, h, &walk_mat);
             }
             RoadKind::EastWest => {
+                if r.mx % 2 == 0 {
+                    lamps.push((cx, if r.mx % 4 == 0 { z0 + w - 0.45 } else { z0 + m - w + 0.45 }));
+                }
                 piece(cx, z0 + w / 2.0, m, w, h, &walk_mat);
                 piece(cx, z0 + m - w / 2.0, m, w, h, &walk_mat);
             }
@@ -77,7 +87,20 @@ pub fn spawn_district_roads(
         let cz = o[1] as f32 + mm.mz as f32 * m + size / 2.0;
         piece(cx, cz, size, size, 0.0, &block_mat);
     }
+    for (x, z) in lamps {
+        street_lamp(commands, assets, Vec3::new(x, h, z));
+    }
     raised
+}
+
+/// La farola de la plaza, junto al bordillo.
+fn street_lamp(commands: &mut Commands, assets: &AssetServer, at: Vec3) {
+    let post = PropBox { center: Vec3::Y * 1.2, size: Vec3::new(0.45, 2.4, 0.45), rot: Quat::IDENTITY };
+    let root = commands
+        .spawn((Name::new("farola de calle"), Transform::from_translation(at), Visibility::default(), Breakable::new(PropKind::Lamp, 7.6, vec![post])))
+        .id();
+    crate::meshy::spawn_meshy_child(commands, assets, root, "farola", Transform::default(), 30.0);
+    crate::weather::hang_light(commands, root, Vec3::Y * 7.1, 1_500_000.0, 32.0);
 }
 
 /// Cara superior de las piezas planas (calzada y manzanas), m. Queda por debajo de la cota 0 para

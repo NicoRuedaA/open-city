@@ -114,6 +114,15 @@ impl RealCars {
         Self { models, glass }
     }
 
+    /// Faros y pilotos, que brillan de verdad de noche.
+    pub fn note_lamps(&self, commands: &mut Commands) {
+        let grey = |k: f32| LinearRgba::rgb(k, k, k);
+        for m in self.models.values() {
+            crate::weather::note_bulb(commands, &m.head, grey(3.0), grey(2600.0));
+            crate::weather::note_bulb(commands, &m.tail, grey(2.0), grey(260.0));
+        }
+    }
+
     pub fn has(&self, car: RealCar) -> bool {
         self.models.contains_key(&car)
     }

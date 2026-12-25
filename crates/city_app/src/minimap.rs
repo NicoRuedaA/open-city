@@ -51,8 +51,17 @@ enum Mark {
     Reported,
     /// Policía: patrullas primero, agentes después.
     Police(usize),
+    /// Tiendas y encargos (`crate::marker::Blip`).
+    Blip(usize),
     Player,
 }
+
+/// La letra de una marca de [`Mark::Blip`].
+#[derive(Component)]
+struct Letter(usize);
+
+/// Tiendas y encargos que caben a la vez.
+const MAX_BLIPS: usize = 7;
 
 pub struct MinimapPlugin;
 
@@ -93,6 +102,11 @@ pub fn spawn_minimap(parent: &mut ChildSpawnerCommands, assets: &AssetServer, ma
         for (image, at) in PLACES {
             map.spawn((Mark::Place(at), centred(34.0), ImageNode::new(assets.load(image)), UiTransform::default()));
         }
+        for i in 0..MAX_BLIPS {
+            let node = Node { border: UiRect::all(Val::Px(2.5)), border_radius: BorderRadius::MAX, align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..centred(27.0) };
+            map.spawn((Mark::Blip(i), node, BackgroundColor(Color::WHITE), BorderColor::all(Color::BLACK), UiTransform::default(), Visibility::Hidden))
+                .with_child((Letter(i), Text::new(""), TextFont { font_size: bevy::text::FontSize::Px(17.0), ..default() }, TextColor(Color::BLACK)));
+        }
         map.spawn((Mark::North, centred(42.0), ImageNode::new(assets.load("ui/norte.png")), UiTransform::default()));
         map.spawn((Mark::Player, centred(30.0), ImageNode::new(assets.load("ui/flecha.png")), UiTransform::default()));
     });
@@ -122,7 +136,9 @@ fn update(
     cars: Query<&Transform, With<Vehicle>>,
     patrols: Query<&Transform, With<PoliceCar>>,
     agents: Query<&Transform, With<Police>>,
-    mut marks: Query<(&Mark, &mut UiTransform, &mut Visibility, &mut BackgroundColor)>,
+    mut marks: Query<(&Mark, &mut UiTransform, &mut Visibility, &mut BackgroundColor), Without<crate::marker::Blip>>,
+    places: Query<(&crate::marker::Blip, &Transform, &Visibility)>,
+    mut letters: Query<(&Letter, &mut Text)>,
     (mut dots, mut range): (Local<Vec<(Vec2, bool)>>, Local<Option<f32>>),
 ) {
     let (Ok(handle), Ok(player)) = (disc.single(), player.single()) else { return };
@@ -146,6 +162,15 @@ fn update(
     // Dentro del aro con su tamaño, o encima del aro.
     let place = |at: Vec2, size: f32, edge: f32| on_map(at - center, up, *range).clamp_length_max(edge * MAP_PX / 2.0 - size / 2.0);
     let rim = MAP_PX / 2.0 - 8.0;
+    // Primero a donde hay que ir; las tiendas y los encargos, solo si caben en el mapa.
+    let mut blips: Vec<(crate::marker::Blip, Vec2)> = places.iter().filter(|(b, t, v)| **v != Visibility::Hidden && (b.guide || t.translation.xz().distance(center) < *range * RING)).map(|(b, t, _)| (*b, t.translation.xz())).collect();
+    blips.sort_by(|a, b| b.0.guide.cmp(&a.0.guide).then(a.0.letter.cmp(&b.0.letter)));
+    for (l, mut text) in &mut letters {
+        let want = blips.get(l.0).map_or(' ', |b| b.0.letter);
+        if !text.0.starts_with(want) {
+            text.0 = want.into();
+        }
+    }
     let north = on_map(Vec2::NEG_Y, up, 1.0).normalize() * rim;
     for (mark, mut tf, mut vis, mut color) in &mut marks {
         let (at, turn, tint) = match *mark {
@@ -169,6 +194,10 @@ fn update(
                     };
                     (Some(place(p, 15.0, RING)), 0.0, Some(tint))
                 }
+                None => (None, 0.0, None),
+            },
+            Mark::Blip(i) => match blips.get(i) {
+                Some((b, p)) => (Some(place(*p, 27.0, RING)), 0.0, Some(b.tint)),
                 None => (None, 0.0, None),
             },
         };

@@ -1,6 +1,7 @@
 //! El aspecto de la imagen: sol, cielo, bruma, revelado y efectos de cámara.
 //!
-//! La tarde de la plaza (Nico, 2026-12-24): sol bajo del suroeste, cálido,
+//! De día, la tarde de la plaza (Nico, 2026-12-24; la noche y la lluvia salen
+//! de aquí en `crate::weather`): sol bajo del suroeste, cálido,
 //! con el cielo de Poly Haven `table_mountain_1_puresky` girado para que su
 //! sol caiga donde el del juego (`tools/materials/import_polyhaven.py cielo`;
 //! si se mueve `TO_SUN` hay que volver a generarlo).
@@ -20,11 +21,11 @@ use bevy::prelude::*;
 use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 
 /// Hacia el sol. Lo mismo que `SUN` en `import_polyhaven.py`.
-const TO_SUN: Vec3 = Vec3::new(-250.0, 145.0, 215.0);
+pub(crate) const TO_SUN: Vec3 = Vec3::new(-250.0, 145.0, 215.0);
 
 /// Brillo medio del cielo (cd/m²), acorde con el sol: la sombra se lee, pero
 /// queda claramente más oscura que lo que está al sol.
-const SKY_LUMINANCE: f32 = 600.0;
+pub(crate) const SKY_LUMINANCE: f32 = 600.0;
 
 /// Contraste del revelado (1 = el del motor) y el gris que no se mueve.
 const CONTRAST: f32 = 1.10;

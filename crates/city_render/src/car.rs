@@ -108,6 +108,11 @@ impl CarKit {
         }
     }
 
+    /// Los pilotos brillan de verdad de noche.
+    pub fn note_lamps(&self, commands: &mut Commands) {
+        crate::weather::note_bulb(commands, &self.tail, LinearRgba::rgb(1.15, 0.0003, 0.0003), LinearRgba::rgb(300.0, 2.5, 1.5));
+    }
+
     /// Cuelga las piezas de un coche. `police` le pone la librea.
     pub fn spawn(&self, parent: &mut ChildSpawnerCommands, model: CarModel, paint: &Handle<StandardMaterial>, police: bool) {
         let m = &self.models[&model];

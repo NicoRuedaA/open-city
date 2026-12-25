@@ -71,6 +71,8 @@ pub struct VehicleDamage {
     smoke_in: f32,
     /// Calcinado y ya frío: no echa más humo.
     pub burnt_out: bool,
+    /// Blindaje del taller: parte de cada golpe que no llega al coche [0, 1).
+    pub armour: f32,
     /// Transformaciones originales de las piezas visuales (deformación).
     pub parts: Vec<(Entity, Transform)>,
     captured: bool,
@@ -78,15 +80,26 @@ pub struct VehicleDamage {
 
 impl Default for VehicleDamage {
     fn default() -> Self {
-        Self { health: 1.0, stage: 0, applied_stage: 0, prev_vel: Vec3::ZERO, hit_s: 0.0, smoke_in: 0.0, burnt_out: false, parts: Vec::new(), captured: false }
+        Self { health: 1.0, stage: 0, applied_stage: 0, prev_vel: Vec3::ZERO, hit_s: 0.0, smoke_in: 0.0, burnt_out: false, armour: 0.0, parts: Vec::new(), captured: false }
     }
 }
 
 impl VehicleDamage {
     /// Quita salud (parte de 1) y pide la deformación que toque.
     pub fn hurt(&mut self, loss: f32) {
-        self.health = (self.health - loss).clamp(0.0, 1.0);
+        self.health = (self.health - loss * (1.0 - self.armour)).clamp(0.0, 1.0);
         self.stage = self.stage.max(damage_stage(self.health));
+    }
+
+    /// Como salió de fábrica; la chapa hundida la arregla [`crate::dents::unbend`].
+    pub fn repair(&mut self) {
+        (self.health, self.stage, self.hit_s) = (1.0, 0, 0.0);
+    }
+
+    /// Salud guardada de una partida.
+    pub fn at(health: f32) -> Self {
+        let health = health.clamp(0.0, 1.0);
+        Self { health, stage: damage_stage(health), ..default() }
     }
 }
 

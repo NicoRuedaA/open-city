@@ -165,7 +165,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, city_app::shop::ShopPlugin, city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin), city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
     }
     app.run();
 }
@@ -203,6 +203,7 @@ fn setup(
     // Distrito 0 (procedural) y distrito 1 (importado, Plaça d'Espanya: docs/PLAN_IMPORTAR_MAPA.md).
     let mut raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(0, 0));
     raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(1, 0)));
+    city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials);
     // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
     commands.spawn(city_physics::ground());
     for (c, size, rot) in raised {

@@ -23,7 +23,7 @@ pub(super) struct FurnitureMaterials {
     canvas: Handle<StandardMaterial>,
     mast: Handle<StandardMaterial>,
     black: Handle<StandardMaterial>,
-    lens: Handle<StandardMaterial>,
+    pub(super) lens: Handle<StandardMaterial>,
     marble: Handle<StandardMaterial>,
     stripe: Handle<StandardMaterial>,
     painted: Handle<StandardMaterial>,
@@ -400,7 +400,7 @@ fn mast_mesh() -> Mesh {
 pub(super) fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
     assert_off_roadway(x, z, "farola mástil del kit");
     let base = Vec3::new(x, 0.0, z);
-    b.prop(PropKind::Lamp, base, 11.0, |b| {
+    let root = b.prop(PropKind::Lamp, base, 11.0, |b| {
         let m = &b.pal.furniture;
         let (mast, lens, cloth) = (m.mast.clone(), m.lens.clone(), m.banner.clone());
         let turn = rand01((x * 3.0 + z * 11.0) as u32) * TAU;
@@ -441,6 +441,7 @@ pub(super) fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
         }
         b.collider(base + Vec3::Y * 1.2, Vec3::new(0.3, 2.4, 0.3));
     });
+    crate::weather::hang_light(b.commands, root, Vec3::Y * 10.4, 4_000_000.0, 44.0);
 }
 
 // ------------------------------------------------------------------ parada

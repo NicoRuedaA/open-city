@@ -20,6 +20,8 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var walls: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var map_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var goods: texture_2d_array<f32>;
+// Noche, de 0 a 1.
+@group(constants::MATERIAL_BIND_GROUP) @binding(104) var<uniform> night: vec4<f32>;
 
 // Fondo de la tienda, dónde está lo expuesto y alto del techo (m).
 const SHOP_DEPTH: f32 = 4.2;
@@ -158,10 +160,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let middle = p - right * pane.at.x + vec3(0.0, pane.at.y, 0.0);
     let who = floor(middle * 2.0 + 0.137);
     var inside: vec3<f32>;
+    let dark = smoothstep(0.35, 0.85, night.x);
     if (pane.shop > 0) {
-        inside = shop_behind(pane, eye, p.y, dot(p, right), dist, spread);
+        // De noche, solo la luz de dentro: el escaparate destaca igual.
+        inside = shop_behind(pane, eye, p.y, dot(p, right), dist, spread) * mix(vec3(1.0), vec3(0.62, 0.52, 0.38), dark);
     } else {
         inside = home_behind(pane, eye, p.y, who, spread * dist);
+        // Sin luz de la calle: unas casas encendidas, cada una a su hora y con
+        // su bombilla, y las demás a oscuras.
+        let awake = step(0.58, hash(who + 23.0) + 0.12 * (1.0 - night.x));
+        let bulb = mix(vec3(1.0, 0.62, 0.30), vec3(0.95, 0.83, 0.62), hash(who + 29.0)) * (0.35 + 0.45 * hash(who + 37.0));
+        inside *= mix(vec3(1.0), bulb * awake + vec3(0.004, 0.005, 0.008), dark);
     }
 
     // Ninguna luna es del todo plana: el reflejo baila un poco.
