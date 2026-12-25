@@ -297,7 +297,8 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y \
              Mindfront (CC BY 4.0); GNM Head y GNM Body de Google \
              (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle \
-             y enlaces en `assets/npcs/CREDITS.md`.\n",
+             y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws es un personaje \
+             de Nico hecho con Meshy (plan Pro, no es CC0).\n",
         );
     }
     if root.join("assets/rocketbox/manifiesto.json").exists() {

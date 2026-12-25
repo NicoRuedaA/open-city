@@ -14,7 +14,7 @@ los archivos que quedan.
 ```sh
 tools/npcs/fabrica.sh                                 # todas (unos 2 minutos)
 tools/npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas, si ya estaban en la lista
-tools/npcs/fabrica.sh --civilians 27 --police 4       # cuántas
+tools/npcs/fabrica.sh --civilians 27 --police 4       # cuántas (sin contar los de Meshy)
 cargo run -p city_tools -- validate                   # comprobación 8
 cargo build --release -p city_app                     # el juego lee la lista al compilar
 ```
@@ -86,6 +86,30 @@ falta Blender:
 
 Después, `fabrica.sh` se las pone a todos; para que se vean hay que mezclarlas en
 `drive_animation` (`city_app::rocketbox`).
+
+## Personajes de Meshy
+
+`mixamo.py` mete entre los vecinos un personaje que no sale del generador: un
+modelo de Meshy descargado como FBX **con animación de Mixamo** (da igual cuál),
+que es la versión que trae esqueleto. Hace falta Blender:
+
+```sh
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+    -P tools/npcs/mixamo.py -- Aqua_Paws <modelo.fbx> --limpia tools/npcs/aqua_paws.json
+```
+
+Las texturas van al lado del FBX con su mismo nombre, como las da Meshy (`.png`,
+`_normal.png`, `_roughness.png`). Le pone el esqueleto y las animaciones del
+juego, le hace huesos a la cola si la tiene, separa brazos y piernas para que no
+se atraviesen, baja los triángulos y lo apunta en `manifiesto.json` detrás de los
+vecinos. `fabrica.sh` lo respeta al rehacer a los demás.
+
+`--limpia` es opcional: manchas de la textura que hay que tapar, con la altura
+(m) entre la que están, el color que sobra y cuánto tiene que parecerse. La de
+`aqua_paws.json` quita un trozo azul de la espinilla.
+
+El FBX no está en el repositorio. Vale la misma regla que para el resto: **solo
+personajes adultos**, y nada de marcas conocidas.
 
 ## Generador y parche
 

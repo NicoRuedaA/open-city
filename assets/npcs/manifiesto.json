@@ -4073,6 +4073,100 @@
       "walk_speed": 1.089
     },
     {
+      "belly_m": 0.296,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "run",
+        "crouch"
+      ],
+      "id": "Aqua_Paws",
+      "lods": [
+        {
+          "bytes": 1003420,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 1,
+          "tris": 14000,
+          "verts": 9171
+        },
+        {
+          "bytes": 541076,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 1,
+          "tris": 4500,
+          "verts": 3210
+        },
+        {
+          "bytes": 428668,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 1,
+          "tris": 2200,
+          "verts": 1760
+        }
+      ],
+      "pelvis_m": 0.8609,
+      "run_speed": 2.77,
+      "source": "meshy",
+      "texture_bytes": 5052932,
+      "texture_gpu_bytes": 7864318,
+      "textures": [
+        {
+          "bytes": 3516090,
+          "file": "tex/Aqua_Paws_body_color.ktx2",
+          "height": 2048,
+          "name": "Aqua_Paws_body_color",
+          "srgb": true,
+          "width": 2048
+        },
+        {
+          "bytes": 995987,
+          "file": "tex/Aqua_Paws_body_normal.ktx2",
+          "height": 1024,
+          "name": "Aqua_Paws_body_normal",
+          "srgb": false,
+          "width": 1024
+        },
+        {
+          "bytes": 164157,
+          "file": "tex/Aqua_Paws_body_surface.ktx2",
+          "height": 512,
+          "name": "Aqua_Paws_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 256916,
+          "file": "tex/Aqua_Paws_far_color.ktx2",
+          "height": 512,
+          "name": "Aqua_Paws_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 71437,
+          "file": "tex/Aqua_Paws_far_normal.ktx2",
+          "height": 256,
+          "name": "Aqua_Paws_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 48345,
+          "file": "tex/Aqua_Paws_far_surface.ktx2",
+          "height": 256,
+          "name": "Aqua_Paws_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 0.912
+    },
+    {
       "age": 54,
       "belly_m": 0.182,
       "clips": [

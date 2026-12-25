@@ -1394,13 +1394,23 @@ fn main() {
         std::fs::write(&list, serde_json::to_string_pretty(&old).unwrap() + "\n").unwrap();
         return;
     }
+    let mut identities: Vec<Value> = made.into_iter().map(|(_, value)| value).collect();
+    // Los personajes que no salen de aquí (`mixamo.py`) siguen detrás de los vecinos.
+    if let Ok(old) = std::fs::read_to_string(&list) {
+        let old: Value = serde_json::from_str(&old).expect("manifiesto.json");
+        let street = |own: &&Value| own["trade"] != "police" && own["trade"] != "player";
+        let civilians = identities.iter().take_while(street).count();
+        let guests = old["identities"].as_array().unwrap().iter();
+        let guests: Vec<Value> = guests.filter(|own| own["source"].is_string()).cloned().collect();
+        identities.splice(civilians..civilians, guests);
+    }
     let manifest = json!({
         "source": {
             "generator": "face-generator-rust",
             "commit": include_str!("../generador.txt").trim(),
             "license": "ver CREDITS.md",
         },
-        "identities": made.into_iter().map(|(_, value)| value).collect::<Vec<_>>(),
+        "identities": identities,
     });
     let text = serde_json::to_string_pretty(&manifest).unwrap() + "\n";
     std::fs::write(list, text).unwrap();
