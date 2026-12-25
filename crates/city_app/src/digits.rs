@@ -44,6 +44,36 @@ fn glyphs() -> HashMap<char, (f32, f32)> {
         .collect()
 }
 
+/// Texto suelto en el mundo, de `height` metros de alto, centrado y con la cara hacia +Z. Va con
+/// `assets/ui/cifras.png` de textura.
+pub fn flat(text: &str, height: f32) -> Mesh {
+    static TABLE: std::sync::LazyLock<(HashMap<char, (f32, f32)>, f32)> = std::sync::LazyLock::new(|| {
+        let table = glyphs();
+        // Tras cada carácter la imagen deja 4 píxeles.
+        let wide = table.values().map(|(x, w)| x + w + 4.0).fold(0.0, f32::max);
+        (table, wide)
+    });
+    let k = height / CELL_H;
+    let shown: Vec<(f32, f32)> = text.chars().filter_map(|c| TABLE.0.get(&c).copied()).collect();
+    let total: f32 = shown.iter().map(|(_, w)| w - EDGE).sum::<f32>() + EDGE;
+    let (mut pos, mut uv, mut index) = (Vec::new(), Vec::new(), Vec::new());
+    let mut left = -total / 2.0;
+    for (i, (x, w)) in shown.into_iter().enumerate() {
+        for (cx, cy) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+            // Un pelo hacia delante cada una: los bordes se montan.
+            pos.push([(left + cx * w) * k, (cy - 0.5) * height, i as f32 * 0.002]);
+            uv.push([(x + cx * w) / TABLE.1, 1.0 - cy]);
+        }
+        index.extend([0, 1, 2, 0, 2, 3].map(|v| v + i as u32 * 4));
+        left += w - EDGE;
+    }
+    Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 0.0, 1.0]; pos.len()])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_indices(bevy::mesh::Indices::U32(index))
+}
+
 pub struct DigitsPlugin;
 
 impl Plugin for DigitsPlugin {
@@ -95,7 +125,7 @@ mod tests {
     #[test]
     fn every_character_of_the_hud_has_its_drawing() {
         let table = glyphs();
-        for c in "0123456789$:/∞apmkh ".chars() {
+        for c in "0123456789$:/∞apmkh +".chars() {
             assert!(table.contains_key(&c), "falta {c:?}");
         }
     }

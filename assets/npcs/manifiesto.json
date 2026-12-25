@@ -4079,12 +4079,19 @@
         "idle_breathe",
         "stroll",
         "run",
-        "crouch"
+        "crouch",
+        "sixseven",
+        "remo",
+        "olas",
+        "carga",
+        "espera",
+        "gana",
+        "pierde"
       ],
       "id": "Aqua_Paws",
       "lods": [
         {
-          "bytes": 1003420,
+          "bytes": 1496432,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 1,
@@ -4092,7 +4099,7 @@
           "verts": 9171
         },
         {
-          "bytes": 541076,
+          "bytes": 1033768,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 1,
@@ -4100,7 +4107,7 @@
           "verts": 3210
         },
         {
-          "bytes": 428668,
+          "bytes": 921360,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 1,
@@ -4111,16 +4118,16 @@
       "pelvis_m": 0.8609,
       "run_speed": 2.77,
       "source": "meshy",
-      "texture_bytes": 5052932,
-      "texture_gpu_bytes": 7864318,
+      "texture_bytes": 3582115,
+      "texture_gpu_bytes": 5417641,
       "textures": [
         {
-          "bytes": 3516090,
+          "bytes": 2045344,
           "file": "tex/Aqua_Paws_body_color.ktx2",
-          "height": 2048,
+          "height": 1536,
           "name": "Aqua_Paws_body_color",
           "srgb": true,
-          "width": 2048
+          "width": 1536
         },
         {
           "bytes": 995987,
@@ -4131,7 +4138,7 @@
           "width": 1024
         },
         {
-          "bytes": 164157,
+          "bytes": 164108,
           "file": "tex/Aqua_Paws_body_surface.ktx2",
           "height": 512,
           "name": "Aqua_Paws_body_surface",
@@ -4139,7 +4146,7 @@
           "width": 512
         },
         {
-          "bytes": 256916,
+          "bytes": 256906,
           "file": "tex/Aqua_Paws_far_color.ktx2",
           "height": 512,
           "name": "Aqua_Paws_far_color",
@@ -4147,7 +4154,7 @@
           "width": 512
         },
         {
-          "bytes": 71437,
+          "bytes": 71435,
           "file": "tex/Aqua_Paws_far_normal.ktx2",
           "height": 256,
           "name": "Aqua_Paws_far_normal",
@@ -4155,7 +4162,7 @@
           "width": 256
         },
         {
-          "bytes": 48345,
+          "bytes": 48335,
           "file": "tex/Aqua_Paws_far_surface.ktx2",
           "height": 256,
           "name": "Aqua_Paws_far_surface",
@@ -4773,6 +4780,165 @@
       ],
       "trade": "police",
       "walk_speed": 1.064
+    },
+    {
+      "age": 11,
+      "belly_m": 0.111,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "carga",
+        "crouch",
+        "espera",
+        "gana",
+        "olas",
+        "pierde",
+        "remo",
+        "run",
+        "sixseven"
+      ],
+      "id": "Chaval_67",
+      "lods": [
+        {
+          "bytes": 1666956,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 3,
+          "tris": 13123,
+          "verts": 11595
+        },
+        {
+          "bytes": 1097204,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4272,
+          "verts": 4312
+        },
+        {
+          "bytes": 933940,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2165,
+          "verts": 2187
+        }
+      ],
+      "pelvis_m": 0.7311,
+      "run_speed": 2.462,
+      "seed": 676,
+      "sex": "male",
+      "texture_bytes": 1884103,
+      "texture_gpu_bytes": 4281681,
+      "textures": [
+        {
+          "bytes": 722898,
+          "file": "tex/Chaval_67_head_color.ktx2",
+          "height": 1024,
+          "name": "Chaval_67_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 40832,
+          "file": "tex/Chaval_67_head_normal.ktx2",
+          "height": 512,
+          "name": "Chaval_67_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 182470,
+          "file": "tex/Chaval_67_head_surface.ktx2",
+          "height": 512,
+          "name": "Chaval_67_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 177679,
+          "file": "tex/Chaval_67_body_color.ktx2",
+          "height": 512,
+          "name": "Chaval_67_body_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 55347,
+          "file": "tex/Chaval_67_body_normal.ktx2",
+          "height": 256,
+          "name": "Chaval_67_body_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 59015,
+          "file": "tex/Chaval_67_body_surface.ktx2",
+          "height": 256,
+          "name": "Chaval_67_body_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 46165,
+          "file": "tex/Chaval_67_mid_color.ktx2",
+          "height": 256,
+          "name": "Chaval_67_mid_color",
+          "srgb": true,
+          "width": 256
+        },
+        {
+          "bytes": 15891,
+          "file": "tex/Chaval_67_mid_normal.ktx2",
+          "height": 128,
+          "name": "Chaval_67_mid_normal",
+          "srgb": false,
+          "width": 128
+        },
+        {
+          "bytes": 16574,
+          "file": "tex/Chaval_67_mid_surface.ktx2",
+          "height": 128,
+          "name": "Chaval_67_mid_surface",
+          "srgb": false,
+          "width": 128
+        },
+        {
+          "bytes": 44835,
+          "file": "tex/Chaval_67_far_color.ktx2",
+          "height": 256,
+          "name": "Chaval_67_far_color",
+          "srgb": true,
+          "width": 256
+        },
+        {
+          "bytes": 15558,
+          "file": "tex/Chaval_67_far_normal.ktx2",
+          "height": 128,
+          "name": "Chaval_67_far_normal",
+          "srgb": false,
+          "width": 128
+        },
+        {
+          "bytes": 15995,
+          "file": "tex/Chaval_67_far_surface.ktx2",
+          "height": 128,
+          "name": "Chaval_67_far_surface",
+          "srgb": false,
+          "width": 128
+        },
+        {
+          "bytes": 490844,
+          "file": "tex/Chaval_67_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Chaval_67_opacity_color",
+          "srgb": true,
+          "width": 1024
+        }
+      ],
+      "trade": "show",
+      "walk_speed": 0.81
     },
     {
       "age": 46,

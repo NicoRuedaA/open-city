@@ -39,8 +39,9 @@ prueba `blender -b -P tools/npcs/choques.py` dice cuántos centímetros entra ca
 una en cada parte. Los 2 o 3 cm del antebrazo derecho son la muñeca que la agarra.
 
 Para cambiar quién sale por la calle, `census` en `src/main.rs`: semillas, edades y
-oficios. **Solo adultos**: a la gente del juego se la puede atropellar y
-disparar. El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
+oficios. **Solo adultos**, con una excepción decidida por Nico: el chaval del
+combate de aura (`kid`, oficio `"show"`), que solo sale ahí y recibe daño como los
+demás ([decisión 2.40](../../docs/DECISIONES_FASE1.md)). El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
 en `city_app::rocketbox`), y hay una prueba que lo mira.
 
 ## Cómo se hace una persona
@@ -72,7 +73,9 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
 - Triángulos: 15000 / 5000 / 2500 por nivel. Memoria de texturas: ~6,6 MB por
   persona y 216 MB entre todas.
 - La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
-  fabrica con expresión neutra.
+  fabrica con expresión neutra (el chaval, con media sonrisa).
+- El chaval lleva la ropa a la mitad de textura (4,3 MB en total) y Aqua Paws el
+  color a 1536 puntos (5,4 MB): así caben los dos en los 216 MB.
 - La tela suelta acompaña a las piernas; no la mueve el viento ni la caída.
 
 ## Más animaciones
@@ -87,6 +90,18 @@ falta Blender:
 Después, `fabrica.sh` se las pone a todos; para que se vean hay que mezclarlas en
 `drive_animation` (`city_app::rocketbox`).
 
+### Bailes del combate de aura
+
+`aura.py` hace los siete bailes de los dos que combaten en la plaza
+(`city_app::aura`) y los deja en `aura.json`. No salen de ninguna biblioteca: cada
+postura se da por el sitio de manos, cadera y pies.
+
+    blender -b --factory-startup --python-exit-code 1 -P tools/npcs/aura.py
+
+Después hay que ponérselos a los dos: `fabrica.sh --only Chaval_67` y `mixamo.py`
+con `--baile tools/npcs/aura.json`, uno detrás de otro, porque los dos escriben en
+`manifiesto.json`.
+
 ## Personajes de Meshy
 
 `mixamo.py` mete entre los vecinos un personaje que no sale del generador: un
@@ -95,7 +110,8 @@ que es la versión que trae esqueleto. Hace falta Blender:
 
 ```sh
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
-    -P tools/npcs/mixamo.py -- Aqua_Paws <modelo.fbx> --limpia tools/npcs/aqua_paws.json
+    -P tools/npcs/mixamo.py -- Aqua_Paws <modelo.fbx> --limpia tools/npcs/aqua_paws.json \
+    --baile tools/npcs/aura.json
 ```
 
 Las texturas van al lado del FBX con su mismo nombre, como las da Meshy (`.png`,

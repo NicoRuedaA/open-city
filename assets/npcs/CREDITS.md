@@ -4,6 +4,9 @@ Protagonista, vecinos y policías inventados por **face-generator-rust**, de Nic
 (<https://github.com/NicoRuedaA/face-generator-rust>), y convertidos por
 `tools/npcs`. No son retratos de nadie.
 
+Los bailes de `Chaval_67` y `Aqua_Paws` están hechos para el juego
+(`tools/npcs/aura.py`), sin material de nadie.
+
 `Aqua_Paws` no sale de ahí: es un personaje de Nico Rueda hecho con **Meshy**
 (plan Pro, con permiso comercial; no es CC0) y convertido por
 `tools/npcs/mixamo.py`. De lo de abajo solo lleva el esqueleto y las animaciones.

@@ -1174,6 +1174,38 @@ mod tests {
         assert!(tree < 2.0, "contra el árbol: {tree} m/s");
     }
 
+    /// Los del combate de aura reciben lo mismo que cualquiera de la plaza.
+    #[test]
+    fn aura_fighters_are_hurt_like_anyone_else() {
+        use crate::aura::Fighter;
+        let hurt = |who: Option<Fighter>, zone: f32| {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()))
+                .init_resource::<crate::config::DestructionConfig>()
+                .add_message::<Explosion>()
+                .add_message::<BulletHit>()
+                .add_message::<Crime>()
+                .add_systems(Update, (setup_people, hit_people).chain());
+            app.finish();
+            let e = app.world_mut().spawn((RocketboxPed::standing(), Transform::default())).id();
+            if let Some(who) = who {
+                app.world_mut().entity_mut(e).insert(who);
+            }
+            app.update();
+            app.world_mut().write_message(BulletHit { pos: Vec3::Y, dir: Vec3::X, target: Some(e), damage: 10.0, zone });
+            app.update();
+            app.update();
+            let vida = app.world().get::<Vida>(e).unwrap();
+            assert!(vida.hp < vida.max);
+            (vida.hp, app.world().entity(e).contains::<KnockedDown>())
+        };
+        for zone in [1.0, 4.0] {
+            let usual = hurt(None, zone);
+            assert!(Fighter::BOTH.into_iter().all(|who| hurt(Some(who), zone) == usual));
+        }
+        assert!(hurt(Some(Fighter::Kid), 4.0).1, "con la vida a cero cae");
+    }
+
     #[test]
     fn push_goes_outwards_and_up() {
         let d = push_dir(Vec3::ZERO, Vec3::new(3.0, 0.0, 0.0));

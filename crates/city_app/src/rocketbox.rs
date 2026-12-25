@@ -27,7 +27,8 @@
 //! `OC_ROCKETBOX_BENCH=40|100` rejilla en la plaza a 1080p sin vsync con
 //! LOD0 forzado, mide 10 s tras calentamiento y sale;
 //! `OC_PLAYER_IDENTITY=<Id>` identidad del jugador: cualquier carpeta de
-//! `assets/rocketbox` o de `assets/npcs`.
+//! `assets/rocketbox` o de `assets/npcs`, menos la del niño del combate de aura
+//! (`crate::aura`), que solo sale ahí.
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
@@ -47,8 +48,8 @@ pub struct Identity {
     pub paunch: f32,
 }
 
-/// Todas las identidades que se cargan: vecinos, policías, el
-/// protagonista y, si el jugador pide un avatar de Rocketbox, ese al final.
+/// Todas las identidades que se cargan: vecinos, policías, quien solo sale en el
+/// combate de aura (`crate::aura`), el protagonista y, si el jugador pide un avatar de Rocketbox, ese al final.
 pub struct Cast {
     pub identities: Vec<Identity>,
     pub civilians: usize,
@@ -68,7 +69,7 @@ const USUAL_BELLY: f32 = 0.18;
 
 impl Cast {
     /// `people` es `assets/npcs/manifiesto.json`, con los vecinos delante,
-    /// después la policía y al final el protagonista.
+    /// después la policía, el niño del combate de aura y al final el protagonista.
     fn new(people: &str, player: &str) -> Self {
         let manifest: serde_json::Value = serde_json::from_str(people).expect("assets/npcs/manifiesto.json");
         let list = manifest["identities"].as_array().expect("identidades en el manifiesto");
@@ -83,7 +84,10 @@ impl Cast {
             })
             .collect();
         let police = list.iter().filter(|person| person["trade"] == "police").count();
-        let civilians = list.iter().filter(|person| person["trade"] != "police" && person["trade"] != "player").count();
+        let civilians = list.iter().filter(|person| !["police", "player", "show"].iter().any(|trade| person["trade"] == *trade)).count();
+        // El niño solo sale en el combate de aura.
+        let show = list.iter().any(|person| person["trade"] == "show" && person["id"] == player);
+        let player = if show { DEFAULT_PLAYER_IDENTITY } else { player };
         let player = identities.iter().position(|own| own.id == player).unwrap_or_else(|| {
             let walk_speed = ROCKETBOX_WALK.iter().find(|(start, _)| player.starts_with(start)).unwrap().1;
             identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None, paunch: 0.0 });
@@ -122,6 +126,11 @@ pub fn police_identity(n: u64) -> usize {
 pub fn is_police(name: &str) -> bool {
     let cast = cast();
     cast.identities[cast.civilians..cast.civilians + cast.police].iter().any(|own| name.contains(&own.id))
+}
+
+/// Identidad de quien se llama `id`.
+pub fn identity_of(id: &str) -> Option<usize> {
+    cast().identities.iter().position(|own| own.id == id)
 }
 
 /// Identidad del jugador: `OC_PLAYER_IDENTITY` o la de siempre.
@@ -298,6 +307,35 @@ pub fn variation(seed: u64) -> (Vec3, [f32; 3], f32) {
     (scale, tint, pace)
 }
 
+/// Bailes del combate de aura (`tools/npcs/aura.py`): solo los traen los dos que combaten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dance {
+    SixSeven,
+    Remo,
+    Olas,
+    Carga,
+    Espera,
+    Gana,
+    Pierde,
+}
+
+impl Dance {
+    pub const ALL: [Dance; 7] = [Dance::SixSeven, Dance::Remo, Dance::Olas, Dance::Carga, Dance::Espera, Dance::Gana, Dance::Pierde];
+
+    /// Nombre del clip y lo que dura una vuelta (s).
+    pub const fn clip(self) -> (&'static str, f32) {
+        match self {
+            Dance::SixSeven => ("sixseven", 1.0),
+            Dance::Remo => ("remo", 4.0),
+            Dance::Olas => ("olas", 4.0),
+            Dance::Carga => ("carga", 0.5),
+            Dance::Espera => ("espera", 2.0),
+            Dance::Gana => ("gana", 1.0),
+            Dance::Pierde => ("pierde", 2.0),
+        }
+    }
+}
+
 /// Avatar Rocketbox colgado de una entidad dueña que se mueve (peatón del
 /// distrito, policía, multitud de la plaza o raíz visual del jugador).
 /// El modelo mira a +Z con origen en los pies; `y_offset` baja la escena
@@ -329,6 +367,10 @@ pub struct RocketboxAvatar {
     crouch: f32,
     /// Tiempo sin subir ni bajar (s).
     level_s: f32,
+    /// Qué baila y por qué segundo va, si está en el combate de aura.
+    pub dance: Option<(Dance, f32)>,
+    /// Cuánto hay ya de cada baile en la postura (0 a 1).
+    dancing: [f32; Dance::ALL.len()],
 }
 
 impl RocketboxAvatar {
@@ -360,6 +402,8 @@ impl RocketboxAvatar {
             run: 0.0,
             crouch: 0.0,
             level_s: 0.0,
+            dance: None,
+            dancing: [0.0; Dance::ALL.len()],
         }
     }
 
@@ -401,6 +445,12 @@ pub struct RocketboxPed {
 }
 
 impl RocketboxPed {
+    /// Quien se queda en el punto `seg` de la ruta mirando hacia `yaw`. Si algo lo asusta huye
+    /// como todos, y al calmarse vuelve a su sitio.
+    fn watching(route: usize, seg: usize, yaw: f32) -> Self {
+        Self { flee: Vec3::ZERO, trail: Vec::new(), route, seg, dist: 0.0, speed: 1.2, bench: false, pause_timer: f32::INFINITY, pause_yaw: yaw, pauses: false }
+    }
+
     /// Alguien sin ruta que recorrer.
     #[cfg(test)]
     pub(crate) fn standing() -> Self {
@@ -422,6 +472,7 @@ struct Moves {
     walk: AnimationNodeIndex,
     run: Option<AnimationNodeIndex>,
     crouch: Option<AnimationNodeIndex>,
+    dances: [Option<AnimationNodeIndex>; Dance::ALL.len()],
 }
 
 #[derive(Resource, Default)]
@@ -513,6 +564,7 @@ fn build_assets(
             walk: add("walk").expect("clip walk"),
             run: add("run"),
             crouch: add("crouch"),
+            dances: Dance::ALL.map(|dance| add(dance.clip().0)),
         };
         state.scenes.push(scenes);
         state.graphs.push(graphs.add(graph));
@@ -558,13 +610,17 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
     }
     let count = bench.unwrap_or(crowd.len());
     for i in 0..count {
-        let (identity, route_idx, frac) = match bench {
+        let (mut identity, route_idx, frac) = match bench {
             Some(_) => (civilian_identity(i), 0, 0.0),
             None => {
                 let (r, f, id) = crowd[i];
                 (id.unwrap_or_else(|| civilian_identity(i)), r, f)
             }
         };
+        // El que combate en el centro no pasea además por la plaza.
+        if bench.is_none() && cast().identities[identity].id == crate::aura::FURRY {
+            identity = civilian_identity(count + i);
+        }
         let seed = 0x5000 + i as u64;
         let (scale, _, pace) = variation(seed);
         let clip_speed = cast().identities[identity].walk_speed;
@@ -610,6 +666,36 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
             },
             avatar,
         ));
+    }
+    // Los dos del combate de aura y su corro: gente como la demás, que se queda en su sitio.
+    if bench.is_none() && crate::aura::enabled() {
+        let places = crate::aura::audience();
+        let fighters = crate::aura::Fighter::BOTH;
+        routes.0.push(Route { pts: places.iter().copied().chain(fighters.map(|who| who.place())).map(|at| (at.x, at.z)).collect(), pauses: vec![] });
+        let route = routes.0.len() - 1;
+        for (k, who) in fighters.into_iter().enumerate() {
+            let Some(identity) = identity_of(who.id()) else { continue };
+            commands.spawn((
+                Name::new(format!("combate de aura: {}", who.id())),
+                who,
+                Transform::from_translation(who.place()).with_rotation(Quat::from_rotation_y(who.yaw())),
+                Visibility::default(),
+                RocketboxPed::watching(route, places.len() + k, who.yaw()),
+                RocketboxAvatar::new(identity, 0, 0.0, 0.0).plain(),
+            ));
+        }
+        let faces = (count..).map(civilian_identity).filter(|&own| cast().identities[own].id != crate::aura::FURRY);
+        for (seg, (at, identity)) in places.into_iter().zip(faces).enumerate() {
+            let to = crate::aura::CENTER - at;
+            let yaw = to.x.atan2(to.z);
+            commands.spawn((
+                Name::new(format!("público {} #{seg}", cast().identities[identity].id)),
+                Transform::from_translation(at).with_rotation(Quat::from_rotation_y(yaw)),
+                Visibility::default(),
+                RocketboxPed::watching(route, seg, yaw),
+                RocketboxAvatar::new(identity, 0x6700 + seg as u64, 0.0, 0.0),
+            ));
+        }
     }
     info!("rocketbox: {count} peatones en la plaza{}", if bench.is_some() { " (bench)" } else { "" });
 }
@@ -872,7 +958,29 @@ fn drive_animation(
         if let Some(pe) = avatar.player_entity
             && let Ok(mut player) = players.get_mut(pe)
         {
-            let up = 1.0 - avatar.crouch;
+            // El que baila deja de estar de pie sin más, y entra y sale sin tirones.
+            let mut danced = 0.0;
+            for (k, dance) in Dance::ALL.into_iter().enumerate() {
+                let on = avatar.dance.filter(|(now, _)| *now == dance && moves.dances[k].is_some());
+                let goal = f32::from(on.is_some());
+                avatar.dancing[k] += (goal - avatar.dancing[k]) * (1.0 - (-dt * 11.0).exp());
+                if avatar.dancing[k] < 0.002 {
+                    avatar.dancing[k] = 0.0;
+                }
+                danced += avatar.dancing[k];
+                let Some(node) = moves.dances[k] else { continue };
+                if avatar.dancing[k] > 0.0 && player.animation_mut(node).is_none() {
+                    player.play(node).repeat();
+                }
+                if let Some(clip) = player.animation_mut(node) {
+                    clip.set_weight(avatar.dancing[k]).set_speed(0.0);
+                    if let Some((_, at)) = on {
+                        // El compás lo lleva el combate: los dos y la música van a una.
+                        clip.seek_to(at.rem_euclid(dance.clip().1));
+                    }
+                }
+            }
+            let up = (1.0 - avatar.crouch) * (1.0 - danced).max(0.0);
             let run_playback = run_speed.map_or(1.0, |v| (s / v).clamp(0.7, 1.7));
             for (node, weight, speed) in [
                 (Some(moves.idle), (1.0 - walk_w) * up, 1.0),
@@ -1111,6 +1219,34 @@ mod tests {
         assert_eq!(rocketbox.identities[3], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012, run_speed: None, paunch: 0.0 });
         assert_eq!(Cast::new(people, "Female_Adult_03").identities[3].walk_speed, 1.214);
         assert_eq!(Cast::new(people, "Vecino_01").player, 0);
+    }
+
+    #[test]
+    fn the_kid_is_nobody_else() {
+        // Solo sale en el combate de aura.
+        let kid = identity_of(crate::aura::KID).expect("el niño del combate");
+        let all = cast();
+        assert!(kid >= all.civilians + all.police && kid != all.player);
+        assert!((0..500).all(|i| civilian_identity(i) != kid && police_identity(i as u64) != kid));
+        let people = include_str!("../../../assets/npcs/manifiesto.json");
+        let asked = Cast::new(people, crate::aura::KID);
+        assert_eq!(asked.identities[asked.player].id, DEFAULT_PLAYER_IDENTITY);
+        assert_eq!(asked.identities.len(), all.identities.len());
+        // Y es el único menor del reparto.
+        let manifest: serde_json::Value = serde_json::from_str(people).unwrap();
+        let minors: Vec<&str> = manifest["identities"].as_array().unwrap().iter().filter(|own| own["age"].as_u64().is_some_and(|age| age < 18)).map(|own| own["id"].as_str().unwrap()).collect();
+        assert_eq!(minors, [crate::aura::KID]);
+    }
+
+    #[test]
+    fn both_fighters_know_every_dance() {
+        let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../assets/npcs/manifiesto.json")).unwrap();
+        for id in [crate::aura::KID, crate::aura::FURRY] {
+            let own = manifest["identities"].as_array().unwrap().iter().find(|own| own["id"] == id).unwrap();
+            for dance in Dance::ALL {
+                assert!(own["clips"].as_array().unwrap().iter().any(|clip| clip == dance.clip().0), "a {id} le falta {dance:?}");
+            }
+        }
     }
 
     #[test]

@@ -186,6 +186,42 @@ fn hero() -> Person {
     }
 }
 
+/// El chaval que combate a farmear aura en la plaza (`city_app::aura`). Es el único
+/// menor y no es un vecino: solo sale en ese combate. Recibe daño como cualquiera
+/// (decisión 2.40). La cara es inventada, como todas.
+fn kid() -> Person {
+    let seed = 676;
+    let usual = Profile::citizen(seed, 11, Presentation::Masculine);
+    let clothes = [
+        (Extra::StreetTop, "hoodie"),
+        (Extra::StreetColor, "mustard"),
+        (Extra::StreetPattern, "plain"),
+        (Extra::StreetBottom, "joggers"),
+        (Extra::BottomColor, "black"),
+        (Extra::StreetShoes, "high-top"),
+        (Extra::Cut, "hair/curly-fade-01"),
+    ];
+    let plain = [
+        (Feature::HairVisible, 1),
+        (Feature::Headwear, 0),
+        (Feature::Glasses, 0),
+    ]
+    .into_iter()
+    .fold(usual, |profile, (feature, value)| {
+        profile.with(feature, value)
+    });
+    let profile = clothes.into_iter().fold(plain, |profile, (item, name)| {
+        let value = item.names().iter().position(|own| *own == name);
+        profile.with_extra(item, value.expect("una prenda del generador") as u8)
+    });
+    Person {
+        id: "Chaval_67".into(),
+        seed,
+        profile,
+        trade: Some("show"),
+    }
+}
+
 struct Workshop {
     faces: FaceGenerator,
     bodies: BodyGenerator,
@@ -194,6 +230,8 @@ struct Workshop {
     male: Donor,
     /// Como `male`, pero corre de verdad: el jugador va a 5 m/s.
     hero: Donor,
+    /// Como `male`, con los bailes de `aura.json`.
+    show: Donor,
     out: PathBuf,
     tmp: PathBuf,
     ktx: PathBuf,
@@ -591,7 +629,10 @@ impl Workshop {
         let profile = &person.profile;
         std::fs::create_dir_all(self.out.join(id).join("tex")).unwrap();
         let look = Look {
-            expression: Expression::Neutral,
+            expression: match person.trade {
+                Some("show") => Expression::Soft,
+                _ => Expression::Neutral,
+            },
             gaze: Gaze::Ahead,
             clothes: Clothes::Street,
             pose: Pose::Standing,
@@ -602,6 +643,11 @@ impl Workshop {
         let unit = figure.scale;
         let base = DVec3::new(rig.joints[0][0], figure.ground, rig.joints[0][2]);
         let to_game = |point: DVec3| (point - base) * unit;
+        // El niño es más pequeño: con la mitad de textura en la ropa le sobra.
+        let sides = SHEETS.map(|side| match person.trade {
+            Some("show") => side / 2,
+            _ => side,
+        });
         let female = match profile.presentation() {
             Presentation::Feminine => true,
             Presentation::Masculine => false,
@@ -609,6 +655,7 @@ impl Workshop {
         };
         let donor = match person.trade {
             Some("player") => &self.hero,
+            Some("show") => &self.show,
             _ if female => &self.female,
             _ => &self.male,
         };
@@ -705,7 +752,7 @@ impl Workshop {
             }
             dressed.push(parts);
         }
-        for (parts, size) in dressed.iter_mut().zip(SHEETS) {
+        for (parts, size) in dressed.iter_mut().zip(sides) {
             malla::unfold(parts, size as u32);
         }
         let mut surfaces = figure.body.surface.iter();
@@ -884,7 +931,7 @@ impl Workshop {
                 BAKED as u32,
                 &[atlas_part(Component::Skin, &full, &own)],
             );
-            let clothes = dressed.iter().zip(SHEETS).map(|(parts, size)| {
+            let clothes = dressed.iter().zip(sides).map(|(parts, size)| {
                 let own: Vec<_> = parts.iter().map(|part| lists(&part.shape)).collect();
                 let parts: Vec<_> = (parts.iter().zip(&own))
                     .map(|(part, own)| atlas_part(part.component, &part.shape, own))
@@ -914,7 +961,7 @@ impl Workshop {
             let name = format!("{id}_{name}");
             // Está calculada con los brazos caídos: entera, al levantarlos se
             // vería una mancha negra en el costado.
-            textures.extend(self.textures(id, &name, SHEETS[k], sheet, 0.4, |canvas| {
+            textures.extend(self.textures(id, &name, sides[k], sheet, 0.4, |canvas| {
                 let parts = dressed[k].iter();
                 // El moño, con sus hebras.
                 for part in parts.filter(|part| part.component == Component::Bun) {
@@ -1327,6 +1374,7 @@ fn main() {
     std::fs::create_dir_all(&tmp).unwrap();
     let count = |name: &str, usual: &str| get(name, usual).parse::<usize>().expect("un número");
     let mut people = census(count("civilians", "27"), count("police", "4"));
+    people.push(kid());
     people.push(hero());
     if let Some(only) = options.get("only") {
         people.retain(|person| only.split(',').any(|id| id == person.id));
@@ -1338,6 +1386,10 @@ fn main() {
     let fast = moves["male"].as_object_mut().unwrap().remove("run_fast");
     moves["hero"] = moves["male"].clone();
     moves["hero"]["run"] = fast.expect("la carrera rápida");
+    moves["show"] = moves["male"].clone();
+    let dances: Value = serde_json::from_str(include_str!("../aura.json")).expect("aura.json");
+    let show = moves["show"].as_object_mut().unwrap();
+    show.extend(dances.as_object().unwrap().clone());
     let donor = |id: &str, sex: &str| {
         let model = root.join("assets/rocketbox").join(id).join("lod2.glb");
         Donor::load(&model, &moves[sex])
@@ -1350,6 +1402,7 @@ fn main() {
         female: donor("Female_Adult_03", "female"),
         male: donor("Male_Adult_04", "male"),
         hero: donor("Male_Adult_04", "hero"),
+        show: donor("Male_Adult_04", "show"),
         out: out.clone(),
         tmp,
         ktx: std::env::var_os("OC_KTX_BIN").map_or(ktx, PathBuf::from),
@@ -1386,9 +1439,16 @@ fn main() {
     if options.contains_key("only") {
         let old = std::fs::read_to_string(&list).expect("manifiesto.json");
         let mut old: Value = serde_json::from_str(&old).expect("manifiesto.json");
-        for own in old["identities"].as_array_mut().unwrap() {
-            if let Some((_, new)) = made.iter().find(|(_, new)| new["id"] == own["id"]) {
-                *own = new.clone();
+        let list_of = old["identities"].as_array_mut().unwrap();
+        for (_, new) in &made {
+            match list_of.iter_mut().find(|own| own["id"] == new["id"]) {
+                Some(own) => *own = new.clone(),
+                // El niño, la primera vez: detrás de la policía.
+                None if new["trade"] == "show" => {
+                    let last = list_of.iter().position(|own| own["trade"] == "player");
+                    list_of.insert(last.unwrap_or(list_of.len()), new.clone());
+                }
+                None => println!("{} no estaba en la lista: lanza todos", new["id"]),
             }
         }
         std::fs::write(&list, serde_json::to_string_pretty(&old).unwrap() + "\n").unwrap();
@@ -1442,6 +1502,14 @@ mod tests {
                 .iter()
                 .all(|person| person.trade == Some("police"))
         );
+    }
+
+    #[test]
+    fn the_only_kid_is_not_a_neighbour() {
+        let kid = kid();
+        assert!(kid.profile.is_minor());
+        assert_eq!(kid.trade, Some("show"));
+        assert!(kid.profile.haircut().is_some());
     }
 
     #[test]

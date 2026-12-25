@@ -1,7 +1,7 @@
 """Mete en el juego un personaje de Meshy con esqueleto de Mixamo.
 
     blender -b --factory-startup --disable-autoexec --python-exit-code 1 \\
-        -P tools/npcs/mixamo.py -- <Id> <modelo.fbx> [--limpia <fichero.json>] [--sin-ktx]
+        -P tools/npcs/mixamo.py -- <Id> <modelo.fbx> [--limpia <fichero.json>] [--baile <fichero.json>] [--sin-ktx]
 
 Al lado del FBX tienen que estar sus texturas, con el mismo nombre: `.png`,
 `_normal.png` y `_roughness.png`. Hace con él lo mismo que `src/` con la gente
@@ -39,7 +39,7 @@ WALK = 1.012
 # Triángulos de cada nivel; los topes son 15000 / 5000 / 2500.
 TRIANGLES = (14000, 4500, 2200)
 # Lado de las texturas: de cerca (nivel 0) y de lejos (los otros dos).
-SIZES = {"body": (2048, 1024, 512), "far": (512, 256, 256)}
+SIZES = {"body": (1536, 1024, 512), "far": (512, 256, 256)}
 # Lo que se abren antebrazo y pantorrilla por cada grado que se abren brazo y muslo.
 ELBOW, KNEE = 0.55, 1.0
 CELL = 0.02
@@ -187,8 +187,8 @@ def floats(info, blob, number):
     return np.frombuffer(blob, form, acc["count"] * width, start).reshape(-1, width) / top
 
 
-def donor():
-    """El modelo que presta postura y animaciones."""
+def donor(extra=None):
+    """El modelo que presta postura y animaciones. `extra`, más animaciones."""
     info, blob = read_glb(ROOT / DONOR)
     moves = json.loads((ROOT / MOVES).read_text())["male"]
     nodes = {node["name"]: k for k, node in enumerate(info["nodes"]) if "name" in node}
@@ -218,7 +218,7 @@ def donor():
                 assert bone == 0, "solo se mueve la pelvis"
                 clip["pelvis"] = values
         own.clips.append(clip)
-    for name, clip in moves.items():
+    for name, clip in {**moves, **(json.loads(Path(extra).read_text()) if extra else {})}.items():
         if name == "run_fast":
             continue
         own.clips.append({
@@ -445,6 +445,8 @@ def wag(skeleton):
         # Vueltas por ciclo, grados a los lados, grados arriba y abajo, y lo levantada que va.
         beats, side, hop, lift = {
             "walk": (1, 7, 2, 0), "stroll": (1, 6, 1.5, 0), "run": (1, 6, 6, 9), "idle_breathe": (1, 5, 1, 0), "crouch": (3, 1.2, 0, 0),
+            "sixseven": (1, 10, 3, 6), "remo": (4, 9, 3, 6), "olas": (2, 9, 2, 5), "carga": (1, 1.5, 2, 16), "espera": (2, 6, 1, 0), "gana": (2, 13, 4, 12),
+            "pierde": (1, 1.5, 0, -7),
         }.get(name, (1, 5, 1, 0))
         own = {}
         for b in range(TAIL_BONES):
@@ -717,14 +719,20 @@ def pixels(path):
 
 
 def shrink(image, size, srgb=False):
-    """Media de cada bloque, con los colores sumados en luz y no en código."""
-    k = image.shape[0] // size
-    assert image.shape[0] == image.shape[1] == size * k, "la textura no es cuadrada o no divide"
+    """Media de lo que cae en cada punto, con los colores sumados en luz y no en código."""
+    full = image.shape[0]
+    assert image.shape[0] == image.shape[1] >= size, "la textura no es cuadrada o es más pequeña"
     if srgb:
         image = np.where(image <= 0.04045, image / 12.92, ((image + 0.055) / 1.055) ** 2.4)
-    image = image.reshape(size, k, size, k, 3).mean((1, 3))
+    # Cuánto de cada punto de antes entra en cada uno de los nuevos.
+    edges = np.arange(size + 1) * full / size
+    for _ in range(2):
+        total = np.concatenate([np.zeros_like(image[:1], "f8"), np.cumsum(image, 0, "f8")])
+        low = np.minimum(edges.astype(int), full - 1)
+        at = total[low] + (edges - low)[:, None, None] * image[low]
+        image = (np.diff(at, axis=0) * size / full).transpose(1, 0, 2)
     if srgb:
-        image = np.where(image <= 0.0031308, image * 12.92, 1.055 * image ** (1 / 2.4) - 0.055)
+        image = np.where(image <= 0.0031308, image * 12.92, 1.055 * np.maximum(image, 0) ** (1 / 2.4) - 0.055)
     return image
 
 
@@ -816,7 +824,7 @@ def main():
         for f, shift in enumerate([None, centers[0], centers[1], centers[2], centers[2] - 0.008]):
             for k, end in enumerate(["", "1", "2"]):
                 joints[f"{s} Finger{f}{end}"] = thumb[k] if f == 0 else middle[k] + across * shift
-    theirs, run = donor()
+    theirs, run = donor(option("--baile"))
     skeleton = fit(theirs, joints, thumb_side)
     tail = find_tail(body.data, points, back=points[own["Hips"] > 0.5][:, 2].min())
     if tail:
@@ -887,4 +895,5 @@ def main():
     print(f"{name}: anda a {entry['walk_speed']} m/s, corre a {entry['run_speed']}, {entry['texture_gpu_bytes'] / 1e6:.1f} MB en la tarjeta")
 
 
-main()
+if __name__ == "__main__":
+    main()

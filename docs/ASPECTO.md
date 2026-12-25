@@ -27,6 +27,24 @@ Nico el 2026-12-24 (de colores planos a acabado de gran producción).
 
 Para probar: `OC_HORA=22.5` empieza a esa hora; `OC_LLUVIA=1` llueve siempre y `0`, nunca.
 
+## Combate de aura
+
+En la explanada, junto a donde empieza el jugador. `city_app/src/aura.rs` lleva los turnos, los puntos, el corro
+y el marcador (decisión 2.40); `city_render/src/aura.wesl` pinta las llamaradas y las ondas del suelo.
+
+| Qué | Cómo |
+| :--- | :--- |
+| Asalto | 44 s: once actos de 4 s, a 120 golpes por minuto. Se turnan, acaban bailando a la vez y gana quien más aura junte |
+| Puntos | En cada golpe, quien baila gana 67, 134, 335 o 670; una de cada nueve veces, 6700 |
+| Bailes | Los lleva el reloj del combate, no el de cada animación: así van a la vez los dos, la música y los números |
+| Música | Hecha en `sound.rs`. Se oye al acercarse |
+| Daño | Los dos lo reciben como cualquiera de la plaza. El combate se para si uno huye o cae, y sigue cuando vuelven |
+| Marcador | A menos de 16 m, a pie, sin policía detrás y sin encargo en marcha |
+
+Para probar: `OC_AURA=0` lo quita y `OC_AURA_DESDE=36` empieza por ese segundo del asalto.
+
+Coste a pie, mirándolo (RTX 4060, 1920 × 1080, fotograma medio de dos partidas de 22 s): de 14,7 a 15,4 ms.
+
 ## Reglas
 
 - Un suelo nuevo solo se moja si se apunta con `Wettable::note`; una bombilla nueva se enciende con `note_bulb`.

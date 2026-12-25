@@ -1,5 +1,6 @@
 //! Render (documento 02 §3, regla 7): observa el estado autoritativo sin mutarlo.
 
+pub mod aura;
 pub mod breakable;
 pub mod car;
 pub mod car_models;
@@ -67,6 +68,7 @@ impl Plugin for CityRenderPlugin {
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
                 .add_systems(Update, (water::dress_pool, water::splash).chain());
             weather::plugin(app);
+            aura::plugin(app);
         }
         app.add_systems(
             Update,

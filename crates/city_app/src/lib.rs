@@ -1,5 +1,6 @@
 //! Ensamblaje de Open City (documento 02 §3, regla 10).
 
+pub mod aura;
 pub mod bench;
 pub mod blast;
 pub mod boost;

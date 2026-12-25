@@ -605,6 +605,95 @@ fn synth_coins() -> Vec<f32> {
     buf
 }
 
+/// Base del combate de aura: 16 golpes a 120 por minuto, con bombo grave, palmas y un motivo de
+/// dos notas, corta y larga, que va con el «six… seven» del baile. Compuesta aquí, de nadie más.
+/// 8 s en bucle: lo que resuena al final sigue sonando al principio.
+fn synth_aura_beat() -> Vec<f32> {
+    use std::f32::consts::TAU;
+    let n = secs(8.0);
+    let mut buf = vec![0.0f32; n];
+    // Suma `voice(segundos)` desde el instante `at`, dando la vuelta.
+    let mut add = |at: f32, len: f32, voice: &mut dyn FnMut(f32) -> f32| {
+        let start = secs(at);
+        for i in 0..secs(len) {
+            let t = i as f32 / SAMPLE_RATE as f32;
+            let edges = (t / 0.002).min(1.0) * ((len - t) / 0.02).clamp(0.0, 1.0);
+            buf[(start + i) % n] += voice(t) * edges;
+        }
+    };
+    let mut rng = Rng(0x0670_0067);
+    // Bajo largo, una nota por compás: la, la, fa, sol.
+    let roots = [55.0f32, 55.0, 43.65, 49.0];
+    for (bar, root) in roots.into_iter().enumerate() {
+        let from = bar as f32 * 2.0;
+        for (at, len) in [(0.0, 0.70), (0.75, 0.45), (1.25, 0.65)] {
+            // Bombo que cae y se queda en la nota.
+            add(from + at, len, &mut |t| {
+                let phase = root * t + 3.2 * (1.0 - (-t / 0.035).exp());
+                ((TAU * phase).sin() * 1.6).tanh() * (-t / 0.34).exp()
+            });
+        }
+        for beat in [0.5, 1.5] {
+            // Palmas: tres casi juntas.
+            let (mut low, mut high) = (OnePole::new(900.0), OnePole::new(4_200.0));
+            add(from + beat, 0.24, &mut |t| {
+                let white = rng.next();
+                let burst = [0.0, 0.011, 0.023].iter().filter(|d| t >= **d).map(|d| (-(t - d) / 0.007).exp()).sum::<f32>() + 0.5 * (-t / 0.07).exp();
+                (high.process(white) - low.process(white)) * burst * 0.75
+            });
+        }
+        for eighth in 0..8 {
+            // Platillo cerrado, con un redoble al acabar cada dos compases.
+            let hits: &[f32] = if bar % 2 == 1 && eighth == 7 { &[0.0, 0.0625, 0.125, 0.1875] } else { &[0.0] };
+            for late in hits {
+                let mut low = OnePole::new(7_000.0);
+                add(from + eighth as f32 * 0.25 + late, 0.06, &mut |t| {
+                    let white = rng.next();
+                    (white - low.process(white)) * (-t / 0.016).exp() * if eighth % 2 == 0 { 0.16 } else { 0.24 }
+                });
+            }
+        }
+        // El motivo: «six» arriba, «seven» un poco más, en cada segundo del baile.
+        for half in 0..2 {
+            let up = [[440.0f32, 523.25], [440.0, 659.25], [349.23, 440.0], [392.0, 493.88]][bar];
+            for (k, note) in up.into_iter().enumerate() {
+                let mut dark = OnePole::new(2_400.0);
+                let len = [0.16, 0.42][k];
+                add(from + half as f32 + 0.25 + k as f32 * 0.25, len, &mut |t| {
+                    let saw = |f: f32| 2.0 * (f * t).fract() - 1.0;
+                    dark.process(saw(note) + 0.8 * saw(note * 1.006) + 0.4 * saw(note * 2.0)) * (-t / (len * 0.55)).exp() * 0.17
+                });
+            }
+        }
+    }
+    for s in buf.iter_mut() {
+        *s = (*s * 0.9).tanh();
+    }
+    normalize(&mut buf, 0.8);
+    buf
+}
+
+/// Destello de aura: un soplo que sube y un golpe grave con brillo.
+fn synth_aura_flash() -> Vec<f32> {
+    use std::f32::consts::TAU;
+    let n = secs(1.2);
+    let mut rng = Rng(0x6767_6767);
+    let (mut low, mut high) = (OnePole::new(500.0), OnePole::new(2_000.0));
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let white = rng.next();
+        high.set_cutoff(1_200.0 + 7_000.0 * (t / 0.16).min(1.0) * (-t / 0.5).exp());
+        let air = (high.process(white) - low.process(white)) * (t / 0.05).min(1.0) * (-t / 0.26).exp();
+        let boom = (TAU * (46.0 * t + 4.0 * (1.0 - (-t / 0.05).exp()))).sin() * (-t / 0.32).exp();
+        let shine: f32 = [1_760.0f32, 2_217.5, 2_637.0, 3_520.0].iter().enumerate().map(|(k, f)| (TAU * f * t).sin() * (-(t - 0.03 * k as f32).max(0.0) / 0.22).exp()).sum();
+        buf.push(air * 0.8 + boom * 0.9 + shine * 0.06);
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.8);
+    buf
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Clip {
     Engine,
@@ -628,10 +717,12 @@ enum Clip {
     Rain,
     Burst,
     Coins,
+    AuraBeat,
+    AuraFlash,
 }
 
 impl Clip {
-    const ALL: [Clip; 21] = [
+    const ALL: [Clip; 23] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
@@ -653,6 +744,8 @@ impl Clip {
         Clip::Rain,
         Clip::Burst,
         Clip::Coins,
+        Clip::AuraBeat,
+        Clip::AuraFlash,
     ];
     fn synth(self) -> Vec<f32> {
         match self {
@@ -677,6 +770,8 @@ impl Clip {
             Clip::Rain => synth_rain(),
             Clip::Burst => synth_burst(),
             Clip::Coins => synth_coins(),
+            Clip::AuraBeat => synth_aura_beat(),
+            Clip::AuraFlash => synth_aura_flash(),
         }
     }
     fn duration_s(self) -> f32 {
@@ -699,6 +794,8 @@ impl Clip {
             Clip::Siren => 3.2,
             Clip::Rain => 5.0,
             Clip::Burst | Clip::Coins => 0.7,
+            Clip::AuraBeat => 8.0,
+            Clip::AuraFlash => 1.2,
         }
     }
 }
@@ -730,6 +827,18 @@ impl SoundBank {
     /// Se cobra o se paga algo.
     pub fn play_coins(&self, commands: &mut Commands) {
         play_oneshot(commands, self, Clip::Coins, 0.4, 1.0);
+    }
+    /// Destello del combate de aura.
+    pub fn play_aura(&self, commands: &mut Commands, volume: f32) {
+        play_oneshot(commands, self, Clip::AuraFlash, volume, 1.0);
+    }
+    /// Base del combate de aura, en bucle desde su principio. Quien la pide la quita.
+    pub fn start_aura_beat(&self, commands: &mut Commands, volume: f32) -> Option<Entity> {
+        self.enabled.then(|| {
+            commands
+                .spawn((Name::new("sonido: base del combate"), AudioPlayer(self.handle(Clip::AuraBeat)), PlaybackSettings::LOOP.with_volume(Volume::Linear(volume))))
+                .id()
+        })
     }
     pub fn gain(&self) -> f32 {
         if self.enabled && !self.muted {
@@ -1352,7 +1461,7 @@ mod tests {
 
     #[test]
     fn loops_have_no_seam_click() {
-        for clip in [Clip::Engine, Clip::Ambience, Clip::Skid, Clip::Rumble] {
+        for clip in [Clip::Engine, Clip::Ambience, Clip::Skid, Clip::Rumble, Clip::AuraBeat] {
             let buf = clip.synth();
             let jump = (buf[0] - buf[buf.len() - 1]).abs();
             let max_step = buf
