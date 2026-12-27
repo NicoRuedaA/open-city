@@ -34,6 +34,19 @@ pelo y ropa. `tools/npcs/fabrica.sh --only Protagonista` lo rehace solo a él, y
 `logs/protagonista-*.png`. Con `OC_PRUEBA_CASOS=corre,anda` hace solo esas
 posturas y una tira de seis fotos seguidas de cada una, para juzgar el movimiento.
 
+### Ropa y complementos hechos fuera
+
+`ropa.json` dice qué vecinos llevan prendas que no hace el generador, sino que
+vienen de un modelo (de Meshy, por ejemplo): `"Vecino_01": ["tailored-blazer",
+"leather-handbag"]`. Los nombres son las carpetas de `garments/` del generador, y
+su guía `docs/prendas.md` cuenta cómo añadir más. Después de cambiarlo,
+`fabrica.sh --only` con esos vecinos. Solo para adultos sin uniforme; una prueba
+mira que a cada uno le vaya lo suyo. No pesan más: entran en los mismos límites.
+
+Las prendas con marcas de verdad (`garments-local/`) no pueden acabar en `assets/`:
+la fábrica solo las encuentra si se le da otra carpeta y otra lista, con `--out` y
+`--ropa`.
+
 Las fotos engañan: para saber si un arma atraviesa el cuerpo, después de esa
 prueba `blender -b -P tools/npcs/choques.py` dice cuántos centímetros entra cada
 una en cada parte. Los 2 o 3 cm del antebrazo derecho son la muñeca que la agarra.

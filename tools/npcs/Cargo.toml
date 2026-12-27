@@ -14,6 +14,7 @@ publish = false
 [dependencies]
 # Clon que prepara `fabrica.sh`, en la versión de `generador.txt`.
 body-core = { path = "../../.cache/npcs/face-generator-rust/crates/body-core" }
+closet = { path = "../../.cache/npcs/face-generator-rust/crates/closet" }
 face-core = { path = "../../.cache/npcs/face-generator-rust/crates/face-core" }
 face-render = { path = "../../.cache/npcs/face-generator-rust/crates/face-render" }
 glam = "0.33"

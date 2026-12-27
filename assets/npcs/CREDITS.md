@@ -11,6 +11,11 @@ Los bailes de `Chaval_67` y `Aqua_Paws` están hechos para el juego
 (plan Pro, con permiso comercial; no es CC0) y convertido por
 `tools/npcs/mixamo.py`. De lo de abajo solo lleva el esqueleto y las animaciones.
 
+Algunos vecinos llevan ropa y complementos (americana, chaquetas, chaleco, vestido,
+pantalón, camiseta, zapatos, bolsos y mochila) de modelos de Nico Rueda hechos con
+**Meshy** (plan Pro, con permiso comercial; no son CC0). Quién lleva qué está en
+`tools/npcs/ropa.json`.
+
 Los modelos contienen partes, modificadas, de estas obras. Hay que mantener
 estos créditos en todo lo que los incluya:
 

@@ -1,5 +1,5 @@
 //! `OC_PRUEBA=gestos`: fotos de cerca de la gente en lo que no es pasear.
-//! Agachados y corriendo por una explosión, cayendo y tendidos, y la policía
+//! Andando, agachados y corriendo por una explosión, cayendo y tendidos, y la policía
 //! apuntando y caída. Deja `logs/gestos-*.png` y dice cuánto pisa setos y
 //! jardineras la gente que huye. `OC_PRUEBA_CASOS=Vecino_20,…`
 //! elige a quién seguir por la plaza.
@@ -19,7 +19,7 @@ use city_render::breakable::{Breakable, PropKind};
 
 const CALLE: Vec3 = Vec3::new(409.0, 1.0, 193.0);
 /// Lo que se está con cada persona de la plaza (s).
-const TURNO_S: f32 = 7.4;
+const TURNO_S: f32 = 8.2;
 
 pub fn activa() -> bool {
     static A: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -118,8 +118,18 @@ pub fn probar(
         } else {
             mirar(t.translation + Vec3::Y * 0.95, al_lado + Vec3::Y * 0.4);
         }
-        const PASOS: [(f32, &str); 8] =
-            [(0.0, ""), (1.1, "1-agachado"), (2.9, "2-corre"), (3.1, "3-corre"), (3.3, "4-corre"), (3.4, ""), (3.75, "5-cae"), (6.6, "6-tendido")];
+        const PASOS: [(f32, &str); 10] = [
+            (0.3, "0-anda"),
+            (0.7, "0-anda-b"),
+            (0.8, "ruido"),
+            (1.9, "1-agachado"),
+            (3.7, "2-corre"),
+            (3.9, "3-corre"),
+            (4.1, "4-corre"),
+            (4.2, "empujón"),
+            (4.55, "5-cae"),
+            (7.4, "6-tendido"),
+        ];
         let Some(&(cuando, nombre)) = PASOS.get(r.paso) else {
             if pasa > TURNO_S {
                 r.quien = None;
@@ -130,9 +140,9 @@ pub fn probar(
         if pasa < cuando {
             return;
         }
-        match r.paso {
-            0 => ruido(t.translation + t.rotation * Vec3::Z * -8.0),
-            5 => {
+        match nombre {
+            "ruido" => ruido(t.translation + t.rotation * Vec3::Z * -8.0),
+            "empujón" => {
                 commands.entity(e).insert(KnockedDown::thrown(t, t.rotation * Vec3::new(0.5, 2.0, 3.0), true));
             }
             _ => foto(&mut commands, format!("{caso}-{nombre}")),

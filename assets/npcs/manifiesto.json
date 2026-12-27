@@ -2,7 +2,7 @@
   "identities": [
     {
       "age": 64,
-      "belly_m": 0.162,
+      "belly_m": 0.173,
       "clips": [
         "walk",
         "idle_breathe",
@@ -13,39 +13,39 @@
       "id": "Vecino_01",
       "lods": [
         {
-          "bytes": 1229924,
+          "bytes": 1386416,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13842,
-          "verts": 11878
+          "tris": 13840,
+          "verts": 14100
         },
         {
-          "bytes": 636368,
+          "bytes": 707916,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4539,
-          "verts": 4318
+          "tris": 4512,
+          "verts": 5297
         },
         {
-          "bytes": 482052,
+          "bytes": 506876,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2224,
-          "verts": 2358
+          "tris": 2168,
+          "verts": 2655
         }
       ],
       "pelvis_m": 0.8604,
       "run_speed": 2.867,
       "seed": 1000,
       "sex": "female",
-      "texture_bytes": 3127984,
+      "texture_bytes": 3319841,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
-          "bytes": 745545,
+          "bytes": 745555,
           "file": "tex/Vecino_01_head_color.ktx2",
           "height": 1024,
           "name": "Vecino_01_head_color",
@@ -53,7 +53,7 @@
           "width": 1024
         },
         {
-          "bytes": 41476,
+          "bytes": 41497,
           "file": "tex/Vecino_01_head_normal.ktx2",
           "height": 512,
           "name": "Vecino_01_head_normal",
@@ -61,7 +61,7 @@
           "width": 512
         },
         {
-          "bytes": 183312,
+          "bytes": 183760,
           "file": "tex/Vecino_01_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_01_head_surface",
@@ -69,7 +69,7 @@
           "width": 512
         },
         {
-          "bytes": 718522,
+          "bytes": 723033,
           "file": "tex/Vecino_01_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_01_body_color",
@@ -77,7 +77,7 @@
           "width": 1024
         },
         {
-          "bytes": 201048,
+          "bytes": 248606,
           "file": "tex/Vecino_01_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_01_body_normal",
@@ -85,7 +85,7 @@
           "width": 512
         },
         {
-          "bytes": 198251,
+          "bytes": 247804,
           "file": "tex/Vecino_01_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_01_body_surface",
@@ -93,7 +93,7 @@
           "width": 512
         },
         {
-          "bytes": 178103,
+          "bytes": 197626,
           "file": "tex/Vecino_01_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_01_mid_color",
@@ -101,7 +101,7 @@
           "width": 512
         },
         {
-          "bytes": 51606,
+          "bytes": 67127,
           "file": "tex/Vecino_01_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_01_mid_normal",
@@ -109,7 +109,7 @@
           "width": 256
         },
         {
-          "bytes": 54438,
+          "bytes": 68932,
           "file": "tex/Vecino_01_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_01_mid_surface",
@@ -117,7 +117,7 @@
           "width": 256
         },
         {
-          "bytes": 182097,
+          "bytes": 195545,
           "file": "tex/Vecino_01_far_color.ktx2",
           "height": 512,
           "name": "Vecino_01_far_color",
@@ -125,7 +125,7 @@
           "width": 512
         },
         {
-          "bytes": 53156,
+          "bytes": 66480,
           "file": "tex/Vecino_01_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_01_far_normal",
@@ -133,7 +133,7 @@
           "width": 256
         },
         {
-          "bytes": 53751,
+          "bytes": 67198,
           "file": "tex/Vecino_01_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_01_far_surface",
@@ -141,7 +141,7 @@
           "width": 256
         },
         {
-          "bytes": 466679,
+          "bytes": 466678,
           "file": "tex/Vecino_01_opacity_color.ktx2",
           "height": 1024,
           "name": "Vecino_01_opacity_color",
@@ -150,7 +150,11 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.102
+      "walk_speed": 1.102,
+      "wears": [
+        "tailored-blazer",
+        "leather-handbag"
+      ]
     },
     {
       "age": 49,
@@ -306,7 +310,7 @@
     },
     {
       "age": 45,
-      "belly_m": 0.197,
+      "belly_m": 0.21,
       "clips": [
         "walk",
         "idle_breathe",
@@ -317,35 +321,35 @@
       "id": "Vecino_03",
       "lods": [
         {
-          "bytes": 1073712,
+          "bytes": 1182516,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 11027,
-          "verts": 9752
+          "tris": 11030,
+          "verts": 11349
         },
         {
-          "bytes": 594888,
+          "bytes": 628008,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
           "tris": 3757,
-          "verts": 3881
+          "verts": 4368
         },
         {
-          "bytes": 450676,
+          "bytes": 461712,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 2,
-          "tris": 1858,
-          "verts": 2073
+          "tris": 1814,
+          "verts": 2243
         }
       ],
       "pelvis_m": 1.0001,
       "run_speed": 3.357,
       "seed": 1002,
       "sex": "male",
-      "texture_bytes": 2848205,
+      "texture_bytes": 3025083,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
@@ -365,7 +369,7 @@
           "width": 512
         },
         {
-          "bytes": 153948,
+          "bytes": 155576,
           "file": "tex/Vecino_03_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_03_head_surface",
@@ -373,7 +377,7 @@
           "width": 512
         },
         {
-          "bytes": 681713,
+          "bytes": 735918,
           "file": "tex/Vecino_03_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_03_body_color",
@@ -381,7 +385,7 @@
           "width": 1024
         },
         {
-          "bytes": 184414,
+          "bytes": 220258,
           "file": "tex/Vecino_03_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_03_body_normal",
@@ -389,7 +393,7 @@
           "width": 512
         },
         {
-          "bytes": 201193,
+          "bytes": 234193,
           "file": "tex/Vecino_03_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_03_body_surface",
@@ -397,7 +401,7 @@
           "width": 512
         },
         {
-          "bytes": 181629,
+          "bytes": 190339,
           "file": "tex/Vecino_03_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_03_mid_color",
@@ -405,7 +409,7 @@
           "width": 512
         },
         {
-          "bytes": 51408,
+          "bytes": 59597,
           "file": "tex/Vecino_03_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_03_mid_normal",
@@ -413,7 +417,7 @@
           "width": 256
         },
         {
-          "bytes": 56158,
+          "bytes": 63871,
           "file": "tex/Vecino_03_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_03_mid_surface",
@@ -421,7 +425,7 @@
           "width": 256
         },
         {
-          "bytes": 181000,
+          "bytes": 192338,
           "file": "tex/Vecino_03_far_color.ktx2",
           "height": 512,
           "name": "Vecino_03_far_color",
@@ -429,7 +433,7 @@
           "width": 512
         },
         {
-          "bytes": 53193,
+          "bytes": 60891,
           "file": "tex/Vecino_03_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_03_far_normal",
@@ -437,7 +441,7 @@
           "width": 256
         },
         {
-          "bytes": 54732,
+          "bytes": 63285,
           "file": "tex/Vecino_03_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_03_far_surface",
@@ -454,7 +458,10 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.105
+      "walk_speed": 1.105,
+      "wears": [
+        "tailored-vest"
+      ]
     },
     {
       "age": 81,
@@ -1194,7 +1201,7 @@
     },
     {
       "age": 42,
-      "belly_m": 0.169,
+      "belly_m": 0.2,
       "clips": [
         "walk",
         "idle_breathe",
@@ -1205,35 +1212,35 @@
       "id": "Vecino_09",
       "lods": [
         {
-          "bytes": 1178916,
+          "bytes": 1267376,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
           "tris": 13676,
-          "verts": 11423
+          "verts": 12723
         },
         {
-          "bytes": 617360,
+          "bytes": 657932,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4439,
-          "verts": 4247
+          "tris": 4420,
+          "verts": 4847
         },
         {
-          "bytes": 466668,
+          "bytes": 476504,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2185,
-          "verts": 2316
+          "tris": 2149,
+          "verts": 2467
         }
       ],
       "pelvis_m": 1.0243,
       "run_speed": 3.437,
       "seed": 1008,
       "sex": "male",
-      "texture_bytes": 3081656,
+      "texture_bytes": 3341897,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
@@ -1253,7 +1260,7 @@
           "width": 512
         },
         {
-          "bytes": 182820,
+          "bytes": 184999,
           "file": "tex/Vecino_09_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_09_head_surface",
@@ -1261,7 +1268,7 @@
           "width": 512
         },
         {
-          "bytes": 707912,
+          "bytes": 790718,
           "file": "tex/Vecino_09_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_09_body_color",
@@ -1269,7 +1276,7 @@
           "width": 1024
         },
         {
-          "bytes": 187382,
+          "bytes": 232809,
           "file": "tex/Vecino_09_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_09_body_normal",
@@ -1277,7 +1284,7 @@
           "width": 512
         },
         {
-          "bytes": 204790,
+          "bytes": 241218,
           "file": "tex/Vecino_09_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_09_body_surface",
@@ -1285,7 +1292,7 @@
           "width": 512
         },
         {
-          "bytes": 187002,
+          "bytes": 215219,
           "file": "tex/Vecino_09_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_09_mid_color",
@@ -1293,7 +1300,7 @@
           "width": 512
         },
         {
-          "bytes": 50744,
+          "bytes": 64401,
           "file": "tex/Vecino_09_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_09_mid_normal",
@@ -1301,7 +1308,7 @@
           "width": 256
         },
         {
-          "bytes": 57450,
+          "bytes": 67579,
           "file": "tex/Vecino_09_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_09_mid_surface",
@@ -1309,7 +1316,7 @@
           "width": 256
         },
         {
-          "bytes": 186367,
+          "bytes": 208948,
           "file": "tex/Vecino_09_far_color.ktx2",
           "height": 512,
           "name": "Vecino_09_far_color",
@@ -1317,7 +1324,7 @@
           "width": 512
         },
         {
-          "bytes": 52624,
+          "bytes": 62736,
           "file": "tex/Vecino_09_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_09_far_normal",
@@ -1325,7 +1332,7 @@
           "width": 256
         },
         {
-          "bytes": 56404,
+          "bytes": 65109,
           "file": "tex/Vecino_09_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_09_far_surface",
@@ -1342,11 +1349,14 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.131
+      "walk_speed": 1.131,
+      "wears": [
+        "leather-jacket"
+      ]
     },
     {
       "age": 42,
-      "belly_m": 0.153,
+      "belly_m": 0.152,
       "clips": [
         "walk",
         "idle_breathe",
@@ -1357,39 +1367,39 @@
       "id": "Vecino_10",
       "lods": [
         {
-          "bytes": 1154848,
+          "bytes": 1277796,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13073,
-          "verts": 10911
+          "tris": 13075,
+          "verts": 12638
         },
         {
-          "bytes": 608220,
+          "bytes": 664716,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4310,
-          "verts": 3944
+          "tris": 4265,
+          "verts": 4704
         },
         {
-          "bytes": 462796,
+          "bytes": 495664,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2126,
-          "verts": 2091
+          "tris": 2099,
+          "verts": 2501
         }
       ],
-      "pelvis_m": 0.8789,
-      "run_speed": 2.931,
+      "pelvis_m": 0.9305,
+      "run_speed": 3.106,
       "seed": 1009,
       "sex": "female",
-      "texture_bytes": 2714750,
+      "texture_bytes": 3049972,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
-          "bytes": 708629,
+          "bytes": 708716,
           "file": "tex/Vecino_10_head_color.ktx2",
           "height": 1024,
           "name": "Vecino_10_head_color",
@@ -1397,7 +1407,7 @@
           "width": 1024
         },
         {
-          "bytes": 39354,
+          "bytes": 39362,
           "file": "tex/Vecino_10_head_normal.ktx2",
           "height": 512,
           "name": "Vecino_10_head_normal",
@@ -1405,7 +1415,7 @@
           "width": 512
         },
         {
-          "bytes": 155518,
+          "bytes": 155505,
           "file": "tex/Vecino_10_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_10_head_surface",
@@ -1413,7 +1423,7 @@
           "width": 512
         },
         {
-          "bytes": 496842,
+          "bytes": 625121,
           "file": "tex/Vecino_10_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_10_body_color",
@@ -1421,7 +1431,7 @@
           "width": 1024
         },
         {
-          "bytes": 179397,
+          "bytes": 221507,
           "file": "tex/Vecino_10_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_10_body_normal",
@@ -1429,7 +1439,7 @@
           "width": 512
         },
         {
-          "bytes": 200180,
+          "bytes": 233153,
           "file": "tex/Vecino_10_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_10_body_surface",
@@ -1437,7 +1447,7 @@
           "width": 512
         },
         {
-          "bytes": 116940,
+          "bytes": 163911,
           "file": "tex/Vecino_10_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_10_mid_color",
@@ -1445,7 +1455,7 @@
           "width": 512
         },
         {
-          "bytes": 47841,
+          "bytes": 60789,
           "file": "tex/Vecino_10_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_10_mid_normal",
@@ -1453,7 +1463,7 @@
           "width": 256
         },
         {
-          "bytes": 56030,
+          "bytes": 65075,
           "file": "tex/Vecino_10_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_10_mid_surface",
@@ -1461,7 +1471,7 @@
           "width": 256
         },
         {
-          "bytes": 113783,
+          "bytes": 156788,
           "file": "tex/Vecino_10_far_color.ktx2",
           "height": 512,
           "name": "Vecino_10_far_color",
@@ -1469,7 +1479,7 @@
           "width": 512
         },
         {
-          "bytes": 49426,
+          "bytes": 60428,
           "file": "tex/Vecino_10_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_10_far_normal",
@@ -1477,7 +1487,7 @@
           "width": 256
         },
         {
-          "bytes": 54623,
+          "bytes": 63527,
           "file": "tex/Vecino_10_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_10_far_surface",
@@ -1485,7 +1495,7 @@
           "width": 256
         },
         {
-          "bytes": 496187,
+          "bytes": 496090,
           "file": "tex/Vecino_10_opacity_color.ktx2",
           "height": 1024,
           "name": "Vecino_10_opacity_color",
@@ -1494,7 +1504,11 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.127
+      "walk_speed": 1.195,
+      "wears": [
+        "high-heels",
+        "leather-handbag"
+      ]
     },
     {
       "age": 37,
@@ -1802,7 +1816,7 @@
     },
     {
       "age": 62,
-      "belly_m": 0.153,
+      "belly_m": 0.152,
       "clips": [
         "walk",
         "idle_breathe",
@@ -1813,39 +1827,39 @@
       "id": "Vecino_13",
       "lods": [
         {
-          "bytes": 1216352,
+          "bytes": 1311608,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13843,
-          "verts": 11677
+          "tris": 13840,
+          "verts": 12999
         },
         {
-          "bytes": 629412,
+          "bytes": 671460,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4605,
-          "verts": 4203
+          "tris": 4526,
+          "verts": 4757
         },
         {
-          "bytes": 478004,
+          "bytes": 498516,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2197,
-          "verts": 2302
+          "tris": 2169,
+          "verts": 2530
         }
       ],
       "pelvis_m": 0.8691,
       "run_speed": 2.9,
       "seed": 1012,
       "sex": "female",
-      "texture_bytes": 2963005,
+      "texture_bytes": 3295798,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
-          "bytes": 754726,
+          "bytes": 754826,
           "file": "tex/Vecino_13_head_color.ktx2",
           "height": 1024,
           "name": "Vecino_13_head_color",
@@ -1853,7 +1867,7 @@
           "width": 1024
         },
         {
-          "bytes": 39872,
+          "bytes": 39878,
           "file": "tex/Vecino_13_head_normal.ktx2",
           "height": 512,
           "name": "Vecino_13_head_normal",
@@ -1861,7 +1875,7 @@
           "width": 512
         },
         {
-          "bytes": 166755,
+          "bytes": 166827,
           "file": "tex/Vecino_13_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_13_head_surface",
@@ -1869,7 +1883,7 @@
           "width": 512
         },
         {
-          "bytes": 544231,
+          "bytes": 693046,
           "file": "tex/Vecino_13_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_13_body_color",
@@ -1877,7 +1891,7 @@
           "width": 1024
         },
         {
-          "bytes": 188454,
+          "bytes": 230845,
           "file": "tex/Vecino_13_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_13_body_normal",
@@ -1885,7 +1899,7 @@
           "width": 512
         },
         {
-          "bytes": 191455,
+          "bytes": 223000,
           "file": "tex/Vecino_13_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_13_body_surface",
@@ -1893,7 +1907,7 @@
           "width": 512
         },
         {
-          "bytes": 140891,
+          "bytes": 177227,
           "file": "tex/Vecino_13_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_13_mid_color",
@@ -1901,7 +1915,7 @@
           "width": 512
         },
         {
-          "bytes": 49022,
+          "bytes": 61713,
           "file": "tex/Vecino_13_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_13_mid_normal",
@@ -1909,7 +1923,7 @@
           "width": 256
         },
         {
-          "bytes": 54543,
+          "bytes": 62267,
           "file": "tex/Vecino_13_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_13_mid_surface",
@@ -1917,7 +1931,7 @@
           "width": 256
         },
         {
-          "bytes": 137473,
+          "bytes": 172693,
           "file": "tex/Vecino_13_far_color.ktx2",
           "height": 512,
           "name": "Vecino_13_far_color",
@@ -1925,7 +1939,7 @@
           "width": 512
         },
         {
-          "bytes": 51174,
+          "bytes": 61374,
           "file": "tex/Vecino_13_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_13_far_normal",
@@ -1933,7 +1947,7 @@
           "width": 256
         },
         {
-          "bytes": 52613,
+          "bytes": 60327,
           "file": "tex/Vecino_13_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_13_far_surface",
@@ -1941,7 +1955,7 @@
           "width": 256
         },
         {
-          "bytes": 591796,
+          "bytes": 591775,
           "file": "tex/Vecino_13_opacity_color.ktx2",
           "height": 1024,
           "name": "Vecino_13_opacity_color",
@@ -1950,7 +1964,10 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.115
+      "walk_speed": 1.115,
+      "wears": [
+        "shopping-tote"
+      ]
     },
     {
       "age": 78,
@@ -2554,7 +2571,7 @@
     },
     {
       "age": 26,
-      "belly_m": 0.131,
+      "belly_m": 0.134,
       "clips": [
         "walk",
         "idle_breathe",
@@ -2565,35 +2582,35 @@
       "id": "Vecino_18",
       "lods": [
         {
-          "bytes": 1175136,
+          "bytes": 1294492,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13334,
-          "verts": 11329
+          "tris": 13338,
+          "verts": 13082
         },
         {
-          "bytes": 619464,
+          "bytes": 676664,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4365,
-          "verts": 4267
+          "tris": 4394,
+          "verts": 5103
         },
         {
-          "bytes": 465904,
+          "bytes": 484268,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2145,
-          "verts": 2303
+          "tris": 2134,
+          "verts": 2575
         }
       ],
       "pelvis_m": 0.8619,
       "run_speed": 2.888,
       "seed": 1018,
       "sex": "male",
-      "texture_bytes": 3185936,
+      "texture_bytes": 3358822,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
@@ -2613,7 +2630,7 @@
           "width": 512
         },
         {
-          "bytes": 186214,
+          "bytes": 182457,
           "file": "tex/Vecino_18_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_18_head_surface",
@@ -2621,7 +2638,7 @@
           "width": 512
         },
         {
-          "bytes": 755261,
+          "bytes": 777565,
           "file": "tex/Vecino_18_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_18_body_color",
@@ -2629,7 +2646,7 @@
           "width": 1024
         },
         {
-          "bytes": 194884,
+          "bytes": 241563,
           "file": "tex/Vecino_18_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_18_body_normal",
@@ -2637,7 +2654,7 @@
           "width": 512
         },
         {
-          "bytes": 199388,
+          "bytes": 239293,
           "file": "tex/Vecino_18_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_18_body_surface",
@@ -2645,7 +2662,7 @@
           "width": 512
         },
         {
-          "bytes": 202208,
+          "bytes": 215936,
           "file": "tex/Vecino_18_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_18_mid_color",
@@ -2653,7 +2670,7 @@
           "width": 512
         },
         {
-          "bytes": 53090,
+          "bytes": 67817,
           "file": "tex/Vecino_18_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_18_mid_normal",
@@ -2661,7 +2678,7 @@
           "width": 256
         },
         {
-          "bytes": 55966,
+          "bytes": 66973,
           "file": "tex/Vecino_18_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_18_mid_surface",
@@ -2669,7 +2686,7 @@
           "width": 256
         },
         {
-          "bytes": 200684,
+          "bytes": 206488,
           "file": "tex/Vecino_18_far_color.ktx2",
           "height": 512,
           "name": "Vecino_18_far_color",
@@ -2677,7 +2694,7 @@
           "width": 512
         },
         {
-          "bytes": 52421,
+          "bytes": 64783,
           "file": "tex/Vecino_18_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_18_far_normal",
@@ -2685,7 +2702,7 @@
           "width": 256
         },
         {
-          "bytes": 54043,
+          "bytes": 64170,
           "file": "tex/Vecino_18_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_18_far_surface",
@@ -2702,11 +2719,15 @@
         }
       ],
       "trade": null,
-      "walk_speed": 0.95
+      "walk_speed": 0.95,
+      "wears": [
+        "sport-jacket",
+        "backpack"
+      ]
     },
     {
       "age": 29,
-      "belly_m": 0.128,
+      "belly_m": 0.048,
       "clips": [
         "walk",
         "idle_breathe",
@@ -2717,39 +2738,39 @@
       "id": "Vecino_19",
       "lods": [
         {
-          "bytes": 1211800,
+          "bytes": 1358204,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13568,
-          "verts": 11656
+          "tris": 13557,
+          "verts": 13810
         },
         {
-          "bytes": 627580,
+          "bytes": 667108,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4415,
-          "verts": 4207
+          "tris": 4410,
+          "verts": 4789
         },
         {
-          "bytes": 474832,
+          "bytes": 491620,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2215,
-          "verts": 2251
+          "tris": 2131,
+          "verts": 2513
         }
       ],
-      "pelvis_m": 0.8211,
-      "run_speed": 2.735,
+      "pelvis_m": 0.8702,
+      "run_speed": 2.902,
       "seed": 1019,
       "sex": "female",
-      "texture_bytes": 3075928,
+      "texture_bytes": 3633700,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
-          "bytes": 662900,
+          "bytes": 662909,
           "file": "tex/Vecino_19_head_color.ktx2",
           "height": 1024,
           "name": "Vecino_19_head_color",
@@ -2757,7 +2778,7 @@
           "width": 1024
         },
         {
-          "bytes": 41104,
+          "bytes": 41087,
           "file": "tex/Vecino_19_head_normal.ktx2",
           "height": 512,
           "name": "Vecino_19_head_normal",
@@ -2765,7 +2786,7 @@
           "width": 512
         },
         {
-          "bytes": 169810,
+          "bytes": 169852,
           "file": "tex/Vecino_19_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_19_head_surface",
@@ -2773,7 +2794,7 @@
           "width": 512
         },
         {
-          "bytes": 711093,
+          "bytes": 947738,
           "file": "tex/Vecino_19_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_19_body_color",
@@ -2781,7 +2802,7 @@
           "width": 1024
         },
         {
-          "bytes": 183361,
+          "bytes": 278221,
           "file": "tex/Vecino_19_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_19_body_normal",
@@ -2789,7 +2810,7 @@
           "width": 512
         },
         {
-          "bytes": 200598,
+          "bytes": 259784,
           "file": "tex/Vecino_19_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_19_body_surface",
@@ -2797,7 +2818,7 @@
           "width": 512
         },
         {
-          "bytes": 195875,
+          "bytes": 245682,
           "file": "tex/Vecino_19_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_19_mid_color",
@@ -2805,7 +2826,7 @@
           "width": 512
         },
         {
-          "bytes": 50136,
+          "bytes": 73531,
           "file": "tex/Vecino_19_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_19_mid_normal",
@@ -2813,7 +2834,7 @@
           "width": 256
         },
         {
-          "bytes": 56673,
+          "bytes": 70470,
           "file": "tex/Vecino_19_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_19_mid_surface",
@@ -2821,7 +2842,7 @@
           "width": 256
         },
         {
-          "bytes": 196210,
+          "bytes": 242213,
           "file": "tex/Vecino_19_far_color.ktx2",
           "height": 512,
           "name": "Vecino_19_far_color",
@@ -2829,7 +2850,7 @@
           "width": 512
         },
         {
-          "bytes": 51072,
+          "bytes": 72145,
           "file": "tex/Vecino_19_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_19_far_normal",
@@ -2837,7 +2858,7 @@
           "width": 256
         },
         {
-          "bytes": 56509,
+          "bytes": 69496,
           "file": "tex/Vecino_19_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_19_far_surface",
@@ -2845,7 +2866,7 @@
           "width": 256
         },
         {
-          "bytes": 500587,
+          "bytes": 500572,
           "file": "tex/Vecino_19_opacity_color.ktx2",
           "height": 1024,
           "name": "Vecino_19_opacity_color",
@@ -2854,7 +2875,11 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.052
+      "walk_speed": 1.116,
+      "wears": [
+        "flamenco-dress",
+        "strappy-sandals"
+      ]
     },
     {
       "age": 71,
@@ -3466,7 +3491,7 @@
     },
     {
       "age": 45,
-      "belly_m": 0.188,
+      "belly_m": 0.187,
       "clips": [
         "walk",
         "idle_breathe",
@@ -3477,35 +3502,35 @@
       "id": "Vecino_24",
       "lods": [
         {
-          "bytes": 1137000,
+          "bytes": 1207580,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13077,
-          "verts": 10815
+          "tris": 13070,
+          "verts": 11853
         },
         {
-          "bytes": 594348,
+          "bytes": 632868,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4353,
-          "verts": 3900
+          "tris": 4316,
+          "verts": 4473
         },
         {
-          "bytes": 454780,
+          "bytes": 470268,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2104,
-          "verts": 2146
+          "tris": 2080,
+          "verts": 2378
         }
       ],
       "pelvis_m": 0.9474,
       "run_speed": 3.176,
       "seed": 1024,
       "sex": "male",
-      "texture_bytes": 3273729,
+      "texture_bytes": 3313377,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
@@ -3525,7 +3550,7 @@
           "width": 512
         },
         {
-          "bytes": 187256,
+          "bytes": 187071,
           "file": "tex/Vecino_24_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_24_head_surface",
@@ -3533,7 +3558,7 @@
           "width": 512
         },
         {
-          "bytes": 806350,
+          "bytes": 782097,
           "file": "tex/Vecino_24_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_24_body_color",
@@ -3541,7 +3566,7 @@
           "width": 1024
         },
         {
-          "bytes": 181139,
+          "bytes": 199149,
           "file": "tex/Vecino_24_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_24_body_normal",
@@ -3549,7 +3574,7 @@
           "width": 512
         },
         {
-          "bytes": 218236,
+          "bytes": 223301,
           "file": "tex/Vecino_24_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_24_body_surface",
@@ -3557,7 +3582,7 @@
           "width": 512
         },
         {
-          "bytes": 210513,
+          "bytes": 219104,
           "file": "tex/Vecino_24_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_24_mid_color",
@@ -3565,7 +3590,7 @@
           "width": 512
         },
         {
-          "bytes": 48054,
+          "bytes": 56196,
           "file": "tex/Vecino_24_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_24_mid_normal",
@@ -3573,7 +3598,7 @@
           "width": 256
         },
         {
-          "bytes": 58597,
+          "bytes": 62936,
           "file": "tex/Vecino_24_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_24_mid_surface",
@@ -3581,7 +3606,7 @@
           "width": 256
         },
         {
-          "bytes": 209417,
+          "bytes": 219129,
           "file": "tex/Vecino_24_far_color.ktx2",
           "height": 512,
           "name": "Vecino_24_far_color",
@@ -3589,7 +3614,7 @@
           "width": 512
         },
         {
-          "bytes": 50107,
+          "bytes": 56945,
           "file": "tex/Vecino_24_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_24_far_normal",
@@ -3597,7 +3622,7 @@
           "width": 256
         },
         {
-          "bytes": 58063,
+          "bytes": 61452,
           "file": "tex/Vecino_24_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_24_far_surface",
@@ -3614,11 +3639,14 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.045
+      "walk_speed": 1.045,
+      "wears": [
+        "backpack"
+      ]
     },
     {
       "age": 35,
-      "belly_m": 0.167,
+      "belly_m": 0.176,
       "clips": [
         "walk",
         "idle_breathe",
@@ -3629,39 +3657,39 @@
       "id": "Vecino_25",
       "lods": [
         {
-          "bytes": 1169456,
+          "bytes": 1309276,
           "file": "lod0.glb",
           "name": "lod0",
           "prims": 3,
-          "tris": 13341,
-          "verts": 11080
+          "tris": 13334,
+          "verts": 13057
         },
         {
-          "bytes": 612724,
+          "bytes": 671240,
           "file": "lod1.glb",
           "name": "lod1",
           "prims": 3,
-          "tris": 4438,
-          "verts": 3989
+          "tris": 4365,
+          "verts": 4784
         },
         {
-          "bytes": 468776,
+          "bytes": 500800,
           "file": "lod2.glb",
           "name": "lod2",
           "prims": 3,
-          "tris": 2151,
-          "verts": 2177
+          "tris": 2120,
+          "verts": 2575
         }
       ],
       "pelvis_m": 0.8362,
       "run_speed": 2.79,
       "seed": 1026,
       "sex": "female",
-      "texture_bytes": 3103823,
+      "texture_bytes": 3541310,
       "texture_gpu_bytes": 6640977,
       "textures": [
         {
-          "bytes": 699087,
+          "bytes": 699221,
           "file": "tex/Vecino_25_head_color.ktx2",
           "height": 1024,
           "name": "Vecino_25_head_color",
@@ -3669,7 +3697,7 @@
           "width": 1024
         },
         {
-          "bytes": 39173,
+          "bytes": 39180,
           "file": "tex/Vecino_25_head_normal.ktx2",
           "height": 512,
           "name": "Vecino_25_head_normal",
@@ -3677,7 +3705,7 @@
           "width": 512
         },
         {
-          "bytes": 184558,
+          "bytes": 185034,
           "file": "tex/Vecino_25_head_surface.ktx2",
           "height": 512,
           "name": "Vecino_25_head_surface",
@@ -3685,7 +3713,7 @@
           "width": 512
         },
         {
-          "bytes": 680932,
+          "bytes": 876702,
           "file": "tex/Vecino_25_body_color.ktx2",
           "height": 1024,
           "name": "Vecino_25_body_color",
@@ -3693,7 +3721,7 @@
           "width": 1024
         },
         {
-          "bytes": 190831,
+          "bytes": 254873,
           "file": "tex/Vecino_25_body_normal.ktx2",
           "height": 512,
           "name": "Vecino_25_body_normal",
@@ -3701,7 +3729,7 @@
           "width": 512
         },
         {
-          "bytes": 190371,
+          "bytes": 234787,
           "file": "tex/Vecino_25_body_surface.ktx2",
           "height": 512,
           "name": "Vecino_25_body_surface",
@@ -3709,7 +3737,7 @@
           "width": 512
         },
         {
-          "bytes": 196825,
+          "bytes": 232848,
           "file": "tex/Vecino_25_mid_color.ktx2",
           "height": 512,
           "name": "Vecino_25_mid_color",
@@ -3717,7 +3745,7 @@
           "width": 512
         },
         {
-          "bytes": 50257,
+          "bytes": 67253,
           "file": "tex/Vecino_25_mid_normal.ktx2",
           "height": 256,
           "name": "Vecino_25_mid_normal",
@@ -3725,7 +3753,7 @@
           "width": 256
         },
         {
-          "bytes": 53485,
+          "bytes": 65042,
           "file": "tex/Vecino_25_mid_surface.ktx2",
           "height": 256,
           "name": "Vecino_25_mid_surface",
@@ -3733,7 +3761,7 @@
           "width": 256
         },
         {
-          "bytes": 192415,
+          "bytes": 232780,
           "file": "tex/Vecino_25_far_color.ktx2",
           "height": 512,
           "name": "Vecino_25_far_color",
@@ -3741,7 +3769,7 @@
           "width": 512
         },
         {
-          "bytes": 51052,
+          "bytes": 67438,
           "file": "tex/Vecino_25_far_normal.ktx2",
           "height": 256,
           "name": "Vecino_25_far_normal",
@@ -3749,7 +3777,7 @@
           "width": 256
         },
         {
-          "bytes": 52483,
+          "bytes": 63790,
           "file": "tex/Vecino_25_far_surface.ktx2",
           "height": 256,
           "name": "Vecino_25_far_surface",
@@ -3757,7 +3785,7 @@
           "width": 256
         },
         {
-          "bytes": 522354,
+          "bytes": 522362,
           "file": "tex/Vecino_25_opacity_color.ktx2",
           "height": 1024,
           "name": "Vecino_25_opacity_color",
@@ -3766,7 +3794,12 @@
         }
       ],
       "trade": null,
-      "walk_speed": 1.073
+      "walk_speed": 1.073,
+      "wears": [
+        "tank-top",
+        "patchwork-pants",
+        "shopping-tote"
+      ]
     },
     {
       "age": 61,

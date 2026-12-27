@@ -9,7 +9,8 @@ mod malla;
 mod pelo;
 mod pintura;
 
-use body_core::{BodyGenerator, Clothes, Figure, Look, Material, Pose, Rig};
+use body_core::{BodyGenerator, Clothes, Figure, GarmentKind, Look, Material, Pose, Rig, Worn};
+use closet::Closet;
 use esqueleto::{Donor, Skeleton};
 use face_core::{
     Detail, Expression, Extra, FaceGenerator, Feature, Gaze, Measure, Presentation, Profile, Trait,
@@ -97,6 +98,8 @@ struct Person {
     profile: Profile,
     /// Oficio que se le ha dado, si no va a su aire.
     trade: Option<&'static str>,
+    /// Prendas y complementos hechos fuera que lleva (`ropa.json`).
+    wears: Vec<String>,
 }
 
 /// Oficios que se ven por la calle, con su número en el generador.
@@ -132,6 +135,7 @@ fn census(civilians: usize, police: usize) -> Vec<Person> {
                 seed,
                 profile: trade.map_or(profile, |(number, _)| profile.working_as(number)),
                 trade: trade.map(|(_, name)| name),
+                wears: vec![],
             }
         })
         .collect();
@@ -144,6 +148,7 @@ fn census(civilians: usize, police: usize) -> Vec<Person> {
                 seed,
                 profile: profile.working_as(1),
                 trade: Some("police"),
+                wears: vec![],
             }),
     );
     people
@@ -183,6 +188,7 @@ fn hero() -> Person {
         seed,
         profile: profile.with_trait(Trait::Fullness, 95).with_physique(body),
         trade: Some("player"),
+        wears: vec![],
     }
 }
 
@@ -219,11 +225,13 @@ fn kid() -> Person {
         seed,
         profile,
         trade: Some("show"),
+        wears: vec![],
     }
 }
 
 struct Workshop {
     faces: FaceGenerator,
+    closet: Closet,
     bodies: BodyGenerator,
     renderer: Mutex<Renderer>,
     female: Donor,
@@ -243,6 +251,8 @@ struct Binder<'a> {
     followers: Vec<usize>,
     head: usize,
     chest: usize,
+    /// Hueso de la espalda, debajo del pecho.
+    back: usize,
     /// Muslo y pantorrilla, de derecha a izquierda.
     legs: [[usize; 2]; 2],
     /// Dónde queda cada cadera.
@@ -357,6 +367,23 @@ impl Binder<'_> {
     }
 }
 
+/// Prenda de fuera a la que pertenece un punto del cuerpo.
+fn worn(figure: &Figure, v: u32) -> Option<&Worn> {
+    figure.worn.iter().find(|own| own.vertices.contains(&v))
+}
+
+/// Distancia por el brazo y altura de un punto. En las prendas de fuera van en
+/// el sitio del color.
+fn spot(figure: &Figure, v: u32) -> [f32; 2] {
+    let v = v as usize;
+    if figure.body.surface[v][0] as i32 == Material::Made as i32 {
+        let [along, height, _] = figure.body.colors[v];
+        [along, height]
+    } else {
+        figure.body.uvs[v]
+    }
+}
+
 /// Una persona a medio hacer: las piezas en su máximo detalle.
 struct Pieces {
     skin: Shape,
@@ -367,6 +394,10 @@ struct Pieces {
     hem: f32,
     /// Hasta dónde llega la manga, desde el hombro.
     sleeve: f32,
+    /// La camisa va por dentro del pantalón.
+    tucked: bool,
+    /// Altura desde la que la piel del tronco se queda: es la de un escote.
+    bare: f32,
 }
 
 fn pieces(
@@ -458,11 +489,16 @@ fn pieces(
     let shoe = |material: i32| [3, 4, 8, 9, 21, 22].contains(&material);
     let foot = |t: &[u32; 3]| shoe(own.surface[t[0] as usize][0] as i32);
     let (mut sleeve, mut hem) = (0.0f32, f32::MAX);
-    for (surface, &[along, height]) in own.surface.iter().zip(&own.uvs) {
-        let material = surface[0] as i32;
-        if material == Material::Skin as i32 || shoe(material) {
+    for v in 0..own.surface.len() as u32 {
+        let material = own.surface[v as usize][0] as i32;
+        let covers = worn(figure, v).is_none_or(|own| {
+            use GarmentKind::*;
+            matches!(own.kind, Bottom | Top | Dress | Jacket)
+        });
+        if material == Material::Skin as i32 || shoe(material) || !covers {
             continue;
         }
+        let [along, height] = spot(figure, v);
         sleeve = sleeve.max(along);
         if along < 0.0 {
             hem = hem.min(height);
@@ -470,13 +506,24 @@ fn pieces(
     }
     // Un brazo gordo, al doblarse, la sacaría por el bajo de la manga.
     let spare = (0.015 - overhang * 0.25).max(0.0);
+    // Con una prenda de fuera el generador ya ha quitado la piel que no se ve,
+    // y la que queda en el tronco es la del escote. De un vestido largo asoman
+    // las pantorrillas al correr.
+    let kinds = |kind| figure.worn.iter().any(|own| own.kind == kind);
+    let gown = kinds(GarmentKind::Dress);
+    let bare_from = if gown || kinds(GarmentKind::Top) {
+        0.95
+    } else {
+        f32::MAX
+    };
+    let legs = if gown { hem.max(0.45) } else { hem };
     let hidden = |t: &[u32; 3]| {
         t.iter().all(|&v| {
             let [along, height] = own.uvs[v as usize];
             if along > 0.0 {
                 along < sleeve - spare
             } else {
-                height > hem + 0.05
+                height > legs + 0.05 && height < bare_from
             }
         })
     };
@@ -484,11 +531,19 @@ fn pieces(
     // una barriga queda más a la vista.
     let tuck = 0.02 + overhang * 2.0;
     let kind = |v: u32| own.surface[v as usize][0] as i32;
+    // Bajo una chaqueta, la camisa va por dentro.
+    let inside = figure
+        .worn
+        .iter()
+        .any(|own| own.kind == GarmentKind::Jacket)
+        && (0..own.surface.len() as u32).any(|v| kind(v) == Material::Shirt as i32);
+    let upper = |v: u32| {
+        [1, 5, 12, 13, 14, 15, 16, 17].contains(&kind(v))
+            || worn(figure, v).is_some_and(|own| own.kind == GarmentKind::Top)
+    };
     let long = (0..own.surface.len() as u32)
-        .filter(|&v| {
-            [1, 5, 12, 13, 14, 15, 16, 17].contains(&kind(v)) && own.uvs[v as usize][0] < 0.0
-        })
-        .map(|v| own.uvs[v as usize][1])
+        .filter(|&v| upper(v) && spot(figure, v)[0] < 0.0)
+        .map(|v| spot(figure, v)[1])
         .fold(f32::MAX, f32::min);
     let skirt = own
         .surface
@@ -498,12 +553,35 @@ fn pieces(
         // Las mallas de debajo de una falda, tampoco.
         t.iter()
             .all(|&v| skirt && kind(v) == 11 && own.uvs[v as usize][0] < 0.0)
-            || t.iter().all(|&v| {
-                [2, 6, 7, 18, 19].contains(&kind(v)) && own.uvs[v as usize][1] > long + tuck
+            || !inside
+                && t.iter().all(|&v| {
+                    let bottom = [2, 6, 7, 18, 19].contains(&kind(v))
+                        || worn(figure, v).is_some_and(|own| own.kind == GarmentKind::Bottom);
+                    bottom && spot(figure, v)[1] > long + tuck
+                })
+    };
+    // Bajo una chaqueta con mangas, las de la camisa no se ven: al doblar el
+    // brazo asomarían por el hombro.
+    let coat = (figure.worn.iter())
+        .filter(|own| own.kind == GarmentKind::Jacket)
+        .flat_map(|own| own.vertices.clone())
+        .map(|v| spot(figure, v)[0])
+        .fold(0.0, f32::max);
+    let lost = |t: &[u32; 3]| {
+        coat > 0.3
+            && t.iter().all(|&v| {
+                let along = spot(figure, v)[0];
+                kind(v) != Material::Made as i32 && along > 0.0 && along < coat - 0.05
             })
     };
     let list = |skin: bool| -> Vec<[u32; 3]> {
-        let extra = |t: &[u32; 3]| if skin { hidden(t) } else { tucked(t) };
+        let extra = |t: &[u32; 3]| {
+            if skin {
+                hidden(t)
+            } else {
+                tucked(t) || lost(t)
+            }
+        };
         let own = triangles.iter();
         own.filter(|t| bare(t) == skin && !extra(t) && !over_collar(t))
             .copied()
@@ -511,9 +589,21 @@ fn pieces(
     };
     add(Component::Body, body(list(true)), 1.5);
     // El calzado, aparte: al quitar detalle no se lo puede comer la ropa.
-    let (feet, cloth) = list(false).into_iter().partition(foot);
+    let (made, own_cloth): (Vec<_>, Vec<_>) =
+        (list(false).into_iter()).partition(|t| kind(t[0]) == Material::Made as i32);
+    let (feet, cloth) = own_cloth.into_iter().partition(foot);
     add(Component::Body, body(feet), 1.0);
     add(Component::Body, body(cloth), 1.0);
+    // Y cada prenda de fuera, por lo mismo. Lo que se lleva en la mano es pequeño
+    // y se mira de cerca.
+    for garment in &figure.worn {
+        let own = made.iter().filter(|t| garment.vertices.contains(&t[0]));
+        let detail = match garment.kind {
+            GarmentKind::Hand | GarmentKind::Shoes | GarmentKind::Waist => 1.4,
+            _ => 1.0,
+        };
+        add(Component::Body, body(own.copied().collect()), detail);
+    }
     if let Some(glasses) = &face.glasses {
         add(Component::Frame, solid(&glasses.frames), 1.6);
     }
@@ -534,7 +624,25 @@ fn pieces(
         top: long,
         hem,
         sleeve,
+        tucked: inside,
+        bare: bare_from,
     }
+}
+
+/// Reparte los triángulos del cuerpo entre sus piezas según lo que tiene cada
+/// una, sin que las pequeñas se queden en nada ni la suma se pase.
+fn portions(budget: usize, sizes: &[usize]) -> Vec<usize> {
+    let floor = budget / (sizes.len() + 2).max(6);
+    let least: Vec<usize> = sizes.iter().map(|&size| size.min(floor)).collect();
+    let spare = budget - least.iter().sum::<usize>();
+    let over: usize = sizes
+        .iter()
+        .zip(&least)
+        .map(|(size, least)| size - least)
+        .sum();
+    (sizes.iter().zip(&least))
+        .map(|(size, least)| least + spare * (size - least) / over.max(1))
+        .collect()
 }
 
 fn atlas_part<'a>(
@@ -638,7 +746,22 @@ impl Workshop {
             pose: Pose::Standing,
             detail: Detail::Full,
         };
-        let (figure, rig) = self.bodies.rigged(&self.faces, profile, look);
+        let garments: Vec<_> = (person.wears.iter())
+            .map(|name| {
+                let garment = self
+                    .closet
+                    .find(name)
+                    .unwrap_or_else(|error| panic!("{id}: {error}"));
+                assert!(
+                    garment.suits(profile),
+                    "{id}: {name} no es para esta persona"
+                );
+                garment
+            })
+            .collect();
+        let (figure, rig) = self
+            .bodies
+            .rigged_wearing(&self.faces, profile, look, &garments);
         let face = &figure.face;
         let unit = figure.scale;
         let base = DVec3::new(rig.joints[0][0], figure.ground, rig.joints[0][2]);
@@ -661,6 +784,21 @@ impl Workshop {
         };
         let mut skeleton = Skeleton::fit(donor, &rig, &to_game);
         let drapes = skeleton.add_drapes();
+        // Un bolso cuelga de su asa, que es lo más alto que tiene.
+        let bag = figure.worn.iter().find(|own| own.kind == GarmentKind::Hand);
+        let bag = bag.map(|bag| {
+            let points: Vec<DVec3> = (bag.vertices.clone())
+                .map(|v| {
+                    to_game(DVec3::from(
+                        figure.body.positions[v as usize].map(f64::from),
+                    ))
+                })
+                .collect();
+            let top = points.iter().map(|p| p.y).fold(f64::MIN, f64::max);
+            let handle: Vec<_> = points.iter().filter(|p| p.y > top - 0.015).collect();
+            let grip = handle.iter().copied().sum::<DVec3>() / handle.len() as f64;
+            skeleton.add_bag(grip)
+        });
         let hips = ["R Thigh", "L Thigh"]
             .map(|name| skeleton.bones[skeleton.number(name)].place.as_vec3());
         let points: Vec<Vec3> = (rig.points.iter())
@@ -670,6 +808,7 @@ impl Workshop {
             followers: Skeleton::followers(&rig),
             head: skeleton.number("Head"),
             chest: skeleton.number("Spine2"),
+            back: skeleton.number("Spine1"),
             legs: ["R", "L"].map(|side| {
                 ["Thigh", "Calf"].map(|part| skeleton.number(&format!("{side} {part}")))
             }),
@@ -689,6 +828,8 @@ impl Workshop {
             top,
             hem,
             sleeve,
+            tucked,
+            bare,
         } = pieces(self, &figure, binder.overhang, &to_game);
         full.find_tangents();
         let topology = self.faces.topology();
@@ -744,11 +885,15 @@ impl Workshop {
             let own = parts
                 .iter()
                 .filter(|part| part.component == Component::Body);
-            let all: usize = own.map(|part| part.shape.triangles()).sum();
+            let sizes: Vec<usize> = own.map(|part| part.shape.triangles()).collect();
+            let all: usize = sizes.iter().sum();
+            let mut shares = portions(budget.body, &sizes).into_iter();
             for part in &mut parts {
-                part.shape = part
-                    .shape
-                    .simplified(target(budget, part, all), |_| SimplifyVertex::None);
+                let target = match part.component {
+                    Component::Body if !figure.worn.is_empty() => shares.next().unwrap(),
+                    _ => target(budget, part, all),
+                };
+                part.shape = part.shape.simplified(target, |_| SimplifyVertex::None);
             }
             dressed.push(parts);
         }
@@ -767,18 +912,19 @@ impl Workshop {
                         let v = vertex.source as usize;
                         let material = figure.body.surface[v][0] as i32;
                         let shoe = [4, 8, 9, 21, 22].contains(&material);
-                        let along = (!shoe).then(|| figure.body.uvs[v][0]);
-                        let weights = binder.cloth(vertex.position, along);
-                        let [along, height] = figure.body.uvs[v];
+                        let made = worn(&figure, vertex.source).map(|own| own.kind);
+                        let shoe = shoe || made == Some(GarmentKind::Shoes);
+                        let [along, height] = spot(&figure, vertex.source);
+                        let weights = binder.cloth(vertex.position, (!shoe).then_some(along));
                         let trunk = along < 0.0;
                         // Lo que empieza a taparse va un poco hacia dentro, o
                         // al moverse asomaría a través de la tela.
                         let cover = match material {
                             0 => hem,
-                            2 | 6 | 7 | 18 => top,
+                            2 | 6 | 7 | 18 if !tucked => top,
                             _ => f32::MAX,
                         };
-                        if trunk && cover < f32::MAX {
+                        if trunk && cover < f32::MAX && (material != 0 || height < bare) {
                             let under = ((height - cover + 0.03) / 0.05).clamp(0.0, 1.0);
                             vertex.position -= vertex.normal * 0.018 * under;
                         } else if material == 0 && along > 0.0 {
@@ -787,7 +933,31 @@ impl Workshop {
                             let deep = 0.015 + binder.overhang * 0.2;
                             vertex.position -= vertex.normal * deep * under;
                         }
+                        // Lo que no se dobla va de una pieza con su hueso.
+                        let rigid = |bones: &[(usize, f32)]| {
+                            let stiff = figure.body.colors[v][2];
+                            let soft = (weights.0.into_iter().zip(weights.1))
+                                .map(|(bone, share)| (bone.into(), share * (1.0 - stiff)));
+                            let hard = bones.iter().map(|&(bone, share)| (bone, share * stiff));
+                            strongest(soft.chain(hard).collect())
+                        };
                         match material {
+                            23 => match made.expect("una prenda") {
+                                GarmentKind::Hand => {
+                                    ([bag.unwrap() as u8, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
+                                }
+                                GarmentKind::Back => {
+                                    rigid(&[(binder.chest, 0.6), (binder.back, 0.4)])
+                                }
+                                GarmentKind::Waist => rigid(&[(0, 1.0)]),
+                                GarmentKind::Top | GarmentKind::Dress | GarmentKind::Jacket
+                                    if trunk =>
+                                {
+                                    binder.hang(vertex.position, weights, 0.6)
+                                }
+                                _ => weights,
+                            },
+                            1 if tucked => weights,
                             19 | 20 => binder.hang(vertex.position, weights, 0.6),
                             // Encima de una falda, al compás de ella.
                             1 | 5 | 12..=17 if trunk => {
@@ -801,8 +971,13 @@ impl Workshop {
             }
             // La piel no: se ablandarían los dedos. Y solo de la cintura para
             // arriba, donde se juntan mangas y costado.
-            let first = part.shape.vertices.first().map_or(0, |v| v.source as usize);
-            if part.component == Component::Body && figure.body.surface[first][0] as i32 != 0 {
+            let first = part.shape.vertices.first().map_or(0, |v| v.source);
+            let whole = worn(&figure, first)
+                .is_some_and(|own| matches!(own.kind, GarmentKind::Hand | GarmentKind::Back));
+            if part.component == Component::Body
+                && figure.body.surface[first as usize][0] as i32 != 0
+                && !whole
+            {
                 part.shape
                     .blend_weights(if lod == 0 { 3 } else { 1 }, binder.hips[0].y + 0.15);
             }
@@ -921,7 +1096,8 @@ impl Workshop {
         // Texturas.
         let sheets = {
             let renderer = self.renderer.lock().unwrap();
-            let model = renderer.load_figure(face, &figure.body, unit);
+            let own: Vec<_> = figure.worn.iter().map(|own| &*own.sheet).collect();
+            let model = renderer.load_wearing(face, &figure.body, unit, &own);
             let own = lists(&full);
             let head = renderer.bake(
                 topology,
@@ -1055,7 +1231,10 @@ impl Workshop {
             }
             levels.push([skin.simplified(budget.skin, features), body, strips]);
         }
-        clear_arms(&mut skeleton, &levels[0][1], id);
+        clear_arms(&mut skeleton, &levels[0][1], bag, id);
+        if let Some(bag) = bag {
+            skeleton.hang_bag(bag);
+        }
         settle(&mut skeleton, &levels[2]);
 
         let mut lods = Vec::new();
@@ -1080,6 +1259,7 @@ impl Workshop {
             "id": id,
             "seed": person.seed,
             "trade": person.trade,
+            "wears": person.wears,
             "age": profile.age(),
             "sex": if female { "female" } else { "male" },
             "walk_speed": (walk * skeleton.stride * 1000.0).round() / 1000.0,
@@ -1116,7 +1296,7 @@ fn place(moved: &[DMat4], vertex: &Vertex) -> DVec3 {
 
 /// Separa los brazos lo justo para que no se metan en el cuerpo: las
 /// animaciones son de alguien más delgado.
-fn clear_arms(skeleton: &mut Skeleton, body: &Shape, id: &str) {
+fn clear_arms(skeleton: &mut Skeleton, body: &Shape, bag: Option<usize>, id: &str) {
     const CELL: f64 = 0.02;
     const MOST: usize = 24;
     /// El brazo puede apoyarse en la ropa y hundirla un poco.
@@ -1134,10 +1314,15 @@ fn clear_arms(skeleton: &mut Skeleton, body: &Shape, id: &str) {
                 .map(|(_, share)| share)
                 .sum()
         };
-        let own = body.vertices.iter();
-        let sleeve: Vec<_> = own.filter(|v| share(v, below..=last) > 0.5).collect();
+        // El bolso va en la izquierda, y tampoco se mete en la pierna.
+        let bag = bag.filter(|_| side == "L");
+        let hung = |v: &Vertex| bag.is_some_and(|bag| usize::from(v.weights.0[0]) == bag);
+        let sleeve: Vec<_> = (body.vertices.iter())
+            .filter(|v| share(v, below..=last) > 0.5 || hung(v))
+            .collect();
+        let low = hip - if bag.is_some() { 0.75 } else { 0.3 };
         let trunk: Vec<_> = (body.vertices.iter())
-            .filter(|v| share(v, arm..=last) < 0.05 && v.position.y > hip - 0.3)
+            .filter(|v| share(v, arm..=last) < 0.05 && v.position.y > low && !hung(v))
             .filter(|v| f64::from(v.position.x) * out > 0.0)
             .collect();
         for clip in 0..skeleton.clips.len() {
@@ -1145,8 +1330,15 @@ fn clear_arms(skeleton: &mut Skeleton, body: &Shape, id: &str) {
             let frames = own.pelvis.len();
             let need: Vec<f64> = (0..frames)
                 .map(|frame| {
-                    let moved = skeleton.moved(own, frame);
+                    let mut moved = skeleton.moved(own, frame);
                     let posed = skeleton.posed(own, frame);
+                    let grip = bag.map_or(DVec3::ZERO, |bag| {
+                        let grip = posed[bag].w_axis.truncate();
+                        let turn = skeleton.hanging(&posed, bag);
+                        moved[bag] = DMat4::from_rotation_translation(turn, grip)
+                            * skeleton.bones[bag].matrix().inverse();
+                        grip
+                    });
                     let [shoulder, elbow] = [arm, below].map(|bone| posed[bone].w_axis.truncate());
                     // Hasta dónde sale el cuerpo a cada altura y fondo.
                     let cell = |p: DVec3| [p.y, p.z].map(|v| (v / CELL).floor() as i32);
@@ -1159,14 +1351,20 @@ fn clear_arms(skeleton: &mut Skeleton, body: &Shape, id: &str) {
                             *most = most.max(p.x * out);
                         }
                     }
-                    let arms: Vec<_> = sleeve.iter().map(|v| place(&moved, v)).collect();
+                    let arms: Vec<_> = (sleeve.iter())
+                        .map(|v| (place(&moved, v), hung(v)))
+                        .collect();
                     let clear = |degrees: usize| {
                         let angle = (degrees as f64).to_radians() * out;
                         let bent = DQuat::from_rotation_z(angle * esqueleto::ELBOW);
                         let elbow = DQuat::from_rotation_z(angle) * (elbow - shoulder) + shoulder
                             - bent * elbow;
-                        arms.iter().all(|&p| {
-                            let p = elbow + bent * p;
+                        arms.iter().all(|&(p, hung)| {
+                            // El bolso no gira con el brazo: solo va donde la mano.
+                            let p = match hung {
+                                true => p + elbow + bent * grip - grip,
+                                false => elbow + bent * p,
+                            };
                             wide.get(&cell(p))
                                 .is_none_or(|&most| p.x * out > most - PRESS)
                         })
@@ -1358,6 +1556,11 @@ fn write(path: &Path, id: &str, clothes: &str, skeleton: &Skeleton, shapes: &[Sh
     data.write(json, path);
 }
 
+/// Las prendas de cada persona, por su nombre (`ropa.json`).
+fn wardrobe(list: &str) -> std::collections::BTreeMap<String, Vec<String>> {
+    serde_json::from_str(list).expect("ropa.json")
+}
+
 fn main() {
     let mut options = std::collections::HashMap::new();
     let mut args = std::env::args().skip(1);
@@ -1376,6 +1579,24 @@ fn main() {
     let mut people = census(count("civilians", "27"), count("police", "4"));
     people.push(kid());
     people.push(hero());
+    // Quién lleva ropa hecha fuera.
+    let list = get("ropa", "tools/npcs/ropa.json");
+    let list = std::fs::read_to_string(root.join(&list)).unwrap_or_else(|e| panic!("{list}: {e}"));
+    for (id, wears) in wardrobe(&list) {
+        match people.iter_mut().find(|person| person.id == id) {
+            Some(person) => person.wears = wears,
+            None => println!("ropa.json: no hay nadie que se llame {id}"),
+        }
+    }
+    // La que lleva marcas de verdad se queda en este ordenador: solo se puede
+    // usar si lo que se fabrica no va a la carpeta del juego.
+    let closet = root.join(".cache/npcs/face-generator-rust");
+    std::fs::create_dir_all(&out).unwrap();
+    let game = root.join("assets").canonicalize().expect("assets");
+    let mut folders = vec![closet.join("garments")];
+    if !out.canonicalize().unwrap().starts_with(game) {
+        folders.push(closet.join("garments-local"));
+    }
     if let Some(only) = options.get("only") {
         people.retain(|person| only.split(',').any(|id| id == person.id));
     }
@@ -1399,6 +1620,7 @@ fn main() {
         bodies: BodyGenerator::new(&faces),
         renderer: Mutex::new(Renderer::new(&device, &queue, faces.topology())),
         faces,
+        closet: Closet::in_folders(&folders).expect("las prendas"),
         female: donor("Female_Adult_03", "female"),
         male: donor("Male_Adult_04", "male"),
         hero: donor("Male_Adult_04", "hero"),
@@ -1461,7 +1683,10 @@ fn main() {
         let street = |own: &&Value| own["trade"] != "police" && own["trade"] != "player";
         let civilians = identities.iter().take_while(street).count();
         let guests = old["identities"].as_array().unwrap().iter();
-        let guests: Vec<Value> = guests.filter(|own| own["source"].is_string()).cloned().collect();
+        let guests: Vec<Value> = guests
+            .filter(|own| own["source"].is_string())
+            .cloned()
+            .collect();
         identities.splice(civilians..civilians, guests);
     }
     let manifest = json!({
@@ -1510,6 +1735,27 @@ mod tests {
         assert!(kid.profile.is_minor());
         assert_eq!(kid.trade, Some("show"));
         assert!(kid.profile.haircut().is_some());
+    }
+
+    /// Solo vecinos sin oficio, con prendas sin marca que les van, y no todos.
+    #[test]
+    fn clothes_made_elsewhere_suit_their_neighbours() {
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let garments = here.join("../../.cache/npcs/face-generator-rust/garments");
+        let closet = Closet::in_folders(&[garments]).unwrap();
+        let people = census(27, 4);
+        let list = wardrobe(include_str!("../ropa.json"));
+        assert!((3..=14).contains(&list.len()));
+        for (id, wears) in list {
+            let person = people.iter().find(|person| person.id == id);
+            let person = person.unwrap_or_else(|| panic!("no hay nadie que se llame {id}"));
+            assert_eq!(person.trade, None, "{id} va de uniforme");
+            for name in &wears {
+                let garment = closet.find(name);
+                let garment = garment.unwrap_or_else(|error| panic!("{name}: {error}"));
+                assert!(garment.suits(&person.profile), "{name} no le va a {id}");
+            }
+        }
     }
 
     #[test]

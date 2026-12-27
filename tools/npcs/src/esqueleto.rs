@@ -441,6 +441,58 @@ impl Skeleton {
         [first, first + 1]
     }
 
+    /// Añade el hueso de un bolso, colgado de la mano izquierda por `grip`, y
+    /// deja los dedos cerrados sobre el asa. Devuelve su número.
+    pub fn add_bag(&mut self, grip: DVec3) -> usize {
+        let hand = self.number("L Hand");
+        let fingers: Vec<_> = (0..self.bones.len())
+            .filter(|&bone| self.bones[bone].name.starts_with("Bip01 L Finger"))
+            .map(|bone| (bone, self.local(bone).0))
+            .collect();
+        for clip in 0..self.clips.len() {
+            for &(bone, turn) in &fingers {
+                self.replace(clip, bone, vec![turn; self.clips[clip].pelvis.len()]);
+            }
+        }
+        self.bones.push(Bone {
+            name: "Bip01 Bag".into(),
+            parent: Some(hand),
+            turn: DQuat::IDENTITY,
+            place: grip,
+        });
+        self.bones.len() - 1
+    }
+
+    /// Cómo cuelga el bolso en un momento: por su peso, casi derecho aunque la
+    /// mano gire. Si la persona cae al suelo, cae con la mano.
+    pub fn hanging(&self, posed: &[DMat4], bag: usize) -> DQuat {
+        let since_rest = |bone: usize| {
+            posed[bone].to_scale_rotation_translation().1 * self.bones[bone].turn.inverse()
+        };
+        let pelvis = since_rest(0);
+        let ahead = pelvis * DVec3::Z;
+        let upright = DQuat::from_rotation_y(ahead.x.atan2(ahead.z));
+        let t = (((pelvis * DVec3::Y).y - 0.4) / 0.4).clamp(0.0, 1.0);
+        let hand = since_rest(self.bones[bag].parent.unwrap());
+        hand.slerp(upright, 0.88 * t * t * (3.0 - 2.0 * t))
+            .normalize()
+    }
+
+    /// Mueve el bolso en todas las animaciones. Va después de abrir los brazos.
+    pub fn hang_bag(&mut self, bag: usize) {
+        for clip in 0..self.clips.len() {
+            let own = &self.clips[clip];
+            let turns = (0..own.pelvis.len()).map(|frame| {
+                let posed = self.posed(own, frame);
+                let hand = posed[self.bones[bag].parent.unwrap()];
+                let hand = hand.to_scale_rotation_translation().1;
+                (hand.inverse() * self.hanging(&posed, bag)).normalize()
+            });
+            let turns = turns.collect();
+            self.replace(clip, bag, turns);
+        }
+    }
+
     pub fn number(&self, name: &str) -> usize {
         let full = format!("Bip01 {name}");
         self.bones
