@@ -6,6 +6,7 @@
 //! simulación y pasa a físico ([`crate::driving::steal_car`]).
 
 use crate::blast::Wreck;
+use crate::drivers::{Carjacked, Manned};
 use crate::driving::{spec_for, steal_car, VehicleDamage};
 use crate::player::{CameraMode, Driving, MainCamera, Notice};
 use crate::traffic::{AiCar, Traffic};
@@ -76,7 +77,7 @@ pub fn enter_exit_vehicle(
     knocked: Query<(&Collider, Option<&crate::driving::Character>), With<crate::crash::Knocked>>,
     mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
-    mut crimes: MessageWriter<crate::wanted::Crime>,
+    (mut crimes, mut jacked, manned): (MessageWriter<crate::wanted::Crime>, MessageWriter<Carjacked>, Query<(), With<Manned>>),
 ) {
     if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyF) {
         return;
@@ -138,6 +139,11 @@ pub fn enter_exit_vehicle(
     if let Ok((col, who)) = knocked.get(v) {
         crate::crash::restore(&mut commands, v, who.map_or_else(|| spec_for(col), |c| c.0));
     }
+    // También de los que un choque ha sacado del tráfico.
+    let stolen = stolen || manned.contains(v);
+    if stolen {
+        jacked.write(Carjacked { car: v });
+    }
     driving.0 = Some(v);
     // La cámara se coloca detrás del vehículo al subir.
     if let Ok(mut c) = cam.single_mut() {
@@ -159,6 +165,12 @@ fn step_out(commands: &mut Commands, player: Entity, vis: &mut Visibility, drivi
     *vis = Visibility::Inherited;
     commands.entity(player).remove::<(RigidBodyDisabled, ColliderDisabled)>().insert(LinearVelocity::ZERO);
     driving.0 = None;
+}
+
+/// Lo saca alguien a la fuerza: queda junto al coche.
+pub fn dragged_out(spatial: &SpatialQuery, commands: &mut Commands, (player, at, seen): (Entity, &mut Transform, &mut Visibility), (car, ct, spec): (Entity, &Transform, &VehicleSpec), driving: &mut Driving) {
+    at.translation = exit_spot(spatial, car, player, ct, spec);
+    step_out(commands, player, seen, driving);
 }
 
 /// Si el vehículo que se conduce arde del todo, el jugador sale de él.

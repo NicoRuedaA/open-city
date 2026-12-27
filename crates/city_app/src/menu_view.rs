@@ -69,7 +69,7 @@ const GOLD: Color = Color::srgb(1.0, 0.82, 0.2);
 const PANEL: Color = Color::srgba(0.05, 0.07, 0.10, 0.94);
 
 /// A pie, al volante y siempre. Salen de las teclas que lee cada sistema.
-const ON_FOOT: [(&str, &str); 11] = [
+const ON_FOOT: [(&str, &str); 13] = [
     ("W A S D o flechas", "Andar"),
     ("Ratón", "Mirar"),
     ("Rueda", "Acercar o alejar"),
@@ -77,9 +77,11 @@ const ON_FOOT: [(&str, &str); 11] = [
     ("Espacio", "Saltar"),
     ("E", "Abrir, comprar, aceptar"),
     ("F", "Subir a un vehículo"),
+    ("Clic izquierdo", "Dar un puñetazo"),
+    ("Clic derecho o R", "Apuntar (de cerca, atracar)"),
+    ("Apuntando, clic izq.", "Disparar"),
     ("1 / 2 / 3", "Cambiar de arma"),
-    ("Clic derecho o R", "Apuntar"),
-    ("Clic izquierdo", "Disparar"),
+    ("4", "Manos vacías"),
     ("T", "Recargar"),
 ];
 const DRIVING: [(&str, &str); 9] = [
@@ -93,6 +95,19 @@ const DRIVING: [(&str, &str); 9] = [
     ("X", "Siguiente canción"),
     ("F", "Bajar"),
 ];
+/// De turista.
+const STROLLING: [(&str, &str); 8] = [
+    ("W A S D o flechas", "Andar"),
+    ("Ratón", "Mirar"),
+    ("Rueda", "Acercar o alejar"),
+    ("Mayús", "Correr"),
+    ("Espacio", "Saltar"),
+    ("E", "Abrir puertas, entrar en el corro"),
+    ("V", "Cámara libre, para volar"),
+    ("Q / E volando", "Bajar / subir"),
+];
+/// Teclas de guardar y cargar: de turista no valen.
+const SAVING: [&str; 2] = ["F5", "F9"];
 const ALWAYS: [(&str, &str); 7] = [
     ("Esc o P", "Pausa"),
     ("F5", "Guardar partida"),
@@ -112,6 +127,7 @@ fn item_label(menu: &Menu, screen: Screen, item: Item) -> String {
         }
         Item::Continue => "Continuar",
         Item::NewGame => "Nueva partida",
+        Item::Tourist => "Modo turista",
         Item::Resume => "Continuar",
         Item::Save => "Guardar partida  (F5)",
         Item::Load => "Cargar partida  (F9)",
@@ -224,16 +240,18 @@ fn build_screen(mut commands: Commands, menu: Res<Menu>, mut shown: Local<Option
                 });
             }
             Screen::Controls => {
-                root.spawn(panel(1340.0)).with_children(|p| {
+                let always: Vec<_> = ALWAYS.into_iter().filter(|(k, _)| !menu.tourist || !SAVING.contains(k)).collect();
+                let columns_of = if menu.tourist { vec![("Paseando", &STROLLING[..], 190.0), ("Siempre", &always, 92.0)] } else { vec![("A pie", &ON_FOOT[..], 190.0), ("Al volante", &DRIVING, 92.0), ("Siempre", &always, 92.0)] };
+                root.spawn(panel(if menu.tourist { 940.0 } else { 1340.0 })).with_children(|p| {
                     p.spawn(text_node("CONTROLES", 34.0, TITLE));
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(26.0), margin: UiRect::vertical(Val::Px(8.0)), ..default() }).with_children(|columns| {
-                        for (title, keys) in [("A pie", &ON_FOOT[..]), ("Al volante", &DRIVING), ("Siempre", &ALWAYS)] {
+                        for (title, keys, key_width) in columns_of {
                             columns.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(9.0), ..default() }).with_children(|c| {
                                 c.spawn((text_node(title, 22.0, GOLD), Node { margin: UiRect::bottom(Val::Px(4.0)), ..default() }));
                                 for (key, what) in keys {
                                     c.spawn(Node { column_gap: Val::Px(12.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
                                         r.spawn((
-                                            Node { min_width: Val::Px(if title == "A pie" { 190.0 } else { 92.0 }), padding: UiRect::axes(Val::Px(8.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(6.0)), justify_content: JustifyContent::Center, ..default() },
+                                            Node { min_width: Val::Px(key_width), padding: UiRect::axes(Val::Px(8.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(6.0)), justify_content: JustifyContent::Center, ..default() },
                                             BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.12)),
                                         ))
                                         .with_child((text_node(key, 16.0, TEXT), TextLayout::linebreak(LineBreak::NoWrap)));
@@ -402,6 +420,7 @@ fn paint(
                 TEXT,
             ),
             Label::Status if menu.warming => ("Cargando la ciudad…".into(), SOFT),
+            Label::Status if menu.status.is_none() && selected == Some(Item::Tourist) => ("Solo pasear: sin policía ni armas".into(), SOFT),
             Label::Status => menu.status.as_ref().map_or((String::new(), TEXT), |(s, ok)| (s.clone(), if *ok { Color::srgb(0.65, 0.9, 0.65) } else { Color::srgb(1.0, 0.62, 0.5) })),
             Label::Help if preparing && !menu.warming => ("Preparando la imagen…".into(), SOFT),
             Label::Help => match (&menu.status, selected) {

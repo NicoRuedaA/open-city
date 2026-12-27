@@ -65,6 +65,9 @@ pub struct CityFile {
     pub districts: Vec<DistrictEntry>,
     #[serde(default)]
     pub shops: Shops,
+    /// Puestos con dependiente, que se pueden atracar.
+    #[serde(default, rename = "store")]
+    pub stores: Vec<Store>,
     #[serde(default)]
     pub jobs: Jobs,
     /// Dibujo propio para el minimapa. Sin él, el juego lo pinta con las calles y los edificios.
@@ -130,6 +133,16 @@ pub struct Shops {
     /// Armería: se entra a pie.
     #[serde(default)]
     pub guns: Option<Point>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Store {
+    pub name: String,
+    /// Donde está el mostrador.
+    pub at: Point,
+    /// Hacia dónde mira el dependiente: por ahí se le compra, o se le atraca.
+    pub towards: Point,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -858,6 +871,7 @@ impl City {
         f.car.iter().for_each(|c| inside("el coche (`car`)", c.at));
         f.shops.garage.iter().for_each(|p| inside("el taller (`shops.garage`)", *p));
         f.shops.guns.iter().for_each(|p| inside("la armería (`shops.guns`)", *p));
+        f.stores.iter().for_each(|s| inside(&format!("el puesto «{}» (`store`)", s.name), s.at));
         f.jobs.delivery.iter().for_each(|p| inside("el encargo de reparto (`jobs.delivery`)", *p));
         f.jobs.survive.iter().for_each(|p| inside("el encargo de aguantar (`jobs.survive`)", *p));
         if let Some(r) = &f.jobs.race {
@@ -867,6 +881,9 @@ impl City {
             } else if let (Some(z), true) = (self.zone_at(r.at), r.lap.iter().any(|p| self.zone_at(*p) != self.zone_at(r.at))) {
                 out.push(format!("city.toml: los aros de la contrarreloj tienen que estar en el mismo distrito que su salida ([{}, {}])", self.zones[z].coord.x, self.zones[z].coord.z));
             }
+        }
+        for s in f.stores.iter().filter(|s| s.at == s.towards) {
+            out.push(format!("city.toml: el puesto «{}» no mira a ningún lado (`towards` es igual que `at`)", s.name));
         }
         if f.train.as_ref().is_some_and(|t| t.stops.is_empty() || t.from == t.to) {
             out.push("city.toml: el tren necesita una vía con largo y al menos una parada".into());

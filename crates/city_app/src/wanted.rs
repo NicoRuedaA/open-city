@@ -47,14 +47,20 @@ pub enum CrimeKind {
     AssaultPolice,
     Shot,
     Destruction,
+    /// A puñetazos.
+    Brawl,
+    /// A alguien por la calle.
+    Mugging,
+    /// A una tienda.
+    Robbery,
 }
 
 impl CrimeKind {
     /// Estrellas que suma si hay testigos.
     pub fn severity(self) -> u8 {
         match self {
-            CrimeKind::Theft | CrimeKind::Collision | CrimeKind::Shot => 1,
-            CrimeKind::RunOver | CrimeKind::Assault | CrimeKind::Destruction => 2,
+            CrimeKind::Theft | CrimeKind::Collision | CrimeKind::Shot | CrimeKind::Brawl | CrimeKind::Mugging => 1,
+            CrimeKind::RunOver | CrimeKind::Assault | CrimeKind::Destruction | CrimeKind::Robbery => 2,
             CrimeKind::RunOverPolice | CrimeKind::AssaultPolice => 3,
         }
     }
@@ -72,6 +78,9 @@ impl CrimeKind {
             CrimeKind::AssaultPolice => "agresión a un agente",
             CrimeKind::Shot => "disparos",
             CrimeKind::Destruction => "destrucción",
+            CrimeKind::Brawl => "pelea",
+            CrimeKind::Mugging => "atraco",
+            CrimeKind::Robbery => "atraco a una tienda",
         }
     }
 }
@@ -101,13 +110,13 @@ impl Plugin for WantedPlugin {
         app.add_message::<Crime>()
             .add_message::<Notice>()
             .init_resource::<PendingReports>()
-            .add_systems(Update, (collect_crimes.after(crate::weapon::ExplosionSet), pending_reports, stars_hud, wanted_demo).chain().run_if(crate::hud::not_paused));
+            .add_systems(Update, (collect_crimes.after(crate::weapon::ExplosionSet).run_if(crate::tourist::playing), pending_reports, stars_hud, wanted_demo).chain().run_if(crate::hud::not_paused));
     }
 }
 
 /// Fila de estrellas; la monta `crate::hud` bajo la hora.
 pub fn spawn_stars(parent: &mut ChildSpawnerCommands, assets: &AssetServer) {
-    parent.spawn(Node { column_gap: Val::Px(2.0), ..default() }).with_children(|row| {
+    parent.spawn((crate::hud::GameplayHud, Node { column_gap: Val::Px(2.0), ..default() })).with_children(|row| {
         for index in 0..MAX_ALERT_LEVEL {
             row.spawn((Star(index), ImageNode::new(assets.load("ui/estrella.png")), Node { width: Val::Px(36.0), height: Val::Px(36.0), ..default() }));
         }

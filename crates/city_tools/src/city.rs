@@ -74,7 +74,8 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
     }
     // Nadie aparece dentro de una casa, ni se compra a través de una pared.
     let spots = [("el comienzo", Some(f.start.at)), ("el coche", f.car.as_ref().map(|c| c.at)), ("el taller", f.shops.garage), ("la armería", f.shops.guns), ("el reparto", f.jobs.delivery), ("el encargo de aguantar", f.jobs.survive)];
-    for (what, at) in spots.into_iter().filter_map(|(w, at)| Some((w, at?))) {
+    let stores = f.stores.iter().map(|s| (format!("el puesto «{}»", s.name), s.at));
+    for (what, at) in spots.into_iter().filter_map(|(w, at)| Some((w.to_string(), at?))).chain(stores) {
         if let Some((folder, ..)) = buildings.iter().find(|b| inside(&b.2, at.into())) {
             out.push(format!("city.toml: {what} está dentro de la casa {folder}"));
         }
@@ -116,6 +117,8 @@ mod tests {
         };
         assert!(spoil(&|c, _| c.file.license = "GPL".into()).contains("no admitida"));
         assert!(spoil(&|c, _| c.file.shops.guns = Some([280.0, 120.0])).contains("la armería está dentro de un edificio"));
+        assert!(spoil(&|c, _| c.file.stores[0].at = [280.0, 120.0]).contains("el puesto «Frutería» está dentro de un edificio"));
+        assert!(spoil(&|c, _| c.file.stores[0].towards = c.file.stores[0].at).contains("no mira a ningún lado"));
         assert!(spoil(&|c, _| c.file.start.at = [304.0, 120.0]).contains("el comienzo está dentro de la casa"));
         assert!(spoil(&|c, _| c.zones[1].cars = 0).is_empty(), "sin coches también vale");
         let lost = spoil(&|c, _| {

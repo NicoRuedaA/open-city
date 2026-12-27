@@ -293,6 +293,12 @@ pub struct GripState {
     tip: Vec3,
     /// Apunta sin que nadie pulse nada, para fotos y pruebas.
     pub demo: bool,
+    /// Manos vacías (tecla 4).
+    pub unarmed: bool,
+    /// Guarda el arma un momento: tiene los puños en alto (`crate::fists`).
+    pub stowed: bool,
+    /// Mano abierta, sin cerrar los dedos.
+    open: bool,
 }
 
 impl Default for GripState {
@@ -320,6 +326,9 @@ impl Default for GripState {
             sway: Vec3::ZERO,
             tip: Vec3::ZERO,
             demo: grip_demo().is_some(),
+            unarmed: false,
+            stowed: false,
+            open: false,
         }
     }
 }
@@ -567,6 +576,10 @@ impl FxRng {
     }
 }
 
+/// Los brazos ya están donde los pide el arma.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ArmsSet;
+
 pub struct WeaponPlugin;
 
 impl Plugin for WeaponPlugin {
@@ -604,6 +617,7 @@ impl Plugin for WeaponPlugin {
             .add_systems(
                 PostUpdate,
                 (apply_grips, hold_sidearms)
+                    .in_set(ArmsSet)
                     .after(AnimationSystems)
                     .before(TransformSystems::Propagate),
             );
@@ -727,11 +741,16 @@ fn update_aiming(
     ] {
         if keys.just_pressed(key) && !ammo.owned[kind.index()] {
             notice.write(Notice(format!("No tienes {}: cómpralo en la armería", kind.short_label().to_lowercase())));
-        } else if keys.just_pressed(key) && grip.kind != kind {
+        } else if keys.just_pressed(key) && (grip.kind != kind || grip.unarmed) {
             grip.kind = kind;
+            grip.unarmed = false;
             grip.grip_weight = 0.15;
             notice.write(Notice(kind.label().into()));
         }
+    }
+    if keys.just_pressed(KeyCode::Digit4) && !grip.unarmed {
+        grip.unarmed = true;
+        notice.write(Notice("Manos vacías".into()));
     }
     // Recarga: automática al vaciar el cargador o manual con T
     // (la R ya es apuntar). Al terminar, cargador lleno.
@@ -751,6 +770,7 @@ fn update_aiming(
     aiming.0 = demo.is_some()
         || grip.demo
         || (*mode == CameraMode::ThirdPerson
+            && !grip.unarmed
             && driving.0.is_none()
             && (mouse.pressed(MouseButton::Right) || keys.pressed(KeyCode::KeyR)));
     if let Ok(mut v) = crosshair.single_mut() {
@@ -770,14 +790,15 @@ fn update_aiming(
     let dt = time.delta_secs().min(0.05);
     let aim_target = if aiming.0 { 1.0 } else { 0.0 };
     grip.aim_weight += (aim_target - grip.aim_weight) * (1.0 - (-dt * 9.0).exp());
-    grip.grip_weight += (1.0 - grip.grip_weight) * (1.0 - (-dt * 7.0).exp());
+    let held = if grip.unarmed { 0.0 } else { 1.0 };
+    grip.grip_weight += (held - grip.grip_weight) * (1.0 - (-dt * 7.0).exp());
     let pitch = cam.single().map(|c| c.pitch).unwrap_or(0.0);
     let kind = grip.kind;
     grip.pitch = pitch;
     grip.tip = kind.aimed(grip.paunch, pitch) + grip.sway + Quat::from_rotation_x(pitch) * kind.ballistics().0;
     for (group, mut vis) in &mut weapons {
         // Al volante no lleva nada en las manos.
-        *vis = if group.0 == kind && driving.0.is_none() { Visibility::Inherited } else { Visibility::Hidden };
+        *vis = if group.0 == kind && driving.0.is_none() && !grip.unarmed && !grip.stowed { Visibility::Inherited } else { Visibility::Hidden };
     }
 }
 
@@ -1559,21 +1580,24 @@ struct Body {
     arms: [ArmBones; 2],
     at: HashMap<Entity, GlobalTransform>,
     pelvis: Vec3,
+    /// Hueso de media espalda, para girar o echar atrás el pecho.
+    spine: Option<Entity>,
 }
 
 impl Body {
     /// Se repite cada fotograma: un cambio de LOD recrea la escena y las
-    /// entidades de hueso cambian. `feet` es la altura de los pies en `root`.
+    /// entidades de hueso cambian. `feet` es la altura de los pies en `root` y
+    /// `turn` lo que hay que girarlo para que mire a −Z.
     fn read(
         root: Entity,
-        feet: f32,
+        (feet, turn): (f32, Quat),
         children: &Query<&Children>,
         names: &Query<&Name>,
         transforms: &Query<&mut Transform, Without<PlayerVisualRoot>>,
     ) -> Option<Self> {
         let mut by_name: HashMap<&str, Entity> = HashMap::new();
         let mut at: HashMap<Entity, GlobalTransform> = HashMap::new();
-        let mut stack = vec![(root, GlobalTransform::from_translation(Vec3::NEG_Y * feet))];
+        let mut stack = vec![(root, GlobalTransform::from(Transform::from_translation(Vec3::NEG_Y * feet).with_rotation(turn)))];
         while let Some((e, here)) = stack.pop() {
             if let Ok(name) = names.get(e) {
                 by_name.insert(name.as_str(), e);
@@ -1603,7 +1627,8 @@ impl Body {
             });
         }
         let pelvis = at[by_name.get("Bip01 Pelvis")?].translation();
-        Some(Self { arms: arms.try_into().ok()?, at, pelvis })
+        let spine = by_name.get("Bip01 Spine1").copied();
+        Some(Self { arms: arms.try_into().ok()?, at, pelvis, spine })
     }
 
     fn spot(&self, bone: Entity) -> Vec3 {
@@ -1691,7 +1716,7 @@ fn apply_grips(
         return;
     }
     let Ok((root, avatar)) = visual.single() else { return };
-    let Some(body) = Body::read(root, 0.0, &children, &names, &transforms) else {
+    let Some(body) = Body::read(root, (0.0, Quat::IDENTITY), &children, &names, &transforms) else {
         return;
     };
     let dt = time.delta_secs().min(0.05);
@@ -1710,7 +1735,12 @@ fn apply_grips(
             (t.translation, t.rotation) = (pos, rot);
         }
     }
+    let shown = grip.grip_weight;
+    if grip.stowed {
+        grip.grip_weight = 0.0;
+    }
     pose_arms(&grip, &body, &parents, &mut transforms, *debug_frame == 240);
+    grip.grip_weight = shown;
 }
 
 /// Pistola de los agentes: en la mano con la boca baja y, si toca, apuntando
@@ -1731,7 +1761,7 @@ pub struct Sidearm {
 
 impl Sidearm {
     pub fn new(feet_y: f32, paunch: f32) -> Self {
-        let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2], hand_ups: [Vec3::Y; 2], loose: 0.0, carry: None, pitch: 0.0, paunch, sway: Vec3::ZERO, tip: Vec3::ZERO, demo: false };
+        let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2], hand_ups: [Vec3::Y; 2], loose: 0.0, carry: None, pitch: 0.0, paunch, sway: Vec3::ZERO, tip: Vec3::ZERO, demo: false, unarmed: false, stowed: false, open: false };
         Self { drawn: false, aim: false, pitch: 0.0, recoil: 0.0, feet_y, grip, group: None }
     }
     #[cfg(test)]
@@ -1795,7 +1825,7 @@ fn hold_sidearms(
             arm.grip.carry = None;
             continue;
         }
-        let Some(body) = Body::read(e, arm.feet_y, &children, &names, &transforms) else { continue };
+        let Some(body) = Body::read(e, (arm.feet_y, Quat::IDENTITY), &children, &names, &transforms) else { continue };
         let w = arm.grip.aim_weight;
         // Con los hombros: quien corre va echado hacia delante, y quien es bajo
         // los tiene más abajo. Si no, la pistola le quedaría contra la cara.
@@ -1827,13 +1857,58 @@ pub(crate) fn hold_fixed(
     parents: &Query<&ChildOf>,
     transforms: &mut Query<&mut Transform, Without<PlayerVisualRoot>>,
 ) {
-    let Some(body) = Body::read(root, 0.0, children, names, transforms) else { return };
+    let Some(body) = Body::read(root, (0.0, Quat::IDENTITY), children, names, transforms) else { return };
     let mut grip = Sidearm::new(0.0, paunch).grip;
     grip.kind = WeaponKind::Rifle;
     grip.grip_weight = 1.0;
     grip.grips = hands.map(|h| h[0]);
     grip.hand_dirs = hands.map(|h| h[1]);
     grip.hand_ups = hands.map(|h| h[2]);
+    pose_arms(&grip, &body, parents, transforms, false);
+}
+
+/// Sitio, dirección de los nudillos y dirección del índice de cada mano (la derecha primero).
+pub(crate) type Hands = [[Vec3; 3]; 2];
+
+/// Mueve los brazos de quien sea sobre la postura animada: puños, manos arriba. `chest` es lo que
+/// gira el pecho hacia un lado y lo que se echa atrás (rad); `hands` recibe el punto medio entre
+/// los hombros, con la persona mirando a −Z y los pies en el origen.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn move_arms(
+    root: Entity,
+    base: (f32, Quat),
+    hands: impl Fn(Vec3) -> Hands,
+    (open, weight): (bool, f32),
+    chest: Vec2,
+    paunch: f32,
+    children: &Query<&Children>,
+    names: &Query<&Name>,
+    parents: &Query<&ChildOf>,
+    transforms: &mut Query<&mut Transform, Without<PlayerVisualRoot>>,
+) {
+    let Some(mut body) = Body::read(root, base, children, names, transforms) else { return };
+    if chest.length_squared() > 1e-4
+        && let Some(spine) = body.spine
+        && let Some(above) = parents.get(spine).ok().and_then(|p| body.at.get(&p.parent()))
+    {
+        let turned = Quat::from_rotation_y(chest.x) * Quat::from_rotation_x(chest.y) * body.at[&spine].rotation();
+        if let Ok(mut t) = transforms.get_mut(spine) {
+            t.rotation = above.rotation().inverse() * turned;
+        }
+        let Some(moved) = Body::read(root, base, children, names, transforms) else { return };
+        body = moved;
+    }
+    if weight < 0.01 {
+        return;
+    }
+    let hands = hands(body.between_shoulders());
+    let mut grip = Sidearm::new(0.0, paunch).grip;
+    grip.kind = WeaponKind::Rifle;
+    grip.grip_weight = weight;
+    grip.open = open;
+    grip.grips = hands.map(|h| h[0]);
+    grip.hand_dirs = hands.map(|h| h[1].normalize_or(Vec3::NEG_Z));
+    grip.hand_ups = hands.map(|h| h[2].normalize_or(Vec3::Y));
     pose_arms(&grip, &body, parents, transforms, false);
 }
 
@@ -2013,7 +2088,7 @@ fn pose_arms(
             };
             for (j, &entity) in row.iter().enumerate() {
                 if let Ok(mut t) = transforms.get_mut(entity) {
-                    t.rotation = t.rotation * Quat::from_rotation_z(angles[j] * w);
+                    t.rotation = t.rotation * Quat::from_rotation_z(angles[j] * if grip.open { 0.12 } else { 1.0 } * w);
                 }
             }
         }
@@ -2075,7 +2150,7 @@ mod tests {
                 fingers: std::array::from_fn(|f| std::array::from_fn(|j| bone(wrist + Vec3::new(0.0, 0.02 * (2.0 - f as f32), -0.09 - 0.03 * j as f32)))),
             }
         });
-        Body { arms, at, pelvis: Vec3::Y * 0.93 }
+        Body { arms, at, pelvis: Vec3::Y * 0.93, spine: None }
     }
 
     fn holding(kind: WeaponKind) -> GripState {

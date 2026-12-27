@@ -1,4 +1,4 @@
-//! El protagonista, sentado al volante.
+//! El protagonista y los conductores de la calle (`crate::drivers`), sentados al volante.
 //!
 //! Solo en los coches que dicen en su ficha dónde va el asiento: los demás tienen
 //! las lunas opacas y dentro no se vería a nadie. El cuerpo sigue sin contar
@@ -50,7 +50,7 @@ impl Plugin for SeatPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            sit.after(AnimationSystems)
+            (sit, sit_drivers).after(AnimationSystems)
                 .after(crate::driving::drive_demo)
                 .after(crate::film::direct)
                 .after(crate::player::smooth_player_facing)
@@ -137,6 +137,31 @@ pub(crate) fn sit(
     let world = car_at.compute_affine() * shell.compute_affine() * place.compute_affine();
     *at = Transform::from_matrix((owner_at.compute_affine().inverse() * world).into());
     seen.set_if_neq(Visibility::Inherited);
+}
+
+/// Los demás conductores. Su modelo no cuelga del coche: se lleva a su sitio en cada fotograma.
+#[allow(clippy::type_complexity)]
+fn sit_drivers(
+    mut commands: Commands,
+    drivers: Query<(Entity, &crate::drivers::AtWheel, &RocketboxAvatar)>,
+    cars: Query<&RealCar>,
+    cabin: Query<(), With<CarGlass>>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    parents: Query<&ChildOf>,
+    mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
+) {
+    for (e, at, avatar) in &drivers {
+        let Some(seat) = cars.get(at.car).ok().and_then(|c| c.0.file.seat.as_ref()).map(Cockpit::from) else { continue };
+        let place = pose(e, &seat, avatar.paunch(), &children, &names, &parents, &mut transforms);
+        // Hasta que carga, mejor nadie que alguien de pie atravesando el techo.
+        commands.entity(e).insert(if place.is_some() { Visibility::Inherited } else { Visibility::Hidden });
+        let (Some(place), Ok(car_at)) = (place, transforms.get(at.car).copied()) else { continue };
+        let shell = children.get(at.car).into_iter().flatten().find(|c| cabin.contains(**c)).and_then(|c| transforms.get(*c).ok()).copied().unwrap_or_default();
+        if let Ok(mut t) = transforms.get_mut(e) {
+            *t = Transform::from_matrix((car_at.compute_affine() * shell.compute_affine() * place.compute_affine()).into());
+        }
+    }
 }
 
 /// Dobla el cuerpo y devuelve dónde va la raíz del modelo dentro del coche.

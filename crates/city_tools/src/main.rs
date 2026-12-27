@@ -1,6 +1,6 @@
 //! `city_tools`: validación de parcelas (documento 05 §2) y generación de créditos (§3).
 //!
-//! `cargo run -p city_tools -- validate [--root <dir>] [coches, ciudades o carpetas de parcela…]`
+//! `cargo run -p city_tools -- validate [--root <dir>] [coches, minijuegos, ciudades o carpetas de parcela…]`
 //! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
 
 mod cars;
@@ -14,6 +14,7 @@ mod parcel;
 mod polyhaven;
 mod quaternius;
 mod rocketbox;
+mod songs;
 
 use clap::{Parser, Subcommand};
 use std::collections::BTreeMap;
@@ -33,7 +34,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     /// Comprobaciones 1–9 del documento 05 §2. Se le dice una ciudad (`ejemplo`), carpetas de
-    /// parcela sueltas o `coches`; sin nada, todas las ciudades, los coches y los modelos del juego.
+    /// parcela sueltas, `coches` o `minijuegos`; sin nada, todas las ciudades, los coches, las
+    /// canciones y los modelos del juego.
     Validate {
         what: Vec<PathBuf>,
         /// Enseña también lo que está bien.
@@ -190,10 +192,11 @@ fn targets(root: &Path, what: &[PathBuf]) -> Result<Vec<(PathBuf, Vec<PathBuf>, 
 
 fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     let mut r = Report::default();
-    // `coches` no es ninguna ciudad.
-    let (cars, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| w.as_os_str() == "coches");
+    // `coches` y `minijuegos` no son ninguna ciudad.
+    let (extras, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| w.as_os_str() == "coches" || w.as_os_str() == "minijuegos");
+    let asked = |name: &str| what.is_empty() || extras.iter().any(|w| w.as_os_str() == name);
     let targets = match targets(root, &towns) {
-        Ok(_) if !cars.is_empty() && towns.is_empty() => Vec::new(),
+        Ok(_) if !extras.is_empty() && towns.is_empty() => Vec::new(),
         Ok(t) => t,
         Err(e) => {
             eprintln!("{e}");
@@ -226,8 +229,11 @@ fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
         }
     }
     r.city.clear();
-    if what.is_empty() || !cars.is_empty() {
+    if asked("coches") {
         cars::check(root, &mut r);
+    }
+    if asked("minijuegos") {
+        songs::check(root, &mut r);
     }
     if what.is_empty() {
         rocketbox::validate(root, &mut r);
@@ -238,7 +244,7 @@ fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     r.print(all);
     let n = r.errors();
     let names: Vec<_> = targets.iter().map(|t| t.0.file_name().unwrap_or_default().to_string_lossy()).collect();
-    let looked = if names.is_empty() { "coches".into() } else { format!("{}: {n_parcels} parcelas", names.join(", ")) };
+    let looked = if names.is_empty() { extras.iter().map(|w| w.to_string_lossy()).collect::<Vec<_>>().join(", ") } else { format!("{}: {n_parcels} parcelas", names.join(", ")) };
     println!("\n{looked}; {}", if n == 0 { "todo bien".into() } else { format!("{n} errores") });
     if n == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

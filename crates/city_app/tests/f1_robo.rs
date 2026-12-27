@@ -33,6 +33,7 @@ fn street(size: Vec3, y: f32, feet: Vec3) -> (App, Entity, Transform) {
         .init_resource::<Driving>()
         .add_message::<Notice>()
         .add_message::<Crime>()
+        .add_message::<city_app::drivers::Carjacked>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 60.0)))
         .add_systems(Update, (enter_exit_vehicle, leave_wreck, right_overturned).chain());
     let sim = TrafficSim::new(streets(), 1, 7);

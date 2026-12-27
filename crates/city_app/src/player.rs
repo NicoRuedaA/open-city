@@ -48,6 +48,8 @@ pub enum CameraMode {
     #[default]
     ThirdPerson,
     Fly,
+    /// La lleva un minijuego (`crate::minigames`): ni se anda ni se usan las armas.
+    Minigame,
 }
 
 /// Petición de abrir/cerrar un portal, que `city_app` convierte en `WorldDelta::DoorStateChanged`.
@@ -66,6 +68,7 @@ impl Plugin for PlayerPlugin {
             .init_resource::<crate::respawn::RespawnGrace>()
             .add_message::<ToggleDoor>()
             .add_message::<Notice>()
+            .add_message::<crate::drivers::Carjacked>()
             .add_systems(Startup, spawn_notice_text)
             .add_systems(
                 Update,
@@ -109,6 +112,7 @@ fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMo
         *mode = match *mode {
             CameraMode::ThirdPerson => CameraMode::Fly,
             CameraMode::Fly => CameraMode::ThirdPerson,
+            CameraMode::Minigame => return,
         };
         notice.write(Notice(format!("Cámara: {}", if *mode == CameraMode::Fly { "libre (V para volver)" } else { "tercera persona" })));
     }
@@ -429,6 +433,17 @@ fn update_viewer(cam: Query<&Transform, With<MainCamera>>, mut viewer: ResMut<Vi
 pub struct PlayerVisualRoot {
     yaw: f32,
     placed: bool,
+}
+
+impl PlayerVisualRoot {
+    /// Hacia dónde mira.
+    pub fn facing(&self) -> Vec3 {
+        Quat::from_rotation_y(self.yaw) * Vec3::NEG_Z
+    }
+    /// Se vuelve de golpe hacia `dir`.
+    pub fn face(&mut self, dir: Vec3) {
+        (self.yaw, self.placed) = ((-dir.x).atan2(-dir.z), true);
+    }
 }
 
 /// Personaje del jugador: el `Protagonista` de `tools/npcs`, u otro con

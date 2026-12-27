@@ -130,6 +130,7 @@ impl Plugin for HudPlugin {
             .init_resource::<Wallet>()
             .init_resource::<Clock>()
             .init_resource::<BestLap>()
+            .init_resource::<crate::minigames::BestAura>()
             .init_resource::<Mission>()
             .add_plugins((crate::digits::DigitsPlugin, crate::minimap::MinimapPlugin))
             .add_message::<Notice>()
@@ -138,7 +139,7 @@ impl Plugin for HudPlugin {
             .add_systems(
                 Update,
                 (
-                    health_system.after(crate::weapon::ExplosionSet),
+                    health_system.after(crate::weapon::ExplosionSet).run_if(crate::tourist::playing),
                     hud_update,
                     scoreboard,
                     scale_ui,
@@ -169,6 +170,9 @@ enum Figure {
     Health,
     Speed,
 }
+/// Parte del marcador que un turista no tiene: vida, dinero, armas y estrellas.
+#[derive(Component)]
+pub struct GameplayHud;
 /// Dibujo del arma en la mano.
 #[derive(Component)]
 struct WeaponIcon;
@@ -224,14 +228,14 @@ fn spawn_hud(mut commands: Commands, assets: Res<AssetServer>, mut maps: ResMut<
         crate::wanted::spawn_stars(p, &assets);
     });
     // Arriba a la derecha: dinero, arma y balas.
-    commands.spawn(corner(Node { right: edge, top: edge, row_gap: Val::Px(9.0), align_items: AlignItems::FlexEnd, ..default() })).with_children(|p| {
+    commands.spawn((GameplayHud, corner(Node { right: edge, top: edge, row_gap: Val::Px(9.0), align_items: AlignItems::FlexEnd, ..default() }))).with_children(|p| {
         spawn_digits(p, &assets, Figure::Money, 40.0, 10);
         p.spawn((WeaponIcon, icon("ui/pistol.png", 126.0)));
         spawn_digits(p, &assets, Figure::Ammo, 32.0, 8);
     });
     // Abajo a la izquierda: chaleco y vida sobre el mapa.
     commands.spawn(corner(Node { left: edge, bottom: edge, row_gap: Val::Px(8.0), ..default() })).with_children(|p| {
-        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
+        p.spawn((GameplayHud, Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() })).with_children(|row| {
             row.spawn(icon("ui/escudo.png", 40.0));
             spawn_digits(row, &assets, Figure::Armor, 38.0, 3);
             let (mut heart, node) = icon("ui/corazon.png", 40.0);
@@ -430,7 +434,8 @@ fn health_system(
 fn hud_update(
     time: Res<Time>,
     health: Res<PlayerHealth>,
-    (driving, slow, style): (Res<Driving>, Option<Res<crate::boost::SlowMotion>>, Option<Res<HandlingStyle>>),
+    (driving, slow, style, mode): (Res<Driving>, Option<Res<crate::boost::SlowMotion>>, Option<Res<HandlingStyle>>, Option<Res<crate::player::CameraMode>>),
+    tourist: Option<Res<crate::tourist::Tourist>>,
     cars: Query<(&Vehicle, &VehicleDamage, &VehicleSpec, Option<&city_render::car_models::RealCar>)>,
     mut texts: Query<(&HudText, &mut Text, &mut Node)>,
     mut vignette: Query<&mut BackgroundColor, With<DamageVignette>>,
@@ -445,12 +450,18 @@ fn hud_update(
     // En cámara lenta la pantalla se queda limpia: solo su barra bajo el coche.
     let clean = driving.0.is_some() && slow.is_some_and(|s| s.active);
     let speed = if clean { String::new() } else { speed };
-    let hints = if clean {
+    // En un minijuego dice las teclas él.
+    let mode = mode.map(|m| *m);
+    let hints = if clean || mode == Some(crate::player::CameraMode::Minigame) {
         ""
+    } else if tourist.is_some() && mode == Some(crate::player::CameraMode::Fly) {
+        "W A S D: volar - E/Q: subir y bajar - Mayús: deprisa - V: volver a pie - Esc: pausa"
+    } else if tourist.is_some() {
+        "W A S D: andar - Mayús: correr - Espacio: saltar - E: abrir - V: cámara libre - Esc: pausa"
     } else if driving.0.is_some() {
         "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar - Esc: pausa"
     } else {
-        "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - E: abrir, comprar o aceptar - F: subir a un vehículo - Esc: pausa"
+        "Clic izq.: golpear - Clic der. o R: apuntar (y clic izq.: disparar) - 1/2/3/4: arma o manos vacías - T: recargar - E: abrir o comprar - F: subir - Esc: pausa"
     };
     let wanted: [(&'static str, HudText, String); 2] = [
         ("speed", HudText::Speed, speed),
@@ -500,7 +511,7 @@ fn scoreboard(
     cars: Query<&Vehicle>,
     mut figures: Query<(&Figure, &mut Digits)>,
     mut icon: Query<&mut ImageNode, With<WeaponIcon>>,
-    mut held: Local<Option<WeaponKind>>,
+    mut held: Local<Option<(WeaponKind, bool)>>,
 ) {
     clock.0 = (clock.0 + time.delta_secs() * crate::weather::CLOCK_RATE) % 86_400.0;
     let reloading = ammo.reloading.is_some_and(|(kind, _)| kind == grip.kind);
@@ -510,6 +521,7 @@ fn scoreboard(
             Figure::Clock => (clock.text(), Color::WHITE),
             Figure::Money => (format!("${:09}", wallet.0), MONEY_GREEN),
             // En gris mientras recarga.
+            Figure::Ammo if grip.unarmed => (String::new(), Color::WHITE),
             Figure::Ammo => (format!("{}/{}", ammo.mag[grip.kind.index()], if ammo.reserve[grip.kind.index()] >= MAX_RESERVE { "∞".into() } else { ammo.reserve[grip.kind.index()].to_string() }), if reloading { Color::srgb(0.5, 0.5, 0.5) } else { Color::WHITE }),
             Figure::Armor => (format!("{:.0}", health.armor), Color::WHITE),
             Figure::Health => (format!("{:.0}", health.hp), HEALTH_RED),
@@ -517,10 +529,11 @@ fn scoreboard(
         };
         Digits::show(&mut digits, &text, color);
     }
-    if *held != Some(grip.kind)
+    if *held != Some((grip.kind, grip.unarmed))
         && let Ok(mut image) = icon.single_mut()
     {
-        *held = Some(grip.kind);
+        *held = Some((grip.kind, grip.unarmed));
+        image.color = Color::WHITE.with_alpha(if grip.unarmed { 0.0 } else { 1.0 });
         image.image = assets.load(format!("ui/{}.png", grip.kind.name()));
     }
 }

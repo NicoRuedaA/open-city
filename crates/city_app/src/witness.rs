@@ -35,7 +35,7 @@ impl Plugin for WitnessPlugin {
             .add_message::<Notice>()
             .init_resource::<Alert>()
             .init_resource::<CooldownHold>()
-            .add_systems(Update, (send_disturbances, receive_sightings, report, cool_down).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
+            .add_systems(Update, (send_disturbances, receive_sightings, report.run_if(crate::tourist::playing), cool_down).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
     }
 }
 

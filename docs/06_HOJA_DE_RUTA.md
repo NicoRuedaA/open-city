@@ -91,7 +91,24 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [ ] **Camiones.** Después de lo anterior: más peso y frenada, giros más abiertos y calles por las que no caben.
 - [ ] **Motos.** Conducción y equilibrio propios, caída del piloto, y personas montadas en vez de sentadas dentro.
 - [ ] **Grupos por tipo de persona.** Cuando existan tipos de personas, cada uno dirá qué grupo de coches lleva (`assets/coches/grupos.toml`).
+- [ ] **Policía Local.** Coches con sus colores y rótulos. Hoy todas las patrullas son de la Policía Nacional.
+- [ ] **Guardia Civil.** Coches con sus colores y rótulos.
+- [ ] **TIB.** Autobuses interurbanos de Mallorca, además del de la EMT que ya circula.
 - [ ] Coches con licencia libre para repartir en un zip con cada versión.
+
+## 8. Pendiente: que la ciudad responda
+Lista aprobada por el usuario el 2026-12-27, por orden de lo que más se nota.
+- [x] **1. Gente con vida propia** (2026-12-27, decisión 2.45). Conductores visibles en los coches de la calle, a los que se saca al robarlos; voces; gente que insulta, grita o planta cara. Las voces son inventadas y no dicen palabras: lo dicho se lee en un bocadillo. Quedaría grabar voces de verdad.
+- [x] **2. Pelear y robar** (2026-12-27, decisión 2.45). Puñetazos, quitar el dinero a la gente y atracar puestos con dependiente. Quedaría atracar tiendas por dentro, cuando haya interiores de tienda.
+- [ ] **3. Misiones con historia.** Personajes que llaman, cuentan algo y llevan de una misión a otra.
+- [ ] **4. Algo que sea tuyo.** Casa, garaje para guardar coches y ropa.
+- [ ] **5. Bandas y barrios.** Zonas con gente distinta, coches propios (grupos de [COCHES.md](COCHES.md)) y enemigos que no sean la policía.
+- [ ] **6. Más formas de moverse.** Motos y camiones (sección 7). Barcos y helicópteros, mucho más adelante.
+- [ ] **7. Mapa grande** para marcar un destino y seguir la ruta.
+
+## 9. Minijuegos
+Pedidos por el usuario el 2026-12-27. Van en `minijuegos/` ([guía](../minijuegos/LEEME.md)).
+- [x] **Farmear aura** (2026-12-27, decisión 2.46). Notas que caen al ritmo, en el corro del chaval y Aqua Paws.
 
 ## 10. Pendiente: memoria de la gente
 

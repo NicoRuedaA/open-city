@@ -529,7 +529,15 @@ impl Panic {
         self.t > 0.0 && (self.crouch_s > 0.0 || self.cornered)
     }
 
-    fn new(threat: Vec3, crouch: bool, orig_speed: f32) -> Self {
+    /// Lo vuelve a poner de pie, por si estaba encogido.
+    pub fn stand(&self, t: &mut Transform, feet_origin: bool) {
+        t.scale.y = 1.0;
+        if !feet_origin {
+            t.translation.y += HALF_HEIGHT * (1.0 - self.squash);
+        }
+    }
+
+    pub(crate) fn new(threat: Vec3, crouch: bool, orig_speed: f32) -> Self {
         Self {
             threat,
             t: PANIC_S,
@@ -811,8 +819,8 @@ fn react_to_threats(
     mut alert_throttle: Local<f32>,
     player: Query<&Transform, (With<PlayerCharacter>, Without<Pedestrian>, Without<RocketboxPed>)>,
     vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>)>,
-    mut peds: Query<(Entity, &Pedestrian, &Transform, Option<&mut Panic>), Without<RocketboxPed>>,
-    mut crowd: Query<(Entity, &Transform, Option<&Name>, Option<&mut Panic>), (With<RocketboxPed>, Without<Pedestrian>, Without<Fearless>)>,
+    mut peds: Query<(Entity, &Pedestrian, &Transform, Option<&mut Panic>), (Without<RocketboxPed>, Without<Busy>)>,
+    mut crowd: Query<(Entity, &Transform, Option<&Name>, Option<&mut Panic>), (With<RocketboxPed>, Without<Pedestrian>, Without<Fearless>, Without<Busy>)>,
 ) {
     let mut threats: Vec<Threat> = Vec::new();
     for crime in crimes.read() {
@@ -820,7 +828,9 @@ fn react_to_threats(
             CrimeKind::Shot => (SHOT_PANIC_RADIUS_M, 14.0),
             CrimeKind::Destruction => (EXPLOSION_PANIC_RADIUS_M, 22.0),
             CrimeKind::RunOver | CrimeKind::RunOverPolice | CrimeKind::Assault | CrimeKind::AssaultPolice => (RUNOVER_PANIC_RADIUS_M, 10.0),
+            CrimeKind::Mugging | CrimeKind::Robbery => (22.0, 0.0),
             CrimeKind::Collision | CrimeKind::Theft => (18.0, 0.0),
+            CrimeKind::Brawl => (9.0, 0.0),
         };
         threats.push(Threat { pos: crime.pos, radius_m, crouch_m, refresh_s: PANIC_S });
     }
@@ -900,6 +910,10 @@ fn react_to_threats(
     }
 }
 
+/// Otro sistema lleva a esta persona (`crate::grudge`, `crate::stickup`): ni pasea ni huye por su cuenta.
+#[derive(Component, Debug)]
+pub struct Busy;
+
 /// No se asusta de nada. Solo al rodar (`OC_AURA=impasible`): los del combate de aura.
 #[derive(Component, Debug)]
 pub struct Fearless;
@@ -939,11 +953,11 @@ fn panic_tick(
     service: Option<Res<NavService>>,
     mut peds: Query<
         (Entity, &mut Pedestrian, &mut Transform, &mut Panic),
-        (Without<RocketboxPed>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>),
+        (Without<RocketboxPed>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>, Without<Busy>),
     >,
     mut crowd: Query<
         (Entity, &mut RocketboxPed, &mut Transform, &mut Panic),
-        (Without<Pedestrian>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>),
+        (Without<Pedestrian>, Without<Vehicle>, Without<AiCar>, Without<KnockedDown>, Without<Busy>),
     >,
     ai_cars: Query<(&Transform, Option<&Collider>), (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
     vehicles: Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
@@ -1076,7 +1090,7 @@ fn walk(
     mut holds: ResMut<DoorHolds>,
     mut peds: Query<
         (Entity, &mut Pedestrian, &mut Transform, Option<&Panic>),
-        (Without<KnockedDown>, Without<Vehicle>, Without<AiCar>, Without<RocketboxPed>),
+        (Without<KnockedDown>, Without<Vehicle>, Without<AiCar>, Without<RocketboxPed>, Without<Busy>),
     >,
     ai_cars: Query<(&Transform, Option<&Collider>), (With<AiCar>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
     vehicles: Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,

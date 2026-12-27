@@ -41,7 +41,7 @@ pub fn center() -> Vec3 {
 }
 
 /// Hacia donde queda abierto el corro: por ahí llega el jugador.
-fn open() -> Vec3 {
+pub(crate) fn open() -> Vec3 {
     current().file.show.as_ref().and_then(|s| spot(s.open, 0.0).try_normalize()).unwrap_or(Vec3::Z)
 }
 
@@ -66,8 +66,8 @@ const ROUND_S: f32 = ACTS.len() as f32 * ACT_S;
 /// Lo que dura la música antes de repetirse; cabe justo en dos actos.
 const BEAT_LOOP_S: f32 = 8.0;
 
-const GOLD: Color = Color::srgb(1.0, 0.70, 0.10);
-const CYAN: Color = Color::srgb(0.10, 0.80, 1.0);
+pub(crate) const GOLD: Color = Color::srgb(1.0, 0.70, 0.10);
+pub(crate) const CYAN: Color = Color::srgb(0.10, 0.80, 1.0);
 
 /// Los dos contrincantes. Sirve de índice.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +106,19 @@ impl Fighter {
     }
 }
 
+/// Quien juega se ha metido en el corro (`crate::minigames`): los bailes y el compás los lleva su
+/// partida, y el asalto de siempre espera.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Guest {
+    pub clock: f32,
+    pub dances: [Dance; 2],
+    pub power: [f32; 2],
+    /// Números que saltan sobre quien juega, con su tamaño y cuánto se apartan a un lado (m).
+    pub pops: Vec<(String, f32, f32)>,
+    /// Encima de su cabeza.
+    pub at: Vec3,
+}
+
 /// Cómo va el combate.
 #[derive(Resource, Debug, Clone, PartialEq, Default)]
 pub struct Show {
@@ -125,6 +138,7 @@ pub struct Show {
     from_s: f32,
     /// Los dos a la vez y sin parar (`OC_AURA=impasible`).
     endless: bool,
+    pub guest: Option<Guest>,
 }
 
 /// Número al azar, siempre el mismo para el mismo golpe.
@@ -153,6 +167,9 @@ impl Show {
         if self.aura[1] > self.aura[0] { Fighter::Furry } else { Fighter::Kid }
     }
     fn dance(&self, who: Fighter) -> Dance {
+        if let Some(guest) = &self.guest {
+            return guest.dances[who as usize];
+        }
         let (kid, furry) = ACTS[self.act()];
         if self.act() == ACTS.len() - 1 {
             return if who == self.leader() { Dance::Gana } else { Dance::Pierde };
@@ -173,6 +190,13 @@ impl Show {
             self.on = false;
             // El aura se apaga enseguida.
             self.power = self.power.map(|p| if p < 0.01 { 0.0 } else { p * (-dt * 10.0).exp() });
+            return Vec::new();
+        }
+        if let Some(guest) = &self.guest {
+            (self.clock, self.on) = (guest.clock, true);
+            for (own, want) in self.power.iter_mut().zip(guest.power) {
+                *own += (want - *own) * (1.0 - (-dt * 9.0).exp());
+            }
             return Vec::new();
         }
         if !self.on {
@@ -274,6 +298,7 @@ struct Pop {
 struct Ink {
     meshes: HashMap<String, Handle<Mesh>>,
     tints: [Handle<StandardMaterial>; 2],
+    guest: Handle<StandardMaterial>,
 }
 
 pub struct AuraPlugin;
@@ -302,16 +327,18 @@ fn spawn_glow(
     // En las pruebas no hay gráfica.
     let (Some(mut meshes), Some(mut materials), Some(mut standard), Some(assets)) = (meshes, materials, standard, assets) else { return };
     let digits: Handle<Image> = assets.load("ui/cifras.png");
+    let ink_of = |color: Color| StandardMaterial {
+        base_color: color,
+        base_color_texture: Some(digits.clone()),
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        fog_enabled: false,
+        ..default()
+    };
+    ink.guest = standard.add(ink_of(crate::minigames::highway::VIOLET));
     for who in Fighter::BOTH {
-        ink.tints[who as usize] = standard.add(StandardMaterial {
-            base_color: who.tint(),
-            base_color_texture: Some(digits.clone()),
-            unlit: true,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            fog_enabled: false,
-            ..default()
-        });
+        ink.tints[who as usize] = standard.add(ink_of(who.tint()));
         let tall = who.tall();
         for layer in [Layer::Ground, Layer::Back, Layer::Front] {
             let (mesh, name) = match layer {
@@ -377,13 +404,13 @@ fn perform(
         return;
     }
     let Some(mut meshes) = meshes else { return };
-    let mut pop = |text: String, size: f32, who: Fighter, at: Vec3, vel: Vec3, life: f32| {
+    let mut pop = |text: String, size: f32, who: Option<Fighter>, at: Vec3, vel: Vec3, life: f32| {
         let mesh = ink.meshes.entry(text).or_insert_with_key(|text| meshes.add(crate::digits::flat(text, 1.0))).clone();
         commands.spawn((
             Name::new("aura: número"),
             Pop { vel, age: 0.0, life, size },
             Mesh3d(mesh),
-            MeshMaterial3d(ink.tints[who as usize].clone()),
+            MeshMaterial3d(who.map_or(&ink.guest, |who| &ink.tints[who as usize]).clone()),
             NotShadowCaster,
             Transform::from_translation(at).with_scale(Vec3::ZERO),
             Visibility::default(),
@@ -393,7 +420,14 @@ fn perform(
         let big = more >= 6700;
         let side = (dice(show.round, show.beats, who as usize + 7) % 100) as f32 / 100.0 - 0.5;
         let at = who.place() + Vec3::Y * (who.tall() + 0.35) + open() * 0.2 + open().cross(Vec3::Y) * side * 0.9;
-        pop(format!("+{more}"), if big { 0.42 } else { 0.20 }, who, at, Vec3::Y * if big { 0.55 } else { 0.8 }, if big { 1.6 } else { 0.95 });
+        pop(format!("+{more}"), if big { 0.42 } else { 0.20 }, Some(who), at, Vec3::Y * if big { 0.55 } else { 0.8 }, if big { 1.6 } else { 0.95 });
+    }
+    if let Some(guest) = &mut show.guest {
+        for (text, size, side) in std::mem::take(&mut guest.pops) {
+            // Visto desde fuera del corro, que es donde está la cámara.
+            let right = Vec3::Y.cross(open());
+            pop(text, size, None, guest.at + right * side, Vec3::Y * 1.1 + right * side * 0.6, 0.65);
+        }
     }
     // «Six» con la mano derecha arriba y «seven» con la izquierda.
     for who in Fighter::BOTH.into_iter().filter(|who| show.dance(*who) == Dance::SixSeven) {
@@ -402,7 +436,7 @@ fn perform(
             if turns(show.clock) > turns(before.0) && show.clock > before.0 {
                 let front = Quat::from_rotation_y(who.yaw());
                 let at = who.place() + front * Vec3::new(side * 0.42, 0.0, 0.42) + Vec3::Y * who.tall() * 0.98;
-                pop(text.into(), 0.46, who, at, front * Vec3::new(side * 0.35, 0.75, 0.0), 0.85);
+                pop(text.into(), 0.46, Some(who), at, front * Vec3::new(side * 0.35, 0.75, 0.0), 0.85);
             }
         }
     }
@@ -489,7 +523,7 @@ fn beat(
 ) {
     let (Some(bank), Ok(cam)) = (bank, cam.single()) else { return };
     let d = cam.translation.distance(center());
-    let level = if show.on { 0.34 / (1.0 + (d / 8.0).powi(2)) } else { 0.0 };
+    let level = if show.on && show.guest.is_none() { 0.34 / (1.0 + (d / 8.0).powi(2)) } else { 0.0 };
     was.1 += (level - was.1) * 0.12;
     // Entra siempre al principio de su vuelta, y así va a compás con los bailes.
     let turn = |clock: f32| (clock / BEAT_LOOP_S).floor();
@@ -561,7 +595,7 @@ fn spawn_board(mut commands: Commands, assets: Option<Res<AssetServer>>) {
 fn board(
     show: Res<Show>,
     alert: Option<Res<Alert>>,
-    mission: Option<Res<crate::missions::Mission>>,
+    (mission, counter): (Option<Res<crate::missions::Mission>>, Option<Res<crate::shop::Counter>>),
     driving: Option<Res<crate::player::Driving>>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
     mut root: Query<&mut Visibility, With<Board>>,
@@ -571,7 +605,7 @@ fn board(
 ) {
     let Ok(mut vis) = root.single_mut() else { return };
     let busy = alert.is_some_and(|a| a.0.level > 0) || mission.is_some_and(|m| m.0.is_some()) || driving.is_some_and(|d| d.0.is_some());
-    let on = show.on && !busy && player.single().is_ok_and(|t| t.translation().distance(center()) < 16.0);
+    let on = show.on && !busy && show.guest.is_none() && player.single().is_ok_and(|t| t.translation().distance(center()) < 16.0);
     vis.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
     if !on {
         return;
@@ -593,7 +627,8 @@ fn board(
         } else if (8..10).contains(&act) {
             "¡LOS DOS A LA VEZ!"
         } else {
-            "COMBATE DE AURA"
+            // Lo lee quien no vio el aviso.
+            if counter.is_some_and(|c| c.game) { "COMBATE DE AURA - E: METERSE" } else { "COMBATE DE AURA" }
         };
         if text.0 != line {
             text.0 = line.into();

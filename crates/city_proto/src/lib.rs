@@ -7,6 +7,7 @@ pub mod delta_io;
 pub mod district;
 pub mod manifest;
 pub mod save_io;
+pub mod songs;
 
 pub use budgets::*;
 pub use delta_io::*;

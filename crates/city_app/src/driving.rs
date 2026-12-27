@@ -159,6 +159,12 @@ impl KnockedDown {
         self.chest
     }
 
+    /// Se levanta enseguida.
+    pub fn briefly(mut self) -> Self {
+        self.down_s = 1.1;
+        self
+    }
+
     pub fn landed(&self) -> bool {
         !self.airborne
     }
@@ -788,7 +794,8 @@ fn knocked_down(
         if let Some(mut crowd) = crowd {
             // La multitud vuelve a su ruta: el desplazamiento decae en
             // `walk_crowd`, así que huye sin teletransporte.
-            crowd.flee = (t.translation - kd.start).with_y(0.0) + away * 3.0;
+            crowd.flee += (t.translation - kd.start).with_y(0.0) + away * 0.4;
+            crowd.leave_trail();
         } else if let Some(mut ped) = ped {
             let from = [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z];
             let to = t.translation + away * 14.0;

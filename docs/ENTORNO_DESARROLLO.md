@@ -112,7 +112,11 @@ Si Palma no tiene partida ahí, se busca donde se guardaba antes (suelta en esa 
 | `OC_CIUDAD=<carpeta>` | Abre esa ciudad ([CIUDADES.md](CIUDADES.md)). Sin ella: la elegida en el menú, `palma` si está o `ejemplo` |
 | `OC_CIUDADES=<carpeta>` | Dónde están las ciudades (por defecto, `ciudades/`) |
 | `OC_TITULO=0` | Entra a jugar sin pantalla de inicio |
+| `OC_TURISTA=1` | Entra directo en el modo turista, sin pantalla de inicio |
 | `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes` | Arranca con esa pantalla abierta, para capturas |
 | `OC_CALIDAD=baja\|media\|alta` | Fija la calidad gráfica sin guardarla |
 | `OC_PRUEBA=guardado` con `OC_PRUEBA_CASOS=rompe` y después `=carga` | Rompe, guarda y carga; la segunda, en otro arranque. Las dos con la misma `OC_SAVES`. Resultado en `logs/guardado-*.txt` |
+| `OC_PRUEBA=calle` | Conductores, peleas y atracos con las teclas del juego. Resultado en `logs/calle.txt` y fotos en `logs/calle-*.png`. `OC_PRUEBA_CASOS=2-4` hace solo esos pasos |
+| `OC_PRUEBA=aura` | Juega entera una canción del minijuego de aura con las teclas del juego (unos 80 s). Resultado en `logs/aura.txt` y fotos en `logs/aura-*.png`. `OC_PRUEBA_CASOS=0`, `1` o `2` elige nivel; `golpe` comprueba que un golpe acaba con el baile |
+| `OC_PRUEBA=turista OC_PANTALLA=inicio` | Elige el modo turista y comprueba con las teclas del juego que solo se puede pasear (unos 40 s). Resultado en `logs/turista.txt` y fotos en `logs/turista-*.png` |
 | `OC_PRUEBA=menus OC_PANTALLA=inicio` | Recorre los menús con pulsaciones y clics. Resultado en `logs/menus.txt`. Con `OC_PRUEBA_CASOS=ciudad`, Palma abierta y `OC_SAVES` en una carpeta vacía, cambia de ciudad y sigue en la otra |

@@ -11,7 +11,12 @@ Proyecto de simulación urbana en mundo abierto de estilo sandbox, **100 % open 
 ## Haz tu propia ciudad
 Copia `ciudades/ejemplo`, cambia lo que quieras y ábrela desde el menú, sin programar: [docs/CIUDADES.md](docs/CIUDADES.md).
 
+Los minijuegos tienen su carpeta y sus canciones se escriben en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md).
+
 Los coches también se añaden soltando una carpeta: [docs/COCHES.md](docs/COCHES.md).
+
+## Solo pasear
+En la pantalla de inicio, **Modo turista** recorre la ciudad a pie o con la cámara libre, sin policía, armas ni daño, y no toca la partida guardada.
 
 ## Versiones de Referencia
 | Componente | Versión | Estado | Fuente de compatibilidad |

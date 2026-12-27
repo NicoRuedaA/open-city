@@ -48,6 +48,7 @@ pub struct Identity {
     run_speed: Option<f32>,
     /// Lo que la barriga sobresale de la de un cuerpo corriente (m).
     pub paunch: f32,
+    pub female: bool,
 }
 
 /// Todas las identidades que se cargan: vecinos, policías, quien solo sale en el
@@ -82,6 +83,7 @@ impl Cast {
                 folder: "npcs",
                 walk_speed: person["walk_speed"].as_f64().expect("walk_speed") as f32,
                 run_speed: person["run_speed"].as_f64().map(|v| v as f32),
+                female: person["sex"] == "female",
                 paunch: (person["belly_m"].as_f64().unwrap_or(0.0) as f32 - USUAL_BELLY).max(0.0),
             })
             .collect();
@@ -92,7 +94,7 @@ impl Cast {
         let player = if show { DEFAULT_PLAYER_IDENTITY } else { player };
         let player = identities.iter().position(|own| own.id == player).unwrap_or_else(|| {
             let walk_speed = ROCKETBOX_WALK.iter().find(|(start, _)| player.starts_with(start)).unwrap().1;
-            identities.push(Identity { id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None, paunch: 0.0 });
+            identities.push(Identity { female: player.starts_with("Female"), id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None, paunch: 0.0 });
             identities.len() - 1
         });
         Self { identities, civilians, police, player }
@@ -385,6 +387,15 @@ impl RocketboxAvatar {
         }
     }
 
+    pub fn identity(&self) -> usize {
+        self.identity
+    }
+
+    /// Altura de los pies y giro para que mire a −Z, vistos desde el dueño.
+    pub fn base(&self) -> (f32, Quat) {
+        (self.y_offset, Quat::from_rotation_y(std::f32::consts::PI - self.yaw_offset))
+    }
+
     /// Barriga de más (m).
     pub fn paunch(&self) -> f32 {
         cast().identities[self.identity].paunch
@@ -456,6 +467,8 @@ struct Moves {
     run: Option<AnimationNodeIndex>,
     crouch: Option<AnimationNodeIndex>,
     dances: [Option<AnimationNodeIndex>; Dance::ALL.len()],
+    /// Lo que hay que subir el cuerpo al bailar, si los bailes son de alguien más bajo (m).
+    lift: f32,
 }
 
 #[derive(Resource, Default)]
@@ -514,11 +527,17 @@ fn load_assets(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(state);
 }
 
+/// Altura de la cadera de un modelo (m), en su propia escala.
+fn hip(model: &Gltf, nodes: &Assets<bevy::gltf::GltfNode>) -> f32 {
+    model.named_nodes.get("Bip01 Pelvis").and_then(|n| nodes.get(n)).map_or(0.0, |n| n.transform.translation.y)
+}
+
 /// Cuando todos los GLB (3 LOD por identidad) están cargados, prepara escenas y grafos.
 fn build_assets(
     mut state: ResMut<RocketboxAssets>,
     gltfs: Res<Assets<Gltf>>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
+    nodes: Res<Assets<bevy::gltf::GltfNode>>,
 ) {
     if state.ready {
         return;
@@ -542,13 +561,24 @@ fn build_assets(
         let mut graph = AnimationGraph::new();
         let root = graph.root;
         let mut add = |name: &str| named.get(name).map(|clip| graph.add_clip(clip.clone(), 1.0, root));
-        let moves = Moves {
+        let mut moves = Moves {
             idle: add("idle_breathe").expect("clip idle_breathe"),
             walk: add("walk").expect("clip walk"),
             run: add("run"),
             crouch: add("crouch"),
             dances: Dance::ALL.map(|dance| add(dance.clip().0)),
+            lift: 0.0,
         };
+        // El protagonista baila en el minijuego de aura con los bailes del chaval: los dos salen
+        // del mismo generador y tienen los mismos huesos. Solo cambia la altura de la cadera.
+        if ri == player_identity()
+            && let Some(kid) = identity_of(crate::aura::KID).filter(|kid| *kid != ri && cast().identities[ri].folder == cast().identities[*kid].folder)
+            && moves.dances.iter().all(Option::is_none)
+        {
+            let kid = gltfs.get(&state.gltfs[kid][0]).unwrap();
+            moves.dances = Dance::ALL.map(|dance| kid.named_animations.get(dance.clip().0).map(|clip| graph.add_clip(clip.clone(), 1.0, root)));
+            moves.lift = hip(gltfs.get(&row[0]).unwrap(), &nodes) - hip(kid, &nodes);
+        }
         state.scenes.push(scenes);
         state.graphs.push(graphs.add(graph));
         state.moves.push(moves);
@@ -778,7 +808,7 @@ fn configure_players(
 #[derive(Component)]
 struct RocketboxConfigured;
 
-fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform, Has<crate::pedestrian::Panic>), Without<crate::driving::KnockedDown>>) {
+fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform, Has<crate::pedestrian::Panic>), (Without<crate::driving::KnockedDown>, Without<crate::pedestrian::Busy>)>) {
     if pose_frozen() {
         return;
     }
@@ -972,6 +1002,9 @@ fn drive_animation(
         {
             tf.rotation = Quat::from_rotation_y(avatar.yaw_offset) * Quat::from_rotation_x(lean);
             tf.scale.y = avatar.scale.y / squash;
+            if moves.lift != 0.0 {
+                tf.translation.y = avatar.y_offset + avatar.dancing.iter().sum::<f32>().min(1.0) * moves.lift * avatar.scale.y;
+            }
         }
     }
 }
@@ -1186,7 +1219,7 @@ mod tests {
         assert!((usual.identities[2].paunch - 0.1).abs() < 1e-6 && usual.identities[0].paunch == 0.0);
         let rocketbox = Cast::new(people, "Male_Adult_04");
         assert_eq!((rocketbox.civilians, rocketbox.police, rocketbox.player), (1, 1, 3));
-        assert_eq!(rocketbox.identities[3], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", walk_speed: 1.012, run_speed: None, paunch: 0.0 });
+        assert_eq!(rocketbox.identities[3], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", female: false, walk_speed: 1.012, run_speed: None, paunch: 0.0 });
         assert_eq!(Cast::new(people, "Female_Adult_03").identities[3].walk_speed, 1.214);
         assert_eq!(Cast::new(people, "Vecino_01").player, 0);
     }

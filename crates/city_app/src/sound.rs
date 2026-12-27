@@ -31,7 +31,7 @@ use city_stream::{Collapsing, RubbleHit};
 use std::sync::Arc;
 use std::time::Duration;
 
-const SAMPLE_RATE: u32 = 44_100;
+pub(crate) const SAMPLE_RATE: u32 = 44_100;
 
 /// Clip PCM mono sintetizado, registrado como asset de audio de Bevy.
 #[derive(Asset, TypePath)]
@@ -84,9 +84,9 @@ impl Decodable for SynthClip {
 // Síntesis. Todo determinista: RNG xorshift con semilla fija por clip.
 // ---------------------------------------------------------------------------
 
-struct Rng(u32);
+pub(crate) struct Rng(pub(crate) u32);
 impl Rng {
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         let mut x = if self.0 == 0 { 0x9e37_79b9 } else { self.0 };
         x ^= x << 13;
         x ^= x >> 17;
@@ -98,12 +98,12 @@ impl Rng {
 }
 
 /// Filtro paso-bajo de un polo; el paso-alto/banda se hace por resta.
-struct OnePole {
+pub(crate) struct OnePole {
     y: f32,
     a: f32,
 }
 impl OnePole {
-    fn new(cutoff_hz: f32) -> Self {
+    pub(crate) fn new(cutoff_hz: f32) -> Self {
         Self {
             y: 0.0,
             a: 1.0 - (-std::f32::consts::TAU * cutoff_hz / SAMPLE_RATE as f32).exp(),
@@ -112,18 +112,18 @@ impl OnePole {
     fn set_cutoff(&mut self, cutoff_hz: f32) {
         self.a = 1.0 - (-std::f32::consts::TAU * cutoff_hz / SAMPLE_RATE as f32).exp();
     }
-    fn process(&mut self, x: f32) -> f32 {
+    pub(crate) fn process(&mut self, x: f32) -> f32 {
         self.y += self.a * (x - self.y);
         self.y
     }
 }
 
-fn secs(s: f32) -> usize {
+pub(crate) fn secs(s: f32) -> usize {
     (s * SAMPLE_RATE as f32) as usize
 }
 
 /// Normaliza al pico indicado: mezcla predecible y sin clipping por clip.
-fn normalize(buf: &mut [f32], peak: f32) {
+pub(crate) fn normalize(buf: &mut [f32], peak: f32) {
     let max = buf.iter().fold(0.0f32, |m, s| m.max(s.abs()));
     if max > 1e-6 {
         let g = peak / max;
@@ -605,6 +605,127 @@ fn synth_coins() -> Vec<f32> {
     buf
 }
 
+/// Brazo que corta el aire.
+fn synth_whoosh() -> Vec<f32> {
+    let n = secs(0.2);
+    let mut rng = Rng(0x3A17_0055);
+    let (mut hi, mut lo) = (OnePole::new(1_900.0), OnePole::new(420.0));
+    let mut buf: Vec<f32> = (0..n)
+        .map(|i| {
+            let u = i as f32 / n as f32;
+            let white = rng.next();
+            (hi.process(white) - lo.process(white)) * (std::f32::consts::PI * u).sin().powi(2)
+        })
+        .collect();
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.55);
+    buf
+}
+
+/// Puñetazo: golpe seco y grave con un chasquido corto.
+fn synth_punch() -> Vec<f32> {
+    let n = secs(0.2);
+    let mut rng = Rng(0x7C11_0F0F);
+    let mut lp = OnePole::new(1_400.0);
+    let mut phase = 0.0f32;
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        phase += std::f32::consts::TAU * (62.0 + 130.0 * (-t * 45.0).exp()) / SAMPLE_RATE as f32;
+        buf.push(phase.sin() * (-t * 24.0).exp() + 1.7 * lp.process(rng.next()) * (-t * 60.0).exp());
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.85);
+    buf
+}
+
+/// Claxon: dos notas a la vez.
+fn synth_horn() -> Vec<f32> {
+    let n = secs(0.6);
+    let mut lp = OnePole::new(2_600.0);
+    let mut buf = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let reed = |f: f32| (1..=9).map(|k| (std::f32::consts::TAU * f * k as f32 * t).sin() / (k as f32).powf(0.8)).sum::<f32>();
+        let env = (t / 0.02).min(1.0) * ((0.6 - t) / 0.05).clamp(0.0, 1.0);
+        buf.push(lp.process(reed(415.0) + 0.9 * reed(523.0)) * env);
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.6);
+    buf
+}
+
+/// Sílaba de una voz: silencio de antes y duración (s), consonante (0 a 1), vocal y tono al
+/// empezar y al acabar, respecto al suyo.
+type Syllable = (f32, f32, f32, char, f32, f32);
+
+/// «¡Eh!».
+const SHOUT: &[Syllable] = &[(0.02, 0.34, 0.15, 'e', 1.5, 1.15)];
+const RANT: &[Syllable] = &[(0.02, 0.13, 0.5, 'e', 1.3, 1.4), (0.03, 0.11, 0.2, 'o', 1.35, 1.25), (0.04, 0.15, 0.7, 'a', 1.6, 1.5), (0.06, 0.1, 0.3, 'i', 1.35, 1.3), (0.03, 0.12, 0.6, 'e', 1.3, 1.45), (0.04, 0.3, 0.4, 'a', 1.7, 1.05)];
+const PAIN: &[Syllable] = &[(0.01, 0.28, 0.1, 'a', 1.45, 0.85)];
+const PLEAD: &[Syllable] = &[(0.02, 0.2, 0.1, 'o', 1.55, 1.7), (0.05, 0.14, 0.5, 'i', 1.6, 1.5), (0.03, 0.14, 0.4, 'a', 1.6, 1.75), (0.03, 0.34, 0.6, 'e', 1.8, 1.2)];
+const SCREAM: &[Syllable] = &[(0.01, 0.85, 0.0, 'a', 2.1, 2.5)];
+
+fn voice_s(line: &[Syllable]) -> f32 {
+    line.iter().map(|s| s.0 + s.1).sum::<f32>() + 0.05
+}
+
+/// Voz inventada: un zumbido como el de la garganta, filtrado por la boca de cada vocal. Se nota que
+/// alguien grita, y cómo, pero no dice palabras. Nadie la ha grabado.
+fn synth_voice(line: &[Syllable], female: bool) -> Vec<f32> {
+    // La boca de una mujer es algo más corta: todo suena más agudo.
+    let (base, mouth) = if female { (205.0, 1.16) } else { (118.0, 1.0) };
+    let vowel = |v: char| match v {
+        'a' => [790.0, 1_300.0, 2_550.0],
+        'e' => [500.0, 1_850.0, 2_550.0],
+        'i' => [310.0, 2_250.0, 2_950.0],
+        'o' => [500.0, 920.0, 2_500.0],
+        _ => [340.0, 780.0, 2_400.0],
+    };
+    let n = secs(voice_s(line));
+    let mut buf = vec![0.0f32; n];
+    let mut rng = Rng(if female { 0x0F0E_33A1 } else { 0x51D0_7A21 });
+    let mut hiss_lp = OnePole::new(2_200.0);
+    let (mut phase, mut wobble) = (0.0f32, 0.0f32);
+    let mut mem = [[0.0f32; 2]; 3];
+    let mut shape = vowel(line[0].3);
+    let mut from = 0.0;
+    for &(gap, len, consonant, v, start, end) in line {
+        from += gap;
+        let goal = vowel(v);
+        for i in 0..secs(len) {
+            let u = i as f32 / secs(len) as f32;
+            let at = secs(from) + i;
+            if at >= n {
+                break;
+            }
+            wobble += (rng.next() - wobble) * 0.002;
+            let pitch = base * (start + (end - start) * u) * (1.0 + 0.6 * wobble + 0.012 * (u * len * 36.0).sin());
+            phase = (phase + pitch / SAMPLE_RATE as f32).fract();
+            // Se abre despacio y se cierra de golpe.
+            let throat = if phase < 0.6 { (std::f32::consts::PI * phase / 0.6).sin() * phase } else { -0.55 * (-(phase - 0.6) * 22.0).exp() };
+            let white = rng.next();
+            let env = (u / 0.09).min(1.0) * ((1.0 - u) / 0.3).min(1.0);
+            let mut out = 0.0;
+            for k in 0..3 {
+                shape[k] += (goal[k] - shape[k]) * 0.0016;
+                let width = [95.0, 120.0, 190.0][k];
+                let r = (-std::f32::consts::PI * width / SAMPLE_RATE as f32).exp();
+                let turn = std::f32::consts::TAU * shape[k] * mouth / SAMPLE_RATE as f32;
+                let y = (throat + 0.05 * white) * (1.0 - r) + 2.0 * r * turn.cos() * mem[k][0] - r * r * mem[k][1];
+                mem[k] = [y, mem[k][0]];
+                out += y * [1.0, 0.75, 0.4][k];
+            }
+            let hiss = (white - hiss_lp.process(white)) * consonant * (-u * len * 55.0).exp() * 0.05;
+            buf[at] += (out * 9.0).tanh() * env + hiss;
+        }
+        from += len;
+    }
+    fade_ends(&mut buf);
+    normalize(&mut buf, 0.75);
+    buf
+}
+
 /// Base del combate de aura: 16 golpes a 120 por minuto, con bombo grave, palmas y un motivo de
 /// dos notas, corta y larga, que va con el «six… seven» del baile. Compuesta aquí, de nadie más.
 /// 8 s en bucle: lo que resuena al final sigue sonando al principio.
@@ -673,6 +794,22 @@ fn synth_aura_beat() -> Vec<f32> {
     buf
 }
 
+/// Nota fallada en el minijuego: una cuerda tapada, sin nota.
+fn synth_aura_miss() -> Vec<f32> {
+    use std::f32::consts::TAU;
+    let mut rng = Rng(0x0067_6700);
+    let mut dark = OnePole::new(900.0);
+    let mut buf: Vec<f32> = (0..secs(0.16))
+        .map(|i| {
+            let t = i as f32 / SAMPLE_RATE as f32;
+            let buzz = (TAU * 92.0 * t).sin().signum() * 0.5 + (TAU * 97.5 * t).sin();
+            dark.process(buzz + rng.next() * 0.8) * (-t / 0.035).exp() * (t / 0.002).min(1.0) * ((0.16 - t) / 0.02).min(1.0)
+        })
+        .collect();
+    normalize(&mut buf, 0.7);
+    buf
+}
+
 /// Destello de aura: un soplo que sube y un golpe grave con brillo.
 fn synth_aura_flash() -> Vec<f32> {
     use std::f32::consts::TAU;
@@ -695,7 +832,7 @@ fn synth_aura_flash() -> Vec<f32> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Clip {
+pub enum Clip {
     Engine,
     Ambience,
     Skid,
@@ -719,10 +856,25 @@ enum Clip {
     Coins,
     AuraBeat,
     AuraFlash,
+    AuraMiss,
+    Whoosh,
+    Punch,
+    Horn,
+    // Voces, de hombre y de mujer.
+    ShoutMan,
+    ShoutWoman,
+    RantMan,
+    RantWoman,
+    PainMan,
+    PainWoman,
+    PleadMan,
+    PleadWoman,
+    ScreamMan,
+    ScreamWoman,
 }
 
 impl Clip {
-    const ALL: [Clip; 23] = [
+    const ALL: [Clip; 37] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
@@ -746,6 +898,20 @@ impl Clip {
         Clip::Coins,
         Clip::AuraBeat,
         Clip::AuraFlash,
+        Clip::AuraMiss,
+        Clip::Whoosh,
+        Clip::Punch,
+        Clip::Horn,
+        Clip::ShoutMan,
+        Clip::ShoutWoman,
+        Clip::RantMan,
+        Clip::RantWoman,
+        Clip::PainMan,
+        Clip::PainWoman,
+        Clip::PleadMan,
+        Clip::PleadWoman,
+        Clip::ScreamMan,
+        Clip::ScreamWoman,
     ];
     fn synth(self) -> Vec<f32> {
         match self {
@@ -772,6 +938,20 @@ impl Clip {
             Clip::Coins => synth_coins(),
             Clip::AuraBeat => synth_aura_beat(),
             Clip::AuraFlash => synth_aura_flash(),
+            Clip::AuraMiss => synth_aura_miss(),
+            Clip::Whoosh => synth_whoosh(),
+            Clip::Punch => synth_punch(),
+            Clip::Horn => synth_horn(),
+            Clip::ShoutMan => synth_voice(SHOUT, false),
+            Clip::ShoutWoman => synth_voice(SHOUT, true),
+            Clip::RantMan => synth_voice(RANT, false),
+            Clip::RantWoman => synth_voice(RANT, true),
+            Clip::PainMan => synth_voice(PAIN, false),
+            Clip::PainWoman => synth_voice(PAIN, true),
+            Clip::PleadMan => synth_voice(PLEAD, false),
+            Clip::PleadWoman => synth_voice(PLEAD, true),
+            Clip::ScreamMan => synth_voice(SCREAM, false),
+            Clip::ScreamWoman => synth_voice(SCREAM, true),
         }
     }
     fn duration_s(self) -> f32 {
@@ -796,6 +976,14 @@ impl Clip {
             Clip::Burst | Clip::Coins => 0.7,
             Clip::AuraBeat => 8.0,
             Clip::AuraFlash => 1.2,
+            Clip::AuraMiss => 0.16,
+            Clip::Whoosh | Clip::Punch => 0.2,
+            Clip::Horn => 0.6,
+            Clip::ShoutMan | Clip::ShoutWoman => voice_s(SHOUT),
+            Clip::RantMan | Clip::RantWoman => voice_s(RANT),
+            Clip::PainMan | Clip::PainWoman => voice_s(PAIN),
+            Clip::PleadMan | Clip::PleadWoman => voice_s(PLEAD),
+            Clip::ScreamMan | Clip::ScreamWoman => voice_s(SCREAM),
         }
     }
 }
@@ -822,6 +1010,9 @@ impl SoundBank {
     }
     pub fn is_enabled(&self) -> bool {
         self.enabled
+    }
+    pub fn play(&self, commands: &mut Commands, clip: Clip, volume: f32, speed: f32) {
+        play_oneshot(commands, self, clip, volume, speed);
     }
     /// Ruido de cambiar de emisora.
     pub fn play_tuning(&self, commands: &mut Commands) {

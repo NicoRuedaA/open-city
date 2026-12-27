@@ -44,6 +44,8 @@ pub enum Item {
     /// Inicio: cargar la partida guardada.
     Continue,
     NewGame,
+    /// Pasear sin más (`crate::tourist`).
+    Tourist,
     /// Pausa: seguir jugando.
     Resume,
     Save,
@@ -78,6 +80,8 @@ pub struct Menu {
     pub can_continue: bool,
     /// Ciudades instaladas, con la abierta la primera.
     pub cities: Vec<Card>,
+    /// Se está de turista: no hay partida que guardar.
+    pub tourist: bool,
     /// La ciudad se está montando detrás de la pantalla de inicio.
     pub warming: bool,
     /// Resultado de guardar o cargar: texto y si ha ido bien.
@@ -103,9 +107,10 @@ impl Menu {
         match self.screen() {
             None => vec![],
             Some(Screen::Title) => {
-                let optional = [(self.can_continue, Continue), (true, NewGame), (self.cities.len() > 1, Cities)];
+                let optional = [(self.can_continue, Continue), (true, NewGame), (true, Tourist), (self.cities.len() > 1, Cities)];
                 optional.into_iter().filter(|o| o.0).map(|o| o.1).chain([Controls, Settings, Quit]).collect()
             }
+            Some(Screen::Pause) if self.tourist => vec![Resume, Controls, Settings, Quit],
             Some(Screen::Pause) => vec![Resume, Save, Load, Controls, Settings, Quit],
             Some(Screen::Controls) => vec![Back],
             Some(Screen::Settings) => vec![Quality, Fullscreen, Volume, Mouse, InvertY, Shake, Back],
@@ -182,7 +187,7 @@ fn open_first(mut menu: ResMut<Menu>) {
             warn!("OC_PANTALLA={other}: no existe; vale inicio, pausa, controles, ajustes o ciudades");
             &[]
         }
-        None if skip || crate::modes::automatic() => &[],
+        None if skip || crate::tourist::asked() || crate::modes::automatic() => &[],
         None => &[Screen::Title],
     };
     if !first.is_empty() {
@@ -225,7 +230,7 @@ fn settle_world(
 }
 
 /// Teclas que valen también con un menú abierto: sonido, sacudida y pantalla completa.
-const GLOBAL_KEYS: [KeyCode; 7] = [KeyCode::KeyM, KeyCode::KeyK, KeyCode::F11, KeyCode::Equal, KeyCode::Minus, KeyCode::NumpadAdd, KeyCode::NumpadSubtract];
+pub(crate) const GLOBAL_KEYS: [KeyCode; 7] = [KeyCode::KeyM, KeyCode::KeyK, KeyCode::F11, KeyCode::Equal, KeyCode::Minus, KeyCode::NumpadAdd, KeyCode::NumpadSubtract];
 
 #[allow(clippy::too_many_arguments)]
 fn input(
@@ -238,6 +243,7 @@ fn input(
     (mut bank, mut shake): (Option<ResMut<SoundBank>>, Option<ResMut<CameraShake>>),
     (mut save, mut load, mut exit): (MessageWriter<SaveGameRequest>, MessageWriter<LoadGameRequest>, MessageWriter<AppExit>),
     mut clock: Option<ResMut<Clock>>,
+    mut commands: Commands,
 ) {
     let pressed = |list: &[KeyCode]| list.iter().any(|k| keys.just_pressed(*k));
     let leave = pressed(&[KeyCode::Escape, KeyCode::KeyP]);
@@ -323,7 +329,10 @@ fn input(
             // Se cierra cuando conste que ha cargado (`outcome`).
             load.write(LoadGameRequest);
         }
-        Some(Item::NewGame) => {
+        Some(item @ (Item::NewGame | Item::Tourist)) => {
+            if item == Item::Tourist {
+                commands.init_resource::<crate::tourist::Tourist>();
+            }
             // La partida guardada se queda como está hasta que se guarde encima.
             if let Some(clock) = &mut clock {
                 **clock = Clock::default();
@@ -489,6 +498,16 @@ mod tests {
         assert!(!m.items().contains(&Item::Continue));
         m.can_continue = true;
         assert_eq!(m.selected(), Some(Item::Continue));
+    }
+
+    #[test]
+    fn a_tourist_has_nothing_to_save() {
+        let mut m = open(Screen::Title);
+        assert!(m.items().contains(&Item::Tourist));
+        m.close();
+        m.tourist = true;
+        m.open(Screen::Pause);
+        assert_eq!(m.items(), [Item::Resume, Item::Controls, Item::Settings, Item::Quit]);
     }
 
     #[test]

@@ -13,6 +13,7 @@
 use crate::blast::Wreck;
 use crate::driving::VehicleDamage;
 use crate::hud::{Clock, PlayerHealth, Wallet, MAX_ARMOR, MAX_HEALTH};
+use crate::minigames::BestAura;
 use crate::missions::{BestLap, Mission};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::roadblock::Punctured;
@@ -28,6 +29,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleSpec};
+use std::collections::BTreeMap;
 
 /// Petición de guardar o cargar, además de F5 y F9.
 #[derive(Message, Debug, Clone, Copy)]
@@ -54,7 +56,7 @@ impl Plugin for SavePlugin {
             .add_systems(Update, (remember_car, land.run_if(crate::hud::not_paused)))
             // Al cargar se quitan y ponen edificios y escombros enteros: al final del fotograma,
             // cuando nadie más tiene nada pendiente con ellos, y antes del streaming.
-            .add_systems(Last, save_load.before(crate::parcel::apply_streaming));
+            .add_systems(Last, save_load.before(crate::parcel::apply_streaming).run_if(crate::tourist::playing));
     }
 }
 
@@ -81,6 +83,8 @@ pub struct SaveData {
     pub alert_pos: Option<[f32; 3]>,
     /// Mejor vuelta de la contrarreloj (s).
     pub best_lap_s: Option<f32>,
+    /// Más aura en cada nivel del minijuego.
+    pub best_aura: BTreeMap<String, u32>,
     pub car: Option<SavedCar>,
 }
 
@@ -156,6 +160,7 @@ impl SaveData {
             "alert_level": self.alert_level,
             "alert_pos": self.alert_pos,
             "best_lap_s": self.best_lap_s,
+            "best_aura": self.best_aura,
             "car": self.car.as_ref().map(SavedCar::to_json),
         })
     }
@@ -201,6 +206,7 @@ impl SaveData {
             reserve,
             owned,
             best_lap_s: v.get("best_lap_s").and_then(|b| b.as_f64()).map(|b| b as f32),
+            best_aura: v.get("best_aura").and_then(|b| b.as_object()).into_iter().flatten().filter_map(|(k, a)| Some((k.clone(), u32::try_from(a.as_u64()?).ok()?))).collect(),
             car: v.get("car").and_then(SavedCar::from_json),
             alert_level: (v.get("alert_level")?.as_u64()? as u8).min(5),
             alert_pos: match v.get("alert_pos") {
@@ -223,6 +229,7 @@ struct Me<'w, 's> {
     alert: ResMut<'w, Alert>,
     mine: ResMut<'w, MyCar>,
     best: ResMut<'w, BestLap>,
+    aura: ResMut<'w, BestAura>,
     mission: ResMut<'w, Mission>,
     looks: Option<ResMut<'w, CarLooks>>,
     materials: Option<ResMut<'w, Assets<StandardMaterial>>>,
@@ -264,6 +271,7 @@ impl Me<'_, '_> {
             alert_level: self.alert.0.level,
             alert_pos: self.alert.0.last_position,
             best_lap_s: self.best.0,
+            best_aura: self.aura.0.clone(),
             car,
         })
     }
@@ -294,6 +302,7 @@ impl Me<'_, '_> {
         (self.ammo.mag, self.ammo.reserve, self.ammo.owned) = (d.ammo, d.reserve, d.owned);
         self.ammo.reloading = None;
         self.best.0 = d.best_lap_s;
+        self.aura.0 = d.best_aura.clone();
         // Un encargo a medias no se guarda: se pierde sin cobrar.
         if let Some(m) = &mut self.mission.0 {
             m.left_s = 0.0;
@@ -431,6 +440,7 @@ mod tests {
             alert_level: 2,
             alert_pos: Some([388.0, 0.0, 238.0]),
             best_lap_s: Some(48.5),
+            best_aura: [("seis_siete/Normal".to_string(), 13_400)].into(),
             car: Some(SavedCar {
                 stock: VehicleSpec::SPORT,
                 look: CarLook { color: 4, id: 13 },
@@ -459,6 +469,6 @@ mod tests {
         // Partida de antes de que hubiera chaleco, dinero y hora.
         assert_eq!((d.armor, d.money, d.clock_s), (MAX_ARMOR, Wallet::default().0, Clock::default().0));
         // Y de antes de la armería: con todas las armas y sin coche.
-        assert_eq!((d.owned, d.reserve, d.best_lap_s, d.car), ([true; 3], [MAX_RESERVE; 3], None, None));
+        assert_eq!((d.owned, d.reserve, d.best_lap_s, d.best_aura.len(), d.car), ([true; 3], [MAX_RESERVE; 3], None, 0, None));
     }
 }
