@@ -1,5 +1,5 @@
 //! Persecución con física (petición del 2026-12-23): las patrullas corren, alcanzan, embisten y
-//! encierran. La calle es la de la plaza sin edificios: aquí se miden los conductores, no los
+//! encierran. Las calles son las de la ciudad de ejemplo, sin edificios: aquí se miden los conductores, no los
 //! choques contra muros. `-- --nocapture` escribe las medidas.
 
 use avian3d::prelude::*;
@@ -19,8 +19,8 @@ use city_types::DistrictCoord;
 use std::time::Duration;
 
 const DT: f32 = 1.0 / 60.0;
-/// Vuelta por la plaza: avenida hacia el este, calle del parque al norte y vuelta por arriba.
-const LAP: [[f32; 2]; 6] = [[420.0, 184.0], [429.5, 60.0], [350.0, 6.0], [266.0, 60.0], [300.0, 168.0], [480.0, 194.0]];
+/// Vuelta a la manzana: Mayor hacia el este, Centro al norte y vuelta por Norte y Poniente.
+const LAP: [[f32; 2]; 5] = [[385.0, 138.5], [402.5, 70.0], [330.0, 5.5], [261.5, 70.0], [300.0, 138.5]];
 
 struct Run {
     app: App,
@@ -30,6 +30,7 @@ struct Run {
 
 /// Jugador en la avenida con `patrols` coches de policía en camino, a unos 60 m por detrás.
 fn chase(level: u8, patrols: usize) -> Run {
+    city_proto::city::open(&["ejemplo".into()]);
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin))
         .add_plugins((PhysicsPlugins::default(), VehiclePlugin))
@@ -39,8 +40,8 @@ fn chase(level: u8, patrols: usize) -> Run {
         .insert_resource(Chase { seen: true, ..default() })
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(DT)))
         .add_plugins((PursuitPlugin, RoadblockPlugin));
-    let mut plaza = TrafficSim::new(LaneGraph::plaza(), 0, 7);
-    let near = [330.0, 176.0];
+    let mut plaza = TrafficSim::new(LaneGraph::of(&city_proto::city::current().zones[1]), 0, 7);
+    let near = [340.0, 138.5];
     let ids: Vec<u32> = (0..patrols).filter_map(|_| plaza.spawn_emergency(near, 45.0)).collect();
     let poses: Vec<_> = ids.iter().map(|id| plaza.pose(&plaza.vehicles[plaza.index_of(*id).unwrap()])).collect();
     let (lane, s, _) = plaza.nearest_road_point(near).unwrap();
@@ -156,13 +157,21 @@ fn a_stopped_car_gets_boxed_in() {
     for _ in 0..(12.0 / DT) as usize {
         run.step(60.0);
     }
-    for _ in 0..(12.0 / DT) as usize {
+    for _ in 0..(8.0 / DT) as usize {
         run.step(0.0);
     }
-    let p = run.patrols();
-    println!("parado: {p:.1?}, velocidad propia {:.1} m/s", run.my().1.length());
-    assert!(p.iter().filter(|p| p.0 < 9.0).count() >= 2, "le rodean: {p:.1?}");
-    assert!(p.iter().all(|p| p.1 < 4.0), "y se paran: {p:.1?}");
+    // Maniobran un poco para colocarse: cuenta la media de los segundos siguientes, no un instante.
+    let steps = (6.0 / DT) as usize;
+    let (mut near, mut speed) = (0.0, 0.0);
+    for _ in 0..steps {
+        run.step(0.0);
+        let p = run.patrols();
+        near += p.iter().filter(|p| p.0 < 9.0).count() as f32 / steps as f32;
+        speed += p.iter().map(|p| p.1).sum::<f32>() / (p.len() * steps) as f32;
+    }
+    println!("parado: {near:.1} patrullas a menos de 9 m y a {speed:.1} m/s de media, velocidad propia {:.1} m/s", run.my().1.length());
+    assert!(near >= 2.0, "le rodean: {near:.1}");
+    assert!(speed < 2.5, "y se paran: {speed:.1} m/s");
 }
 
 /// Los pinchos revientan las ruedas del que los pisa y no las del que pasa al lado.

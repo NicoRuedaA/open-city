@@ -21,7 +21,7 @@ Prueba aprobada el 2026-12-18 (`docs/RECURSOS_REUTILIZABLES.md` §7.3): medir la
 
 ## 3. Procedimiento
 Script: `tools/blender/pilot_bonsai_test.py`.
-1. Genera `pilot.ifc` (IFC4, en metros): un elemento IFC por nodo estructural de `assets/parcels/d0_0_m01_01/manifest.toml`, más una puerta y 3 `IfcSpace`.
+1. Genera `pilot.ifc` (IFC4, en metros): un elemento IFC por nodo estructural de `ciudades/ejemplo/parcels/d0_0_m01_01/manifest.toml`, más una puerta y 3 `IfcSpace`.
 2. Lo carga con Bonsai (`bim.load_project`).
 3. Copia cada elemento con el nombre del contrato: `struct_<id>_mesh`, `struct_<id>_col`, `portal_1_*` y `room_vol_<planta>_01`.
 4. Exporta `exterior_lod0.glb`, `collision.glb` e `interior.glb` (glTF +Y arriba).

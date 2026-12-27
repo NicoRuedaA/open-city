@@ -19,6 +19,7 @@
 
 # Contenido (parcelas, registros de distrito, herramientas de Blender).
 /assets/                    @NicoRuedaA
+/ciudades/                  @NicoRuedaA
 /tools/blender/             @NicoRuedaA
 
 # Documentación y RFC.

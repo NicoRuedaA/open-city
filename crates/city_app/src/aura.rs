@@ -1,4 +1,4 @@
-//! Combate de farmear aura en la Plaça d'Espanya: un chaval y un furro frente a frente, haciendo el
+//! Combate de farmear aura, donde diga la ciudad (`show` en `city.toml`): un chaval y un furro frente a frente, haciendo el
 //! «six seven» y otros bailes por turnos, con corro alrededor. No es una pelea: nadie toca a nadie.
 //!
 //! Cada asalto son [`ACTS`], de cuatro en cuatro segundos al compás de la música (120 golpes por
@@ -12,7 +12,10 @@
 //! (decisión 2.40).
 //!
 //! `OC_AURA=0` quita el combate; `OC_AURA_DESDE=<s>` lo empieza por ese segundo del asalto (capturas).
+//! `OC_AURA=impasible`, solo para rodar: hacen el «six seven» a la vez sin parar y no se
+//! asustan. A ellos y al corro no les pasa nada. Con `voladores`, a ellos sí: salen por los aires.
 
+use crate::city::{current, spot};
 use crate::driving::KnockedDown;
 use crate::pedestrian::Panic;
 use crate::rocketbox::{Dance, RocketboxAvatar, RocketboxPed};
@@ -27,14 +30,20 @@ use std::collections::HashMap;
 /// Los que combaten, por su carpeta de `assets/npcs`.
 pub const KID: &str = "Chaval_67";
 pub const FURRY: &str = "Aqua_Paws";
-/// Centro del corro: la explanada entre donde empieza el jugador y el monumento.
-pub const CENTER: Vec3 = Vec3::new(384.0, 0.01, 236.0);
 /// De cada uno al centro (m).
 const APART_M: f32 = 1.45;
 const AUDIENCE_M: f32 = 4.6;
 const AUDIENCE: usize = 8;
+
+/// Centro del corro.
+pub fn center() -> Vec3 {
+    current().file.show.as_ref().map_or(Vec3::ZERO, |s| spot(s.at, 0.01))
+}
+
 /// Hacia donde queda abierto el corro: por ahí llega el jugador.
-const OPEN: Vec3 = Vec3::new(-0.894, 0.0, 0.447);
+fn open() -> Vec3 {
+    current().file.show.as_ref().and_then(|s| spot(s.open, 0.0).try_normalize()).unwrap_or(Vec3::Z)
+}
 
 const BEAT_S: f32 = 0.5;
 const ACT_S: f32 = 4.0;
@@ -82,12 +91,17 @@ impl Fighter {
     }
     pub fn place(self) -> Vec3 {
         // En la línea que ve de lado quien llega por el hueco del corro.
-        let along = Vec3::new(OPEN.z, 0.0, -OPEN.x);
-        CENTER + along * [-APART_M, APART_M][self as usize]
+        let along = Vec3::new(open().z, 0.0, -open().x);
+        center() + along * [-APART_M, APART_M][self as usize]
+    }
+    /// Cómo sale volando al rodar (`OC_AURA=voladores`): dando volteretas hacia quien disparó.
+    pub fn flight(self) -> crate::pedestrian::Launched {
+        let (vel, turns) = [(Vec3::new(-2.5, 8.6, 1.0), 7.5), (Vec3::new(-2.7, 7.8, 1.3), -6.0)][self as usize];
+        crate::pedestrian::Launched { vel, spin: Vec3::Y.cross(vel.with_y(0.0)).normalize() * turns }
     }
     /// Mira al otro, abierto hacia el público para que se vean los gestos.
     pub fn yaw(self) -> f32 {
-        let to = (CENTER - self.place()).normalize() + OPEN * 0.75;
+        let to = (center() - self.place()).normalize() + open() * 0.75;
         to.x.atan2(to.z)
     }
 }
@@ -109,6 +123,8 @@ pub struct Show {
     pub on: bool,
     /// Por qué segundo empieza el primer asalto.
     from_s: f32,
+    /// Los dos a la vez y sin parar (`OC_AURA=impasible`).
+    endless: bool,
 }
 
 /// Número al azar, siempre el mismo para el mismo golpe.
@@ -127,6 +143,9 @@ fn gain(round: u32, beat: u32, side: usize) -> u32 {
 
 impl Show {
     fn act(&self) -> usize {
+        if self.endless {
+            return ACTS.len() - 2;
+        }
         ((self.clock / ACT_S) as usize).min(ACTS.len() - 1)
     }
     /// Quien va por delante; si empatan, el chaval, que es más pequeño.
@@ -158,12 +177,12 @@ impl Show {
         }
         if !self.on {
             let clock = std::mem::take(&mut self.from_s);
-            *self = Self { round: self.round + 1, clock, beats: (clock / BEAT_S) as u32, flash: [1.0; 2], on: true, ..default() };
+            *self = Self { round: self.round + 1, clock, beats: (clock / BEAT_S) as u32, flash: [1.0; 2], on: true, endless: self.endless, ..default() };
         }
         let act = self.act();
         self.clock += dt;
         if self.clock >= ROUND_S {
-            *self = Self { round: self.round + 1, clock: self.clock - ROUND_S, power: self.power, flash: self.flash, on: true, ..default() };
+            *self = Self { round: self.round + 1, clock: self.clock - ROUND_S, power: self.power, flash: self.flash, on: true, endless: self.endless, ..default() };
         }
         if self.act() == ACTS.len() - 1 && act != self.act() {
             self.flash[self.leader() as usize] = 1.0;
@@ -200,21 +219,31 @@ impl Show {
     }
 }
 
-/// Dónde se pone el corro: en arco, con el hueco hacia [`OPEN`].
+/// Dónde se pone el corro: en arco, con el hueco hacia [`open`].
 pub fn audience() -> Vec<Vec3> {
-    let back = (-OPEN.x).atan2(-OPEN.z);
+    let back = (-open().x).atan2(-open().z);
     (0..AUDIENCE)
         .map(|k| {
             let turn = back + (k as f32 / (AUDIENCE - 1) as f32 - 0.5) * 230f32.to_radians();
             // Nadie hace un círculo perfecto.
             let r = AUDIENCE_M + [0.0, 0.5, -0.2, 0.3][k % 4];
-            CENTER + Vec3::new(turn.sin(), 0.0, turn.cos()) * r
+            center() + Vec3::new(turn.sin(), 0.0, turn.cos()) * r
         })
         .collect()
 }
 
 pub fn enabled() -> bool {
-    !std::env::var("OC_AURA").is_ok_and(|v| v == "0")
+    current().file.show.is_some() && !std::env::var("OC_AURA").is_ok_and(|v| v == "0")
+}
+
+/// Rodando: nada los saca del baile.
+pub fn unmoved() -> bool {
+    std::env::var("OC_AURA").is_ok_and(|v| v == "impasible" || v == "voladores")
+}
+
+/// Rodando: el primer estallido los manda por los aires.
+pub fn flying() -> bool {
+    std::env::var("OC_AURA").is_ok_and(|v| v == "voladores")
 }
 
 /// Trozo de aura: de quién es y si es del suelo, la de detrás o la de delante.
@@ -255,7 +284,7 @@ impl Plugin for AuraPlugin {
             return;
         }
         let from_s = std::env::var("OC_AURA_DESDE").ok().and_then(|v| v.parse().ok()).map_or(0.0, |v: f32| v.rem_euclid(ROUND_S));
-        app.insert_resource(Show { from_s, ..default() })
+        app.insert_resource(Show { from_s, endless: unmoved(), ..default() })
             .init_resource::<Ink>()
             .add_systems(Startup, (spawn_glow, spawn_board))
             .add_systems(Update, (perform, glow, fly, beat, board).chain().run_if(crate::hud::not_paused));
@@ -304,7 +333,7 @@ fn spawn_glow(
             Name::new("aura: luz"),
             GlowLight(who),
             PointLight { color: who.tint(), intensity: 0.0, range: 9.0, radius: 0.3, shadow_maps_enabled: false, ..default() },
-            Transform::from_translation(who.place() + OPEN * 0.7 + Vec3::Y * 1.3),
+            Transform::from_translation(who.place() + open() * 0.7 + Vec3::Y * 1.3),
         ));
     }
 }
@@ -324,8 +353,14 @@ fn perform(
     let before = (show.clock, show.flash);
     let ready = fighters.iter().filter(|(who, t, ped, _, scared, down)| !scared && !down && ped.flee == Vec3::ZERO && t.translation.distance(who.place()) < 0.3).count() == 2;
     let hits = show.advance(time.delta_secs(), ready);
+    // A quien derriban se le apaga el aura en el acto.
+    for (who, .., down) in &fighters {
+        if down {
+            (show.power[*who as usize], show.flash[*who as usize]) = (0.0, 0.0);
+        }
+    }
     let eye = cam.single().map(|t| t.translation).ok();
-    let distance = eye.map_or(f32::INFINITY, |eye| eye.distance(CENTER));
+    let distance = eye.map_or(f32::INFINITY, |eye| eye.distance(center()));
     // El destello se oye al empezar y al ganar.
     if let Some(bank) = bank
         && (0..2).any(|k| show.flash[k] > before.1[k] && show.flash[k] > 0.9)
@@ -357,7 +392,7 @@ fn perform(
     for (who, more) in hits {
         let big = more >= 6700;
         let side = (dice(show.round, show.beats, who as usize + 7) % 100) as f32 / 100.0 - 0.5;
-        let at = who.place() + Vec3::Y * (who.tall() + 0.35) + OPEN * 0.2 + OPEN.cross(Vec3::Y) * side * 0.9;
+        let at = who.place() + Vec3::Y * (who.tall() + 0.35) + open() * 0.2 + open().cross(Vec3::Y) * side * 0.9;
         pop(format!("+{more}"), if big { 0.42 } else { 0.20 }, who, at, Vec3::Y * if big { 0.55 } else { 0.8 }, if big { 1.6 } else { 0.95 });
     }
     // «Six» con la mano derecha arriba y «seven» con la izquierda.
@@ -385,7 +420,7 @@ fn glow(
 ) {
     let (Some(mut materials), Ok(cam)) = (materials, cam.single()) else { return };
     let night = amb.map_or(0.0, |a| a.night);
-    let seen = cam.translation.distance(CENTER) < 90.0;
+    let seen = cam.translation.distance(center()) < 90.0;
     for (Glow(who, layer), mut t, mut vis, material) in &mut layers {
         let (power, flash) = (show.power[*who as usize], show.flash[*who as usize]);
         let on = seen && (power > 0.02 || flash > 0.0);
@@ -394,7 +429,7 @@ fn glow(
             continue;
         }
         if *layer != Layer::Ground {
-            let to = (cam.translation - who.place()).with_y(0.0).normalize_or(OPEN);
+            let to = (cam.translation - who.place()).with_y(0.0).normalize_or(open());
             // Una detrás y otra delante: el cuerpo queda dentro.
             let y = t.translation.y;
             t.translation = (who.place() + to * if *layer == Layer::Back { -0.32 } else { 0.42 }).with_y(y);
@@ -453,7 +488,7 @@ fn beat(
     mut was: Local<(f32, f32)>,
 ) {
     let (Some(bank), Ok(cam)) = (bank, cam.single()) else { return };
-    let d = cam.translation.distance(CENTER);
+    let d = cam.translation.distance(center());
     let level = if show.on { 0.34 / (1.0 + (d / 8.0).powi(2)) } else { 0.0 };
     was.1 += (level - was.1) * 0.12;
     // Entra siempre al principio de su vuelta, y así va a compás con los bailes.
@@ -536,7 +571,7 @@ fn board(
 ) {
     let Ok(mut vis) = root.single_mut() else { return };
     let busy = alert.is_some_and(|a| a.0.level > 0) || mission.is_some_and(|m| m.0.is_some()) || driving.is_some_and(|d| d.0.is_some());
-    let on = show.on && !busy && player.single().is_ok_and(|t| t.translation().distance(CENTER) < 16.0);
+    let on = show.on && !busy && player.single().is_ok_and(|t| t.translation().distance(center()) < 16.0);
     vis.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
     if !on {
         return;
@@ -647,10 +682,10 @@ mod tests {
         let places = audience();
         assert_eq!(places.len(), AUDIENCE);
         for (i, at) in places.iter().enumerate() {
-            assert!((4.0..5.5).contains(&at.distance(CENTER)));
+            assert!((4.0..5.5).contains(&at.distance(center())));
             // Ni en los setos del monumento.
-            assert!(((at.x - 388.0) / 27.5).powi(2) + ((at.z - 212.0) / 18.5).powi(2) > 1.05, "{at} está en el seto");
-            assert!((*at - CENTER).normalize().dot(OPEN) < 0.55, "{i} tapa la entrada");
+            assert!(current().id != "palma" || ((at.x - 388.0) / 27.5).powi(2) + ((at.z - 212.0) / 18.5).powi(2) > 1.05, "{at} está en el seto");
+            assert!((*at - center()).normalize().dot(open()) < 0.55, "{i} tapa la entrada");
             assert!(places.iter().skip(i + 1).all(|other| other.distance(*at) > 1.2));
             assert!(Fighter::BOTH.iter().all(|who| who.place().distance(*at) > 2.0));
         }

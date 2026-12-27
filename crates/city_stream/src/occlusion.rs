@@ -22,6 +22,17 @@ impl WorldAabb {
     pub fn contains(&self, p: [f32; 3]) -> bool {
         (0..3).all(|i| p[i] >= self.min[i] && p[i] <= self.max[i])
     }
+    /// Dentro de la caja o a menos de `m` metros de cada cara.
+    fn near(&self, p: [f32; 3], m: f32) -> bool {
+        (0..3).all(|i| p[i] >= self.min[i] - m && p[i] <= self.max[i] + m)
+    }
+    /// Caja que abarca las dos.
+    fn joined(&self, other: &Self) -> Self {
+        Self {
+            min: [0, 1, 2].map(|i| self.min[i].min(other.min[i])),
+            max: [0, 1, 2].map(|i| self.max[i].max(other.max[i])),
+        }
+    }
     pub fn center(&self) -> [f32; 3] {
         [0, 1, 2].map(|i| (self.min[i] + self.max[i]) / 2.0)
     }
@@ -64,6 +75,25 @@ pub fn reachable_rooms(start: Option<u32>, open_edges: &[RoomEdge]) -> BTreeSet<
     seen.into_iter().flatten().collect()
 }
 
+/// Los volúmenes de dos habitaciones vecinas no se tocan: los separa el forjado (10 cm) o el
+/// tabique (hasta 47 cm). Hueco máximo que se considera entre dos habitaciones (m).
+const BETWEEN_ROOMS_M: f32 = 0.5;
+
+/// Habitación desde la que mira el observador. Al subir una escalera o cruzar una puerta pasa
+/// por el grosor del forjado o del tabique, que no es de ninguna: si queda entre dos, vale
+/// cualquiera de ellas. Si no, está al otro lado de la fachada: en la calle.
+fn viewer_room(rooms: impl Iterator<Item = (u32, WorldAabb)> + Clone, p: [f32; 3]) -> Option<u32> {
+    if let Some((id, _)) = rooms.clone().find(|(_, b)| b.contains(p)) {
+        return Some(id);
+    }
+    let close = rooms.filter(|(_, b)| b.near(p, BETWEEN_ROOMS_M));
+    close
+        .clone()
+        .enumerate()
+        .find(|(i, (_, a))| close.clone().skip(i + 1).any(|(_, b)| a.joined(&b).contains(p)))
+        .map(|(_, (id, _))| id)
+}
+
 /// Firma de todo lo que decide la visibilidad por habitación: habitación
 /// de la cámara, puertas (guardadas y sujetas) y brecha por parcela, más
 /// el censo de volúmenes/enlaces/contenido. Si no cambia, el resultado es
@@ -90,6 +120,9 @@ pub fn update_room_visibility(
     let cam = viewer.0.map(|v| v as f32);
     let room_of = |parcel: ParcelId, p: [f32; 3]| {
         rooms.iter().find(|(r, b)| r.parcel == parcel && b.contains(p)).map(|(r, _)| r.id)
+    };
+    let cam_room = |parcel: ParcelId| {
+        viewer_room(rooms.iter().filter(|(r, _)| r.parcel == parcel).map(|(r, b)| (r.id, *b)), cam)
     };
     // Asignar contenido nuevo a su habitación.
     let mut assigned_any = false;
@@ -123,7 +156,7 @@ pub fn update_room_visibility(
                     .nodes()
                     .iter()
                     .any(|n| n.state == city_types::NodeState::Collapsed && !n.is_ground_anchor);
-                (*id, room_of(*id, cam), doors_hash, breached)
+                (*id, cam_room(*id), doors_hash, breached)
             })
             .collect(),
         holds_hash,
@@ -152,7 +185,7 @@ pub fn update_room_visibility(
             }
         }
         edges.extend(ends.values().filter_map(|[a, b]| Some((Some((*a)?), Some((*b)?)))));
-        let mut rooms_visible = reachable_rooms(room_of(*id, cam), &edges);
+        let mut rooms_visible = reachable_rooms(cam_room(*id), &edges);
         // Brecha en la envolvente (destrucción): el interior se ve desde
         // fuera por el hueco, así que todas las habitaciones de la parcela
         // cuentan como alcanzables. Sin esto, tras el hueco solo se veía
@@ -213,6 +246,29 @@ pub fn tag_interior_content(
 mod tests {
     use super::*;
 
+    #[test]
+    fn climbing_the_stairs_never_leaves_the_house() {
+        // Medidas del edificio del tráiler: la planta baja acaba a 3,20 m y la primera empieza a 3,30.
+        let rooms = [
+            (1, WorldAabb { min: [339.4, 0.0, 240.0], max: [363.2, 3.2, 252.7] }),
+            (2, WorldAabb { min: [339.4, 3.3, 240.0], max: [363.2, 6.5, 252.7] }),
+            (3, WorldAabb { min: [343.1, 0.0, 229.8], max: [347.7, 3.2, 239.5] }),
+        ];
+        let at = |p| viewer_room(rooms.into_iter(), p);
+        for cm in 0..=600 {
+            assert!(at([348.0, cm as f32 / 100.0, 241.0]).is_some(), "a {cm} cm de altura se queda sin sala");
+        }
+        // El grosor del tabique, al cruzar la puerta.
+        for cm in 23_900..=24_050 {
+            assert!(at([345.0, 1.7, cm as f32 / 100.0]).is_some(), "en z = {cm} cm se queda sin sala");
+        }
+        assert_eq!(at([348.0, 3.0, 241.0]), Some(1));
+        assert_eq!(at([348.0, 3.4, 241.0]), Some(2));
+        // En la calle, pegado a la fachada o lejos, sigue siendo la calle.
+        assert_eq!(at([339.2, 1.7, 246.0]), None);
+        assert_eq!(at([339.2, 3.25, 246.0]), None);
+        assert_eq!(at([330.0, 3.25, 246.0]), None);
+    }
     #[test]
     fn reachability() {
         let stairs = [(Some(1), Some(2)), (Some(2), Some(3))];

@@ -41,7 +41,7 @@ Criterio: interior = presupuesto de `LOD0`; colisión = 10 % de `LOD0`; nodos = 
 
 ## 3. Estructura de una Carpeta de Parcela
 ```text
-assets/parcels/d0_0_m01_01/
+ciudades/<ciudad>/parcels/d0_0_m01_01/
 ├── manifest.toml        # Coordenadas (district, module), size, facing, autor, licencia SPDX,
 │                        # procedencia, BuildingSource, grafo StructuralNode y portales
 ├── exterior_lod0.glb    # Fachada detallada + sub-mallas destructibles etiquetadas

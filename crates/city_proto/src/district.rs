@@ -1,4 +1,4 @@
-//! Registro de distrito `assets/districts/d<x>_<z>.toml` (documento 05 §5; cotas, documento 03 §1.4).
+//! Registro de distrito `ciudades/<ciudad>/districts/d<x>_<z>.toml` (documento 05 §5; cotas, documento 03 §1.4).
 //! Esquema definido el 2026-12-18 (docs/DECISIONES_FASE1.md, decisión 2.24).
 
 use crate::manifest::ManifestSize;
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn repository_registry_is_valid() {
-        let s = include_str!("../../../assets/districts/d0_0.toml");
+        let s = include_str!("../../../ciudades/ejemplo/districts/d0_0.toml");
         let r = DistrictRegistry::from_toml(s).unwrap();
         r.validate("d0_0.toml").unwrap();
         let pilot = r.find([1, 1]).unwrap();
@@ -143,7 +143,7 @@ mod tests {
     fn rejects_bad_entries() {
         assert_eq!(parse_date("2027-02-29"), None);
         assert_eq!(parse_date("2028-02-29"), Some((2028, 2, 29)));
-        let mut r = DistrictRegistry::from_toml(include_str!("../../../assets/districts/d0_0.toml")).unwrap();
+        let mut r = DistrictRegistry::from_toml(include_str!("../../../ciudades/ejemplo/districts/d0_0.toml")).unwrap();
         assert!(matches!(r.validate("d0_1.toml"), Err(RegistryError::FileMismatch { .. })));
         let mut dup = r.parcels[0].clone();
         dup.module = [r.parcels[0].module[0] + 1, r.parcels[0].module[1]];

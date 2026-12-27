@@ -91,6 +91,28 @@ Seguridad: el complemento ejecuta código Python dentro de Blender a petición d
 ## 7. Comprobación final
 | Comprobación | Resultado esperado |
 | :--- | :--- |
-| `cargo test --workspace` | 24 tests superados |
-| `cargo run -p city_app` | Ventana «Open City» en la Plaça d'Espanya (distrito 1); piloto antiguo con `OC_START="32,14"` |
+| `cargo test --workspace` | Todos los tests superados |
+| `cargo run -p city_app` | Ventana «Open City» en la ciudad de ejemplo (o en Palma, si está instalada) |
 | `claude mcp list` | `blender` conectado |
+
+## 8. Partidas, ajustes y variables
+Los ajustes (`ajustes.json`), la ciudad elegida (`ciudad.txt`) y las partidas (`partidas/<ciudad>/`, con `partida.json` y `chunk_<x>_<z>.ocsv`) van en la carpeta de cada usuario:
+
+| Sistema | Carpeta |
+| :--- | :--- |
+| Linux | `$XDG_DATA_HOME/open-city` o `~/.local/share/open-city` |
+| Windows | `%APPDATA%\open-city` |
+| macOS | `~/Library/Application Support/open-city` |
+
+Si Palma no tiene partida ahí, se busca donde se guardaba antes (suelta en esa misma carpeta y, si no, en `./saves`); esas nunca se modifican ni se borran.
+
+| Variable | Qué hace |
+| :--- | :--- |
+| `OC_SAVES=<carpeta>` | Partidas y ajustes en otra carpeta |
+| `OC_CIUDAD=<carpeta>` | Abre esa ciudad ([CIUDADES.md](CIUDADES.md)). Sin ella: la elegida en el menú, `palma` si está o `ejemplo` |
+| `OC_CIUDADES=<carpeta>` | Dónde están las ciudades (por defecto, `ciudades/`) |
+| `OC_TITULO=0` | Entra a jugar sin pantalla de inicio |
+| `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes` | Arranca con esa pantalla abierta, para capturas |
+| `OC_CALIDAD=baja\|media\|alta` | Fija la calidad gráfica sin guardarla |
+| `OC_PRUEBA=guardado` con `OC_PRUEBA_CASOS=rompe` y después `=carga` | Rompe, guarda y carga; la segunda, en otro arranque. Las dos con la misma `OC_SAVES`. Resultado en `logs/guardado-*.txt` |
+| `OC_PRUEBA=menus OC_PANTALLA=inicio` | Recorre los menús con pulsaciones y clics. Resultado en `logs/menus.txt`. Con `OC_PRUEBA_CASOS=ciudad`, Palma abierta y `OC_SAVES` en una carpeta vacía, cambia de ciudad y sigue en la otra |

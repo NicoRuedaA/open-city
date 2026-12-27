@@ -3,6 +3,7 @@
 //! cercano para a los coches y a las personas.
 
 use super::Builder;
+use city_proto::city::{Rect, Skyline};
 use crate::shape::{chance, linear, Shape};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
@@ -10,13 +11,6 @@ use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-/// Zona ya construida (los dos distritos y sus calles), con margen.
-const BUILT: (Vec2, Vec2) = (Vec2::new(-14.0, -16.0), Vec2::new(526.0, 288.0));
-/// Hasta dónde llegan las manzanas.
-const CITY: (Vec2, Vec2) = (Vec2::new(-620.0, -640.0), Vec2::new(1140.0, 900.0));
-/// Final de la avenida y su dirección.
-const AVENUE_END: Vec2 = Vec2::new(506.0, 195.27);
-const AVENUE_DIR: Vec2 = Vec2::new(0.99264, 0.12107);
 const BLOCK: f32 = 62.0;
 const STREET: f32 = 13.0;
 /// Metros que ocupa la textura de ventanas: 4 vanos por 4 plantas.
@@ -152,43 +146,58 @@ fn house(walls: &mut Shape, plain: &mut Shape, tf: Transform, w: f32, d: f32, fl
     }
 }
 
-pub(super) fn skyline(b: &mut Builder) {
+/// Suelo hasta el horizonte y, si la ciudad los pide, casas y montes.
+pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>) {
+    let mut ground = Shape::default();
+    let g = 2600.0;
+    ground.quad([Vec3::new(-g, -0.14, g), Vec3::new(g, -0.14, g), Vec3::new(g, -0.14, -g), Vec3::new(-g, -0.14, -g)], None, [1.0; 3]);
+    let tiles = b.pal.baldosa.clone();
+    b.backdrop(tiled(ground), &tiles);
+    let Some(view) = view else { return };
+    let corners = |[x0, z0, x1, z1]: Rect| (Vec2::new(x0, z0), Vec2::new(x1, z1));
+    let (built, reach) = (corners(view.built), corners(view.reach));
+    let center = Vec2::from(view.center);
+    // Final de la avenida y su dirección.
+    let avenue = view.avenue.as_ref().map(|a| (Vec2::from(a.from), Vec2::from(a.direction).normalize()));
+    // ¿Taparía la avenida algo de `half` metros puesto en `c`?
+    let in_the_way = |c: Vec2, behind: f32, half: f32| avenue.is_some_and(|(end, dir)| (c - end).dot(dir) > -behind && (c - end).dot(dir.perp()).abs() < half);
     let mut shapes = [Shape::default(), Shape::default(), Shape::default()];
     let [walls, plain, far] = &mut shapes;
     let mut solid: Vec<(Vec3, Vec3, Quat)> = Vec::new();
     // La avenida sigue: dos filas de casas a sus lados.
-    let side = Vec2::new(-AVENUE_DIR.y, AVENUE_DIR.x);
-    let turn = Quat::from_rotation_y(-AVENUE_DIR.y.atan2(AVENUE_DIR.x));
-    for s in [-1.0f32, 1.0] {
-        let mut along = 24.0;
-        for i in 0..22u32 {
-            let seed = 9000 + i * 11 + if s > 0.0 { 700 } else { 0 };
-            let w = 15.0 + 3.0 * (chance(seed + 8) * 4.0).floor();
-            let c = AVENUE_END + AVENUE_DIR * (along + w / 2.0) + side * s * 24.5;
-            along += w + if i % 4 == 3 { 11.0 } else { 0.0 };
-            let floors = 5 + (chance(seed + 9) * 3.5) as u32;
-            house(walls, plain, Transform::from_xyz(c.x, -0.1, c.y).with_rotation(turn), w, 15.0, floors, seed);
-            if i < 3 {
-                solid.push((Vec3::new(c.x, 10.0, c.y), Vec3::new(w, 20.0, 15.0), turn));
+    if let Some((end, dir)) = avenue {
+        let side = dir.perp();
+        let turn = Quat::from_rotation_y(-dir.y.atan2(dir.x));
+        for s in [-1.0f32, 1.0] {
+            let mut along = 24.0;
+            for i in 0..22u32 {
+                let seed = 9000 + i * 11 + if s > 0.0 { 700 } else { 0 };
+                let w = 15.0 + 3.0 * (chance(seed + 8) * 4.0).floor();
+                let c = end + dir * (along + w / 2.0) + side * s * 24.5;
+                along += w + if i % 4 == 3 { 11.0 } else { 0.0 };
+                let floors = 5 + (chance(seed + 9) * 3.5) as u32;
+                house(walls, plain, Transform::from_xyz(c.x, -0.1, c.y).with_rotation(turn), w, 15.0, floors, seed);
+                if i < 3 {
+                    solid.push((Vec3::new(c.x, 10.0, c.y), Vec3::new(w, 20.0, 15.0), turn));
+                }
             }
         }
     }
     // Manzanas en cuadrícula, con casas pegadas por los cuatro lados.
     let step = BLOCK + STREET;
-    let (nx, nz) = (((CITY.1.x - CITY.0.x) / step) as i32, ((CITY.1.y - CITY.0.y) / step) as i32);
+    let (nx, nz) = (((reach.1.x - reach.0.x) / step) as i32, ((reach.1.y - reach.0.y) / step) as i32);
     for gx in 0..nx {
         for gz in 0..nz {
-            let c = CITY.0 + Vec2::new(gx as f32 + 0.5, gz as f32 + 0.5) * step;
+            let c = reach.0 + Vec2::new(gx as f32 + 0.5, gz as f32 + 0.5) * step;
             let h = BLOCK / 2.0;
             let (lo, hi) = (c - h, c + h);
-            if lo.x < BUILT.1.x && hi.x > BUILT.0.x && lo.y < BUILT.1.y && hi.y > BUILT.0.y {
+            if lo.x < built.1.x && hi.x > built.0.x && lo.y < built.1.y && hi.y > built.0.y {
                 continue;
             }
-            let to = c - AVENUE_END;
-            if to.dot(AVENUE_DIR) > -20.0 && to.dot(side).abs() < h + 38.0 {
+            if in_the_way(c, 20.0, h + 38.0) {
                 continue;
             }
-            let near = (c - (BUILT.0 + BUILT.1) / 2.0).abs() - (BUILT.1 - BUILT.0) / 2.0;
+            let near = (c - (built.0 + built.1) / 2.0).abs() - (built.1 - built.0) / 2.0;
             let near = near.max_element() < 160.0;
             let seed = (gx * 97 + gz * 1013) as u32;
             if !near {
@@ -220,9 +229,8 @@ pub(super) fn skyline(b: &mut Builder) {
     for i in 0..9u32 {
         let a = i as f32 * 0.7 + chance(i * 5) * 0.4;
         let r = 420.0 + 260.0 * chance(i * 9 + 2);
-        let c = Vec2::new(256.0, 130.0) + Vec2::new(a.cos(), a.sin()) * r;
-        let to = c - AVENUE_END;
-        if to.dot(AVENUE_DIR) > 0.0 && to.dot(side).abs() < 45.0 {
+        let c = center + Vec2::new(a.cos(), a.sin()) * r;
+        if in_the_way(c, 0.0, 45.0) {
             continue;
         }
         house(walls, far, Transform::from_xyz(c.x, -0.1, c.y), 18.0, 18.0, 11 + (chance(i * 3) * 5.0) as u32, i * 71 + 5);
@@ -232,21 +240,21 @@ pub(super) fn skyline(b: &mut Builder) {
     let wall = b.materials.add(StandardMaterial { base_color_texture: Some(texture), perceptual_roughness: 0.9, reflectance: 0.3, ..default() });
     let smooth = b.materials.add(StandardMaterial { perceptual_roughness: 0.92, reflectance: 0.3, ..default() });
     let [walls, plain, far] = shapes;
-    for (s, m) in [(walls, &wall), (plain, &smooth), (far, &smooth), (hills(), &smooth)] {
+    let hills = if view.hills { hills(center) } else { Shape::default() };
+    for (s, m) in [(walls, &wall), (plain, &smooth), (far, &smooth), (hills, &smooth)] {
         b.backdrop(s.into_mesh(), m);
     }
     for (c, s, r) in solid {
         b.raised.push((c, s, r));
     }
 
-    // Suelo: asfalto gastado hasta el horizonte, y encima la avenida.
-    let mut ground = Shape::default();
-    let g = 2600.0;
-    ground.quad([Vec3::new(-g, -0.14, g), Vec3::new(g, -0.14, g), Vec3::new(g, -0.14, -g), Vec3::new(-g, -0.14, -g)], None, [1.0; 3]);
+    // La avenida, encima del suelo.
+    let Some((end, dir)) = avenue else { return };
+    let side = dir.perp();
     let mut lane = Shape::default();
     let mut paint = Shape::default();
     let p = |along: f32, off: f32, y: f32| {
-        let q = AVENUE_END + AVENUE_DIR * along + side * off;
+        let q = end + dir * along + side * off;
         Vec3::new(q.x, y, q.y)
     };
     let strip = |s: &mut Shape, a: (f32, f32), o: (f32, f32), y: f32| s.quad([p(a.0, o.1, y), p(a.1, o.1, y), p(a.1, o.0, y), p(a.0, o.0, y)], None, [1.0; 3]);
@@ -260,20 +268,21 @@ pub(super) fn skyline(b: &mut Builder) {
     for off in [-8.2f32, 8.2, -1.0, 1.0] {
         strip(&mut paint, (6.0, 560.0), (off - 0.07, off + 0.07), -0.07);
     }
-    let tiled = |mut s: Shape, tile: f32| {
-        for uv in &mut s.uv {
-            *uv = [uv[0] / tile, uv[1] / tile];
-        }
-        s.into_mesh()
-    };
-    let (tarmac, tiles) = (b.pal.asfalto.clone(), b.pal.baldosa.clone());
-    b.backdrop(tiled(ground, 5.0), &tiles);
-    b.backdrop(tiled(lane, 5.0), &tarmac);
+    let tarmac = b.pal.asfalto.clone();
+    b.backdrop(tiled(lane), &tarmac);
     b.backdrop(paint.into_mesh(), &smooth);
 }
 
-/// Sierra de Tramuntana al norte y oeste; lomas bajas hacia el mar.
-fn hills() -> Shape {
+/// Malla con la textura repetida cada 5 m.
+fn tiled(mut s: Shape) -> Mesh {
+    for uv in &mut s.uv {
+        *uv = [uv[0] / 5.0, uv[1] / 5.0];
+    }
+    s.into_mesh()
+}
+
+/// Sierra al norte y oeste; lomas bajas hacia el sur.
+fn hills(center: Vec2) -> Shape {
     let mut s = Shape::default();
     const N: usize = 180;
     const R: [f32; 4] = [1500.0, 1850.0, 2150.0, 2500.0];
@@ -285,7 +294,7 @@ fn hills() -> Shape {
     };
     let at = |i: usize, k: usize| {
         let a = i as f32 * std::f32::consts::TAU / N as f32;
-        Vec3::new(256.0 + a.cos() * R[k], ridge(a, k) - 0.5, 128.0 + a.sin() * R[k])
+        Vec3::new(center.x + a.cos() * R[k], ridge(a, k) - 0.5, center.y + a.sin() * R[k])
     };
     for i in 0..N {
         for k in 0..3 {
@@ -324,7 +333,7 @@ mod tests {
 
     #[test]
     fn hills_face_the_city() {
-        let s = hills();
+        let s = hills(Vec2::new(256.0, 128.0));
         for (p, n) in s.pos.iter().zip(&s.nor).step_by(4) {
             assert!(n[1] >= 0.0, "ladera del revés en {p:?}");
         }

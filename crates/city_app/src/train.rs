@@ -1,27 +1,40 @@
-//! Tren de Sóller: va y viene por la vía oeste de la estación. Si le pega una
+//! Tren: va y viene por la vía de la ciudad (`train` en `city.toml`). Si le pega una
 //! explosión frena y se queda parado en la vía; con daño de sobra, arde.
 
 use crate::blast::Wreck;
 use crate::driving::VehicleDamage;
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use city_proto::city::Train;
 
-/// Centro del convoy en z, velocidad con signo y destino.
+/// Centro del convoy en metros desde el principio de la vía, velocidad con signo y destino.
 #[derive(Resource)]
 struct TrainState {
-    z: f32,
+    at: f32,
     v: f32,
     target: usize,
     dwell: f32,
 }
 
-impl Default for TrainState {
-    fn default() -> Self {
-        Self { z: TARGETS[0], v: 0.0, target: 0, dwell: 6.0 }
+impl TrainState {
+    fn start(track: &Train) -> Self {
+        Self { at: track.stops[0].at_m, v: 0.0, target: 0, dwell: track.stops[0].wait_s }
     }
 }
 
-/// Coche del tren, con su desplazamiento en z respecto al centro del convoy.
+/// La vía de la ciudad, si tiene.
+fn track() -> Option<&'static Train> {
+    crate::city::current().file.train.as_ref()
+}
+
+/// Punto de la vía a `m` metros del principio, y el giro del convoy, que mira hacia el principio.
+fn pose(track: &Train, m: f32) -> (Vec3, Quat) {
+    let (from, to) = (crate::city::spot(track.from, 1.7), crate::city::spot(track.to, 1.7));
+    let dir = (to - from).normalize_or(Vec3::Z);
+    (from + dir * m, Transform::default().looking_to(-dir, Vec3::Y).rotation)
+}
+
+/// Coche del tren, con su desplazamiento por la vía respecto al centro del convoy.
 #[derive(Component)]
 pub struct TrainCar {
     offset: f32,
@@ -29,8 +42,6 @@ pub struct TrainCar {
     lean: f32,
 }
 
-/// Destinos del tren en z: andén, extremo sur, andén, extremo norte.
-const TARGETS: [f32; 4] = [64.0, 88.0, 64.0, 40.0];
 /// Por debajo de esta salud en algún coche, el tren ya no anda.
 const STOPS_BELOW: f32 = 0.88;
 /// Frenada de emergencia (m/s²).
@@ -39,16 +50,12 @@ const BRAKE: f32 = 2.2;
 const REPLACED_S: f32 = 120.0;
 const SMOKES_S: f32 = 25.0;
 
-/// Vía oeste de la estación: de (370, −2) a (368, 122), junto al andén.
-fn track_x(z: f32) -> f32 {
-    370.0 - 2.0 * (z + 2.0) / 124.0
-}
-
 pub struct TrainPlugin;
 
 impl Plugin for TrainPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TrainState>()
+        let Some(track) = track() else { return };
+        app.insert_resource(TrainState::start(track))
             .add_systems(Startup, spawn_train)
             .add_systems(FixedUpdate, step_train.run_if(crate::diag::ia_encendida))
             .add_systems(Update, burnt_train.run_if(crate::hud::not_paused));
@@ -56,18 +63,19 @@ impl Plugin for TrainPlugin {
 }
 
 /// Cuatro coches-tranvía Meshy de Nico de 7,6 m (con pantógrafo, 5,3 m de
-/// alto total) en convoy, el automotor al norte mirando al norte (−Z).
+/// alto total) en convoy, el automotor hacia el principio de la vía.
 fn spawn_train(mut commands: Commands, assets: Res<AssetServer>) {
+    let Some(track) = track() else { return };
     for (i, offset) in [-12.0f32, -4.0, 4.0, 12.0].into_iter().enumerate() {
-        let z = TARGETS[0] + offset;
+        let (at, turn) = pose(track, track.stops[0].at_m + offset);
         let entity = commands
             .spawn((
-                Name::new(if i == 0 { "automotor de Sóller".to_string() } else { format!("coche de Sóller {i}") }),
+                Name::new(if i == 0 { "automotor del tren".to_string() } else { format!("coche del tren {i}") }),
                 TrainCar { offset, lean: 0.0 },
                 VehicleDamage::default(),
                 RigidBody::Kinematic,
                 Collider::cuboid(2.35, 3.4, 7.6),
-                Transform::from_xyz(track_x(z), 1.7, z).with_rotation(Quat::from_rotation_y(-0.016)),
+                Transform::from_translation(at).with_rotation(turn),
                 Visibility::default(),
             ))
             .id();
@@ -78,42 +86,41 @@ fn spawn_train(mut commands: Commands, assets: Res<AssetServer>) {
     }
 }
 
-/// Va y viene parando en el andén (z 64) y en los extremos, con aceleración y
-/// frenada suaves. Averiado, frena y ahí se queda.
+/// Va de parada en parada, con aceleración y frenada suaves. Averiado, frena y ahí se queda.
 fn step_train(time: Res<Time>, mut train: ResMut<TrainState>, mut cars: Query<(&mut TrainCar, &mut Transform, &VehicleDamage, Has<Wreck>)>) {
+    let Some(track) = track() else { return };
     let dt = time.delta_secs().min(0.05);
     if cars.iter().any(|(_, _, d, _)| d.health < STOPS_BELOW) {
         train.v -= train.v.clamp(-BRAKE * dt, BRAKE * dt);
-        train.z += train.v * dt;
+        train.at += train.v * dt;
     } else if train.dwell > 0.0 {
         train.dwell -= dt;
         train.v = 0.0;
         if train.dwell <= 0.0 {
-            train.target = (train.target + 1) % TARGETS.len();
+            train.target = (train.target + 1) % track.stops.len();
         }
     } else {
-        let goal = TARGETS[train.target];
-        let dist = goal - train.z;
+        let stop = &track.stops[train.target];
+        let dist = stop.at_m - train.at;
         let desired = dist.signum() * (2.0 * 0.45 * dist.abs()).sqrt().min(5.5);
         let dv = (desired - train.v).clamp(-0.45 * dt, 0.45 * dt);
         train.v += dv;
-        train.z += train.v * dt;
+        train.at += train.v * dt;
         if dist.abs() < 0.35 && train.v.abs() < 0.25 {
-            train.z = goal;
+            train.at = stop.at_m;
             train.v = 0.0;
-            // En el andén para más que en los extremos.
-            train.dwell = if goal == 64.0 { 9.0 } else { 6.0 };
+            train.dwell = stop.wait_s;
         }
     }
     for (mut car, mut t, _, burnt) in &mut cars {
-        let z = train.z + car.offset;
         if burnt && car.lean < 1.0 {
             car.lean = (car.lean + dt * 2.5).min(1.0);
         }
         // El calcinado se vence sobre las ballestas, cada uno a su lado.
         let side = if (car.offset / 8.0).floor() as i32 % 2 == 0 { 1.0 } else { -1.0 };
-        t.translation = Vec3::new(track_x(z), 1.7 - 0.10 * car.lean, z);
-        t.rotation = Quat::from_rotation_y(-0.016) * Quat::from_rotation_z(0.055 * car.lean * side);
+        let (at, turn) = pose(track, train.at + car.offset);
+        t.translation = at - Vec3::Y * 0.10 * car.lean;
+        t.rotation = turn * Quat::from_rotation_z(0.055 * car.lean * side);
     }
 }
 
@@ -141,7 +148,9 @@ fn burnt_train(
         for (e, ..) in &cars {
             commands.entity(e).despawn();
         }
-        *train = TrainState::default();
+        if let Some(track) = track() {
+            *train = TrainState::start(track);
+        }
         spawn_train(commands, assets);
     }
 }

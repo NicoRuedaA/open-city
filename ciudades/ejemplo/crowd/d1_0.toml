@@ -1,0 +1,37 @@
+# Por dónde pasea la gente en la ciudad de ejemplo. Cada paseo es cerrado: del último punto se vuelve
+# al primero. La calzada solo se cruza por los pasos de peatones.
+
+[[route]]
+name = "Vuelta a la manzana"
+walkers = 7
+points = [[271.0, 15.0], [393.0, 15.0], [393.0, 129.0], [271.0, 129.0]]
+
+[[route]]
+name = "De la plaza a las casas"
+walkers = 5
+points = [[390.2, 129.0], [390.2, 150.0], [350.0, 154.0], [310.0, 154.0], [310.0, 144.0], [390.2, 144.0]]
+
+# Se paran un rato en la marquesina; `facing_deg` es hacia dónde miran (0 sur, 90 este, 180 norte).
+[[route.pause]]
+point = 3
+seconds = 6.0
+facing_deg = 180.0
+
+# Un óvalo en vez de puntos.
+[[route]]
+name = "Alrededor del arco"
+ring = { center = [350.0, 190.0], radii = [17.0, 9.0] }
+walkers = 4
+
+[[route.walker]]
+at = 0.48
+police = true
+
+[[route.walker]]
+at = 0.52
+police = true
+
+[[route]]
+name = "Parque"
+walkers = 5
+points = [[414.0, 195.0], [450.0, 190.0], [450.0, 160.0], [450.0, 190.0], [502.0, 195.0], [450.0, 190.0]]

@@ -1,0 +1,16 @@
+nombre = "Patrulla GTO"
+conduce_como = "deportivo"
+etiquetas = ["policia", "potente"]
+frecuencia = 5
+colores = ["propio"]
+autor = "Remasterizado por Nico a partir de un juego comercial"
+licencia = "privado"   # no se puede repartir
+
+[conductor]
+cadera = [-0.38, -0.32, 0.12]
+espalda = 0.18
+techo = 0.5
+volante = [-0.38, 0.08, -0.34]
+radio_volante = 0.19
+subida_volante = [0.0, 0.18, -0.08]
+pedales = [-0.44, -0.6]

@@ -1,0 +1,16 @@
+nombre = "Aspire de reparto"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "trabajo"]
+frecuencia = 1
+colores = ["#006391"]
+autor = "Remasterizado por Nico a partir de un juego comercial"
+licencia = "privado"   # no se puede repartir
+
+[conductor]
+cadera = [-0.365, -0.22, 0.1]
+espalda = 0.28
+techo = 0.53
+volante = [-0.365, 0.19, -0.29]
+radio_volante = 0.2
+subida_volante = [0.0, 0.22, -0.09]
+pedales = [-0.36, -0.62]

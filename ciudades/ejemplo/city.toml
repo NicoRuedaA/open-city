@@ -1,0 +1,53 @@
+# Ciudad de ejemplo: una cuadrícula que pone el juego (distrito 0, 0) y, al este, unas pocas calles
+# dibujadas a mano (distrito 1, 0). Para hacer la tuya, copia esta carpeta y cambia lo que quieras.
+# Cómo se escribe cada cosa: docs/CIUDADES.md.
+
+format = 1
+name = "Ciudad de ejemplo"
+description = "Cuatro calles, una plaza y un parque. Es la que se copia para empezar otra."
+authors = ["Proyecto Open City"]
+license = "CC0-1.0"
+provenance = "Inventada para el proyecto"
+
+# Dónde se aparece y hacia dónde se mira. Siempre x (hacia el este) y z (hacia el sur), en metros.
+[start]
+at = [350.0, 222.0]
+look_at = [350.0, 190.0]
+
+# Coche aparcado para empezar.
+[car]
+at = [372.0, 139.4]
+towards = [390.0, 139.4]
+
+[[district]]
+at = [0, 0]
+kind = "grid"
+cars = 20
+
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 16
+
+[shops]
+garage = [496.0, 136.0]
+guns = [378.0, 146.0]
+
+[jobs]
+delivery = [372.0, 226.0]
+survive = [450.0, 224.0]
+
+[jobs.race]
+at = [330.0, 138.5]
+lap = [[402.5, 70.0], [330.0, 5.5], [261.5, 70.0], [330.0, 138.5]]
+
+# Combate de baile con corro de público. `open` es por donde se llega.
+[show]
+at = [318.0, 214.0]
+open = [1.0, 0.3]
+
+# Casas y montes a lo lejos.
+[skyline]
+built = [-14.0, -16.0, 526.0, 288.0]
+reach = [-620.0, -640.0, 1140.0, 900.0]
+center = [256.0, 128.0]

@@ -17,6 +17,7 @@ use crate::player::{Driving, MainCamera, Notice};
 use crate::police::{CarVisual, Chase};
 use crate::pursuit::patrol_spec;
 use crate::traffic::{unseen, Traffic, CAR_HEIGHT};
+use crate::weapon::{FxRng, SparkAssets};
 use crate::witness::Alert;
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -37,6 +38,8 @@ const FLEEING_MS: f32 = 9.0;
 const GONE_M: f32 = 60.0;
 /// Fondo de la banda de pinchos (m) y separación entre ellos.
 const STRIP_DEPTH_M: f32 = 0.36;
+/// Cuánto antes que las patrullas están los pinchos (m).
+const STRIP_BEFORE_M: f32 = 1.5;
 const SPIKE_EVERY_M: f32 = 0.11;
 
 /// Lo que se pierde con las ruedas pinchadas: punta, agarre y empuje.
@@ -217,7 +220,7 @@ fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &Ca
                 Transform::from_translation((site.at + right * *x).with_y(spec.rest_y_m)).looking_to(nose, Vec3::Y),
                 Visibility::default(),
             ))
-            .with_children(|p| visual.spawn(p));
+            .with_children(|p| visual.spawn_roadblock(p, level, seed as usize + i));
     }
     // Los pinchos, unos metros antes que las patrullas.
     commands.spawn((
@@ -226,7 +229,7 @@ fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &Ca
         SpikeStrip { half_m: half },
         Mesh3d(meshes.add(strip_mesh(half))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.10, 0.10, 0.11), metallic: 0.7, perceptual_roughness: 0.35, ..default() })),
-        Transform::from_translation((site.at + right * mid - site.dir * 1.5).with_y(-0.005)).looking_to(site.dir, Vec3::Y),
+        Transform::from_translation((site.at + right * mid - site.dir * STRIP_BEFORE_M).with_y(-0.005)).looking_to(site.dir, Vec3::Y),
     ));
 }
 
@@ -251,12 +254,14 @@ fn set_up(
         let v: Vec<f32> = spot.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         if *built == 0 && time.elapsed_secs() > 2.0 && v.len() == 2 {
             *built = 1;
-            let sim = &traffic.0[if v[0] >= crate::pedestrian::PLAZA_X { 1 } else { 0 }];
+            let sim = &traffic.0[crate::city::current().nearest_zone([v[0], v[1]])];
             if let Some((lane, s, _)) = sim.nearest_road_point([v[0], v[1]]) {
                 let l = sim.graph.lane(lane);
                 let (c, d) = l.pose_at(s);
                 let site = Site { at: Vec3::new(c[0], 0.0, c[1]), dir: Vec3::new(d[0], 0.0, d[1]), left: l.room[0] + 0.9, right: l.room[1] + 0.9 };
-                info!("OC_CONTROL: control en {:.0},{:.0}", c[0], c[1]);
+                let (mid, half) = layout(&site, true).1;
+                let strip = site.at + site.dir.cross(Vec3::Y) * mid - site.dir * STRIP_BEFORE_M;
+                info!("OC_CONTROL: control en {:.1},{:.1} hacia {:.2},{:.2}; pinchos en {:.1},{:.1}, medio largo {half:.1}", c[0], c[1], d[0], d[1], strip.x, strip.z);
                 build(&mut commands, &site, 0, 3, &visual, &mut meshes, &mut materials);
             }
         }
@@ -276,7 +281,7 @@ fn set_up(
     if next.wait_s > 0.0 || !standing.is_empty() || flat.length() < FLEEING_MS {
         return;
     }
-    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(if t.translation.x >= crate::pedestrian::PLAZA_X { 1 } else { 0 })) else { return };
+    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::zone(t.translation))) else { return };
     let sites = sites_ahead(&sim.graph, t.translation, flat.normalize());
     // Que no caiga encima de un coche ni se vea aparecer.
     let free = |s: &Site| cars.iter().all(|(c, _)| c.translation.with_y(0.0).distance(s.at) > 11.0) && sim.vehicles.iter().all(|v| {
@@ -316,16 +321,17 @@ fn burst_tyres(
     mut commands: Commands,
     driving: Res<Driving>,
     strips: Query<(&Transform, &SpikeStrip)>,
-    mut cars: Query<(Entity, &Transform, &mut VehicleSpec), (With<Vehicle>, Without<Punctured>, Without<Barricade>)>,
+    mut cars: Query<(Entity, &Transform, &LinearVelocity, &mut VehicleSpec), (With<Vehicle>, Without<Punctured>, Without<Barricade>)>,
     mut before: Local<HashMap<Entity, [Vec3; 4]>>,
     mut notice: MessageWriter<Notice>,
     bank: Option<Res<crate::sound::SoundBank>>,
+    (mut sparks, assets, mut materials): (Option<ResMut<SparkAssets>>, Option<Res<AssetServer>>, Option<ResMut<Assets<StandardMaterial>>>),
 ) {
     if strips.is_empty() {
         before.clear();
         return;
     }
-    for (e, t, mut spec) in &mut cars {
+    for (e, t, vel, mut spec) in &mut cars {
         let wheels = spec.anchors.map(|a| t.transform_point(a));
         let old = before.insert(e, wheels).unwrap_or(wheels);
         let hit = strips.iter().any(|(s, strip)| {
@@ -334,6 +340,10 @@ fn burst_tyres(
         });
         if !hit {
             continue;
+        }
+        for (i, at) in wheels.into_iter().enumerate() {
+            let (Some(sparks), Some(assets), Some(materials)) = (&mut sparks, &assets, &mut materials) else { break };
+            blow_out(&mut commands, sparks, assets, materials, at.with_y(t.translation.y - spec.rest_y_m + 0.12), vel.0, i as u32);
         }
         commands.entity(e).insert(Punctured::new(*spec));
         *spec = flat_tyres(*spec);
@@ -345,6 +355,32 @@ fn burst_tyres(
         }
     }
     before.retain(|e, _| cars.contains(*e));
+}
+
+/// Un neumático que revienta: fogonazo del acero, bocanada de polvo, jirones de goma y chispas de la llanta.
+fn blow_out(commands: &mut Commands, sparks: &mut SparkAssets, assets: &AssetServer, materials: &mut Assets<StandardMaterial>, at: Vec3, vel: Vec3, wheel: u32) {
+    let mut rng = FxRng::at(at + Vec3::X * wheel as f32);
+    let back = -vel.normalize_or_zero();
+    sparks.throw(commands, assets, materials, &mut rng, 45, at, (back + Vec3::Y * 0.6).normalize_or(Vec3::Y));
+    let mut puff = |p: Puff| {
+        commands.spawn((p, Transform::from_translation(at), Visibility::default()));
+    };
+    let mut flash = Puff::new(vel * 0.5, 0.16, 0.8, 0.05, [1.0, 0.80, 0.50], 0.8);
+    flash.additive = true;
+    puff(flash);
+    for k in 0..21u32 {
+        let out = Vec3::new(rng.range(-0.5, 0.5), rng.range(0.0, 0.7), rng.range(-0.5, 0.5));
+        let mut p = if k < 8 {
+            Puff::new(vel * 0.35 + out * 4.5, 0.2, 1.6, 0.6, [0.72, 0.70, 0.67], 0.3)
+        } else {
+            Puff::new(vel * 0.7 + out * 7.0, rng.range(0.04, 0.11), 0.0, 0.9, [0.02, 0.02, 0.022], 1.0)
+        };
+        p.seed = rng.u32();
+        if k >= 8 {
+            (p.rise, p.drag, p.spin) = (-9.0, 0.6, 14.0 * out.x);
+        }
+        puff(p);
+    }
 }
 
 /// Las llantas rozan el asfalto y sueltan chispas.
@@ -413,7 +449,8 @@ mod tests {
 
     #[test]
     fn sites_are_ahead_and_away_from_corners() {
-        for (graph, from) in [(LaneGraph::plaza(), Vec3::new(300.0, 0.0, 175.0)), (LaneGraph::district(DistrictCoord::new(0, 0)), Vec3::new(60.0, 0.0, 8.0))] {
+        let example = city_proto::city::City::load(&city_proto::city::cities_dir().join("ejemplo")).unwrap();
+        for (graph, from) in [(LaneGraph::of(&example.zones[1]), Vec3::new(290.0, 0.0, 138.5)), (LaneGraph::district(DistrictCoord::new(0, 0)), Vec3::new(60.0, 0.0, 8.0))] {
             let sites = sites_ahead(&graph, from, Vec3::X);
             assert!(!sites.is_empty());
             for (d, s) in &sites {

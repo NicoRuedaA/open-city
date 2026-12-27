@@ -191,13 +191,15 @@ pub fn spawn_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materia
     }
 }
 
-/// Charcos junto a los bordillos de las dos zonas, siguiendo los carriles, y en la explanada.
-pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) {
+/// Charcos junto a los bordillos, siguiendo los carriles, y donde diga la ciudad.
+pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, city: &city_proto::city::City) {
     use city_sim::traffic::{LaneGraph, LaneKind};
     let r = |i: usize, k: u32| crate::shape::chance(i as u32 * 13 + k);
     let mut spots = Vec::new();
     // Un par de milímetros por encima de la pintura de cada calzada.
-    for (graph, y) in [(LaneGraph::plaza(), -0.048), (LaneGraph::district(city_types::DistrictCoord::new(0, 0)), -0.026)] {
+    for zone in &city.zones {
+        let y = if zone.is_free() { -0.048 } else { -0.026 };
+        let graph = LaneGraph::of(zone);
         for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 10.0) {
             let mut s = 4.0;
             while s < lane.length - 4.0 {
@@ -209,9 +211,9 @@ pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, 
             }
         }
     }
-    for (x, z) in [(352.0, 206.0), (365.0, 238.0), (371.0, 231.5), (380.5, 241.5), (391.0, 236.0), (399.0, 240.5), (409.0, 232.0), (418.0, 224.0), (424.0, 214.0), (355.0, 221.0), (346.0, 214.0), (412.0, 241.0)] {
+    for [x, z] in city.zones.iter().flat_map(|z| &z.scenery.puddles) {
         let i = spots.len();
-        spots.push((Vec3::new(x, 0.012, z), Vec3::new(r(i, 1) - 0.5, 0.0, 0.6), 0.6 + 0.9 * r(i, 2)));
+        spots.push((Vec3::new(*x, 0.012, *z), Vec3::new(r(i, 1) - 0.5, 0.0, 0.6), 0.6 + 0.9 * r(i, 2)));
     }
     spawn_puddles(commands, meshes, materials, &spots);
 }

@@ -1,0 +1,41 @@
+# Manzana inventada para las pruebas de las fachadas: un edificio en chaflán, su vecino con
+# medianera, una tienda baja delante y una torre estrecha.
+district = [1, 0]
+module = [9, 14]
+size = "32x32"
+facing = "South"
+authors = ["Proyecto Open City"]
+license = "CC0-1.0"
+provenance = "Inventada para las pruebas"
+
+[source]
+kind = "imported"
+seed = 4711
+generator_version = 18
+place = "Pruebas"
+origin_lon_lat = [0.0, 0.0]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "chaflan"
+floors = 7
+use = "1_residential"
+year = 1890
+polygon = [[15.0, -9.0], [15.0, -5.0], [11.5, 1.5], [7.0, 1.5], [0.0, 1.5], [0.0, -9.0]]
+facade = { style = "palma", edges = [1, 2, 3] }
+
+[[source.buildings]]
+reference = "vecino"
+floors = 6
+use = "1_residential"
+year = 1890
+polygon = [[0.0, -9.0], [0.0, 1.5], [-9.0, -1.0], [-15.0, -4.0], [-15.0, -13.0], [2.0, -13.0], [2.0, -9.0]]
+facade = { style = "palma", edges = [1, 2, 4] }
+
+[[source.buildings]]
+reference = "tienda"
+floors = 1
+use = "1_residential"
+year = 1920
+polygon = [[7.0, 1.5], [7.0, 4.5], [0.5, 4.5], [0.5, 1.5]]
+facade = { style = "palma", edges = [1] }

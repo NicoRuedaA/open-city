@@ -1,5 +1,6 @@
 //! Simulación sin render (documento 02 §3, regla 4).
 
+pub mod layout;
 pub mod nav;
 pub mod pednav;
 pub mod parcel;

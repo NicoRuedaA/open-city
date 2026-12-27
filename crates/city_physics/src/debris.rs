@@ -84,7 +84,7 @@ pub fn unfreeze(commands: &mut Commands, e: Entity) {
 /// chocar. Sus mallas son hijas.
 #[derive(Component, Debug)]
 pub struct FallingPiece {
-    parcel: city_types::ParcelId,
+    pub parcel: city_types::ParcelId,
     node: city_types::StructuralNodeId,
     seed: u32,
     age: f32,
@@ -829,7 +829,8 @@ pub fn step_falling(
     }
 }
 
-fn spawn_mound(commands: &mut Commands, lo: Vec3, hi: Vec3, mean: Vec3, center: Vec3, spawned: usize, seed0: u32) {
+#[allow(clippy::too_many_arguments)]
+fn spawn_mound(commands: &mut Commands, parcel: city_types::ParcelId, lo: Vec3, hi: Vec3, mean: Vec3, center: Vec3, spawned: usize, seed0: u32) {
         // Montículo asentado bajo el nodo: huella del nodo, color medio
         // apagado hacia gris parduzco. Lo hace crecer `city_render`.
         let extent = Vec2::new(
@@ -840,6 +841,7 @@ fn spawn_mound(commands: &mut Commands, lo: Vec3, hi: Vec3, mean: Vec3, center: 
         commands.spawn((
             Name::new("montículo de escombros"),
             RubbleMound {
+                parcel,
                 extent: extent.to_array(),
                 height_m: (0.30 + spawned as f32 * 0.005).clamp(0.34, 0.85),
                 color: mound_color.to_array(),
@@ -1056,7 +1058,7 @@ fn shatter_panels(
     }
     if mound && spawned > 0 && centroid != Vec3::ZERO {
         let n = spawned as f32;
-        spawn_mound(commands, lo, hi, colors / n, centroid / n, spawned, seed0);
+        spawn_mound(commands, parcel, lo, hi, colors / n, centroid / n, spawned, seed0);
     }
     spawned
 }
@@ -1341,7 +1343,7 @@ fn shatter(
         if spawned == 0 || !mound {
             return spawned;
         }
-        spawn_mound(commands, lo, hi, color_sum / spawned as f32, centroid / spawned as f32, spawned, seed0);
+        spawn_mound(commands, parcel, lo, hi, color_sum / spawned as f32, centroid / spawned as f32, spawned, seed0);
         spawned
 }
 

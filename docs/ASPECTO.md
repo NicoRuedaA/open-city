@@ -45,6 +45,45 @@ Para probar: `OC_AURA=0` lo quita y `OC_AURA_DESDE=36` empieza por ese segundo d
 
 Coste a pie, mirándolo (RTX 4060, 1920 × 1080, fotograma medio de dos partidas de 22 s): de 14,7 a 15,4 ms.
 
+## Alcanzados por una explosión
+
+A quien mata una explosión le quedan la ropa y la piel negras de hollín, con llamas un instante y humo durante
+cinco segundos (`city_app/src/charred.rs`). Vale para cualquiera de la calle, también para los del combate de
+aura, a los que además se les apaga el aura en el acto. Al levantarse o volver como otra persona, salen limpios.
+
+## Andar por dentro de las casas
+
+- Si el protagonista está en el suelo lo dice la física (`city_physics::character::on_ground`), no su velocidad
+  vertical: así corre también por las escaleras. Antes se quedaba con la postura de salto.
+- Los edificios de relleno de la plaza son macizos y no pueden pisar una casa en la que se entra. El de la segunda
+  fila sur llenaba por dentro las dos del frente; ahora ocupa solo el hueco entre ellas. Los rellenos 1 y 4 aún
+  pisan `d1_0_m12_01`.
+- En las dos plantas que se pisan, las ventanas de las fachadas de detalle dejan ver la calle (generador v18). En
+  las de arriba, y en los edificios sin hueco en el muro, son porticones cerrados.
+- El salón del primer piso de `d1_0_m05_14` está amueblado (`UPSTAIRS`, en `city_render/src/polyhaven.rs`) con los
+  mismos modelos que la planta baja, así que no gasta más memoria de texturas. Sus muebles caen si se cae el suelo.
+
+## Cristales por los que se ve
+
+Lunas de coche, ventanas, escaparates de la panadería y trozos rotos usan el material de
+`city_render/src/clear_glass.rs`, que se pone solo a todo lo transparente y pulido. Con el del motor, la sombra
+ambiental hacía que cada cristal reflejara el cielo con la forma de lo que tenía detrás: el suelo de la plaza se
+veía blanco desde la panadería.
+
+Al romperse, el cristal sigue siendo transparente, también cuando los trozos quietos se unen en una sola malla
+(`pile.rs`).
+
+Una luna de escaparate que atropella un coche se rompe cuando llega el morro, no antes: `ram_props`
+(`city_app/src/blast.rs`) le quita el choque con antelación, para que no lo pare, y `GivingWay` cuenta lo que falta.
+Se rompe en trozos de borde claro —de frente, el canto no se ve—, esquirlas y el marco en perfiles sueltos
+(`frame_bars`).
+
+## Misil
+
+La llama es un chorro de luz con la misma malla que el nitro (`boost::jet_mesh`) y otra forma y color (`exhaust`, en
+`weapon.rs`). La estela de humo sale a tanto por metro (`TRAIL_STEP_M`), así no se abre ni a cámara lenta ni con
+pocos fotogramas por segundo.
+
 ## Reglas
 
 - Un suelo nuevo solo se moja si se apunta con `Wettable::note`; una bombilla nueva se enciende con `note_bulb`.
@@ -78,3 +117,20 @@ Fotograma completo, sin ventana, 1920 × 1080, RTX 4060 (2026-12-24), unos 12 s 
 | Conduciendo, de noche y lloviendo | — | 14,3 y 15,2 ms (p99 21,0 y 20,9) |
 
 El objetivo del proyecto (p99 ≤ 16,7 ms) no se cumple en ninguna de las dos versiones.
+
+Con el conductor a la vista, los cristales nuevos y el primer piso amueblado (2026-12-25, dos medidas de unos 17 s por
+escena): a pie, 15,0 y 15,4 ms (p99 17,3 y 20,1); conduciendo, 13,8 y 14,3 ms (p99 18,5 y 19,3). No se ha medido cuánto
+pone cada cambio.
+
+### Niveles de calidad
+
+A pie en la explanada, 1920 × 1080, RTX 4060, sin ventana, unos 12 s por medida (2026-12-26). Hay varias pasadas y se
+da la menos alterada por otros programas:
+
+| Nivel | Fotograma medio | p99 | Gráfica | Qué quita |
+| :--- | :--- | :--- | :--- | :--- |
+| Alta | 15,7 ms | 19,8 ms | 7,2 ms | Nada; es la de siempre (antes de los ajustes: 15,7 ms) |
+| Media | 11,8 ms | 18,4 ms | 4,8 ms | Reflejos y desenfoque; sombras del sol a 100 m |
+| Baja | 9,1 ms | 12,0 ms | 3,2 ms | Además, sombras de contacto, oclusión y suavizado temporal; sombras del sol a 60 m y menos finas |
+
+La resolución interna no se puede bajar: el paso final de Bevy 0.20 no amplía la imagen.

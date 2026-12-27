@@ -1,4 +1,11 @@
-"""Prepara para el juego los coches remasterizados de `MW-Coches-Blender`.
+"""Prepara coches para el juego. Cómo tiene que ser el modelo: `docs/COCHES.md`.
+
+Un modelo cualquiera (`.glb` o `.blend`), con las cuatro ruedas sueltas:
+
+    blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
+        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--salida assets/coches]
+
+Los remasterizados de `MW-Coches-Blender`:
 
     blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
         -- <carpeta Remasterizados> assets/coches [bmw skyline aspire pizza]
@@ -8,7 +15,8 @@ Cada coche sale en `assets/coches/<nombre>/`:
   los ejes del juego (frente a -Z, origen en el centro de la caja de choque).
 - `atlas` (color de todo lo que no es chapa), `arm` (rugosidad y metal) y, si
   la chapa lleva dibujo, `pintura`.
-- `coche.json`: sitio y radio de las ruedas.
+- `coche.json`: sitio y radio de las ruedas, y de las luces si es de policía.
+- `ficha.toml`: cómo es el coche. Si ya la hay, no se toca.
 
 Los modelos no se guardan en git (ver `docs/CONDUCCION.md`). Usa KTX-Software
 si está en OC_KTX_BIN; si no, deja las texturas en PNG.
@@ -35,7 +43,16 @@ CARS = {
     # El Aspire azul no trae las ruedas aparte: se saca del de las pizzas.
     "aspire": dict(src="Pizza-Aspire_TRAFPIZZA/TRAFPIZZA.glb", wheel="Wheel_axle1_right", scale=1.06, paint="gris", sign=False),
     "pizza": dict(src="Pizza-Aspire_TRAFPIZZA/TRAFPIZZA.glb", wheel="Wheel_axle1_right", scale=1.06, paint="gris"),
+    # Flota remasterizada de la Policía Nacional (Palma / España).
+    "patrulla": dict(src="Policia-patrulla_COPMIDSIZE/COPMIDSIZE-ligero.glb", paint_src="Policia-patrulla_COPMIDSIZE/textures/COPMIDSIZE_SKIN1.png", wheel="front_right", scale=0.92, paint="tal cual"),
+    "patrulla_suvl": dict(src="Policia-todoterreno-ligero_COPSUVL/COPSUVL-ligero.glb", paint_src="Policia-todoterreno-ligero_COPSUVL/textures/COPSUVL_SKIN1.png", wheel="front_right", scale=1.00, paint="tal cual"),
+    "patrulla_suv": dict(src="Policia-todoterreno-K9_COPSUV/COPSUV-ligero.glb", paint_src="Policia-todoterreno-K9_COPSUV/textures/COPSUV_SKIN1.png", wheel="front_right", scale=0.94, paint="tal cual"),
+    "patrulla_gto": dict(src="Policia-GTO_COPGTO/COPGTO-ligero.glb", paint_src="Policia-GTO_COPGTO/textures/COPGTO_SKIN1.png", wheel="front_right", scale=0.96, paint="tal cual"),
+    "patrulla_corvette": dict(src="Policia-Corvette-blanco_COPSPORTHENCH/COPSPORTHENCH-ligero.glb", paint_src="Policia-Corvette-blanco_COPSPORTHENCH/textures/COPSPORTHENCH_SKIN1.png", wheel="front_right", scale=0.97, paint="tal cual"),
+    "patrulla_goes": dict(src="Policia-Corvette-Cross_COPSPORT/COPSPORT-ligero.glb", paint_src="Policia-Corvette-Cross_COPSPORT/textures/COPSPORT_SKIN1.png", wheel="front_right", scale=0.97, paint="tal cual", visor_beacons=True),
 }
+WHEEL_PREFIXES = ("Tyre_", "Rim_", "RimBarrel_", "RimBack_", "RimCap_", "Hub", "Disc_", "DiscCentre_")
+WHEEL_SLOTS = ("front_left", "front_right", "rear_left", "rear_right")
 SKIP = ("DRIVER_PLAYER",)
 BADGE_BACK = np.array([33, 16, 58]) / 255
 
@@ -76,15 +93,69 @@ def describe(mat):
 def piece_of(name):
     if name.startswith("SKIN1"):
         return "pintura"
-    if "WINDSHIELD" in name or name.startswith(("LENSCLEAR", "LENSRED")):
+    if (
+        "WINDSHIELD" in name
+        or "HEADLIGHTGLASS" in name
+        or name.startswith(("LENSCLEAR", "LENSRED", "WINDOW_FRONT.CLEARPLASTIC", "Lamp_glass", "Lamp_lens", "Bar_blue", "Bar_red", "Bar_white"))
+    ):
         return "vidrio"
-    if name.startswith("HEADLIGHT_"):
+    # `Lamp_chrome`: bombillas y espejos de los faros en los modelos de `remaster.py`.
+    if name.startswith(("HEADLIGHT_", "KIT00_HEADLIGHT_OFF", "Lamp_chrome")):
         return "faros"
-    if name.startswith(("BRAKELIGHT_", "TAILLIGHT_")):
+    if name.startswith(("BRAKELIGHT_", "TAILLIGHT_", "KIT00_BRAKELIGHT_")):
         return "pilotos"
-    if name.startswith(("BADGE", "CALBADGE", "RIMBADGE", "REVERSELIGHT_", "ASPLENS")):
+    if name.startswith(("BADGE", "BADGING", "DOORLINE", "CALBADGE", "RIMBADGE", "REVERSELIGHT_", "ASPLENS")):
         return "calcas"
     return "resto"
+
+
+# Modelos de cualquiera: cómo se llaman sus materiales. Lo que no empiece por nada de esto es «resto».
+NOMBRES = {
+    "pintura": ("pintura", "paint", "chapa"),
+    "vidrio": ("vidrio", "cristal", "glass", "luna"),
+    "faros": ("faro", "headlight"),
+    "pilotos": ("piloto", "taillight", "brakelight"),
+    "calcas": ("calca", "decal", "matricula"),
+}
+RUEDAS, SIRENAS = ("rueda", "wheel"), ("sirena", "beacon")
+
+
+def own_piece_of(name):
+    return next((piece for piece, starts in NOMBRES.items() if name.lower().startswith(starts)), "resto")
+
+
+def bounds(ob):
+    """Centro de la caja de un objeto en el mundo."""
+    pts = np.array([ob.matrix_world @ v.co for v in ob.data.vertices])
+    return (pts.min(axis=0) + pts.max(axis=0)) / 2
+
+
+def stop(why):
+    sys.exit(f"## No se puede convertir: {why}")
+
+
+def open_own(path):
+    """Abre el modelo de alguien y comprueba que se puede convertir."""
+    if path.suffix.lower() == ".blend":
+        bpy.ops.wm.open_mainfile(filepath=str(path))
+    elif path.suffix.lower() in (".glb", ".gltf"):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=str(path))
+    else:
+        stop(f"«{path.name}» no es .glb ni .blend")
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.polygons)]
+    wheels = [o for o in objs if o.name.lower().startswith(RUEDAS)]
+    if len(wheels) != 4:
+        stop(f"hacen falta cuatro objetos que empiecen por «rueda» o «wheel», y hay {len(wheels)}")
+    mats = {s.material.name: s.material for o in objs for s in o.material_slots if s.material}
+    if any(not o.material_slots or any(s.material is None for s in o.material_slots) for o in objs):
+        stop("hay piezas sin material")
+    for m in mats.values():
+        if not m.node_tree or not any(n.type == "BSDF_PRINCIPLED" for n in m.node_tree.nodes):
+            stop(f"el material «{m.name}» no es del tipo normal de Blender (Principled BSDF)")
+    if not any(own_piece_of(m) == "pintura" for m in mats):
+        stop("ningún material empieza por «pintura»: hace falta para saber qué se pinta")
+    return objs, wheels
 
 
 def corners(obj, mesh, to_game):
@@ -257,39 +328,83 @@ def save_texture(px, path, srgb):
     png.unlink()
 
 
-def convert(name, cfg, src, out):
-    from mathutils import Matrix
+def wheel_slot_of(name):
+    """Para modelos remasterizados con `remaster.py` (Tyre_front_right, Rim_front_right, ...)."""
+    if not name.startswith(WHEEL_PREFIXES):
+        return None
+    for s in WHEEL_SLOTS:
+        if name.endswith("_" + s):
+            return s
+    return None
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=str(src / cfg["src"]))
-    objs = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("_BASE")]
-    wheels = {o.name: o for o in objs if o.name.startswith("Wheel_")}
-    body = next(o for o in objs if o.name == "BODY")
+
+def convert(name, cfg, src, out):
+    from mathutils import Matrix, Vector
+
+    own = cfg.get("own", False)
+    if own:
+        objs, own_wheels = open_own(src)
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=str(src / cfg["src"]))
+        objs = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("_BASE")]
+    legacy_wheels = {o.name: o for o in objs if o.name.startswith("Wheel_")}
+    remastered_tyres = {o.name[len("Tyre_"):]: o for o in objs if o.name.startswith("Tyre_")}
+    use_remastered_wheels = not own and not legacy_wheels and bool(remastered_tyres)
+    if own:
+        # Mirando a −Y, como la vista frontal de Blender, la derecha del coche es −X.
+        front = sorted(own_wheels, key=lambda o: bounds(o)[1])[:2]
+        ref_wheel = min(front, key=lambda o: bounds(o)[0])
+        wheel_anchors = legacy_wheels = {o.name: o for o in own_wheels}
+        cfg = {**cfg, "wheel": ref_wheel.name}
+        body_objs = [o for o in objs if o.name not in legacy_wheels]
+    elif use_remastered_wheels:
+        wheel_anchors = remastered_tyres
+        ref_wheel = wheel_anchors[cfg["wheel"]]
+        body_objs = [
+            o for o in objs
+            if wheel_slot_of(o.name) is None and not o.name.startswith(("LightBar", "Caliper_", "Pads_"))
+        ]
+    else:
+        wheel_anchors = legacy_wheels
+        ref_wheel = wheel_anchors[cfg["wheel"]]
+        body_objs = [next(o for o in objs if o.name == "BODY")]
     k = cfg["scale"]
     # Largo centrado en la caja de choque y ruedas en el suelo.
-    xs = [(body.matrix_world @ v.co).x for v in body.data.vertices]
-    floor = min((wheels[cfg["wheel"]].matrix_world @ v.co).z for v in wheels[cfg["wheel"]].data.vertices)
+    center = (lambda o: Vector(bounds(o))) if own else (lambda o: o.matrix_world.translation)
+    # Los de fuera miran a −Y; los remasterizados, a +X.
+    facing = Matrix.Rotation(math.pi / 2, 4, "Z") if own else Matrix.Identity(4)
+    body = [facing @ o.matrix_world @ v.co for o in body_objs for v in o.data.vertices]
+    xs = [p.x for p in body]
+    mid_y = (min(p.y for p in body) + max(p.y for p in body)) / 2 if own else 0.0
+    floor = min((ref_wheel.matrix_world @ v.co).z for v in ref_wheel.data.vertices)
     turn = Matrix(((0, -1, 0, 0), (0, 0, 1, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))
-    to_game = Matrix.Translation((0, GROUND_Y, 0)) @ Matrix.Scale(k, 4) @ turn @ Matrix.Translation((-(min(xs) + max(xs)) / 2, 0, -floor))
+    to_game = Matrix.Translation((0, GROUND_Y, 0)) @ Matrix.Scale(k, 4) @ turn @ Matrix.Translation((-(min(xs) + max(xs)) / 2, -mid_y, -floor)) @ facing
 
     atlas = Atlas()
     dark = atlas.solid((0.10, 0.11, 0.12), 0.0, 0.08)
     parts = {p: [] for p in PIEZAS}
     tints, paint_img = [], None
     for ob in objs:
-        wheel = ob.name in wheels
-        if wheel and ob.name != cfg["wheel"]:
-            continue
+        if use_remastered_wheels:
+            slot_name = wheel_slot_of(ob.name)
+            wheel = slot_name is not None
+            if wheel and slot_name != cfg["wheel"]:
+                continue
+        else:
+            wheel = ob.name in legacy_wheels
+            if wheel and ob.name != cfg["wheel"]:
+                continue
         frame = to_game
         if wheel:
-            c = to_game @ ob.matrix_world.translation
+            c = to_game @ center(ref_wheel)
             frame = Matrix.Translation(-c) @ to_game
         pos, nor, uv, mats = corners(ob, ob.data, frame)
         for mi, slot in enumerate(ob.material_slots):
             mat, sel = slot.material, mats == mi
             if not sel.any() or mat.name.startswith(SKIP):
                 continue
-            kind = piece_of(mat.name)
+            kind = own_piece_of(mat.name) if own else piece_of(mat.name)
             if cfg.get("sign") is False:
                 if mat.name.startswith("BADGING"):
                     continue
@@ -305,12 +420,23 @@ def convert(name, cfg, src, out):
                 continue
             if kind == "vidrio":
                 rgba = average(d)
-                if "WINDSHIELD" in mat.name and not mat.name.startswith("LENS"):
+                if own:
+                    rgba[3] = min(rgba[3], 0.7)
+                elif "WINDSHIELD" in mat.name and not mat.name.startswith(("LENS", "Bar_", "Lamp_")):
                     rgba = np.array([0.06, 0.07, 0.08, 0.66])
+                elif mat.name.startswith("Bar_"):
+                    # Cúpulas azules/claras del puente policial: conservar su tono traslúcido.
+                    rgba = np.array([*d["color"][:3], max(float(d["color"][3]), 0.55)])
                 tints.append(np.tile([*linear(rgba[:3]), rgba[3]], (sel.sum() * 3, 1)))
                 parts[kind].append((pos[sel], nor[sel], t))
                 continue
-            flat = d["img"] is None or max(d["img"].size) <= 16 or wide.mean() > 0.15
+            # Mantener en color liso las texturas repetidas o decorativas que no necesitan casilla en el atlas.
+            flat = (
+                d["img"] is None
+                or max(d["img"].size) <= 16
+                or wide.mean() > 0.15
+                or mat.name.startswith(("CARBOTTOM", "CARBONFIBRE", "GRILL_", "WINDOW_MASK", "REAR_DEFROSTER", "ENGINE."))
+            )
             slot = atlas.solid(average(d), d["metal"], d["rough"]) if flat else atlas.picture(d, kind == "calcas")
             if kind == "calcas" and wheel:
                 kind = "rueda"
@@ -323,14 +449,14 @@ def convert(name, cfg, src, out):
 
     none = (np.zeros((1, 3, 3)), np.tile([0.0, 1.0, 0.0], (1, 3, 1)), np.zeros((1, 3, 2)))
     whole = {p: tuple(np.concatenate(a) for a in zip(*v)) if v else none for p, v in parts.items()}
-    tint = np.concatenate(tints)
+    tint = np.concatenate(tints) if tints else np.tile([0.0, 0.0, 0.0, 1.0], (3, 1))
     glb, count = Glb(), []
     count.append(sum(glb.mesh(p, whole[p], tint if p == "vidrio" else None) for p in PIEZAS))
     mids = {p: whole[p] if whole[p] is none else simplify(whole[p], MID[p]) for p in PIEZAS}
     # De lejos, todas las lunas del mismo tono.
     glass = lambda part: np.tile([*linear([0.06, 0.07, 0.08]), 0.72], (len(part[0]) * 3, 1))
     count.append(sum(glb.mesh(p + "-media", mids[p], glass(mids[p]) if p == "vidrio" else None) for p in PIEZAS))
-    spots = [[*(to_game @ o.matrix_world.translation)] for o in wheels.values()]
+    spots = [[*(to_game @ center(o))] for o in wheel_anchors.values()]
     far = [mids["resto"], mids["faros"], mids["pilotos"]]
     pane = mids["vidrio"]
     far.append((pane[0], pane[1], place(pane[2], dark) * [1, -1] + [0, 1]))
@@ -348,8 +474,13 @@ def convert(name, cfg, src, out):
     glb.save(dest / "coche.glb")
     save_texture(atlas.color, dest / "atlas", True)
     save_texture(atlas.arm, dest / "arm", False)
-    if cfg["paint"]:
-        px = pixels(paint_img, (2048, 2048))
+    if cfg["paint"] and (paint_img or not own):
+        if cfg.get("paint_src") and (src / cfg["paint_src"]).exists():
+            hd_paint = bpy.data.images.load(str(src / cfg["paint_src"]), check_existing=False)
+            px = pixels(hd_paint, (2048, 2048))
+            bpy.data.images.remove(hd_paint)
+        else:
+            px = pixels(paint_img, (2048, 2048))
         if cfg["paint"] == "gris":
             # Chapa en gris claro, con su suciedad y sus juntas, para teñirla.
             v = px[..., :3].max(axis=2)
@@ -359,8 +490,28 @@ def convert(name, cfg, src, out):
         save_texture(px, dest / "pintura", True)
     radius = float(np.abs(whole["rueda"][0][..., 1]).max())
     allp = whole["pintura"][0].reshape(-1, 3)
-    (dest / "coche.json").write_text(json.dumps(dict(wheels=[[round(c, 4) for c in s] for s in spots], radius=round(radius, 4))) + "\n")
-    print(f"## {name}: triángulos {count}, chapa {allp.min(0).round(2)} a {allp.max(0).round(2)}, radio {radius:.3f}, ruedas {np.round(spots, 2).tolist()}, dibujos {atlas.cells - 1}, lisos {atlas.solids}")
+    meta = dict(wheels=[[round(c, 4) for c in s] for s in spots], radius=round(radius, 4))
+    # Posición exacta de los destellos azules del puente (o del visor interior en deportivos sin puente).
+    bar_objs = [o for o in objs if (o.name.lower().startswith(SIRENAS) if own else o.name.startswith("LightBar_"))]
+    if bar_objs:
+        bpts = np.array([to_game @ (o.matrix_world @ v.co) for o in bar_objs for v in o.data.vertices])
+        left = bpts[bpts[:, 0] < -0.10]
+        right = bpts[bpts[:, 0] > 0.10]
+        if len(left) and len(right):
+            meta["beacons"] = [
+                [round(float(v), 4) for v in left.mean(axis=0)],
+                [round(float(v), 4) for v in right.mean(axis=0)],
+            ]
+    elif cfg.get("visor_beacons"):
+        # Estroboscópicos tras la parte superior del parabrisas (Corvette G.O.E.S.), dentro del cristal.
+        y_top = float(allp[:, 1].max()) - 0.17
+        z_visor = 0.05
+        meta["beacons"] = [[-0.25, round(y_top, 4), z_visor], [0.25, round(y_top, 4), z_visor]]
+    (dest / "coche.json").write_text(json.dumps(meta) + "\n")
+    if not (dest / "ficha.toml").exists():
+        known = Path(__file__).parent / "fichas" / name / "ficha.toml"
+        (dest / "ficha.toml").write_text(known.read_text() if known.exists() else FICHA.format(name=name, police='"policia"' if "beacons" in meta else ""))
+    print(f"## {name}: triángulos {count}, chapa {allp.min(0).round(2)} a {allp.max(0).round(2)}, radio {radius:.3f}, ruedas {np.round(spots, 2).tolist()}, beacons {meta.get('beacons')}, dibujos {atlas.cells - 1}, lisos {atlas.solids}")
 
 
 def opaque(img, t):
@@ -389,6 +540,30 @@ def tall_islands(pos, limit):
     return top[label[tris[:, 0]]] > limit
 
 
+FICHA = """# Cómo es este coche. Guía: docs/COCHES.md
+nombre = "{name}"
+conduce_como = "berlina"        # utilitario, berlina, todoterreno o deportivo
+etiquetas = [{police}]
+frecuencia = 5                  # 0 no sale, 1 raro, 10 muy visto
+# colores = ["blanco", "rojo", "#1e90ff"]   # sin esto, cualquiera de la calle
+autor = "Escribe aquí quién lo ha hecho"
+licencia = "privado"            # CC0-1.0 o CC-BY-4.0 si se puede repartir
+procedencia = ""
+"""
+
 args = sys.argv[sys.argv.index("--") + 1:]
-for car in args[2:] or CARS:
-    convert(car, CARS[car], Path(args[0]), Path(args[1]))
+if "--modelo" in args:
+    import argparse
+
+    cli = argparse.ArgumentParser(prog="convierte.py")
+    cli.add_argument("--modelo", type=Path, required=True)
+    cli.add_argument("--nombre", required=True)
+    cli.add_argument("--escala", type=float, default=1.0)
+    cli.add_argument("--salida", type=Path, default=Path("assets/coches"))
+    a = cli.parse_args(args)
+    if a.nombre != Path(a.nombre).name or a.nombre.startswith("."):
+        stop("el nombre es el de una carpeta, sin barras")
+    convert(a.nombre, dict(own=True, scale=a.escala, paint="tal cual"), a.modelo.resolve(), a.salida)
+else:
+    for car in args[2:] or CARS:
+        convert(car, CARS[car], Path(args[0]), Path(args[1]))

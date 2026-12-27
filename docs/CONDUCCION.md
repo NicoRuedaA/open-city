@@ -71,6 +71,10 @@ No incluye lo que la documentación da a cada coche: suspensión, frenos, marcha
 El deportivo lleva el nitro máximo (×2 durante 5 s); el resto, el básico (×1,83 durante 3,3 s); el autobús, ninguno.
 Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
 
+En los coches cuya ficha dice dónde va el asiento se ve al protagonista al volante (`city_app/src/seat.rs`): caderas en el asiento,
+pies en los pedales y manos en el aro, con las medidas de cada modelo. En los demás coches, el autobús y el tren las
+lunas son opacas y se oculta, como antes. Los coches del tráfico siguen sin nadie dentro.
+
 ## Radio
 
 Se enciende al subir a un coche y se apaga al bajar. **Q** pasa a la siguiente emisora; tras la última, apagada. **X** pasa a la siguiente
@@ -87,17 +91,21 @@ nadie elige, cada coche trae la suya: deportivo, Nit FM (electrónica); todoterr
 
 ## Modelos de prueba
 
-A petición de Nico (2026-12-23) se prueban los cuatro coches remasterizados de `MW-Coches-Blender`: los deportivos son
-el BMW M3 GTR o el Skyline, y los utilitarios, el Ford Aspire (uno de cada siete, de reparto de pizzas). Berlinas,
-todoterrenos y patrullas siguen con el coche hecho por código (`car.rs`): en esa carpeta no hay remasterizados suyos.
+A petición de Nico (2026-12-23) se prueban los coches remasterizados de `MW-Coches-Blender`: los deportivos son
+el BMW M3 GTR o el Skyline, los utilitarios el Ford Aspire (uno de cada siete, de reparto de pizzas) y las patrullas
+policiales usan la flota remasterizada con la librea de la Policía Nacional (sedán Z, SUV ligero, SUV Guías Caninos,
+GTO y Corvette con puente azul / G.O.E.S. según las estrellas). Berlinas y todoterrenos civiles siguen con el coche
+hecho por código (`car.rs`). Desde el 2026-12-27 no están escritos en el juego: cada uno es una carpeta con su ficha, y
+cualquiera puede añadir más ([COCHES.md](COCHES.md)).
 
-- **No están en git** (`assets/coches/`, ignorada): son material de un juego comercial, que el README no admite. Donde
+- **No están en git** (`assets/coches/*`, ignorada; ficha con licencia `privado`): son material de un juego comercial, que el README no admite. Donde
   falten salen los coches de siempre. Para generarlos:
   `OC_KTX_BIN=<KTX-Software>/bin blender -b --factory-startup --python tools/coches/convierte.py -- <Remasterizados> assets/coches`
 - Tres niveles de detalle (hasta 18 m, hasta 55 m y más lejos) y las texturas de cada coche reunidas en una
   (`tools/coches/convierte.py`, `car_models.rs`).
 - La chapa se hunde y se arruga donde pega el golpe (`dents.rs`), y vuelve a la de fábrica cuando el coche regresa al tráfico.
-- `OC_SIN_MODELOS=1` los quita, para comparar; `OC_DEMO_CAR=bmw|skyline|aspire|pizza` elige el de `OC_DRIVE_DEMO`.
+- `OC_SIN_MODELOS=1` los quita, para comparar; `OC_DEMO_CAR=<carpeta>` elige el de `OC_DRIVE_DEMO`;
+  `OC_POLICIA_MODELO=<carpeta>` fija el modelo policial.
 
 ## Decisiones propias
 
@@ -121,7 +129,7 @@ todoterrenos y patrullas siguen con el coche hecho por código (`car.rs`): en es
   destrozarlo pide balas, fuego o explosiones.
   El conductor pierde en cada choque la mitad de vida que antes (como mucho 25).
 - **Presentación:** cámara baja que mira hacia donde va el coche al derrapar y se abre con la velocidad; con el nitro el
-  coche se adelanta y deja estelas rojas; los bordes se emborronan desde 80 km/h o con nitro (`speed_blur.wesl`); humo en
+  coche se adelanta, deja estelas rojas y echa dos chorros por el escape, azules en la boca y naranjas en la punta; los bordes se emborronan desde 80 km/h o con nitro (`speed_blur.wesl`); humo en
   las ruedas traseras; chispas en los golpes; el motor suena según vueltas y marchas. En pantalla sale el nombre del
   coche; en cámara lenta, solo su barra.
 
@@ -132,10 +140,14 @@ Petición de Nico del 2026-12-23, hecha el 2026-12-24 (`pursuit.rs`, `roadblock.
 - **Patrullas:** cuando huyes en coche dejan el tráfico y pasan a ser coches físicos. Llegan a 150 km/h con una
   estrella y a 238 con cinco (`patrol_spec`). Con una estrella solo te siguen; desde dos embisten por detrás, te
   cogen por los lados y se cruzan delante.
+- **Luces:** solo azules, como la señal V-1 de vehículo prioritario (Reglamento General de Vehículos, anexo XI).
+  Cada patrulla lleva un foco sin sombras (`BeaconGlow`) que salta de un lado a otro con el destello y tiñe la calle y
+  los coches de al lado.
 - **Fuera de combate:** destrozada, volcada o ardiendo, la patrulla se queda donde está. Un toque lateral en su parte
   trasera la hace perder el control 1,7 s.
-- **Controles:** desde tres estrellas cortan la calle con una patrulla cruzada y una banda de pinchos. Con las ruedas
-  pinchadas no se pasa de 80 km/h hasta arreglarlas en el taller o cambiar de coche.
+- **Controles:** desde tres estrellas cortan la calle con una patrulla cruzada y una banda de pinchos. Al pisarlos, la
+  rueda revienta: fogonazo, polvo, jirones de goma y chispas de la llanta. Con las ruedas pinchadas no se pasa de 80 km/h
+  hasta arreglarlas en el taller o cambiar de coche.
 - **Barra «te atrapan / escapas»:** la parte verde se llena mientras no te ve nadie (12 s con una estrella, 28 s con
   cinco). Llena, la alerta queda a 0 y, si te habían visto, se cobra.
 

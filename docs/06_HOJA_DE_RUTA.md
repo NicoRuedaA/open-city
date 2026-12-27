@@ -84,3 +84,11 @@ Deben fijarse antes de cerrar el criterio que los usa. Los de presupuesto y simu
 | *Backend* de *NavMesh* | Doc. 02 §4 | 3 candidatas con soporte de Bevy 0.20; selección en la Fase 1 |
 | Versión de Bevy | Doc. 02 §1 | Aprobada: 0.20.1 con Avian 0.8.0 (2026-12-18) |
 | Plazos estimados por fase | Hoja de ruta | Fase 1 sin fecha. Los plazos de las fases 2–4 se estiman al cerrar la Fase 1, con la velocidad medida del equipo |
+
+## 7. Pendiente: vehículos
+A petición del usuario el 2026-12-27, para más adelante. El sistema de carpetas, fichas y grupos ([COCHES.md](COCHES.md)) ya está.
+- [ ] **Coches de distinto tamaño.** Hoy todos chocan y ocupan carril como uno de 1,8 × 4,2 m, mida lo que mida el modelo. Hace falta que el tamaño salga del modelo: caja de choque, sitio que ocupa en el tráfico, adelantamientos, asientos y cámara.
+- [ ] **Camiones.** Después de lo anterior: más peso y frenada, giros más abiertos y calles por las que no caben.
+- [ ] **Motos.** Conducción y equilibrio propios, caída del piloto, y personas montadas en vez de sentadas dentro.
+- [ ] **Grupos por tipo de persona.** Cuando existan tipos de personas, cada uno dirá qué grupo de coches lleva (`assets/coches/grupos.toml`).
+- [ ] Coches con licencia libre para repartir en un zip con cada versión.

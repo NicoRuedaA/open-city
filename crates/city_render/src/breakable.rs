@@ -251,6 +251,11 @@ pub struct Breakable {
     pub color: [f32; 3],
 }
 
+/// Mueble puesto a mano en una planta alta de un edificio: sigue a su interior y
+/// cae si se queda sin suelo (`city_app::furniture`).
+#[derive(Component)]
+pub struct Upstairs;
+
 impl Breakable {
     pub fn new(kind: PropKind, height_m: f32, boxes: Vec<PropBox>) -> Self {
         Self { kind, height_m, boxes, solid: true, color: kind.color() }

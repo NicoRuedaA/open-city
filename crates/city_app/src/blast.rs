@@ -121,11 +121,42 @@ pub struct Wreck(pub f32);
 
 /// Un coche en marcha se lleva por delante un objeto de la calle.
 #[derive(Message)]
-struct CarHit {
+pub(crate) struct CarHit {
     target: Entity,
     damage: f32,
     dir: Vec3,
     speed: f32,
+}
+
+impl CarHit {
+    /// Lo que le hace un coche a `vel` (m/s) a algo de esa clase; `None` si lo aguanta.
+    pub(crate) fn by_car(target: Entity, kind: PropKind, vel: Vec3) -> Option<Self> {
+        let speed = vel.length();
+        kind.ram_ms().filter(|v| speed >= *v)?;
+        // Lo que se desplaza aguanta un golpe flojo; lo demás se suelta o se rompe.
+        let hp = kind.max_hp();
+        let damage = if kind.slides() { hp * speed / 16.0 } else { hp * 2.0 };
+        // Los cristales caen y los empuja el coche: no salen a su velocidad.
+        let share = if kind == PropKind::Glass { 0.45 } else { 0.9 };
+        Some(Self { target, damage, dir: (vel / speed + Vec3::Y * 0.2).normalize(), speed: speed * share })
+    }
+}
+
+/// Luna que un coche está a punto de tocar: ya no lo frena, y se rompe cuando llega a ella.
+#[derive(Component)]
+struct GivingWay {
+    left_s: f32,
+    vel: Vec3,
+}
+
+fn give_way(time: Res<Time>, mut panes: Query<(Entity, &mut GivingWay)>, mut out: MessageWriter<CarHit>) {
+    for (e, mut g) in &mut panes {
+        let was = g.left_s;
+        g.left_s -= time.delta_secs();
+        if g.left_s <= 0.0 && was > 0.0 && let Some(hit) = CarHit::by_car(e, PropKind::Glass, g.vel) {
+            out.write(hit);
+        }
+    }
 }
 
 /// Lo anclado se suelta en el mismo golpe: se mira lo que el coche va a tocar
@@ -133,9 +164,10 @@ struct CarHit {
 /// El coche solo pierde la velocidad que corresponde al peso de lo que aparta.
 #[allow(clippy::type_complexity)]
 fn ram_props(
+    mut commands: Commands,
     spatial: SpatialQuery,
     mut cars: Query<(Entity, &Transform, &mut LinearVelocity, &VehicleSpec), (With<Vehicle>, Without<Wreck>)>,
-    props: Query<(&Breakable, Option<&RigidBody>), Without<Fallen>>,
+    props: Query<(&Breakable, &Transform, Option<&RigidBody>), (Without<Fallen>, Without<GivingWay>)>,
     mut out: MessageWriter<CarHit>,
 ) {
     for (car, t, mut lv, spec) in &mut cars {
@@ -150,14 +182,16 @@ fn ram_props(
         let shape = Collider::cuboid(spec.size_m.x + 0.1, high - low, spec.size_m.z + 0.1);
         let at = t.translation + t.rotation * Vec3::Y * (low + high) / 2.0 + flat / speed * ahead;
         for e in spatial.shape_intersections(&shape, at, t.rotation, &SpatialQueryFilter::from_excluded_entities([car])) {
-            let Ok((b, body)) = props.get(e) else { continue };
-            if body == Some(&RigidBody::Dynamic) || b.kind.ram_ms().is_none_or(|v| speed < v) {
-                continue;
+            let Ok((b, pane, body)) = props.get(e) else { continue };
+            let Some(hit) = CarHit::by_car(e, b.kind, flat).filter(|_| body != Some(&RigidBody::Dynamic)) else { continue };
+            if b.kind == PropKind::Glass {
+                let way = t.rotation.inverse() * flat / speed;
+                let nose = t.translation + flat / speed * (way.x.abs() * spec.size_m.x + way.z.abs() * spec.size_m.z) / 2.0;
+                let gap = (b.closest_point(pane, nose) - nose).dot(flat / speed).max(0.0);
+                commands.entity(e).insert((ColliderDisabled, GivingWay { left_s: (gap / speed).max(1.0e-3), vel: flat }));
+            } else {
+                out.write(hit);
             }
-            // Lo que se desplaza aguanta un golpe flojo; lo demás se suelta o se rompe.
-            let hp = b.kind.max_hp();
-            let damage = if b.kind.slides() { hp * speed / 16.0 } else { hp * 2.0 };
-            out.write(CarHit { target: e, damage, dir: (flat / speed + Vec3::Y * 0.2).normalize(), speed: speed * 0.9 });
             // Un seto se atraviesa: son ramas, no un bloque.
             let share = if b.kind == PropKind::Hedge { 0.08 } else { 0.22 };
             lv.0 *= spec.mass_kg / (spec.mass_kg + b.kind.mass_kg() * share);
@@ -179,7 +213,7 @@ impl Plugin for BlastPlugin {
                 (
                     (setup_props, setup_people),
                     burn_cars.in_set(ExplosionSet),
-                    ((ram_props, hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props, fall_in_water).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
+                    ((give_way, ram_props, hit_props, drop_unsupported, loosen_facades, drop_loose, break_landed_panels, crush_props, fall_in_water).chain(), hit_bodies, hit_cars, hit_people).after(ExplosionSet),
                     wrecks,
                     settle,
                     thicken_falling,
@@ -484,15 +518,17 @@ fn crush_props(
 fn fall_in_water(
     time: Res<Time>,
     mut step: Local<f32>,
+    mut ponds: Local<Option<Vec<Vec2>>>,
     mut splashes: MessageWriter<city_render::water::Splash>,
     bodies: Query<(&Transform, &LinearVelocity, Option<&Mass>), (With<RigidBody>, Without<Sleeping>)>,
     player: Query<(&Transform, &LinearVelocity), With<city_physics::character::PlayerCharacter>>,
 ) {
     use city_render::water::{Splash, LEVEL_M};
-    let inside = |p: Vec3| {
-        let d = (p.xz() - city_render::plaza::POOL_CENTER) / city_render::plaza::POOL_HALF;
-        d.length_squared() < 1.0
-    };
+    let ponds = ponds.get_or_insert_with(|| {
+        let pieces = crate::city::current().zones.iter().flat_map(|z| z.pieces());
+        pieces.filter_map(|p| if let city_proto::city::Piece::Monument { at, .. } = p { Some(Vec2::from(*at)) } else { None }).collect()
+    });
+    let inside = |p: Vec3| ponds.iter().any(|c| ((p.xz() - *c) / city_render::plaza::POND_HALF).length_squared() < 1.0);
     let dt = time.delta_secs();
     for (t, v, mass) in &bodies {
         let p = t.translation;
@@ -594,6 +630,82 @@ fn settle(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, &Transf
     }
 }
 
+/// Marco de una luna de `size` en perfiles sueltos: centro y medidas de cada uno. Montantes, zócalo,
+/// travesaño y dintel, partidos a trozos.
+fn frame_bars(size: Vec2, rnd: &mut impl FnMut() -> f32) -> Vec<(Vec2, Vec2)> {
+    let mut bars = Vec::new();
+    let mut split = |from: Vec2, to: Vec2, wide: f32, piece: f32| {
+        let run = to - from;
+        let n = (run.length() / piece).round().max(1.0) as usize;
+        let mut cuts: Vec<f32> = (0..=n).map(|i| i as f32 / n as f32).collect();
+        for c in &mut cuts[1..n] {
+            *c += (rnd() - 0.5) * 0.5 / n as f32;
+        }
+        for c in cuts.windows(2) {
+            let (a, b) = (from + run * c[0], from + run * c[1]);
+            let along = (b - a).abs();
+            bars.push(((a + b) / 2.0, if along.x > along.y { Vec2::new(along.x, wide) } else { Vec2::new(wide, along.y) }));
+        }
+    };
+    let (w, h) = (size.x / 2.0, size.y / 2.0);
+    let posts = (size.x / 1.35).round().max(1.0) as usize;
+    for i in 0..=posts {
+        let x = (-w + 0.04) + (size.x - 0.08) * i as f32 / posts as f32;
+        split(Vec2::new(x, -h), Vec2::new(x, h - 0.1), 0.07, 1.3);
+    }
+    split(Vec2::new(-w, h - 0.05), Vec2::new(w, h - 0.05), 0.10, 1.1);
+    if size.y > 2.6 {
+        split(Vec2::new(-w, 2.2 - h), Vec2::new(w, 2.2 - h), 0.07, 1.0);
+    }
+    // Las lunas anchas llevan zócalo; las puertas, solo el rodapié.
+    let sill = if size.x > 2.0 { 0.40 } else { 0.16 };
+    split(Vec2::new(-w, sill / 2.0 - h), Vec2::new(w, sill / 2.0 - h), sill, 0.9);
+    bars
+}
+
+/// Color del marco de las lunas.
+const FRAME: [f32; 3] = [0.075, 0.078, 0.085];
+
+/// El marco y las esquirlas de una luna rota.
+fn shatter_frame(commands: &mut Commands, frame: &Transform, pane: Vec2, dir: Vec3, speed: f32, rnd: &mut impl FnMut() -> f32) {
+    for (at, bar) in frame_bars(pane, rnd) {
+        let vel = (dir * (0.5 + 0.5 * rnd()) + (Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 0.5) * speed.max(2.0);
+        let half = bar / 2.0;
+        let deep = 0.09;
+        commands.spawn((
+            Name::new("debris"),
+            Debris { size: bar.extend(deep).to_array(), parcel: city_types::ParcelId(u64::MAX), node: city_types::StructuralNodeId(0), color: FRAME, seed: (rnd() * u32::MAX as f32) as u32 },
+            city_stream::Shard {
+                outline: vec![[-half.x, -half.y], [half.x, -half.y], [half.x, half.y], [-half.x, half.y]],
+                thick: deep,
+                front: FRAME,
+                back: FRAME,
+                side: FRAME,
+                kind: ShardKind::Metal,
+            },
+            Transform::from_translation(frame.transform_point(at.extend(0.04))).with_rotation(frame.rotation),
+            Visibility::default(),
+            (RigidBody::Dynamic, Collider::cuboid(bar.x * 0.94, bar.y * 0.94, deep * 0.9), Mass((bar.x * bar.y * 22.0).clamp(2.0, 12.0))),
+            LinearVelocity(vel),
+            AngularVelocity((Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 9.0),
+            Friction::new(0.8),
+            AngularDamping(0.35),
+            city_physics::debris::DEBRIS_CCD,
+        ));
+    }
+    for _ in 0..(pane.x * pane.y * 7.0) as usize {
+        let at = (Vec2::new(rnd(), rnd()) - 0.5) * pane * 0.95;
+        let vel = (dir * (0.3 + 0.9 * rnd()) + (Vec3::new(rnd(), rnd(), rnd()) - 0.5) * 0.9) * speed.max(2.0);
+        let size = 0.018 + 0.035 * rnd() * rnd();
+        commands.spawn((
+            city_stream::Crumb { vel: vel.to_array(), spin: [rnd() * 14.0, rnd() * 14.0, rnd() * 14.0], size, color: [0.70, 0.84, 0.80], seed: (rnd() * u32::MAX as f32) as u32, age: 0.0 },
+            // Ya a su tamaño: el primer fotograma saldrían de un metro.
+            Transform::from_translation(frame.transform_point(at.extend(0.0))).with_scale(Vec3::splat(size)),
+            Visibility::default(),
+        ));
+    }
+}
+
 /// Trozos en que se rompe un paño de fachada.
 const FACADE_SHARDS: usize = 11;
 
@@ -609,7 +721,7 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
     let glass = b.kind == PropKind::Glass;
     // Un paño normal ronda los 9 m²; los pequeños, menos trozos.
     let shards = match b.kind {
-        PropKind::Glass => 14,
+        PropKind::Glass => ((bx.size.x * bx.size.y * 3.4) as usize).clamp(14, 26),
         PropKind::Roof => ((bx.size.x * bx.size.y * 0.55) as usize).clamp(4, 20),
         _ => ((bx.size.x * bx.size.y * 1.2) as usize).clamp(4, FACADE_SHARDS),
     };
@@ -644,7 +756,8 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
             },
             city_stream::Shard {
                 outline: cell.outline.iter().map(|p| p.to_array()).collect(),
-                thick,
+                // El choque necesita algo de grueso; la luna no lo enseña.
+                thick: if glass { 0.014 } else { thick },
                 front,
                 back,
                 side, kind },
@@ -658,6 +771,9 @@ fn shatter_facade(commands: &mut Commands, t: &Transform, b: &Breakable, bx: &Pr
             AngularDamping(0.35),
             city_physics::debris::DEBRIS_CCD,
         ));
+    }
+    if glass {
+        shatter_frame(commands, &frame, bx.size.truncate(), dir, speed, &mut rnd);
     }
     for i in 0..4 {
         let p = frame.transform_point(Vec3::new(rnd() - 0.5, rnd() - 0.5, 0.3) * bx.size);
@@ -961,7 +1077,7 @@ fn burn_cars(
     mut explosions: MessageWriter<Explosion>,
     mut cars: Query<(Entity, &Transform, &mut VehicleDamage), (With<Burning>, Without<Wreck>)>,
     children: Query<&Children>,
-    painted: Query<(), With<MeshMaterial3d<StandardMaterial>>>,
+    painted: Query<(), Or<(With<MeshMaterial3d<StandardMaterial>>, With<city_render::car::CarGlass>)>>,
     glass: Query<(), With<city_render::car::CarGlass>>,
     images: Option<ResMut<Assets<Image>>>,
     (names, assets): (Query<&Name>, Option<Res<AssetServer>>),
@@ -1052,11 +1168,11 @@ fn hit_people(
     mut bullets: MessageReader<BulletHit>,
     cover: Cover,
     mut crimes: MessageWriter<Crime>,
-    mut q: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Option<&mut KnockedDown>, Has<Police>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
+    mut q: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Option<&mut KnockedDown>, Has<Police>, Option<&crate::pedestrian::Launched>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<crate::pedestrian::Stunt>)>,
 ) {
-    let mut hits: Vec<(Entity, f32, Vec3)> = Vec::new();
+    let mut hits: Vec<(Entity, f32, Vec3, bool)> = Vec::new();
     for ex in explosions.read() {
-        for (e, t, _, ped, ..) in &q {
+        for (e, t, _, ped, .., launched) in &q {
             if ped.is_some_and(|p| !p.placed) {
                 continue;
             }
@@ -1073,22 +1189,26 @@ fn hit_people(
             if speed > 1.0 {
                 // Salir por los aires sin nada que tape mata, aunque la onda ya llegue floja.
                 let flung = if speed >= FLUNG_MS { 100.0 * c } else { 0.0 };
-                hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) + flung, push_dir(ex.pos, at) * speed));
+                let vel = launched.map_or(push_dir(ex.pos, at) * speed, |l| l.vel);
+                hits.push((e, damage_at(ex.damage, d, ex.radius_m, c) + flung, vel, true));
             }
         }
     }
     for hit in bullets.read() {
         if let Some(e) = hit.target.filter(|e| q.contains(*e)) {
-            hits.push((e, hit.damage * crate::people::BULLET_ON_PERSON * hit.zone, hit.dir.with_y(0.0).normalize_or_zero() * 1.2 + Vec3::Y * 0.6));
+            hits.push((e, hit.damage * crate::people::BULLET_ON_PERSON * hit.zone, hit.dir.with_y(0.0).normalize_or_zero() * 1.2 + Vec3::Y * 0.6, false));
         }
     }
-    for (e, damage, vel) in hits {
-        let Ok((_, t, mut vida, ped, down, police)) = q.get_mut(e) else { continue };
+    for (e, damage, vel, blast) in hits {
+        let Ok((_, t, mut vida, ped, down, police, _)) = q.get_mut(e) else { continue };
         if vida.hp > 0.0 {
             crimes.write(Crime { kind: if police { CrimeKind::AssaultPolice } else { CrimeKind::Assault }, pos: t.translation });
         }
         vida.hp -= damage;
         let crowd = ped.is_none();
+        if blast && vida.hp <= 0.0 {
+            commands.entity(e).insert_if_new(crate::charred::Charred::default());
+        }
         // Un herido deja la llamada a medias y se para un momento.
         if let Some(mut ped) = ped {
             ped.witness = None;
@@ -1172,6 +1292,51 @@ mod tests {
         let (hedge, tree) = (run(PropKind::Hedge), run(PropKind::Tree));
         assert!(hedge > 14.0 && hedge < 17.0, "tras el seto: {hedge} m/s");
         assert!(tree < 2.0, "contra el árbol: {tree} m/s");
+    }
+
+    /// La luna no se esfuma antes de tiempo: aguanta hasta que llega el morro, y no frena al coche.
+    #[test]
+    fn a_shop_window_breaks_when_the_car_reaches_it() {
+        #[derive(Resource, Default)]
+        struct Broke(Option<f32>);
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()))
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 60.0)))
+            .init_resource::<Broke>()
+            .add_message::<CarHit>()
+            .add_systems(Update, (give_way, ram_props, |mut commands: Commands, mut hits: MessageReader<CarHit>, car: Query<&Transform, With<Vehicle>>, mut broke: ResMut<Broke>| {
+                for h in hits.read() {
+                    commands.entity(h.target).try_despawn();
+                    broke.0 = car.single().ok().map(|t| t.translation.z);
+                }
+            }).chain());
+        app.finish();
+        let boxes = vec![PropBox { center: Vec3::ZERO, size: Vec3::new(2.7, 2.9, 0.12), rot: Quat::IDENTITY }];
+        app.world_mut().spawn((Breakable::new(PropKind::Glass, 2.9, boxes.clone()), RigidBody::Static, boxes_collider(&boxes).unwrap(), Transform::from_xyz(0.0, 1.45, -12.0)));
+        let spec = VehicleSpec::CAR;
+        let car = app.world_mut().spawn((spec.body(), GravityScale(0.0), Transform::from_xyz(0.0, spec.rest_y_m, 0.0), LinearVelocity(Vec3::NEG_Z * 23.0))).id();
+        for _ in 0..60 {
+            app.update();
+        }
+        let gap = app.world().resource::<Broke>().0.expect("no se rompió") - spec.size_m.z / 2.0 + 12.0;
+        assert!((-0.45..0.45).contains(&gap), "el morro estaba a {gap} m");
+        assert!(-app.world().get::<LinearVelocity>(car).unwrap().z > 21.0);
+    }
+
+    /// El marco sale en trozos que caben en el hueco y lo cubren de lado a lado.
+    #[test]
+    fn the_frame_breaks_into_bars_that_fit_the_window() {
+        for size in [Vec2::new(2.7, 2.9), Vec2::new(1.8, 2.9), Vec2::new(2.8, 1.6)] {
+            let mut k = 0;
+            let bars = frame_bars(size, &mut || {
+                k += 1;
+                noise(Vec3::splat(1.7), k)
+            });
+            assert!((8..40).contains(&bars.len()), "{} trozos", bars.len());
+            let reach = bars.iter().fold(Vec2::ZERO, |m, (at, bar)| m.max(at.abs() + bar / 2.0));
+            assert!((reach - size / 2.0).abs().max_element() < 0.06, "{reach} en {size}");
+            assert!(bars.iter().all(|(_, bar)| bar.min_element() > 0.03));
+        }
     }
 
     /// Los del combate de aura reciben lo mismo que cualquiera de la plaza.

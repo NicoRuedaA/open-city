@@ -4,13 +4,74 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 
 ## Índice
 1. Licencias
-2. Parcelas
+2. Ciudades
 
 ## 1. Licencias
 - CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))
 
-## 2. Parcelas
+## 2. Ciudades
+
+### Ciudad de ejemplo (`ejemplo`)
+Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
+
+| Parcela | Autores | Licencia | Procedencia |
+| :--- | :--- | :--- | :--- |
+| `d0_0_m01_01` | Proyecto Open City | CC0-1.0 | Original del proyecto; modelado manual del edificio piloto |
+| `d0_0_m01_03` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m01_04` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m01_06` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m01_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m01_11` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m01_12` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m01_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m03_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m03_07` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m03_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m03_15` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m04_06` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m04_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m05_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m05_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m06_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m06_03` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m06_06` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m06_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m06_11` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m06_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m07_05` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m07_13` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_03` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_04` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_06` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_11` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_12` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m09_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m11_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m11_07` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m11_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m11_15` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m12_06` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m12_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m13_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m13_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m14_01` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m14_03` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m14_06` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m14_09` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m14_11` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m14_14` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m15_05` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d0_0_m15_13` | Proyecto Open City | CC0-1.0 | Generado por city_procgen (crates/city_procgen) |
+| `d1_0_m02_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
+| `d1_0_m04_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
+| `d1_0_m10_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
+
+### Plaça d'Espanya, Palma (`palma`)
+Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md).
+
 | Parcela | Autores | Licencia | Procedencia |
 | :--- | :--- | :--- | :--- |
 | `d0_0_m01_01` | Proyecto Open City | CC0-1.0 | Original del proyecto; modelado manual del edificio piloto |
@@ -91,19 +152,19 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
-Las texturas PBR de las fachadas héroe (piedra de la estación de Sóller, celosía del Intermodal, teja, pavimento oscuro con piezas claras, acera gris, roca y agua del monumento) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`. Los rótulos de tiendas y estaciones y los carteles de las paradas son dibujo propio (`tools/materials/import_polyhaven.py rotulos carteles`) con los tipos Noto (SIL OFL 1.1).
+Las texturas PBR de las fachadas héroe (marès del Hostal Términus, piedra de la estación de Sóller, celosías del Intermodal y de la torre, crema y persianas verdes del edificio curvo, teja, pavimento oscuro con piezas claras, acera gris, césped, roca y agua del monumento, y los rótulos) son procedurales propias del proyecto, generadas por `tools/materials/generate_hero.py` sin fotos ni assets de terceros, licencia CC0-1.0. Procedencia y hashes en `assets/materials/hero/README.md` y `assets/materials/hero/manifiesto.json`.
 
 ## Materiales realistas propios (CC0)
 
-Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, interiores (parqué, baldosa hidráulica, azulejo, madera y pared pintada), césped y tierra del parque, tiendas tras los escaparates, lona de los toldos y suciedad del suelo: texturas propias del proyecto, calculadas por `tools/materials/generate_realista.py` sin fotos ni material de terceros, licencia CC0-1.0. Hashes en `assets/materials/propios/manifiesto.json`.
+Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, marès, piedra de Sóller, enfoscado de fachadas, interiores (parqué, baldosa hidráulica, azulejo, madera y pared pintada) y suciedad del suelo: texturas propias del proyecto, calculadas por `tools/materials/generate_realista.py` sin fotos ni material de terceros, licencia CC0-1.0. Hashes en `assets/materials/propios/manifiesto.json`.
 
-## Protagonista, gente de la calle y policía
+## Gente de la calle y policía
 
-Protagonista, vecinos y policías inventados con face-generator-rust, el generador de personas de Nico (https://github.com/NicoRuedaA/face-generator-rust), y convertidos por `tools/npcs`. Contienen partes modificadas de: «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y Mindfront (CC BY 4.0); GNM Head y GNM Body de Google (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws es un personaje de Nico hecho con Meshy (plan Pro, no es CC0).
+Vecinos y policías inventados con face-generator-rust, el generador de personas de Nico (https://github.com/NicoRuedaA/face-generator-rust), y convertidos por `tools/npcs`. Contienen partes modificadas de: «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y Mindfront (CC BY 4.0); GNM Head y GNM Body de Google (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws es un personaje de Nico hecho con Meshy (plan Pro, no es CC0).
 
 ## Personajes Rocketbox
 
-El esqueleto y las animaciones de todos. Avatares y animaciones de la biblioteca Microsoft Rocketbox, licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en `assets/rocketbox/README.md`.
+El jugador, y el esqueleto y las animaciones de todos. Avatares y animaciones de la biblioteca Microsoft Rocketbox, licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en `assets/rocketbox/README.md`.
 
 ## Armas del jugador (Quaternius, CC0)
 
@@ -120,43 +181,3 @@ El sofá, las mesas, el mueble de TV, la TV, la estantería, las sillas, la cama
 ## Vegetación CC0 de la Plaça d'Espanya
 
 Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://polyhaven.com/a/island_tree_01, https://polyhaven.com/a/island_tree_02, https://polyhaven.com/a/island_tree_03), licencia CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/): troncos y ramas diezmados, con hojas de «Periwinkle Plant», también de Poly Haven. Las palmeras datileras son «Date Palm Tree» de Mint (https://mint.gg/free-3d-models/date-palm-tree), licencia CC0-1.0, con tronco adelgazado y corteza hecha a partir de «Palm Bark» de Poly Haven. Setos, flores, plátanos y tierra usan otras texturas CC0 de Poly Haven (`assets/vegetation/manifiesto-hojas.json`). Procedencia, presupuestos y manifiesto con hashes en `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.
-
-## Sonido sintetizado (CC0)
-
-Todo el sonido del juego salvo la música de la radio —motor según velocidad, derrape, disparos de
-lanzamisiles/rifle/pistola, explosiones, derrumbes, ambiente urbano y pasos— se
-sintetiza por código al arrancar (`crates/city_app/src/sound.rs`:
-osciladores, ruido filtrado y envolventes deterministas, PCM mono a
-44,1 kHz reproducido con el AudioPlugin de Bevy). No usa samples de
-terceros. Obra propia del proyecto Open City,
-licencia CC0-1.0.
-
-## Música de la radio del coche (CC0)
-
-22 canciones de OpenGameArt (https://opengameart.org) que sus autores ofrecen
-como CC0-1.0: Fupi, G_P, LushoGames, Never Sleep, OwlishMedia, Pro Sensory,
-Zane Little Music, alleycat, congusbongus, nene, omfgdude, pickentcode y
-vitalezzz. Volumen igualado y silencios recortados. Título, autor y enlace de
-cada una en `assets/radio/CREDITOS.md`; importación reproducible con
-`tools/radio/importa.py`.
-
-## Kit modular y materiales héroe de la plaza (CC0)
-
-Las piezas repetibles del kit modular de la Plaça d'Espanya
-(maceteros con ruedas, módulos de seto/buganvilla, parterre de
-flores, farolas mástil, caseta; `docs/KIT_MODULAR.md`) son geometría
-procedural propia del Proyecto Open City, licencia CC0-1.0. Las
-texturas PBR que las visten (inscripción
-y escudo del monumento, celosía de cristal de la torre y el resto de
-materiales héroe) también son procedurales propias CC0-1.0,
-generadas por `tools/materials/generate_hero.py`; manifiesto con
-hashes en `assets/materials/hero/manifiesto.json`. Las referencias
-visuales solo guiaron color y ritmo; sin fotos ni assets de terceros.
-
-## Fuente de los textos (SIL OFL 1.1)
-
-`assets/fonts/FiraMono-Regular.ttf`: Fira Mono, © The Mozilla Foundation y
-Telefónica S.A., licencia SIL Open Font License 1.1 (texto en
-`assets/fonts/OFL.txt`), sin modificar. Procedencia:
-https://github.com/google/fonts/tree/main/ofl/firamono. Sustituye al recorte
-que trae Bevy, que no incluye tildes ni eñes.

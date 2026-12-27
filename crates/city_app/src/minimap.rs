@@ -1,11 +1,11 @@
 //! Minimapa redondo (abajo a la izquierda): la ciudad vista desde arriba,
 //! girada con la cámara y centrada en el jugador o en su coche.
 //!
-//! El dibujo (`assets/ui/mapa.png`) sale de medir el juego con
-//! `OC_PRUEBA=mapa` y pintarlo con `tools/ui/mapa.py`; si cambian las calles o
-//! los edificios, se repiten los dos pasos. Encima van las patrullas (rojo y
+//! El dibujo lo pinta el juego con los ficheros de la ciudad ([`crate::map_art`]),
+//! salvo que ella traiga el suyo (`map` en `city.toml`; el de Palma sale de
+//! `tools/ui/mapa.py`). Encima van las patrullas (rojo y
 //! azul), los agentes a pie (naranja), la última posición denunciada (rombo
-//! amarillo), el norte, la estación y el monumento. Lo que queda lejos se
+//! amarillo), el norte y los sitios con chapa (`place`). Lo que queda lejos se
 //! pega al borde, para saber hacia dónde está.
 
 use crate::player::{Driving, MainCamera, PlayerVisualRoot};
@@ -24,8 +24,6 @@ const RING: f32 = 0.92;
 /// Metros del centro al borde, a pie y en coche.
 const RANGE_M: (f32, f32) = (90.0, 140.0);
 const MAX_DOTS: usize = 16;
-/// Sitios con chapa: dibujo y posición.
-const PLACES: [(&str, Vec2); 2] = [("ui/estacion.png", Vec2::new(354.0, 60.0)), ("ui/monumento.png", Vec2::new(388.0, 212.0))];
 
 #[derive(AsBindGroup, Asset, TypePath, Debug, Clone)]
 pub struct MapMaterial {
@@ -35,6 +33,9 @@ pub struct MapMaterial {
     #[texture(1)]
     #[sampler(2)]
     city: Handle<Image>,
+    /// Lo que cubre el dibujo: x0, z0, x1, z1.
+    #[uniform(3)]
+    area: Vec4,
 }
 
 impl UiMaterial for MapMaterial {
@@ -84,7 +85,14 @@ fn centred(size: f32) -> Node {
 }
 
 pub fn spawn_minimap(parent: &mut ChildSpawnerCommands, assets: &AssetServer, materials: &mut Assets<MapMaterial>) {
-    let material = materials.add(MapMaterial { view: Vec4::new(388.0, 212.0, 0.0, RANGE_M.0), city: assets.load("ui/mapa.png") });
+    let (city, area) = match &crate::city::current().file.map {
+        Some(m) => (assets.load(format!("{}://{}", city_render::plaza::CITY_SOURCE, m.image)), m.area),
+        None => {
+            let (image, area) = crate::map_art::paint(crate::city::current());
+            (assets.add(image), area)
+        }
+    };
+    let material = materials.add(MapMaterial { view: Vec4::new(0.0, 0.0, 0.0, RANGE_M.0), city, area: area.into() });
     parent.spawn(Node { width: Val::Px(MAP_PX), height: Val::Px(MAP_PX), flex_shrink: 0.0, ..default() }).with_children(|map| {
         map.spawn((MaterialNode(material), Node { width: Val::Percent(100.0), height: Val::Percent(100.0), ..default() }));
         map.spawn((
@@ -99,8 +107,8 @@ pub fn spawn_minimap(parent: &mut ChildSpawnerCommands, assets: &AssetServer, ma
             let node = Node { border: UiRect::all(Val::Px(2.5)), border_radius: BorderRadius::MAX, ..centred(15.0) };
             map.spawn((Mark::Police(i), node, BackgroundColor(Color::WHITE), BorderColor::all(Color::BLACK), UiTransform::default(), Visibility::Hidden));
         }
-        for (image, at) in PLACES {
-            map.spawn((Mark::Place(at), centred(34.0), ImageNode::new(assets.load(image)), UiTransform::default()));
+        for place in &crate::city::current().file.places {
+            map.spawn((Mark::Place(place.at.into()), centred(34.0), ImageNode::new(assets.load(format!("ui/{}.png", place.icon))), UiTransform::default()));
         }
         for i in 0..MAX_BLIPS {
             let node = Node { border: UiRect::all(Val::Px(2.5)), border_radius: BorderRadius::MAX, align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..centred(27.0) };

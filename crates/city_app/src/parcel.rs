@@ -18,7 +18,7 @@ pub fn parcel_transform(p: &ParcelPlacement) -> Transform {
         .with_rotation(Quat::from_rotation_y(p.facing.yaw_degrees().to_radians()))
 }
 
-/// Ruta de la carpeta de la parcela relativa a la raíz de assets.
+/// Ruta de la carpeta de la parcela relativa a la de la ciudad.
 pub fn parcel_asset_dir(p: &ParcelPlacement) -> String {
     format!("parcels/{}", parcel_folder_name(p.district, p.module))
 }
@@ -28,7 +28,7 @@ pub fn spawn_parcel(commands: &mut Commands, assets: &AssetServer, parcel: &Parc
     spawn_parcel_from(commands, assets, parcel, &parcel_asset_dir(&parcel.placement), height_m)
 }
 
-/// Igual que [`spawn_parcel`], con los `.glb` en `dir` (relativa a `assets/`).
+/// Igual que [`spawn_parcel`], con los `.glb` en `dir` (relativa a la carpeta de la ciudad).
 pub fn spawn_parcel_from(commands: &mut Commands, assets: &AssetServer, parcel: &ParcelSim, dir: &str, height_m: f32) -> Entity {
     let root = commands
         .spawn((
@@ -39,7 +39,7 @@ pub fn spawn_parcel_from(commands: &mut Commands, assets: &AssetServer, parcel: 
         ))
         .id();
     for layer in ParcelLayer::ALL {
-        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("{dir}/{}", layer.file_name())));
+        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("{}://{dir}/{}", city_render::plaza::CITY_SOURCE, layer.file_name())));
         let mut e = commands.spawn((
             Name::new(layer.file_name()),
             ParcelLayerRoot { parcel: parcel.id, layer },
@@ -67,21 +67,25 @@ pub fn on_world_instance_ready(ev: On<WorldInstanceReady>, mut commands: Command
 #[derive(Resource, Debug, Default)]
 pub struct ParcelRoots(pub std::collections::BTreeMap<ParcelId, Entity>);
 
-/// Carpeta raíz de los assets (`assets/`).
+/// Carpeta de lo que es del juego (`assets/`).
 #[derive(Resource, Debug, Clone)]
 pub struct AssetsRoot(pub std::path::PathBuf);
 
-/// Recorre `assets/parcels/*/manifest.toml` y devuelve las parcelas válidas. Las inválidas se
+/// Carpeta de la ciudad (`ciudades/<id>/`), con sus parcelas.
+#[derive(Resource, Debug, Clone)]
+pub struct CityRoot(pub std::path::PathBuf);
+
+/// Recorre `parcels/*/manifest.toml` de la ciudad y devuelve las parcelas válidas. Las inválidas se
 /// registran como aviso y se omiten.
-pub fn build_catalog(assets_root: &std::path::Path) -> city_stream::ParcelCatalog {
+pub fn build_catalog(city_root: &std::path::Path) -> city_stream::ParcelCatalog {
     let mut cat = city_stream::ParcelCatalog::default();
-    let Ok(dirs) = std::fs::read_dir(assets_root.join("parcels")) else { return cat };
+    let Ok(dirs) = std::fs::read_dir(city_root.join("parcels")) else { return cat };
     let mut dirs: Vec<_> = dirs.flatten().collect();
     dirs.sort_by_key(|d| d.file_name());
     for d in dirs {
         let folder = d.file_name().to_string_lossy().into_owned();
         let Ok(text) = std::fs::read_to_string(d.path().join("manifest.toml")) else { continue };
-        match catalog_entry(assets_root, &folder, &text) {
+        match catalog_entry(city_root, &folder, &text) {
             Ok(entry) => {
                 cat.0.insert(entry.placement.id(), entry);
             }
@@ -91,7 +95,7 @@ pub fn build_catalog(assets_root: &std::path::Path) -> city_stream::ParcelCatalo
     cat
 }
 
-fn catalog_entry(assets_root: &std::path::Path, folder: &str, text: &str) -> Result<city_stream::CatalogEntry, String> {
+fn catalog_entry(city_root: &std::path::Path, folder: &str, text: &str) -> Result<city_stream::CatalogEntry, String> {
     let m = city_proto::ParcelManifest::from_toml(text).map_err(|e| e.to_string())?;
     match city_procgen::expand_manifest(&m).map_err(|e| e.to_string())? {
         None => {
@@ -102,7 +106,7 @@ fn catalog_entry(assets_root: &std::path::Path, folder: &str, text: &str) -> Res
             // Se valida el manifiesto completo: los portales los genera city_procgen.
             let placement = full.validate(folder).map_err(|e| e.to_string())?;
             let rel = format!("generated/{folder}");
-            write_generated(&assets_root.join(&rel), &g).map_err(|e| format!("{rel}: {e}"))?;
+            write_generated(&city_root.join(&rel), &g).map_err(|e| format!("{rel}: {e}"))?;
             Ok(city_stream::CatalogEntry { folder: folder.into(), placement, asset_dir: rel, height_m: g.height_m })
         }
     }
@@ -121,8 +125,8 @@ fn write_generated(dir: &std::path::Path, g: &city_procgen::Generated) -> std::i
 }
 
 /// Estado inicial de una parcela desde su manifiesto.
-pub fn load_parcel_sim(assets_root: &std::path::Path, folder: &str) -> Result<ParcelSim, String> {
-    let path = assets_root.join("parcels").join(folder).join("manifest.toml");
+pub fn load_parcel_sim(city_root: &std::path::Path, folder: &str) -> Result<ParcelSim, String> {
+    let path = city_root.join("parcels").join(folder).join("manifest.toml");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let m = city_proto::ParcelManifest::from_toml(&text).map_err(|e| e.to_string())?;
     // Parcela procedural: nodos y portales generados (documento 03 §4).
@@ -153,7 +157,7 @@ pub struct StreamingQueue {
 pub fn apply_streaming(
     mut commands: Commands,
     assets: Res<AssetServer>,
-    root: Res<AssetsRoot>,
+    root: Res<CityRoot>,
     catalog: Res<city_stream::ParcelCatalog>,
     mut cache: ResMut<city_stream::ParcelStateCache>,
     mut loaded: ResMut<city_stream::LoadedParcels>,

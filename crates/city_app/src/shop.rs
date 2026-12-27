@@ -21,10 +21,6 @@ use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleSpec};
 
-/// Fondo de saco de la calle E-O, junto a la plaza.
-const GARAGE_AT: Vec3 = Vec3::new(474.0, 0.02, 121.0);
-/// Acera sur de la plaza, cerca de donde se empieza.
-const GUNS_AT: Vec3 = Vec3::new(402.0, 0.02, 238.0);
 const GARAGE_TINT: Color = Color::srgb(0.30, 0.62, 1.0);
 const GUNS_TINT: Color = Color::srgb(1.0, 0.36, 0.28);
 /// En el taller se atiende con el coche casi parado (m/s).
@@ -180,7 +176,9 @@ impl Plugin for ShopPlugin {
 }
 
 fn open_shops(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
-    for (shop, at, radius, letter, tint) in [(Shop::Garage, GARAGE_AT, 4.2, 'T', GARAGE_TINT), (Shop::Guns, GUNS_AT, 1.6, 'A', GUNS_TINT)] {
+    let shops = &crate::city::current().file.shops;
+    for (shop, at, radius, letter, tint) in [(Shop::Garage, shops.garage, 4.2, 'T', GARAGE_TINT), (Shop::Guns, shops.guns, 1.6, 'A', GUNS_TINT)] {
+        let Some(at) = at.map(|p| crate::city::spot(p, 0.02)) else { continue };
         let e = spawn_marker(&mut commands, &mut meshes, &mut materials, at, radius, Blip { letter, tint, guide: false });
         commands.entity(e).insert(shop);
     }
@@ -320,6 +318,14 @@ pub fn fit(commands: &mut Commands, e: Entity, t: Tuned, spec: &mut VehicleSpec,
 mod tests {
     use super::*;
 
+    fn garage() -> Vec3 {
+        crate::city::spot(crate::city::current().file.shops.garage.expect("taller"), 0.02)
+    }
+
+    fn guns() -> Vec3 {
+        crate::city::spot(crate::city::current().file.shops.guns.expect("armería"), 0.02)
+    }
+
     fn app(money: u32) -> App {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin))
@@ -348,7 +354,7 @@ mod tests {
         let mut dmg = VehicleDamage::default();
         dmg.hurt(0.5);
         let sport = VehicleSpec::SPORT;
-        let car = app.world_mut().spawn((sport, Vehicle::default(), dmg, Transform::from_translation(GARAGE_AT.with_y(0.85)))).id();
+        let car = app.world_mut().spawn((sport, Vehicle::default(), dmg, Transform::from_translation(garage().with_y(0.85)))).id();
         app.insert_resource(Driving(Some(car)));
         app.update();
         assert_eq!(app.world().resource::<Counter>().shop, Some(Shop::Garage));
@@ -375,7 +381,7 @@ mod tests {
         let stock = VehicleSpec::SEDAN;
         let parts = Parts { engine: 2, ..default() };
         let whole = parts.fit(stock);
-        let car = app.world_mut().spawn((flat_tyres(whole), Punctured::new(whole), Tuned { stock, parts }, Vehicle::default(), VehicleDamage::default(), Transform::from_translation(GARAGE_AT.with_y(0.85)))).id();
+        let car = app.world_mut().spawn((flat_tyres(whole), Punctured::new(whole), Tuned { stock, parts }, Vehicle::default(), VehicleDamage::default(), Transform::from_translation(garage().with_y(0.85)))).id();
         app.insert_resource(Driving(Some(car)));
         app.update();
         press(&mut app, KeyCode::ArrowDown);
@@ -388,7 +394,7 @@ mod tests {
     #[test]
     fn the_gun_shop_sells_on_foot_only() {
         let mut app = app(560);
-        app.world_mut().spawn((PlayerCharacter, Transform::from_translation(GUNS_AT.with_y(1.0))));
+        app.world_mut().spawn((PlayerCharacter, Transform::from_translation(guns().with_y(1.0))));
         app.update();
         assert_eq!(app.world().resource::<Counter>().shop, Some(Shop::Guns));
         press(&mut app, KeyCode::KeyE);

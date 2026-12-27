@@ -38,7 +38,14 @@ pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARA
 /// pavimento de la calle.
 ///
 /// v16: los cristales dicen lo que mide su hueco y qué hay detrás.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 16;
+///
+/// v17: se puede subir por la escalera. En la planta baja la cruzaban tabiques
+/// y muebles, y arriba la barandilla cerraba la salida al piso.
+///
+/// v18: desde dentro, las ventanas de las fachadas de detalle dejan ver la
+/// calle en las dos plantas que se pisan ([`OPEN_FLOORS`]); antes eran un panel
+/// azulado sobre la pared. Las demás tienen los porticones cerrados.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 18;
 
 /// Rangos de id de las piezas que no son paños de fachada.
 const SLAB_IDS: u32 = 1_000_000;
@@ -217,6 +224,14 @@ const STONE: [f32; 3] = [0.68, 0.61, 0.52];
 const SHUTTER: [f32; 3] = [0.16, 0.34, 0.27];
 const SHUTTER_DARK: [f32; 3] = [0.11, 0.26, 0.21];
 const GLASS: [f32; 3] = [0.47, 0.54, 0.52]; // v8: más claro y cálido, menos espejo azul
+/// Plantas a las que se llega a pie: la calle y el piso de la escalera. Abrir
+/// las ventanas de las demás gastaría triángulos que no se ven.
+const OPEN_FLOORS: u32 = 2;
+/// Persiana enrollable, por dentro.
+const BLIND: [f32; 3] = [0.80, 0.77, 0.70];
+/// Cristal de una ventana visto desde dentro. `city_render::rooms` lo reconoce
+/// por el color y lo cambia por uno transparente.
+pub const WINDOW_GLASS: [f32; 3] = [0.55, 0.68, 0.66];
 /// Escaparate v8: cristal cálido luminoso (interior encendido tras él).
 const SHOP_GLASS: [f32; 3] = [0.74, 0.67, 0.49];
 const ROOF: [f32; 3] = [0.42, 0.32, 0.27]; // v8: teja marrón apagada
@@ -378,6 +393,29 @@ impl Edge {
         } else {
             parts.mesh(color).push_face(&verts);
         }
+    }
+    /// Panel visto desde dentro con el hueco de una ventana sin tapar.
+    #[allow(clippy::too_many_arguments)]
+    fn quad_around(&self, parts: &mut Parts, color: [f32; 3], t: (f32, f32), y: (f32, f32), d: f32, hole: Option<palma::Opening>) {
+        let Some(h) = hole.filter(|h| h.y.0 < y.1 && h.y.1 > y.0) else {
+            return self.quad_inner(parts, color, t.0, t.1, y.0, y.1, d, true);
+        };
+        self.quad_inner(parts, color, t.0, h.a.0, y.0, y.1, d, true);
+        self.quad_inner(parts, color, h.a.1, t.1, y.0, y.1, d, true);
+        self.quad_inner(parts, color, h.a.0, h.a.1, y.0, h.y.0, d, true);
+        self.quad_inner(parts, color, h.a.0, h.a.1, h.y.1, y.1, d, true);
+    }
+    /// Los cuatro cantos de un hueco, entre dos profundidades.
+    fn jambs(&self, parts: &mut Parts, color: [f32; 3], a: (f32, f32), y: (f32, f32), d: (f32, f32)) {
+        let p = |t: f32, y: f32, d: f32| {
+            let q = self.point(t, d);
+            [q[0], y, q[1]]
+        };
+        let m = parts.mesh_emissive(color, INNER_EMISSIVE);
+        m.push_face(&[p(a.0, y.0, d.0), p(a.0, y.0, d.1), p(a.0, y.1, d.1), p(a.0, y.1, d.0)]);
+        m.push_face(&[p(a.1, y.0, d.0), p(a.1, y.1, d.0), p(a.1, y.1, d.1), p(a.1, y.0, d.1)]);
+        m.push_face(&[p(a.0, y.0, d.0), p(a.1, y.0, d.0), p(a.1, y.0, d.1), p(a.0, y.0, d.1)]);
+        m.push_face(&[p(a.0, y.1, d.0), p(a.0, y.1, d.1), p(a.1, y.1, d.1), p(a.1, y.1, d.0)]);
     }
     fn clamped(&self, t0: f32, t1: f32) -> (f32, f32) {
         match self.clip {
@@ -1237,6 +1275,7 @@ pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
 
 impl Ctx<'_> {
     fn build(&mut self, main: usize) -> Output {
+        let home = self.stair_building();
         let mut lod0: Vec<Node> = Vec::new();
         let mut lod1: Vec<Node> = Vec::new();
         let mut interior: Vec<Node> = Vec::new();
@@ -1407,6 +1446,7 @@ impl Ctx<'_> {
                                 floors,
                                 miter: end_miters(detail.miter, k, seg_ranges[ei].len()),
                                 near: detail.near,
+                                lined: l < OPEN_FLOORS,
                                 hidden: self.polys.iter().enumerate().any(|(j, p)| {
                                     j != bi && self.buildings[j].floors > l && point_in_poly(front, p)
                                 }),
@@ -1418,6 +1458,7 @@ impl Ctx<'_> {
                                 door: is_door_edge.then_some((self.door.2, DOOR_W, DOOR_H)),
                             }
                         });
+                        let window = palma.as_ref().filter(|_| !internal).and_then(palma::Panel::inner_opening);
                         let (p0, p1, col, inner_windows) = self.wall(
                             bi,
                             &ec,
@@ -1438,15 +1479,21 @@ impl Ctx<'_> {
                         if !internal {
                             let d = -WALL_T / 2.0 - 0.02;
                             let wall_c = inner_color(bi, l);
-                            ec.quad_inner(&mut inner, wall_c, t0, t1, y0, y1, d, true);
+                            let open = window.filter(|o| l < OPEN_FLOORS && !o.shut());
+                            ec.quad_around(&mut inner, wall_c, (t0, t1), (y0, y1), d, open);
+                            match (open, window) {
+                                (Some(o), _) => self.open_window(&ec, &mut inner, &o, wall_c),
+                                (None, Some(o)) => self.shut_window(&ec, &mut inner, &o),
+                                _ => {}
+                            }
                             // Zócalo alto (banda inferior algo más oscura),
                             // moldura de madera a 0,92 m, rodapié y cornisa:
                             // el revestimiento deja de ser un plano único
                             // (v7, Nico 2026-12-20).
                             let wains = [wall_c[0] * 0.72, wall_c[1] * 0.71, wall_c[2] * 0.68];
-                            ec.quad_inner(&mut inner, wains, t0, t1, y0, y0 + 0.92, d - 0.008, true);
-                            ec.quad_inner(&mut inner, WOOD, t0, t1, y0 + 0.92, y0 + 0.98, d - 0.016, true);
-                            ec.quad_inner(&mut inner, WOOD, t0, t1, y0, y0 + 0.14, d - 0.016, true);
+                            ec.quad_around(&mut inner, wains, (t0, t1), (y0, y0 + 0.92), d - 0.008, open);
+                            ec.quad_around(&mut inner, WOOD, (t0, t1), (y0 + 0.92, y0 + 0.98), d - 0.016, open);
+                            ec.quad_around(&mut inner, WOOD, (t0, t1), (y0, y0 + 0.14), d - 0.016, open);
                             ec.quad_inner(&mut inner, TRIM, t0, t1, y1 - 0.18, y1, d - 0.01, true);
                         }
                         seg_inner[l as usize][g] = inner;
@@ -1486,15 +1533,15 @@ impl Ctx<'_> {
             };
             for l in 0..floors {
                 let li = l as usize;
-                let mut cells = self.floor_slab_cells(bi, &poly, l, levels[li], main);
+                let mut cells = self.floor_slab_cells(bi, &poly, l, levels[li], home);
                 let mut part_inner: Vec<Parts> = (0..nseg).map(|_| Parts::default()).collect();
                 let mut part_col: Vec<Vec<Mesh>> = vec![Vec::new(); nseg];
                 let mut part_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
-                // Sobre la escalera no hay suelo: tampoco tabique.
-                let void = (bi == main && l > 0)
+                // Por donde pasa la escalera no hay tabiques ni muebles.
+                let void = (Some(bi) == home)
                     .then(|| stair_layout(&poly, floor_heights(&self.buildings[bi])[0]))
                     .flatten()
-                    .map(|r| [r.x1, r.z0]);
+                    .map(|r| [r.x1, r.z0 - STAIR_PASS_M]);
                 self.partitions_pieces(
                     &mut part_inner,
                     &mut part_col,
@@ -1519,6 +1566,7 @@ impl Ctx<'_> {
                     &poly,
                     l,
                     if l == 0 { 0.06 } else { levels[li] },
+                    void,
                 );
                 for (k, cell) in cells.into_iter().enumerate() {
                     let id = SLAB_IDS + base_id + l * 200 + k as u32;
@@ -1680,32 +1728,10 @@ impl Ctx<'_> {
             }
         }
 
-        // Escalera interior (fase 2 mínima: subir a la planta 1). En un frente agrupado
-        // el volumen mayor puede ser un bajo comercial: se prueba cada volumen >=2 plantas
-        // por área decreciente hasta que el tramo quepa en su huella.
+        // Escalera interior (fase 2 mínima: subir a la planta 1).
         let mut portals: Vec<ManifestPortal> = Vec::new();
-        let mut candidates: Vec<usize> = (0..self.buildings.len())
-            .filter(|&i| self.buildings[i].floors >= 2)
-            .collect();
-        candidates.sort_by(|&a, &b| {
-            let area = |i: usize| {
-                let (lo, hi) = bbox(&self.polys[i]);
-                (hi[0] - lo[0]) * (hi[1] - lo[1])
-            };
-            area(b)
-                .partial_cmp(&area(a))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        let mut stair = None;
-        let mut stair_main = main;
-        for cand in candidates {
-            if let Some(st) = self.stair(cand, &mut interior, &mut collision) {
-                stair = Some(st);
-                stair_main = cand;
-                break;
-            }
-        }
-        let main = stair_main;
+        let stair = home.and_then(|b| self.stair(b, &mut interior, &mut collision));
+        let main = home.unwrap_or(main);
         let stair_box = stair.as_ref().and_then(|_| {
             let h = floor_heights(&self.buildings[main])[0];
             let run = stair_layout(&self.polys[main], h)?;
@@ -1728,8 +1754,8 @@ impl Ctx<'_> {
             // cercanos (v6): si caen dos, cae con ellos en vez de quedar
             // la barandilla flotando en pinchos sobre la brecha.
             {
-                let edges = edges_of(&self.polys[stair_main]);
-                let base_id = 10_000 + stair_main as u32 * 10_000;
+                let edges = edges_of(&self.polys[main]);
+                let base_id = 10_000 + main as u32 * 10_000;
                 let mut segs: Vec<(f32, u32)> = Vec::new();
                 let mut g = 0u32;
                 for e in &edges {
@@ -1896,9 +1922,6 @@ impl Ctx<'_> {
         }
         if let Some(panel) = palma {
             palma::wall(e, &panel, &mut p0, &mut p1);
-            if let Some((c, sill, head, w)) = panel.inner_opening() {
-                self.inner_window(e, &mut inner, c, sill, head, w);
-            }
             return (p0, p1, col, inner);
         }
         if e.len < 2.2 {
@@ -2000,10 +2023,39 @@ impl Ctx<'_> {
         );
     }
 
-    /// La misma ventana vista desde dentro (cristal y marco sobre el revestimiento).
-    fn inner_window(&self, e: &Edge, inner: &mut Parts, c: f32, sill: f32, head: f32, w: f32) {
+    /// Ventana por la que se ve la calle: cantos del hueco, marco, parteluz,
+    /// lo que baje la persiana y cristal.
+    fn open_window(&self, e: &Edge, inner: &mut Parts, o: &palma::Opening, wall_c: [f32; 3]) {
         let d = -WALL_T / 2.0 - 0.05;
-        e.quad_inner(inner, GLASS, c - w / 2.0, c + w / 2.0, sill, head, d, true);
+        let c = (o.a.0 + o.a.1) / 2.0;
+        self.inner_frame(e, inner, c, o.y.0, o.y.1, o.a.1 - o.a.0);
+        e.jambs(inner, wall_c, o.a, o.y, (d - 0.01, o.depth));
+        let low = o.y.1 - o.blind;
+        e.quad_inner(inner, BLIND, o.a.0, o.a.1, low, o.y.1, o.depth - 0.03, false);
+        e.quad_inner(inner, TRIM, c - 0.035, c + 0.035, o.y.0, low, o.depth - 0.02, false);
+        e.quad_inner(inner, WINDOW_GLASS, o.a.0, o.a.1, o.y.0, low, o.depth - 0.01, false);
+    }
+
+    /// La misma sin abrir el revestimiento: persiana bajada o porticones.
+    fn shut_window(&self, e: &Edge, inner: &mut Parts, o: &palma::Opening) {
+        let (c, w) = ((o.a.0 + o.a.1) / 2.0, o.a.1 - o.a.0);
+        if o.shut() {
+            e.quad_inner(inner, BLIND, o.a.0, o.a.1, o.y.0, o.y.1, -WALL_T / 2.0 - 0.05, true);
+            self.inner_frame(e, inner, c, o.y.0, o.y.1, w);
+        } else {
+            self.inner_window(e, inner, c, o.y.0, o.y.1, w);
+        }
+    }
+
+    /// Ventana sin hueco en el muro: porticones de madera cerrados.
+    fn inner_window(&self, e: &Edge, inner: &mut Parts, c: f32, sill: f32, head: f32, w: f32) {
+        e.quad_inner(inner, WOOD, c - w / 2.0, c + w / 2.0, sill, head, -WALL_T / 2.0 - 0.05, true);
+        self.inner_frame(e, inner, c, sill, head, w);
+    }
+
+    /// Marco sobre el revestimiento.
+    fn inner_frame(&self, e: &Edge, inner: &mut Parts, c: f32, sill: f32, head: f32, w: f32) {
+        let d = -WALL_T / 2.0 - 0.05;
         for s in [-1.0f32, 1.0] {
             let t = c + s * (w / 2.0 + 0.04);
             e.quad_inner(
@@ -2448,6 +2500,7 @@ impl Ctx<'_> {
         poly: &[[f32; 2]],
         floor: u32,
         y0: f32,
+        void: Option<[f32; 2]>,
     ) -> Vec<Prop> {
         let (lo, hi) = bbox(poly);
         let (w, d) = (hi[0] - lo[0], hi[1] - lo[1]);
@@ -2463,7 +2516,14 @@ impl Ctx<'_> {
             (px + 0.35, hi[0] - 0.45, lo[1] + 0.45, pz - 0.35),
             (lo[0] + 0.45, px - 0.35, pz + 0.35, hi[1] - 0.45),
             (px + 0.35, hi[0] - 0.45, pz + 0.35, hi[1] - 0.45),
-        ];
+        ]
+        // Delante de la escalera queda un pasillo libre.
+        .map(|q| match void {
+            Some([x1, z]) if q.0 < x1 => (q.0, q.1, q.2, q.3.min(z)),
+            _ => q,
+        });
+        // Un cuadrante recortado acaba en el pasillo, no en una pared: ahí no se cuelga cocina ni baño.
+        let open = |i: usize| void.is_some_and(|v| quads[i].0 < v[0] && quads[i].3 >= v[1]);
         let seed = (bi as u32 * 31 + floor * 7) as usize;
         let mut living = seed % 4;
         if floor == 0 && living == 1 {
@@ -2975,7 +3035,7 @@ impl Ctx<'_> {
         let wet = bi == self.main_bi || floor == 0;
         let used = [living, bed_q, if dining { dining_q } else { usize::MAX }];
         let free: Vec<usize> = (0..4)
-            .filter(|i| !used.contains(i) && !(floor == 0 && *i == 1))
+            .filter(|i| !used.contains(i) && !(floor == 0 && *i == 1) && !open(*i))
             .filter(|&i| {
                 let q = quads[i];
                 q.1 - q.0 >= 2.2
@@ -3074,14 +3134,14 @@ impl Ctx<'_> {
 
     /// Suelo de la planta en celdas de hasta 5 m, con hueco de escalera en el
     /// edificio principal. Cada celda es una pieza propia (v12).
-    fn floor_slab_cells(&self, bi: usize, poly: &[[f32; 2]], floor: u32, y0: f32, main: usize) -> Vec<SlabCell> {
+    fn floor_slab_cells(&self, bi: usize, poly: &[[f32; 2]], floor: u32, y0: f32, home: Option<usize>) -> Vec<SlabCell> {
         let mut out = Vec::new();
         // (polígono, capas: color, emisión, y inferior, y superior)
         type Layer = ([f32; 3], f32, f32, f32);
         let mut slabs: Vec<(Vec<[f32; 2]>, Vec<Layer>)> = Vec::new();
         if floor == 0 {
             slabs.push((poly.to_vec(), vec![(FLOOR_WOOD, 0.45, 0.0, 0.06)]));
-        } else if bi == main
+        } else if Some(bi) == home
             && let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0])
         {
             // Sin forjado sobre el tramo (z trasera) salvo el desembarco (x final).
@@ -3141,6 +3201,17 @@ impl Ctx<'_> {
         out
     }
 
+    /// Volumen que lleva la escalera: el mayor de dos plantas o más en el que cabe.
+    /// En un frente agrupado, el mayor de todos puede ser un bajo comercial.
+    fn stair_building(&self) -> Option<usize> {
+        let area = |i: usize| {
+            let (lo, hi) = bbox(&self.polys[i]);
+            (hi[0] - lo[0]) * (hi[1] - lo[1])
+        };
+        // A igual tamaño, el primero.
+        (0..self.buildings.len()).rev().filter(|&i| self.buildings[i].floors >= 2 && stair_layout(&self.polys[i], 0.0).is_some()).max_by(|&a, &b| area(a).total_cmp(&area(b)))
+    }
+
     fn stair(
         &self,
         main: usize,
@@ -3170,10 +3241,12 @@ impl Ctx<'_> {
                 ],
             );
         }
-        // Barandilla del lado abierto.
-        for i in 0..9 {
-            let x = run.x0 + (run.x1 - run.x0) * i as f32 / 8.0;
-            let y = ground_h * i as f32 / 8.0;
+        // Barandilla del lado abierto, hasta donde se sale al piso.
+        let railed = run.x1 - STAIR_EXIT_M - run.x0;
+        let climb = ground_h * railed / (run.x1 - run.x0);
+        for i in 0..8 {
+            let x = run.x0 + railed * i as f32 / 7.0;
+            let y = climb * i as f32 / 7.0;
             parts.mesh(IRON).push_oriented_box(
                 [x, y, run.z0],
                 [[0.04, 0.0, 0.0], [0.0, 0.95, 0.0], [0.0, 0.0, 0.04]],
@@ -3182,13 +3255,13 @@ impl Ctx<'_> {
         parts.mesh(WOOD).push_oriented_box(
             [run.x0, 0.95, run.z0],
             [
-                [run.x1 - run.x0, ground_h, 0.0],
+                [railed, climb, 0.0],
                 [0.0, 0.05, 0.0],
                 [0.0, 0.0, 0.07],
             ],
         );
-        for i in 0..13 {
-            let x = run.x0 + (run.x1 - run.x0) * i as f32 / 12.0;
+        for i in 0..11 {
+            let x = run.x0 + railed * i as f32 / 10.0;
             parts.mesh(IRON).push_oriented_box(
                 [x, ground_h, run.z0],
                 [[0.04, 0.0, 0.0], [0.0, 0.95, 0.0], [0.0, 0.0, 0.04]],
@@ -3197,7 +3270,7 @@ impl Ctx<'_> {
         parts.mesh(WOOD).push_oriented_box(
             [run.x0, ground_h + 0.95, run.z0 - 0.02],
             [
-                [run.x1 - run.x0, 0.0, 0.0],
+                [railed, 0.0, 0.0],
                 [0.0, 0.05, 0.0],
                 [0.0, 0.0, 0.08],
             ],
@@ -3324,6 +3397,11 @@ impl Ctx<'_> {
         ([c[0], 0.0, c[1]], e.out)
     }
 }
+
+/// Paso libre delante de la escalera y a su salida (m).
+const STAIR_PASS_M: f32 = 0.9;
+/// Tramo final sin barandilla, por donde se sale al piso (m).
+const STAIR_EXIT_M: f32 = 1.2;
 
 struct StairRun {
     x0: f32,
@@ -3723,6 +3801,47 @@ mod tests {
         let props = out.scenes[3].iter().filter(|n| n.name.starts_with("prop_")).count();
         assert!(props >= 3, "muebles sueltos: {props}");
     }
+    /// v17: del pie de la escalera al piso de arriba no hay nada en medio, sea
+    /// cual sea el reparto de tabiques y muebles.
+    #[test]
+    fn the_stairs_are_clear_from_foot_to_first_floor() {
+        let shapes: [&[[f32; 2]]; 3] = [
+            &[[-12.0, -8.0], [12.0, -8.0], [12.0, 8.0], [-12.0, 8.0]],
+            &[[-9.0, -14.0], [9.0, -14.0], [9.0, 14.0], [-9.0, 14.0]],
+            // La de d1_0_m05_14, con entrantes: la escalera acaba contra la pared.
+            &[[-11.51, -2.91], [-10.27, -13.0], [12.91, -12.99], [12.38, -8.5], [10.01, -8.49], [9.16, 0.28], [1.81, 0.32], [1.57, -6.19], [-0.87, -6.3], [-1.1, -5.1], [-4.22, -5.28], [-4.33, -2.2]],
+        ];
+        let small = ImportedBuilding { reference: "vecino".into(), floors: 1, use_: "1_residential".into(), year: Some(1962), polygon: vec![[-60.0, -20.0], [-20.0, -20.0], [-20.0, 20.0], [-60.0, 20.0]], facade: None };
+        let mut checked = 0;
+        for shape in shapes {
+            // El reparto depende del puesto del edificio en la lista.
+            for before in 0..4 {
+                let mut list = vec![small.clone(); before];
+                list.push(ImportedBuilding { reference: "alto".into(), floors: 4, polygon: shape.to_vec(), ..small.clone() });
+                let out = generate(7, &list);
+                let poly = ccw_xz(shape);
+                let run = stair_layout(&poly, 0.0).expect("cabe la escalera");
+                let h = floor_heights(&list[before])[0];
+                let clear = ([run.x0 - 0.5, 0.1, run.z0 - 0.7], [run.x1, h + 1.9, run.z1]);
+                for n in &out.scenes[4] {
+                    let id: u32 = n.name.split('_').nth(1).and_then(|x| x.parse().ok()).unwrap_or(0);
+                    let slab = id / 1_000_000 == SLAB_IDS / 1_000_000;
+                    if !n.name.starts_with("prop_") && id / 1_000_000 != PARTITION_IDS / 1_000_000 && !slab {
+                        continue;
+                    }
+                    // El suelo de arriba llega hasta el borde del hueco.
+                    let clear = if slab { ([run.x0 + 0.1, 0.1, run.z0 + 0.1], [run.x1 - 0.1, h + 1.9, run.z1 - 0.1]) } else { clear };
+                    let (Some(m), at) = (&n.mesh, n.translation.unwrap_or_default()) else { continue };
+                    let side = |k: usize, up: bool| m.positions.iter().map(|p| p[k] + at[k]).fold(if up { f32::MIN } else { f32::MAX }, if up { f32::max } else { f32::min });
+                    let hit = (0..3).all(|k| side(k, false) < clear.1[k] && side(k, true) > clear.0[k]);
+                    assert!(!hit, "{} corta la escalera (edificio {before})", n.name);
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 200, "solo {checked} piezas miradas");
+    }
+
     /// v7: apoyos por columna (sin dintel lateral que deje la pared
     /// levitando) y mobiliario básico en el interior generado.
     #[test]

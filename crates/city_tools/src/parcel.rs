@@ -322,7 +322,7 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
 mod tests {
     use super::*;
 
-    const PILOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/parcels/d0_0_m01_01");
+    const PILOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo/parcels/d0_0_m01_01");
 
     fn budgets_full() -> Budgets {
         Budgets::from_toml(

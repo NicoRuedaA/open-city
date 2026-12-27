@@ -244,6 +244,7 @@ fn lights_on(a: &Ambience) -> bool {
 #[allow(clippy::type_complexity)]
 fn headlights(
     amb: Res<Ambience>,
+    mut dim: Local<Option<f32>>,
     driving: Res<Driving>,
     cam: Query<&Transform, (With<MainCamera>, Without<Headlight>)>,
     cars: Query<&Transform, Without<Headlight>>,
@@ -251,6 +252,7 @@ fn headlights(
     mut lamps: Query<(&mut SpotLight, &mut Transform, &mut Visibility), With<Headlight>>,
 ) {
     let on = lights_on(&amb);
+    let dim = *dim.get_or_insert_with(|| std::env::var("OC_FAROS").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0));
     let mut near: Vec<(f32, Transform)> = Vec::new();
     if let (true, Ok(eye)) = (on, cam.single()) {
         near.extend(driven.iter().filter(|(e, _, p)| Some(*e) != driving.0 && !p.is_some_and(|p| p.out)).map(|(_, t, _)| (t.translation.distance_squared(eye.translation), *t)));
@@ -262,7 +264,7 @@ fn headlights(
         let car = if i == 0 { mine } else { near.next().filter(|t| cam.single().is_ok_and(|c| c.translation.distance(t.translation) < 110.0)) };
         vis.set_if_neq(if car.is_some() { Visibility::Inherited } else { Visibility::Hidden });
         let Some(car) = car else { continue };
-        lamp.intensity = 24_000_000.0 * (0.35 + 0.65 * amb.night);
+        lamp.intensity = 24_000_000.0 * (0.35 + 0.65 * amb.night) * dim;
         *at = Transform { translation: car.transform_point(Vec3::new(0.0, 0.85, -2.25)), rotation: car.rotation * Quat::from_rotation_x(-0.22), scale: Vec3::ONE };
     }
 }

@@ -7,7 +7,7 @@ use city_sim::nav::{NavAgent, RecastPolyanya};
 use city_sim::pednav::{LinkKind, ParcelNav};
 use city_stream::navsource::parcel_nav_source;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 const AGENT: NavAgent = NavAgent { radius: 0.3, height: 1.7, max_climb: 0.2 };
 
 fn portals(m: &ParcelManifest) -> Vec<(u32, [[f32; 3]; 2])> {
@@ -15,7 +15,7 @@ fn portals(m: &ParcelManifest) -> Vec<(u32, [[f32; 3]; 2])> {
 }
 
 fn pilot() -> ParcelNav<RecastPolyanya> {
-    let dir = format!("{ASSETS}/parcels/d0_0_m01_01");
+    let dir = format!("{CITY}/parcels/d0_0_m01_01");
     let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
     let col = std::fs::read(format!("{dir}/collision.glb")).unwrap();
     let int = std::fs::read(format!("{dir}/interior.glb")).unwrap();
@@ -75,7 +75,7 @@ fn wall_breach_opens_a_shorter_route_through_the_gap() {
 
 #[test]
 fn procedural_building_route_to_top_floor() {
-    let dir = format!("{ASSETS}/parcels/d0_0_m03_01");
+    let dir = format!("{CITY}/parcels/d0_0_m03_01");
     let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
     let (full, g) = city_procgen::expand_manifest(&m).unwrap().unwrap();
     let (pieces, links) = parcel_nav_source(&g.files[4], &g.files[3], &portals(&full), 16.0).unwrap();
@@ -92,7 +92,7 @@ fn procedural_building_route_to_top_floor() {
 
 /// Navegación de un edificio cualquiera del distrito (manual o procedural).
 fn parcel_nav(folder: &str) -> (city_types::ParcelPlacement, ParcelNav<RecastPolyanya>) {
-    let dir = format!("{ASSETS}/parcels/{folder}");
+    let dir = format!("{CITY}/parcels/{folder}");
     let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
     let (full, col, int) = match city_procgen::expand_manifest(&m).unwrap() {
         Some((full, g)) => (full, g.files[4].clone(), g.files[3].clone()),
@@ -107,7 +107,7 @@ fn parcel_nav(folder: &str) -> (city_types::ParcelPlacement, ParcelNav<RecastPol
 /// va en línea recta.
 fn district() -> city_sim::pednav::DistrictNav<RecastPolyanya> {
     let mut d = city_sim::pednav::DistrictNav::new(city_types::DistrictCoord::new(0, 0), RecastPolyanya { agent: AGENT, cell_size_fraction: 1.0 });
-    let mut folders: Vec<String> = std::fs::read_dir(format!("{ASSETS}/parcels")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|f| f.starts_with("d0_0_")).collect();
+    let mut folders: Vec<String> = std::fs::read_dir(format!("{CITY}/parcels")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|f| f.starts_with("d0_0_")).collect();
     folders.sort();
     for f in folders {
         let (pl, nav) = parcel_nav(&f);
@@ -170,7 +170,7 @@ fn max_sink(pts: &[[f32; 3]], tris: &[[[f32; 3]; 3]]) -> f32 {
 /// cruce de la puerta en el tramo exacto del enlace del portal.
 #[test]
 fn route_points_follow_stairs_and_mark_the_door() {
-    let dir = format!("{ASSETS}/parcels/d0_0_m03_01");
+    let dir = format!("{CITY}/parcels/d0_0_m03_01");
     let m = ParcelManifest::from_toml(&std::fs::read_to_string(format!("{dir}/manifest.toml")).unwrap()).unwrap();
     let (full, g) = city_procgen::expand_manifest(&m).unwrap().unwrap();
     let portal = portals(&full);

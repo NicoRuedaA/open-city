@@ -27,7 +27,7 @@ Datos de crates.io, consulta del 2026-12-18.
 ## 3. Método
 | Elemento | Valor |
 | :--- | :--- |
-| Geometría | `assets/parcels/d0_0_m01_01/collision.glb` (puerta abierta: sin `portal_1_col`) + suelo de la parcela y 4 m de acera, cota 0 |
+| Geometría | `ciudades/ejemplo/parcels/d0_0_m01_01/collision.glb` (puerta abierta: sin `portal_1_col`) + suelo de la parcela y 4 m de acera, cota 0 |
 | Regiones | Plantas a cota 0; 3,5; 7,0 m. B y C limitan el campo de alturas a [cota − 0,5; cota + 2,4] m. A usa como obstáculo la proyección XZ de cada pieza que ocupa [cota + 0,2; cota + 1,9] m y, en plantas altas, los huecos del forjado detectados en una rejilla de 0,25 m |
 | Agente | Radio 0,30 m, altura 1,70 m, escalón 0,20 m (`city_physics::character`) |
 | `WallBreached` | Nodo 100 y su cascada (14 nodos, `crates/city_sim/tests/f1_delta_log.rs`); se regeneran las regiones P1 y P2 |

@@ -14,7 +14,7 @@ pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
         "city_physics" => &["city_types", "city_proto", "city_sim", "city_stream"],
         "city_render" => &["city_types", "city_proto", "city_sim", "city_stream"],
         "city_net" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics"],
-        "city_tools" => &["city_types", "city_proto", "city_procgen"],
+        "city_tools" => &["city_types", "city_proto", "city_procgen", "city_sim"],
         "city_app" => return Some(None),
         _ => return None,
     }))
@@ -62,7 +62,7 @@ mod tests {
     fn workspace_follows_layer_table() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
         assert_eq!(super::check(std::path::Path::new(root)).unwrap(), Vec::<String>::new());
-        assert_eq!(super::allowed("city_tools"), Some(Some(&["city_types", "city_proto", "city_procgen"][..])));
+        assert_eq!(super::allowed("city_tools"), Some(Some(&["city_types", "city_proto", "city_procgen", "city_sim"][..])));
         assert_eq!(super::allowed("otro"), None);
     }
 }

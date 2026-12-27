@@ -23,7 +23,7 @@ fn manual_f2_credits_incluye_toda_parcela_cc_by() {
 
     let mut parcels = 0;
     let mut cc_by = 0;
-    for entry in std::fs::read_dir(root.join("assets/parcels"))
+    for entry in std::fs::read_dir(root.join("ciudades/ejemplo/parcels"))
         .unwrap()
         .flatten()
     {

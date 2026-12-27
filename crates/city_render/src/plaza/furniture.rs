@@ -5,7 +5,7 @@
 //! se puede pasar entre las sillas y la mesa de al lado.
 
 use super::monument::rand01;
-use super::{assert_off_roadway, sign_mat, Builder};
+use super::{sign_mat, Builder};
 use crate::breakable::PropKind;
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::VisibilityRange;
@@ -398,7 +398,6 @@ fn mast_mesh() -> Mesh {
 
 /// Mástil gris de 11 m con tres parejas de focos; algunos llevan banderolas.
 pub(super) fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
-    assert_off_roadway(x, z, "farola mástil del kit");
     let base = Vec3::new(x, 0.0, z);
     let root = b.prop(PropKind::Lamp, base, 11.0, |b| {
         let m = &b.pal.furniture;
@@ -488,7 +487,7 @@ pub(super) fn kiosk(b: &mut Builder, x: f32, z: f32) {
         let (painted, inside, alu, light, black) = (m.painted.clone(), m.inside.clone(), m.aluminium.clone(), m.tube_light.clone(), m.black.clone());
         let (red, cream, lens) = (m.stripe.clone(), m.canvas.clone(), m.lens.clone());
         let (stone, roof) = (b.pal.stone.clone(), b.pal.white.clone());
-        let sign = b.pal.rotulo_xurreria.clone();
+        let sign = b.sign("rotulo_xurreria");
         b.raised_box(base + Vec3::Y * 0.06, Vec3::new(5.2, 0.12, 4.4), &stone);
 
         // Cuerpo: tres paredes con molduras y el frente abierto sobre el mostrador.

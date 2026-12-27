@@ -461,6 +461,24 @@ impl Pen<'_> {
     }
 }
 
+/// Hueco por el que se ve la calle desde dentro.
+#[derive(Clone, Copy)]
+pub(super) struct Opening {
+    pub a: (f32, f32),
+    pub y: (f32, f32),
+    /// Hasta dónde hay que forrar los cantos, desde el centro del muro.
+    pub depth: f32,
+    /// Alto que tapa la persiana bajada.
+    pub blind: f32,
+}
+
+impl Opening {
+    /// Con la persiana bajada del todo no hay nada que ver.
+    pub(super) fn shut(&self) -> bool {
+        self.blind > self.y.1 - self.y.0 - 0.05
+    }
+}
+
 /// Paño de una planta y tramo.
 pub(super) struct Panel {
     pub t0: f32,
@@ -482,6 +500,8 @@ pub(super) struct Panel {
     pub tone: FacadeTone,
     /// Con todo el relieve; si no, de cerca lleva el mismo dibujo que de lejos.
     pub near: bool,
+    /// Con una habitación que se pisa detrás: las ventanas se abren por dentro.
+    pub lined: bool,
     /// Puerta del edificio (centro, ancho y alto) si cae en esta arista y planta.
     pub door: Option<(f32, f32, f32)>,
 }
@@ -572,13 +592,38 @@ impl Panel {
             Kind::Window => Some(around(c, 1.0, y0 + 0.95, head)),
         }
     }
-    /// Hueco visto desde dentro: centro, antepecho, dintel y ancho.
-    pub(super) fn inner_opening(&self) -> Option<(f32, f32, f32, f32)> {
+    /// Parte del hueco que tapa la persiana enrollable, de 0 a 1.
+    fn blind_drop(&self) -> f32 {
+        match self.kind() {
+            Kind::Strip | Kind::Loggia => [0.14, 0.38, 0.62, 1.0][self.pick as usize % 4],
+            _ => 0.0,
+        }
+    }
+    /// Hueco visto desde dentro.
+    pub(super) fn inner_opening(&self) -> Option<Opening> {
         let c = self.centre();
+        // El paño ligero lleva el cristal por fuera del muro; el otro, metido.
+        let depth = if self.near { PANE } else { FACE };
         match self.kind() {
             Kind::Door => None,
-            Kind::Bay => Some((c, self.y0 + 0.92, self.y0 + 2.8, 2.0)),
-            _ => self.hole().map(|h| (c, h.y.0, h.y.1, h.a.1 - h.a.0)),
+            Kind::Bay => Some(Opening { a: (c - 1.0, c + 1.0), y: (self.y0 + 0.92, self.y0 + 2.8), depth: FACE, blind: 0.0 }),
+            kind => self.hole().map(|h| {
+                // Escaparate sobre zócalo: el cristal empieza más arriba.
+                let sill = if kind == Kind::Shop && self.index.is_multiple_of(2) { h.y.0 + 0.48 } else { h.y.0 };
+                Opening { a: h.a, y: (sill, h.y.1), depth, blind: self.blind_drop() * (h.y.1 - h.y.0) }
+            }),
+        }
+    }
+    /// Cara de dentro del muro. En las ventanas se queda abierta de suelo a
+    /// techo: la cara de fuera no se ve por detrás, así que por ahí se mira a la
+    /// calle. Lo que sobra arriba y abajo lo tapa el revestimiento.
+    fn back(&self, p: &mut Pen) {
+        let runs = match self.inner_opening().filter(|o| self.lined && !o.shut()) {
+            Some(o) => vec![((self.t0, o.a.0), (self.miter.0, 0.0)), ((o.a.1, self.t1), (0.0, self.miter.1))],
+            None => vec![((self.t0, self.t1), self.miter)],
+        };
+        for (a, m) in runs {
+            p.block_uv(p.skin.wall, Plane::Front(0.0), Rect { a, y: (self.y0, self.y1) }, (-FACE, FACE), K, m, Uv::Metres);
         }
     }
     /// Extremos de una moldura corrida: a los lados del mirador si lo hay.
@@ -613,9 +658,9 @@ pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
             Kind::Loggia => loggia(&mut near, s),
             Kind::Strip => strip_window(&mut near, s),
         }
-        far(&mut Pen { e, parts: p1, skin, behind }, s);
+        far(&mut Pen { e, parts: p1, skin, behind }, s, false);
     } else {
-        far(&mut near, s);
+        far(&mut near, s, true);
         plain(&mut Pen { e, parts: p1, skin, behind }, s);
     }
 }
@@ -652,7 +697,8 @@ fn masonry(p: &mut Pen, s: &Panel) {
         None => p.quad(p.skin.wall, base, rect(l, r, s.y0, s.y1), FACE),
     }
     // Fondo, cantos y coronación: se ven cuando cae el paño vecino.
-    p.block_uv(p.skin.wall, base, full, (-FACE, FACE), K | L | R | T, s.miter, Uv::Metres);
+    s.back(p);
+    p.block_uv(p.skin.wall, base, full, (-FACE, FACE), L | R | T, s.miter, Uv::Metres);
     let strip = |p: &mut Pen, y: (f32, f32), out: f32, faces: u8| {
         for (r, m) in s.bands() {
             p.block_uv(STONE, base, Rect { y, ..r }, (FACE, FACE + out), faces, m, Uv::Metres);
@@ -892,7 +938,7 @@ fn sign(p: &mut Pen, s: &Panel) {
 
 /// Persiana enrollable bajada una parte del hueco.
 fn blind(p: &mut Pen, s: &Panel, h: Rect) {
-    let drop = [0.14, 0.38, 0.62, 1.0][s.pick as usize % 4] * (h.y.1 - h.y.0);
+    let drop = s.blind_drop() * (h.y.1 - h.y.0);
     let wall = Plane::Front(FACE);
     let low = h.y.1 - drop;
     p.quad(ROLLER, wall, Rect { y: (low, h.y.1), ..h }, PANE - FACE + 0.09);
@@ -977,8 +1023,9 @@ fn awning(p: &mut Pen, s: &Panel, underside: bool) {
     }
 }
 
-/// LOD1: los mismos bultos y materiales, sin relieve menudo.
-fn far(p: &mut Pen, s: &Panel) {
+/// LOD1: los mismos bultos y materiales, sin relieve menudo. `open` abre las
+/// ventanas por dentro; a la distancia del LOD1 no hay interior que las necesite.
+fn far(p: &mut Pen, s: &Panel, open: bool) {
     let base = Plane::Front(0.0);
     let wall = Plane::Front(FACE);
     let (c, y0, y1) = (s.centre(), s.y0, s.y1);
@@ -986,6 +1033,9 @@ fn far(p: &mut Pen, s: &Panel) {
     let all = rect(s.t0, s.t1, y0, y1);
     if let (Kind::Door, Some(h)) = (s.kind(), s.hole()) {
         p.ring(p.skin.wall, base, all, h, FACE);
+    } else if open {
+        p.block_uv(p.skin.wall, base, all, (-FACE, FACE), F, m, Uv::Metres);
+        s.back(p);
     } else {
         p.block_uv(p.skin.wall, base, all, (-FACE, FACE), F | K, m, Uv::Metres);
     }
@@ -1018,7 +1068,7 @@ fn far(p: &mut Pen, s: &Panel) {
             }
         }
         Kind::Strip | Kind::Loggia => {
-            let mid = h.y.1 - [0.14, 0.38, 0.62, 1.0][s.pick as usize % 4] * (h.y.1 - h.y.0);
+            let mid = h.y.1 - s.blind_drop() * (h.y.1 - h.y.0);
             p.quad(ROLLER, wall, Rect { y: (mid, h.y.1), ..h }, 0.03);
             if mid - h.y.0 > 0.01 {
                 p.quad(GLASS, wall, Rect { y: (h.y.0, mid), ..h }, 0.03);
@@ -1136,6 +1186,7 @@ pub fn module(m: &Module) -> [Vec<(Mesh, [f32; 4])>; 2] {
         style: m.style,
         tone: m.tone,
         near: true,
+        lined: false,
         door: None,
     };
     let (mut near, mut far) = (Parts::default(), Parts::default());
@@ -1153,13 +1204,13 @@ mod tests {
     use super::*;
     use crate::building::Output;
     use crate::imported::{edges_of, generate};
-    use city_proto::{ImportedBuilding, ManifestSource, ParcelManifest};
+    use city_proto::{ImportedBuilding, ManifestSize, ManifestSource, ParcelManifest};
 
-    const DIGESTS: [u64; 5] = [0x34b50cca8909b9d9, 0x5b3cc162afaa21ab, 0x9e1a56c59987f907, 0x0ec3c46f0c7d7a2d, 0x22794dba9c17db48];
+    const DIGESTS: [u64; 5] = [0x8ea6a0c5de492a96, 0x0531868a101a9ffa, 0xcba6ef63a5d52912, 0x15f1d6cd85469b10, 0x340d0bfea936cc16];
 
-    /// La parcela de la fase 0 (frente sureste de la plaza).
+    /// Una manzana inventada con un poco de todo.
     fn parcel() -> (u64, Vec<ImportedBuilding>) {
-        let text = include_str!("../../../../assets/parcels/d1_0_m09_14/manifest.toml");
+        let text = include_str!("../../tests/data/fachadas.toml");
         match ParcelManifest::from_toml(text).unwrap().source {
             ManifestSource::Imported { seed, buildings, .. } => (seed, buildings),
             other => panic!("{other:?}"),
@@ -1190,10 +1241,9 @@ mod tests {
     }
 
     /// Sin el campo `facade` la salida es la de siempre, byte a byte. Los
-    /// valores son de antes de existir este módulo; si cambia el generador a
-    /// propósito, hay que subir `IMPORTED_GENERATOR_VERSION` y rehacerlos. La
+    /// valores se sacaron con el generador v18; si cambia a propósito, hay que subir `IMPORTED_GENERATOR_VERSION` y rehacerlos. La
     /// etiqueta se queda en v12 para seguir comparando con aquella geometría;
-    /// el interior (cuarto valor) es el de la v15.
+    /// el interior es el de la v18 y su colisión, la de la v17.
     #[test]
     fn plain_output_is_untouched() {
         let (_, plain) = both();
@@ -1203,10 +1253,33 @@ mod tests {
 
     #[test]
     fn triangles_stay_in_budget() {
-        let (detail, _) = both();
-        let count = |s: usize| meshes(&detail, s).map(|(_, m)| m.triangles()).sum::<usize>();
-        assert!(count(0) <= 24_800, "LOD0: {}", count(0));
-        assert!(count(1) <= 7_500, "LOD1: {}", count(1));
+        // Los límites del validador, en todas las parcelas de todas las ciudades instaladas.
+        let mut over = Vec::new();
+        let mut seen = 0;
+        let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).unwrap().flatten();
+        for entry in city_proto::city::installed().into_iter().flat_map(parcels) {
+            let name = entry.path().display().to_string();
+            let text = std::fs::read_to_string(entry.path().join("manifest.toml")).unwrap();
+            let manifest = ParcelManifest::from_toml(&text).unwrap();
+            // Documento 04 §2.1 y §2.2: exterior y, con el mismo límite, interior.
+            let area = match manifest.size {
+                ManifestSize::S16 => 1,
+                ManifestSize::S32 => 4,
+                ManifestSize::S64 => 16,
+            };
+            let ManifestSource::Imported { seed, buildings, .. } = manifest.source else { continue };
+            let out = generate(seed, &buildings);
+            let count = |s: usize| meshes(&out, s).map(|(_, m)| m.triangles()).sum::<usize>();
+            println!("{name}: {} {} {}", count(0), count(1), count(3));
+            for (s, limit) in [(0, 6_250 * area), (1, 1_875 * area), (3, 6_250 * area)] {
+                if count(s) > limit {
+                    over.push(format!("{name}, escena {s}: {}", count(s)));
+                }
+            }
+            seen += 1;
+        }
+        assert!(seen >= 3, "{seen} parcelas");
+        assert!(over.is_empty(), "{over:?}");
     }
 
     #[test]
@@ -1275,6 +1348,52 @@ mod tests {
             }
         }
         assert!(homes > 20 && shops > 4, "{homes} casas, {shops} tiendas");
+    }
+
+    /// Desde la habitación, ni el muro ni el revestimiento tapan la ventana.
+    #[test]
+    fn windows_can_be_seen_through_from_inside() {
+        // Del centro del muro a la habitación, pasado el revestimiento.
+        const ROOM: f32 = 0.23;
+        let (detail, _) = both();
+        let edges: Vec<_> = parcel().1.iter().flat_map(|b| edges_of(&b.polygon)).collect();
+        let sub = |p: P3, q: P3| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+        // De dentro solo cuenta el revestimiento, que es lo único con luz propia:
+        // delante de una ventana puede haber un mueble.
+        let lining = detail.scenes[3].iter().flat_map(|n| &n.colored).filter(|c| c.2 > 0.0).map(|c| &c.0);
+        let all: Vec<[P3; 3]> = meshes(&detail, 0)
+            .map(|(_, m)| m)
+            .chain(lining)
+            .flat_map(|m| m.indices.chunks(3).map(|t| [t[0], t[1], t[2]].map(|i| m.positions[i as usize])).collect::<Vec<_>>())
+            .collect();
+        let glass = lin(crate::imported::WINDOW_GLASS);
+        let mut windows = 0;
+        for m in detail.scenes[3].iter().flat_map(|n| &n.colored).filter(|c| c.1 == glass).map(|c| &c.0) {
+            for q in m.positions.chunks(4) {
+                let at = |k: f32| [0, 1, 2].map(|i| q[0][i] * (1.0 - k) + q[2][i] * k);
+                let n = unit(cross(sub(q[1], q[0]), sub(q[2], q[0]))).unwrap();
+                // Fuera del parteluz: del cuarto de la luna hacia la calle.
+                let (eye, way) = (at(0.25), [-n[0], -n[1], -n[2]]);
+                // El revestimiento está siempre a la misma distancia del muro.
+                let wall = edges.iter().filter(|e| e.out[0] * way[0] + e.out[1] * way[2] > 0.999).map(|e| (eye[0] - e.a[0]) * e.out[0] + (eye[2] - e.a[1]) * e.out[1]).min_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap();
+                let room = wall + ROOM;
+                let from = [0, 1, 2].map(|i| eye[i] + n[i] * room);
+                for t in &all {
+                    let face = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+                    let k = dot(face, way);
+                    // Por detrás no se dibuja.
+                    if k >= -1e-9 {
+                        continue;
+                    }
+                    let d = dot(face, sub(t[0], from)) / k;
+                    let hit = [0, 1, 2].map(|i| from[i] + way[i] * d);
+                    let inside = (0..3).all(|i| dot(cross(sub(t[(i + 1) % 3], t[i]), sub(hit, t[i])), face) >= 0.0);
+                    assert!(!inside || (d - room).abs() < 1e-3 || !(0.0..room + FACE - PANE + 0.02).contains(&d), "una ventana en {eye:?} está tapada a {d:.2} m por {t:?}");
+                }
+                windows += 1;
+            }
+        }
+        assert!(windows > 30, "{windows} ventanas");
     }
 
     /// Se pasa andando bajo el toldo y los balcones: nada sobresale del muro

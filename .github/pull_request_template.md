@@ -10,6 +10,7 @@
 
 ## 2. Tipo de cambio
 - [ ] Código
+- [ ] Ciudad (`ciudades/<ciudad>/`, docs/CIUDADES.md)
 - [ ] Parcela / assets
 - [ ] Documentación
 - [ ] Cambio de contrato (requiere RFC; ver punto 5)

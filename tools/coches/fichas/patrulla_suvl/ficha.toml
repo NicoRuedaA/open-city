@@ -1,0 +1,16 @@
+nombre = "Patrulla todoterreno"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "alto"]
+frecuencia = 5
+colores = ["propio"]
+autor = "Remasterizado por Nico a partir de un juego comercial"
+licencia = "privado"   # no se puede repartir
+
+[conductor]
+cadera = [-0.42, -0.18, 0.08]
+espalda = 0.16
+techo = 0.66
+volante = [-0.42, 0.22, -0.34]
+radio_volante = 0.2
+subida_volante = [0.0, 0.19, -0.08]
+pedales = [-0.32, -0.6]

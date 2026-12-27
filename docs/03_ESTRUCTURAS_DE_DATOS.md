@@ -208,6 +208,7 @@ pub struct ChunkDeltaLog {
 ```
 - **Colapsos en cascada:** no se registran. Se recalculan de forma determinista con la regla de estabilidad (sección 5.3).
 - **Reproducción:** (1) se descartan, con aviso en el registro, los registros de toda parcela cuyo `structural_hash` guardado no coincida con el de la parcela cargada; (2) se aplican los restantes por `seq` ascendente; (3) se resuelven todas las cascadas **sin presupuesto por *tick*** antes de que la parcela se haga visible o colisionable.
+- **Guardar partida:** los registros se sacan del estado de cada parcela en ese momento, no de una lista de sucesos (docs/DECISIONES_FASE1.md, decisión 2.41). Un archivo por chunk con cambios.
 
 ## 7. Tráfico y Navegación
 - **Vehículos:** grafo dirigido de carriles (`LaneId`, `waypoints`, `next_lanes`, `speed_limit`, `occupied_by`) generado a partir de los módulos de vial (sección 1.2) y actualizado en sistemas ECS desacoplados del render.

@@ -3,12 +3,13 @@
 //! Tras un derrumbe quedan miles de trozos quietos y la sombra los recorre
 //! uno a uno. Aquí se juntan con la misma forma y color, así que la pila se
 //! ve igual. Si uno vuelve a moverse (otro misil, una pieza que le cae
-//! encima), sale de la malla y se dibuja suelto otra vez.
+//! encima), sale de la malla y se dibuja suelto otra vez. Los cristales van en
+//! su propia malla, que es transparente.
 
 use crate::destruction::{FxAssets, MeshBuf};
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
-use city_stream::{Debris, Shard};
+use city_stream::{Debris, Shard, ShardKind};
 use std::collections::{BTreeSet, HashMap};
 
 /// Lado de la zona (m).
@@ -23,7 +24,8 @@ type Key = (i32, i32);
 #[derive(Default)]
 struct Cell {
     members: Vec<Entity>,
-    mesh: Option<(Entity, Handle<Mesh>)>,
+    /// La de los escombros y la de los cristales.
+    mesh: [Option<(Entity, Handle<Mesh>)>; 2],
 }
 
 /// Qué trozo está en qué zona.
@@ -86,42 +88,44 @@ pub fn join_still_debris(
         piles.grow.remove(&key);
         let Some(cell) = piles.cells.get_mut(&key) else { continue };
         let origin = Vec3::new((key.0 as f32 + 0.5) * CELL_M, 0.0, (key.1 as f32 + 0.5) * CELL_M);
-        let mut buf = MeshBuf::default();
+        let mut bufs = [MeshBuf::default(), MeshBuf::default()];
         for e in &cell.members {
             let Ok((t, d, shard, mut vis)) = debris.get_mut(*e) else { continue };
             let local = t.with_translation(t.translation - origin);
             match shard {
-                Some(s) => buf.add_shard(s, &local, d.seed),
-                None => buf.add_chunk((d.seed % 24) as u8, d.color, &local.with_scale(Vec3::from_array(d.size))),
+                Some(s) => bufs[usize::from(s.kind == ShardKind::Glass)].add_shard(s, &local, d.seed),
+                None => bufs[0].add_chunk((d.seed % 24) as u8, d.color, &local.with_scale(Vec3::from_array(d.size))),
             }
             *vis = Visibility::Hidden;
         }
-        if buf.is_empty() {
-            if let Some((e, _)) = cell.mesh.take() {
-                commands.entity(e).despawn();
+        for (k, buf) in bufs.into_iter().enumerate() {
+            let glass = k == 1;
+            if buf.is_empty() {
+                if let Some((e, _)) = cell.mesh[k].take() {
+                    commands.entity(e).despawn();
+                }
+                continue;
             }
-            continue;
-        }
-        let aabb = buf.bounds();
-        let mesh = buf.into_mesh(RenderAssetUsages::RENDER_WORLD);
-        match &cell.mesh {
-            Some((e, h)) => {
+            let aabb = buf.bounds();
+            let mesh = buf.into_mesh(RenderAssetUsages::RENDER_WORLD);
+            if let Some((e, h)) = &cell.mesh[k] {
                 let _ = meshes.insert(h.id(), mesh);
                 commands.entity(*e).insert(aabb);
+                continue;
             }
-            None => {
-                let h = meshes.add(mesh);
-                let e = commands
-                    .spawn((
-                        Name::new("escombros unidos"),
-                        Mesh3d(h.clone()),
-                        MeshMaterial3d(fx.chunk_material.clone()),
-                        aabb,
-                        Transform::from_translation(origin),
-                    ))
-                    .id();
-                cell.mesh = Some((e, h));
+            let h = meshes.add(mesh);
+            let mut joined = commands.spawn((
+                Name::new(if glass { "cristales unidos" } else { "escombros unidos" }),
+                Mesh3d(h.clone()),
+                aabb,
+                Transform::from_translation(origin),
+            ));
+            if glass {
+                joined.insert((MeshMaterial3d(fx.glass_material.clone()), bevy::light::NotShadowCaster));
+            } else {
+                joined.insert(MeshMaterial3d(fx.chunk_material.clone()));
             }
+            cell.mesh[k] = Some((joined.id(), h));
         }
     }
 }
@@ -161,5 +165,18 @@ mod tests {
         app.update();
         let left = app.world_mut().query::<(&Name, &Mesh3d)>().iter(app.world()).count();
         assert_eq!(left, 0, "la malla unida se retira al quedarse vacía");
+        // Un cristal y un cascote en la misma zona: cada uno a su malla.
+        let pane = Shard { outline: vec![[-0.2, -0.2], [0.2, -0.2], [0.0, 0.2]], thick: 0.014, front: [0.5; 3], back: [0.5; 3], side: [0.5; 3], kind: ShardKind::Glass };
+        let c = app.world_mut().spawn((piece(1.5), pane)).id();
+        for _ in 0..14 {
+            app.update();
+        }
+        let mut names: Vec<String> = app.world_mut().query::<(&Name, &Mesh3d)>().iter(app.world()).map(|(n, _)| n.to_string()).collect();
+        names.sort();
+        assert_eq!(names, ["cristales unidos", "escombros unidos"]);
+        app.world_mut().despawn(c);
+        app.update();
+        let left: Vec<String> = app.world_mut().query::<(&Name, &Mesh3d)>().iter(app.world()).map(|(n, _)| n.to_string()).collect();
+        assert_eq!(left, ["escombros unidos"], "al irse el cristal solo se retira su malla");
     }
 }

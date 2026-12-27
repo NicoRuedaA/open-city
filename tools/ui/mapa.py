@@ -1,5 +1,5 @@
-"""Pinta el minimapa con lo que mide el juego (`OC_PRUEBA=mapa`):
-uv run --with numpy --with pillow --with scipy python tools/ui/mapa.py logs/mapa.bin assets/ui/mapa.png
+"""Pinta el minimapa de Palma con lo que mide el juego (`OC_PRUEBA=mapa`):
+uv run --with numpy --with pillow --with scipy python tools/ui/mapa.py logs/mapa.bin ciudades/palma/mapa.png
 
 Edificios y aceras salen de las alturas; las calles de la plaza, de las cotas de
 `crates/city_render/src/plaza/streets.rs`, porque ahí el suelo físico es llano."""

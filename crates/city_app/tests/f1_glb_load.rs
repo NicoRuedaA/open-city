@@ -5,16 +5,18 @@ use avian3d::prelude::*;
 use bevy::asset::AssetPlugin;
 use bevy::camera::visibility::InheritedVisibility;
 use bevy::prelude::*;
+use city_app::city::CityFilesPlugin;
 use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
 use city_proto::ParcelManifest;
 use city_sim::ParcelSim;
 use city_stream::*;
 
 const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 
 fn app_at(viewer: [f64; 3]) -> App {
     let mut app = App::new();
-    app.add_plugins((
+    app.add_plugins(CityFilesPlugin(CITY.into())).add_plugins((
         MinimalPlugins,
         AssetPlugin { file_path: ASSETS.into(), ..default() },
         TransformPlugin,
@@ -28,7 +30,7 @@ fn app_at(viewer: [f64; 3]) -> App {
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
     .add_observer(on_world_instance_ready)
     .insert_resource(ViewerPos(viewer));
-    let m = std::fs::read_to_string(format!("{ASSETS}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
+    let m = std::fs::read_to_string(format!("{CITY}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
     let sim = ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap();
     app.add_systems(Startup, move |mut commands: Commands, assets: Res<AssetServer>, mut parcels: ResMut<LoadedParcels>| {
         spawn_parcel(&mut commands, &assets, &sim, PILOT_HEIGHT_M);
@@ -128,16 +130,16 @@ fn stage1_occlusion_by_rooms_and_door_state() {
 #[test]
 fn procedural_parcel_loads_tags_and_collapses() {
     use city_app::parcel::{build_catalog, load_parcel_sim, spawn_parcel_from};
-    let cat = build_catalog(std::path::Path::new(ASSETS));
+    let cat = build_catalog(std::path::Path::new(CITY));
     let entry = cat.0.values().find(|e| e.folder == "d0_0_m03_01").expect("parcela procedural").clone();
     assert_eq!(entry.asset_dir, "generated/d0_0_m03_01");
-    let sim = load_parcel_sim(std::path::Path::new(ASSETS), &entry.folder).unwrap();
+    let sim = load_parcel_sim(std::path::Path::new(CITY), &entry.folder).unwrap();
     let n_nodes = sim.graph.nodes().len();
     let floors = (entry.height_m / city_procgen::building::STOREY_H) as usize;
     assert_eq!(floors, 5, "semilla 1011: 5 plantas");
     let c = entry.placement.center_m();
     let mut app = App::new();
-    app.add_plugins((
+    app.add_plugins(CityFilesPlugin(CITY.into())).add_plugins((
         MinimalPlugins,
         AssetPlugin { file_path: ASSETS.into(), ..default() },
         TransformPlugin,
@@ -204,9 +206,9 @@ fn procedural_parcel_loads_tags_and_collapses() {
 /// de nuevo conservando los colapsos (caché de estado).
 #[test]
 fn chunk_streaming_unloads_far_and_restores_state_on_return() {
-    use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, ParcelRoots};
+    use city_app::parcel::{apply_streaming, build_catalog, CityRoot, ParcelRoots};
     let mut app = App::new();
-    app.add_plugins((
+    app.add_plugins(CityFilesPlugin(CITY.into())).add_plugins((
         MinimalPlugins,
         AssetPlugin { file_path: ASSETS.into(), ..default() },
         TransformPlugin,
@@ -219,10 +221,10 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
     .add_observer(on_world_instance_ready)
-    .insert_resource(AssetsRoot(ASSETS.into()))
+    .insert_resource(CityRoot(CITY.into()))
     .insert_resource({
         // Este test usa solo el piloto.
-        let mut cat = build_catalog(std::path::Path::new(ASSETS));
+        let mut cat = build_catalog(std::path::Path::new(CITY));
         assert_eq!(cat.0.len(), parcels_on_disk(), "catálogo: todas las parcelas");
         cat.0.retain(|_, e| e.folder == "d0_0_m01_01");
         cat
@@ -314,9 +316,9 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
 /// estado guardado con colapsos no debe generar escombros; el edificio aparece ya derrumbado.
 #[test]
 fn reload_with_saved_collapses_spawns_no_debris() {
-    use city_app::parcel::{despawn_retired, retire_parcel, AssetsRoot, ParcelRoots};
+    use city_app::parcel::{despawn_retired, retire_parcel, CityRoot, ParcelRoots};
     let mut app = App::new();
-    app.add_plugins((
+    app.add_plugins(CityFilesPlugin(CITY.into())).add_plugins((
         MinimalPlugins,
         AssetPlugin { file_path: ASSETS.into(), ..default() },
         TransformPlugin,
@@ -329,7 +331,7 @@ fn reload_with_saved_collapses_spawns_no_debris() {
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
     .add_observer(on_world_instance_ready)
-    .insert_resource(AssetsRoot(ASSETS.into()))
+    .insert_resource(CityRoot(CITY.into()))
     .init_resource::<ParcelRoots>()
     .add_systems(Update, despawn_retired)
     .insert_resource(ViewerPos([32.0, 1.7, 10.0]));
@@ -383,27 +385,27 @@ fn reload_with_saved_collapses_spawns_no_debris() {
 
 /// Parcelas que hay en el disco.
 fn parcels_on_disk() -> usize {
-    std::fs::read_dir(format!("{ASSETS}/parcels")).unwrap().flatten().filter(|e| e.path().join("manifest.toml").is_file()).count()
+    std::fs::read_dir(format!("{CITY}/parcels")).unwrap().flatten().filter(|e| e.path().join("manifest.toml").is_file()).count()
 }
 
 fn load_pilot() -> ParcelSim {
-    let m = std::fs::read_to_string(format!("{ASSETS}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
+    let m = std::fs::read_to_string(format!("{CITY}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
     ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap()
 }
 
-/// Distrito completo (todas las parcelas de `assets/parcels`) cargado por streaming como en el
+/// Distrito completo (todas las parcelas de `parcels/`) cargado por streaming como en el
 /// juego: todas las capas etiquetadas y un colisionador por nodo estructural.
 #[test]
 fn full_district_loads_through_streaming() {
-    use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, ParcelRoots};
+    use city_app::parcel::{apply_streaming, build_catalog, CityRoot, ParcelRoots};
     let t0 = std::time::Instant::now();
-    let cat = build_catalog(std::path::Path::new(ASSETS));
+    let cat = build_catalog(std::path::Path::new(CITY));
     let t_catalog = t0.elapsed();
     let n_parcels = parcels_on_disk();
-    assert!(n_parcels >= 62, "faltan parcelas: {n_parcels}");
+    assert!(n_parcels >= 51, "faltan parcelas: {n_parcels}");
     assert_eq!(cat.0.len(), n_parcels);
     let mut app = App::new();
-    app.add_plugins((
+    app.add_plugins(CityFilesPlugin(CITY.into())).add_plugins((
         MinimalPlugins,
         AssetPlugin { file_path: ASSETS.into(), ..default() },
         TransformPlugin,
@@ -416,7 +418,7 @@ fn full_district_loads_through_streaming() {
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
     .add_observer(on_world_instance_ready)
-    .insert_resource(AssetsRoot(ASSETS.into()))
+    .insert_resource(CityRoot(CITY.into()))
     .insert_resource(cat)
     .init_resource::<ParcelRoots>()
     .add_systems(Update, (apply_streaming, city_app::parcel::despawn_retired))

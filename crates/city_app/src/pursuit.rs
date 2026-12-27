@@ -21,11 +21,11 @@
 //! y velocidad va cada patrulla.
 
 use crate::blast::{Burning, Wreck};
-use crate::driving::{steal_car, VehicleDamage};
+use crate::driving::{steal_car, StolenCar, VehicleDamage};
 use crate::hud::Wallet;
 use crate::player::{Driving, MainCamera, Notice};
-use crate::police::{CarState, Chase, PoliceCar};
-use crate::traffic::{unseen, AiCar, Traffic};
+use crate::police::{CarState, CarVisual, Chase, PoliceCar};
+use crate::traffic::{unseen, AiCar, Traffic, CAR_HEIGHT};
 use crate::witness::{Alert, CooldownHold};
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -315,6 +315,26 @@ fn join_chase(
     }
 }
 
+/// Una patrulla ya en persecución, por los suelos en `at` y a `speed_ms`: para rodar (`crate::film`).
+pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u8, at: Transform, speed_ms: f32) {
+    let spec = patrol_spec(level);
+    let mut car = PoliceCar::sent(u32::MAX, crate::city::zone(at.translation), xz(at.translation));
+    car.physical = true;
+    commands
+        .spawn((
+            Name::new("patrulla de rodaje"),
+            car,
+            Pursuer { level, ram_in_s: 0.3, ..default() },
+            spec.body(),
+            VehicleDamage::default(),
+            StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
+            LinearVelocity(at.rotation * Vec3::NEG_Z * speed_ms),
+            at.with_translation(at.translation.with_y(spec.rest_y_m)),
+            Visibility::default(),
+        ))
+        .with_children(|p| visual.spawn(p, level, at.translation.x.to_bits() as usize));
+}
+
 /// Da por perdida la patrulla destrozada, volcada o en llamas: se queda sin
 /// dotación y `crate::police` manda otra al rato.
 #[allow(clippy::type_complexity)]
@@ -469,7 +489,7 @@ fn drive(
     let mates: Vec<(Entity, Vec3)> = cars.iter().map(|c| (c.0, c.3.translation)).collect();
     for (e, mut p, mut car, mut t, mut vel, mut spin, vehicle, mut intent, mut spec) in &mut cars {
         // Va donde está: al cruzar de barrio cambian la red de calles y la de aceras.
-        car.sim = if t.translation.x >= crate::pedestrian::PLAZA_X { 1 } else { 0 };
+        car.sim = crate::city::zone(t.translation);
         if level > 0 && p.level != level {
             p.level = level;
             let next = patrol_spec(level);
@@ -515,7 +535,7 @@ fn drive(
         let behind = hunting && !leaving && (gap > LOST_M || p.stuck_s > 1.5) && cam.single().is_ok_and(|c| unseen(c, me.at));
         p.lost_s = if behind { p.lost_s + dt } else { 0.0 };
         if p.lost_s > LOST_S
-            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[if goal.at.x >= crate::pedestrian::PLAZA_X { 1 } else { 0 }], c, &goal, &taken))
+            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::zone(goal.at)], c, &goal, &taken))
         {
             t.translation = at.with_y(spec.rest_y_m + 0.05);
             t.rotation = Quat::from_rotation_y((-dir.x).atan2(-dir.z));

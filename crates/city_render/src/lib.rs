@@ -3,6 +3,7 @@
 pub mod aura;
 pub mod breakable;
 pub mod car;
+pub mod clear_glass;
 pub mod car_models;
 pub mod batch;
 pub mod decal;
@@ -54,14 +55,17 @@ impl Plugin for CityRenderPlugin {
             bevy::asset::embedded_asset!(app, "rubble.wesl");
             app.add_plugins(MaterialPlugin::<rubble::RubbleMaterial>::default()).add_systems(
                 Startup,
-                |assets: Res<AssetServer>, mut materials: ResMut<Assets<rubble::RubbleMaterial>>, mut fx: ResMut<destruction::FxAssets>| {
+                |assets: Res<AssetServer>, mut materials: ResMut<Assets<rubble::RubbleMaterial>>, mut plain: ResMut<Assets<StandardMaterial>>, mut fx: ResMut<destruction::FxAssets>| {
                     fx.chunk_material = materials.add(rubble::material(&assets));
+                    fx.glass_material = plain.add(destruction::broken_glass());
                 },
             );
             bevy::asset::embedded_asset!(app, "speed_blur.wesl");
             app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<speed_blur::SpeedBlur>::default());
             bevy::asset::embedded_asset!(app, "glass.wesl");
             app.add_plugins(MaterialPlugin::<glass::GlassMaterial>::default()).add_systems(Update, glass::dress_glass.after(facade_materials::dress_facades));
+            app.add_plugins(MaterialPlugin::<clear_glass::ClearGlass>::default())
+                .add_systems(PostUpdate, clear_glass::dress_clear_glass.after(batch::build_batches));
             bevy::asset::embedded_asset!(app, "lawn.wesl");
             app.add_plugins(MaterialPlugin::<lawn::LawnMaterial>::default()).add_systems(Update, lawn::dress_lawn);
             bevy::asset::embedded_asset!(app, "water.wesl");
@@ -230,10 +234,12 @@ pub fn compute_world_bounds(
             }
         }
         if min.x.is_finite() {
-            commands.entity(e).insert(WorldAabb { min: min.to_array(), max: max.to_array() });
+            // `try_`: en este mismo fotograma se pueden quitar muebles (`rooms::dress_rooms`). Pasa
+            // al rehacer un edificio ya visto, que trae sus mallas medidas desde el principio.
+            commands.entity(e).try_insert(WorldAabb { min: min.to_array(), max: max.to_array() });
         }
     }
     for (e, gt) in &points {
-        commands.entity(e).insert(WorldPoint(gt.translation().to_array()));
+        commands.entity(e).try_insert(WorldPoint(gt.translation().to_array()));
     }
 }

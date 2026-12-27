@@ -17,39 +17,12 @@
 
 use crate::breakable::{Breakable, PropBox, PropKind};
 use bevy::prelude::*;
+use city_proto::city::Furnished;
 
 /// Distancia de cambio hi/lo, como la habitación piloto.
 const LOD_DISTANCE: f32 = 25.0;
 /// Cota del forjado de planta baja (losa interior de city_procgen).
 const FLOOR_Y: f32 = 0.06;
-
-struct HeroFlat {
-    parcel: &'static str,
-    center: Vec2,
-    /// Giro de la parcela según su `facing` (city_types::Facing).
-    yaw_deg: f32,
-    /// Rectángulo local libre (x0, x1, z0, z1) dentro del cuadrante
-    /// frontal-este de planta baja.
-    rect: (f32, f32, f32, f32),
-    /// Tramo u de la bancada de cocina con ventana existente: ahí no va
-    /// azulejo ni mueble alto (la ventana queda sobre la encimera).
-    window_u: Option<(f32, f32)>,
-}
-
-const FLATS: &[HeroFlat] = &[
-    // Manzana oeste (facing West): cuadrante ancho y poco fondo.
-    HeroFlat { parcel: "d1_0_m01_06", center: Vec2::new(288.0, 112.0), yaw_deg: 90.0,
-               rect: (-6.5, 5.5, -1.2, 3.6), window_u: Some((3.1, 4.3)) },
-    // Manzana norte-oeste (facing South): cuadrante casi cuadrado.
-    HeroFlat { parcel: "d1_0_m03_06", center: Vec2::new(320.0, 112.0), yaw_deg: 180.0,
-               rect: (0.2, 6.3, -8.9, -1.0), window_u: None },
-    // Frente sureste (facing South): cuadrante largo tras la fachada.
-    HeroFlat { parcel: "d1_0_m09_14", center: Vec2::new(416.0, 240.0), yaw_deg: 180.0,
-               rect: (0.0, 13.0, -12.4, -9.4), window_u: None },
-    // Frente este (facing East): cuadrante poco fondo en diagonal.
-    HeroFlat { parcel: "d1_0_m14_09", center: Vec2::new(496.0, 160.0), yaw_deg: -90.0,
-               rect: (4.5, 9.8, -8.6, -5.9), window_u: None },
-];
 
 /// Pieza colocada en coordenadas locales a la parcela.
 struct Placed {
@@ -297,13 +270,14 @@ fn bathroom(out: &mut Vec<Placed>, rect: (f32, f32, f32, f32)) {
 
 /// Distribución de un piso héroe en coordenadas locales: cocina y baño
 /// partidos por un tabique con hueco de paso.
-fn layout(flat: &HeroFlat) -> Vec<Placed> {
-    let (x0, x1, z0, z1) = flat.rect;
+fn layout(flat: &Furnished) -> Vec<Placed> {
+    let [x0, x1, z0, z1] = flat.rect.unwrap_or_default();
+    let window = flat.window.map(|w| (w[0], w[1]));
     let mut out = Vec::new();
     let tone = srgb(0.90, 0.86, 0.76);
     if x1 - x0 >= z1 - z0 {
         let mid = x0 + (x1 - x0) * 0.55;
-        kitchen(&mut out, (x0, mid - 0.08, z0, z1), flat.window_u);
+        kitchen(&mut out, (x0, mid - 0.08, z0, z1), window);
         bathroom(&mut out, (mid + 0.08, x1, z0, z1));
         let gz = (z0 + z1) / 2.0;
         for (za, zb) in [(z0, gz - 0.45), (gz + 0.45, z1)] {
@@ -321,7 +295,7 @@ fn layout(flat: &HeroFlat) -> Vec<Placed> {
         });
     } else {
         let mid = z0 + (z1 - z0) * 0.55;
-        kitchen(&mut out, (x0, x1, z0, mid - 0.08), flat.window_u);
+        kitchen(&mut out, (x0, x1, z0, mid - 0.08), window);
         bathroom(&mut out, (x0, x1, mid + 0.08, z1));
         let gx = (x0 + x1) / 2.0;
         for (xa, xb) in [(x0, gx - 0.45), (gx + 0.45, x1)] {
@@ -341,73 +315,72 @@ fn layout(flat: &HeroFlat) -> Vec<Placed> {
     out
 }
 
-/// Amuebla los pisos tipo héroe. Cada pieza es un [`Breakable`]:
+/// Amuebla un piso tipo héroe. Cada pieza es un [`Breakable`]:
 /// `city_app::blast` le pone la colisión y el daño.
-pub fn spawn_pisos_hero(
+pub fn spawn_piso_hero(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     assets: &AssetServer,
+    flat: &Furnished,
 ) {
-    for flat in FLATS {
-        let parcel_rot = Quat::from_rotation_y(flat.yaw_deg.to_radians());
-        for p in layout(flat) {
-            let local = Vec3::new(p.pos.x, 0.0, p.pos.z);
-            let world = parcel_rot * local;
-            let pos = Vec3::new(flat.center.x + world.x, p.pos.y, flat.center.y + world.z);
-            let rot = Quat::from_rotation_y((flat.yaw_deg + p.yaw_deg).to_radians());
-            let e = match p.model {
-                Some(name) => {
-                    crate::meshy::spawn_model(
-                        commands, assets, "quaternius", name,
-                        Transform::from_translation(pos).with_rotation(rot),
-                        LOD_DISTANCE,
-                    )
-                }
-                None => {
-                    commands.spawn((
-                        Name::new(format!("piso hero {}", flat.parcel)),
-                        Mesh3d(meshes.add(Cuboid::from_size(p.size))),
-                        MeshMaterial3d(materials.add(StandardMaterial {
-                            base_color: p.color,
-                            alpha_mode: if p.color.alpha() < 0.99 {
-                                AlphaMode::Blend
-                            } else {
-                                AlphaMode::Opaque
-                            },
-                            perceptual_roughness: 0.35,
-                            ..default()
-                        })),
-                        Transform::from_translation(pos).with_rotation(rot),
-                    )).id()
-                }
-            };
-            // Los modelos nacen en el suelo; las cajas, en su centro.
-            let lift = if p.model.is_some() { p.size.y / 2.0 } else { 0.0 };
-            // Un tabique llega casi al techo y no se desplaza.
-            let kind = if p.model.is_none() && p.size.y > 1.9 { PropKind::Panel } else { PropKind::Furniture };
-            commands.entity(e).insert(Breakable {
-                solid: p.collider,
-                ..Breakable::new(kind, p.size.y, vec![PropBox { center: Vec3::Y * lift, size: p.size, rot: Quat::IDENTITY }])
-            });
-        }
-        // Luz cálida del piso, como la de la habitación piloto: el
-        // interior solo recibe el ambiente global tras los escaparates.
-        let (x0, x1, z0, z1) = flat.rect;
-        let local = Vec3::new((x0 + x1) / 2.0, 0.0, (z0 + z1) / 2.0);
+    let parcel_rot = Quat::from_rotation_y(flat.yaw_deg.to_radians());
+    for p in layout(flat) {
+        let local = Vec3::new(p.pos.x, 0.0, p.pos.z);
         let world = parcel_rot * local;
-        commands.spawn((
-            Name::new(format!("luz piso hero {}", flat.parcel)),
-            PointLight {
-                color: Color::srgb(1.0, 0.85, 0.65),
-                intensity: 600.0,
-                range: 14.0,
-                shadow_maps_enabled: false,
-                ..default()
-            },
-            Transform::from_xyz(flat.center.x + world.x, 2.3, flat.center.y + world.z),
-        ));
+        let pos = Vec3::new(flat.center[0] + world.x, p.pos.y, flat.center[1] + world.z);
+        let rot = Quat::from_rotation_y((flat.yaw_deg + p.yaw_deg).to_radians());
+        let e = match p.model {
+            Some(name) => {
+                crate::meshy::spawn_model(
+                    commands, assets, "quaternius", name,
+                    Transform::from_translation(pos).with_rotation(rot),
+                    LOD_DISTANCE,
+                )
+            }
+            None => {
+                commands.spawn((
+                    Name::new(format!("piso hero {}", flat.parcel)),
+                    Mesh3d(meshes.add(Cuboid::from_size(p.size))),
+                    MeshMaterial3d(materials.add(StandardMaterial {
+                        base_color: p.color,
+                        alpha_mode: if p.color.alpha() < 0.99 {
+                            AlphaMode::Blend
+                        } else {
+                            AlphaMode::Opaque
+                        },
+                        perceptual_roughness: 0.35,
+                        ..default()
+                    })),
+                    Transform::from_translation(pos).with_rotation(rot),
+                )).id()
+            }
+        };
+        // Los modelos nacen en el suelo; las cajas, en su centro.
+        let lift = if p.model.is_some() { p.size.y / 2.0 } else { 0.0 };
+        // Un tabique llega casi al techo y no se desplaza.
+        let kind = if p.model.is_none() && p.size.y > 1.9 { PropKind::Panel } else { PropKind::Furniture };
+        commands.entity(e).insert(Breakable {
+            solid: p.collider,
+            ..Breakable::new(kind, p.size.y, vec![PropBox { center: Vec3::Y * lift, size: p.size, rot: Quat::IDENTITY }])
+        });
     }
+    // Luz cálida del piso, como la de la habitación piloto: el
+    // interior solo recibe el ambiente global tras los escaparates.
+    let [x0, x1, z0, z1] = flat.rect.unwrap_or_default();
+    let local = Vec3::new((x0 + x1) / 2.0, 0.0, (z0 + z1) / 2.0);
+    let world = parcel_rot * local;
+    commands.spawn((
+        Name::new(format!("luz piso hero {}", flat.parcel)),
+        PointLight {
+            color: Color::srgb(1.0, 0.85, 0.65),
+            intensity: 600.0,
+            range: 14.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(flat.center[0] + world.x, 2.3, flat.center[1] + world.z),
+    ));
 }
 
 #[cfg(test)]
@@ -416,8 +389,9 @@ mod tests {
 
     #[test]
     fn hero_pieces_stay_inside_their_rect() {
-        for flat in FLATS {
-            let (x0, x1, z0, z1) = flat.rect;
+        for (rect, window) in [([-6.5, 5.5, -1.2, 3.6], Some([3.1, 4.3])), ([0.2, 6.3, -8.9, -1.0], None), ([0.0, 13.0, -12.4, -9.4], None), ([4.5, 9.8, -8.6, -5.9], None)] {
+            let [x0, x1, z0, z1]: [f32; 4] = rect;
+            let flat = &Furnished { parcel: format!("{rect:?}"), room: city_proto::city::Room::KitchenAndBath, center: [0.0; 2], yaw_deg: 0.0, rect: Some(rect), window };
             let pieces = layout(flat);
             assert!(pieces.len() >= 18, "{}: {} piezas", flat.parcel, pieces.len());
             // Cocina y baño Quaternius presentes en cada piso.

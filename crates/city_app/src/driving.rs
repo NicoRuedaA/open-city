@@ -154,6 +154,11 @@ impl KnockedDown {
         self.chest = Some(chest);
     }
 
+    /// Dónde tiene el pecho, si ya cae como un cuerpo articulado.
+    pub fn chest(&self) -> Option<Vec3> {
+        self.chest
+    }
+
     pub fn landed(&self) -> bool {
         !self.airborne
     }
@@ -825,7 +830,7 @@ fn fleeing(
 
 /// Piloto automático de capturas (`OC_DRIVE_DEMO=1`, ver cabecera del módulo).
 #[allow(clippy::too_many_arguments)]
-fn drive_demo(
+pub(crate) fn drive_demo(
     time: Res<Time>,
     mut commands: Commands,
     mut driving: ResMut<Driving>,
@@ -849,7 +854,7 @@ fn drive_demo(
             return;
         };
         // Coche robable más cercano al jugador (la plaza al arrancar), del
-        // modelo que pida `OC_DEMO_CAR` (bmw, skyline, aspire, pizza).
+        // modelo que pida `OC_DEMO_CAR` (su carpeta de `assets/coches`).
         let wanted = std::env::var("OC_DEMO_CAR").ok();
         let nearest = ai_cars
             .iter()
@@ -874,7 +879,7 @@ fn drive_demo(
     let Some(car_e) = driving.0 else { return };
     let Ok((ct, vehicle, mut intent, mut dmg)) = cars.get_mut(car_e) else { return };
     // Daño forzado al final de la secuencia para fotografiar el humo y el fuego.
-    if t > 13.0 && !*damaged {
+    if t > 13.0 && !*damaged && !crate::film::enabled() {
         *damaged = true;
         dmg.health = 0.15;
         dmg.stage = damage_stage(dmg.health);
@@ -887,7 +892,7 @@ fn drive_demo(
     // pasar: el coche robado ya va en su carril).
     let mut steer = 0.0;
     if let Some(traffic) = traffic.as_deref() {
-        let sim = &traffic.0[if ct.translation.x >= 256.0 { 1 } else { 0 }];
+        let sim = &traffic.0[crate::city::zone(ct.translation)];
         if let Some((lane, s, _)) = sim.nearest_road_point([ct.translation.x, ct.translation.z]) {
             let lane = sim.graph.lane(lane);
             let (p, d) = lane.pose_at((s + 16.0).min(lane.length));

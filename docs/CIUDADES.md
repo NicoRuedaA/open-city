@@ -1,0 +1,328 @@
+# Haz tu propia ciudad
+
+El juego y las ciudades van por separado, como una consola y sus cartuchos. El juego pone los coches, la gente, la policía, la lluvia y los menús. La ciudad es **una carpeta** dentro de `ciudades/` con textos y modelos, y con ella puedes cambiar calles, casas, tiendas y encargos **sin programar**.
+
+## Índice
+1. En cinco pasos
+2. Qué hay en la carpeta
+3. Cómo se mide
+4. `city.toml`: la ficha de la ciudad
+5. `streets/`: calles, aceras y carriles
+6. `scenery/`: todo lo que se coloca
+7. `parcels/` y `districts/`: casas en las que se entra
+8. `crowd/`: por dónde pasea la gente
+9. Modelos y dibujos propios
+10. Probar y encontrar fallos
+11. Qué se puede publicar
+12. Enviar tu ciudad
+13. Lo que todavía no se puede hacer
+
+## 1. En cinco pasos
+Antes hay que tener el proyecto funcionando: [ENTORNO_DESARROLLO.md](ENTORNO_DESARROLLO.md).
+
+1. Copia `ciudades/ejemplo` y ponle otro nombre a la carpeta: minúsculas, sin espacios ni acentos (`ciudades/mi_ciudad`).
+2. En `ciudades/mi_ciudad/city.toml` cambia `name`, `description`, `authors` y `provenance`.
+3. Ábrela: `OC_CIUDAD=mi_ciudad cargo run --release -p city_app`. También sale en el menú, en «Cambiar de ciudad».
+4. Cambia algo (por ejemplo, mueve un banco en `scenery/d1_0.toml`), cierra el juego y vuelve a abrirlo.
+5. Pasa el comprobador: `cargo run -p city_tools -- validate mi_ciudad`. Dice qué está mal y en qué archivo.
+
+Lo más cómodo es ir de poco en poco: un cambio, una prueba.
+
+## 2. Qué hay en la carpeta
+| Archivo | Para qué sirve | ¿Obligatorio? |
+| :--- | :--- | :--- |
+| `city.toml` | Nombre, dónde se empieza, tiendas, encargos | Sí |
+| `streets/d1_0.toml` | Calles, aceras y carriles | Solo en distritos `free` |
+| `scenery/d1_0.toml` | Árboles, bancos, farolas, edificios de relleno | No |
+| `crowd/d1_0.toml` | Paseos de la gente | No |
+| `districts/d1_0.toml` | Lista de las casas en las que se entra | Si hay `parcels/` |
+| `parcels/d1_0_m04_06/` | Una casa en la que se entra | No |
+| `models/*.glb` | Modelos 3D propios | No |
+| `signs/*.png` | Dibujos de los rótulos | No |
+| `coches.toml` | Qué coches circulan y cuáles usa la policía ([COCHES.md](COCHES.md)) | No |
+| `generated/` | La crea el juego. No se toca ni se envía | — |
+
+Son textos `.toml`: se abren con cualquier editor. Lo que va detrás de `#` es una nota para personas. Los archivos de `ciudades/ejemplo` están comentados y son la mejor chuleta.
+
+El `d1_0` del nombre es el **distrito**, un cuadrado de 256 × 256 metros. Hay de dos clases:
+
+| Clase | Qué es | Cuándo conviene |
+| :--- | :--- | :--- |
+| `grid` | Calles en cuadrícula, que pone el juego. Solo puede haber uno | Para tener barrio sin dibujar nada |
+| `free` | Calles que dibujas tú | Para que se parezca a un sitio |
+
+Una ciudad puede tener un solo distrito `free`, o varios.
+
+## 3. Cómo se mide
+Todo va en **metros** y como `[x, z]`: `x` crece hacia el este y `z` crece hacia el **sur**. El distrito `[1, 0]` va de x 256 a 512 y de z 0 a 256.
+
+```text
+            norte (z baja)
+                 │
+ oeste (x baja) ─┼─ este (x sube)
+                 │
+             sur (z sube)
+```
+
+- Rectángulo: `[x0, z0, x1, z1]`, de la esquina noroeste a la sureste.
+- Alturas: el suelo de la calle está a 0 y la acera, a 0,15.
+- Giros (`yaw_deg`): en grados, en sentido contrario a las agujas del reloj visto desde arriba.
+
+## 4. `city.toml`: la ficha de la ciudad
+```toml
+format = 1                              # no se cambia
+name = "Mi ciudad"
+description = "Lo que se lee en el menú."
+authors = ["Tu nombre o apodo"]
+license = "CC0-1.0"                     # o "CC-BY-4.0" (apartado 11)
+provenance = "De dónde sale: inventada, fotos propias…"
+
+[start]                                 # dónde se aparece y hacia dónde se mira
+at = [350.0, 222.0]
+look_at = [350.0, 190.0]
+
+[[district]]                            # uno por distrito
+at = [1, 0]
+kind = "free"
+cars = 16                               # coches que circulan
+```
+
+Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
+
+| Apartado | Qué pone | Campos |
+| :--- | :--- | :--- |
+| `[car]` | Coche aparcado para empezar | `at`, `towards` (hacia dónde apunta el morro) |
+| `[shops]` | Taller (se entra en coche) y armería (a pie) | `garage`, `guns` |
+| `[jobs]` | Encargos de reparto y de aguantar a la policía | `delivery`, `survive` |
+| `[jobs.race]` | Contrarreloj | `at`, `lap` (aros en orden, en el mismo distrito que la salida) |
+| `[show]` | Combate de baile con público | `at`, `open` (dirección por la que se llega) |
+| `[skyline]` | Casas y montes a lo lejos | `built` (donde no van), `reach` (hasta dónde), `center`, `hills`, `avenue` |
+| `[map]` | Dibujo propio del minimapa | `image`, `area`. Sin esto, el juego lo pinta solo |
+| `[[place]]` | Dibujo sobre el minimapa | `icon` (`monumento` o `estacion`, de `assets/ui/`), `at` |
+| `[train]` | Tren que va y viene en línea recta | `from`, `to`, `stops = [{ at_m = 40.0, wait_s = 10.0 }]` |
+| `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
+
+## 5. `streets/`: calles, aceras y carriles
+Se dibuja como un mapa de metro: primero los puntos y luego las líneas que los unen.
+
+**1. Nudos.** Cruces y finales de calle. `lights = true` pone semáforo.
+```toml
+[[node]]
+id = "mayor-centro"
+at = [400.0, 136.0]
+lights = true
+```
+
+**2. Calles.** Pasan por varios nudos y son de dos sentidos. Los carriles y los coches salen de aquí.
+```toml
+[[street]]
+name = "Mayor"
+through = ["mayor-poniente", "mayor-centro", "mayor-fin"]
+stop_before = [13.0, 13.0, 0.0]   # metros antes de cada nudo donde paran los coches; uno por nudo
+lanes = [2.5]                     # del centro a cada carril; [2.0, 5.2] son dos por sentido
+speed = 9.0                       # metros por segundo: 9 son unos 32 km/h
+```
+Entre nudo y nudo tienen que quedar al menos 8 m de carril, descontando `stop_before`.
+
+**3. Manzanas.** Son las aceras: **lo que no es manzana es calzada**. Cada esquina es `[x, z, a, b]`; `a` y `b` son los metros que se redondean a cada lado (0, esquina en punta).
+```toml
+[[block]]
+name = "Plaza"
+corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.0, 0.0], [269.0, 256.0, 0.0, 0.0]]
+```
+
+**4. Detalles, opcionales.**
+
+| Apartado | Qué pone |
+| :--- | :--- |
+| `crossings` | Pasos de peatones: lista de rectángulos |
+| `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` |
+| `taxi` | Cerca de dónde sale el taxi |
+| `center_lines` | Rayas del centro. Sin esto se pintan solas |
+| `[avenue]` | Avenida ancha con mediana, de oeste a este |
+| `[wear]` | Remiendos y manchas de la calzada. Sin esto se reparten solos |
+
+Los campos de `[avenue]` y `[wear]` están explicados uno a uno en `crates/city_proto/src/city.rs`.
+
+## 6. `scenery/`: todo lo que se coloca
+Las piezas van en grupos. El nombre del grupo solo sirve para entenderse.
+```toml
+[[group]]
+name = "Plaza"
+pieces = [
+    { kind = "bench", at = [340.0, 178.0] },
+    { kind = "ficus", at = [322.0, 164.0], variant = 1 },
+]
+```
+
+**Plantas**
+
+| `kind` | Qué es | Campos (entre paréntesis, los opcionales) |
+| :--- | :--- | :--- |
+| `ficus` | Árbol grande | `at` (`variant`, `scale`) |
+| `palm`, `plane_tree` | Palmera, plátano de sombra | `at`, `height` |
+| `bush` | Mata suelta | `at` (`variant`, `yaw_deg`) |
+| `hedge` | Seto recto | `from`, `to`, `width`, `height`, `species` (`green`, `dark`, `silver`, `lime`) |
+| `planter` | Macetero | `at` (`yaw_deg`, `flower`) |
+| `park` | Césped con caminos | `ground`, `lawns` (`paths`, `path_width`, `promenade`, `no_grass`, `bald`, `dry`) |
+
+**Mobiliario**
+
+| `kind` | Qué es | Campos |
+| :--- | :--- | :--- |
+| `bench`, `cabin`, `bus_shelter` | Banco, caseta, marquesina de autobús | `at` (`yaw_deg`) |
+| `terrace` | Mesa con sillas | `at` (`yaw_deg`, `umbrella`) |
+| `lamp`, `mast_lamp` | Farola de plaza y de calle | `at` |
+| `bin`, `bollard`, `clock`, `kiosk`, `playground` | Papelera, bolardo, reloj, quiosco, columpios | `at` |
+
+**Suelos y bloques.** `finish` es el material: `pavement`, `tile`, `dark_tile`, `slate`, `red_tile`, `asphalt`, `stone`, `sandstone`, `wood`, `iron`, `white` o `soil`.
+
+| `kind` | Qué es | Campos |
+| :--- | :--- | :--- |
+| `floor` | Suelo rectangular | `area`, `top`, `thickness`, `finish` |
+| `paving` | Suelo con la forma que quieras | `corners`, `top`, `thickness`, `finish` |
+| `strip` | Franja recta | `from`, `to`, `width`, `y`, `height`, `finish` |
+| `block` | Bloque macizo | `center` y `size` (`[x, altura, z]`), `finish` |
+
+**Edificios en los que no se entra**
+
+| `kind` | Qué es | Campos |
+| :--- | :--- | :--- |
+| `building` | Edificio de relleno | `at`, `size`, `height`, `style`, `tone` (`tiled`, `variant`, `detailed`, `party_walls`, `split`) |
+| `pavilion` | Pabellón con tienda | `at`, `shop` (`cafe`, `bakery`, `bookshop`) |
+| `curved_building`, `glass_tower` | Edificio de esquina redonda, torre de cristal | `at` |
+| `station`, `fan_canopy` | Estación de tren, marquesina en abanico | `at` (`sign`) |
+| `rail_track` | Vía de norte a sur | `from`, `to` |
+| `roof_sign` | Rótulo en una cornisa | `at`, `y`, `width`, `sign` |
+| `monument` | Monumento con estanque | `at` (`garden`, `lettering`) |
+
+En `building`:
+- `style`: `palma` (miradores), `balcones` o `moderna`. `tone`: `sillar`, `crema`, `ocre`, `rosa` o `blanco`.
+- `detailed`: lados que se ven de cerca (`north`, `south`, `east`, `west`). Pon solo los que dan a la calle: cada uno le cuesta trabajo al ordenador.
+- `party_walls`: lados pegados a otra casa, sin ventanas.
+
+Fuera de los grupos, `puddles` son los charcos de cuando llueve y `[grime]`, cuántas manchas hay en las aceras.
+
+## 7. `parcels/` y `districts/`: casas en las que se entra
+El juego construye el interior solo: tú das la planta y los pisos. Cada casa es una carpeta con un `manifest.toml`; la más sencilla de copiar es `ciudades/ejemplo/parcels/d1_0_m04_06`.
+
+**Dónde va.** El distrito se divide en cuadros de 16 m. `d1_0_m04_06` es el cuadro 4 hacia el este y el 6 hacia el sur, contando desde 0. Su esquina está en x = 256 + 4 × 16 = 320 y z = 6 × 16 = 96. El nombre de la carpeta tiene que coincidir con `district` y `module`.
+
+```toml
+district = [1, 0]
+module = [4, 6]
+size = "32x32"          # 16x16, 32x32 o 64x64
+facing = "South"        # lado de la entrada: North, South, East o West
+authors = ["Tu nombre"]
+license = "CC0-1.0"
+provenance = "Planta inventada"
+
+[source]
+kind = "imported"
+seed = 22               # cámbialo y cambia la casa
+generator_version = 18  # no se cambia
+place = "Calle Mayor"
+origin_lon_lat = [0.0, 0.0]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "mi_casa"
+floors = 3
+use = "1_residential"
+year = 1960
+polygon = [[-15.8, -2.0], [15.8, -2.0], [15.8, -15.0], [-15.8, -15.0]]
+facade = { style = "balcones", tone = "rosa", edges = [2] }
+```
+
+- `polygon` se mide desde el **centro** de la parcela y con la entrada hacia **−z**. Después `facing` gira la casa entera, así que no hay que girarla a mano.
+- `edges` son los lados con fachada bonita, contando desde 0: el 2 va del tercer punto al cuarto.
+
+**Apúntala** en `districts/d1_0.toml`. Sin esto, el comprobador se queja:
+```toml
+[[parcel]]
+module = [4, 6]
+size = "32x32"
+status = "merged"
+holder = "Tu nombre"
+```
+`heights` son las alturas del suelo. Déjalas a 0: de momento todas las ciudades son planas.
+
+Las casas de un distrito `grid` usan `kind = "procedural"` y se colocan igual. También puedes modelar una casa entera en Blender: [04_PIPELINE_ARTE_Y_PARCELAS.md](04_PIPELINE_ARTE_Y_PARCELAS.md).
+
+## 8. `crowd/`: por dónde pasea la gente
+Cada paseo es cerrado: del último punto se vuelve al primero. Llévalos por la acera y cruza solo por los pasos de peatones.
+```toml
+[[route]]
+name = "Vuelta a la manzana"
+walkers = 7
+points = [[271.0, 15.0], [393.0, 15.0], [393.0, 129.0], [271.0, 129.0]]
+
+[[route.pause]]        # se paran un rato en el punto 2 (se cuenta desde 0)
+point = 2
+seconds = 6.0
+facing_deg = 180.0     # hacia dónde miran: 0 sur, 90 este, 180 norte
+
+[[route.walker]]       # alguien concreto, a mitad del recorrido
+at = 0.5
+police = true
+```
+En vez de `points` puede ir un óvalo: `ring = { center = [350.0, 190.0], radii = [17.0, 9.0] }`.
+
+## 9. Modelos y dibujos propios
+- **Modelos**: archivos `.glb` en `models/`, en metros, con el pie en el origen. En Blender: *Archivo → Exportar → glTF 2.0*, formato *glTF binario*. Se colocan en `scenery/`:
+  ```toml
+  { kind = "model", file = "arco.glb", at = [350.0, 190.0], yaw_deg = 90.0, solid = [{ center = [0.0, 2.6, 0.0], size = [1.0, 4.8, 1.0] }] }
+  ```
+  `solid` son las cajas con las que se choca, medidas desde el pie. Sin ellas, coches y personas lo atraviesan.
+- **Rótulos**: `.png` en `signs/`, y su nombre en el campo `sign` de la pieza.
+- **Minimapa**: un `.png` con el norte arriba, en `[map]`.
+
+El arco de la ciudad de ejemplo sale de un guion de Blender, `tools/ciudades/arco.py`.
+
+## 10. Probar y encontrar fallos
+| Quiero… | Orden |
+| :--- | :--- |
+| Abrir mi ciudad | `OC_CIUDAD=mi_ciudad cargo run --release -p city_app` |
+| Comprobarla | `cargo run -p city_tools -- validate mi_ciudad` |
+| Ver también lo que está bien | la misma, con `--all` |
+| Empezar en otro sitio | `OC_START="330,150"` delante de la orden de abrir |
+| Tener mis ciudades en otra carpeta | `OC_CIUDADES=/ruta/a/mis/ciudades` |
+
+En Windows (PowerShell) la variable va aparte: `$env:OC_CIUDAD="mi_ciudad"; cargo run --release -p city_app`.
+
+Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra. Los fallos más normales:
+
+| Aviso | Qué pasa |
+| :--- | :--- |
+| `unknown field` | Una palabra mal escrita. Dice la línea |
+| «pasa por el nudo «x», que no existe» | El nombre de `through` no coincide con ningún `[[node]]` |
+| «lleva un número por nudo» | Faltan o sobran números en `stop_before` |
+| «la casa … se mete en …» | La planta pisa la calzada u otra cosa. Muévela o encógela |
+| «está dentro de un edificio» | El comienzo o una tienda ha quedado dentro de una pared |
+
+Cada ciudad tiene sus propias partidas guardadas: no se mezclan.
+
+## 11. Qué se puede publicar
+- **Licencia**: `CC0-1.0` (que cualquiera lo use) o `CC-BY-4.0` (igual, pero citándote). No se admiten otras.
+- **Todo tiene que ser tuyo o poder compartirse.** En `provenance` se dice de dónde sale.
+- **Nada de otros juegos**, ni marcas o logotipos reales.
+- **Nada copiado de OpenStreetMap**: su licencia no encaja con las nuestras. En España sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
+- Fuentes de modelos y texturas que sí valen: [RECURSOS_REUTILIZABLES.md](RECURSOS_REUTILIZABLES.md).
+
+## 12. Enviar tu ciudad
+- [ ] `validate mi_ciudad` acaba sin errores.
+- [ ] He dado una vuelta a pie y en coche por toda la ciudad.
+- [ ] `authors`, `license` y `provenance` dicen la verdad.
+- [ ] Solo he tocado mi carpeta de `ciudades/`.
+- [ ] Tengo Git LFS instalado (guarda los archivos grandes, como `.glb` y `.png`).
+
+Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos capturas. Firma los commits con `git commit -s`. Si necesitas algo que el juego no sabe hacer, abre un *issue* y cuéntalo antes: es un cambio del juego, no de tu ciudad.
+
+## 13. Lo que todavía no se puede hacer
+- Cuestas: el suelo es plano.
+- Más de un distrito `grid` por ciudad.
+- Avenidas con mediana de norte a sur; solo de oeste a este.
+- Encargos inventados: se elige dónde están los tres que hay.
+- Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
+
+**Palma no está en el repositorio, de momento.** Quien descargue el proyecto verá solo la ciudad de ejemplo, y todo funciona igual.

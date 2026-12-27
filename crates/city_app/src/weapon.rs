@@ -15,6 +15,7 @@
 //! plaza, dispara una sola vez a los 5 s y registra el coste de fotograma
 //! de la explosión/colapso (con `OC_NO_VSYNC=1` sale al terminar de medir).
 //! Sirve para las capturas de secuencia con `OC_SCREENSHOT`/`OC_SHOT_FRAME`.
+//! `OC_WEAPON_DEMO="x,y,z;apunta;dispara"` elige el blanco y los segundos.
 //!
 //! Agarres por arma (Nico, 2026-12-20): teclas 1/2/3 cambian entre
 //! lanzamisiles al hombro, rifle a dos manos y pistola a dos manos. Las
@@ -52,7 +53,21 @@ use std::collections::HashMap;
 const DEMO_TARGET: Vec3 = Vec3::new(364.3, 2.3, 237.5);
 
 fn demo_enabled() -> bool {
-    std::env::var_os("OC_WEAPON_DEMO").is_some()
+    demo().is_some()
+}
+
+/// Blanco de la demo y segundos en los que apunta y dispara.
+fn demo() -> Option<(Vec3, f32, f32)> {
+    static DEMO: std::sync::OnceLock<Option<(Vec3, f32, f32)>> = std::sync::OnceLock::new();
+    *DEMO.get_or_init(|| std::env::var("OC_WEAPON_DEMO").ok().map(|v| parse_demo(&v)))
+}
+
+fn parse_demo(spec: &str) -> (Vec3, f32, f32) {
+    let n: Vec<f32> = spec.split([',', ';']).filter_map(|x| x.trim().parse().ok()).collect();
+    match n[..] {
+        [x, y, z, aim_s, fire_s] => (Vec3::new(x, y, z), aim_s, fire_s),
+        _ => (DEMO_TARGET, 4.0, 5.0),
+    }
 }
 
 /// Hombro derecho de quien está de pie, visto desde sus pies (m): las armas
@@ -446,9 +461,10 @@ struct WeaponGroup(WeaponKind);
 #[derive(Component)]
 struct Projectile {
     kind: WeaponKind,
-    /// Cono de llama del misil (hijo), para el parpadeo en vuelo.
+    /// Llama del misil (hija), para el parpadeo en vuelo.
     flame: Option<Entity>,
     vel: Vec3,
+    /// Metros hasta la siguiente bocanada de la estela.
     trail_in: f32,
     age: f32,
     gravity: f32,
@@ -731,8 +747,8 @@ fn update_aiming(
     if keys.just_pressed(KeyCode::KeyT) && ammo.reload(grip.kind) {
         notice.write(Notice(format!("Recargando {}", grip.kind.short_label().to_lowercase())));
     }
-    let demo = demo_enabled() && time.elapsed_secs() >= 4.0;
-    aiming.0 = demo
+    let demo = demo().filter(|d| time.elapsed_secs() >= d.1);
+    aiming.0 = demo.is_some()
         || grip.demo
         || (*mode == CameraMode::ThirdPerson
             && driving.0.is_none()
@@ -745,8 +761,8 @@ fn update_aiming(
         };
     }
     // Depuración/capturas: la demo apunta a la fachada objetivo, siempre igual.
-    if demo && let (Ok(mut c), Ok(pt)) = (cam.single_mut(), player.single()) {
-        let dir = DEMO_TARGET - (pt.translation + Vec3::Y * 1.6);
+    if let Some((target, ..)) = demo && let (Ok(mut c), Ok(pt)) = (cam.single_mut(), player.single()) {
+        let dir = target - (pt.translation + Vec3::Y * 1.6);
         c.yaw = (-dir.x).atan2(-dir.z);
         c.pitch = dir.y.atan2(dir.x.hypot(dir.z));
     }
@@ -760,7 +776,8 @@ fn update_aiming(
     grip.pitch = pitch;
     grip.tip = kind.aimed(grip.paunch, pitch) + grip.sway + Quat::from_rotation_x(pitch) * kind.ballistics().0;
     for (group, mut vis) in &mut weapons {
-        *vis = if group.0 == kind { Visibility::Inherited } else { Visibility::Hidden };
+        // Al volante no lleva nada en las manos.
+        *vis = if group.0 == kind && driving.0.is_none() { Visibility::Inherited } else { Visibility::Hidden };
     }
 }
 
@@ -778,13 +795,13 @@ fn fire(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player: Query<(Entity, &Transform), With<PlayerCharacter>>,
     cam: Query<&Transform, With<MainCamera>>,
-    grip: Res<GripState>,
+    (grip, cue): (Res<GripState>, Option<Res<crate::film::FireCue>>),
     mut ammo: ResMut<Ammo>,
     (mut crimes, mut shots, mut notice): (MessageWriter<crate::wanted::Crime>, MessageWriter<ShotFired>, MessageWriter<Notice>),
     people: Query<(&Transform, Option<&Pedestrian>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
-    let demo_fire = demo_enabled() && !*demo_fired && time.elapsed_secs() >= 5.0;
+    let demo_fire = !*demo_fired && demo().is_some_and(|d| cue.map_or(time.elapsed_secs() >= d.2, |c| c.0));
     if demo_fire {
         *demo_fired = true;
     }
@@ -817,10 +834,13 @@ fn fire(
     let (_, cooldown_s, speed, gravity) = grip.kind.ballistics();
     *cooldown = cooldown_s;
     // Punto de mira: primer impacto del rayo central de la cámara.
+    // La demo dispara adonde apunta, esté donde esté la cámara.
+    let eye = demo().map_or(*ct, |d| Transform::from_translation(pt.translation + Vec3::Y * 0.6).looking_at(d.0, Vec3::Y));
+    let ct = &eye;
     let cam_fwd = ct.forward().as_vec3();
     let filter = SpatialQueryFilter::from_excluded_entities([pe]);
-    let aim_point = if demo_enabled() {
-        DEMO_TARGET
+    let aim_point = if let Some((target, ..)) = demo() {
+        target
     } else {
         Dir3::new(cam_fwd)
             .ok()
@@ -914,16 +934,9 @@ fn fire(
                         .with_rotation(Quat::from_rotation_z(a - std::f32::consts::FRAC_PI_2)),
                 );
             }
-            // Llama del motor: cono emisivo hacia atrás, parpadea en vuelo.
-            let flame = part(
-                meshes.add(Cone::new(0.05, 0.42)),
-                materials.add(StandardMaterial {
-                    base_color: Color::srgb(1.0, 0.55, 0.12),
-                    emissive: LinearRgba::rgb(6.0, 2.4, 0.5),
-                    ..default()
-                }),
-                Transform::from_translation(Vec3::new(0.0, 0.0, 0.48)).with_rotation(z90),
-            );
+            // Llama del motor: un chorro de luz hacia atrás, parpadea en vuelo.
+            let flame = part(meshes.add(crate::boost::jet_mesh(exhaust, EXHAUST_SHELLS)), materials.add(crate::boost::jet_material()), Transform::from_xyz(0.0, 0.0, 0.27));
+            commands.entity(flame).insert(bevy::light::NotShadowCaster);
             commands.entity(projectile).insert(Projectile {
                 kind,
                 flame: Some(flame),
@@ -1009,6 +1022,22 @@ fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: Weapo
             }
         }
     }
+}
+
+/// Separación entre bocanadas de la estela del misil (m).
+const TRAIL_STEP_M: f32 = 0.32;
+
+/// Capas de la llama: al misil se le sigue de cerca y con pocas se le ven los anillos.
+const EXHAUST_SHELLS: u32 = 14;
+
+/// Llama del misil en la capa `k` (0 = la de dentro) a la distancia `s` de la tobera: radio (m) y luz.
+/// Casi blanca en el centro, naranja en el borde y roja en la punta.
+fn exhaust(s: f32, k: f32) -> (f32, [f32; 3]) {
+    let radius = 0.034 * (1.0 - s).sqrt() + 0.052 * (std::f32::consts::PI * s.powf(0.5)).sin().max(0.0);
+    let cold = (s * 0.8 + 0.55 * k).clamp(0.0, 1.0);
+    let light = (1.0 - s).powf(0.7) * (1.0 - 0.92 * k).powf(1.2) * 6.0 / EXHAUST_SHELLS as f32;
+    let mix = |hot: f32, edge: f32| (hot + (edge - hot) * cold) * light;
+    (radius * (0.2 + 0.8 * k), [mix(1.10, 1.30), mix(0.80, 0.34), mix(0.38, 0.03)])
 }
 
 /// Misil sin jugador ni cuerpo visible, para la escena de prueba
@@ -1195,26 +1224,32 @@ fn step_projectiles(
         if let Some(flame) = p.flame
             && let Ok(mut ft) = flames.get_mut(flame)
         {
-            let flicker = 0.85 + 0.30 * (p.age * 55.0).sin() * (p.age * 23.0).cos();
-            ft.scale = Vec3::new(1.0, flicker, 1.0);
+            let flicker = (p.age * 155.0).sin() * 0.6 + (p.age * 263.0).cos() * 0.4;
+            ft.scale = Vec3::new(1.0 + 0.10 * flicker, 1.0 + 0.10 * flicker, 0.95 + 0.22 * flicker);
         }
-        // Estela fina desde la cola: se tira mirando a lo largo de ella, y
-        // gruesa tapaba el blanco.
+        // Estela desde la cola, a tanto por metro: así no se abre con pocos fotogramas ni a cámara
+        // lenta. Se tira mirando a lo largo de ella: nace fina para no tapar el blanco.
         if p.kind == WeaponKind::Launcher {
-            p.trail_in -= dt;
-            if p.trail_in <= 0.0 {
-                p.trail_in = 0.025;
-                let tail = from - p.vel.normalize_or_zero() * 0.35;
-                let mut puff = Puff::new(Vec3::Y * 0.2, 0.20, 2.0, 0.85, [0.84, 0.81, 0.76], 0.26);
+            let way = p.vel.normalize_or_zero();
+            while p.trail_in <= dist {
+                let tail = from + way * (p.trail_in - 0.75);
+                p.trail_in += TRAIL_STEP_M;
+                let mut rng = FxRng::at(tail * 29.0);
+                // Tira a azul: el sol de tarde lo devuelve a gris.
+                let grey = rng.range(0.88, 1.0);
+                let mut puff = Puff::new(-way * 1.5 + rng.dir() * 0.35 + Vec3::Y * 0.25, rng.range(0.11, 0.19), 1.2, rng.range(1.2, 1.7), [grey * 0.74, grey * 0.79, grey], 0.40);
                 puff.drag = 2.2;
-                puff.rise = 0.35;
-                puff.seed = (from.x * 91.0) as u32 ^ ((from.z * 57.0) as u32) << 8;
-                commands.spawn((
-                    puff,
-                    Transform::from_translation(tail),
-                    Visibility::default(),
-                ));
+                puff.rise = 0.30;
+                puff.thin = true;
+                puff.seed = rng.u32();
+                commands.spawn((puff.formed(), Transform::from_translation(tail + rng.dir() * 0.03), Visibility::default()));
+                // Lo recién salido aún arde.
+                let mut ember = Puff::new(-way * 3.0, rng.range(0.07, 0.11), 0.6, 0.022, [1.0, 0.52, 0.14], 0.45);
+                ember.additive = true;
+                ember.seed = rng.u32();
+                commands.spawn((ember.formed(), Transform::from_translation(tail), Visibility::default()));
             }
+            p.trail_in -= dist;
         }
     }
 }
@@ -1780,6 +1815,28 @@ fn hold_sidearms(
     }
 }
 
+/// Lleva las dos manos a sitios fijos, como el aro de un volante. De cada una,
+/// la derecha primero: el sitio, hacia dónde van los nudillos y hacia dónde
+/// queda el índice, vistos desde la raíz del modelo.
+pub(crate) fn hold_fixed(
+    root: Entity,
+    hands: [[Vec3; 3]; 2],
+    paunch: f32,
+    children: &Query<&Children>,
+    names: &Query<&Name>,
+    parents: &Query<&ChildOf>,
+    transforms: &mut Query<&mut Transform, Without<PlayerVisualRoot>>,
+) {
+    let Some(body) = Body::read(root, 0.0, children, names, transforms) else { return };
+    let mut grip = Sidearm::new(0.0, paunch).grip;
+    grip.kind = WeaponKind::Rifle;
+    grip.grip_weight = 1.0;
+    grip.grips = hands.map(|h| h[0]);
+    grip.hand_dirs = hands.map(|h| h[1]);
+    grip.hand_ups = hands.map(|h| h[2]);
+    pose_arms(&grip, &body, parents, transforms, false);
+}
+
 /// De la muñeca a la palma (m): el arma se agarra con el puño, no con la muñeca.
 const PALM: f32 = 0.08;
 
@@ -1966,6 +2023,12 @@ fn pose_arms(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn demo_can_choose_its_target() {
+        assert_eq!(parse_demo("1"), (DEMO_TARGET, 4.0, 5.0));
+        assert_eq!(parse_demo("400,9.5,220;8;11.5"), (Vec3::new(400.0, 9.5, 220.0), 8.0, 11.5));
+    }
 
     #[test]
     fn weapons_stay_in_front_of_a_big_belly() {

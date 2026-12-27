@@ -6,7 +6,6 @@
 //! (láminas de `tools/vegetation/hojas.py`) solo se dibujan de cerca. Los
 //! setos van por tramos y cada tramo es un [`Breakable`].
 
-use super::monument::CENTER;
 use super::*;
 use crate::facade_materials::repeated_texture;
 use bevy::camera::visibility::VisibilityRange;
@@ -528,7 +527,6 @@ pub(super) fn tree_pit(b: &mut Builder, x: f32, z: f32, r: f32) {
 
 /// Plátano de sombra de alto `h`.
 pub(super) fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
-    assert_off_roadway(x, z, "plátano");
     tree_pit(b, x, z, 1.05);
     const KEYS: [(&str, &str); 3] = [("platano0", "platano0_copa"), ("platano1", "platano1_copa"), ("platano2", "platano2_copa")];
     let v = (veg_yaw(x, z) * 10.0) as usize % 3;
@@ -547,7 +545,6 @@ pub(super) fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
 
 /// Macetero negro grande con ruedas y un arbusto que desborda.
 pub(super) fn planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
-    assert_off_roadway(x, z, "macetero del kit");
     b.prop(PropKind::Planter, Vec3::new(x, 0.0, z), 1.8, |b| {
         let black = b.pal.macetero.clone();
         b.kit_piece("macetero_cuenco", super::furniture::planter_bowl(), &black, Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(yaw)));
@@ -567,9 +564,9 @@ pub(super) fn planter(b: &mut Builder, x: f32, z: f32, yaw: f32, flower: bool) {
 /// Jardín del monumento: macizo profundo por el lado de la avenida, frente
 /// sur abierto hasta la barandilla, parterre de flor al este y hiedra al pie
 /// de la roca.
-pub(super) fn monument_garden(b: &mut Builder) {
+pub(super) fn monument_garden(b: &mut Builder, center: Vec2) {
     use Species::*;
-    let at = |rx: f32, rz: f32, a: f32| (CENTER.x + rx * a.cos(), CENTER.y + rz * a.sin());
+    let at = |rx: f32, rz: f32, a: f32| (center.x + rx * a.cos(), center.y + rz * a.sin());
     let (start, end) = (FRAC_PI_2 + FRONT_HALF, FRAC_PI_2 + TAU - FRONT_HALF);
     let arc = |rx: f32, rz: f32, a0: f32, a1: f32, n: usize| -> Vec<P> { (0..=n).map(|k| at(rx, rz, a0 + (a1 - a0) * k as f32 / n as f32)).collect() };
 

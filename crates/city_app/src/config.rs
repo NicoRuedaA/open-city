@@ -73,6 +73,13 @@ impl Default for DestructionConfig {
     }
 }
 
+/// Límites de la simulación de los edificios (`budgets.toml`).
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct SimConfig {
+    pub damaged_hp_ratio: f32,
+    pub max_collapses_per_tick: Option<u32>,
+}
+
 pub struct DestructionPlugin;
 
 impl Plugin for DestructionPlugin {

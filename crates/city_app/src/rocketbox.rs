@@ -1,7 +1,7 @@
 //! Personajes con esqueleto Rocketbox (Microsoft, MIT). Al protagonista, la
 //! gente de la calle y la policía los inventa el generador de personas de Nico
 //! (`tools/npcs`, assets en `assets/npcs/`) y se mueven con el esqueleto y
-//! las animaciones de Rocketbox. Salen en la multitud de la Plaça d'Espanya (36
+//! las animaciones de Rocketbox. Salen en la multitud de cada ciudad (36
 //! peatones por rutas de aceras, parque, pabellones, estación y anillo del
 //! monumento, con pausas en marquesinas), los peatones del distrito generado
 //! y la policía del sistema de testigos/alerta. Cuántas personas distintas hay
@@ -22,7 +22,7 @@
 //! (BC7), generados por `tools/npcs` y `city_tools rocketbox` (ver sus README).
 //! LOD por distancia a cámara: LOD0 < 18 m, LOD1 < 45 m, LOD2 resto.
 //!
-//! Variables: `OC_ROCKETBOX=0` apaga solo la multitud de la plaza;
+//! Variables: `OC_ROCKETBOX=0` apaga solo la gente de paseo;
 //! `OC_ROCKETBOX_POSE=1` congela fase (capturas deterministas);
 //! `OC_ROCKETBOX_BENCH=40|100` rejilla en la plaza a 1080p sin vsync con
 //! LOD0 forzado, mide 10 s tras calentamiento y sale;
@@ -32,7 +32,9 @@
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
+use city_proto::city::WalkRoute;
 use crate::player::MainCamera;
+use city_physics::character::{on_ground, CharacterController};
 
 /// Alguien que puede salir en el juego.
 #[derive(Debug, PartialEq)]
@@ -122,7 +124,7 @@ pub fn police_identity(n: u64) -> usize {
     cast().civilians + (n % cast().police as u64) as usize
 }
 
-/// Si el nombre de alguien de la plaza es el de un policía.
+/// Si el nombre de alguien que pasea es el de un policía.
 pub fn is_police(name: &str) -> bool {
     let cast = cast();
     cast.identities[cast.civilians..cast.civilians + cast.police].iter().any(|own| name.contains(&own.id))
@@ -138,14 +140,9 @@ pub fn player_identity() -> usize {
     cast().player
 }
 
-const RING_CENTER: (f32, f32) = (388.0, 212.0);
-const RING_RADII: (f32, f32) = (23.9, 15.9);
-
-/// Ruta peatonal en bucle por la plaza: puntos (x, z) y pausas opcionales por
-/// punto (índice, segundos, yaw al parar). Todas van por aceras, paseo,
-/// explanadas y el anillo del monumento; la calzada de les Avingudes solo se
-/// cruza por los pasos x 352/406/462 y la calle E-W por el paso x 412. Los
-/// coches ceden el paso a estos peatones como obstáculos (ver `traffic`).
+/// Paseo cerrado de la ciudad (`crowd/`): puntos (x, z) y pausas opcionales por
+/// punto (índice, segundos, yaw al parar). Los coches ceden el paso a estos
+/// peatones como obstáculos (ver `traffic`).
 struct Route {
     pts: Vec<(f32, f32)>,
     pauses: Vec<(usize, f32, f32)>,
@@ -182,87 +179,60 @@ impl Route {
     }
 }
 
-const ROUTE_AVENUE: usize = 0;
-const ROUTE_PARK_W: usize = 1;
-const ROUTE_PARK_E: usize = 2;
-const ROUTE_PAVILIONS: usize = 3;
-const ROUTE_STATION: usize = 4;
-const ROUTE_RING: usize = 5;
-const ROUTE_GRAND: usize = 6;
+/// Puntos con los que se dibuja un paseo en óvalo.
+const RING_POINTS: usize = 24;
 
-fn plaza_routes() -> Vec<Route> {
-    // Anillo del monumento: elipse (388, 212) rx 23,9 / rz 15,9, entre la
-    // barandilla de la lámina (23,2/15,2) y los setos (27,5/18,5), sentido
-    // horario visto desde arriba (al sur camina hacia el este).
-    let ring: Vec<(f32, f32)> = (0..24)
-        .map(|i| {
-            let a = -(i as f32) * std::f32::consts::TAU / 24.0;
-            (RING_CENTER.0 + RING_RADII.0 * a.cos(), RING_CENTER.1 + RING_RADII.1 * a.sin())
+/// Los paseos de todos los distritos, en orden.
+fn walks() -> impl Iterator<Item = &'static WalkRoute> {
+    crate::city::current().zones.iter().flat_map(|z| &z.crowd.routes)
+}
+
+fn city_routes() -> Vec<Route> {
+    walks()
+        .map(|w| Route {
+            pts: match &w.ring {
+                // En sentido horario visto desde arriba: al sur se camina hacia el este.
+                Some(r) => (0..RING_POINTS)
+                    .map(|i| {
+                        let a = -(i as f32) * std::f32::consts::TAU / RING_POINTS as f32;
+                        (r.center[0] + r.radii[0] * a.cos(), r.center[1] + r.radii[1] * a.sin())
+                    })
+                    .collect(),
+                None => w.points.iter().map(|p| (p[0], p[1])).collect(),
+            },
+            pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(),
         })
-        .collect();
-    vec![
-        // Aceras de les Avingudes con cruces por los pasos 352 y 462 y pausas
-        // en las marquesinas (341/416 norte, 372/452 sur) y la seta EMT.
-        Route {
-            pts: vec![
-                (352.0, 163.4), (329.0, 160.6), (341.0, 163.0), (406.0, 169.6),
-                (420.0, 171.4), (462.0, 176.3), (462.0, 203.5), (452.0, 200.9),
-                (406.0, 196.8), (372.0, 191.3), (352.0, 190.6),
-            ],
-            pauses: vec![
-                (1, 6.0, 0.0),
-                (2, 7.0, 0.0),
-                (4, 7.0, 0.0),
-                (7, 7.0, std::f32::consts::PI),
-                (9, 7.0, std::f32::consts::PI),
-            ],
-        },
-        // Paseo central del parque y camino horizontal oeste.
-        Route {
-            pts: vec![
-                (407.5, 98.0), (407.5, 14.0), (404.5, 14.0), (404.5, 30.0),
-                (404.5, 50.8), (388.0, 50.8), (388.0, 53.2), (404.5, 53.2),
-                (404.5, 98.0),
-            ],
-            pauses: vec![(3, 6.0, std::f32::consts::FRAC_PI_2)],
-        },
-        // Paseo central y camino horizontal este.
-        Route {
-            pts: vec![
-                (404.5, 98.0), (404.5, 14.0), (407.5, 14.0), (407.5, 53.2),
-                (420.5, 53.2), (420.5, 50.8), (407.5, 50.8), (407.5, 98.0),
-            ],
-            pauses: vec![],
-        },
-        // Frente sur de los pabellones, hueco entre pabellones, paso E-W y
-        // frente del Intermodal.
-        Route {
-            pts: vec![
-                (368.0, 158.5), (422.0, 158.5), (422.0, 161.5), (413.2, 161.5),
-                (413.2, 116.0), (410.8, 116.0), (410.8, 161.5), (368.0, 161.5),
-            ],
-            pauses: vec![(4, 6.0, std::f32::consts::PI)],
-        },
-        // Frente oeste de la estación de Sóller (sin cruzar las vías).
-        Route {
-            pts: vec![(341.0, 24.0), (341.0, 64.0), (341.0, 108.0), (337.0, 108.0), (337.0, 24.0)],
-            pauses: vec![(1, 6.0, std::f32::consts::FRAC_PI_2)],
-        },
-        Route { pts: ring, pauses: vec![] },
-        // Monumento → paso 406 → pabellones → Intermodal y vuelta.
-        Route {
-            pts: vec![
-                (388.0, 195.5), (404.0, 195.8), (404.0, 170.2), (410.8, 161.5),
-                (410.8, 116.0), (413.2, 116.0), (413.2, 161.5), (406.5, 170.2),
-                (406.5, 195.8),
-            ],
-            pauses: vec![(4, 5.0, std::f32::consts::PI)],
-        },
-    ]
+        .collect()
+}
+
+/// Quién pasea: paseo, parte del recorrido y persona concreta.
+fn city_walkers() -> Vec<(usize, f32, Option<usize>)> {
+    let mut out = Vec::new();
+    for (route, w) in walks().enumerate() {
+        out.extend((0..w.walkers).map(|k| (route, (k as f32 + 0.37 * route as f32) / w.walkers as f32, None)));
+    }
+    let mut officers = 0;
+    for (route, w) in walks().enumerate() {
+        for one in &w.placed {
+            let own = match &one.who {
+                _ if one.police => {
+                    officers += 1;
+                    Some(police_identity(officers - 1))
+                }
+                Some(id) => identity_of(id).or_else(|| {
+                    warn!("en el paseo «{}» falta «{id}»: no está en assets/npcs", w.name);
+                    None
+                }),
+                None => None,
+            };
+            out.push((route, one.at, own));
+        }
+    }
+    out
 }
 
 #[derive(Resource, Default)]
-struct PlazaRoutes(Vec<Route>);
+struct CrowdRoutes(Vec<Route>);
 
 const GROUND_Y: f32 = 0.01;
 const LOD_DIST: [f32; 2] = [18.0, 45.0];
@@ -284,7 +254,7 @@ fn pose_frozen() -> bool {
     *CACHED.get_or_init(|| std::env::var("OC_ROCKETBOX_POSE").is_ok_and(|v| v == "1"))
 }
 
-fn plaza_enabled() -> bool {
+fn crowd_enabled() -> bool {
     bench_count().is_some() || !std::env::var("OC_ROCKETBOX").is_ok_and(|v| v == "0")
 }
 
@@ -337,7 +307,7 @@ impl Dance {
 }
 
 /// Avatar Rocketbox colgado de una entidad dueña que se mueve (peatón del
-/// distrito, policía, multitud de la plaza o raíz visual del jugador).
+/// distrito, policía, gente de paseo o raíz visual del jugador).
 /// El modelo mira a +Z con origen en los pies; `y_offset` baja la escena
 /// hasta el suelo del dueño y `yaw_offset` la orienta (π cuando el dueño
 /// mira a −Z, como los peatones de la navegación y el jugador).
@@ -371,12 +341,19 @@ pub struct RocketboxAvatar {
     pub dance: Option<(Dance, f32)>,
     /// Cuánto hay ya de cada baile en la postura (0 a 1).
     dancing: [f32; Dance::ALL.len()],
+    /// Va sentado en un coche: no anda aunque se mueva (`crate::seat`).
+    pub seated: bool,
 }
 
 impl RocketboxAvatar {
     /// Cuánto está corriendo (0 a 1).
     pub fn running(&self) -> f32 {
         self.run
+    }
+
+    /// Velocidad con la que se mueven las piernas (m/s) y cuánto está en el aire (0 a 1).
+    pub fn gait(&self) -> (f32, f32) {
+        (self.speed_smooth, self.air)
     }
 
     pub fn new(identity: usize, seed: u64, y_offset: f32, yaw_offset: f32) -> Self {
@@ -404,7 +381,13 @@ impl RocketboxAvatar {
             level_s: 0.0,
             dance: None,
             dancing: [0.0; Dance::ALL.len()],
+            seated: false,
         }
+    }
+
+    /// Barriga de más (m).
+    pub fn paunch(&self) -> f32 {
+        cast().identities[self.identity].paunch
     }
 
     pub fn with_forced_speed(mut self, speed: f32) -> Self {
@@ -427,7 +410,7 @@ impl RocketboxAvatar {
     }
 }
 
-/// Peatón de la multitud de la plaza: recorre una ruta en bucle.
+/// Peatón de la gente de paseo: recorre una ruta en bucle.
 #[derive(Component)]
 pub struct RocketboxPed {
     /// Desplazamiento de huida (susto/atropello) respecto a su ruta.
@@ -482,7 +465,7 @@ struct RocketboxAssets {
     graphs: Vec<Handle<AnimationGraph>>,
     moves: Vec<Moves>,
     ready: bool,
-    plaza_spawned: bool,
+    crowd_spawned: bool,
 }
 
 pub struct RocketboxPlugin;
@@ -490,12 +473,12 @@ pub struct RocketboxPlugin;
 impl Plugin for RocketboxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<RocketboxAssets>()
-            .init_resource::<PlazaRoutes>()
+            .init_resource::<CrowdRoutes>()
             .add_systems(Startup, load_assets)
             .add_systems(Update, match_hair)
             .add_systems(
                 Update,
-                (build_assets, spawn_plaza, ensure_scenes, configure_players, crate::pedestrian::steer_crowd, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida),
+                (build_assets, spawn_crowd, ensure_scenes, configure_players, crate::pedestrian::steer_crowd, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida),
             );
     }
 }
@@ -574,40 +557,15 @@ fn build_assets(
     info!("rocketbox: {} identidades listas", cast().identities.len());
 }
 
-fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<PlazaRoutes>) {
-    if !state.ready || state.plaza_spawned || !plaza_enabled() {
+fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<CrowdRoutes>) {
+    if !state.ready || state.crowd_spawned || !crowd_enabled() {
         return;
     }
-    state.plaza_spawned = true;
-    routes.0 = plaza_routes();
+    state.crowd_spawned = true;
+    routes.0 = city_routes();
     let bench = bench_count();
-    // Multitud: (ruta, fracción del recorrido, identidad forzada o None).
-    // La pareja de policía va junta en el anillo; el primer vecino queda al
-    // sur del monumento (fracción del punto sur del anillo) para la captura
-    // de cerca. Identidades civiles reutilizadas con tinte por instancia.
-    let mut crowd: Vec<(usize, f32, Option<usize>)> = Vec::new();
-    if bench.is_none() {
-        for (route, n) in [
-            (ROUTE_AVENUE, 8),
-            (ROUTE_PARK_W, 4),
-            (ROUTE_PARK_E, 4),
-            (ROUTE_PAVILIONS, 6),
-            (ROUTE_STATION, 4),
-            (ROUTE_GRAND, 4),
-        ] {
-            for k in 0..n {
-                crowd.push((route, (k as f32 + 0.37 * route as f32) / n as f32, None));
-            }
-        }
-        // Anillo: punto sur en la fracción 0,75 (ángulo decreciente desde el
-        // este); el primer vecino ahí, policía junta al oeste (0,48/0,51).
-        crowd.push((ROUTE_RING, 0.75, Some(0)));
-        crowd.push((ROUTE_RING, 0.48, Some(police_identity(0))));
-        crowd.push((ROUTE_RING, 0.515, Some(police_identity(1))));
-        for frac in [0.08, 0.28, 0.90] {
-            crowd.push((ROUTE_RING, frac, None));
-        }
-    }
+    // Identidades civiles reutilizadas con tinte por instancia.
+    let crowd = if bench.is_none() { city_walkers() } else { Vec::new() };
     let count = bench.unwrap_or(crowd.len());
     for i in 0..count {
         let (mut identity, route_idx, frac) = match bench {
@@ -617,7 +575,7 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
                 (id.unwrap_or_else(|| civilian_identity(i)), r, f)
             }
         };
-        // El que combate en el centro no pasea además por la plaza.
+        // El que combate en el centro no pasea además.
         if bench.is_none() && cast().identities[identity].id == crate::aura::FURRY {
             identity = civilian_identity(count + i);
         }
@@ -682,11 +640,14 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
                 Visibility::default(),
                 RocketboxPed::watching(route, places.len() + k, who.yaw()),
                 RocketboxAvatar::new(identity, 0, 0.0, 0.0).plain(),
-            ));
+            ))
+            .insert_if(crate::pedestrian::Fearless, crate::aura::unmoved)
+            .insert_if(crate::pedestrian::Stunt, || crate::aura::unmoved() && !crate::aura::flying())
+            .insert_if(who.flight(), crate::aura::flying);
         }
         let faces = (count..).map(civilian_identity).filter(|&own| cast().identities[own].id != crate::aura::FURRY);
         for (seg, (at, identity)) in places.into_iter().zip(faces).enumerate() {
-            let to = crate::aura::CENTER - at;
+            let to = crate::aura::center() - at;
             let yaw = to.x.atan2(to.z);
             commands.spawn((
                 Name::new(format!("público {} #{seg}", cast().identities[identity].id)),
@@ -694,10 +655,10 @@ fn spawn_plaza(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
                 Visibility::default(),
                 RocketboxPed::watching(route, seg, yaw),
                 RocketboxAvatar::new(identity, 0x6700 + seg as u64, 0.0, 0.0),
-            ));
+            )).insert_if(crate::pedestrian::Stunt, crate::aura::unmoved);
         }
     }
-    info!("rocketbox: {count} peatones en la plaza{}", if bench.is_some() { " (bench)" } else { "" });
+    info!("rocketbox: {count} personas de paseo{}", if bench.is_some() { " (bench)" } else { "" });
 }
 
 /// Crea la escena hija de cada avatar que aún no la tiene (recién creado o
@@ -817,7 +778,7 @@ fn configure_players(
 #[derive(Component)]
 struct RocketboxConfigured;
 
-fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform, Has<crate::pedestrian::Panic>), Without<crate::driving::KnockedDown>>) {
+fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut RocketboxPed, &mut Transform, Has<crate::pedestrian::Panic>), Without<crate::driving::KnockedDown>>) {
     if pose_frozen() {
         return;
     }
@@ -887,7 +848,8 @@ fn walk_crowd(time: Res<Time>, routes: Res<PlazaRoutes>, mut peds: Query<(&mut R
 fn drive_animation(
     time: Res<Time>,
     state: Res<RocketboxAssets>,
-    mut avatars: Query<(&GlobalTransform, &mut RocketboxAvatar, Option<&crate::pedestrian::Panic>)>,
+    mut avatars: Query<(&GlobalTransform, &mut RocketboxAvatar, Option<&crate::pedestrian::Panic>, Option<&ChildOf>)>,
+    feet: Query<&CharacterController>,
     mut players: Query<&mut AnimationPlayer>,
     mut wrappers: Query<&mut Transform>,
 ) {
@@ -895,7 +857,7 @@ fn drive_animation(
         return;
     }
     let dt = time.delta_secs().clamp(0.0001, 0.05);
-    for (gt, mut avatar, panic) in &mut avatars {
+    for (gt, mut avatar, panic, owner) in &mut avatars {
         let pos = gt.translation();
         let (mut speed, mut vy) = (0.0, 0.0);
         if let Some(prev) = avatar.prev_pos {
@@ -910,6 +872,9 @@ fn drive_animation(
         if let Some(forced) = avatar.forced_speed {
             speed = forced;
         }
+        if avatar.seated {
+            (speed, vy, avatar.speed_smooth, avatar.air) = (0.0, 0.0, 0.0, 0.0);
+        }
         let k = 1.0 - (-dt * 7.0).exp();
         avatar.speed_smooth += (speed - avatar.speed_smooth) * k;
         // En el aire si sube/cae rápido o está claramente sobre su cota de
@@ -918,10 +883,15 @@ fn drive_animation(
         // Quien lleva un rato sin subir ni bajar está en el suelo, a la cota que
         // sea: recién creado, la primera cota leída es la del origen del mundo.
         avatar.level_s = if vy.abs() < 0.05 { avatar.level_s + dt } else { 0.0 };
-        if avatar.ground_y.is_nan() || avatar.level_s > 0.3 || (vy.abs() < 0.5 && pos.y <= avatar.ground_y + 0.05) {
+        // Del protagonista lo dice la física, que sabe si pisa un peldaño.
+        let stands = if avatar.seated { Some(true) } else { owner.and_then(|o| feet.get(o.parent()).ok()).map(on_ground) };
+        if avatar.ground_y.is_nan() || stands == Some(true) || avatar.level_s > 0.3 || (vy.abs() < 0.5 && pos.y <= avatar.ground_y + 0.05) {
             avatar.ground_y = pos.y;
         }
-        let air_target = if pos.y > avatar.ground_y + 0.12 && (vy.abs() > 0.8 || pos.y > avatar.ground_y + 0.2) { 1.0 } else { 0.0 };
+        let air_target = f32::from(match stands {
+            Some(stands) => !stands && (pos.y - avatar.ground_y).abs() > 0.2,
+            None => pos.y > avatar.ground_y + 0.12 && (vy.abs() > 0.8 || pos.y > avatar.ground_y + 0.2),
+        });
         avatar.air += (air_target - avatar.air) * (1.0 - (-dt * 10.0).exp());
         // Tumbado o dando vueltas por un golpe: el cuerpo no camina.
         if gt.up().y < 0.6 {
@@ -1133,14 +1103,14 @@ mod tests {
     #[test]
     fn panicked_crowd_never_walks_past_the_shooter() {
         use crate::pedestrian::{panic_for_tests, Panic};
-        let routes = plaza_routes();
+        let routes = city_routes();
         let (pos, _) = routes[0].pos(0, 0.0);
         // El que dispara está justo en su camino, unos metros más adelante.
         let (threat, _) = routes[0].pos(0, 6.0);
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(50)))
-            .insert_resource(PlazaRoutes(routes))
+            .insert_resource(CrowdRoutes(routes))
             .add_message::<crate::wanted::Crime>()
             .add_message::<crate::weapon::Explosion>()
             .add_message::<crate::weapon::ShotFired>();
@@ -1167,20 +1137,20 @@ mod tests {
     }
 
     #[test]
-    fn plaza_officers_are_recognised_by_name() {
+    fn walking_officers_are_recognised_by_name() {
         let name = |identity: usize| format!("rocketbox {} #3", cast().identities[identity].id);
         assert!(is_police(&name(police_identity(0))) && is_police(&name(police_identity(1))));
         assert!(!is_police(&name(civilian_identity(0))));
     }
 
     #[test]
-    fn crowd_routes_cover_the_plaza() {
-        let routes = plaza_routes();
-        assert_eq!(routes.len(), 7);
-        // El anillo rodea el monumento sin pisar lámina ni setos.
-        for &(x, z) in &routes[ROUTE_RING].pts {
-            let e = ((x - 388.0) / 23.2).powi(2) + ((z - 212.0) / 15.2).powi(2);
-            assert!(e > 1.0 && e < 1.45, "anillo en ({x}, {z})");
+    fn everyone_starts_on_a_walk_that_exists() {
+        let routes = city_routes();
+        let walkers = city_walkers();
+        assert!(!walkers.is_empty());
+        for (route, at, _) in walkers {
+            let (seg, dist) = routes[route].at(at);
+            assert!(routes[route].pos(seg, dist).0.is_finite());
         }
     }
 
@@ -1281,11 +1251,15 @@ mod tests {
 mod route_tests {
     use super::*;
 
-    /// Las rutas no atraviesan lámina/setos del monumento, pabellones,
+    /// En Palma las rutas no atraviesan lámina/setos del monumento, pabellones,
     /// estación ni boca del Intermodal, y la calzada de la avenida solo se
-    /// cruza por los pasos señalizados.
+    /// cruza por los pasos señalizados. Lo que vale para cualquier ciudad lo
+    /// mira `city_sim::layout`.
     #[test]
-    fn plaza_routes_stay_on_pedestrian_ground() {
+    fn palma_routes_stay_on_pedestrian_ground() {
+        if crate::city::current().id != "palma" {
+            return;
+        }
         let axis = |x: f32| {
             if x < 430.0 {
                 166.0 + (x - 256.0) * 20.0 / 174.0
@@ -1293,7 +1267,7 @@ mod route_tests {
                 186.0 + (x - 430.0) * 10.0 / 82.0
             }
         };
-        for route in plaza_routes() {
+        for route in city_routes() {
             for seg in 0..route.pts.len() {
                 let l = route.seg_len(seg);
                 let steps = (l / 0.5).ceil() as usize;

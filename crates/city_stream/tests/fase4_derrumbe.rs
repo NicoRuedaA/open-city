@@ -1,4 +1,4 @@
-//! Fase 4 sobre los edificios reales del mapa: intactos no cae nada, un
+//! Fase 4 sobre los edificios de las ciudades instaladas: intactos no cae nada, un
 //! agujero arriba no los tumba, sin planta baja caen enteros y sin media
 //! planta baja no queda nada flotando.
 
@@ -14,9 +14,9 @@ struct Case {
 }
 
 fn cases() -> Vec<Case> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/parcels");
-    let mut dirs: Vec<_> = std::fs::read_dir(root).unwrap().flatten().collect();
-    dirs.sort_by_key(|d| d.file_name());
+    let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).unwrap().flatten();
+    let mut dirs: Vec<_> = city_proto::city::installed().into_iter().flat_map(parcels).collect();
+    dirs.sort_by_key(|d| d.path());
     let mut out = Vec::new();
     for d in dirs {
         let folder = d.file_name().to_string_lossy().into_owned();

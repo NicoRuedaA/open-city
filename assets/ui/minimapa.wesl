@@ -5,9 +5,10 @@ import bevy_ui_render::ui_vertex_output::UiVertexOutput;
 @group(1) @binding(0) var<uniform> view: vec4<f32>;
 @group(1) @binding(1) var city: texture_2d<f32>;
 @group(1) @binding(2) var city_sampler: sampler;
+// Lo que cubre el dibujo: x, z de la esquina noroeste y de la sureste (m).
+@group(1) @binding(3) var<uniform> area: vec4<f32>;
 
-// Metros que cubre el dibujo y color de fuera de él (el mismo que su campo).
-const CITY_M: vec2<f32> = vec2<f32>(512.0, 320.0);
+// Color de fuera del dibujo (el mismo que su campo).
 const OUTSIDE: vec3<f32> = vec3<f32>(0.0931, 0.1384, 0.0296);
 const RING: f32 = 0.92;
 
@@ -29,7 +30,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     var color = vec3<f32>(0.0);
     for (var i = 0; i < 9; i++) {
         let q = (p + (vec2<f32>(f32(i % 3), f32(i / 3)) - 1.0) * pixel / 3.0) * view.w;
-        color += ground((view.xy + right * q.x + down * q.y) / CITY_M) / 9.0;
+        color += ground((view.xy + right * q.x + down * q.y - area.xy) / (area.zw - area.xy)) / 9.0;
     }
     color *= 1.0 - smoothstep(RING - pixel, RING + pixel, r);
     return vec4<f32>(color, 1.0 - smoothstep(1.0 - 2.0 * pixel, 1.0, r));

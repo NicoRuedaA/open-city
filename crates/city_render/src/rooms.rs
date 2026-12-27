@@ -20,6 +20,8 @@ enum Finish {
     Dress(&'static str),
     /// Junta pintada a mano, que la textura ya trae.
     Drop,
+    /// Cristal de una ventana: se ve la calle.
+    Glass,
 }
 
 fn near(a: [f32; 3], b: [f32; 3]) -> bool {
@@ -31,6 +33,9 @@ fn near(a: [f32; 3], b: [f32; 3]) -> bool {
 fn finish(c: [f32; 3], size: Vec3, prop: bool) -> Option<Finish> {
     let flat = size.y < 0.08;
     let sheet = size.min_element() < 0.01;
+    if !prop && near(c, city_stream::WINDOW_GLASS) {
+        return Some(Finish::Glass);
+    }
     // Colores de imported.rs: juntas, baldosa de cocina y de baño, azulejo.
     if sheet && (near(c, [0.86, 0.86, 0.82]) || near(c, [0.88, 0.90, 0.87])) {
         return Some(Finish::Drop);
@@ -88,6 +93,17 @@ fn tangent(n: Vec3) -> [f32; 4] {
     (u - n * u.dot(n)).normalize_or(u).extend(side).to_array()
 }
 
+/// Luna limpia: apenas tiñe y refleja. El color ya va multiplicado por la
+/// transparencia.
+pub(crate) fn window_glass() -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::linear_rgba(0.006, 0.010, 0.009, 0.16),
+        alpha_mode: AlphaMode::Premultiplied,
+        perceptual_roughness: 0.05,
+        ..default()
+    }
+}
+
 /// Un material por textura, color y brillo propio, común a todos los edificios.
 type Shared = HashMap<(&'static str, [u32; 3], u32), Handle<StandardMaterial>>;
 
@@ -95,6 +111,7 @@ type Shared = HashMap<(&'static str, [u32; 3], u32), Handle<StandardMaterial>>;
 pub fn dress_rooms(
     mut commands: Commands,
     mut shared: Local<Shared>,
+    mut pane: Local<Option<Handle<StandardMaterial>>>,
     assets: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -121,6 +138,11 @@ pub fn dress_rooms(
                     // Nunca la única malla de una pieza: quien la busca la espera.
                     Some(Finish::Drop) if parts.len() > 1 => {
                         commands.entity(*part).despawn();
+                        continue;
+                    }
+                    Some(Finish::Glass) => {
+                        mat.0 = pane.get_or_insert_with(|| materials.add(window_glass())).clone();
+                        commands.entity(*part).insert(bevy::light::NotShadowCaster);
                         continue;
                     }
                     _ => continue,
@@ -151,6 +173,7 @@ mod tests {
         let name = |c, size, prop| match finish(c, size, prop) {
             Some(Finish::Dress(n)) => n,
             Some(Finish::Drop) => "fuera",
+            Some(Finish::Glass) => "cristal",
             None => "liso",
         };
         let (floor, wall) = (Vec3::new(4.0, 0.06, 4.0), Vec3::new(0.02, 3.4, 3.3));
@@ -162,7 +185,9 @@ mod tests {
         assert_eq!(name([0.66, 0.62, 0.56], Vec3::new(4.0, 0.0, 2.4), false), "hidraulica");
         assert_eq!(name([0.72, 0.79, 0.75], Vec3::new(0.0, 0.7, 4.0), false), "azulejo");
         assert_eq!(name([0.86, 0.86, 0.82], Vec3::new(4.0, 0.0, 0.015), false), "fuera");
-        // Loza, hierros y cristal se quedan como estaban.
+        // Las paredes no van rectas con los ejes: la luna no sale sin grosor.
+        assert_eq!(name(city_stream::WINDOW_GLASS, Vec3::new(0.2, 1.5, 1.0), false), "cristal");
+        // Loza, hierros y cristales de puerta se quedan como estaban.
         assert_eq!(name([0.93, 0.92, 0.89], Vec3::ONE, true), "liso");
         assert_eq!(name([0.14, 0.14, 0.15], Vec3::ONE, false), "liso");
         assert_eq!(name([0.47, 0.54, 0.52], wall, false), "liso");

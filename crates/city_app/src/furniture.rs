@@ -2,14 +2,15 @@
 //!
 //! El generador escribe cada mueble como `prop_<uid>` en `interior.glb`. Al
 //! cargar se desprende del edificio y pasa a ser un [`Breakable`]: una
-//! explosión lo mueve o lo rompe, y si pierde el suelo cae con él.
+//! explosión lo mueve o lo rompe, y si pierde el suelo cae con él. Los que pone
+//! el juego en plantas altas ([`Upstairs`]) siguen la misma regla.
 
 use avian3d::prelude::*;
 use bevy::camera::primitives::Aabb;
 use bevy::prelude::*;
-use city_render::breakable::{Breakable, PropBox, PropKind};
+use city_render::breakable::{Breakable, PropBox, PropKind, Upstairs};
 use city_sim::PieceBox;
-use city_stream::{LayerShown, LoadedParcels, ParcelLayerRoot, PropPart};
+use city_stream::{LayerShown, LoadedParcels, ParcelLayer, ParcelLayerRoot, PropPart};
 use city_types::{NodeState, ParcelId, StructuralNodeId};
 
 /// Mueble desprendido.
@@ -26,7 +27,7 @@ pub struct FurniturePlugin;
 
 impl Plugin for FurniturePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (mute_colliders, detach, follow_floor, drop_hanging, follow_layer, settle_props).chain());
+        app.add_systems(Update, (mute_colliders, detach, settle_upstairs, follow_floor, drop_hanging, follow_layer, settle_props).chain());
     }
 }
 
@@ -101,6 +102,43 @@ fn detach(
     }
 }
 
+/// Busca el edificio y el suelo de los muebles puestos a mano cuando carga su
+/// interior. Se tumba el que estaba sobre un suelo que ya no existe.
+#[allow(clippy::type_complexity)]
+fn settle_upstairs(
+    mut commands: Commands,
+    parcels: Res<LoadedParcels>,
+    waiting: Query<(Entity, &Transform, &Breakable), (With<Upstairs>, Without<Loose>)>,
+    layers: Query<(Entity, &ParcelLayerRoot, &GlobalTransform), With<LayerShown>>,
+) {
+    if waiting.is_empty() {
+        return;
+    }
+    for (layer, root, gt) in &layers {
+        // Recién creada, la capa aún no está en su sitio.
+        if root.layer != ParcelLayer::Interior || *gt == GlobalTransform::IDENTITY {
+            continue;
+        }
+        let Some(p) = parcels.0.get(&root.parcel) else { continue };
+        let (g, inv) = (&p.graph, gt.affine().inverse());
+        for (e, t, b) in &waiting {
+            // Una lámpara cuelga del forjado que tiene encima.
+            let feet = inv.transform_point3(t.translation + Vec3::Y * if hangs(b) { 0.3 } else { 0.02 });
+            let Some(floor) = floor_under(feet, g.nodes().iter().map(|n| (n.id, g.boxes(n.id)))) else { continue };
+            if g.node(floor).is_some_and(|n| n.state == NodeState::Collapsed) {
+                commands.entity(e).despawn();
+            } else {
+                commands.entity(e).insert(Loose { parcel: root.parcel, layer, floor: Some(floor) });
+            }
+        }
+    }
+}
+
+/// Está sujeto por arriba, no apoyado.
+fn hangs(b: &Breakable) -> bool {
+    b.boxes.iter().all(|x| x.center.y < 0.0)
+}
+
 /// Sin suelo, el mueble cae.
 fn follow_floor(
     mut commands: Commands,
@@ -148,7 +186,7 @@ fn drop_hanging(
     let mut broken: std::collections::HashMap<ParcelId, bool> = default();
     let eye = Vec3::new(viewer.0[0] as f32, viewer.0[1] as f32, viewer.0[2] as f32);
     for (e, mut l, b, aabb, body) in &mut q {
-        if e.index_u32() % 32 != *turn || *body == RigidBody::Dynamic || aabb.center().distance(eye) > WATCH_M {
+        if e.index_u32() % 32 != *turn || *body == RigidBody::Dynamic || hangs(b) || aabb.center().distance(eye) > WATCH_M {
             continue;
         }
         let broken = *broken.entry(l.parcel).or_insert_with(|| {
@@ -216,11 +254,17 @@ fn settle_props(
 fn follow_layer(
     mut commands: Commands,
     layers: Query<&LayerShown, With<ParcelLayerRoot>>,
-    mut q: Query<(Entity, &Loose, &mut Visibility, Option<&RigidBody>)>,
+    mut q: Query<(Entity, &Loose, &mut Visibility, Option<&RigidBody>, Has<Upstairs>)>,
 ) {
-    for (e, l, mut vis, body) in &mut q {
+    for (e, l, mut vis, body, upstairs) in &mut q {
         let Ok(shown) = layers.get(l.layer) else {
-            commands.entity(e).despawn();
+            if upstairs && body != Some(&RigidBody::Dynamic) {
+                // Lo puso el juego: espera a que el edificio vuelva a cargar.
+                *vis = Visibility::Hidden;
+                commands.entity(e).remove::<Loose>();
+            } else {
+                commands.entity(e).despawn();
+            }
             continue;
         };
         let want = if shown.0 || body == Some(&RigidBody::Dynamic) { Visibility::Inherited } else { Visibility::Hidden };
@@ -242,5 +286,37 @@ mod tests {
         assert_eq!(floor_under(Vec3::new(1.0, 3.13, 1.0), pieces()), Some(StructuralNodeId(1)));
         assert_eq!(floor_under(Vec3::new(1.0, 6.13, 1.0), pieces()), Some(StructuralNodeId(2)));
         assert_eq!(floor_under(Vec3::new(9.0, 3.13, 1.0), pieces()), None);
+    }
+
+    /// Un mueble del primer piso se apoya en su suelo y una lámpara, en el
+    /// techo; si el edificio se descarga, esperan escondidos a que vuelva.
+    #[test]
+    fn upstairs_furniture_follows_its_building() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ciudades/palma");
+        // Los muebles de prueba están en un piso de Palma, que puede no estar instalada.
+        let Ok(sim) = crate::parcel::load_parcel_sim(&root, "d1_0_m05_14") else { return };
+        let id = sim.id;
+        let mut app = App::new();
+        app.insert_resource(LoadedParcels([(id, sim)].into())).add_systems(Update, (settle_upstairs, follow_layer).chain());
+        let at = Transform::from_xyz(352.0, 0.0, 240.0).with_rotation(Quat::from_rotation_y(std::f32::consts::PI));
+        let layer = |app: &mut App| app.world_mut().spawn((ParcelLayerRoot { parcel: id, layer: ParcelLayer::Interior }, LayerShown(true), GlobalTransform::from(at))).id();
+        let first = layer(&mut app);
+        let mut put = |x: f32, y: f32, z: f32, up: f32| {
+            let mut body = Breakable::furniture(Vec3::splat(0.4), true);
+            body.boxes[0].center.y = 0.2 * up;
+            app.world_mut().spawn((Transform::from_translation(at.transform_point(Vec3::new(x, y, z))), Visibility::Inherited, body, Upstairs)).id()
+        };
+        let (sofa, lamp) = (put(7.3, 3.30, -6.25, 1.0), put(7.3, 6.15, -4.6, -1.0));
+        app.update();
+        let floor = |app: &App, e| app.world().get::<Loose>(e).and_then(|l| l.floor);
+        let (a, b) = (floor(&app, sofa).expect("el sofá no encuentra su suelo"), floor(&app, lamp).expect("la lámpara no encuentra su techo"));
+        assert_ne!(a, b, "la lámpara cuelga de otra planta");
+        app.world_mut().despawn(first);
+        app.update();
+        assert!(floor(&app, sofa).is_none() && *app.world().get::<Visibility>(sofa).unwrap() == Visibility::Hidden);
+        layer(&mut app);
+        app.update();
+        app.update();
+        assert_eq!((floor(&app, sofa), *app.world().get::<Visibility>(sofa).unwrap()), (Some(a), Visibility::Inherited));
     }
 }

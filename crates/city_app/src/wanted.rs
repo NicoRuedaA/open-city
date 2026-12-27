@@ -149,10 +149,10 @@ fn collect_crimes(
 ) {
     let now = time.elapsed_secs();
     let mut all: Vec<Crime> = crimes.read().copied().collect();
-    // Explosiones en la plaza: en el distrito ya denuncian los testigos de
-    // destrucción; la multitud de la plaza no estaba en ese sistema.
+    // Explosiones en los distritos libres: en la cuadrícula ya denuncian los testigos de
+    // destrucción; la gente de paseo no estaba en ese sistema.
     for ex in explosions.read() {
-        if ex.pos.x >= 256.0 {
+        if crate::city::is_free(ex.pos) {
             all.push(Crime { kind: CrimeKind::Destruction, pos: ex.pos });
         }
     }

@@ -104,7 +104,7 @@ fn rubble_hits_people(
         (&Transform, &LinearVelocity, &Collider, Option<&Debris>, Option<&Mass>),
         (Or<(With<Debris>, With<FallingPiece>, With<Breakable>)>, Without<Sleeping>, Without<RigidBodyDisabled>),
     >,
-    mut people: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Has<KnockedDown>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
+    mut people: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Has<KnockedDown>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<crate::pedestrian::Stunt>)>,
     player: Query<&Transform, With<PlayerCharacter>>,
     mut hurt: MessageWriter<PlayerHurt>,
     mut wait: Local<HashMap<Entity, f32>>,

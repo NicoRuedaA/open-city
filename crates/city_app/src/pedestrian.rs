@@ -158,11 +158,11 @@ pub(crate) fn test_nav_service() -> (NavService, Receiver<NavRequest>) {
 pub type NavSource = (ParcelPlacement, Vec<NavPiece>, Vec<NavLink>);
 
 /// Lee la geometría de navegación de todas las parcelas del catálogo.
-pub fn nav_sources(assets_root: &std::path::Path, catalog: &city_stream::ParcelCatalog) -> BTreeMap<ParcelId, NavSource> {
+pub fn nav_sources(city_root: &std::path::Path, catalog: &city_stream::ParcelCatalog) -> BTreeMap<ParcelId, NavSource> {
     let mut out = BTreeMap::new();
     for (id, e) in &catalog.0 {
-        let dir = assets_root.join(&e.asset_dir);
-        let manifest_path = assets_root.join("parcels").join(&e.folder).join("manifest.toml");
+        let dir = city_root.join(&e.asset_dir);
+        let manifest_path = city_root.join("parcels").join(&e.folder).join("manifest.toml");
         let Ok(text) = std::fs::read_to_string(&manifest_path) else { continue };
         let Ok(m) = city_proto::ParcelManifest::from_toml(&text) else { continue };
         let m = match city_procgen::expand_manifest(&m) {
@@ -223,7 +223,7 @@ pub fn run_worker(
             NavRequest::Wander { ped, from, seed } => {
                 let mut rng = ChaCha8Rng::seed_from_u64(seed);
                 let mut route = None;
-                for _ in 0..6 {
+                for _ in 0..if ids.is_empty() { 0 } else { 6 } {
                     let start = match from {
                         Some(p) => Some(p),
                         None => nav.street_point(ids[(rng.next_u32() as usize) % ids.len()]),
@@ -304,7 +304,7 @@ pub fn run_worker(
                     .route(from, to)
                     .filter(ok)
                     .or_else(|| {
-                        city_sim::pednav::nearest_walkway(DistrictCoord::new(0, 0), to, AGENT.radius + 0.2)
+                        city_sim::pednav::nearest_walkway(district, to, AGENT.radius + 0.2)
                             .and_then(|w| nav.route(from, w))
                             .filter(ok)
                     })
@@ -350,7 +350,7 @@ pub fn run_worker(
             NavRequest::ToStreet { ped, from, seed } => {
                 let mut rng = ChaCha8Rng::seed_from_u64(seed);
                 let mut route = None;
-                for _ in 0..6 {
+                for _ in 0..if ids.is_empty() { 0 } else { 6 } {
                     let Some(to) = nav.street_point(ids[(rng.next_u32() as usize) % ids.len()]) else { continue };
                     if let Some(r) = nav.route(from, to).filter(|r| r.points.len() > 1) {
                         route = Some(r);
@@ -638,7 +638,7 @@ impl Plugin for PedestrianPlugin {
     }
 }
 
-fn start_service(mut commands: Commands, root: Res<crate::parcel::AssetsRoot>, catalog: Res<city_stream::ParcelCatalog>) {
+fn start_service(mut commands: Commands, root: Res<crate::parcel::CityRoot>, catalog: Res<city_stream::ParcelCatalog>) {
     let sources = nav_sources(&root.0, &catalog);
     let (req_tx, req_rx) = channel();
     let (rep_tx, rep_rx) = channel();
@@ -646,7 +646,7 @@ fn start_service(mut commands: Commands, root: Res<crate::parcel::AssetsRoot>, c
     let (seen_tx, seen_rx) = channel();
     std::thread::Builder::new()
         .name("pednav".into())
-        .spawn(move || run_worker(sources, DistrictCoord::new(0, 0), req_rx, rep_tx, sight_tx, seen_tx))
+        .spawn(move || run_worker(sources, crate::city::walk_district(), req_rx, rep_tx, sight_tx, seen_tx))
         .expect("hilo de navegación");
     commands.insert_resource(NavService { tx: req_tx, rx: Mutex::new(rep_rx), sight_rx: Mutex::new(sight_rx), seen_rx: Mutex::new(seen_rx) });
 }
@@ -656,7 +656,9 @@ fn spawn_pedestrians(
     cfg: Res<PedestrianConfig>,
     service: Res<NavService>,
 ) {
-    for i in 0..cfg.count {
+    // Entran y salen de las casas de la cuadrícula: sin ella no hay por dónde.
+    let count = if crate::city::current().grid().is_some() { cfg.count } else { 0 };
+    for i in 0..count {
         let seed = cfg.seed ^ (i as u64) << 20;
         let mut ped = Pedestrian::new(seed, Task::Wander, WALK_SPEED);
         let mut e = commands.spawn((Name::new(format!("peatón {i}")), Transform::default(), Visibility::Hidden));
@@ -740,9 +742,6 @@ pub fn foot(t: &Transform) -> [f32; 3] {
     [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z]
 }
 
-/// Desde esta x empieza la plaza, sin red peatonal: allí se anda en línea recta.
-pub const PLAZA_X: f32 = 256.0;
-
 /// Suelta la puerta que sujeta el peatón, si sujeta alguna.
 pub fn release_door(p: &mut Pedestrian, holds: &mut DoorHolds) {
     if let Some((parcel, uid, _)) = p.holding.take() {
@@ -770,8 +769,8 @@ fn receive_routes(service: Res<NavService>, mut holds: ResMut<DoorHolds>, mut pe
                 p.doors = r.doors;
                 p.next = 1;
             }
-            // En la plaza no hay red de rutas: sigue donde está, a la vista.
-            None if p.placed && t.translation.x >= PLAZA_X => {
+            // En un distrito libre no hay red de rutas: sigue donde está, a la vista.
+            None if p.placed && crate::city::is_free(t.translation) => {
                 p.next = p.route.len();
                 p.rest_s = 0.5;
             }
@@ -813,7 +812,7 @@ fn react_to_threats(
     player: Query<&Transform, (With<PlayerCharacter>, Without<Pedestrian>, Without<RocketboxPed>)>,
     vehicles: Query<&Transform, (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>)>,
     mut peds: Query<(Entity, &Pedestrian, &Transform, Option<&mut Panic>), Without<RocketboxPed>>,
-    mut crowd: Query<(Entity, &Transform, Option<&Name>, Option<&mut Panic>), (With<RocketboxPed>, Without<Pedestrian>)>,
+    mut crowd: Query<(Entity, &Transform, Option<&Name>, Option<&mut Panic>), (With<RocketboxPed>, Without<Pedestrian>, Without<Fearless>)>,
 ) {
     let mut threats: Vec<Threat> = Vec::new();
     for crime in crimes.read() {
@@ -901,6 +900,23 @@ fn react_to_threats(
     }
 }
 
+/// No se asusta de nada. Solo al rodar (`OC_AURA=impasible`): los del combate de aura.
+#[derive(Component, Debug)]
+pub struct Fearless;
+
+/// Al primer estallido sale volando a esta velocidad (m/s) y dando vueltas, le llegue como le llegue la onda. Solo al
+/// rodar (`OC_AURA=voladores`).
+#[derive(Component, Debug)]
+pub struct Launched {
+    pub vel: Vec3,
+    /// Volteretas (rad/s).
+    pub spin: Vec3,
+}
+
+/// No le pasa nada. Solo al rodar (`OC_AURA=impasible`): los del combate de aura y su corro.
+#[derive(Component, Debug)]
+pub struct Stunt;
+
 /// Paso de huida de la multitud de la plaza sobre su desplazamiento
 /// `flee`: agachado no se mueve; corriendo, compensa el decaimiento
 /// que `walk_crowd` aplica para volver a la ruta (exp(-0,55·dt)), con tope
@@ -967,8 +983,8 @@ fn panic_tick(
             panic.flee_sent_for = Some(panic.threat);
             panic.repath_in = 2.5;
             p.rest_s = 0.0;
-            if t.translation.x >= 256.0 {
-                // Plaza (sin red de parcelas): recta alejándose.
+            if crate::city::is_free(t.translation) {
+                // Distrito libre (sin red de aceras): recta alejándose.
                 let from = foot(&t);
                 let to = t.translation + away * 20.0;
                 p.route = vec![from, [to.x, from[1], to.z]];
@@ -1088,10 +1104,10 @@ fn walk(
                 continue;
             }
             p.rest_s -= dt;
-            if p.rest_s <= 0.0 && t.translation.x >= 256.0 && p.placed {
-                // Plaza (MVP GTA): sin red peatonal de parcelas; los agentes
+            if p.rest_s <= 0.0 && p.placed && crate::city::is_free(t.translation) {
+                // Distrito libre: sin red peatonal de parcelas; los agentes
                 // buscan en línea recta alrededor del centro y vuelven al
-                // coche igual. El hilo de navegación solo conoce el distrito 0
+                // coche igual. El hilo de navegación solo conoce la cuadrícula
                 // y les daría rutas imposibles (o les haría desaparecer).
                 let from = foot(&t);
                 match p.task {
@@ -1200,7 +1216,7 @@ mod tests {
     #[test]
     fn pedestrian_opens_holds_and_releases_door() {
         use bevy::time::TimeUpdateStrategy;
-        let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+        let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo"));
         let pilot = crate::parcel::load_parcel_sim(&root, "d0_0_m01_01").unwrap();
         let pid = pilot.id;
         assert_eq!(pilot.doors.get(&1), Some(&false), "puerta cerrada al empezar");
@@ -1250,10 +1266,10 @@ mod tests {
     /// El hilo de navegación responde a `Wander` con rutas válidas del distrito.
     #[test]
     fn worker_answers_wander_requests() {
-        let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+        let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo"));
         let catalog = crate::parcel::build_catalog(&root);
         let sources = nav_sources(&root, &catalog);
-        assert!(sources.len() >= 62 && sources.len() == catalog.0.len(), "parcelas con navegación: {}", sources.len());
+        assert!(sources.len() >= 51 && sources.len() == catalog.0.len(), "parcelas con navegación: {}", sources.len());
         let (req_tx, req_rx) = channel();
         let (rep_tx, rep_rx) = channel();
         let (sight_tx, _sight_rx) = channel();

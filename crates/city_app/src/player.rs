@@ -23,7 +23,6 @@ pub const INTERACT_RANGE_M: f32 = 2.0;
 /// Distancia de la cámara al personaje (m) y altura del punto de mira sobre su centro.
 pub const CAM_DISTANCE_M: f32 = 4.0;
 pub const CAM_TARGET_OFFSET_M: f32 = 0.6;
-const MOUSE_SENSITIVITY: f32 = 0.003;
 /// Rapidez con que la cámara vuelve detrás del vehículo (1/s).
 pub const CAM_FOLLOW_RATE: f32 = 2.0;
 /// Distancia de la cámara al vehículo (m), más la mitad de lo que pase de un turismo.
@@ -277,7 +276,7 @@ fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query
 /// Órbita con el ratón alrededor del personaje. Si algo se
 /// interpone, decide `camera::Obstacles`.
 pub fn third_person_camera(
-    mode: Res<CameraMode>,
+    (mode, settings): (Res<CameraMode>, Res<crate::settings::Settings>),
     motion: Res<AccumulatedMouseMotion>,
     mut wheel: MessageReader<MouseWheel>,
     mut zoom: Local<f32>,
@@ -343,8 +342,9 @@ pub fn third_person_camera(
     };
     let Ok((mut c, mut t, mut proj)) = cam.single_mut() else { return };
     if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
-        c.yaw -= motion.delta.x * MOUSE_SENSITIVITY;
-        c.pitch = (c.pitch - motion.delta.y * MOUSE_SENSITIVITY).clamp(-1.2, 0.9);
+        let turn = settings.look(motion.delta);
+        c.yaw -= turn.x;
+        c.pitch = (c.pitch - turn.y).clamp(-1.2, 0.9);
     }
     // Apuntado: cámara al hombro derecho y FOV más cerrado.
     if let Projection::Perspective(p) = &mut *proj {
@@ -388,6 +388,7 @@ fn fly_camera(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     motion: Res<AccumulatedMouseMotion>,
+    settings: Res<crate::settings::Settings>,
     mut cam: Query<(&mut MainCamera, &mut Transform)>,
 ) {
     if *mode != CameraMode::Fly {
@@ -399,8 +400,9 @@ fn fly_camera(
         return;
     }
     let Ok((mut c, mut t)) = cam.single_mut() else { return };
-    c.yaw -= motion.delta.x * MOUSE_SENSITIVITY;
-    c.pitch = (c.pitch - motion.delta.y * MOUSE_SENSITIVITY).clamp(-1.5, 1.5);
+    let turn = settings.look(motion.delta);
+    c.yaw -= turn.x;
+    c.pitch = (c.pitch - turn.y).clamp(-1.5, 1.5);
     t.rotation = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
     let speed = if keys.pressed(KeyCode::ShiftLeft) { 40.0 } else { 10.0 };
     let (fwd, right) = (t.forward().as_vec3(), t.right().as_vec3());
@@ -423,7 +425,7 @@ fn update_viewer(cam: Query<&Transform, With<MainCamera>>, mut viewer: ResMut<Vi
 
 /// Raíz visual del jugador: cuelga del cuerpo físico y gira suavizada hacia
 /// la dirección de marcha (el cuerpo de Tnua gira de golpe; el modelo no).
-#[derive(Component, Debug)]
+#[derive(Component, Debug, Default)]
 pub struct PlayerVisualRoot {
     yaw: f32,
     placed: bool,
@@ -451,7 +453,7 @@ fn attach_player_visual(
     // mira a +Z y el frente visual es -Z: yaw_offset = pi.
     commands.spawn((
         Name::new("jugador visual"),
-        PlayerVisualRoot { yaw: 0.0, placed: false },
+        PlayerVisualRoot::default(),
         Transform::from_xyz(0.0, -FLOAT_HEIGHT_M, 0.0),
         Visibility::default(),
         crate::rocketbox::RocketboxAvatar::new(
@@ -469,7 +471,7 @@ fn attach_player_visual(
 /// Gira el modelo hacia la dirección de marcha con suavizado angular, para
 /// que los cambios de dirección no sean un corte seco. Compensa el giro del
 /// cuerpo físico (Tnua) para que el yaw visual sea el absoluto deseado.
-fn smooth_player_facing(
+pub(crate) fn smooth_player_facing(
     time: Res<Time>,
     driving: Res<Driving>,
     aiming: Res<crate::weapon::Aiming>,

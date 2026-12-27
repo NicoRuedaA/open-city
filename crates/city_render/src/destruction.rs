@@ -60,6 +60,8 @@ pub struct Puff {
     pub seed: u32,
     /// Fuego/fogonazo: mezcla aditiva, brilla sobre la fachada clara.
     pub additive: bool,
+    /// Bocanada fina: se ve también de cerca. Las demás se apagan a 5 m de la cámara para no taparla.
+    pub thin: bool,
     /// Exponente de salida del alfa: bajo = humo que aguanta y luego se va.
     pub fade_exp: f32,
     age: f32,
@@ -70,8 +72,12 @@ impl Puff {
         Self {
             vel, size, grow, life, color, alpha,
             drag: 1.6, rise: 0.0, delay: 0.0, spin: 0.0, seed: 0,
-            additive: false, fade_exp: 1.35, age: 0.0,
+            additive: false, thin: false, fade_exp: 1.35, age: 0.0,
         }
+    }
+    /// Ya formada: sin la entrada gradual, que a cámara lenta se hace eterna.
+    pub fn formed(self) -> Self {
+        Self { age: self.life / 7.0, ..self }
     }
     pub fn dust(pos: Vec3, vel: Vec3, size: f32, tint: [f32; 3]) -> (Self, Transform) {
         // Polvo de obra: gris cálido teñido por el material que rompe.
@@ -178,6 +184,9 @@ impl Shockwave {
     }
 }
 
+/// Primer tipo de bocanada fina.
+const THIN_KIND: u8 = 16;
+
 /// Recursos gráficos compartidos del FX, creados a la primera necesidad.
 #[derive(Resource, Default)]
 pub struct FxAssets {
@@ -187,11 +196,13 @@ pub struct FxAssets {
     scorch_texture: Option<Handle<Image>>,
     ring_texture: Option<Handle<Image>>,
     /// Materiales de partícula por (color, alfa en pasos, tipo): tipo
-    /// 0-3 variante normal, 4 quemado, 8-11 variante aditiva, 12 anillo.
+    /// 0-3 variante normal, 4 quemado, 8-11 variante aditiva, 12 anillo, 16-19 fina ([`THIN_KIND`]).
     puff_materials: HashMap<([u8; 3], u8, u8), Handle<PuffMaterial>>,
     scorch_materials: HashMap<([u8; 3], u8), Handle<StandardMaterial>>,
     /// Material común de escombros y bordes rotos; vacío si no hay gráfica.
     pub chunk_material: Handle<RubbleMaterial>,
+    /// Cristales rotos: se ve a través.
+    pub glass_material: Handle<StandardMaterial>,
     /// Hoja y ramita, y sus colores.
     leaf: Option<([Handle<Mesh>; 2], Vec<Handle<StandardMaterial>>)>,
     /// Plantillas de fragmento por (variante, color cuantizado).
@@ -357,7 +368,7 @@ impl FxAssets {
             color: Color::srgba(color[0], color[1], color[2], step as f32 / 32.0).into(),
             params: Vec4::new(
                 if kind == 12 { 0.10 } else if hot { 0.35 } else { 0.9 },
-                if hot || kind == 12 { 0.0 } else { 5.0 },
+                if hot || kind == 12 { 0.0 } else if kind >= THIN_KIND { 1.8 } else { 5.0 },
                 if hot { 0.0 } else { 1.0 },
                 if fire { 1.0 } else { 0.0 },
             ),
@@ -568,6 +579,13 @@ pub fn step_leaves(time: Res<Time>, mut commands: Commands, cam: Query<&GlobalTr
     }
 }
 
+/// Cristal suelto: el tono y la transparencia van en cada vértice, ya
+/// multiplicados. Refleja menos que una luna entera: tirado en el suelo de un
+/// local reflejaría el cielo, que allí no se ve.
+pub fn broken_glass() -> StandardMaterial {
+    StandardMaterial { alpha_mode: AlphaMode::Premultiplied, perceptual_roughness: 0.12, reflectance: 0.2, ..default() }
+}
+
 /// Vértices de varias piezas para una sola malla.
 pub(crate) struct MeshBuf {
     /// De qué son las caras que se añadan a partir de ahora.
@@ -624,9 +642,13 @@ impl MeshBuf {
 
     /// Triángulo con su propia normal: caras planas, sin suavizar.
     pub(crate) fn tri(&mut self, tf: &Transform, p: [Vec3; 3], c: [f32; 3]) {
+        self.tri_raw(tf, p, srgb_to_linear(c.map(|x| x.clamp(0.0, 1.0)), self.of));
+    }
+
+    /// Lo mismo con el color tal cual va en el vértice.
+    fn tri_raw(&mut self, tf: &Transform, p: [Vec3; 3], c: [f32; 4]) {
         let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
         let base = self.pos.len() as u32;
-        let c = srgb_to_linear(c.map(|x| x.clamp(0.0, 1.0)), self.of);
         for v in p {
             self.vertex(tf, v, n, c);
         }
@@ -639,14 +661,17 @@ impl MeshBuf {
         if s.kind == ShardKind::Rock {
             return self.add_rock(s, tf, seed);
         }
+        if s.kind == ShardKind::Glass {
+            return self.add_glass(s, tf);
+        }
         self.shift = shift(seed);
         let core = Surface::core(s.side);
         // Si la cara es del color del interior, es que ya estaba roto.
         let skin = |c: [f32; 3]| if c == s.side { core } else { Surface::Plaster };
         let (front, back, side) = match s.kind {
-            ShardKind::Glass => (Surface::Glass, Surface::Glass, Surface::Glass),
             ShardKind::Roof => (Surface::Tile, Surface::Board, Surface::Concrete),
             ShardKind::Masonry => (Surface::Rock, Surface::Plaster, Surface::Rock),
+            ShardKind::Metal => (Surface::Plain, Surface::Plain, Surface::Plain),
             _ => (skin(s.front), skin(s.back), core),
         };
         let mut rng = Rng(seed ^ 0x5a4d);
@@ -680,6 +705,35 @@ impl MeshBuf {
                 self.tri(tf, [a[l], a[l + 1], b[l + 1]], c);
                 self.tri(tf, [a[l], b[l + 1], b[l]], c.map(|x| x * 0.95));
             }
+        }
+    }
+
+    /// Trozo de luna para [`FxAssets::glass_material`]: las caras apenas tiñen y
+    /// el canto, donde se junta la luz, es verdoso.
+    fn add_glass(&mut self, s: &Shard, tf: &Transform) {
+        const FACE: [f32; 4] = [0.060, 0.090, 0.082, 0.24];
+        const EDGE: [f32; 4] = [0.26, 0.45, 0.38, 0.85];
+        const RIM: [f32; 4] = [0.55, 0.72, 0.66, 0.55];
+        let half = s.thick / 2.0;
+        let ring: Vec<[Vec3; 2]> = s.outline.iter().map(|p| [Vec2::from_array(*p).extend(half), Vec2::from_array(*p).extend(-half)]).collect();
+        let n = ring.len();
+        // El borde de cada trozo brilla: de frente, el canto no se ve y la luna parecía esfumarse.
+        let inner: Vec<[Vec3; 2]> = ring.iter().map(|p| p.map(|p| (p.truncate() * (1.0 - 0.018 / p.truncate().length().max(0.036))).extend(p.z))).collect();
+        for k in 1..n - 1 {
+            self.tri_raw(tf, [inner[0][0], inner[k][0], inner[k + 1][0]], FACE);
+            self.tri_raw(tf, [inner[0][1], inner[k + 1][1], inner[k][1]], FACE);
+        }
+        for k in 0..n {
+            let j = (k + 1) % n;
+            for (side, [a, b]) in [(0, [k, j]), (1, [j, k])] {
+                self.tri_raw(tf, [ring[a][side], ring[b][side], inner[b][side]], RIM);
+                self.tri_raw(tf, [ring[a][side], inner[b][side], inner[a][side]], RIM);
+            }
+        }
+        for k in 0..n {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            self.tri_raw(tf, [a[0], a[1], b[1]], EDGE);
+            self.tri_raw(tf, [a[0], b[1], b[0]], EDGE);
         }
     }
 
@@ -850,8 +904,12 @@ pub fn add_debris_visuals(
             // Trozo con forma propia: su malla se libera al retirarlo.
             let mut buf = MeshBuf::default();
             buf.add_shard(shard, &Transform::IDENTITY, d.seed);
-            let mesh = meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD));
-            commands.entity(e).insert((Mesh3d(mesh), MeshMaterial3d(fx.chunk_material.clone())));
+            let mesh = Mesh3d(meshes.add(buf.into_mesh(RenderAssetUsages::RENDER_WORLD)));
+            if shard.kind == ShardKind::Glass {
+                commands.entity(e).insert((mesh, MeshMaterial3d(fx.glass_material.clone()), bevy::light::NotShadowCaster));
+            } else {
+                commands.entity(e).insert((mesh, MeshMaterial3d(fx.chunk_material.clone())));
+            }
             continue;
         }
         let (mesh, mat) = fx.chunk(meshes, (d.seed % 24) as u8, d.color);
@@ -1028,7 +1086,7 @@ pub fn step_puffs(
             * Quat::from_rotation_z(puff.seed as f32 * 0.618_034 + puff.spin * age);
         // Alfa: entra rápido, sale según `fade_exp`. Material por pasos.
         let fade = (u * 7.0).min(1.0) * (1.0 - u).powf(puff.fade_exp);
-        let kind = (puff.seed % 4) as u8 + if puff.additive { 8 } else { 0 };
+        let kind = (puff.seed % 4) as u8 + if puff.additive { 8 } else if puff.thin { THIN_KIND } else { 0 };
         let mat = fx.puff_material(materials, images, puff.color, puff.alpha * fade, kind);
         match material {
             Some(mut m) => {

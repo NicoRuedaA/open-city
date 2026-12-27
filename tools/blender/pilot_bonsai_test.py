@@ -2,7 +2,7 @@
 
 Se ejecuta dentro de Blender 5.3 con la extensión Bonsai activa. Pasos:
   1. Genera el IFC del piloto: un elemento IFC por nodo estructural de
-     assets/parcels/d0_0_m01_01/manifest.toml, con las medidas de crates/city_app/src/pilot.rs.
+     ciudades/ejemplo/parcels/d0_0_m01_01/manifest.toml, con las medidas de crates/city_app/src/pilot.rs.
   2. Lo carga con Bonsai en una escena nueva.
   3. Convierte los objetos al contrato de nombres del documento 04 §5 (copias, sin tocar el IFC).
   AVISO: el paso 2 reinicia el archivo .blend abierto.

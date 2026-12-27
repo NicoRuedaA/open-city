@@ -4,7 +4,7 @@ Ejecutar dentro de Blender 5.3 con la extensión Bonsai activa, con un archivo v
 bim.load_project REINICIA el archivo .blend abierto.
 
 Variables de entrada:
-  OUT_DIR  carpeta de la parcela (assets/parcels/d0_0_m01_01)
+  OUT_DIR  carpeta de la parcela (ciudades/ejemplo/parcels/d0_0_m01_01)
   IFC_PATH ruta donde escribir el IFC intermedio (no se versiona: se regenera con este script)
 
 Salidas (documento 04 §3): exterior_lod0.glb, exterior_lod1.glb, exterior_lod2.glb, interior.glb, collision.glb.

@@ -4,6 +4,7 @@
 //! que sabe en cuáles se apoya ([`RestsOn`]): al romper los pilares cae el
 //! tejado de encima, y dentro hay un local sencillo.
 
+use city_proto::city::Shop;
 use super::furniture::terrace;
 use super::monument::rand01;
 use super::{shopfront, Builder, MASONRY as STONE};
@@ -167,25 +168,24 @@ impl Builder<'_, '_, '_> {
     }
 }
 
-/// Pabellón de 11 × 19 m con el frente al sur (z 149,5). `kind`: 0 café,
-/// 1 horno, 2 librería.
-pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
-    const Z0: f32 = 130.5;
-    const Z1: f32 = 149.5;
+/// Pabellón de 11 × 19 m con el frente al sur, en `z1`.
+pub(super) fn pavilion(b: &mut Builder, x: f32, z1: f32, shop: Shop) {
+    let kind = shop as usize;
+    let z0 = z1 - 19.0;
     const H: f32 = 3.9;
     let wood = b.pal.wood.clone();
     let white = b.pal.white.clone();
-    b.slab(x - 5.4, Z0 + 0.1, x + 5.4, Z1 - 0.1, 0.05, 0.05, &b.pal.baldosa.clone());
+    b.slab(x - 5.4, z0 + 0.1, x + 5.4, z1 - 0.1, 0.05, 0.05, &b.pal.baldosa.clone());
 
     // Costados: cuatro pilares y tres ventanas con antepecho y dintel.
     let mut piers = [[Entity::PLACEHOLDER; 4]; 2];
     for (s, side) in [-1.0f32, 1.0].into_iter().enumerate() {
         let (px, yaw) = (x + side * (5.5 - WALL_M / 2.0), side * FRAC_PI_2);
-        for (i, (pz, w)) in [(131.525, 2.05), (137.0, 3.1), (143.0, 3.1), (148.475, 2.05)].into_iter().enumerate() {
+        for (i, (pz, w)) in [(z0 + 1.025, 2.05), (z0 + 6.5, 3.1), (z0 + 12.5, 3.1), (z0 + 17.975, 2.05)].into_iter().enumerate() {
             piers[s][i] = b.masonry(Vec3::new(px, H / 2.0, pz), Vec2::new(w, H), yaw, vec![]);
         }
         for i in 0..3 {
-            let wz = 134.0 + 6.0 * i as f32;
+            let wz = z0 + 3.5 + 6.0 * i as f32;
             let trim = |y: f32, h: f32| (white.clone(), Vec3::new(px + side * 0.16, y, wz), Vec3::new(3.1, h, 0.08), Quat::from_rotation_y(yaw));
             b.masonry(Vec3::new(px, 0.3, wz), Vec2::new(2.9, 0.6), yaw, vec![trim(0.56, 0.12)]);
             b.pane(Vec3::new(px, 0.6, wz), Vec2::new(2.9, 2.6), yaw, 0.0);
@@ -197,7 +197,7 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
     // Fondo: tres paños, el del medio con la puerta de servicio.
     let back: Vec<Entity> = (0..3)
         .map(|i| {
-            let at = Vec3::new(x + (i as f32 - 1.0) * 3.47, H / 2.0, Z0 + WALL_M / 2.0);
+            let at = Vec3::new(x + (i as f32 - 1.0) * 3.47, H / 2.0, z0 + WALL_M / 2.0);
             let door = |z: f32| (wood.clone(), at.with_y(1.05) + Vec3::Z * z, Vec3::new(1.0, 2.1, 0.06), Quat::IDENTITY);
             b.masonry(at, Vec2::new(3.47, H), std::f32::consts::PI, if i == 1 { vec![door(0.16), door(-0.16)] } else { vec![] })
         })
@@ -217,28 +217,28 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
         color(b, e, STONE);
         e
     };
-    let e = gable(b, Vec3::new(x, H, Z0 + WALL_M / 2.0), 0.0, 0.0, &mut |_| ());
+    let e = gable(b, Vec3::new(x, H, z0 + WALL_M / 2.0), 0.0, 0.0, &mut |_| ());
     b.rests(e, RestsOn::half(back.iter().map(|e| (*e, 1.0)).collect()));
 
     // Frente: dos pilares, tres lunas y el frontón con el rótulo.
-    let zf = Z1 - WALL_M / 2.0;
+    let zf = z1 - WALL_M / 2.0;
     let corners = [-1.0f32, 1.0].map(|s| b.masonry(Vec3::new(x + s * 4.4, H / 2.0, zf), Vec2::new(1.6, H), 0.0, vec![]));
     for (dx, w, door) in [(-2.25f32, 2.7, 0.0), (0.0, 1.8, 1.8), (2.25, 2.7, 0.0)] {
         b.pane(Vec3::new(x + dx, 0.0, zf), Vec2::new(w, 2.9), 0.0, door);
     }
-    let sign = [&b.pal.rotulo_cafe, &b.pal.rotulo_forn, &b.pal.rotulo_llibreria][kind].clone();
+    let sign = b.sign(["rotulo_cafe", "rotulo_forn", "rotulo_llibreria"][kind]);
     let front = gable(b, Vec3::new(x, H, zf), 7.2, H - 2.9, &mut |b| {
-        b.panel(Vec3::new(x, 3.85, Z1 + 0.02), 6.4, 1.05, Quat::IDENTITY, &sign);
+        b.panel(Vec3::new(x, 3.85, z1 + 0.02), 6.4, 1.05, Quat::IDENTITY, &sign);
     });
     b.rests(front, RestsOn::all(corners.iter().map(|e| (*e, 1.0)).collect()));
     let cloth = if kind == 1 { super::awnings::GREEN } else { super::awnings::RED };
-    let awning = b.awning(Vec3::new(x, 3.15, 150.45), Vec2::new(8.6, 2.0), 0.32, cloth);
+    let awning = b.awning(Vec3::new(x, 3.15, z0 + 19.95), Vec2::new(8.6, 2.0), 0.32, cloth);
     b.rests(awning, RestsOn::all(vec![(front, 1.0)]));
 
     // Cubierta: tres tramos por faldón, con sus tirantes de madera.
     let mut slabs = [[Entity::PLACEHOLDER; 3]; 2];
     for i in 0..3 {
-        let (z, len) = [(133.4, 7.2), (140.0, 6.0), (146.6, 7.2)][i];
+        let (z, len) = [(z0 + 2.9, 7.2), (z0 + 9.5, 6.0), (z0 + 16.1, 7.2)][i];
         for (s, side) in [-1.0f32, 1.0].into_iter().enumerate() {
             let beams = [-1.6f32, 1.6]
                 .iter()
@@ -259,15 +259,15 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
 
     // Dentro: mostrador, estanterías al fondo y mesas o más estantes.
     for i in 0..3 {
-        b.shelf(Vec3::new(x - 3.6 + i as f32 * 1.7 + if i > 1 { 1.9 } else { 0.0 }, 0.05, Z0 + 0.5), 1.6, 0.0, 31 * kind as u32 + i);
+        b.shelf(Vec3::new(x - 3.6 + i as f32 * 1.7 + if i > 1 { 1.9 } else { 0.0 }, 0.05, z0 + 0.5), 1.6, 0.0, 31 * kind as u32 + i);
     }
-    b.counter(Vec3::new(x - 2.4, 0.05, 133.2), 3.6, 0.0);
+    b.counter(Vec3::new(x - 2.4, 0.05, z0 + 2.7), 3.6, 0.0);
     if kind == 2 {
-        for (i, (dx, z)) in [(-1.9f32, 137.4), (1.9, 137.4), (-1.9, 141.0), (1.9, 141.0), (-1.9, 144.6)].into_iter().enumerate() {
+        for (i, (dx, z)) in [(-1.9f32, z0 + 6.9), (1.9, z0 + 6.9), (-1.9, z0 + 10.5), (1.9, z0 + 10.5), (-1.9, z0 + 14.1)].into_iter().enumerate() {
             b.shelf(Vec3::new(x + dx, 0.05, z), 2.4, if i % 2 == 0 { 0.0 } else { std::f32::consts::PI }, 7 + i as u32);
         }
     } else {
-        for (dx, z) in [(-3.2f32, 138.0), (0.4, 139.0), (3.4, 137.0), (-2.6, 143.6), (2.6, 144.2)] {
+        for (dx, z) in [(-3.2f32, z0 + 7.5), (0.4, z0 + 8.5), (3.4, z0 + 6.5), (-2.6, z0 + 13.1), (2.6, z0 + 13.7)] {
             terrace(b, x + dx, z, dx, false);
         }
     }
@@ -275,7 +275,7 @@ pub(super) fn pavilion(b: &mut Builder, x: f32, kind: usize) {
 
 /// Estación de Sóller: nave de 14 × 72 m de este a oeste, con once huecos por
 /// lado, y el andén cubierto con sus postes.
-pub(super) fn station(b: &mut Builder, x: f32, z: f32) {
+pub(super) fn station(b: &mut Builder, x: f32, z: f32, sign: Option<&str>) {
     const H: f32 = 6.4;
     /// Alto de la planta de puertas; encima, el paño con la ventana alta.
     const LOW: f32 = 4.2;
@@ -359,25 +359,25 @@ pub(super) fn station(b: &mut Builder, x: f32, z: f32) {
 
     // Andén: cada tramo de marquesina cuelga de la pared y de un poste.
     let iron = b.pal.iron.clone();
-    let sign = b.pal.rotulo_soller.clone();
+    let sign = sign.map(|s| b.sign(s));
     const POSTS: usize = 12;
     for i in 0..POSTS {
         let pz = z - 34.0 + i as f32 * 6.2;
-        let foot = Vec3::new(366.5, 0.5, pz);
+        let foot = Vec3::new(x + 14.5, 0.5, pz);
         let post = b.prop(PropKind::Post, foot, 4.6, |b| {
             b.cylinder(foot + Vec3::Y * 2.3, 0.11, 4.6, &iron);
             b.collider(foot + Vec3::Y * 2.3, Vec3::new(0.26, 4.6, 0.26));
         });
         let z0 = if i == 0 { z - 39.0 } else { pz - 3.1 };
         let z1 = if i == POSTS - 1 { z + 39.0 } else { pz + 3.1 };
-        let at = Vec3::new(363.5, 4.95, (z0 + z1) / 2.0);
-        let canopy = b.roof_slab(at, Vec2::new(8.6, z1 - z0), 0.14, 0.18, vec![(wood.clone(), Vec3::new(363.0, 4.72, pz), Vec3::new(7.4, 0.16, 0.14), Quat::from_rotation_z(0.14))]);
+        let at = Vec3::new(x + 11.5, 4.95, (z0 + z1) / 2.0);
+        let canopy = b.roof_slab(at, Vec2::new(8.6, z1 - z0), 0.14, 0.18, vec![(wood.clone(), Vec3::new(x + 11.0, 4.72, pz), Vec3::new(7.4, 0.16, 0.14), Quat::from_rotation_z(0.14))]);
         // Trozo de rótulo que lleva este tramo: mide 19 m, centrado en `z`.
         let (a, c) = (z0.max(z - 9.5), z1.min(z + 9.5));
-        if c > a {
+        if let Some(sign) = sign.as_ref().filter(|_| c > a) {
             let u = |v: f32| (z + 9.5 - v) / 19.0;
-            let e = b.sign_strip(Vec3::new(367.95, 4.12, (a + c) / 2.0), Vec2::new(c - a, 1.55), FRAC_PI_2, (u(c), u(a)), &sign);
-            b.commands.entity(e).insert((Transform::from_translation(Vec3::new(367.95, 4.12, (a + c) / 2.0) - at).with_rotation(Quat::from_rotation_y(FRAC_PI_2)), ChildOf(canopy)));
+            let e = b.sign_strip(Vec3::new(x + 15.95, 4.12, (a + c) / 2.0), Vec2::new(c - a, 1.55), FRAC_PI_2, (u(c), u(a)), sign);
+            b.commands.entity(e).insert((Transform::from_translation(Vec3::new(x + 15.95, 4.12, (a + c) / 2.0) - at).with_rotation(Quat::from_rotation_y(FRAC_PI_2)), ChildOf(canopy)));
         }
         let near = ((pz - bay(0)) / 6.0).round().clamp(0.0, BAYS as f32 - 1.0) as usize;
         b.rests(canopy, RestsOn::all(vec![(post, 1.0), (upper[1][near], 1.0)]));

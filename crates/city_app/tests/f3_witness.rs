@@ -5,24 +5,25 @@
 
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
-use city_app::parcel::{build_catalog, load_parcel_sim, AssetsRoot};
+use city_app::parcel::{build_catalog, load_parcel_sim, CityRoot};
 use city_app::pedestrian::{Pedestrian, PedestrianConfig, PedestrianPlugin};
 use city_app::witness::{Alert, DeltaEvent, WitnessConfig, WitnessPlugin};
 use city_sim::witness::{PerceptionRadii, ALERT_COOLDOWN_S, REPORT_DELAY_S};
 use city_stream::LoadedParcels;
 use city_types::{StructuralNodeId, WorldDelta};
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 
 fn app(radii: PerceptionRadii) -> (App, city_types::ParcelId) {
-    let root = std::path::PathBuf::from(ASSETS);
+    city_proto::city::open(&["ejemplo".into()]);
+    let root = std::path::PathBuf::from(CITY);
     let catalog = build_catalog(&root);
     let pilot = load_parcel_sim(&root, "d0_0_m01_01").unwrap();
     let id = pilot.id;
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
-        .insert_resource(AssetsRoot(root))
+        .insert_resource(CityRoot(root))
         .insert_resource(catalog)
         .insert_resource(PedestrianConfig { count: 12, visual: false, seed: 7 })
         .insert_resource(WitnessConfig(radii))

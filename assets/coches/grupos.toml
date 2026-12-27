@@ -1,0 +1,44 @@
+# Qué coches usa cada quien. Guía: docs/COCHES.md.
+#
+# Un grupo se queda con los coches que llevan TODAS las `etiquetas` y NINGUNA de `sin`.
+# Las etiquetas las pone cada coche en su ficha.toml. Una ciudad puede cambiar cualquier grupo
+# escribiéndolo en ciudades/<ciudad>/coches.toml.
+# Si un grupo se queda sin coches, sale el que trae el juego.
+
+# Los que circulan. Las patrullas no entran nunca aquí, aunque no se diga.
+[calle]
+
+# --- Policía. Una patrulla que solo lleve `policia` sale con cualquier número de estrellas.
+# Las demás etiquetas la reservan: normal, alto, pesado, potente, rapido, especial.
+
+# Cuando no hay ninguna para las estrellas que tienes.
+[policia]
+etiquetas = ["policia"]
+
+[policia_1]
+etiquetas = ["policia"]
+sin = ["alto", "pesado", "potente", "rapido", "especial"]
+
+[policia_2]
+etiquetas = ["policia"]
+sin = ["pesado", "potente", "rapido", "especial"]
+
+[policia_3]
+etiquetas = ["policia"]
+sin = ["alto", "rapido", "especial"]
+
+[policia_4]
+etiquetas = ["policia"]
+sin = ["normal", "alto", "especial"]
+
+[policia_5]
+etiquetas = ["policia"]
+sin = ["normal", "alto", "potente"]
+
+# Los que cortan la calle, y los de cuatro estrellas o más.
+[policia_control]
+etiquetas = ["policia"]
+sin = ["pesado", "potente", "rapido", "especial"]
+
+[policia_control_pesado]
+etiquetas = ["policia", "pesado"]

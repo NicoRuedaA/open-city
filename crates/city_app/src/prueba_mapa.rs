@@ -1,7 +1,7 @@
 //! `OC_PRUEBA=mapa`: mide la ciudad desde arriba para dibujar el minimapa.
 //! Va por cuadros de 64 m y deja `logs/mapa.bin` (alturas de lo que no se
 //! mueve, un `f32` cada medio metro, filas de oeste a este y de norte a sur) y
-//! `logs/mapa-<x>-<z>.png`. Con eso `tools/ui/mapa.py` pinta `assets/ui/mapa.png`.
+//! `logs/mapa-<x>-<z>.png`. Con eso `tools/ui/mapa.py` pinta `ciudades/palma/mapa.png`.
 
 use crate::hud::PlayerHealth;
 use crate::player::{CameraMode, MainCamera};

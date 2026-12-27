@@ -3,12 +3,17 @@ saves/
 .DS_Store
 bench/
 assets/generated/
+ciudades/*/generated/
+# De momento Palma no se comparte: solo está en el ordenador de quien la hace (docs/CIUDADES.md).
+ciudades/palma/
 .cache/
 tools/rocketbox/node_modules/
 logs/
 
-# Modelos de prueba: se generan con tools/coches/convierte.py
-assets/coches/
+# Coches de cada uno (docs/COCHES.md). Los grupos sí se comparten.
+assets/coches/*
+!assets/coches/grupos.toml
+!assets/coches/LEEME.txt
 
 # Música propia de la radio del coche
 assets/radio/mia/*

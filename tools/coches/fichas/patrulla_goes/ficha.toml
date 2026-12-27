@@ -1,0 +1,16 @@
+nombre = "Patrulla del GOES"
+conduce_como = "deportivo"
+etiquetas = ["policia", "rapido", "especial"]
+frecuencia = 5
+colores = ["propio"]
+autor = "Remasterizado por Nico a partir de un juego comercial"
+licencia = "privado"   # no se puede repartir
+
+[conductor]
+cadera = [-0.36, -0.4, 0.14]
+espalda = 0.22
+techo = 0.42
+volante = [-0.36, 0.0, -0.34]
+radio_volante = 0.18
+subida_volante = [0.0, 0.17, -0.07]
+pedales = [-0.5, -0.6]

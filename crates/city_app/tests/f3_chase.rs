@@ -10,7 +10,7 @@
 use avian3d::prelude::LinearVelocity;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
-use city_app::parcel::{build_catalog, AssetsRoot};
+use city_app::parcel::{build_catalog, CityRoot};
 use city_app::pedestrian::{Pedestrian, PedestrianConfig, PedestrianPlugin};
 use city_app::player::Driving;
 use city_app::police::{Chase, Police, PoliceCar, PolicePlugin, RespawnPoint};
@@ -21,7 +21,7 @@ use city_physics::vehicle::Vehicle;
 use city_sim::witness::{PerceptionRadii, ALERT_COOLDOWN_S};
 use city_stream::LoadedParcels;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 /// Centro del forjado 100 del piloto (f3_pednav::line_of_sight_through_buildings).
 const EVENT: [f32; 3] = [32.0, 3.35, 32.0];
 /// Acera frente a la puerta del piloto (punto de conexión de la parcela, f3_pednav).
@@ -30,7 +30,8 @@ const RESPAWN: Vec3 = Vec3::new(120.0, 0.15, 14.5);
 const DT: f32 = 0.1;
 
 fn app() -> App {
-    let root = std::path::PathBuf::from(ASSETS);
+    city_proto::city::open(&["ejemplo".into()]);
+    let root = std::path::PathBuf::from(CITY);
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))
         .init_asset::<StandardMaterial>()
@@ -38,9 +39,9 @@ fn app() -> App {
         .init_asset::<Image>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f32(DT)))
         .insert_resource(build_catalog(&root))
-        .insert_resource(AssetsRoot(root))
+        .insert_resource(CityRoot(root))
         .insert_resource(PedestrianConfig { count: 0, visual: false, seed: 1 })
-        .insert_resource(TrafficConfig { count: 30, seed: 42 })
+        .insert_resource(TrafficConfig { count: Some(30), seed: 42 })
         .insert_resource(WitnessConfig(PerceptionRadii { sight_m: 60.0, hearing_m: 150.0 }))
         .insert_resource(RespawnPoint(RESPAWN))
         .init_resource::<LoadedParcels>()

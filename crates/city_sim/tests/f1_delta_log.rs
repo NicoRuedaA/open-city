@@ -6,7 +6,7 @@ use city_sim::*;
 use city_types::*;
 use std::collections::BTreeMap;
 
-const PILOT: &str = include_str!("../../../assets/parcels/d0_0_m01_01/manifest.toml");
+const PILOT: &str = include_str!("../../../ciudades/ejemplo/parcels/d0_0_m01_01/manifest.toml");
 const FOLDER: &str = "d0_0_m01_01";
 const RATIO: f32 = 0.5; // budgets.toml
 

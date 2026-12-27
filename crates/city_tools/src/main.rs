@@ -1,8 +1,10 @@
 //! `city_tools`: validación de parcelas (documento 05 §2) y generación de créditos (§3).
 //!
-//! `cargo run -p city_tools -- validate [--root <dir>] [carpetas de parcela…]`
+//! `cargo run -p city_tools -- validate [--root <dir>] [coches, ciudades o carpetas de parcela…]`
 //! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
 
+mod cars;
+mod city;
 mod district;
 mod import;
 mod glb;
@@ -30,8 +32,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Comprobaciones 1–7 del documento 05 §2. Sin carpetas: todas las de assets/parcels.
-    Validate { parcels: Vec<PathBuf> },
+    /// Comprobaciones 1–9 del documento 05 §2. Se le dice una ciudad (`ejemplo`), carpetas de
+    /// parcela sueltas o `coches`; sin nada, todas las ciudades, los coches y los modelos del juego.
+    Validate {
+        what: Vec<PathBuf>,
+        /// Enseña también lo que está bien.
+        #[arg(long)]
+        all: bool,
+    },
     /// Genera CREDITS.md desde los manifest.toml (documento 05 §3).
     Credits {
         #[arg(long, default_value = "CREDITS.md")]
@@ -62,7 +70,7 @@ enum Cmd {
     },
     /// Importa una manzana real del Catastro INSPIRE BU como parcela Imported
     /// (docs/PLAN_IMPORTAR_MAPA.md). Ejemplo:
-    /// `import --bbox 2.65355,39.57615,2.65405,39.57665 --district 1 --seed 1913 --out assets/parcels/`
+    /// `import --bbox 2.65355,39.57615,2.65405,39.57665 --district 1 --seed 1913 --out ciudades/mi_ciudad/parcels/`
     Import {
         /// lon_min,lat_min,lon_max,lat_max
         #[arg(long)]
@@ -72,7 +80,8 @@ enum Cmd {
         district: String,
         #[arg(long, default_value_t = 1)]
         seed: u64,
-        #[arg(long, default_value = "assets/parcels")]
+        /// Carpeta `parcels` de la ciudad a la que va.
+        #[arg(long)]
         out: PathBuf,
         /// Módulo de la parcela dentro del distrito, `mx,mz`.
         #[arg(long, default_value = "1,1")]
@@ -108,17 +117,21 @@ pub enum Status {
 #[derive(Default)]
 pub struct Report {
     rows: Vec<(String, u8, Status, String)>,
+    /// Ciudad que se está mirando; se pone delante de cada nombre.
+    city: String,
 }
 
 impl Report {
     pub fn add(&mut self, scope: &str, check: u8, status: Status, msg: String) {
-        self.rows.push((scope.to_string(), check, status, msg));
+        let scope = if self.city.is_empty() { scope.to_string() } else { format!("{}: {scope}", self.city) };
+        self.rows.push((scope, check, status, msg));
     }
     pub fn errors(&self) -> usize {
         self.rows.iter().filter(|r| r.2 == Status::Error).count()
     }
-    fn print(&self) {
+    fn print(&self, all: bool) {
         let mut rows = self.rows.clone();
+        rows.retain(|r| all || r.2 == Status::Error);
         rows.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
         let mut last = String::new();
         for (scope, check, status, msg) in rows {
@@ -136,39 +149,109 @@ impl Report {
     }
 }
 
-fn parcel_dirs(root: &Path, given: &[PathBuf]) -> Vec<PathBuf> {
-    if !given.is_empty() {
-        return given.to_vec();
-    }
-    let mut v: Vec<PathBuf> = std::fs::read_dir(root.join("assets/parcels"))
-        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
-        .unwrap_or_default();
+/// Carpetas de las parcelas de una ciudad.
+fn parcel_dirs(city: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(city.join("parcels")).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default();
     v.sort();
     v
 }
 
-fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
+/// Carpetas de las ciudades que hay en `ciudades/`.
+fn cities(root: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(root.join("ciudades")).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.join("city.toml").exists()).collect()).unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// Lo que hay que mirar: cada ciudad con sus parcelas, y si se mira entera.
+fn targets(root: &Path, what: &[PathBuf]) -> Result<Vec<(PathBuf, Vec<PathBuf>, bool)>, String> {
+    let whole = |c: PathBuf| (parcel_dirs(&c), c);
+    if what.is_empty() {
+        return Ok(cities(root).into_iter().map(whole).map(|(p, c)| (c, p, true)).collect());
+    }
+    let mut out: Vec<(PathBuf, Vec<PathBuf>, bool)> = Vec::new();
+    for w in what {
+        let named = root.join("ciudades").join(w);
+        if let Some(c) = [named, w.clone()].into_iter().find(|c| c.join("city.toml").exists()) {
+            let (p, c) = whole(c);
+            out.push((c, p, true));
+            continue;
+        }
+        // ciudades/<ciudad>/parcels/<parcela>
+        let dir = w.canonicalize().map_err(|_| format!("«{}» no es una ciudad de ciudades/ (le falta city.toml) ni una carpeta de parcela", w.display()))?;
+        let city = dir.ancestors().nth(2).filter(|c| c.join("city.toml").exists()).ok_or_else(|| format!("«{}» no está dentro de la carpeta `parcels` de ninguna ciudad", w.display()))?.to_path_buf();
+        match out.iter_mut().find(|o| o.0 == city && !o.2) {
+            Some(o) => o.1.push(dir),
+            None => out.push((city, vec![dir], false)),
+        }
+    }
+    Ok(out)
+}
+
+fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     let mut r = Report::default();
-    match layers::check(root) {
-        Ok(errs) if errs.is_empty() => r.add("workspace", 1, Status::Ok, "dependencias entre crates conformes al documento 02 §3".into()),
-        Ok(errs) => errs.into_iter().for_each(|e| r.add("workspace", 1, Status::Error, e)),
-        Err(e) => r.add("workspace", 1, Status::Error, e),
+    // `coches` no es ninguna ciudad.
+    let (cars, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| w.as_os_str() == "coches");
+    let targets = match targets(root, &towns) {
+        Ok(_) if !cars.is_empty() && towns.is_empty() => Vec::new(),
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    // Quien hace una ciudad no tiene que arreglar lo del juego.
+    if what.is_empty() {
+        match layers::check(root) {
+            Ok(errs) if errs.is_empty() => r.add("workspace", 1, Status::Ok, "dependencias entre crates conformes al documento 02 §3".into()),
+            Ok(errs) => errs.into_iter().for_each(|e| r.add("workspace", 1, Status::Error, e)),
+            Err(e) => r.add("workspace", 1, Status::Error, e),
+        }
     }
     let budgets = match std::fs::read_to_string(root.join("crates/city_tools/budgets.toml")).map_err(|e| e.to_string()).and_then(|t| city_proto::Budgets::from_toml(&t).map_err(|e| e.to_string())) {
         Ok(b) => b,
         Err(e) => {
             r.add("workspace", 4, Status::Error, format!("budgets.toml: {e}"));
-            r.print();
+            r.print(all);
             return ExitCode::FAILURE;
         }
     };
-    let registries = district::load_all(root, &mut r);
+    let mut n_parcels = 0;
+    for (dir, parcels, whole) in &targets {
+        r.city = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        n_parcels += parcels.len();
+        let loaded = check_parcels(dir, parcels, &budgets, &mut r);
+        if *whole {
+            city::check(dir, &loaded, &mut r);
+        }
+    }
+    r.city.clear();
+    if what.is_empty() || !cars.is_empty() {
+        cars::check(root, &mut r);
+    }
+    if what.is_empty() {
+        rocketbox::validate(root, &mut r);
+        meshy::validate(root, &mut r);
+        polyhaven::validate(root, &mut r);
+        quaternius::validate(root, &mut r);
+    }
+    r.print(all);
+    let n = r.errors();
+    let names: Vec<_> = targets.iter().map(|t| t.0.file_name().unwrap_or_default().to_string_lossy()).collect();
+    let looked = if names.is_empty() { "coches".into() } else { format!("{}: {n_parcels} parcelas", names.join(", ")) };
+    println!("\n{looked}; {}", if n == 0 { "todo bien".into() } else { format!("{n} errores") });
+    if n == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// Comprobaciones 2 a 7 de las parcelas de una ciudad.
+fn check_parcels(city: &Path, dirs: &[PathBuf], budgets: &city_proto::Budgets, r: &mut Report) -> Vec<parcel::Loaded> {
+    let registries = district::load_all(city, r);
     let mut loaded = Vec::new();
-    for dir in parcel_dirs(root, given) {
-        if let Some(mut p) = parcel::load_manifest(&dir, &mut r) {
-            parcel::check(&dir, &mut p, &budgets, &mut r);
+    for dir in dirs {
+        if let Some(mut p) = parcel::load_manifest(dir, r) {
+            parcel::check(dir, &mut p, budgets, r);
             if let Some(pl) = p.placement {
-                district::check_parcel(&p.folder, &pl, &registries, &mut r);
+                district::check_parcel(&p.folder, &pl, &registries, r);
             }
             loaded.push(p);
         }
@@ -190,41 +273,49 @@ fn validate(root: &Path, given: &[PathBuf]) -> ExitCode {
             r.add(&list[i].0, 2, Status::Error, format!("{e:?}{other}"));
         }
     }
-    rocketbox::validate(root, &mut r);
-    meshy::validate(root, &mut r);
-    polyhaven::validate(root, &mut r);
-    quaternius::validate(root, &mut r);
-    r.print();
-    let n = r.errors();
-    println!("\n{} parcelas; {n} errores", loaded.len());
-    if n == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    loaded
 }
 
 fn credits(root: &Path, out: &Path) -> ExitCode {
-    let mut entries = Vec::new();
-    for dir in parcel_dirs(root, &[]) {
-        let folder = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::read_to_string(dir.join("manifest.toml")).map_err(|e| e.to_string()).and_then(|t| city_proto::ParcelManifest::from_toml(&t).map_err(|e| e.to_string())) {
-            Ok(m) => entries.push((folder, m)),
+    // Cada ciudad, con sus parcelas.
+    let mut towns = Vec::new();
+    for dir in cities(root) {
+        let read = || -> Result<_, String> {
+            let city = city_proto::city::City::read(&dir)?;
+            let mut parcels = Vec::new();
+            for p in parcel_dirs(&dir) {
+                let folder = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                let text = std::fs::read_to_string(p.join("manifest.toml")).map_err(|e| format!("{folder}: {e}"))?;
+                parcels.push((folder.clone(), city_proto::ParcelManifest::from_toml(&text).map_err(|e| format!("{folder}: {e}"))?));
+            }
+            Ok((city, parcels))
+        };
+        match read() {
+            Ok(t) => towns.push(t),
             Err(e) => {
-                eprintln!("{folder}: {e}");
+                eprintln!("{}: {e}", dir.display());
                 return ExitCode::FAILURE;
             }
         }
     }
+    let entries: Vec<_> = towns.iter().flat_map(|t| &t.1).collect();
     let mut s = String::from(
         "# Créditos de los assets de Open City\n\n\
          Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manifest.toml` (documento 05 §3). No editar a mano.\n\n\
-         ## Índice\n1. Licencias\n2. Parcelas\n\n\
+         ## Índice\n1. Licencias\n2. Ciudades\n\n\
          ## 1. Licencias\n\
          - CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode\n\
          - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))\n\n\
-         ## 2. Parcelas\n\
-         | Parcela | Autores | Licencia | Procedencia |\n| :--- | :--- | :--- | :--- |\n",
+         ## 2. Ciudades\n",
     );
-    for (folder, m) in &entries {
+    for (city, parcels) in &towns {
         let esc = |x: &str| x.replace('|', "\\|");
-        s.push_str(&format!("| `{folder}` | {} | {} | {} |\n", esc(&m.authors.join(", ")), m.license, esc(&m.provenance)));
+        let f = &city.file;
+        s.push_str(&format!("\n### {} (`{}`)\n{}. Licencia {}. {}.\n\n", f.name, city.id, f.authors.join(", "), f.license, f.provenance.trim_end_matches('.')));
+        s.push_str("| Parcela | Autores | Licencia | Procedencia |\n| :--- | :--- | :--- | :--- |\n");
+        for (folder, m) in parcels {
+            s.push_str(&format!("| `{folder}` | {} | {} | {} |\n", esc(&m.authors.join(", ")), m.license, esc(&m.provenance)));
+        }
     }
     if entries.iter().any(|(_, m)| matches!(m.source, city_proto::ManifestSource::Imported { .. })) {
         s.push_str(
@@ -402,7 +493,7 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match &cli.cmd {
-        Cmd::Validate { parcels } => validate(&cli.root, parcels),
+        Cmd::Validate { what, all } => validate(&cli.root, what, *all),
         Cmd::Credits { out } => credits(&cli.root, out),
         Cmd::Rocketbox { source, only, all, out, mid_url, anim_url } => rocketbox::run_import(
             &cli.root,

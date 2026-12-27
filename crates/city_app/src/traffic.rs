@@ -1,15 +1,13 @@
-//! Tráfico en el juego (Fase 3): dos [`TrafficSim`] en `FixedUpdate` (64 Hz),
-//! el del distrito generado (0) y el de la Plaça d'Espanya (1), con vehículos
-//! IA como cuerpos cinemáticos (el jugador choca con ellos) y semáforos
-//! visibles. El jugador, su vehículo y los peatones (distrito y multitud
-//! Rocketbox de la plaza) son obstáculos: los coches ceden el paso en los
-//! pasos de peatones.
+//! Tráfico en el juego (Fase 3): un [`TrafficSim`] por distrito de la ciudad
+//! en `FixedUpdate` (64 Hz), con vehículos IA como cuerpos cinemáticos (el
+//! jugador choca con ellos) y semáforos visibles. El jugador, su vehículo y
+//! los peatones (los de la cuadrícula y la gente de paseo) son obstáculos:
+//! los coches ceden el paso en los pasos de peatones.
 //!
-//! En la plaza circulan además un taxi y el bus EMT articulado verde/blanco
-//! de 12,2 m, dentro de la simulación (longitud y anchura propias en el
-//! IDM), que para unos segundos en las marquesinas de les Avingudes
-//! (372/452 sur, 420/348 norte) y da la vuelta por el perímetro. El tren va
-//! aparte (`train.rs`). Taxi, bus y tren son modelos Meshy de Nico (plan
+//! En los distritos de calles a mano circulan además un taxi (`taxi`) y un bus
+//! articulado de 12,2 m, si hay paradas (`bus_stop`), dentro de la simulación
+//! (longitud y anchura propias en el IDM), que para unos segundos en cada
+//! una. El tren va aparte (`train.rs`). Taxi, bus y tren son modelos Meshy de Nico (plan
 //! Pro con permiso comercial confirmado el 2026-12-19, `assets/meshy/`, no
 //! CC0); el resto de coches sigue procedural CC0 (ver CREDITS.md).
 
@@ -19,23 +17,24 @@ use crate::driving::Character;
 use crate::parcel::AssetsRoot;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::VehicleSpec;
-use city_render::car_models::{RealCar, RealCars};
-use city_sim::traffic::{LaneGraph, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
-use city_types::DistrictCoord;
+use city_proto::cars::{Drives, PAINTS, STREET};
+use city_render::car_models::RealCars;
+use city_sim::traffic::{Lane, LaneGraph, LaneKind, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 
 #[derive(Resource, Clone, Copy)]
 pub struct TrafficConfig {
-    pub count: usize,
+    /// Coches de la cuadrícula, si no son los que dice la ciudad.
+    pub count: Option<usize>,
     pub seed: u64,
 }
 
 impl Default for TrafficConfig {
     fn default() -> Self {
-        Self { count: 30, seed: 42 }
+        Self { count: None, seed: 42 }
     }
 }
 
-/// Simulaciones vivas: [0] distrito generado, [1] Plaça d'Espanya.
+/// Una simulación por distrito, en el orden de `city.toml` ([`crate::city::zone`]).
 #[derive(Resource)]
 pub struct Traffic(pub Vec<TrafficSim>);
 
@@ -62,9 +61,13 @@ struct SignalLamp {
 #[derive(Resource)]
 struct LampMaterials([Handle<StandardMaterial>; 4]); // verde, ámbar, rojo, apagada
 
-/// Bus EMT de la plaza: parada siguiente y cuenta atrás de la parada actual.
-#[derive(Resource)]
+/// Un bus por distrito con paradas.
+#[derive(Resource, Default)]
+struct Buses(Vec<BusState>);
+
+/// Bus: parada siguiente y cuenta atrás de la parada actual.
 struct BusState {
+    sim: usize,
     id: u32,
     stop: usize,
     dwell: f32,
@@ -82,23 +85,21 @@ impl Plugin for TrafficPlugin {
 }
 
 pub const CAR_HEIGHT: f32 = 1.5;
-const PLAZA_CARS: usize = 34;
-/// Pinturas de los deportivos (rojo y naranja) en la lista de `spawn_traffic`.
+/// Pinturas de los deportivos (rojo y naranja) en [`PAINTS`].
 const SPORT_COLORS: [usize; 2] = [4, 8];
 const BUS_LENGTH: f32 = 12.2;
 const BUS_WIDTH: f32 = 2.55;
 
-/// Modelo de un coche según su carácter: los deportivos se reparten el BMW y el
-/// Skyline y los utilitarios son Aspire, alguno de reparto de pizzas. De berlinas
-/// y todoterrenos aún no hay modelo.
-fn real_model(spec: VehicleSpec, id: usize) -> Option<RealCar> {
-    if spec == VehicleSpec::SPORT {
-        Some(if id / 9 % 2 == 0 { RealCar::Bmw } else { RealCar::Skyline })
-    } else if spec == VehicleSpec::COMPACT {
-        Some(if id % 7 == 3 { RealCar::Pizza } else { RealCar::Aspire })
-    } else {
-        None
-    }
+/// Con qué carácter se conduce un coche de la calle, para buscarle modelo entre los de su clase.
+fn drives(spec: VehicleSpec) -> Option<Drives> {
+    [
+        (VehicleSpec::SPORT, Drives::Deportivo),
+        (VehicleSpec::COMPACT, Drives::Utilitario),
+        (VehicleSpec::SEDAN, Drives::Berlina),
+        (VehicleSpec::SUV, Drives::Todoterreno),
+    ]
+    .into_iter()
+    .find_map(|(s, d)| (s.name == spec.name).then_some(d))
 }
 
 /// Hueco libre en un carril para colocar bus/taxi sin solapar el tráfico ya
@@ -112,8 +113,47 @@ fn free_s(sim: &TrafficSim, lane: city_sim::traffic::LaneId, candidates: &[f32])
     candidates[0]
 }
 
-/// Pinturas de la calle: blancos, grises y negros, y algún color.
-const COLORS: [(f32, f32, f32); 9] = [(0.88, 0.88, 0.86), (0.10, 0.20, 0.42), (0.55, 0.56, 0.58), (0.09, 0.09, 0.10), (0.62, 0.08, 0.07), (0.82, 0.80, 0.74), (0.24, 0.26, 0.28), (0.16, 0.32, 0.24), (0.80, 0.52, 0.10)];
+/// Saca el taxi cerca de donde dice la ciudad, sin solapar el tráfico.
+fn add_taxi(sim: &mut TrafficSim, near: [f32; 2]) -> Option<u32> {
+    let lane = sim
+        .graph
+        .lanes
+        .iter()
+        .filter(|l| l.kind == LaneKind::Road)
+        .min_by_key(|l| {
+            let (p, d) = l.pose_at(l.length / 2.0);
+            let dist = ((p[0] - near[0]).powi(2) + (p[1] - near[1]).powi(2)) as i32;
+            if d[0] > 0.5 { dist } else { dist + 100_000 }
+        })?
+        .id;
+    let s = free_s(sim, lane, &[70.0, 45.0, 95.0, 25.0]);
+    Some(sim.add_vehicle(lane, s, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M, f32::INFINITY))
+}
+
+/// Saca el bus en la calle de su primera parada.
+fn add_bus(sim: &mut TrafficSim) -> Option<u32> {
+    let stop = *sim.graph.bus_stops.first()?;
+    let s = free_s(sim, stop.lane, &[55.0, 35.0, 75.0, 15.0]);
+    let id = sim.add_vehicle(stop.lane, s, BUS_LENGTH, BUS_WIDTH, 8.0);
+    sim.set_destination_lane(id, stop.lane, stop.s);
+    Some(id)
+}
+
+/// Metros del final de un carril al báculo de su semáforo, hacia la derecha: en la acera, detrás
+/// del carril de fuera si hay varios.
+fn lamp_offset(graph: &LaneGraph, lane: &Lane, free: bool) -> f32 {
+    if !free {
+        return 5.5;
+    }
+    let (p, d) = lane.pose_at(lane.length);
+    let outer = graph.lanes.iter().filter(|l| l.kind == LaneKind::Road).filter_map(|l| {
+        let (q, e) = l.pose_at(l.length);
+        let to = [q[0] - p[0], q[1] - p[1]];
+        let (along, right) = (to[0] * d[0] + to[1] * d[1], to[1] * d[0] - to[0] * d[1]);
+        (d[0] * e[0] + d[1] * e[1] > 0.95 && along.abs() < 3.0 && (0.5..9.0).contains(&right)).then_some(right)
+    });
+    outer.reduce(f32::max).map_or(2.9, |right| right + 3.05)
+}
 
 /// Pintura y número de un coche: con ellos se puede volver a sacar igual.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,31 +168,31 @@ pub struct CarLooks {
     kit: city_render::car::CarKit,
     real: RealCars,
     paints: Vec<Handle<StandardMaterial>>,
-    real_paint: std::collections::HashMap<(RealCar, usize), Handle<StandardMaterial>>,
+    real_paint: std::collections::HashMap<(String, usize), Handle<StandardMaterial>>,
     /// Para comparar con los coches de siempre.
     plain: bool,
 }
 
 impl CarLooks {
-    fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook) {
-        let color = look.color % COLORS.len();
+    #[allow(clippy::too_many_arguments)]
+    fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook, known: Option<&str>) {
+        let color = look.color % PAINTS.len();
         commands.entity(e).insert(CarLook { color, ..look });
-        let Some(kind) = real_model(spec, look.id).filter(|k| !self.plain && self.real.has(*k)) else {
+        let kind = known.and_then(|id| self.real.named(id)).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id));
+        let Some(kind) = kind.filter(|_| !self.plain) else {
             commands.entity(e).with_children(|p| self.kit.spawn(p, model, &self.paints[color], false));
             return;
         };
-        let tint = match kind {
-            RealCar::Bmw => (1.0, 1.0, 1.0),
-            RealCar::Pizza => (0.93, 0.68, 0.13),
-            _ => COLORS[color],
-        };
-        let paint = self.real_paint.entry((kind, color)).or_insert_with(|| self.real.paint(kind, tint, materials)).clone();
-        commands.entity(e).insert(kind).with_children(|p| self.real.spawn(p, kind, &paint));
+        let tint = kind.0.file.tint(color, PAINTS[color].1);
+        let paint = self.real_paint.entry((kind.name().to_owned(), color)).or_insert_with(|| self.real.paint(&kind, tint, materials)).clone();
+        commands.entity(e).with_children(|p| self.real.spawn(p, &kind, &paint)).insert(kind);
     }
 }
 
-/// Coche vacío y aparcado, ya físico: los de los encargos y el de la partida guardada.
-pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut Assets<StandardMaterial>, spec: VehicleSpec, look: CarLook, at: Vec3, dir: Vec3) -> Entity {
+/// Coche vacío y aparcado, ya físico: los de los encargos y el de la partida guardada, que dice de qué
+/// modelo era (`known`).
+#[allow(clippy::too_many_arguments)]
+pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut Assets<StandardMaterial>, spec: VehicleSpec, look: CarLook, known: Option<&str>, at: Vec3, dir: Vec3) -> Entity {
     use city_render::car::CarModel;
     let model = match spec.name {
         n if n == VehicleSpec::SUV.name => CarModel::Suv,
@@ -169,7 +209,7 @@ pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut A
             Visibility::default(),
         ))
         .id();
-    looks.dress(commands, materials, e, model, spec, look);
+    looks.dress(commands, materials, e, model, spec, look, known);
     e
 }
 
@@ -181,38 +221,23 @@ fn spawn_traffic(
     assets: Res<AssetServer>,
     root: Option<Res<AssetsRoot>>,
 ) {
-    let mut sims = vec![
-        TrafficSim::new(LaneGraph::district(DistrictCoord::new(0, 0)), cfg.count, cfg.seed),
-        TrafficSim::new(LaneGraph::plaza(), PLAZA_CARS, cfg.seed.wrapping_add(1)),
-    ];
-    // Taxi y bus de la plaza, colocados en les Avingudes sin solapar.
-    let plaza = &mut sims[1];
-    let taxi_lane = plaza
-        .graph
-        .lanes
-        .iter()
-        .filter(|l| l.kind == city_sim::traffic::LaneKind::Road)
-        .min_by_key(|l| {
-            let (p, d) = l.pose_at(l.length / 2.0);
-            // Carril interior sentido este a la altura de x 330.
-            let target = [330.0, 177.25];
-            let dist = ((p[0] - target[0]).powi(2) + (p[1] - target[1]).powi(2)) as i32;
-            if d[0] > 0.5 { dist } else { dist + 100_000 }
-        })
-        .map(|l| l.id)
-        .expect("carril de taxi");
-    let taxi_s = free_s(plaza, taxi_lane, &[70.0, 45.0, 95.0, 25.0]);
-    let taxi_id = plaza.add_vehicle(taxi_lane, taxi_s, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M, f32::INFINITY);
-    let stop0 = plaza.graph.bus_stops[0];
-    let bus_s = free_s(plaza, stop0.lane, &[55.0, 35.0, 75.0, 15.0]);
-    let bus_id = plaza.add_vehicle(stop0.lane, bus_s, BUS_LENGTH, BUS_WIDTH, 8.0);
-    plaza.set_destination_lane(bus_id, stop0.lane, stop0.s);
-    commands.insert_resource(BusState { id: bus_id, stop: 0, dwell: 0.0 });
+    let (mut sims, mut buses, mut taxis) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, zone) in crate::city::current().zones.iter().enumerate() {
+        let count = cfg.count.filter(|_| !zone.is_free()).unwrap_or(zone.cars);
+        let mut sim = TrafficSim::new(LaneGraph::of(zone), count, cfg.seed.wrapping_add(i as u64));
+        if let Some(near) = zone.streets.as_ref().and_then(|s| s.taxi) {
+            taxis.extend(add_taxi(&mut sim, near).map(|id| (i, id)));
+        }
+        buses.extend(add_bus(&mut sim).map(|id| BusState { sim: i, id, stop: 0, dwell: 0.0 }));
+        sims.push(sim);
+    }
 
+    let (real, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &crate::city::current().root, false, &assets, &mut materials);
+    notes.iter().for_each(|n| warn!("{n}"));
     let mut looks = CarLooks {
         kit: city_render::car::CarKit::new(&mut meshes, &mut materials),
-        real: RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &assets, &mut materials),
-        paints: COLORS.iter().map(|&(r, g, b)| materials.add(city_render::car::car_paint(r, g, b))).collect(),
+        real,
+        paints: PAINTS.iter().map(|&(_, [r, g, b])| materials.add(city_render::car::car_paint(r, g, b))).collect(),
         real_paint: default(),
         plain: std::env::var_os("OC_SIN_MODELOS").is_some(),
     };
@@ -221,8 +246,8 @@ fn spawn_traffic(
     for (sim_idx, sim) in sims.iter().enumerate() {
         for v in &sim.vehicles {
             let (c, d) = sim.pose(v);
-            let is_bus = sim_idx == 1 && v.id == bus_id;
-            let is_taxi = sim_idx == 1 && v.id == taxi_id;
+            let is_bus = buses.iter().any(|b| b.sim == sim_idx && b.id == v.id);
+            let is_taxi = taxis.contains(&(sim_idx, v.id));
             // Cota del origen y colisionador según el modelo: bus Meshy de
             // 3,32 m de alto, taxi Meshy de 4,35 × 1,89 × 1,55 m, resto
             // procedural. La simulación IDM conserva sus longitudes.
@@ -234,7 +259,7 @@ fn spawn_traffic(
                 (CAR_HEIGHT / 2.0, Vec3::new(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M))
             };
             let name = if is_bus {
-                "bus EMT".to_string()
+                "bus".to_string()
             } else if is_taxi {
                 "taxi".to_string()
             } else {
@@ -271,7 +296,7 @@ fn spawn_traffic(
                 }
             } else {
                 use city_render::car::CarModel;
-                let color = (v.id as usize + sim_idx * 3) % COLORS.len();
+                let color = (v.id as usize + sim_idx * 3) % PAINTS.len();
                 let model = CarModel::pick(v.id as usize / 2 + sim_idx);
                 // Rojo o naranja y bajo: deportivo. Se reconoce de lejos.
                 let spec = match model {
@@ -281,7 +306,7 @@ fn spawn_traffic(
                     CarModel::Compact => VehicleSpec::COMPACT,
                 };
                 commands.entity(entity).insert(Character(spec));
-                looks.dress(&mut commands, &mut materials, entity, model, spec, CarLook { color, id: v.id as usize });
+                looks.dress(&mut commands, &mut materials, entity, model, spec, CarLook { color, id: v.id as usize }, None);
             }
         }
     }
@@ -306,17 +331,9 @@ fn spawn_traffic(
             for (ap, lane) in inter.approaches.iter().enumerate() {
                 let l = sim.graph.lane(*lane);
                 let (p, d) = l.pose_at(l.length);
-                // Derecha del sentido de marcha: (−dz, dx). En la avenida el
-                // acceso representativo es el carril interior: el báculo va
-                // tras el carril exterior, en la acera.
+                // Derecha del sentido de marcha: (−dz, dx).
                 let side = [-d[1], d[0]];
-                let off = if sim_idx == 1 && l.speed_limit > 10.0 {
-                    6.6
-                } else if sim_idx == 1 {
-                    2.9
-                } else {
-                    5.5
-                };
+                let off = lamp_offset(&sim.graph, l, crate::city::current().zones[sim_idx].is_free());
                 let base = Vec3::new(p[0] + side[0] * off, 0.0, p[1] + side[1] * off);
                 commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5)));
                 commands.spawn((
@@ -337,6 +354,7 @@ fn spawn_traffic(
         }
     }
     commands.insert_resource(LampMaterials(lamp_mats));
+    commands.insert_resource(Buses(buses));
     commands.insert_resource(Traffic(sims));
 }
 
@@ -344,29 +362,29 @@ fn spawn_traffic(
 fn step_traffic(
     time: Res<Time>,
     mut traffic: ResMut<Traffic>,
-    mut bus: ResMut<BusState>,
+    mut buses: ResMut<Buses>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
     player_cars: Query<(Entity, &GlobalTransform, &city_physics::vehicle::VehicleSpec, Option<&LinearVelocity>)>,
     driving: Option<Res<crate::player::Driving>>,
     peds: Query<(&Transform, &crate::pedestrian::Pedestrian)>,
     crowd: Query<&Transform, With<crate::rocketbox::RocketboxPed>>,
     mut cars: Query<(&AiCar, &mut Transform), (Without<crate::pedestrian::Pedestrian>, Without<crate::rocketbox::RocketboxPed>)>,
-    mut obstacles: Local<[Vec<Obstacle>; 2]>,
+    mut obstacles: Local<Vec<Vec<Obstacle>>>,
     mut swerve: Local<std::collections::HashMap<(usize, usize), (f32, f32)>>,
 ) {
-    // Obstáculos repartidos por zona (0 distrito, 1 plaza) con margen de
-    // 35 m sobre la frontera x=256: cada simulación solo comprueba los
-    // suyos (antes, las dos comprobaban todos, a 64 Hz). El margen cubre
-    // el alcance de `obstacle_gap` (30 m) a ambos lados de la frontera.
+    // Obstáculos repartidos por distrito con margen de 35 m sobre su borde:
+    // cada simulación solo comprueba los suyos (antes, todas comprobaban
+    // todos, a 64 Hz). El margen cubre el alcance de `obstacle_gap` (30 m).
+    let zones = &crate::city::current().zones;
+    obstacles.resize_with(zones.len(), Vec::new);
     for v in obstacles.iter_mut() {
         v.clear();
     }
     let mut push = |o: Obstacle| {
-        if o.pos[0] < 256.0 + 35.0 {
-            obstacles[0].push(o);
-        }
-        if o.pos[0] > 256.0 - 35.0 {
-            obstacles[1].push(o);
+        for (zone, list) in zones.iter().zip(obstacles.iter_mut()) {
+            if zone.gap(o.pos) < 35.0 {
+                list.push(o);
+            }
         }
     };
     for t in &player {
@@ -392,23 +410,23 @@ fn step_traffic(
         push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false });
     }
     let dt = time.delta_secs();
-    for (i, sim) in traffic.0.iter_mut().enumerate() {
-        sim.step(dt, &obstacles[i.min(1)]);
+    for (sim, own) in traffic.0.iter_mut().zip(obstacles.iter()) {
+        sim.step(dt, own);
     }
     // Paradas del bus: al llegar a la marquesina espera unos segundos y
-    // sigue a la siguiente (la ruta da la vuelta por el perímetro).
-    {
-        let plaza = &mut traffic.0[1];
+    // sigue a la siguiente; de la última vuelve a la primera.
+    for bus in &mut buses.0 {
+        let sim = &mut traffic.0[bus.sim];
         if bus.dwell > 0.0 {
             bus.dwell -= dt;
             if bus.dwell <= 0.0 {
-                let stop = plaza.graph.bus_stops[bus.stop];
-                plaza.set_destination_lane(bus.id, stop.lane, stop.s);
+                let stop = sim.graph.bus_stops[bus.stop];
+                sim.set_destination_lane(bus.id, stop.lane, stop.s);
             }
-        } else if plaza.to_destination(bus.id).is_some_and(|d| d < 2.6)
-            && plaza.index_of(bus.id).is_some_and(|i| plaza.vehicles[i].v < 0.05)
+        } else if sim.to_destination(bus.id).is_some_and(|d| d < 2.6)
+            && sim.index_of(bus.id).is_some_and(|i| sim.vehicles[i].v < 0.05)
         {
-            bus.stop = (bus.stop + 1) % plaza.graph.bus_stops.len();
+            bus.stop = (bus.stop + 1) % sim.graph.bus_stops.len();
             bus.dwell = 7.0;
         }
     }

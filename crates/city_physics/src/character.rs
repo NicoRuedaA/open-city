@@ -30,6 +30,13 @@ pub enum CharacterScheme {
     Jump(TnuaBuiltinJump),
 }
 
+pub type CharacterController = TnuaController<CharacterScheme>;
+
+/// ¿Pisa suelo? En una escalera también, aunque suba deprisa.
+pub fn on_ground(ctrl: &CharacterController) -> bool {
+    ctrl.is_airborne().is_ok_and(|air| !air)
+}
+
 /// Intención de movimiento del personaje, escrita por la capa de entrada.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub struct MoveIntent {

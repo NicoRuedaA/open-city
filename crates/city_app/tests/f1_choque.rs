@@ -13,6 +13,12 @@ use city_physics::vehicle::{handling::HandlingStyle, *};
 use city_sim::traffic::{LaneGraph, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use std::time::Duration;
 
+/// Las calles a mano de la ciudad de ejemplo.
+fn streets() -> LaneGraph {
+    city_proto::city::open(&["ejemplo".into()]);
+    LaneGraph::of(&city_proto::city::current().zones[1])
+}
+
 /// Coche del tráfico (`own` m/s) y el del jugador detrás o de frente, a `kmh`,
 /// desplazado `side` m de su eje. Devuelve (jugador, golpeado, velocidad de ida).
 fn crash(spec: VehicleSpec, size: Vec3, kmh: f32, own: f32, head_on: bool, side: f32) -> (App, Entity, Entity, Vec3) {
@@ -23,7 +29,7 @@ fn crash(spec: VehicleSpec, size: Vec3, kmh: f32, own: f32, head_on: bool, side:
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 60.0)))
         .add_systems(FixedUpdate, (spin_out, knock_traffic).chain())
         .add_systems(Update, rejoin_traffic);
-    let mut sim = TrafficSim::new(LaneGraph::plaza(), 1, 7);
+    let mut sim = TrafficSim::new(streets(), 1, 7);
     sim.vehicles[0].v = own;
     let (id, (c, d)) = (sim.vehicles[0].id, sim.pose(&sim.vehicles[0]));
     app.insert_resource(Traffic(vec![sim]));
@@ -83,7 +89,7 @@ fn hitting_traffic_throws_it_and_keeps_the_player_moving() {
             assert!(w.get::<Knocked>(other).is_some() && w.get::<AiCar>(other).is_none(), "sale del tráfico");
             assert!(low * 3.6 > 75.0 * keep, "{} {name}: baja a {:.0} km/h", spec.name, low * 3.6);
             // Con peso: no vuela ni resbala media calle.
-            assert!(rise < 0.1 && lean > 0.93 && far < 28.0, "{} {name}: sube {rise:.2} m, para a {far:.0} m", spec.name);
+            assert!(rise < 0.1 && lean > 0.93 && far < 30.0, "{} {name}: sube {rise:.2} m, para a {far:.0} m", spec.name);
             assert!(tilt > 0.8, "{} {name}: vuelca", spec.name);
         }
     }

@@ -2,21 +2,22 @@
 //! navegación y caminan; al derrumbarse un edificio por el que pasa su ruta, piden otra.
 
 use bevy::prelude::*;
-use city_app::parcel::{build_catalog, load_parcel_sim, AssetsRoot};
+use city_app::parcel::{build_catalog, load_parcel_sim, CityRoot};
 use city_app::pedestrian::{Pedestrian, PedestrianConfig, PedestrianPlugin};
 use city_stream::LoadedParcels;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 
 #[test]
 fn pedestrians_appear_walk_and_reroute_on_collapse() {
-    let root = std::path::PathBuf::from(ASSETS);
+    city_proto::city::open(&["ejemplo".into()]);
+    let root = std::path::PathBuf::from(CITY);
     let catalog = build_catalog(&root);
     let pilot_entry = catalog.0.values().find(|e| e.folder == "d0_0_m01_01").unwrap().clone();
     let pilot = load_parcel_sim(&root, &pilot_entry.folder).unwrap();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
-        .insert_resource(AssetsRoot(root))
+        .insert_resource(CityRoot(root))
         .insert_resource(catalog)
         .insert_resource(PedestrianConfig { count: 12, visual: false, seed: 7 })
         .init_resource::<LoadedParcels>()

@@ -2,48 +2,29 @@
 //! Controles: clic captura el ratón (Esc lo libera); WASD/flechas andar, Mayús correr, Espacio saltar, rueda zoom,
 //! E abrir/cerrar puerta cercana, F subir/bajar del coche (W/S, A/D, Espacio freno de mano, Mayús nitro, C cámara lenta, G cambia la conducción), ratón orbitar,
 //! 1/2/3 cambiar de arma de prueba (lanzamisiles/rifle/pistola), clic derecho/R apuntar, clic izquierdo disparar, T recargar. V alterna la cámara libre de depuración
-//! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. Esc/P pausa con menú (continuar/guardar/cargar/salir), F5 guardar partida
-//! (jugador en saves/partida.json + daño de edificios en el ChunkSave), F9 cargar. B romper forjado P1 del piloto.
+//! (WASD, Q/E bajar/subir). M silenciar, +/− volumen. Esc/P pausa (`menu`), F5 guardar y F9 cargar (`savegame`),
+//! F11 pantalla completa (`settings`). B romper forjado P1 del piloto.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
-use city_app::parcel::{apply_streaming, build_catalog, load_parcel_sim, on_world_instance_ready, spawn_parcel_from, AssetsRoot, ParcelRoots};
+use city_app::config::SimConfig;
+use city_app::city::{self, assets_dir, spot, CityFilesPlugin};
+use city_app::parcel::{apply_streaming, build_catalog, on_world_instance_ready, AssetsRoot, CityRoot, ParcelRoots};
+use city_app::settings::{Settings, SettingsPlugin};
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
-use city_proto::{decode_chunk_save, encode_chunk_save, Budgets, ChunkSave};
-use city_sim::replay_chunk_log;
+use city_proto::Budgets;
 use city_stream::{CityStreamPlugin, LoadedParcels};
 use city_types::*;
-use std::path::PathBuf;
 
 
-#[derive(Resource)]
-struct SimConfig {
-    damaged_hp_ratio: f32,
-    max_collapses_per_tick: Option<u32>,
-}
-
-#[derive(Resource)]
-struct PilotState {
-    log: ChunkDeltaLog,
-    tick: u64,
-}
-
-/// Arranque por defecto: Plaça d'Espanya importada (distrito 1), al sur del
-/// monumento a Jaume I (388, 212) mirando al norte, con la plaza, les Avingudes
-/// y los pabellones al fondo (docs/PLAN_IMPORTAR_MAPA.md). El antiguo punto de
-/// Porta Pintada (312, 150) quedó dentro de la parcela del frente sur tras la
-/// 2ª iteración de la planta: se abría contra una fachada.
-const PLAYER_START: Vec3 = Vec3::new(376.0, 0.15, 240.0);
-
-/// Arranque antiguo: acera frente a la puerta del piloto procedural (distrito 0).
-/// Solo se usa si se pide expresamente (`OC_START="32,14"`) o en modo bench
-/// (`OC_BENCH=1`), cuyo recorrido mide la entrada al piloto.
+/// Arranque del modo bench (`OC_BENCH=1`), cuyo recorrido mide la entrada al
+/// piloto: la acera frente a su puerta, en la cuadrícula.
 const PILOT_START: Vec3 = Vec3::new(32.0, 0.15, 14.0);
 
-/// `OC_START="x,z"` mueve el arranque (p. ej. `OC_START="32,14"` vuelve a la
-/// parcela piloto antigua). Sin variable se arranca en la plaza, salvo en bench.
+/// Se empieza donde diga la ciudad (`start` en `city.toml`), salvo en bench.
+/// `OC_START="x,z"` lo mueve (p. ej. `OC_START="32,14"`, ante la parcela piloto).
 fn player_start() -> Vec3 {
     if city_app::diag::prueba_activa() {
         return city_app::diag::INICIO_PRUEBA;
@@ -60,7 +41,11 @@ fn parse_start(spec: Option<&str>, bench: bool) -> Vec3 {
             return Vec3::new(v[0], 0.15, v[1]);
         }
     }
-    if bench { PILOT_START } else { PLAYER_START }
+    if bench { PILOT_START } else { city_start() }
+}
+
+fn city_start() -> Vec3 {
+    spot(city::current().file.start.at, 0.15)
 }
 
 #[cfg(test)]
@@ -68,35 +53,36 @@ mod start_tests {
     use super::*;
 
     #[test]
-    fn default_start_is_the_plaza() {
-        assert_eq!(parse_start(None, false), Vec3::new(376.0, 0.15, 240.0));
-        assert_eq!(parse_start(Some("basura"), false), PLAYER_START);
-        // Distrito 1: x entre 256 y 512.
-        assert!((256.0..512.0).contains(&PLAYER_START.x));
+    fn default_start_is_where_the_city_says() {
+        assert_eq!(parse_start(None, false), city_start());
+        assert_eq!(parse_start(Some("basura"), false), city_start());
     }
 
     #[test]
     fn oc_start_overrides_and_bench_keeps_the_pilot() {
         assert_eq!(parse_start(Some("32,14"), false), PILOT_START);
         assert_eq!(parse_start(None, true), PILOT_START);
-        assert_eq!(parse_start(Some("376,240"), true), PLAYER_START);
+        assert_eq!(parse_start(Some("376,240"), true), Vec3::new(376.0, 0.15, 240.0));
     }
 }
 
 fn main() {
+    // Antes que nada: casi todo lo demás pregunta a la ciudad.
+    let notes = city::open();
     let rb_bench = city_app::rocketbox::bench_count().is_some();
     let bench = city_app::bench::bench_enabled() && !rb_bench;
     let screenshot = std::env::var("OC_SCREENSHOT").is_ok();
     let perf = city_app::bench::perf_enabled();
     let prueba = city_app::diag::prueba_activa();
-    let window = if bench || rb_bench || screenshot || prueba {
+    let film = city_app::film::enabled();
+    let window = if bench || rb_bench || screenshot || prueba || film {
         let (w, h) = city_app::bench::bench_resolution();
         Window {
             title: format!("Open City — medición {w} × {h}"),
             resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
             resizable: false,
             // Capturas de fondo: nunca una ventana encima del escritorio.
-            visible: !(screenshot || prueba),
+            visible: !(screenshot || prueba || film),
             // Sin vsync solo midiendo; la captura conserva el modo normal.
             // `OC_NO_VSYNC=1`: bench de la demo de destrucción (weapon.rs).
             present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
@@ -113,6 +99,7 @@ fn main() {
         // para ver el coste real jugando, sin cambiar resolución ni ventana.
         Window {
             title: "Open City".into(),
+            mode: Settings::load_for_window().window_mode(),
             present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
                 bevy::window::PresentMode::AutoNoVsync
             } else {
@@ -129,6 +116,7 @@ fn main() {
     // mayor el juego va un instante a cámara lenta en vez de encadenar
     // fotogramas malos. A ritmo normal (<= 50 ms/fotograma) no cambia nada.
     app.insert_resource(Time::<Virtual>::from_max_delta(std::time::Duration::from_millis(50)));
+    app.add_plugins(CityFilesPlugin::default());
     app
         .add_plugins((
             DefaultPlugins
@@ -142,17 +130,20 @@ fn main() {
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
+        .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin))
         .add_systems(Startup, setup)
         .insert_resource(AssetsRoot(assets_dir()))
-        .insert_resource(build_catalog(&assets_dir()))
+        .insert_resource(CityRoot(city::current().root.clone()))
+        .insert_resource(build_catalog(&city::current().root))
         .init_resource::<ParcelRoots>()
         .add_message::<city_app::witness::DeltaEvent>()
-        .add_message::<city_app::hud::SaveGameRequest>()
-        .add_message::<city_app::hud::LoadGameRequest>()
         // Crime también en bench Rocketbox, que salta WantedPlugin pero
         // conserva arma y jugador escribiendo delitos.
         .add_message::<city_app::wanted::Crime>()
-        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions.after(city_app::weapon::ExplosionSet), apply_bullets.after(city_app::weapon::ExplosionSet), apply_streaming, city_app::parcel::despawn_retired))
+        .add_systems(Update, (debug_actions, apply_door_requests, apply_explosions.after(city_app::weapon::ExplosionSet), apply_bullets.after(city_app::weapon::ExplosionSet)))
+        // Al final del fotograma: quitar un edificio mientras otro sistema aún tiene algo que
+        // poner en sus piezas cierra el juego.
+        .add_systems(Last, (apply_streaming, city_app::parcel::despawn_retired).chain())
         .add_systems(FixedUpdate, sim_tick);
     if perf {
         // Rendimiento jugable (tools/rendimiento.sh): overlay + log de la
@@ -165,9 +156,15 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin), city_app::blast::BlastPlugin, city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, city_app::hud::HudPlugin, city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, city_app::shop::ShopPlugin, city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin), city_app::shake::ShakePlugin, city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), city_app::people::PeoplePlugin, city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, city_app::shop::ShopPlugin, city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin), (city_app::shake::ShakePlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
     }
+    app.add_systems(Startup, move || {
+        info!("ciudad: {} ({})", city::current().file.name, city::current().root.display());
+        notes.iter().for_each(|n| warn!("{n}"));
+    });
     app.run();
+    // Desde el menú se ha elegido otra ciudad: se vuelve a arrancar con ella.
+    city::restart_if_asked();
 }
 
 /// Registro normal; con `--features perfil` añade el perfilador por sistema.
@@ -177,10 +174,6 @@ fn log_plugin() -> bevy::log::LogPlugin {
         custom_layer: |_| Some(Box::new(city_app::perfil::Perfilador)),
         ..default()
     }
-}
-
-fn assets_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
 
@@ -200,49 +193,24 @@ fn setup(
     if let (Some(sight_m), Some(hearing_m)) = (budgets.simulation.witness_sight_radius_m, budgets.simulation.witness_hearing_radius_m) {
         commands.insert_resource(city_app::witness::WitnessConfig(city_sim::witness::PerceptionRadii { sight_m, hearing_m }));
     }
-    // Distrito 0 (procedural) y distrito 1 (importado, Plaça d'Espanya: docs/PLAN_IMPORTAR_MAPA.md).
-    let mut raised = city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(0, 0));
-    raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, DistrictCoord::new(1, 0)));
-    city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials);
+    let city = city::current();
+    // Las calles de la cuadrícula las pone el juego; lo demás sale de los ficheros de la ciudad.
+    let mut raised = Vec::new();
+    for zone in city.zones.iter().filter(|z| !z.is_free()) {
+        raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, zone.coord));
+    }
+    raised.extend(city_render::plaza::spawn_scenery(&mut commands, &mut meshes, &mut materials, &assets, city));
+    city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials, city);
     // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
     commands.spawn(city_physics::ground());
     for (c, size, rot) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
     }
-    // Vehículo en la calzada de la calle norte (z 3..13), orientado hacia +X, junto a la acera.
-    let car = city_physics::vehicle::spawn_vehicle(
-        &mut commands,
-        Transform::from_xyz(26.0, 1.0, 11.0).with_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)),
-    );
-    {
-        use city_physics::vehicle::{CHASSIS_SIZE_M, WHEEL_ANCHORS, WHEEL_RADIUS_M};
-        let body = materials.add(StandardMaterial { base_color: Color::srgb(0.7, 0.12, 0.1), ..default() });
-        let tyre = materials.add(StandardMaterial { base_color: Color::srgb(0.05, 0.05, 0.05), ..default() });
-        let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS_M, 0.25));
-        commands.entity(car).insert((
-            Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))),
-            MeshMaterial3d(body.clone()),
-            city_app::driving::VehicleDamage::default(),
-        ));
-        // Cabina retrasada (capó delante, en −Z) y faros delanteros: indican el morro.
-        let glass = materials.add(StandardMaterial { base_color: Color::srgb(0.15, 0.2, 0.25), ..default() });
-        let light = materials.add(StandardMaterial { base_color: Color::WHITE, emissive: LinearRgba::rgb(4.0, 4.0, 3.0), ..default() });
-        commands.spawn((Mesh3d(meshes.add(Cuboid::new(1.6, 0.5, 2.0))), MeshMaterial3d(glass), Transform::from_xyz(0.0, 0.55, 0.4), ChildOf(car)));
-        for x in [-0.6, 0.6] {
-            commands.spawn((Mesh3d(meshes.add(Cuboid::new(0.35, 0.15, 0.05))), MeshMaterial3d(light.clone()), Transform::from_xyz(x, 0.1, -2.12), ChildOf(car)));
-        }
-        for a in WHEEL_ANCHORS {
-            // Rueda dibujada en su posición de reposo (compresión estática 0,1 m); sin animación.
-            commands.spawn((
-                Mesh3d(wheel.clone()),
-                MeshMaterial3d(tyre.clone()),
-                Transform::from_translation(a + Vec3::new(0.0, -0.2, 0.0)).with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
-                ChildOf(car),
-            ));
-        }
+    if let Some(c) = &city.file.car {
+        spawn_starter_car(&mut commands, &mut meshes, &mut materials, spot(c.at, 1.0), spot(c.towards, 1.0));
     }
     let start = player_start();
-    info!("arranque: jugador en ({:.0}, {:.0}), distrito {}", start.x, start.z, (start.x / DISTRICT_SIZE_M).floor() as i32);
+    info!("arranque: jugador en ({:.0}, {:.0}), distrito {:?}", start.x, start.z, city.zones[city::zone(start)].coord);
     let player = spawn_player(&mut commands, &mut char_configs, start);
     commands.insert_resource(city_app::police::RespawnPoint(start));
     // Representación provisional: cápsula de las mismas dimensiones que el colisionador.
@@ -251,17 +219,12 @@ fn setup(
         Mesh3d(meshes.add(Capsule3d::new(CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.1, 0.55, 0.6), ..default() })),
     ));
-    // Las parcelas las carga el streaming por chunks (city_stream::streaming). El ChunkDeltaLog de
-    // esta vertical slice es el del chunk del piloto.
-    let pilot_chunk = DistrictCoord::new(0, 0).chunk_of_module(ModuleCoord::new(1, 1).expect("módulo"));
-    commands.insert_resource(PilotState { log: ChunkDeltaLog::new(pilot_chunk), tick: 0 });
+    // Las parcelas las carga el streaming por chunks (city_stream::streaming).
     city_app::look::spawn_sun(&mut commands);
-    // Cámara inicial: en la plaza mira al monumento (388, 212); en el piloto
-    // o con OC_START, hacia +Z (yaw π) como hasta ahora.
-    let (yaw, pitch) = if start == PLAYER_START {
-        ((-(388.0 - start.x)).atan2(-(212.0 - start.z)), -0.08)
-    } else {
-        (std::f32::consts::PI, -0.2)
+    // Cámara inicial: hacia donde diga la ciudad; en el piloto o con OC_START, hacia +Z (yaw π).
+    let (yaw, pitch) = match city.file.start.look_at {
+        Some(look) if start == city_start() => ((-(look[0] - start.x)).atan2(-(look[1] - start.z)), -0.08),
+        _ => (std::f32::consts::PI, -0.2),
     };
     let camera = commands
         .spawn((
@@ -279,19 +242,48 @@ fn setup(
     city_app::look::dress_camera(&mut commands, camera, &assets);
 }
 
-fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>, mut st: ResMut<PilotState>) {
-    st.tick += 1;
+/// Coche de caja y ruedas, aparcado para empezar.
+fn spawn_starter_car(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, at: Vec3, towards: Vec3) {
+    use city_physics::vehicle::{CHASSIS_SIZE_M, WHEEL_ANCHORS, WHEEL_RADIUS_M};
+    let dir = (towards - at).normalize_or(Vec3::X);
+    let car = city_physics::vehicle::spawn_vehicle(commands, Transform::from_translation(at).looking_to(dir, Vec3::Y));
+    let body = materials.add(StandardMaterial { base_color: Color::srgb(0.7, 0.12, 0.1), ..default() });
+    let tyre = materials.add(StandardMaterial { base_color: Color::srgb(0.05, 0.05, 0.05), ..default() });
+    let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS_M, 0.25));
+    commands.entity(car).insert((
+        Mesh3d(meshes.add(Cuboid::from_size(CHASSIS_SIZE_M))),
+        MeshMaterial3d(body.clone()),
+        city_app::driving::VehicleDamage::default(),
+    ));
+    // Cabina retrasada (capó delante, en −Z) y faros delanteros: indican el morro.
+    let glass = materials.add(StandardMaterial { base_color: Color::srgb(0.15, 0.2, 0.25), ..default() });
+    let light = materials.add(StandardMaterial { base_color: Color::WHITE, emissive: LinearRgba::rgb(4.0, 4.0, 3.0), ..default() });
+    commands.spawn((Mesh3d(meshes.add(Cuboid::new(1.6, 0.5, 2.0))), MeshMaterial3d(glass), Transform::from_xyz(0.0, 0.55, 0.4), ChildOf(car)));
+    for x in [-0.6, 0.6] {
+        commands.spawn((Mesh3d(meshes.add(Cuboid::new(0.35, 0.15, 0.05))), MeshMaterial3d(light.clone()), Transform::from_xyz(x, 0.1, -2.12), ChildOf(car)));
+    }
+    for a in WHEEL_ANCHORS {
+        // Rueda dibujada en su posición de reposo (compresión estática 0,1 m); sin animación.
+        commands.spawn((
+            Mesh3d(wheel.clone()),
+            MeshMaterial3d(tyre.clone()),
+            Transform::from_translation(a + Vec3::new(0.0, -0.2, 0.0)).with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+            ChildOf(car),
+        ));
+    }
+}
+
+fn sim_tick(cfg: Res<SimConfig>, mut parcels: ResMut<LoadedParcels>) {
     for p in parcels.0.values_mut() {
         p.graph.resolve_cascades(cfg.max_collapses_per_tick);
     }
 }
 
-/// `ToggleDoor` (tecla E) → `WorldDelta::DoorStateChanged` registrado en el `ChunkDeltaLog`.
+/// `ToggleDoor` (tecla E) → `WorldDelta::DoorStateChanged`.
 fn apply_door_requests(
     mut reqs: MessageReader<ToggleDoor>,
     cfg: Res<SimConfig>,
     mut parcels: ResMut<LoadedParcels>,
-    mut st: ResMut<PilotState>,
     mut notice: MessageWriter<Notice>,
 ) {
     for r in reqs.read() {
@@ -299,140 +291,28 @@ fn apply_door_requests(
         let open = !p.doors.get(&r.uid).copied().unwrap_or(false);
         let delta = WorldDelta::DoorStateChanged { parcel_id: p.id, portal_uid: r.uid, is_open: open };
         if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
-            let (tick, hash) = (st.tick, p.structural_hash);
-            st.log.push(tick, DeltaOrigin::Local, delta, hash).expect("huella coherente");
             notice.write(Notice(format!("Puerta {} {}", r.uid, if open { "abierta" } else { "cerrada" })));
         }
     }
 }
 
-fn save_path(chunk: ChunkCoord) -> PathBuf {
-    PathBuf::from("saves").join(format!("chunk_{}_{}.ocsv", chunk.x, chunk.z))
-}
-
-/// Pausa y peticiones del menú (punto 7), agrupadas: `debug_actions`
-/// ya va al límite de parámetros de un sistema.
-#[derive(bevy::ecs::system::SystemParam)]
-struct HudRequests<'w, 's> {
-    paused: Option<Res<'w, city_app::hud::Paused>>,
-    save_req: MessageReader<'w, 's, city_app::hud::SaveGameRequest>,
-    load_req: MessageReader<'w, 's, city_app::hud::LoadGameRequest>,
-    tuning: Res<'w, city_app::config::DestructionConfig>,
-}
-
+/// Depuración: B rompe el forjado de la primera planta del primer edificio cargado.
 fn debug_actions(
     keys: Res<ButtonInput<KeyCode>>,
-    mut hud: HudRequests,
+    paused: Option<Res<city_app::hud::Paused>>,
     cfg: Res<SimConfig>,
-    mut commands: Commands,
-    assets: Res<AssetServer>,
     mut parcels: ResMut<LoadedParcels>,
-    mut st: ResMut<PilotState>,
     mut notice: MessageWriter<Notice>,
     mut deltas: MessageWriter<city_app::witness::DeltaEvent>,
-    catalog: Res<city_stream::ParcelCatalog>,
-    mut cache: ResMut<city_stream::ParcelStateCache>,
-    mut roots: ResMut<ParcelRoots>,
-    root_dir: Res<AssetsRoot>,
-    debris: Query<(Entity, &city_stream::Debris, &Transform)>,
-    mut debris_cache: ResMut<city_stream::DebrisCache>,
 ) {
-    // El menú de pausa guarda/carga también el ChunkSave (punto 7): las
-    // peticiones del menú valen como F5/F9. La B no actúa en pausa.
-    let save_pressed = keys.just_pressed(KeyCode::F5) || hud.save_req.read().count() > 0;
-    let load_pressed = keys.just_pressed(KeyCode::F9) || hud.load_req.read().count() > 0;
-    if keys.just_pressed(KeyCode::KeyB) && !city_app::hud::is_paused(&hud.paused) {
-        let Some(p) = parcels.0.values_mut().next() else { return };
-        let delta = WorldDelta::WallBreached { parcel_id: p.id, node_id: StructuralNodeId(100), impulse: [0.0, -1.0, 0.0] };
-        if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
-            let (tick, hash) = (st.tick, p.structural_hash);
-            st.log.push(tick, DeltaOrigin::Local, delta.clone(), hash).expect("huella coherente");
-            deltas.write(city_app::witness::DeltaEvent(delta));
-            notice.write(Notice(format!("Forjado de la planta 1 roto (tick {tick})")));
-        }
+    if !keys.just_pressed(KeyCode::KeyB) || city_app::hud::is_paused(&paused) {
+        return;
     }
-    if save_pressed {
-        st.log.revision += 1;
-        let path = save_path(st.log.chunk);
-        std::fs::create_dir_all(path.parent().unwrap()).ok();
-        // Escombros del chunk: los instanciados y los de parcelas descargadas (decisión 2.20).
-        let in_chunk = |id: &ParcelId| catalog.0.get(id).is_some_and(|e| e.placement.owner_chunk() == st.log.chunk);
-        let mut saved: Vec<city_types::DebrisRecord> =
-            debris.iter().filter(|(_, d, _)| in_chunk(&d.parcel)).map(|(_, d, t)| city_physics::debris::debris_record(d, t)).collect();
-        saved.extend(debris_cache.0.iter().filter(|(id, _)| in_chunk(id)).flat_map(|(_, v)| v.iter().copied()));
-        let n_debris = saved.len();
-        match encode_chunk_save(&ChunkSave { log: st.log.clone(), debris: saved }).map(|b| std::fs::write(&path, b)) {
-            Ok(Ok(())) => {
-                notice.write(Notice(format!(
-                    "Partida guardada: {} cambios y {n_debris} escombros en {}",
-                    st.log.records.len(),
-                    path.display()
-                )));
-            }
-            e => {
-                notice.write(Notice(format!("No se pudo guardar {}: {e:?}", path.display())));
-            }
-        }
-    }
-    if load_pressed {
-        let path = save_path(st.log.chunk);
-        let ChunkSave { log, debris: saved_debris } = match std::fs::read(&path).map(|b| decode_chunk_save(&b)) {
-            Ok(Ok(s)) => s,
-            e => {
-                notice.write(Notice(format!("No se pudo cargar {}: {e:?}", path.display())));
-                return;
-            }
-        };
-        // Recarga: se descartan las parcelas del chunk del log (cargadas y en caché) y se rehacen
-        // desde su manifiesto aplicando el log.
-        let ids: Vec<ParcelId> =
-            catalog.0.iter().filter(|(_, e)| e.placement.owner_chunk() == log.chunk).map(|(id, _)| *id).collect();
-        for id in &ids {
-            if let Some(e) = roots.0.remove(id) {
-                city_app::parcel::retire_parcel(&mut commands, e);
-            }
-            parcels.0.remove(id);
-            cache.0.remove(id);
-            match load_parcel_sim(&root_dir.0, &catalog.0[id].folder) {
-                Ok(s) => {
-                    // Las oleadas se activan tras reproducir el registro: al
-                    // recargar, el derrumbe guardado se resuelve de una vez.
-                    parcels.0.insert(*id, s);
-                }
-                Err(e) => error!("{e}"),
-            }
-        }
-        let report = replay_chunk_log(&log, &mut parcels.0, cfg.damaged_hp_ratio);
-        for (p, reason, n) in &report.discarded {
-            warn!("ChunkDeltaLog: {n} registros descartados de la parcela {p:?}: {reason:?}");
-        }
-        notice.write(Notice(format!(
-            "Partida cargada: {} cambios aplicados, {} colapsos en cascada, {} escombros",
-            report.applied,
-            report.cascade_collapses.len(),
-            saved_debris.len()
-        )));
-        for id in &ids {
-            if let Some(p) = parcels.0.get_mut(id) {
-                p.graph.set_wave_ticks(hud.tuning.wave_ticks);
-                p.graph.set_stability(hud.tuning.stability);
-                let entry = &catalog.0[id];
-                roots.0.insert(*id, spawn_parcel_from(&mut commands, &assets, p, &entry.asset_dir, entry.height_m));
-            }
-        }
-        // Escombros: se sustituyen los actuales del chunk por los guardados, en reposo.
-        for (e, d, _) in &debris {
-            if ids.contains(&d.parcel) {
-                commands.entity(e).despawn();
-            }
-        }
-        for id in &ids {
-            debris_cache.0.remove(id);
-        }
-        for r in saved_debris.iter().filter(|r| ids.contains(&r.parcel_id)) {
-            city_physics::debris::spawn_saved_debris(&mut commands, r);
-        }
-        st.log = log;
+    let Some(p) = parcels.0.values_mut().next() else { return };
+    let delta = WorldDelta::WallBreached { parcel_id: p.id, node_id: StructuralNodeId(100), impulse: [0.0, -1.0, 0.0] };
+    if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
+        deltas.write(city_app::witness::DeltaEvent(delta));
+        notice.write(Notice("Forjado de la planta 1 roto".into()));
     }
 }
 
@@ -611,7 +491,6 @@ fn apply_bullets(
     mut bullets: MessageReader<city_app::weapon::BulletHit>,
     cfg: Res<SimConfig>,
     mut parcels: ResMut<LoadedParcels>,
-    mut st: ResMut<PilotState>,
     walls: Query<&city_stream::StructCollider>,
 ) {
     const MIN_HP: f32 = 60.0;
@@ -624,41 +503,13 @@ fn apply_bullets(
             continue;
         }
         let delta = WorldDelta::NodeDamaged { parcel_id, node_id, hp: (node.hp - hit.damage).max(MIN_HP) };
-        if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
-            let (tick, hash) = (st.tick, p.structural_hash);
-            let _ = st.log.push(tick, DeltaOrigin::Local, delta, hash);
-        }
+        let _ = p.apply(&delta, cfg.damaged_hp_ratio);
     }
 }
 
-/// Caja de la pieza más cercana a `at`: plano de su cara grande en el mundo,
-/// medidas en él y el punto en esas coordenadas.
-fn nearest_box(p: &city_sim::ParcelSim, node: StructuralNodeId, at: Vec3) -> Option<(Transform, Vec3, Vec3)> {
-    let root = city_app::parcel::parcel_transform(&p.placement);
-    p.graph
-        .boxes(node)
-        .iter()
-        .map(|b| {
-            let (turn, dims) = city_physics::fracture::panel_frame(Vec3::new(b[3], b[4], b[5]));
-            let mut t = root * Transform::from_xyz(b[0], b[1], b[2]).with_rotation(Quat::from_rotation_y(b[6]));
-            t.rotation *= turn;
-            let local = t.compute_affine().inverse().transform_point3(at);
-            (t, dims, local)
-        })
-        .min_by(|a, b| {
-            let d = |x: &(Transform, Vec3, Vec3)| (x.2.abs() - x.1 / 2.0).max(Vec3::ZERO).length();
-            d(a).total_cmp(&d(b))
-        })
-}
-
-fn dims_to_size(p: &city_sim::ParcelSim, node: StructuralNodeId) -> Vec3 {
-    p.graph.boxes(node).first().map_or(Vec3::ONE, |b| Vec3::new(b[3], b[4], b[5]))
-}
-
-
 /// Explosión del lanzamisiles de prueba → daño a los nodos estructurales
 /// cuyo volumen cae dentro del radio, con caída por distancia. Cada daño
-/// es un `WorldDelta` registrado y enviado a los testigos; el colapso por
+/// es un `WorldDelta` que también llega a los testigos; el colapso por
 /// DAG lo resuelve `sim_tick`, los escombros `city_physics` y la NavMesh
 /// se regenera por el hueco (`city_sim::pednav`).
 #[allow(clippy::too_many_arguments)]
@@ -667,7 +518,6 @@ fn apply_explosions(
     mut explosions: MessageReader<city_app::weapon::Explosion>,
     cfg: Res<SimConfig>,
     mut parcels: ResMut<LoadedParcels>,
-    mut st: ResMut<PilotState>,
     mut notice: MessageWriter<Notice>,
     mut deltas: MessageWriter<city_app::witness::DeltaEvent>,
     meshes: Query<(&city_stream::StructMesh, &Children)>,
@@ -760,40 +610,21 @@ fn apply_explosions(
                 WorldDelta::NodeDamaged { parcel_id, node_id, hp }
             };
             if p.apply(&delta, cfg.damaged_hp_ratio).is_ok() {
-                let (tick, hash) = (st.tick, p.structural_hash);
-                let _ = st.log.push(tick, DeltaOrigin::Local, delta.clone(), hash);
                 deltas.write(city_app::witness::DeltaEvent(delta));
                 damaged += 1;
                 if hp <= 0.0 {
                     collapsed += 1;
                     broken.push((exact.get(&(parcel_id, node_id)).copied().unwrap_or(d), (parcel_id, node_id)));
-                } else if let Some(b) = nearest_box(p, node_id, ex.pos) {
-                    // Queda en pie: grietas, desconchones o agujeros según
-                    // la vida que le queda, en la cara que mira al impacto.
-                    for (e, m) in &worn {
-                        if m.parcel == parcel_id && m.node == node_id {
-                            commands.entity(e).despawn();
-                        }
+                    continue;
+                }
+                // Queda en pie: grietas, desconchones o agujeros según la vida que le queda, en
+                // la cara que mira al impacto.
+                for (e, m) in &worn {
+                    if m.parcel == parcel_id && m.node == node_id {
+                        commands.entity(e).despawn();
                     }
-                    let (frame, dims, local) = b;
-                    let max = p.graph.node(node_id).map_or(400.0, |n| n.max_hp);
-                    let out = if local.z >= 0.0 { 1.0 } else { -1.0 };
-                    let face = frame * Transform::from_xyz(0.0, 0.0, out * dims.z / 2.0)
-                        .with_rotation(if out > 0.0 { Quat::IDENTITY } else { Quat::from_rotation_y(std::f32::consts::PI) });
-                    commands.spawn((
-                        Name::new("daño"),
-                        city_render::jagged::WallDamage {
-                            size: dims.truncate(),
-                            at: Vec2::new(local.x * out, local.y),
-                            health: hp / max,
-                            seed: node_id.0.wrapping_mul(0x9e37_79b9),
-                            concrete: city_stream::is_concrete(dims_to_size(p, node_id).to_array()),
-                        },
-                        city_stream::DamageMark { parcel: parcel_id, node: node_id },
-                        face,
-                        Visibility::default(),
-                    ));
-                } else if marked.insert((parcel_id, node_id)) {
+                }
+                if !city_app::wall_marks::mark(&mut commands, p, node_id, ex.pos, hp) && marked.insert((parcel_id, node_id)) {
                     // Queda en pie pero dañado: grietas y hollín visibles en
                     // la cara que mira a la explosión. Si luego colapsa, la
                     // marca desaparece con el nodo (DamageMark).

@@ -1,0 +1,16 @@
+nombre = "BMW M3 GTR"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 5
+colores = ["propio"]
+autor = "Remasterizado por Nico a partir de un juego comercial"
+licencia = "privado"   # no se puede repartir
+
+[conductor]
+cadera = [-0.335, -0.39, 0.09]
+espalda = 0.1
+techo = 0.46
+volante = [-0.335, 0.025, -0.375]
+radio_volante = 0.185
+subida_volante = [0.0, 0.175, -0.075]
+pedales = [-0.5, -0.62]

@@ -5,7 +5,7 @@ Dibujos de `assets/ui`, todos propios. Las armas salen de los modelos CC0 de `as
 ```sh
 # Mapa: medir la ciudad con el juego y pintarla (repetir si cambian calles o edificios).
 OC_PRUEBA=mapa OC_HIDE_HUD=1 OC_MUTE=1 ./target/release/open-city
-uv run --with numpy --with pillow --with scipy python tools/ui/mapa.py logs/mapa.bin assets/ui/mapa.png
+uv run --with numpy --with pillow --with scipy python tools/ui/mapa.py logs/mapa.bin ciudades/palma/mapa.png
 
 # Cifras, iconos y armas.
 mkdir -p /tmp/armas && blender -b --python tools/ui/armas.py -- assets/quaternius /tmp/armas

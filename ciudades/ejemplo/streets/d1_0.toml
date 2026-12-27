@@ -1,0 +1,123 @@
+# Calles de la ciudad de ejemplo (distrito 1, 0: x de 256 a 512, z de 0 a 256).
+# De aquí salen los carriles por los que van los coches y la calzada que se ve.
+#
+#        x 264        x 400        x 500
+#  z 8     ├── Norte ───┼────────────·
+#          │            │
+#       Poniente     Centro
+#          │            │
+#  z 136   ├── Mayor ───┼────────────·
+#          │            │
+#  z 248   ·            ·
+
+taxi = [330.0, 138.5]
+
+# Pasos de peatones: x0, z0, x1, z1.
+crossings = [
+    [388.5, 131.0, 392.0, 141.0],
+    [408.0, 131.0, 411.5, 141.0],
+    [395.0, 124.5, 405.0, 128.0],
+    [395.0, 144.0, 405.0, 147.5],
+    [395.0, 16.0, 405.0, 19.5],
+    [272.0, 131.0, 275.5, 141.0],
+]
+
+# --- Nudos: cruces y finales de calle
+
+[[node]]
+id = "norte-poniente"
+at = [264.0, 8.0]
+
+[[node]]
+id = "norte-centro"
+at = [400.0, 8.0]
+lights = true
+
+[[node]]
+id = "norte-fin"
+at = [500.0, 8.0]
+
+[[node]]
+id = "mayor-poniente"
+at = [264.0, 136.0]
+lights = true
+
+[[node]]
+id = "mayor-centro"
+at = [400.0, 136.0]
+lights = true
+
+[[node]]
+id = "mayor-fin"
+at = [500.0, 136.0]
+
+[[node]]
+id = "poniente-fin"
+at = [264.0, 248.0]
+
+[[node]]
+id = "centro-fin"
+at = [400.0, 248.0]
+
+# --- Calles
+
+[[street]]
+name = "Mayor"
+through = ["mayor-poniente", "mayor-centro", "mayor-fin"]
+stop_before = [13.0, 13.0, 0.0]
+lanes = [2.5]
+speed = 9.0
+
+[[street]]
+name = "Norte"
+through = ["norte-poniente", "norte-centro", "norte-fin"]
+stop_before = [8.0, 8.0, 0.0]
+lanes = [2.5]
+speed = 9.0
+
+[[street]]
+name = "Poniente"
+through = ["norte-poniente", "mayor-poniente", "poniente-fin"]
+stop_before = [8.0, 8.0, 0.0]
+lanes = [2.5]
+speed = 9.0
+
+[[street]]
+name = "Centro"
+through = ["norte-centro", "mayor-centro", "centro-fin"]
+stop_before = [13.0, 13.0, 0.0]
+lanes = [2.5]
+speed = 9.0
+
+[[bus_stop]]
+street = "Mayor"
+section = 0
+at = [345.0, 141.0]
+
+[[bus_stop]]
+street = "Mayor"
+section = 0
+backwards = true
+at = [330.0, 131.0]
+
+# --- Manzanas: las aceras. Cada esquina es x, z y cuánto se redondea a cada lado.
+
+[[block]]
+name = "Noroeste: casas"
+corners = [[269.0, 13.0, 4.0, 4.0], [395.0, 13.0, 4.0, 4.0], [395.0, 131.0, 4.0, 4.0], [269.0, 131.0, 4.0, 4.0]]
+
+[[block]]
+name = "Noreste: casas"
+corners = [[405.0, 13.0, 4.0, 4.0], [512.0, 13.0, 0.0, 0.0], [512.0, 131.0, 0.0, 0.0], [405.0, 131.0, 4.0, 4.0]]
+
+[[block]]
+name = "Suroeste: plaza"
+corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.0, 0.0], [269.0, 256.0, 0.0, 0.0]]
+
+[[block]]
+name = "Sureste: parque"
+corners = [[405.0, 141.0, 4.0, 4.0], [512.0, 141.0, 0.0, 0.0], [512.0, 256.0, 0.0, 0.0], [405.0, 256.0, 0.0, 0.0]]
+
+[[block]]
+name = "Acera norte"
+corners = [[272.0, 0.0, 0.0, 0.0], [512.0, 0.0, 0.0, 0.0], [512.0, 3.0, 0.0, 0.0], [272.0, 3.0, 0.0, 0.0]]

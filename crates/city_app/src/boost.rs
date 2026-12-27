@@ -9,7 +9,6 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::time::{Fixed, Real, Virtual};
 use city_physics::vehicle::{handling::{HandlingStyle, LAUNCH_REVS}, Vehicle, VehicleSpec};
-use city_render::destruction::Puff;
 use city_render::speed_blur::SpeedBlur;
 use std::collections::VecDeque;
 
@@ -44,10 +43,10 @@ impl Plugin for BoostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SlowMotion>()
             .init_resource::<HandlingStyle>()
-            .add_systems(Startup, (spawn_gauges, spawn_trails, starting_style))
-            .add_systems(Update, ((switch_style, slow_motion, flames, announce).run_if(crate::hud::not_paused), show_gauges).chain())
+            .add_systems(Startup, (spawn_gauges, spawn_trails, spawn_jets, starting_style))
+            .add_systems(Update, ((switch_style, slow_motion, announce).run_if(crate::hud::not_paused), show_gauges).chain())
             // Con el coche y la cámara ya en su sitio de este fotograma.
-            .add_systems(PostUpdate, (trails, edge_blur).before(TransformSystems::Propagate));
+            .add_systems(PostUpdate, (trails, jets, edge_blur).before(TransformSystems::Propagate));
     }
 }
 
@@ -113,21 +112,96 @@ fn switch_style(keys: Res<ButtonInput<KeyCode>>, driving: Res<Driving>, mut styl
     notice.write(Notice(format!("Conducción {what} (G)")));
 }
 
-/// Llamas del escape con el nitro.
-fn flames(time: Res<Time>, mut wait: Local<f32>, mut commands: Commands, cars: Query<(&Transform, &avian3d::prelude::LinearVelocity, &Vehicle, &VehicleSpec)>) {
-    *wait -= time.delta_secs();
-    if *wait > 0.0 {
-        return;
-    }
-    *wait = 0.02;
-    for (t, vel, _, spec) in cars.iter().filter(|c| c.2.nitro_on) {
-        for x in [-0.5, 0.5] {
-            let at = t.transform_point(Vec3::new(x, 0.32 - spec.rest_y_m, 2.15));
-            let mut flame = Puff::new(vel.0 * 0.92 + t.rotation * Vec3::Z * 3.0, 0.16, 0.5, 0.16, [1.0, 0.55, 0.2], 0.9);
-            flame.additive = true;
-            flame.seed = (time.elapsed_secs() * 1571.0) as u32 ^ (x > 0.0) as u32;
-            commands.spawn((flame, Transform::from_translation(at), Visibility::default()));
+/// Chorros del escape con el nitro: capas huecas metidas unas en otras. Al sumarse la luz,
+/// el centro brilla más y el borde se difumina.
+#[derive(Component)]
+struct Jet {
+    x: f32,
+    glow: f32,
+}
+
+const JET_RINGS: u32 = 16;
+const JET_SIDES: u32 = 14;
+const JET_SHELLS: u32 = 6;
+
+/// Radio (m) y luz del chorro a la distancia `s` (0 = boca del escape, 1 = punta) en la capa
+/// `k` (0 = la de dentro, 1 = la de fuera). Nace azul y fino, se ensancha y acaba en naranja.
+fn jet(s: f32, k: f32) -> (f32, [f32; 3]) {
+    let radius = 0.042 * (1.0 - s).sqrt() + 0.040 * (std::f32::consts::PI * s.powf(0.55)).sin().max(0.0);
+    let hot = ((s + 0.25 * k - 0.12) / 0.4).clamp(0.0, 1.0);
+    let light = (1.0 - s).powf(0.8) * (1.0 - 0.94 * k).powf(1.3) * 1.25;
+    let mix = |blue: f32, fire: f32| (blue + (fire - blue) * hot) * light;
+    (radius * (0.25 + 0.75 * k), [mix(0.30, 1.90), mix(0.65, 0.62), mix(1.90, 0.10)])
+}
+
+/// Un chorro de 1 m hacia +Z.
+pub(crate) fn jet_mesh(jet: fn(f32, f32) -> (f32, [f32; 3]), shells: u32) -> Mesh {
+    let (mut pos, mut col, mut idx) = (Vec::new(), Vec::new(), Vec::new());
+    for shell in 0..shells {
+        for ring in 0..=JET_RINGS {
+            let s = ring as f32 / JET_RINGS as f32;
+            let (radius, [r, g, b]) = jet(s, shell as f32 / (shells - 1) as f32);
+            for side in 0..JET_SIDES {
+                let (y, x) = (side as f32 / JET_SIDES as f32 * std::f32::consts::TAU).sin_cos();
+                pos.push([x * radius, y * radius, s]);
+                col.push([r, g, b, 1.0]);
+                if ring < JET_RINGS {
+                    let base = (shell * (JET_RINGS + 1) + ring) * JET_SIDES;
+                    let (a, c) = (base + side, base + (side + 1) % JET_SIDES);
+                    idx.extend([a, c, a + JET_SIDES, c, c + JET_SIDES, a + JET_SIDES]);
+                }
+            }
         }
+    }
+    let n = pos.len();
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; n])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
+        .with_inserted_indices(Indices::U32(idx))
+}
+
+/// Luz que se suma a lo que tiene detrás.
+pub(crate) fn jet_material() -> StandardMaterial {
+    StandardMaterial { unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, fog_enabled: false, ..default() }
+}
+
+fn spawn_jets(mut commands: Commands, meshes: Option<ResMut<Assets<Mesh>>>, materials: Option<ResMut<Assets<StandardMaterial>>>) {
+    let (Some(mut meshes), Some(mut materials)) = (meshes, materials) else { return };
+    let mesh = meshes.add(jet_mesh(jet, JET_SHELLS));
+    let light = materials.add(jet_material());
+    for x in [-0.5, 0.5] {
+        commands.spawn((
+            Name::new("chorro de nitro"),
+            Jet { x, glow: 0.0 },
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(light.clone()),
+            bevy::light::NotShadowCaster,
+            Transform::default(),
+            Visibility::Hidden,
+        ));
+    }
+}
+
+fn jets(time: Res<Time>, driving: Res<Driving>, cars: Query<(&Transform, &Vehicle, &VehicleSpec), Without<Jet>>, mut q: Query<(&mut Jet, &mut Transform, &mut Visibility)>) {
+    let car = driving.0.and_then(|e| cars.get(e).ok());
+    let goal = if car.is_some_and(|(_, v, _)| v.nitro_on) { 1.0 } else { 0.0 };
+    for (mut jet, mut at, mut vis) in &mut q {
+        jet.glow += (goal - jet.glow) * (1.0 - (-time.delta_secs() * 14.0).exp());
+        let Some((t, _, spec)) = car.filter(|_| jet.glow > 0.02) else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        vis.set_if_neq(Visibility::Inherited);
+        // La punta tiembla, cada lado a su aire.
+        let beat = time.elapsed_secs() * 60.0 + jet.x * 9.0;
+        let shake = (beat * 1.9).sin() * 0.5 + (beat * 3.7).sin() * 0.3 + (beat * 0.7).sin() * 0.2;
+        let wide = jet.glow * (1.0 + 0.10 * shake);
+        *at = Transform {
+            translation: t.transform_point(Vec3::new(jet.x, 0.32 - spec.rest_y_m, 2.12)),
+            rotation: t.rotation,
+            scale: Vec3::new(wide, wide, jet.glow * (1.0 + 0.25 * shake)),
+        };
     }
 }
 
@@ -389,6 +463,16 @@ fn show_gauges(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_nitro_jet_starts_blue_and_ends_in_an_orange_tip() {
+        let (near, belly, tip) = (jet(0.0, 0.0), jet(0.35, 0.0), jet(0.9, 0.0));
+        assert!(near.1[2] > near.1[0] && tip.1[0] > tip.1[2]);
+        assert!(belly.0 > near.0 && belly.0 > tip.0 && jet(1.0, 1.0).0 < 0.01);
+        // La capa de fuera es más ancha y alumbra menos.
+        assert!(jet(0.3, 1.0).0 > belly.0 && jet(0.3, 1.0).1.iter().sum::<f32>() < jet(0.3, 0.0).1.iter().sum());
+    }
+
     use std::time::Duration;
 
     #[test]

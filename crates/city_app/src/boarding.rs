@@ -61,7 +61,7 @@ fn exit_spot(spatial: &SpatialQuery, car: Entity, player: Entity, vt: &Transform
 }
 
 /// F: subir al vehículo más cercano (a pie) o bajar de él. El personaje se desactiva en la física
-/// y se oculta mientras conduce.
+/// y se oculta mientras conduce; en los coches con habitáculo lo sienta al volante `crate::seat`.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn enter_exit_vehicle(
     keys: Res<ButtonInput<KeyCode>>,

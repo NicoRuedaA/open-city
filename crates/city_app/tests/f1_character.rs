@@ -5,6 +5,7 @@ use avian3d::prelude::*;
 use bevy::asset::AssetPlugin;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
+use city_app::city::CityFilesPlugin;
 use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig, MoveIntent, PlayerCharacter};
 use city_proto::ParcelManifest;
@@ -14,11 +15,12 @@ use city_types::WorldDelta;
 use std::time::Duration;
 
 const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 const HZ: f64 = 60.0;
 
 fn app_with_player(feet: Vec3) -> App {
     let mut app = App::new();
-    app.add_plugins((
+    app.add_plugins(CityFilesPlugin(CITY.into())).add_plugins((
         MinimalPlugins,
         AssetPlugin { file_path: ASSETS.into(), ..default() },
         TransformPlugin,
@@ -33,7 +35,7 @@ fn app_with_player(feet: Vec3) -> App {
     .add_observer(on_world_instance_ready)
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / HZ)))
     .insert_resource(ViewerPos([32.0, 1.7, 10.0]));
-    let m = std::fs::read_to_string(format!("{ASSETS}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
+    let m = std::fs::read_to_string(format!("{CITY}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
     let sim = ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap();
     app.add_systems(
         Startup,
@@ -109,6 +111,29 @@ fn player_climbs_stairs_to_level_2() {
     walk(&mut app, -Vec3::Z, 1.0);
     let p = walk(&mut app, Vec3::X, 8.0);
     assert!((p.y - 8.0).abs() < 0.2, "planta 2 (7,0 m): centro a {p}");
+}
+
+/// Corriendo escaleras arriba pisa los peldaños: si pareciera que va por el aire, el muñeco subiría
+/// con las piernas de saltar.
+#[test]
+fn running_upstairs_keeps_the_feet_on_the_steps() {
+    use city_physics::character::{on_ground, CharacterController};
+    let mut app = app_with_player(Vec3::new(23.5, 0.0, 37.5));
+    walk(&mut app, Vec3::ZERO, 0.5);
+    let (mut now, mut longest, mut top) = (0, 0, 0.0_f32);
+    for _ in 0..(2.5 * HZ) as u32 {
+        let w = app.world_mut();
+        for mut i in w.query_filtered::<&mut MoveIntent, With<PlayerCharacter>>().iter_mut(w) {
+            *i = MoveIntent { direction: Vec3::X, run: true, jump: false };
+        }
+        app.update();
+        let w = app.world_mut();
+        let (at, ctrl) = w.query::<(&Transform, &CharacterController)>().single(w).unwrap();
+        now = if on_ground(ctrl) { 0 } else { now + 1 };
+        (longest, top) = (longest.max(now), top.max(at.translation.y));
+    }
+    assert!(top > 4.2, "no ha llegado arriba: {top}");
+    assert!(longest as f64 / HZ < 0.1, "{longest} pasos seguidos sin pisar");
 }
 
 #[test]

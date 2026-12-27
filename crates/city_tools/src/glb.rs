@@ -101,3 +101,26 @@ pub fn read_bytes(bytes: &[u8]) -> Result<GlbInfo, String> {
     }
     Ok(info)
 }
+
+/// Una malla suelta, sin mirar en qué nodo está.
+#[derive(Debug, Clone, Copy)]
+pub struct MeshInfo {
+    pub triangles: u64,
+    pub min: [f32; 3],
+    pub max: [f32; 3],
+}
+
+/// Todas las mallas del archivo, en su orden (los coches no llevan escena).
+pub fn meshes(path: &Path) -> Result<Vec<MeshInfo>, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let glb = gltf::Gltf::from_slice(&bytes).map_err(|e| e.to_string())?;
+    glb.document
+        .meshes()
+        .map(|m| {
+            let p = m.primitives().next().ok_or("hay una malla vacía")?;
+            let b = p.bounding_box();
+            let count = p.indices().map(|a| a.count()).or_else(|| p.get(&gltf::Semantic::Positions).map(|a| a.count())).unwrap_or(0);
+            Ok(MeshInfo { triangles: count as u64 / 3, min: b.min, max: b.max })
+        })
+        .collect()
+}

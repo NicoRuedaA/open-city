@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Paños de fachada sueltos, para que `city_render` vista edificios que no son
 /// parcela sin depender del generador.
-pub use city_procgen::imported::{facade_module, pane_code, FacadeModule, FACADE_PARAPET_H};
+pub use city_procgen::imported::{facade_module, pane_code, FacadeModule, FACADE_PARAPET_H, WINDOW_GLASS};
 pub use city_procgen::mesh::Mesh as FacadeMesh;
 pub use contract::*;
 pub use lod::*;
@@ -154,6 +154,8 @@ pub enum ShardKind {
     /// Piedra maciza: se dibuja como un cascote, sin caras lisas.
     Rock,
     Glass,
+    /// Perfil del marco de una luna.
+    Metal,
 }
 
 /// Cascote diminuto: solo se ve, no choca. Cae con gravedad y se encoge.
@@ -209,6 +211,7 @@ pub struct Collapsing {
 /// `extent`: huella aproximada (m) en X/Z de mundo.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct RubbleMound {
+    pub parcel: ParcelId,
     pub extent: [f32; 2],
     pub height_m: f32,
     pub color: [f32; 3],

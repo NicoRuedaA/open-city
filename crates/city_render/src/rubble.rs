@@ -23,10 +23,9 @@ pub enum Surface {
     Tile = 5,
     /// Tablazón de un tejado, por debajo.
     Board = 6,
-    Glass = 7,
     /// Color liso: raíces, hierros, huecos.
     #[default]
-    Plain = 8,
+    Plain = 7,
 }
 
 impl Surface {

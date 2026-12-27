@@ -55,8 +55,12 @@
 //! Depuración declarada: `OC_SIN_DETENCION=1` no detiene, para capturas.
 
 use crate::driving::KnockedDown;
+use crate::city;
+use crate::parcel::AssetsRoot;
 use city_render::breakable::Vida;
-use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT, PLAZA_X};
+use city_render::car_models::{RealCar, RealCars};
+use std::collections::HashMap;
+use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::traffic::{AiCar, Traffic, CAR_HEIGHT};
 use crate::witness::{Alert, CooldownHold, WitnessConfig};
@@ -67,7 +71,6 @@ use city_physics::vehicle::{Vehicle, CHASSIS_SIZE_M};
 use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use city_sim::witness::{EYE_HEIGHT_M, MAX_ALERT_LEVEL};
 use city_stream::DoorHolds;
-use city_types::DistrictCoord;
 
 /// Distancia de detención a pie (m) y tiempo seguido en condición de detención (s). Aprobados el
 /// 2026-12-18 (decisión 2.36).
@@ -276,33 +279,117 @@ impl PoliceCar {
     }
 }
 
-/// Luz del puente de luces (azul: `blue`).
+/// Luz del puente de luces. Las dos son azules y se turnan (`first`: la que abre).
 #[derive(Component)]
 struct Beacon {
-    blue: bool,
+    first: bool,
+}
+
+/// Luz que echa el puente sobre la calle: un solo foco por patrulla, que salta de un lado al
+/// otro con el destello. Cuánta hay no cambia: solo de dónde viene.
+#[derive(Component)]
+struct BeaconGlow([Transform; 2]);
+
+/// Luz del puente (lm) y hasta dónde llega (m).
+const GLOW_LM: f32 = 2_200_000.0;
+const GLOW_REACH_M: f32 = 18.0;
+
+/// Desde cada luz hacia su lado, algo adelante y al suelo: el techo de la patrulla queda detrás.
+fn glow_from(lamps: [Vec3; 2]) -> [Transform; 2] {
+    lamps.map(|at| {
+        let side = at.x.signum();
+        let at = at + Vec3::new(side * 0.25, 0.10, 0.0);
+        Transform::from_translation(at).looking_to(Vec3::new(side, -0.42, -0.45), Vec3::Y)
+    })
+}
+
+fn beacon_glow(lamps: [Vec3; 2]) -> impl Bundle {
+    let from = glow_from(lamps);
+    (
+        BeaconGlow(from),
+        SpotLight { color: Color::srgb(0.10, 0.32, 1.0), intensity: 0.0, range: GLOW_REACH_M, radius: 0.1, inner_angle: 0.6, outer_angle: 1.35, shadow_maps_enabled: false, ..default() },
+        from[0],
+    )
 }
 
 #[derive(Resource)]
 pub struct CarVisual {
     kit: city_render::car::CarKit,
+    real: Option<RealCars>,
+    real_paint: HashMap<String, Handle<StandardMaterial>>,
+    plain: bool,
+    /// `OC_POLICIA_MODELO`: siempre esa patrulla.
+    forced: Option<RealCar>,
     lamp: Handle<Mesh>,
+    pod: Handle<Mesh>,
     bar: Handle<Mesh>,
     white: Handle<StandardMaterial>,
     black: Handle<StandardMaterial>,
-    /// Apagada, azul encendida, roja encendida.
-    lamps: [Handle<StandardMaterial>; 3],
+    /// Apagada y encendida.
+    lamps: [Handle<StandardMaterial>; 2],
+}
+
+/// Grupos de patrullas (docs/COCHES.md) para esas estrellas, por orden de preferencia.
+fn patrol_groups(level: u8) -> [String; 2] {
+    [format!("policia_{}", level.clamp(1, 5)), "policia".into()]
 }
 
 impl CarVisual {
-    /// Cuelga la patrulla con su puente de luces. Origen a [`CAR_HEIGHT`]/2 del suelo.
-    pub fn spawn(&self, p: &mut ChildSpawnerCommands) {
+    #[cfg(test)]
+    fn blank() -> Self {
+        Self {
+            kit: city_render::car::CarKit::new(&mut default(), &mut default()),
+            real: None,
+            real_paint: default(),
+            plain: true,
+            forced: None,
+            lamp: default(),
+            pod: default(),
+            bar: default(),
+            white: default(),
+            black: default(),
+            lamps: default(),
+        }
+    }
+
+    fn resolve(&self, groups: &[String], seed: usize) -> Option<RealCar> {
+        let real = self.real.as_ref().filter(|_| !self.plain)?;
+        self.forced.clone().or_else(|| groups.iter().find_map(|g| real.pick(g, None, seed)))
+    }
+
+    fn spawn_from(&self, p: &mut ChildSpawnerCommands, groups: &[String], seed: usize) {
+        if let (Some(real), Some(kind)) = (self.real.as_ref(), self.resolve(groups, seed)) {
+            if let Some(paint) = self.real_paint.get(kind.name()) {
+                real.spawn(p, &kind, paint);
+                let beacons = real.beacons(&kind);
+                if beacons.len() >= 2 {
+                    for (first, at) in [(true, beacons[0]), (false, beacons[1])] {
+                        p.spawn((Beacon { first }, Mesh3d(self.pod.clone()), MeshMaterial3d(self.lamps[0].clone()), Transform::from_translation(at)));
+                    }
+                    p.spawn(beacon_glow([beacons[0], beacons[1]]));
+                }
+                return;
+            }
+        }
         use city_render::car::{CarKit, CarModel};
         self.kit.spawn(p, CarModel::Suv, &self.white, true);
         let y = CarKit::roof_y(CarModel::Suv);
         p.spawn((Mesh3d(self.bar.clone()), MeshMaterial3d(self.black.clone()), Transform::from_xyz(0.0, y + 0.03, 0.2)));
-        for (blue, x) in [(true, -0.30), (false, 0.30)] {
-            p.spawn((Beacon { blue }, Mesh3d(self.lamp.clone()), MeshMaterial3d(self.lamps[0].clone()), Transform::from_xyz(x, y + 0.10, 0.2)));
+        for (first, x) in [(true, -0.30), (false, 0.30)] {
+            p.spawn((Beacon { first }, Mesh3d(self.lamp.clone()), MeshMaterial3d(self.lamps[0].clone()), Transform::from_xyz(x, y + 0.10, 0.2)));
         }
+        p.spawn(beacon_glow([-0.30, 0.30].map(|x| Vec3::new(x, y + 0.10, 0.2))));
+    }
+
+    /// Cuelga la patrulla con su puente de luces. Origen a [`CAR_HEIGHT`]/2 del suelo.
+    pub fn spawn(&self, p: &mut ChildSpawnerCommands, level: u8, seed: usize) {
+        self.spawn_from(p, &patrol_groups(level), seed);
+    }
+
+    /// Patrulla para un control de carretera: ligera a 3 estrellas, pesada a 4–5.
+    pub fn spawn_roadblock(&self, p: &mut ChildSpawnerCommands, level: u8, seed: usize) {
+        let group = if level >= 4 { "policia_control_pesado" } else { "policia_control" };
+        self.spawn_from(p, &[group.into(), "policia".into()], seed);
     }
 }
 
@@ -366,12 +453,12 @@ fn door_point(t: &Transform, sim: usize, side: f32) -> [f32; 3] {
     let right = t.rotation * Vec3::X;
     let p = t.translation + right * side * (VEHICLE_WIDTH_M / 2.0 + 0.6);
     let p = [p.x, 0.0, p.z];
-    if sim == 1 {
-        // Plaza: sin red peatonal de parcelas; junto al coche.
+    if city::current().zones[sim].is_free() {
+        // Distrito libre: sin red peatonal de parcelas; junto al coche.
         return p;
     }
     // Margen: radio del agente y 0,2 m.
-    city_sim::pednav::nearest_walkway(DistrictCoord::new(0, 0), p, crate::pedestrian::AGENT.radius + 0.2).unwrap_or(p)
+    city_sim::pednav::nearest_walkway(city::walk_district(), p, crate::pedestrian::AGENT.radius + 0.2).unwrap_or(p)
 }
 
 /// A esta distancia de la carrocería el agente que vuelve ya sube (m).
@@ -423,8 +510,12 @@ fn dispatch(
     (mut last_reports, mut told): (Local<u32>, Local<usize>),
     mut reached: Local<bool>,
     visual: Option<Res<CarVisual>>,
-    meshes: Option<ResMut<Assets<Mesh>>>,
-    materials: Option<ResMut<Assets<StandardMaterial>>>,
+    (meshes, materials, assets, root): (
+        Option<ResMut<Assets<Mesh>>>,
+        Option<ResMut<Assets<StandardMaterial>>>,
+        Option<Res<AssetServer>>,
+        Option<Res<AssetsRoot>>,
+    ),
     mut cars: Query<(Entity, &mut PoliceCar, &Transform)>,
     mut police: Query<(Entity, &mut Pedestrian, &mut Police, &Transform)>,
 ) {
@@ -439,16 +530,33 @@ fn dispatch(
             let lamp = |m: &mut Assets<StandardMaterial>, c: Color, e: LinearRgba| m.add(StandardMaterial { base_color: c, emissive: e, ..default() });
             let kit = city_render::car::CarKit::new(&mut meshes, &mut materials);
             kit.note_lamps(&mut commands);
+            let mut real_paint = HashMap::new();
+            let real = assets.as_deref().map(|srv| {
+                let (loaded, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &city::current().root, true, srv, &mut materials);
+                notes.iter().for_each(|n| warn!("{n}"));
+                loaded.note_lamps(&mut commands);
+                for kind in loaded.all() {
+                    let paint = loaded.paint(&kind, kind.0.file.tint(0, [1.0; 3]), &mut materials);
+                    real_paint.insert(kind.name().to_owned(), paint);
+                }
+                loaded
+            });
+            let forced = std::env::var("OC_POLICIA_MODELO").ok().and_then(|n| real.as_ref()?.named(&n));
             commands.insert_resource(CarVisual {
                 kit,
+                real,
+                real_paint,
+                plain: std::env::var_os("OC_SIN_MODELOS").is_some(),
+                forced,
                 lamp: meshes.add(Cuboid::new(0.42, 0.11, 0.22)),
+                pod: meshes.add(Cuboid::new(0.28, 0.055, 0.12)),
                 bar: meshes.add(Cuboid::new(1.10, 0.035, 0.26)),
                 white: materials.add(city_render::car::car_paint(0.90, 0.91, 0.93)),
                 black: materials.add(Color::srgb(0.06, 0.06, 0.07)),
                 lamps: [
-                    lamp(&mut materials, Color::srgb(0.2, 0.2, 0.25), LinearRgba::BLACK),
-                    lamp(&mut materials, Color::srgb(0.1, 0.3, 1.0), LinearRgba::rgb(300.0, 900.0, 7000.0)),
-                    lamp(&mut materials, Color::srgb(1.0, 0.1, 0.1), LinearRgba::rgb(7000.0, 250.0, 250.0)),
+                    lamp(&mut materials, Color::srgb(0.05, 0.14, 0.45), LinearRgba::BLACK),
+                    // Más luz y la cámara la quema: el azul sale blanco.
+                    lamp(&mut materials, Color::srgb(0.02, 0.08, 1.0), LinearRgba::rgb(0.05, 0.55, 14.0)),
                 ],
             });
         }
@@ -489,8 +597,8 @@ fn dispatch(
                         if let Ok((e, mut p, _, pt)) = police.get_mut(*e) {
                             if searching(&p) {
                                 p.task = Task::Search { center, radius_m: search_radius_m(a.level), first: true };
-                                if p.placed && pt.translation.x >= PLAZA_X {
-                                    // Plaza: van en línea recta (`walk`). El hilo de rutas solo conoce el
+                                if p.placed && city::is_free(pt.translation) {
+                                    // Distrito libre: van en línea recta (`walk`). El hilo de rutas solo conoce el
                                     // otro distrito: sin respuesta suya, se quedaban invisibles.
                                     p.next = p.route.len();
                                     p.rest_s = 0.0;
@@ -508,8 +616,8 @@ fn dispatch(
             }
         }
     }
-    // Simulación de la zona denunciada: 0 distrito, 1 plaza (x >= 256).
-    let sim_idx = if center[0] >= 256.0 { 1 } else { 0 };
+    // Tráfico de la zona denunciada.
+    let sim_idx = city::current().nearest_zone([center[0], center[2]]);
     // Coches de la otra zona: se retiran; la respuesta es local.
     for (_, mut c, t) in &mut cars {
         if c.sim != sim_idx && !c.physical && staying(&c) {
@@ -538,7 +646,7 @@ fn dispatch(
                 Visibility::default(),
             ));
             if let Some(vis) = visual.as_ref() {
-                e.with_children(|p| vis.spawn(p));
+                e.with_children(|p| vis.spawn(p, a.level, id as usize));
             }
             n += 1;
         }
@@ -793,10 +901,10 @@ fn position_agents(
             face_suspect(&mut t);
             continue;
         }
-        let plaza = slot.x >= 256.0;
-        let direct = plaza || (pol.sees_player && dist_slot <= 8.0 && (slot.y - f[1]).abs() <= DIRECT_CHASE_DY_M);
+        let open = city::is_free(slot);
+        let direct = open || (pol.sees_player && dist_slot <= 8.0 && (slot.y - f[1]).abs() <= DIRECT_CHASE_DY_M);
         if direct {
-            // Tramo final con línea de visión (o plaza abierta): recta al
+            // Tramo final con línea de visión (o distrito libre): recta al
             // puesto, esquivando coches al caminar (`walk`).
             release_door(&mut p, &mut holds);
             p.pending = false;
@@ -1155,12 +1263,14 @@ fn retire(mut commands: Commands, police: Query<(Entity, &Pedestrian, &Police)>,
     }
 }
 
-/// Destello alterno azul y rojo mientras la sirena está activa.
+/// Destello alterno mientras la sirena está activa. Solo azul: es el color de la señal V-1
+/// de vehículo prioritario (Reglamento General de Vehículos, anexo XI).
 fn flash(
     time: Res<Time>,
     visual: Option<Res<CarVisual>>,
     cars: Query<(Option<&PoliceCar>, &Children), Or<(With<PoliceCar>, With<crate::roadblock::Barricade>)>>,
     mut beacons: Query<(&Beacon, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut glows: Query<(&BeaconGlow, &mut SpotLight, &mut Transform)>,
 ) {
     let Some(vis) = visual else { return };
     let phase = (time.elapsed_secs() / FLASH_PERIOD_S) as u32 % 2 == 0;
@@ -1168,11 +1278,14 @@ fn flash(
         let on = car.is_none_or(|c| c.state != CarState::Leaving);
         for c in children.iter() {
             if let Ok((b, mut m)) = beacons.get_mut(c) {
-                let lit = on && (b.blue == phase);
-                let k = if !lit { 0 } else if b.blue { 1 } else { 2 };
+                let k = usize::from(on && b.first == phase);
                 if m.0 != vis.lamps[k] {
                     m.0 = vis.lamps[k].clone();
                 }
+            }
+            if let Ok((glow, mut light, mut at)) = glows.get_mut(c) {
+                light.intensity = if on { GLOW_LM } else { 0.0 };
+                at.set_if_neq(glow.0[usize::from(!phase)]);
             }
         }
     }
@@ -1182,6 +1295,34 @@ fn flash(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// El foco del puente salta de lado con el destello, apunta hacia fuera y al suelo, y se apaga con la sirena.
+    #[test]
+    fn the_light_bar_throws_blue_light_to_one_side_and_the_other() {
+        let from = glow_from([Vec3::new(-0.4, 1.2, 0.1), Vec3::new(0.4, 1.2, 0.1)]);
+        for (at, side) in from.iter().zip([-1.0, 1.0]) {
+            let way = at.forward();
+            assert!(at.translation.x * side > 0.4 && way.x * side > 0.7 && way.y < -0.2 && way.z < 0.0, "{at:?}");
+        }
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f32(FLASH_PERIOD_S)))
+            .insert_resource(CarVisual::blank())
+            .add_systems(Update, flash);
+        let car = app.world_mut().spawn(PoliceCar::sent(0, 0, default())).with_children(|p| {
+            p.spawn(beacon_glow([Vec3::new(-0.4, 1.2, 0.1), Vec3::new(0.4, 1.2, 0.1)]));
+        }).id();
+        let look = |app: &mut App| {
+            app.update();
+            let (light, at) = app.world_mut().query::<(&SpotLight, &Transform)>().single(app.world()).unwrap();
+            (light.intensity, at.translation.x)
+        };
+        let (a, b) = (look(&mut app), look(&mut app));
+        assert_eq!((a.0, b.0), (GLOW_LM, GLOW_LM));
+        assert!(a.1 * b.1 < 0.0, "{a:?} {b:?}");
+        app.world_mut().get_mut::<PoliceCar>(car).unwrap().state = CarState::Leaving;
+        assert_eq!(look(&mut app).0, 0.0);
+    }
 
     #[test]
     fn runners_only_aim_when_close_enough_to_shoot() {

@@ -9,7 +9,6 @@
 use super::*;
 use crate::breakable::RestsOn;
 
-pub const CENTER: Vec2 = Vec2::new(388.0, 212.0);
 /// Cota de la isla sobre la que se apoya la primera hilada.
 const BASE_Y: f32 = 0.60;
 /// (ancho, alto, fondo, piezas a lo ancho) de cada hilada, de abajo arriba.
@@ -243,14 +242,14 @@ fn letter_panel(b: &Block, sgn: f32) -> Mesh {
 
 /// Bordillo de la lámina entre dos ángulos, con el canto superior redondeado,
 /// relativo a `base`.
-fn kerb(a0: f32, a1: f32, base: Vec3) -> Mesh {
+fn kerb(center: Vec2, a0: f32, a1: f32, base: Vec3) -> Mesh {
     // Perfil de fuera a dentro: (posición entre los dos óvalos, altura).
     const PROFILE: [(f32, f32); 7] = [(0.0, 0.0), (0.0, 0.38), (0.10, 0.45), (0.5, 0.47), (0.90, 0.45), (1.0, 0.38), (1.0, 0.0)];
     const STEPS: usize = 4;
     let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let at = |a: f32, (t, y): (f32, f32)| {
         let (rx, rz) = (16.5 - 0.95 * t, 10.1 - 0.85 * t);
-        Vec3::new(CENTER.x + rx * a.cos(), y, CENTER.y + rz * a.sin()) - base
+        Vec3::new(center.x + rx * a.cos(), y, center.y + rz * a.sin()) - base
     };
     let angle = |i: usize| a0 + (a1 - a0) * i as f32 / STEPS as f32;
     let mut run = 0.0;
@@ -287,11 +286,27 @@ fn kerb(a0: f32, a1: f32, base: Vec3) -> Mesh {
     textured_mesh(pos, nor, uv, idx)
 }
 
-pub(super) fn monument(b: &mut Builder) {
-    let (cx, cz) = (CENTER.x, CENTER.y);
+pub(super) fn monument(b: &mut Builder, center: Vec2, lettering: Option<&[String; 2]>) {
+    let (cx, cz) = (center.x, center.y);
     let origin = Vec3::new(cx, 0.0, cz);
     let stones = b.pal.caliza.clone();
-    let (soil, iron, letters) = (b.pal.soil.clone(), b.pal.iron.clone(), b.pal.letras.clone());
+    let (soil, iron, letters) = (
+        b.pal.soil.clone(),
+        b.pal.iron.clone(),
+        // Letras de metal: cara sur y cara norte.
+        lettering.map(|names| {
+            names.each_ref().map(|name| {
+                b.materials.add(StandardMaterial {
+                    base_color: Color::srgb(0.10, 0.09, 0.08),
+                    base_color_texture: Some(super::sign_texture(b.assets, name)),
+                    alpha_mode: AlphaMode::Mask(0.5),
+                    metallic: 0.6,
+                    perceptual_roughness: 0.55,
+                    ..default()
+                })
+            })
+        }),
+    );
 
     // Lámina de agua, isla de tierra y su cerco.
     let water = b.pal.agua_tex.clone();
@@ -310,7 +325,7 @@ pub(super) fn monument(b: &mut Builder) {
         let e = b.prop(PropKind::Stone, at, block.size.y, |b| {
             b.piece(rough_block(block, i as u32 * 101 + 9), &stone, Transform::from_translation(at));
             b.collider(at, block.size * 0.98);
-            if block.letters != 0.0 {
+            if let Some(letters) = letters.as_ref().filter(|_| block.letters != 0.0) {
                 // Tres láminas seguidas dan grueso al metal de las letras.
                 for k in 0..3 {
                     let out = Vec3::Z * block.letters * (0.05 + k as f32 * 0.016);
@@ -360,7 +375,7 @@ pub(super) fn monument(b: &mut Builder) {
         let (dx, dz) = (p1.0 - p0.0, p1.1 - p0.1);
         let stone = stones[i % 3].clone();
         b.prop(PropKind::Stone, base, 0.47, |b| {
-            b.piece(kerb(a0, a1, base), &stone, Transform::from_translation(base));
+            b.piece(kerb(center, a0, a1, base), &stone, Transform::from_translation(base));
             b.collider_rot(base + Vec3::Y * 0.23, Vec3::new(dx.hypot(dz), 0.46, 0.92), Quat::from_rotation_y(-dz.atan2(dx)));
         });
     }

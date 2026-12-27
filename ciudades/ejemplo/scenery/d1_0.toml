@@ -1,0 +1,109 @@
+# Lo que hay colocado en la ciudad de ejemplo (distrito 1, 0). Las casas en las que se entra no
+# están aquí: van en parcels/. Todas las piezas que existen: docs/CIUDADES.md.
+
+puddles = [[340.0, 176.0], [366.0, 206.0], [305.0, 190.0]]
+
+[grime]
+area = [269.0, 13.0, 512.0, 256.0]
+damp = 200
+gum = 300
+cracks = 80
+leaves = 80
+
+[[group]]
+name = "Casas de la manzana noroeste"
+pieces = [
+    { kind = "building", at = [280.5, 120.0], size = [15.0, 14.0], height = 13.0, style = "balcones", tone = "crema", tiled = true, detailed = ["south", "west"], party_walls = ["east"] },
+    { kind = "building", at = [371.5, 120.0], size = [39.0, 14.0], height = 16.0, style = "palma", tone = "sillar", tiled = true, detailed = ["south", "east"], variant = 1 },
+    { kind = "building", at = [302.0, 24.0], size = [58.0, 14.0], height = 13.0, style = "balcones", tone = "ocre", tiled = true, variant = 2 },
+    { kind = "building", at = [361.0, 24.0], size = [60.0, 14.0], height = 16.0, style = "moderna", tone = "blanco", variant = 3 },
+    { kind = "building", at = [280.0, 72.0], size = [14.0, 82.0], height = 15.0, style = "moderna", tone = "crema", variant = 4 },
+    { kind = "building", at = [384.0, 72.0], size = [14.0, 82.0], height = 14.0, style = "palma", tone = "rosa", tiled = true, detailed = ["east"], variant = 5 },
+]
+
+[[group]]
+name = "Casas de la manzana noreste"
+pieces = [
+    { kind = "building", at = [480.0, 120.0], size = [60.0, 14.0], height = 15.0, style = "balcones", tone = "sillar", tiled = true, detailed = ["south"], variant = 6 },
+    { kind = "building", at = [460.0, 24.0], size = [96.0, 14.0], height = 16.0, style = "moderna", tone = "ocre", variant = 7 },
+    { kind = "building", at = [417.0, 72.0], size = [14.0, 82.0], height = 13.0, style = "balcones", tone = "crema", tiled = true, detailed = ["west"], variant = 8 },
+]
+
+[[group]]
+name = "Casas al sur de la plaza y del parque"
+pieces = [
+    { kind = "building", at = [332.0, 247.0], size = [118.0, 14.0], height = 16.0, style = "palma", tone = "ocre", tiled = true, detailed = ["north"], variant = 9 },
+    { kind = "building", at = [280.0, 192.0], size = [14.0, 94.0], height = 14.0, style = "balcones", tone = "rosa", tiled = true, detailed = ["east"], variant = 10 },
+    { kind = "building", at = [458.0, 247.0], size = [98.0, 14.0], height = 15.0, style = "moderna", tone = "blanco", variant = 11 },
+]
+
+[[group]]
+name = "Plaza"
+pieces = [
+    { kind = "floor", area = [296.0, 156.0, 384.0, 232.0], top = 0.01, thickness = 0.04, finish = "slate" },
+    # Un modelo propio: models/arco.glb. Las cajas de `solid` son lo que choca.
+    { kind = "model", file = "arco.glb", at = [350.0, 190.0], solid = [{ center = [-2.2, 2.6, 0.0], size = [1.0, 4.8, 1.0] }, { center = [2.2, 2.6, 0.0], size = [1.0, 4.8, 1.0] }] },
+    { kind = "kiosk", at = [376.0, 206.0] },
+    { kind = "clock", at = [362.0, 160.0] },
+    { kind = "terrace", at = [300.0, 176.0], umbrella = true },
+    { kind = "terrace", at = [300.0, 183.0], umbrella = true },
+    { kind = "terrace", at = [300.0, 190.0], umbrella = true },
+    { kind = "bench", at = [340.0, 178.0] },
+    { kind = "bench", at = [360.0, 178.0] },
+    { kind = "bench", at = [340.0, 202.0], yaw_deg = 180.0 },
+    { kind = "bench", at = [360.0, 202.0], yaw_deg = 180.0 },
+    { kind = "lamp", at = [332.0, 170.0] },
+    { kind = "lamp", at = [368.0, 170.0] },
+    { kind = "lamp", at = [332.0, 210.0] },
+    { kind = "lamp", at = [368.0, 210.0] },
+    { kind = "bin", at = [328.0, 178.0] },
+    { kind = "bin", at = [372.0, 178.0] },
+    { kind = "planter", at = [343.0, 190.0], flower = true },
+    { kind = "planter", at = [357.0, 190.0], flower = true },
+]
+
+[[group]]
+name = "Árboles de la plaza"
+pieces = [
+    { kind = "ficus", at = [322.0, 164.0] },
+    { kind = "ficus", at = [340.0, 162.0], variant = 1 },
+    { kind = "ficus", at = [378.0, 164.0] },
+    { kind = "ficus", at = [380.0, 186.0], variant = 1 },
+    { kind = "ficus", at = [380.0, 226.0] },
+    { kind = "palm", at = [306.0, 160.0], height = 15.0 },
+    { kind = "palm", at = [300.0, 230.0], height = 17.0 },
+]
+
+[[group]]
+name = "Parque"
+pieces = [
+    { kind = "park", ground = [410.0, 156.0, 506.0, 234.0], lawns = [[414.0, 160.0, 502.0, 230.0]], paths = [[[414.0, 195.0], [450.0, 190.0], [502.0, 195.0]], [[450.0, 160.0], [450.0, 190.0], [456.0, 230.0]]], path_width = 2.6, no_grass = [[470.0, 200.0, 490.0, 218.0]] },
+    { kind = "playground", at = [480.0, 209.0] },
+    { kind = "plane_tree", at = [424.0, 168.0], height = 9.0 },
+    { kind = "plane_tree", at = [438.0, 176.0], height = 8.5 },
+    { kind = "plane_tree", at = [466.0, 172.0], height = 9.5 },
+    { kind = "plane_tree", at = [492.0, 178.0], height = 9.0 },
+    { kind = "ficus", at = [426.0, 214.0] },
+    { kind = "ficus", at = [440.0, 222.0], variant = 1 },
+    { kind = "bush", at = [418.0, 184.0] },
+    { kind = "bush", at = [470.0, 184.0], variant = 1, yaw_deg = 40.0 },
+    { kind = "bench", at = [446.8, 176.0], yaw_deg = 90.0 },
+    { kind = "bench", at = [454.0, 176.0], yaw_deg = -90.0 },
+    { kind = "lamp", at = [447.5, 186.0] },
+    { kind = "bin", at = [453.5, 186.0] },
+    { kind = "hedge", from = [413.0, 158.0], to = [446.0, 158.0], width = 0.95, height = 0.72, species = "green" },
+    { kind = "hedge", from = [454.0, 158.0], to = [503.0, 158.0], width = 0.95, height = 0.72, species = "green" },
+]
+
+[[group]]
+name = "Calle Mayor"
+pieces = [
+    { kind = "bus_shelter", at = [345.0, 143.2], yaw_deg = 180.0 },
+    { kind = "bus_shelter", at = [330.0, 128.8] },
+    { kind = "mast_lamp", at = [300.0, 143.5] },
+    { kind = "mast_lamp", at = [425.0, 143.5] },
+    { kind = "mast_lamp", at = [470.0, 143.5] },
+    { kind = "bollard", at = [386.5, 142.2] },
+    { kind = "bollard", at = [413.5, 142.2] },
+    { kind = "bin", at = [350.0, 143.0] },
+]

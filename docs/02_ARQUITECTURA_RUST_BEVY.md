@@ -44,7 +44,7 @@ open-city/
 | 6 | `city_physics` | `city_types`, `city_proto`, `city_sim`, `city_stream` | `avian3d`, `bevy-tnua`, `bevy-tnua-avian3d` |
 | 7 | `city_render` | `city_types`, `city_proto`, `city_sim`, `city_stream` | `bevy` (completo). Observa sin mutar el estado autoritativo |
 | 8 | `city_net` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `city_physics` | `lightyear` |
-| 9 | `city_tools` | `city_types`, `city_proto`, `city_procgen` | `gltf`, `clap` |
+| 9 | `city_tools` | `city_types`, `city_proto`, `city_sim`, `city_procgen` | `gltf`, `clap` |
 | 10 | `city_app` | Todos | `bevy` (incluido `bevy_audio`) |
 
 `city_procgen` no depende de Bevy. Así `city_tools` puede ejecutar el generador en CI (documento 05) y `city_stream` puede usarlo en tiempo de carga sin romper las reglas 3, 5 y 9.

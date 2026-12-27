@@ -12,7 +12,7 @@ use city_stream::*;
 use city_types::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/parcels/d0_0_m01_01");
+const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo/parcels/d0_0_m01_01");
 
 fn load() -> ParcelSim {
     let m = std::fs::read_to_string(format!("{DIR}/manifest.toml")).unwrap();

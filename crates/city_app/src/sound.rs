@@ -813,6 +813,13 @@ impl SoundBank {
     pub fn silent() -> Self {
         Self { clips: Vec::new(), master: 1.0, muted: true, enabled: true }
     }
+    /// Volumen general (0 a 1) y si está silenciado.
+    pub fn volume(&self) -> (f32, bool) {
+        (self.master, self.muted)
+    }
+    pub fn set_volume(&mut self, volume: f32, muted: bool) {
+        (self.master, self.muted) = (volume.clamp(0.0, 1.0), muted);
+    }
     pub fn is_enabled(&self) -> bool {
         self.enabled
     }
@@ -872,6 +879,9 @@ struct RubbleVoice;
 #[derive(Component)]
 struct SoundTtl(f32);
 
+/// Volumen general de fábrica.
+pub const DEFAULT_VOLUME: f32 = 0.8;
+
 pub struct SoundPlugin {
     /// `false` solo para tests sin salida de audio; en el juego manda
     /// `OC_SOUND=0`.
@@ -890,7 +900,7 @@ impl Plugin for SoundPlugin {
         let master = std::env::var("OC_VOLUME")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            .map_or(0.8, |v| v.clamp(0.0, 1.0));
+            .map_or(DEFAULT_VOLUME, |v| v.clamp(0.0, 1.0));
         app.add_audio_source::<SynthClip>()
             .init_resource::<Driving>()
             .add_message::<ShotFired>()
@@ -1443,6 +1453,18 @@ mod tests {
     }
     fn rms(buf: &[f32]) -> f32 {
         (buf.iter().map(|s| s * s).sum::<f32>() / buf.len() as f32).sqrt()
+    }
+
+    /// `OC_SONIDOS=<carpeta>`: deja ahí cada sonido (f32, mono, 44,1 kHz) para montar el tráiler.
+    #[test]
+    #[ignore = "solo escribe ficheros: lo llama tools/trailer/rueda.py --sonidos"]
+    fn manual_export_clips() {
+        let to = std::path::PathBuf::from(std::env::var("OC_SONIDOS").expect("OC_SONIDOS"));
+        std::fs::create_dir_all(&to).unwrap();
+        for clip in Clip::ALL {
+            let raw: Vec<u8> = clip.synth().iter().flat_map(|s| s.to_le_bytes()).collect();
+            std::fs::write(to.join(format!("{clip:?}.f32")), raw).unwrap();
+        }
     }
 
     #[test]

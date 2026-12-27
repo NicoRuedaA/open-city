@@ -1,5 +1,4 @@
-//! HUD y menús (MVP GTA punto 7, 2026-12-20): minimapa, vida, arma y
-//! munición, pausa con menú y guardado/carga de partida.
+//! HUD (MVP GTA punto 7, 2026-12-20): minimapa, vida, dinero, arma y munición.
 //!
 //! - **Marcador** (Nico, 2026-12-24, al estilo de los GTA clásicos): hora y
 //!   estrellas arriba a la izquierda, dinero y arma con sus balas arriba a la
@@ -23,48 +22,33 @@
 //!   vaciarse o con T. La reserva se compra en la armería; con todas las
 //!   armas (`OC_ARMAS=1` y las demos) no se acaba y se ve `/∞`.
 //!   La R sigue siendo apuntar, por eso recargar no va en la R.
-//! - **Pausa** (Esc o P): menú con Continuar, Guardar, Cargar y Salir al
-//!   escritorio (ratón o flechas + Intro). El juego se congela de verdad:
-//!   tiempo virtual y de física parados y sistemas de juego sin correr
-//!   (`not_paused`); solo viven el menú, la captura y el streaming.
-//! - **Guardado/carga** (F5/F9 o menú): `saves/partida.json` con posición
-//!   y orientación (yaw/pitch de cámara), vida, arma y cargadores, nivel
-//!   de búsqueda y última posición denunciada. El daño de edificios lo
-//!   sigue guardando el `ChunkSave` existente (`saves/chunk_*.ocsv`): el
-//!   mismo F5/F9 o el menú disparan los dos guardados. También van la hora,
-//!   el dinero y el chaleco (partidas viejas: los del arranque). Si guardas
-//!   conduciendo, al cargar apareces a pie junto a tu coche. También se
-//!   guarda el último coche que has conducido, con sus golpes y mejoras
-//!   ([`SavedCar`]); taxi, autobús y coches quemados, no.
 //!
-//! La fuente por defecto de Bevy no trae acentos ni ñ (se ven cajitas,
-//! comprobado en captura; ya pasaba con avisos antiguos): los textos
-//! visibles de este HUD van en ASCII («Plaza Espana», «busqueda»).
+//! La pausa y los demás menús están en `crate::menu`; guardar y cargar, en `crate::savegame`.
+//!
+//! La fuente que trae Bevy no tiene acentos ni ñ: [`spanish_font`] pone en su lugar la Fira Mono
+//! completa para todos los textos.
 //!
 //! Depuración declarada: `OC_HUD_DEMO=1` deja vida 72, rifle con 24 balas
 //! a los 2 s (capturas); `OC_HUD_DEMO=pause` además abre la pausa a los
 //! 4 s; `OC_HUD_DEMO=save-test` guarda un estado A, lo cambia a B, carga
 //! y registra si vuelve A (prueba real de guardado/carga en el log).
 
-use crate::blast::Wreck;
 use crate::driving::VehicleDamage;
 use crate::missions::{BestLap, Mission};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::digits::{spawn_digits, Digits};
 use crate::minimap::{spawn_minimap, MapMaterial};
 use crate::police::RespawnPoint;
-use crate::roadblock::Punctured;
-use crate::shop::{fit, Parts, Tuned, MAX_PART};
-use crate::traffic::{park_car, AiCar, CarLook, CarLooks};
+use crate::savegame::{LoadGameRequest, SaveGameRequest};
+use crate::traffic::AiCar;
 use crate::weapon::{Ammo, Explosion, GripState, WeaponKind, MAX_RESERVE};
 use crate::witness::Alert;
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use bevy::window::PrimaryWindow;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{handling::HandlingStyle, Vehicle, VehicleSpec};
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 pub const MAX_HEALTH: f32 = 100.0;
 pub const MAX_ARMOR: f32 = 100.0;
@@ -121,11 +105,10 @@ impl Clock {
     }
 }
 
-/// Pausa activa y opción del menú seleccionada.
+/// Juego parado porque hay un menú abierto. Lo decide `crate::menu`.
 #[derive(Resource, Debug, Default, Clone, Copy)]
 pub struct Paused {
     pub active: bool,
-    pub selected: usize,
 }
 
 /// Condición para los sistemas de juego: no corren en pausa. Sin recurso
@@ -138,13 +121,6 @@ pub fn is_paused(paused: &Option<Res<Paused>>) -> bool {
     paused.as_ref().is_some_and(|p| p.active)
 }
 
-/// Petición de guardar/cargar partida (menú de pausa). La escucha este
-/// módulo (jugador) y `main` (ChunkSave de edificios).
-#[derive(Message, Debug, Clone, Copy)]
-pub struct SaveGameRequest;
-#[derive(Message, Debug, Clone, Copy)]
-pub struct LoadGameRequest;
-
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
@@ -153,23 +129,15 @@ impl Plugin for HudPlugin {
             .init_resource::<Paused>()
             .init_resource::<Wallet>()
             .init_resource::<Clock>()
-            .init_resource::<MyCar>()
             .init_resource::<BestLap>()
             .init_resource::<Mission>()
             .add_plugins((crate::digits::DigitsPlugin, crate::minimap::MinimapPlugin))
-            .init_resource::<crate::shake::CameraShake>()
             .add_message::<Notice>()
             .add_message::<crate::people::PlayerHurt>()
-            .add_message::<SaveGameRequest>()
-            .add_message::<LoadGameRequest>()
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
                 (
-                    pause_input,
-                    apply_pause,
-                    remember_car,
-                    save_load,
                     health_system.after(crate::weapon::ExplosionSet),
                     hud_update,
                     scoreboard,
@@ -185,9 +153,6 @@ impl Plugin for HudPlugin {
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum HudText {
-    MenuSummary,
-    MenuStatus,
-    MenuShake,
     /// Velocidad y estado del vehículo; oculto a pie.
     Speed,
     /// Controles de lo que se está haciendo.
@@ -209,19 +174,6 @@ enum Figure {
 struct WeaponIcon;
 #[derive(Component)]
 struct DamageVignette;
-#[derive(Component)]
-struct PauseMenu;
-#[derive(Component, Clone, Copy, PartialEq, Eq)]
-enum MenuAction {
-    Resume,
-    Save,
-    Load,
-    Quit,
-    Shake,
-}
-#[derive(Component)]
-struct MenuButton(MenuAction);
-
 /// Fuente del juego: la Fira Mono completa en lugar del recorte que trae
 /// Bevy, que no tiene tildes ni eñes. Vale para todos los textos.
 pub fn spanish_font(app: &mut App) {
@@ -229,7 +181,7 @@ pub fn spanish_font(app: &mut App) {
     let _ = app.world_mut().resource_mut::<Assets<Font>>().insert(AssetId::default(), font);
 }
 
-fn text_node(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
+pub(crate) fn text_node(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
     (
         Text::new(s),
         TextFont {
@@ -243,7 +195,7 @@ fn text_node(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
 const HEALTH_RED: Color = Color::srgb(0.84, 0.03, 0.03);
 const MONEY_GREEN: Color = Color::srgb(0.25, 0.52, 0.19);
 const PANEL_BG: Color = Color::srgba(0.04, 0.06, 0.09, 0.78);
-const PANEL_BORDER: Color = Color::srgba(1.0, 1.0, 1.0, 0.22);
+pub(crate) const PANEL_BORDER: Color = Color::srgba(1.0, 1.0, 1.0, 0.22);
 
 fn spawn_hud(mut commands: Commands, assets: Res<AssetServer>, mut maps: ResMut<Assets<MapMaterial>>) {
     // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1`.
@@ -316,231 +268,6 @@ fn spawn_hud(mut commands: Commands, assets: Res<AssetServer>, mut maps: ResMut<
                 ));
             }
         });
-    spawn_pause_menu(&mut commands);
-}
-
-// ------------------------------------------------------------------ pausa
-
-const MENU_ACTIONS: [(MenuAction, &str); 5] = [
-    (MenuAction::Resume, "Continuar"),
-    (MenuAction::Save, "Guardar partida  (F5)"),
-    (MenuAction::Load, "Cargar partida  (F9)"),
-    (MenuAction::Shake, ""),
-    (MenuAction::Quit, "Salir al escritorio"),
-];
-
-fn spawn_pause_menu(commands: &mut Commands) {
-    commands
-        .spawn((
-            PauseMenu,
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(0.0),
-                top: Val::Px(0.0),
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.02, 0.03, 0.05, 0.62)),
-            Visibility::Hidden,
-            ZIndex(50),
-        ))
-        .with_children(|root| {
-            root.spawn((
-                Node {
-                    width: Val::Px(400.0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(10.0),
-                    padding: UiRect::all(Val::Px(22.0)),
-                    border: UiRect::all(Val::Px(1.0)),
-                    border_radius: BorderRadius::all(Val::Px(12.0)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgba(0.05, 0.07, 0.10, 0.94)),
-                BorderColor::all(PANEL_BORDER),
-            ))
-            .with_children(|p| {
-                p.spawn(text_node("PAUSA", 34.0, Color::srgb(0.97, 0.97, 0.95)));
-                p.spawn((
-                    HudText::MenuSummary,
-                    text_node("", 15.0, Color::srgba(1.0, 1.0, 1.0, 0.75)),
-                ));
-                for (action, label) in MENU_ACTIONS {
-                    p.spawn((
-                        MenuButton(action),
-                        bevy::ui_widgets::Button,
-                        bevy::ui_widgets::ActivateOnPress,
-                        Node {
-                            width: Val::Percent(100.0),
-                            padding: UiRect::axes(Val::Px(14.0), Val::Px(11.0)),
-                            border: UiRect::all(Val::Px(1.0)),
-                            border_radius: BorderRadius::all(Val::Px(8.0)),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.07)),
-                        BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.16)),
-                    ))
-                    .with_children(|b| {
-                        let mut text = b.spawn(text_node(label, 20.0, Color::srgb(0.96, 0.96, 0.94)));
-                        if action == MenuAction::Shake {
-                            text.insert(HudText::MenuShake);
-                        }
-                    });
-                }
-                p.spawn((
-                    HudText::MenuStatus,
-                    text_node("", 14.0, Color::srgb(0.65, 0.9, 0.65)),
-                ));
-                p.spawn(text_node(
-                    "Esc/P continuar - flechas/Intro/ratón",
-                    13.0,
-                    Color::srgba(1.0, 1.0, 1.0, 0.55),
-                ));
-            });
-        });
-}
-
-#[allow(clippy::too_many_arguments)]
-fn pause_input(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut paused: ResMut<Paused>,
-    mut buttons: Query<(
-        &MenuButton,
-        Option<&bevy::picking::hover::Hovered>,
-        Option<&bevy::ui::Pressed>,
-        &mut BackgroundColor,
-        &mut BorderColor,
-    )>,
-    mut prev_pressed: Local<Option<MenuAction>>,
-    mut save_req: MessageWriter<SaveGameRequest>,
-    mut load_req: MessageWriter<LoadGameRequest>,
-    mut exit: MessageWriter<AppExit>,
-    mut shake: ResMut<crate::shake::CameraShake>,
-    mut notice: MessageWriter<Notice>,
-) {
-    if keys.just_pressed(KeyCode::Escape) || keys.just_pressed(KeyCode::KeyP) {
-        paused.active = !paused.active;
-        if paused.active {
-            paused.selected = 0;
-        }
-        return;
-    }
-    if !paused.active {
-        return;
-    }
-    let n = MENU_ACTIONS.len();
-    if keys.just_pressed(KeyCode::ArrowDown) || keys.just_pressed(KeyCode::KeyS) {
-        paused.selected = (paused.selected + 1) % n;
-    }
-    if keys.just_pressed(KeyCode::ArrowUp) || keys.just_pressed(KeyCode::KeyW) {
-        paused.selected = (paused.selected + n - 1) % n;
-    }
-    let mut activate: Option<MenuAction> = None;
-    if keys.just_pressed(KeyCode::Enter) || keys.just_pressed(KeyCode::NumpadEnter) {
-        activate = Some(MENU_ACTIONS[paused.selected].0);
-    }
-    let mut pressed_now: Option<MenuAction> = None;
-    for (button, hovered, pressed, mut bg, mut border) in &mut buttons {
-        let i = MENU_ACTIONS
-            .iter()
-            .position(|(a, _)| *a == button.0)
-            .unwrap_or(0);
-        if hovered.is_some_and(|h| h.0) {
-            paused.selected = i;
-        }
-        if pressed.is_some() {
-            pressed_now = Some(button.0);
-            if *prev_pressed != Some(button.0) {
-                activate = Some(button.0);
-            }
-        }
-        let selected = paused.selected == i;
-        bg.0 = if selected {
-            Color::srgba(1.0, 0.82, 0.2, 0.28)
-        } else {
-            Color::srgba(1.0, 1.0, 1.0, 0.07)
-        };
-        *border = BorderColor::all(if selected {
-            Color::srgb(1.0, 0.82, 0.2)
-        } else {
-            Color::srgba(1.0, 1.0, 1.0, 0.16)
-        });
-    }
-    *prev_pressed = pressed_now;
-    *prev_pressed = pressed_now;
-    match activate {
-        Some(MenuAction::Resume) => paused.active = false,
-        Some(MenuAction::Save) => {
-            save_req.write(SaveGameRequest);
-        }
-        Some(MenuAction::Load) => {
-            load_req.write(LoadGameRequest);
-            paused.active = false;
-        }
-        Some(MenuAction::Shake) => {
-            notice.write(shake.toggle());
-        }
-        Some(MenuAction::Quit) => {
-            exit.write(AppExit::Success);
-        }
-        None => {}
-    }
-}
-
-/// Aplica la pausa al reloj virtual, al de física, al cursor y al menú.
-/// Solo en el cambio de estado: al arrancar no toca el cursor.
-fn apply_pause(
-    paused: Res<Paused>,
-    mut prev: Local<bool>,
-    mut virtual_time: ResMut<Time<Virtual>>,
-    mut physics_time: ResMut<Time<Physics>>,
-    mut menu: Query<&mut Visibility, With<PauseMenu>>,
-    mut crosshair: Query<&mut Visibility, (With<crate::weapon::Crosshair>, Without<PauseMenu>)>,
-    mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
-) {
-    if *prev == paused.active {
-        return;
-    }
-    *prev = paused.active;
-    if paused.active {
-        virtual_time.pause();
-        physics_time.pause();
-    } else {
-        virtual_time.unpause();
-        physics_time.unpause();
-    }
-    for mut v in &mut menu {
-        *v = if paused.active {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-    }
-    if paused.active {
-        for mut v in &mut crosshair {
-            *v = Visibility::Hidden;
-        }
-    }
-    if let Ok(mut c) = cursor.single_mut() {
-        if paused.active {
-            c.grab_mode = CursorGrabMode::None;
-            c.visible = true;
-        } else {
-            c.grab_mode = CursorGrabMode::Locked;
-            c.visible = false;
-        }
-    }
-    info!(
-        "pausa {}",
-        if paused.active {
-            "activada: juego congelado"
-        } else {
-            "desactivada"
-        }
-    );
 }
 
 // ------------------------------------------------------------- vida y HUD
@@ -679,7 +406,7 @@ fn health_system(
     }
     if health.hp <= 0.0 {
         // Muerte: reapareces a pie en el arranque, alerta a 0.
-        let at = respawn.map_or(Vec3::new(376.0, 0.15, 240.0), |r| r.0);
+        let at = respawn.map_or_else(|| crate::city::spot(crate::city::current().file.start.at, 0.15), |r| r.0);
         pt.translation = at + Vec3::Y * city_physics::character::FLOAT_HEIGHT_M;
         grace.start();
         if let Some(vel) = vel.as_deref_mut() {
@@ -703,37 +430,17 @@ fn health_system(
 fn hud_update(
     time: Res<Time>,
     health: Res<PlayerHealth>,
-    grip: Res<GripState>,
-    ammo: Res<Ammo>,
-    alert: Res<Alert>,
-    (driving, shake, slow, style): (Res<Driving>, Res<crate::shake::CameraShake>, Option<Res<crate::boost::SlowMotion>>, Option<Res<HandlingStyle>>),
-    cars: Query<(&Vehicle, &VehicleDamage, &VehicleSpec)>,
-    player: Query<&Transform, With<PlayerCharacter>>,
+    (driving, slow, style): (Res<Driving>, Option<Res<crate::boost::SlowMotion>>, Option<Res<HandlingStyle>>),
+    cars: Query<(&Vehicle, &VehicleDamage, &VehicleSpec, Option<&city_render::car_models::RealCar>)>,
     mut texts: Query<(&HudText, &mut Text, &mut Node)>,
     mut vignette: Query<&mut BackgroundColor, With<DamageVignette>>,
     mut last: Local<HashMap<&'static str, String>>,
 ) {
-    let hp = health.hp.round() as i32;
-    let zone = player
-        .single()
-        .map_or("Plaza España", |t| {
-            if t.translation.x >= 256.0 {
-                "Plaza España"
-            } else {
-                "Distrito piloto"
-            }
-        });
-    let summary = format!(
-        "{zone} - vida {hp} - {} {} - búsqueda {}/5",
-        grip.kind.short_label(),
-        ammo.mag[grip.kind.index()],
-        alert.0.level
-    );
-    let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg, spec)| {
+    let speed = driving.0.and_then(|e| cars.get(e).ok()).map_or(String::new(), |(v, dmg, spec, real)| {
         let drift = if v.drift > 0.5 && v.slip_ms.abs() > 2.6 { "  ¡derrape!" } else { "" };
         let gear = if v.gear < 0 { "R".to_string() } else { format!("{}ª", v.gear) };
         let style = if style.as_ref().is_some_and(|s| **s == HandlingStyle::Classic) { " | clásica" } else { "" };
-        format!("{}{style} | {gear} | estado {:.0}%{drift}", spec.name, dmg.health * 100.0)
+        format!("{}{style} | {gear} | estado {:.0}%{drift}", real.map_or(spec.name, |r| &r.0.file.name), dmg.health * 100.0)
     });
     // En cámara lenta la pantalla se queda limpia: solo su barra bajo el coche.
     let clean = driving.0.is_some() && slow.is_some_and(|s| s.active);
@@ -745,12 +452,9 @@ fn hud_update(
     } else {
         "1/2/3: arma - Clic derecho/R: apuntar - Clic izquierdo: disparar - T: recargar - E: abrir, comprar o aceptar - F: subir a un vehículo - Esc: pausa"
     };
-    let shake = format!("Sacudida de cámara: {}  (K)", if shake.enabled { "sí" } else { "no" });
-    let wanted: [(&'static str, HudText, String); 4] = [
+    let wanted: [(&'static str, HudText, String); 2] = [
         ("speed", HudText::Speed, speed),
         ("hints", HudText::Hints, hints.into()),
-        ("shake", HudText::MenuShake, shake),
-        ("summary", HudText::MenuSummary, summary),
     ];
     for (key, marker, value) in wanted {
         if last.get(key) != Some(&value) {
@@ -820,314 +524,6 @@ fn scoreboard(
         image.image = assets.load(format!("ui/{}.png", grip.kind.name()));
     }
 }
-
-// ---------------------------------------------------------- guardar/cargar
-
-/// Estado de partida guardado en `saves/partida.json`. El daño de
-/// edificios va aparte en el ChunkSave existente (mismo F5/F9/menú).
-#[derive(Debug, Clone, PartialEq)]
-pub struct SaveData {
-    pub pos: [f32; 3],
-    pub cam_yaw: f32,
-    pub cam_pitch: f32,
-    pub health: f32,
-    pub armor: f32,
-    pub money: u32,
-    pub clock_s: f32,
-    pub weapon: WeaponKind,
-    pub ammo: [u32; 3],
-    pub reserve: [u32; 3],
-    pub owned: [bool; 3],
-    pub alert_level: u8,
-    pub alert_pos: Option<[f32; 3]>,
-    /// Mejor vuelta de la contrarreloj (s).
-    pub best_lap_s: Option<f32>,
-    pub car: Option<SavedCar>,
-}
-
-/// Tu último coche, con sus golpes y sus mejoras.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SavedCar {
-    pub stock: VehicleSpec,
-    pub look: CarLook,
-    pub parts: Parts,
-    pub health: f32,
-    pub flat: bool,
-    pub pos: [f32; 3],
-    /// Hacia dónde mira (x, z).
-    pub dir: [f32; 2],
-}
-
-impl SavedCar {
-    fn to_json(&self) -> serde_json::Value {
-        let p = self.parts;
-        serde_json::json!({
-            "model": self.stock.name, "color": self.look.color, "id": self.look.id,
-            "parts": [p.engine, p.tyres, p.armour, p.nitro],
-            "health": self.health, "flat": self.flat, "pos": self.pos, "dir": self.dir,
-        })
-    }
-
-    fn from_json(v: &serde_json::Value) -> Option<Self> {
-        let numbers = |k: &str, n: usize| v.get(k)?.as_array().filter(|a| a.len() == n)?.iter().map(|x| x.as_f64().map(|x| x as f32)).collect::<Option<Vec<f32>>>();
-        let model = v.get("model")?.as_str()?;
-        let stock = [VehicleSpec::COMPACT, VehicleSpec::SEDAN, VehicleSpec::SUV, VehicleSpec::SPORT].into_iter().find(|s| s.name == model)?;
-        let (parts, pos, dir) = (numbers("parts", 4)?, numbers("pos", 3)?, numbers("dir", 2)?);
-        let level = |i: usize| (parts[i].max(0.0) as u8).min(MAX_PART);
-        Some(Self {
-            stock,
-            look: CarLook { color: v.get("color")?.as_u64()? as usize, id: v.get("id")?.as_u64()? as usize },
-            parts: Parts { engine: level(0), tyres: level(1), armour: level(2), nitro: level(3) },
-            health: (v.get("health")?.as_f64()? as f32).clamp(0.05, 1.0),
-            flat: v.get("flat")?.as_bool()?,
-            pos: [pos[0], pos[1], pos[2]],
-            dir: [dir[0], dir[1]],
-        })
-    }
-}
-
-/// Último coche conducido: es el que se guarda.
-#[derive(Resource, Debug, Default)]
-pub struct MyCar(pub Option<Entity>);
-
-fn remember_car(driving: Res<Driving>, mut mine: ResMut<MyCar>) {
-    if driving.0.is_some() && mine.0 != driving.0 {
-        mine.0 = driving.0;
-    }
-}
-
-pub fn save_file() -> PathBuf {
-    PathBuf::from("saves").join("partida.json")
-}
-
-impl SaveData {
-    pub fn to_json(&self) -> String {
-        serde_json::json!({
-            "version": 1,
-            "pos": self.pos,
-            "cam_yaw": self.cam_yaw,
-            "cam_pitch": self.cam_pitch,
-            "health": self.health,
-            "armor": self.armor,
-            "money": self.money,
-            "clock_s": self.clock_s,
-            "weapon": self.weapon.name(),
-            "ammo": self.ammo,
-            "reserve": self.reserve,
-            "owned": self.owned,
-            "alert_level": self.alert_level,
-            "alert_pos": self.alert_pos,
-            "best_lap_s": self.best_lap_s,
-            "car": self.car.as_ref().map(SavedCar::to_json),
-        })
-        .to_string()
-    }
-
-    pub fn from_json(s: &str) -> Option<Self> {
-        let v: serde_json::Value = serde_json::from_str(s).ok()?;
-        if v.get("version")?.as_u64()? != 1 {
-            return None;
-        }
-        let arr3 = |k: &str| -> Option<[f32; 3]> {
-            let a = v.get(k)?.as_array()?;
-            if a.len() != 3 {
-                return None;
-            }
-            Some([
-                a[0].as_f64()? as f32,
-                a[1].as_f64()? as f32,
-                a[2].as_f64()? as f32,
-            ])
-        };
-        let ammo_a = v.get("ammo")?.as_array()?;
-        if ammo_a.len() != 3 {
-            return None;
-        }
-        let mut ammo = [0u32; 3];
-        for (i, a) in ammo_a.iter().enumerate() {
-            ammo[i] = a.as_u64()? as u32;
-        }
-        // Partidas de antes de la armería: se quedan con todas las armas.
-        let list = |k: &str| v.get(k).and_then(|a| a.as_array()).filter(|a| a.len() == 3);
-        let reserve = list("reserve").map_or([MAX_RESERVE; 3], |a| std::array::from_fn(|i| a[i].as_u64().unwrap_or(0).min(MAX_RESERVE as u64) as u32));
-        let owned = list("owned").map_or([true; 3], |a| std::array::from_fn(|i| a[i].as_bool().unwrap_or(false)));
-        Some(Self {
-            pos: arr3("pos")?,
-            cam_yaw: v.get("cam_yaw")?.as_f64()? as f32,
-            cam_pitch: v.get("cam_pitch")?.as_f64()? as f32,
-            health: (v.get("health")?.as_f64()? as f32).clamp(1.0, MAX_HEALTH),
-            armor: v.get("armor").and_then(|a| a.as_f64()).map_or(MAX_ARMOR, |a| (a as f32).clamp(0.0, MAX_ARMOR)),
-            money: v.get("money").and_then(|m| m.as_u64()).map_or(Wallet::default().0, |m| m.min(u32::MAX as u64) as u32),
-            clock_s: v.get("clock_s").and_then(|c| c.as_f64()).map_or(Clock::default().0, |c| (c as f32).rem_euclid(86_400.0)),
-            weapon: WeaponKind::from_name(v.get("weapon")?.as_str()?)?,
-            ammo,
-            reserve,
-            owned,
-            best_lap_s: v.get("best_lap_s").and_then(|b| b.as_f64()).map(|b| b as f32),
-            car: v.get("car").and_then(SavedCar::from_json),
-            alert_level: (v.get("alert_level")?.as_u64()? as u8).min(5),
-            alert_pos: match v.get("alert_pos") {
-                Some(serde_json::Value::Null) | None => None,
-                Some(_) => Some(arr3("alert_pos")?),
-            },
-        })
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn save_load(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut save_req: MessageReader<SaveGameRequest>,
-    mut load_req: MessageReader<LoadGameRequest>,
-    mut commands: Commands,
-    mut driving: ResMut<Driving>,
-    (mut health, mut wallet, mut clock): (ResMut<PlayerHealth>, ResMut<Wallet>, ResMut<Clock>),
-    mut grip: ResMut<GripState>,
-    mut ammo: ResMut<Ammo>,
-    mut alert: ResMut<Alert>,
-    mut player: Query<
-        (
-            Entity,
-            &mut Transform,
-            &mut Visibility,
-            Option<&mut LinearVelocity>,
-        ),
-        With<PlayerCharacter>,
-    >,
-    cars: Query<(&Transform, &VehicleSpec, Option<&VehicleDamage>, Option<&CarLook>, Option<&Tuned>, Option<&Punctured>), (With<Vehicle>, Without<Wreck>, Without<PlayerCharacter>)>,
-    (mut mine, mut best, mut mission, looks, materials): (ResMut<MyCar>, ResMut<BestLap>, ResMut<Mission>, Option<ResMut<CarLooks>>, Option<ResMut<Assets<StandardMaterial>>>),
-    mut cam: Query<&mut MainCamera>,
-    mut notice: MessageWriter<Notice>,
-    mut menu_status: Query<(&HudText, &mut Text)>,
-) {
-    let do_save = keys.just_pressed(KeyCode::F5) || save_req.read().count() > 0;
-    let do_load = keys.just_pressed(KeyCode::F9) || load_req.read().count() > 0;
-    if !do_save && !do_load {
-        return;
-    }
-    let mut status = String::new();
-    if do_save {
-        if let Ok((_, pt, _, _)) = player.single() {
-            // Conduciendo se guarda el punto del coche; al cargar, a pie.
-            let pos = driving
-                .0
-                .and_then(|e| cars.get(e).ok())
-                .map_or(pt.translation, |c| c.0.translation - c.0.rotation * Vec3::X * 2.0);
-            let car = mine.0.and_then(|e| cars.get(e).ok()).and_then(|(t, spec, dmg, look, tuned, flat)| {
-                let whole = flat.map_or(*spec, |f| f.whole());
-                let (stock, parts) = tuned.map_or((whole, Parts::default()), |t| (t.stock, t.parts));
-                let dir = (t.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
-                Some(SavedCar { stock, look: *look?, parts, health: dmg.map_or(1.0, |d| d.health), flat: flat.is_some(), pos: (t.translation - Vec3::Y * spec.rest_y_m).to_array(), dir: [dir.x, dir.z] })
-            });
-            let (yaw, pitch) = cam.single().map_or((0.0, -0.2), |c| (c.yaw, c.pitch));
-            let data = SaveData {
-                pos: [pos.x, pos.y.max(0.15), pos.z],
-                cam_yaw: yaw,
-                cam_pitch: pitch,
-                health: health.hp,
-                armor: health.armor,
-                money: wallet.0,
-                clock_s: clock.0,
-                weapon: grip.kind,
-                ammo: ammo.mag,
-                reserve: ammo.reserve,
-                owned: ammo.owned,
-                alert_level: alert.0.level,
-                alert_pos: alert.0.last_position,
-                best_lap_s: best.0,
-                car,
-            };
-            let path = save_file();
-            let result = std::fs::create_dir_all(path.parent().unwrap())
-                .and_then(|()| std::fs::write(&path, data.to_json()));
-            status = match result {
-                Ok(()) => format!(
-                    "Partida guardada en {}: ({:.0}, {:.0}), vida {:.0}, {} {} balas, búsqueda {}/5",
-                    path.display(),
-                    pos.x,
-                    pos.z,
-                    health.hp,
-                    grip.kind.short_label(),
-                    ammo.mag[grip.kind.index()],
-                    alert.0.level
-                ),
-                Err(e) => format!("No se pudo guardar {}: {e}", path.display()),
-            };
-        }
-    }
-    if do_load {
-        let path = save_file();
-        let data = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|s| SaveData::from_json(&s));
-        match data {
-            Some(d) => {
-                if let Ok((pe, mut pt, mut vis, vel)) = player.single_mut() {
-                    // A pie siempre al cargar (el coche no persiste).
-                    driving.0 = None;
-                    *vis = Visibility::Inherited;
-                    commands
-                        .entity(pe)
-                        .remove::<(RigidBodyDisabled, ColliderDisabled)>();
-                    pt.translation = Vec3::new(d.pos[0], d.pos[1] + 0.5, d.pos[2]);
-                    pt.rotation = Quat::from_rotation_y(d.cam_yaw);
-                    if let Some(mut vel) = vel {
-                        vel.0 = Vec3::ZERO;
-                    }
-                }
-                if let Ok(mut c) = cam.single_mut() {
-                    c.yaw = d.cam_yaw;
-                    c.pitch = d.cam_pitch;
-                }
-                (health.hp, health.armor) = (d.health, d.armor);
-                (wallet.0, clock.0) = (d.money, d.clock_s);
-                // Sin regeneracion inmediata al cargar: cuenta desde ahora.
-                health.since_damage_s = 0.0;
-                grip.kind = d.weapon;
-                (ammo.mag, ammo.reserve, ammo.owned) = (d.ammo, d.reserve, d.owned);
-                ammo.reloading = None;
-                best.0 = d.best_lap_s;
-                // Un encargo a medias no se guarda: se pierde sin cobrar.
-                if let Some(m) = &mut mission.0 {
-                    m.left_s = 0.0;
-                }
-                if let (Some(c), Some(mut looks), Some(mut materials)) = (&d.car, looks, materials) {
-                    if let Some(old) = mine.0.filter(|e| cars.contains(*e)) {
-                        commands.entity(old).despawn();
-                    }
-                    let e = park_car(&mut commands, &mut looks, &mut materials, c.stock, c.look, Vec3::from(c.pos).max(Vec3::new(f32::MIN, 0.02, f32::MIN)), Vec3::new(c.dir[0], 0.0, c.dir[1]).normalize_or(Vec3::NEG_Z));
-                    let (mut spec, mut dmg) = (c.stock, VehicleDamage::at(c.health));
-                    fit(&mut commands, e, Tuned { stock: c.stock, parts: c.parts }, &mut spec, &mut dmg, c.flat);
-                    commands.entity(e).insert((spec, dmg));
-                    mine.0 = Some(e);
-                }
-                alert.0.level = d.alert_level;
-                alert.0.last_position = d.alert_pos;
-                status = format!(
-                    "Partida cargada de {}: ({:.0}, {:.0}), vida {:.0}, {} {} balas, búsqueda {}/5",
-                    path.display(),
-                    d.pos[0],
-                    d.pos[2],
-                    d.health,
-                    d.weapon.short_label(),
-                    d.ammo[d.weapon.index()],
-                    d.alert_level
-                );
-            }
-            None => status = format!("No hay partida valida en {}", path.display()),
-        }
-    }
-    if !status.is_empty() {
-        info!("{status}");
-        notice.write(Notice(status.clone()));
-        for (m, mut t) in &mut menu_status {
-            if *m == HudText::MenuStatus {
-                t.0 = status.clone();
-            }
-        }
-    }
-}
-
 // ------------------------------------------------------------------- demo
 
 /// Depuración declarada para capturas y prueba de guardado (cabecera).
@@ -1139,7 +535,7 @@ fn hud_demo(
     mut grip: ResMut<GripState>,
     mut ammo: ResMut<Ammo>,
     mut alert: ResMut<Alert>,
-    mut paused: ResMut<Paused>,
+    mut menu: ResMut<crate::menu::Menu>,
     mut player: Query<&mut Transform, With<PlayerCharacter>>,
     mut cam: Query<&mut MainCamera>,
     mut save_req: MessageWriter<SaveGameRequest>,
@@ -1161,7 +557,7 @@ fn hud_demo(
             }
             if mode == "pause" && *stage == 1 && t >= 4.0 {
                 *stage = 2;
-                paused.active = true;
+                menu.open(crate::menu::Screen::Pause);
                 info!("OC_HUD_DEMO: pausa abierta para la captura");
             }
         }
@@ -1231,53 +627,6 @@ fn hud_demo(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn save_roundtrip() {
-        let d = SaveData {
-            pos: [388.0, 0.15, 238.0],
-            cam_yaw: 0.5,
-            cam_pitch: -0.15,
-            health: 64.0,
-            armor: 35.0,
-            money: 1250,
-            clock_s: 3600.0,
-            weapon: WeaponKind::Pistol,
-            ammo: [0, 17, 9],
-            reserve: [2, 60, 48],
-            owned: [true, false, true],
-            alert_level: 2,
-            alert_pos: Some([388.0, 0.0, 238.0]),
-            best_lap_s: Some(48.5),
-            car: Some(SavedCar {
-                stock: VehicleSpec::SPORT,
-                look: CarLook { color: 4, id: 13 },
-                parts: Parts { engine: 2, tyres: 1, armour: 3, nitro: 0 },
-                health: 0.5,
-                flat: true,
-                pos: [360.0, 0.0, 182.0],
-                dir: [1.0, 0.0],
-            }),
-        };
-        assert_eq!(SaveData::from_json(&d.to_json()), Some(d));
-    }
-
-    #[test]
-    fn save_rejects_garbage_and_clamps() {
-        assert_eq!(SaveData::from_json("no es json"), None);
-        assert_eq!(SaveData::from_json(r#"{"version":2}"#), None);
-        let d = SaveData::from_json(
-            r#"{"version":1,"pos":[1,2,3],"cam_yaw":0,"cam_pitch":0,"health":999,"weapon":"rifle","ammo":[1,30,12],"alert_level":9,"alert_pos":null}"#,
-        )
-        .expect("válido");
-        assert_eq!(d.health, MAX_HEALTH);
-        assert_eq!(d.alert_level, 5);
-        assert_eq!(d.alert_pos, None);
-        // Partida de antes de que hubiera chaleco, dinero y hora.
-        assert_eq!((d.armor, d.money, d.clock_s), (MAX_ARMOR, Wallet::default().0, Clock::default().0));
-        // Y de antes de la armería: con todas las armas y sin coche.
-        assert_eq!((d.owned, d.reserve, d.best_lap_s, d.car), ([true; 3], [MAX_RESERVE; 3], None, None));
-    }
 
     #[test]
     fn clock_reads_in_twelve_hours() {

@@ -21,14 +21,14 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var relief_map: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var arm_map: texture_2d_array<f32>;
 
-const GLASS: i32 = 7;
+const PLAIN: i32 = 7;
 const EARTH: i32 = 4;
 const TILE: i32 = 5;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr = pbr_input_from_standard_material(in, is_front);
-    var tint = vec4(1.0, 1.0, 1.0, 8.0);
+    var tint = vec4(1.0, 1.0, 1.0, 7.0);
     @if(VERTEX_COLORS) {
         tint = in.color;
     }
@@ -39,7 +39,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let px = dpdx(in.world_position.xyz);
     let py = dpdy(in.world_position.xyz);
     var color = tint.rgb;
-    if (layer < GLASS) {
+    if (layer < PLAIN) {
         // La media de la capa (su versión más pequeña) da el tono exacto.
         let mean = textureSampleLevel(albedo_map, map_sampler, vec2(0.5), layer, 12.0).rgb;
         color *= textureSampleGrad(albedo_map, map_sampler, uv, layer, ux, uy).rgb / max(mean, vec3(0.02));
@@ -59,9 +59,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             let dust = smoothstep(0.55, 0.98, pbr.N.y) * select(0.38, 0.15, layer == TILE) * arm.r;
             color = mix(color, vec3(0.36, 0.33, 0.29), dust);
         }
-    } else if (layer == GLASS) {
-        pbr.material.perceptual_roughness = 0.08;
-        pbr.material.reflectance = vec3(0.6);
     }
     pbr.material.base_color = vec4(color, 1.0);
     @if(PREPASS_PIPELINE)

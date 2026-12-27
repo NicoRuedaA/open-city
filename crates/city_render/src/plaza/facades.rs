@@ -268,9 +268,13 @@ impl Builder<'_, '_, '_> {
     }
 
     /// Medianera: el muro del vecino que queda a la vista cuando cae el edificio pegado a él, con
-    /// la huella de sus pisos (pinturas, azulejo, forjados cortados, tabiques y escalera). Mira al
-    /// norte, entre `x.0` y `x.1`, en la cara `z`; `floors` son las alturas de planta.
-    pub(super) fn party_wall(&mut self, x: (f32, f32), z: f32, floors: &[f32], seed: u32) {
+    /// la huella de sus pisos (pinturas, azulejo, forjados cortados, tabiques y escalera). Cubre el
+    /// lado `front`; `floors` son las alturas de planta.
+    pub(super) fn party_wall(&mut self, front: &Front, floors: &[f32], seed: u32) {
+        // Se levanta mirando a -Z con la cara en el origen, y luego se lleva a su sitio.
+        let x = (-front.width / 2.0, front.width / 2.0);
+        let face = front.mid - front.out * (HALF_WALL + 0.01);
+        let place = Transform::from_xyz(face.x, 0.0, face.y).with_rotation(Quat::from_rotation_y((-front.out.x).atan2(-front.out.y)));
         let mut k = seed.wrapping_mul(131);
         let mut rnd = || {
             k += 1;
@@ -281,7 +285,7 @@ impl Builder<'_, '_, '_> {
         // Pieza pegada a la cara: `u` a lo largo, alturas y lo que sobresale.
         let mut stick = |m: usize, u: (f32, f32), y: (f32, f32), out: f32| {
             if u.1 - u.0 > 0.01 && y.1 - y.0 > 0.01 {
-                parts.push((m, Vec3::new((u.0 + u.1) / 2.0, (y.0 + y.1) / 2.0, z - out / 2.0), Vec3::new(u.1 - u.0, y.1 - y.0, out)));
+                parts.push((m, Vec3::new((u.0 + u.1) / 2.0, (y.0 + y.1) / 2.0, -out / 2.0), Vec3::new(u.1 - u.0, y.1 - y.0, out)));
             }
         };
         let top: f32 = floors.iter().sum();
@@ -368,7 +372,7 @@ impl Builder<'_, '_, '_> {
         }
         for (mesh, material) in merged.into_iter().zip(materials) {
             if let Some(mesh) = mesh {
-                self.piece(mesh, &material, Transform::IDENTITY);
+                self.piece(mesh, &material, place);
             }
         }
     }

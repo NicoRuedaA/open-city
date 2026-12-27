@@ -16,6 +16,12 @@ use city_physics::vehicle::*;
 use city_sim::traffic::{LaneGraph, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use std::time::Duration;
 
+/// Las calles a mano de la ciudad de ejemplo.
+fn streets() -> LaneGraph {
+    city_proto::city::open(&["ejemplo".into()]);
+    LaneGraph::of(&city_proto::city::current().zones[1])
+}
+
 /// Calle con un vehículo del tráfico parado y el jugador en `feet`, en el sistema del vehículo.
 fn street(size: Vec3, y: f32, feet: Vec3) -> (App, Entity, Transform) {
     let mut app = App::new();
@@ -29,7 +35,7 @@ fn street(size: Vec3, y: f32, feet: Vec3) -> (App, Entity, Transform) {
         .add_message::<Crime>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 60.0)))
         .add_systems(Update, (enter_exit_vehicle, leave_wreck, right_overturned).chain());
-    let sim = TrafficSim::new(LaneGraph::plaza(), 1, 7);
+    let sim = TrafficSim::new(streets(), 1, 7);
     let (id, (c, d)) = (sim.vehicles[0].id, sim.pose(&sim.vehicles[0]));
     app.insert_resource(Traffic(vec![sim]));
     let at = Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y);

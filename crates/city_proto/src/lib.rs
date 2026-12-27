@@ -1,6 +1,8 @@
 //! Esquemas de serialización (documento 02 §3, regla 2).
 
 pub mod budgets;
+pub mod cars;
+pub mod city;
 pub mod delta_io;
 pub mod district;
 pub mod manifest;

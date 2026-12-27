@@ -27,7 +27,9 @@ uso/año/plantas, azotea plana con peto en bloques altos, teja solo en
 bajos/históricos, persianas verdes en el frente viejo y negras en el Términus.
 Limitaciones: la planta está comprimida en el distrito de 256 m (el entorno
 real mide ~420x330 m), las posiciones no son georreferenciadas exactas, el
-interior es cascarón con escalera a la planta 1 y quedan fuera el grafo de
+interior es cascarón con escalera a la planta 1 (despejada desde la v17 del
+generador: ni tabiques ni muebles en medio, y salida abierta al piso; desde la
+v18 sus ventanas dejan ver la calle en esas dos plantas) y quedan fuera el grafo de
 tráfico/peatones de la plaza y los props de Nico (licencia Meshy).
 Para verlo: `cargo run -p city_app` arranca ya en la plaza, al sur del
 monumento mirando al norte; la parcela piloto antigua queda en
@@ -139,7 +141,7 @@ con un tipo de parcela nuevo.
 ## 3. Herramienta: `city_tools import`
 
 ```bash
-city_tools import --bbox <lon,lat,lon,lat> --district 1 --seed <n> --out assets/parcels/
+city_tools import --bbox <lon,lat,lon,lat> --district 1 --seed <n> --out ciudades/<ciudad>/parcels/
 ```
 
 Descarga INSPIRE BU del bbox (con caché local; el servicio no está para volcados),

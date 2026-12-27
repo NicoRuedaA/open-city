@@ -18,7 +18,7 @@ pub const UNLOAD_RADIUS_M: f32 = 288.0;
 /// Parcela disponible en disco.
 #[derive(Debug, Clone)]
 pub struct CatalogEntry {
-    /// Carpeta bajo `assets/parcels`.
+    /// Carpeta bajo `parcels/` de la ciudad.
     pub folder: String,
     pub placement: ParcelPlacement,
     /// Carpeta de los `.glb` relativa a `assets/`: `parcels/<folder>` (manual) o

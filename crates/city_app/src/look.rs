@@ -10,6 +10,7 @@
 //! diferido, así que todos los materiales opacos van por ahí, también los
 //! propios (`water`, `glass`, `lawn`, `rubble`).
 //!
+//! Los efectos de la cámara los pone y los quita `crate::quality` según los ajustes.
 //! Para comparar: `OC_REFLEJOS=0`, `OC_CONTACTO=0`, `OC_DESENFOQUE=0`,
 //! `OC_SSAO=0`, `OC_TAA=0`, `OC_SIN_PREPASO=1`.
 
@@ -36,7 +37,8 @@ const MID_GREY: f32 = 0.18;
 const SHUTTER_ON_FOOT: f32 = 0.18;
 const SHUTTER_DRIVING: f32 = 0.5;
 
-fn on(var: &str) -> bool {
+/// `VAR=0` apaga un efecto, diga lo que diga la calidad.
+pub(crate) fn on(var: &str) -> bool {
     std::env::var(var).map_or(true, |v| v != "0")
 }
 
@@ -113,45 +115,39 @@ pub fn dress_camera(commands: &mut Commands, camera: Entity, assets: &AssetServe
     if std::env::var_os("OC_SIN_PREPASO").is_none() {
         commands.entity(camera).insert(DepthPrepass);
     }
-    // Sombra fina donde dos cosas se tocan: letras, piedras, setos, zapatos.
-    if on("OC_CONTACTO") {
-        commands.entity(camera).insert(ContactShadows { linear_steps: 16, thickness: 0.08, length: 0.25 });
-    }
-    if on("OC_REFLEJOS") {
-        commands.entity(camera).insert((
-            bevy::core_pipeline::prepass::DeferredPrepass,
-            ScreenSpaceReflections {
-                // También lo muy pulido: el agua y las lunas de las tiendas.
-                min_perceptual_roughness: 0.0..0.0,
-                max_perceptual_roughness: 0.5..0.65,
-                linear_steps: 14,
-                linear_march_exponent: 1.5,
-                bisection_steps: 5,
-                use_secant: true,
-                thickness: 0.4,
-                edge_fadeout: 0.0..0.08,
-            },
-        ));
-    }
-    if on("OC_DESENFOQUE") {
-        commands.entity(camera).insert(MotionBlur { shutter_angle: SHUTTER_ON_FOOT, samples: 6 });
-    }
-    // Sombra ambiental (SSAO): asienta los escombros en el suelo. Obliga a
-    // cambiar el suavizado de bordes MSAA por otro, igual que los reflejos.
+    // Los reflejos y las sombras finas no se llevan con el suavizado MSAA.
     commands.entity(camera).insert(bevy::render::view::Msaa::Off);
-    if on("OC_SSAO") {
-        commands.entity(camera).insert(ScreenSpaceAmbientOcclusion { radius: 1.3, constant_object_thickness: 0.5, ..default() });
+    if on("OC_REFLEJOS") {
+        commands.entity(camera).insert(bevy::core_pipeline::prepass::DeferredPrepass);
     }
-    // Suavizado que promedia varios fotogramas: quita el parpadeo de rejas y
-    // ventanas lejanas y el grano de los reflejos.
-    if on("OC_TAA") {
-        commands.entity(camera).insert((
-            bevy::anti_alias::taa::TemporalAntiAliasing::default(),
-            bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening { sharpening_strength: 0.35, ..default() },
-        ));
-    } else {
-        commands.entity(camera).insert(bevy::anti_alias::fxaa::Fxaa::default());
+}
+
+/// Sombra fina donde dos cosas se tocan: letras, piedras, setos, zapatos.
+pub(crate) fn contact_shadows() -> ContactShadows {
+    ContactShadows { linear_steps: 16, thickness: 0.08, length: 0.25 }
+}
+
+pub(crate) fn reflections() -> ScreenSpaceReflections {
+    ScreenSpaceReflections {
+        // También lo muy pulido: el agua y las lunas de las tiendas.
+        min_perceptual_roughness: 0.0..0.0,
+        max_perceptual_roughness: 0.5..0.65,
+        linear_steps: 14,
+        linear_march_exponent: 1.5,
+        bisection_steps: 5,
+        use_secant: true,
+        thickness: 0.4,
+        edge_fadeout: 0.0..0.08,
     }
+}
+
+pub(crate) fn motion_blur() -> MotionBlur {
+    MotionBlur { shutter_angle: SHUTTER_ON_FOOT, samples: 6 }
+}
+
+/// Sombra ambiental (SSAO): asienta los escombros en el suelo.
+pub(crate) fn ambient_occlusion() -> ScreenSpaceAmbientOcclusion {
+    ScreenSpaceAmbientOcclusion { radius: 1.3, constant_object_thickness: 0.5, ..default() }
 }
 
 fn shutter(driving: Res<Driving>, mut cam: Query<&mut MotionBlur, With<MainCamera>>) {

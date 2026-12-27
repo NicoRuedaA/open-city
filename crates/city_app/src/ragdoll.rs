@@ -193,6 +193,13 @@ impl Body {
         self.tone_s = if dice(3) < 0.5 { [hold, hold * weak] } else { [hold * weak, hold] };
     }
 
+    /// Lo pone a dar vueltas (rad/s) alrededor de las caderas.
+    fn tumble(&mut self, spin: Vec3) {
+        for i in 0..N {
+            self.before[i] -= spin.cross(self.at[i] - self.at[PELVIS]) * STEP_S;
+        }
+    }
+
     fn trunks(&self) -> (Quat, Quat) {
         (trunk(&self.at, self.at[12] - self.at[9]), trunk(&self.at, self.at[6] - self.at[3]))
     }
@@ -509,7 +516,7 @@ fn start(
     time: Res<Time>,
     mut pace: Local<Pace>,
     walking: Query<(Entity, &Transform), (With<RocketboxAvatar>, Without<KnockedDown>)>,
-    fallen: Query<(Entity, &KnockedDown), (With<RocketboxAvatar>, Without<Ragdoll>)>,
+    fallen: Query<(Entity, &KnockedDown, Option<&crate::pedestrian::Launched>), (With<RocketboxAvatar>, Without<Ragdoll>)>,
     children: Query<&Children>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
@@ -524,7 +531,7 @@ fn start(
             *own = (t.translation, own.1.lerp((t.translation - own.0).with_y(0.0) / dt, 0.3));
         }
     }
-    for (e, kd) in &fallen {
+    for (e, kd, launched) in &fallen {
         let bones = find_bones(e, &children, &names);
         let global = |n: &str| bones.get(n).and_then(|b| globals.get(*b).ok());
         // Lejos o recién aparecido, el modelo puede no estar aún: cae como antes.
@@ -536,7 +543,10 @@ fn start(
         // Más de 6 m/s es un salto de sitio, no velocidad.
         let walk = pace.0.get(&e).map(|p| p.1).filter(|v| v.length() < 6.0).unwrap_or_default();
         let seed = e.to_bits() as u32 ^ at[PELVIS].x.to_bits() ^ at[PELVIS].z.to_bits();
-        let body = Body::new(at, walk, kd.push().1, seed);
+        let mut body = Body::new(at, walk, kd.push().1, seed);
+        if let Some(launched) = launched {
+            body.tumble(launched.spin);
+        }
         let turn = |n: &str| global(n).map_or(Quat::IDENTITY, |g| g.rotation());
         let above = |n: &str| {
             let parent = bones.get(n).and_then(|b| parents.get(*b).ok()).map(|p| p.parent());

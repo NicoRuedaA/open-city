@@ -26,14 +26,14 @@ pub fn civil(days: i64) -> (i32, u32, u32) {
 }
 
 /// Carga y valida todos los registros. Clave: coordenadas del distrito.
-pub fn load_all(root: &Path, r: &mut Report) -> BTreeMap<(i32, i32), DistrictRegistry> {
+pub fn load_all(city: &Path, r: &mut Report) -> BTreeMap<(i32, i32), DistrictRegistry> {
     let mut out = BTreeMap::new();
-    let Ok(dir) = std::fs::read_dir(root.join("assets/districts")) else { return out };
+    let Ok(dir) = std::fs::read_dir(city.join("districts")) else { return out };
     let mut files: Vec<_> = dir.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
     files.sort();
     for path in files {
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let scope = format!("assets/districts/{file}");
+        let scope = format!("districts/{file}");
         let reg = match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| DistrictRegistry::from_toml(&t).map_err(|e| e.to_string())) {
             Ok(reg) => reg,
             Err(e) => {
@@ -53,7 +53,7 @@ pub fn load_all(root: &Path, r: &mut Report) -> BTreeMap<(i32, i32), DistrictReg
     // 3. Bordes de cotas iguales a los del distrito vecino (Este y Sur; documento 03 §1.4).
     let last = HEIGHT_GRID - 1;
     for ((x, z), reg) in &out {
-        let scope = format!("assets/districts/{}", reg.file_name());
+        let scope = format!("districts/{}", reg.file_name());
         let mut ok = true;
         if let Some(east) = out.get(&(x + 1, *z)) {
             if (0..HEIGHT_GRID).any(|i| reg.heights[i][last] != east.heights[i][0]) {
@@ -77,7 +77,7 @@ pub fn load_all(root: &Path, r: &mut Report) -> BTreeMap<(i32, i32), DistrictReg
 /// Comprobación 2 (reserva) y 3 (pendiente en la huella) de una parcela.
 pub fn check_parcel(folder: &str, pl: &city_types::ParcelPlacement, regs: &BTreeMap<(i32, i32), DistrictRegistry>, r: &mut Report) {
     let Some(reg) = regs.get(&(pl.district.x, pl.district.z)) else {
-        r.add(folder, 2, Status::Error, format!("no existe assets/districts/d{}_{}.toml (documento 05 §5)", pl.district.x, pl.district.z));
+        r.add(folder, 2, Status::Error, format!("no existe districts/d{}_{}.toml (documento 05 §5)", pl.district.x, pl.district.z));
         return;
     };
     let module = [pl.module.mx, pl.module.mz];

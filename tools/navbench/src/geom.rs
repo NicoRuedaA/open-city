@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-pub const PILOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/parcels/d0_0_m01_01/collision.glb");
+pub const PILOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo/parcels/d0_0_m01_01/collision.glb");
 
 /// Nodos que colapsan en cascada al romper el forjado 100 (crates/city_sim/tests/f1_delta_log.rs).
 pub const CASCADE_FROM_100: [u32; 14] = [100, 110, 111, 112, 113, 120, 130, 200, 210, 211, 212, 213, 220, 300];

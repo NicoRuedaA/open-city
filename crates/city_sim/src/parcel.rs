@@ -13,6 +13,8 @@ pub struct ParcelSim {
     pub structural_hash: u64,
     /// Estado de puertas por `portal_uid`.
     pub doors: BTreeMap<u32, bool>,
+    /// Cómo vienen las puertas en el manifiesto.
+    base_doors: BTreeMap<u32, bool>,
     /// Habitaciones que une cada portal (`PortalDef::connects_rooms`; `None` = exterior).
     pub portal_rooms: BTreeMap<u32, [Option<u32>; 2]>,
     pub destroyed_props: BTreeSet<u64>,
@@ -47,12 +49,14 @@ impl ParcelSim {
             let boxes = m.nodes.iter().map(|n| (StructuralNodeId(n.id), n.boxes.clone())).collect();
             loose = graph.enable_stability(&boxes, crate::StabilityConfig::default());
         }
+        let doors: BTreeMap<u32, bool> = m.portals.iter().map(|p| (p.uid, p.is_open)).collect();
         Ok(Self {
             id: placement.id(),
             placement,
             structural_hash: graph.structural_hash(),
             graph,
-            doors: m.portals.iter().map(|p| (p.uid, p.is_open)).collect(),
+            base_doors: doors.clone(),
+            doors,
             // `validate` ya ha rechazado los portales sin habitaciones válidas.
             portal_rooms: m.portals.iter().filter_map(|p| Some((p.uid, p.connects_rooms()?))).collect(),
             destroyed_props: BTreeSet::new(),
@@ -80,6 +84,26 @@ impl ParcelSim {
             }
         }
         Ok(())
+    }
+
+    /// Los deltas mínimos que llevan del manifiesto al estado actual: una pieza caída, un
+    /// `WallBreached`; una dañada, su vida; y las puertas y objetos cambiados. Las piezas caídas en
+    /// cascada también constan: el resultado de una cascada depende del momento de cada golpe, y
+    /// así al reproducirlos sale el mismo edificio.
+    pub fn changes(&self) -> Vec<WorldDelta> {
+        let parcel_id = self.id;
+        let nodes = self.graph.nodes().iter().filter_map(|n| match n.state {
+            NodeState::Collapsed => Some(WorldDelta::WallBreached { parcel_id, node_id: n.id, impulse: [0.0; 3] }),
+            _ if n.hp < n.max_hp => Some(WorldDelta::NodeDamaged { parcel_id, node_id: n.id, hp: n.hp }),
+            _ => None,
+        });
+        let props = self.destroyed_props.iter().map(|&prop_uid| WorldDelta::PropDestroyed { parcel_id, prop_uid });
+        let doors = self
+            .doors
+            .iter()
+            .filter(|(uid, open)| self.base_doors.get(uid) != Some(open))
+            .map(|(&portal_uid, &is_open)| WorldDelta::DoorStateChanged { parcel_id, portal_uid, is_open });
+        nodes.chain(props).chain(doors).collect()
     }
 
     pub fn collapsed(&self) -> Vec<StructuralNodeId> {

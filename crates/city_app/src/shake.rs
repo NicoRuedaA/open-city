@@ -1,7 +1,7 @@
 //! Sacudida de cámara: explosiones y piezas grandes que caen cerca.
 //!
 //! Solo gira la imagen unos grados y se apaga sola. Se desactiva con la
-//! tecla K, desde el menú de pausa o arrancando con `OC_SACUDIDA=0`.
+//! tecla K, desde los ajustes o arrancando con `OC_SACUDIDA=0`.
 
 use crate::player::{MainCamera, Notice};
 use crate::weapon::Explosion;
@@ -79,7 +79,7 @@ fn collect(
     }
 }
 
-fn apply(
+pub(crate) fn apply(
     time: Res<Time>,
     mut shake: ResMut<CameraShake>,
     mut cam: Query<&mut Transform, With<MainCamera>>,

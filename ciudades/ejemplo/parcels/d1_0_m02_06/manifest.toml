@@ -1,0 +1,26 @@
+# Casa en la que se puede entrar. El juego la construye con la planta (`polygon`) y los pisos.
+# Los puntos se miden desde el centro de la parcela, con la fachada hacia -z; `facing` la gira.
+district = [1, 0]
+module = [2, 6]
+size = "32x32"
+facing = "South"
+authors = ["Proyecto Open City"]
+license = "CC0-1.0"
+provenance = "Planta inventada; geometría generada por city_procgen"
+
+[source]
+kind = "imported"
+seed = 21
+generator_version = 18
+place = "Calle Mayor, ciudad de ejemplo"
+origin_lon_lat = [0.0, 0.0]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "ejemplo_2_6"
+floors = 4
+use = "1_residential"
+year = 1960
+polygon = [[-15.8, -2.0], [15.8, -2.0], [15.8, -15.0], [-15.8, -15.0]]
+# Lados con fachada de detalle, contados desde el primer punto: 2 es el que da a la calle.
+facade = { style = "palma", tone = "ocre", edges = [2] }
