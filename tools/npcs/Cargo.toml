@@ -12,7 +12,7 @@ publish = false
 [workspace]
 
 [dependencies]
-# Clon con parche que prepara `fabrica.sh`.
+# Clon que prepara `fabrica.sh`, en la versión de `generador.txt`.
 body-core = { path = "../../.cache/npcs/face-generator-rust/crates/body-core" }
 face-core = { path = "../../.cache/npcs/face-generator-rust/crates/face-core" }
 face-render = { path = "../../.cache/npcs/face-generator-rust/crates/face-render" }

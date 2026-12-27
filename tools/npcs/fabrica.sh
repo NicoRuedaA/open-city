@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fabrica la gente del juego en assets/npcs. La primera vez baja el generador
-# (repositorio privado: hace falta acceso a él) y le pone el parche.
+# (repositorio privado: hace falta acceso a él).
 #
 #   tools/npcs/fabrica.sh                                  todos
 #   tools/npcs/fabrica.sh --only Vecino_03,Policia_01      solo unos cuantos
@@ -15,7 +15,6 @@ if [ ! -d "$clone" ]; then
     mkdir -p .cache/npcs
     git clone "${OC_GENERADOR:-https://github.com/NicoRuedaA/face-generator-rust}" "$clone.nuevo"
     git -C "$clone.nuevo" checkout --quiet "$commit"
-    git -C "$clone.nuevo" apply "$PWD/$here/generador.patch"
     mv "$clone.nuevo" "$clone"
 fi
 if [ "$(git -C "$clone" rev-parse HEAD)" != "$commit" ]; then

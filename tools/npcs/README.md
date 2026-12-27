@@ -47,13 +47,13 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
 ## Cómo se hace una persona
 
 1. El generador da cara, cuerpo vestido, pelo, gafas y sombrero, de pie y con
-   los brazos caídos (`BodyGenerator::rigged`, del parche).
+   los brazos caídos (`BodyGenerator::rigged`).
 2. Se quita lo que no se ve: piel bajo la ropa, pantalón bajo la camisa,
    interior de la boca, pelo bajo la gorra.
 3. `malla.rs` baja los triángulos a tres niveles de detalle y reparte cada
    nivel en su textura.
 4. El propio generador pinta esas texturas con su color y su relieve
-   (`Renderer::bake`, del parche). Encima van las cejas, la barba y el pelo
+   (`Renderer::bake`). Encima van las cejas, la barba y el pelo
    corto; el pelo largo es un casco pintado más tiras sueltas (`pelo.rs`).
 5. `esqueleto.rs` le pone el esqueleto de Rocketbox a su medida y le copia sus
    animaciones: `walk`, `idle_breathe` y `stroll`, que vienen en el modelo, y
@@ -127,12 +127,13 @@ vecinos. `fabrica.sh` lo respeta al rehacer a los demás.
 El FBX no está en el repositorio. Vale la misma regla que para el resto: **solo
 personajes adultos**, y nada de marcas conocidas.
 
-## Generador y parche
+## Versión del generador
 
-`generador.txt` es la versión exacta y `generador.patch` lo que se le añade
-(postura neutra con huesos y pintado de texturas). Para subir de versión:
-cambia `generador.txt`, borra `.cache/npcs/face-generator-rust` y vuelve a
-lanzar `fabrica.sh`; si el parche no entra, hay que rehacerlo.
+`generador.txt` es la versión exacta. Todo lo que el generador necesita está ya
+en su repositorio: no se le añade nada aquí, y las mejoras se hacen allí. Para
+subir de versión: cambia `generador.txt`, borra `.cache/npcs/face-generator-rust`
+y vuelve a lanzar `fabrica.sh`. Con `OC_GENERADOR=<carpeta>` se clona de una copia
+local.
 
 El generador es GPL-2.0, y por eso esta herramienta también lo es y tiene su
 propio espacio de Cargo: el juego no enlaza ni una cosa ni la otra. Las
