@@ -92,3 +92,7 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [ ] **Motos.** Conducción y equilibrio propios, caída del piloto, y personas montadas en vez de sentadas dentro.
 - [ ] **Grupos por tipo de persona.** Cuando existan tipos de personas, cada uno dirá qué grupo de coches lleva (`assets/coches/grupos.toml`).
 - [ ] Coches con licencia libre para repartir en un zip con cada versión.
+
+## 10. Pendiente: memoria de la gente
+
+- [ ] **Hacer sitio para más gente** (apuntado el 2026-12-27). Las texturas de todas las personas ocupan 215,2 MB de los 216 MB que se permiten, a 6,6 MB cada una: no cabe ningún vecino más. Vestir a los que ya hay no gasta más. A estudiar: subir el tope midiendo antes en la gráfica de referencia, bajar a la mitad las texturas de lejos o cargar solo a la gente que está cerca.
