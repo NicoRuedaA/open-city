@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa() || crate::prueba_coches::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -257,6 +257,11 @@ impl Plugin for DiagPlugin {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_muertes::Muertes>()
                 .add_systems(Update, crate::prueba_muertes::probar.before(teclas).before(crate::weapon::ExplosionSet));
+        } else if crate::prueba_coches::activa() {
+            use crate::{boarding::enter_exit_vehicle, player, prueba_coches as pc};
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<pc::Revista>()
+                .add_systems(Update, (pc::probar.before(teclas).before(enter_exit_vehicle).before(player::player_input), pc::retratar.after(player::third_person_camera)));
         } else if crate::prueba_protagonista::activa() {
             use crate::{player, prueba_protagonista as pp};
             app.insert_resource(EscenaPrueba)

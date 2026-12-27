@@ -91,7 +91,7 @@ const BUS_LENGTH: f32 = 12.2;
 const BUS_WIDTH: f32 = 2.55;
 
 /// Con qué carácter se conduce un coche de la calle, para buscarle modelo entre los de su clase.
-fn drives(spec: VehicleSpec) -> Option<Drives> {
+pub(crate) fn drives(spec: VehicleSpec) -> Option<Drives> {
     [
         (VehicleSpec::SPORT, Drives::Deportivo),
         (VehicleSpec::COMPACT, Drives::Utilitario),
@@ -171,14 +171,20 @@ pub struct CarLooks {
     real_paint: std::collections::HashMap<(String, usize), Handle<StandardMaterial>>,
     /// Para comparar con los coches de siempre.
     plain: bool,
+    /// Cambia en cada arranque: así van saliendo todos los modelos, también los raros.
+    draw: usize,
 }
 
 impl CarLooks {
+    pub fn models(&self) -> &RealCars {
+        &self.real
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook, known: Option<&str>) {
         let color = look.color % PAINTS.len();
         commands.entity(e).insert(CarLook { color, ..look });
-        let kind = known.and_then(|id| self.real.named(id)).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id));
+        let kind = known.and_then(|id| self.real.named(id)).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id.wrapping_add(self.draw)));
         let Some(kind) = kind.filter(|_| !self.plain) else {
             commands.entity(e).with_children(|p| self.kit.spawn(p, model, &self.paints[color], false));
             return;
@@ -213,6 +219,11 @@ pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut A
     e
 }
 
+/// Sorteo de modelos de este arranque. `OC_SORTEO=<número>` lo fija, para repetir una prueba.
+fn draw() -> usize {
+    std::env::var("OC_SORTEO").ok().and_then(|v| v.parse().ok()).unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as usize))
+}
+
 fn spawn_traffic(
     mut commands: Commands,
     cfg: Res<TrafficConfig>,
@@ -240,6 +251,7 @@ fn spawn_traffic(
         paints: PAINTS.iter().map(|&(_, [r, g, b])| materials.add(city_render::car::car_paint(r, g, b))).collect(),
         real_paint: default(),
         plain: std::env::var_os("OC_SIN_MODELOS").is_some(),
+        draw: draw(),
     };
     looks.kit.note_lamps(&mut commands);
     looks.real.note_lamps(&mut commands);

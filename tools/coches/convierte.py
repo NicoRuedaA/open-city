@@ -33,7 +33,6 @@ import bpy
 import numpy as np
 
 GROUND_Y = -0.75
-ATLAS, CELL, SOLID = 2048, 512, 32
 # Mallas de coche.glb: cerca (7), media distancia (7) y lejos (2).
 PIEZAS = ["pintura", "resto", "calcas", "vidrio", "faros", "pilotos", "rueda"]
 MID = {"pintura": 0.25, "resto": 0.18, "calcas": 0.5, "vidrio": 0.4, "faros": 0.12, "pilotos": 0.3, "rueda": 0.14}
@@ -183,12 +182,14 @@ def corners(obj, mesh, to_game):
 
 
 class Atlas:
-    """Casillas de 512 px para los dibujos y de 32 px para los colores lisos."""
+    """Casillas de 512 px para los dibujos y de 32 px para los colores lisos, si mide 2048; más pequeño, a escala."""
 
-    def __init__(self):
-        self.color = np.zeros((ATLAS, ATLAS, 4), np.float32)
+    def __init__(self, size=2048, own=False):
+        self.own = own
+        self.size, self.cell, self.dot = size, size // 4, size // 64
+        self.color = np.zeros((size, size, 4), np.float32)
         self.color[..., 3] = 1.0
-        self.arm = np.ones((ATLAS // SOLID, ATLAS // SOLID, 4), np.float32)
+        self.arm = np.ones((64, 64, 4), np.float32)
         self.arm[..., 1] = 0.6
         self.arm[..., 2] = 0.0
         self.cells, self.solids, self.known = 1, 0, {}
@@ -196,26 +197,27 @@ class Atlas:
     def solid(self, rgba, metal, rough):
         x, y = self.solids % 16, self.solids // 16
         self.solids += 1
-        self.color[y * SOLID:(y + 1) * SOLID, x * SOLID:(x + 1) * SOLID] = [*rgba[:3], 1.0]
+        d = self.dot
+        self.color[y * d:(y + 1) * d, x * d:(x + 1) * d] = [*rgba[:3], 1.0]
         self.arm[y, x, 1:3] = rough, min(metal, 0.85)
-        return ("liso", ((x + 0.5) * SOLID / ATLAS, (y + 0.5) * SOLID / ATLAS))
+        return ("liso", ((x + 0.5) / 64, (y + 0.5) / 64))
 
     def picture(self, d, decal):
         key = d["img"].name
         if key not in self.known:
-            x, y = self.cells % 4 * CELL, self.cells // 4 * CELL
+            cell, dot = self.cell, self.dot
+            x, y = self.cells % 4 * cell, self.cells // 4 * cell
             assert self.cells < 16, "no caben más dibujos"
             self.cells += 1
-            px = pixels(d["img"], (CELL, CELL)).copy()
+            px = pixels(d["img"], (cell, cell)).copy()
             if not decal:
                 px[..., 3] = 1.0
-            elif px[..., 3].min() > 0.99:
+            elif px[..., 3].min() > 0.99 and not self.own:
                 # Letrero sin transparencia: su fondo es morado liso.
                 px[..., 3] = np.clip(np.abs(px[..., :3] - BADGE_BACK).max(axis=2) / 0.4, 0, 1)
-            self.color[y:y + CELL, x:x + CELL] = px
-            k = CELL // SOLID
-            self.arm[y // SOLID:y // SOLID + k, x // SOLID:x // SOLID + k, 1:3] = d["rough"], min(d["metal"], 0.85)
-            self.known[key] = ("dibujo", (x / ATLAS, y / ATLAS))
+            self.color[y:y + cell, x:x + cell] = px
+            self.arm[y // dot:y // dot + 16, x // dot:x // dot + 16, 1:3] = d["rough"], min(d["metal"], 0.85)
+            self.known[key] = ("dibujo", (x / self.size, y / self.size))
         return self.known[key]
 
 
@@ -229,8 +231,8 @@ def place(uv, slot):
     kind, (x, y) = slot
     if kind == "liso":
         return np.full_like(uv, 0) + np.array([x, y], np.float32)
-    edge = 2.0 / ATLAS
-    return np.array([x, y]) + edge + uv * (CELL / ATLAS - 2 * edge)
+    edge = 1 / 1024
+    return np.array([x, y]) + edge + uv * (0.25 - 2 * edge)
 
 
 def average(d):
@@ -376,12 +378,13 @@ def convert(name, cfg, src, out):
     facing = Matrix.Rotation(math.pi / 2, 4, "Z") if own else Matrix.Identity(4)
     body = [facing @ o.matrix_world @ v.co for o in body_objs for v in o.data.vertices]
     xs = [p.x for p in body]
-    mid_y = (min(p.y for p in body) + max(p.y for p in body)) / 2 if own else 0.0
+    # A lo ancho, por las ruedas: un retrovisor a un solo lado descentra la caja.
+    mid_y = float(np.mean([(facing @ center(o)).y for o in own_wheels])) if own else 0.0
     floor = min((ref_wheel.matrix_world @ v.co).z for v in ref_wheel.data.vertices)
     turn = Matrix(((0, -1, 0, 0), (0, 0, 1, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))
     to_game = Matrix.Translation((0, GROUND_Y, 0)) @ Matrix.Scale(k, 4) @ turn @ Matrix.Translation((-(min(xs) + max(xs)) / 2, -mid_y, -floor)) @ facing
 
-    atlas = Atlas()
+    atlas = Atlas(cfg.get("atlas", 2048), own)
     dark = atlas.solid((0.10, 0.11, 0.12), 0.0, 0.08)
     parts = {p: [] for p in PIEZAS}
     tints, paint_img = [], None
@@ -551,19 +554,24 @@ licencia = "privado"            # CC0-1.0 o CC-BY-4.0 si se puede repartir
 procedencia = ""
 """
 
-args = sys.argv[sys.argv.index("--") + 1:]
-if "--modelo" in args:
-    import argparse
 
-    cli = argparse.ArgumentParser(prog="convierte.py")
-    cli.add_argument("--modelo", type=Path, required=True)
-    cli.add_argument("--nombre", required=True)
-    cli.add_argument("--escala", type=float, default=1.0)
-    cli.add_argument("--salida", type=Path, default=Path("assets/coches"))
-    a = cli.parse_args(args)
-    if a.nombre != Path(a.nombre).name or a.nombre.startswith("."):
-        stop("el nombre es el de una carpeta, sin barras")
-    convert(a.nombre, dict(own=True, scale=a.escala, paint="tal cual"), a.modelo.resolve(), a.salida)
-else:
-    for car in args[2:] or CARS:
-        convert(car, CARS[car], Path(args[0]), Path(args[1]))
+def main(args):
+    if "--modelo" in args:
+        import argparse
+
+        cli = argparse.ArgumentParser(prog="convierte.py")
+        cli.add_argument("--modelo", type=Path, required=True)
+        cli.add_argument("--nombre", required=True)
+        cli.add_argument("--escala", type=float, default=1.0)
+        cli.add_argument("--salida", type=Path, default=Path("assets/coches"))
+        a = cli.parse_args(args)
+        if a.nombre != Path(a.nombre).name or a.nombre.startswith("."):
+            stop("el nombre es el de una carpeta, sin barras")
+        convert(a.nombre, dict(own=True, scale=a.escala, paint="tal cual"), a.modelo.resolve(), a.salida)
+    else:
+        for car in args[2:] or CARS:
+            convert(car, CARS[car], Path(args[0]), Path(args[1]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1:])

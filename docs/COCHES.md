@@ -102,6 +102,17 @@ blender -b --factory-startup --python-exit-code 1 --python tools/coches/conviert
 ```
 Crea `assets/coches/furgo_vieja/` con el modelo en tres niveles de detalle y una ficha para rellenar. Si algo falta, lo dice. Con `--escala 0.9` se ajusta el tamaño. Si tienes KTX-Software, pon delante `OC_KTX_BIN=<carpeta>/bin` y las texturas ocuparán menos en la gráfica.
 
+### Las colecciones «Coches 3D»
+Son dos paquetes, España 2000 (24 coches) e Históricos (22), que no vienen como pide el juego: miran a otro lado, los materiales tienen otros nombres y cada uno trae medio millón de triángulos. Un guion los pasa todos, con su ficha y su conductor sentado:
+```bash
+OC_KTX_BIN=<carpeta>/bin python3 tools/coches/colecciones.py <carpeta descomprimida>
+```
+- `--solo seat_ibiza renault_clio` hace solo esos. Los que ya están no se tocan, salvo con `--rehacer`, que también rehace su ficha.
+- Se quita lo que no se ve desde fuera ni por las lunas (motor, maletero). Quedan unos 70.000 triángulos de cerca y 9 o 10 MB por coche.
+- Nombre, clase, etiquetas, frecuencia y colores están en la tabla `COCHES` del guion. Los históricos llevan las etiquetas `viejo` e `historico`: una ciudad que no los quiera pone `sin = ["historico"]`.
+- **Se quedan fuera por tamaño:** SEAT 600 (3,30 × 1,38 m), Biscúter, triciclo Bonet y cuadriciclo Clément. Esperan a los coches de distinto tamaño (§8).
+- Son marcas reales y no se sabe de dónde salen: licencia `privado`, solo para tu ordenador.
+
 ## 6. Comprobarlo
 ```bash
 cargo run -p city_tools -- validate coches --all
@@ -111,10 +122,12 @@ Dice qué le falta a cada coche, si se puede repartir y qué coches tiene cada g
 | Quiero… | Orden |
 | :--- | :--- |
 | Verlo ya, conducido solo | `OC_DRIVE_DEMO=1 OC_DEMO_CAR=furgo_vieja cargo run --release -p city_app` (tiene que estar circulando) |
+| Fotos y prueba de cada coche | `OC_PRUEBA=coches`: aparca cada uno, lo fotografía, se sube, lo conduce y se baja. Deja `logs/coche-*.png` y `logs/coches.txt`. Con `OC_HORA=23`, fotos de noche. `OC_PRUEBA_CASOS=seat_ibiza,skyline` elige cuáles |
+| Repetir el mismo reparto | `OC_SORTEO=7`: sin esto, cada vez que se abre el juego salen modelos distintos |
 | Que toda la policía lleve el mío | `OC_POLICIA_MODELO=mi_patrulla` |
 | Comparar con los del juego | `OC_SIN_MODELOS=1` |
 
-Se cargan a la vez como mucho 24 coches de calle y 12 patrullas, los de más `frecuencia`, para no llenar la memoria de la gráfica.
+Se cargan a la vez como mucho 48 coches de calle y 12 patrullas, los de más `frecuencia`, para no llenar la memoria de la gráfica. Cuáles circulan se sortea al abrir el juego, según su `frecuencia`.
 
 ## 7. Repartir coches
 Los coches no se guardan en el repositorio: pesan mucho. Se reparten en un zip con la carpeta dentro.

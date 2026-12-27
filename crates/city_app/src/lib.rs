@@ -59,6 +59,7 @@ pub mod prueba_guardado;
 pub mod prueba_menus;
 pub mod prueba_protagonista;
 pub mod prueba_camara;
+pub mod prueba_coches;
 pub mod prueba_flotan;
 pub mod prueba_reglas;
 pub mod traffic;

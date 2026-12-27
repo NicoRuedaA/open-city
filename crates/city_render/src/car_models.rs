@@ -23,7 +23,7 @@ const MID_M: f32 = 55.0;
 const PIECES: [&str; 7] = ["pintura", "resto", "calcas", "vidrio", "faros", "pilotos", "rueda"];
 
 /// Coches distintos que se cargan de una vez, los más frecuentes: cada uno ocupa sitio en la gráfica.
-const MOST_STREET: usize = 24;
+const MOST_STREET: usize = 48;
 const MOST_POLICE: usize = 12;
 
 /// Qué modelo lleva un coche, con su ficha.
