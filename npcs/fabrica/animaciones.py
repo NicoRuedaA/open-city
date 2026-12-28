@@ -2,7 +2,7 @@
 no están en los modelos ya convertidos, y las deja en animaciones.json. Solo hay
 que lanzarlo si se quieren cambiar:
 
-    blender -b -P tools/npcs/animaciones.py
+    blender -b -P npcs/fabrica/animaciones.py
 
 Cada animación guarda el giro de cada hueso respecto al hueso del que cuelga y el
 sitio de la pelvis, en metros, sin el avance: de mover a la gente se encarga el

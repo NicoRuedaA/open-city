@@ -744,6 +744,9 @@ impl Workshop {
             gaze: Gaze::Ahead,
             clothes: Clothes::Street,
             pose: Pose::Standing,
+            moment: None,
+            turn: 0,
+            bust: false,
             detail: Detail::Full,
         };
         let garments: Vec<_> = (person.wears.iter())
@@ -1541,7 +1544,7 @@ fn write(path: &Path, id: &str, clothes: &str, skeleton: &Skeleton, shapes: &[Sh
     }
     let bones: Vec<usize> = (0..skeleton.bones.len()).map(|bone| bone + 2).collect();
     let json = json!({
-        "asset": {"version": "2.0", "generator": "open-city tools/npcs"},
+        "asset": {"version": "2.0", "generator": "open-city npcs/fabrica"},
         "scene": 0,
         "scenes": [{"name": "Scene", "nodes": [0]}],
         "nodes": nodes,
@@ -1559,6 +1562,31 @@ fn write(path: &Path, id: &str, clothes: &str, skeleton: &Skeleton, shapes: &[Sh
 /// Las prendas de cada persona, por su nombre (`ropa.json`).
 fn wardrobe(list: &str) -> std::collections::BTreeMap<String, Vec<String>> {
     serde_json::from_str(list).expect("ropa.json")
+}
+
+/// Con qué generador se ha hecho: lo que git dice que hay en `npcs/generador`.
+fn version(root: &Path) -> String {
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(args)
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    };
+    let Some(tree) = git(&["rev-parse", "HEAD:npcs/generador"]) else {
+        return "sin git".into();
+    };
+    let changed =
+        git(&["status", "--porcelain", "--", "npcs/generador"]).is_none_or(|list| !list.is_empty());
+    if changed {
+        format!("{tree} con cambios sin guardar")
+    } else {
+        tree
+    }
 }
 
 fn main() {
@@ -1580,7 +1608,7 @@ fn main() {
     people.push(kid());
     people.push(hero());
     // Quién lleva ropa hecha fuera.
-    let list = get("ropa", "tools/npcs/ropa.json");
+    let list = get("ropa", "npcs/fabrica/ropa.json");
     let list = std::fs::read_to_string(root.join(&list)).unwrap_or_else(|e| panic!("{list}: {e}"));
     for (id, wears) in wardrobe(&list) {
         match people.iter_mut().find(|person| person.id == id) {
@@ -1590,7 +1618,7 @@ fn main() {
     }
     // La que lleva marcas de verdad se queda en este ordenador: solo se puede
     // usar si lo que se fabrica no va a la carpeta del juego.
-    let closet = root.join(".cache/npcs/face-generator-rust");
+    let closet = root.join("npcs/generador");
     std::fs::create_dir_all(&out).unwrap();
     let game = root.join("assets").canonicalize().expect("assets");
     let mut folders = vec![closet.join("garments")];
@@ -1691,8 +1719,8 @@ fn main() {
     }
     let manifest = json!({
         "source": {
-            "generator": "face-generator-rust",
-            "commit": include_str!("../generador.txt").trim(),
+            "generator": "npc-generator",
+            "version": version(&root),
             "license": "ver CREDITS.md",
         },
         "identities": identities,
@@ -1741,7 +1769,7 @@ mod tests {
     #[test]
     fn clothes_made_elsewhere_suit_their_neighbours() {
         let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let garments = here.join("../../.cache/npcs/face-generator-rust/garments");
+        let garments = here.join("../generador/garments");
         let closet = Closet::in_folders(&[garments]).unwrap();
         let people = census(27, 4);
         let list = wardrobe(include_str!("../ropa.json"));

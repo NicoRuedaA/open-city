@@ -3,7 +3,7 @@
 //!
 //! Cada asalto son [`ACTS`], de cuatro en cuatro segundos al compás de la música (120 golpes por
 //! minuto). Quien baila gana aura en cada golpe (`+67`, `+670`…), al final bailan los dos a la vez
-//! y gana quien más tenga. Las llamaradas son `city_render::aura`; los bailes, `tools/npcs/aura.py`;
+//! y gana quien más tenga. Las llamaradas son `city_render::aura`; los bailes, `npcs/fabrica/aura.py`;
 //! la música, `Clip::AuraBeat` de `crate::sound`.
 //!
 //! Los dos son gente de la plaza como cualquier otra ([`RocketboxPed`]): las balas, las explosiones,
@@ -655,7 +655,7 @@ mod tests {
 
     #[test]
     fn clips_last_what_the_code_says() {
-        let made: serde_json::Value = serde_json::from_str(include_str!("../../../tools/npcs/aura.json")).unwrap();
+        let made: serde_json::Value = serde_json::from_str(include_str!("../../../npcs/fabrica/aura.json")).unwrap();
         assert_eq!(made.as_object().unwrap().len(), Dance::ALL.len());
         for dance in Dance::ALL {
             let (name, seconds) = dance.clip();

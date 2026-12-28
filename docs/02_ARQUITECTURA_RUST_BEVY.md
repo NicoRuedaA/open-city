@@ -31,6 +31,9 @@ open-city/
 │   ├── conduccion/            # car_driving: cómo se conduce un coche
 │   ├── efectos/               # car_effects: cómo suena, el humo de las ruedas y las llamas del nitro
 │   └── listos/                # Una carpeta por coche; no van en git
+├── npcs/                      # Las personas (npcs/README.md). GPL-2.0 y fuera del workspace: el juego no usa su código
+│   ├── generador/             # npc-generator: inventa personas; trae un editor
+│   └── fabrica/               # Las convierte en los modelos de assets/npcs
 ├── assets/
 │   ├── districts/             # Registros de distrito: reservas de parcelas y rejilla de cotas
 │   ├── parcels/               # Contenido comunitario aislado por parcela (<carpeta de parcela>/)

@@ -1,6 +1,6 @@
 """Animaciones del combate de aura de la plaza (`city_app::aura`).
 
-    blender -b --factory-startup -P tools/npcs/aura.py
+    blender -b --factory-startup -P npcs/fabrica/aura.py
 
 No salen de ninguna biblioteca ni copian a nadie: cada postura se da por el sitio
 de las manos, la cadera y los pies, y de ahí se calculan los giros de los huesos
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mixamo import ROOT, about, arc, donor, from_matrix, inv, mul, turn, unit  # noqa: E402
 
 FPS = 30
-OUT = ROOT / "tools/npcs/aura.json"
+OUT = ROOT / "npcs/fabrica/aura.json"
 # Dedos: 0 estirados, 1 cerrados (del pulgar al meñique).
 OPEN, FIST, POINT = (0.0,) * 5, (0.7, 1, 1, 1, 1), (0.8, 0.0, 1, 1, 1)
 RELAXED = (0.2, 0.25, 0.3, 0.35, 0.4)

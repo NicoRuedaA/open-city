@@ -146,7 +146,7 @@ impl WeaponKind {
     /// Al apuntar la rotación es `Rx(pitch)` de la cámara y se interpola
     /// (slerp) desde la de transporte. Lo que va por delante se aparta
     /// `paunch` (m) de barriga de más. Las medidas salen de
-    /// `tools/npcs/choques.py`, que dice cuánto se mete cada una en el cuerpo.
+    /// `npcs/fabrica/choques.py`, que dice cuánto se mete cada una en el cuerpo.
     fn pose(self, paunch: f32) -> (Vec3, Vec3, Quat) {
         let belly = Vec3::Z * paunch;
         match self {

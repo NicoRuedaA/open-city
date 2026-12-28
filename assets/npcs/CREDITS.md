@@ -1,20 +1,20 @@
 # Gente de Open City
 
-Protagonista, vecinos y policías inventados por **face-generator-rust**, de Nico Rueda
-(<https://github.com/NicoRuedaA/face-generator-rust>), y convertidos por
-`tools/npcs`. No son retratos de nadie.
+Protagonista, vecinos y policías inventados por **npc-generator**, de Nico Rueda
+(<https://github.com/NicoRuedaA/npc-generator>), y convertidos por
+`npcs/fabrica`. No son retratos de nadie.
 
 Los bailes de `Chaval_67` y `Aqua_Paws` están hechos para el juego
-(`tools/npcs/aura.py`), sin material de nadie.
+(`npcs/fabrica/aura.py`), sin material de nadie.
 
 `Aqua_Paws` no sale de ahí: es un personaje de Nico Rueda hecho con **Meshy**
 (plan Pro, con permiso comercial; no es CC0) y convertido por
-`tools/npcs/mixamo.py`. De lo de abajo solo lleva el esqueleto y las animaciones.
+`npcs/fabrica/mixamo.py`. De lo de abajo solo lleva el esqueleto y las animaciones.
 
 Algunos vecinos llevan ropa y complementos (americana, chaquetas, chaleco, vestido,
 pantalón, camiseta, zapatos, bolsos y mochila) de modelos de Nico Rueda hechos con
 **Meshy** (plan Pro, con permiso comercial; no son CC0). Quién lleva qué está en
-`tools/npcs/ropa.json`.
+`npcs/fabrica/ropa.json`.
 
 Los modelos contienen partes, modificadas, de estas obras. Hay que mantener
 estos créditos en todo lo que los incluya:

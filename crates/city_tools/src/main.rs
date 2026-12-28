@@ -389,18 +389,19 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
     if root.join("assets/npcs/manifiesto.json").exists() {
         s.push_str(
             "\n## Gente de la calle y policía\n\n\
-             Vecinos y policías inventados con face-generator-rust, el \
+             Vecinos y policías inventados con npc-generator, el \
              generador de personas de Nico \
-             (https://github.com/NicoRuedaA/face-generator-rust), y \
-             convertidos por `tools/npcs`. Contienen partes modificadas de: \
+             (https://github.com/NicoRuedaA/npc-generator), y \
+             convertidos por `npcs/fabrica`. Contienen partes modificadas de: \
              «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); \
              fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan \
              y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); \
              gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y \
              Mindfront (CC BY 4.0); GNM Head y GNM Body de Google \
              (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle \
-             y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws es un personaje \
-             de Nico hecho con Meshy (plan Pro, no es CC0).\n",
+             y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws y la \
+             ropa y los complementos de algunos vecinos son modelos de Nico \
+             hechos con Meshy (plan Pro, no son CC0).\n",
         );
     }
     if root.join("assets/rocketbox/manifiesto.json").exists() {

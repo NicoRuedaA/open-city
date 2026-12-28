@@ -2,7 +2,7 @@
 
 Antes, `OC_PRUEBA=protagonista ./target/release/open-city`. Después:
 
-    blender -b -P tools/npcs/choques.py [-- <persona>]
+    blender -b -P npcs/fabrica/choques.py [-- <persona>]
 
 Por cada arma y postura dice lo más que entra (cm) en cada parte del cuerpo, y
 lo que entran los antebrazos y las manos en el torso. Las manos no cuentan

@@ -445,7 +445,7 @@ impl PlayerVisualRoot {
     }
 }
 
-/// Personaje del jugador: el `Protagonista` de `tools/npcs`, u otro con
+/// Personaje del jugador: el `Protagonista` de `npcs/fabrica`, u otro con
 /// `OC_PLAYER_IDENTITY=<Id>`, sin
 /// tinte ni escala. La animación idle/andar/correr/salto la pone
 /// `rocketbox::drive_animation` según la velocidad real; la cápsula

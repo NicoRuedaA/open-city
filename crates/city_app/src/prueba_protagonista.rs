@@ -127,7 +127,7 @@ pub fn retratar(
 }
 
 /// Apunta la postura entera varias veces por caso, para que
-/// `tools/npcs/choques.py` mida cuánto se meten las armas en el cuerpo.
+/// `npcs/fabrica/choques.py` mida cuánto se meten las armas en el cuerpo.
 pub fn anotar(
     time: Res<Time>,
     mut r: ResMut<Protagonista>,

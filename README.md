@@ -82,8 +82,9 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | `crates/city_types` | Tipos básicos compartidos |
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
 | `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
+| `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/README.md)). Aparte del espacio de Cargo y con otra licencia |
 | `ciudades/`, `minijuegos/`, `assets/` | Contenido |
-| `tools/` | Programas para preparar modelos, texturas y personas |
+| `tools/` | Programas para preparar modelos y texturas |
 
 Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2 (personaje), y rerecast 0.5.1 con polyanya 0.18.0 (rutas de la gente). Las versiones están fijadas en [Cargo.toml](Cargo.toml), y la de Rust, en [rust-toolchain.toml](rust-toolchain.toml).
 
@@ -102,6 +103,6 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 
 ## Licencias
 
-- **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use.
+- **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use. **Menos `npcs/`, que es [GPL-2.0](npcs/LICENSE)**: el juego no lo enlaza, solo lee los modelos que deja hechos.
 - **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`. Las ciudades hechas con OpenStreetMap van con `ODbL-1.0`.
 - **Modelos, texturas y sonido incluidos:** cada conjunto tiene la suya, y no todos se pueden reutilizar libremente. Los de `assets/meshy`, por ejemplo, dependen de las condiciones de Meshy. Antes de usar algo fuera del juego, consulta [FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md), [CREDITS.md](CREDITS.md) y el archivo de créditos o licencia de su carpeta.

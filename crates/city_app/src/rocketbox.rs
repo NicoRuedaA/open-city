@@ -1,6 +1,6 @@
 //! Personajes con esqueleto Rocketbox (Microsoft, MIT). Al protagonista, la
 //! gente de la calle y la policía los inventa el generador de personas de Nico
-//! (`tools/npcs`, assets en `assets/npcs/`) y se mueven con el esqueleto y
+//! (`npcs/fabrica`, assets en `assets/npcs/`) y se mueven con el esqueleto y
 //! las animaciones de Rocketbox. Salen en la multitud de cada ciudad (36
 //! peatones por rutas de aceras, parque, pabellones, estación y anillo del
 //! monumento, con pausas en marquesinas), los peatones del distrito generado
@@ -11,7 +11,7 @@
 //!
 //! Animación: mezcla `idle_breathe`/`walk` según la velocidad real del
 //! dueño (desplazamiento por fotograma suavizado), con el ritmo del clip
-//! sincronizado a esa velocidad. La gente de `tools/npcs` trae además `run`
+//! sincronizado a esa velocidad. La gente de `npcs/fabrica` trae además `run`
 //! (correr, huir, perseguir) y `crouch` (el susto). Los avatares originales de
 //! Rocketbox (`assets/rocketbox/`, con `OC_PLAYER_IDENTITY`) no: corren con la marcha acelerada (ritmo ≤ 2,4×) e inclinación hacia
 //! delante —a 5 m/s se nota patinaje, declarado—. El salto es marcha rápida
@@ -19,7 +19,7 @@
 //! (jugador y peatones), sin corte seco.
 //!
 //! Assets en `assets/{npcs,rocketbox}/<Id>/lod{0,1,2}.glb` + `tex/*.ktx2`
-//! (BC7), generados por `tools/npcs` y `city_tools rocketbox` (ver sus README).
+//! (BC7), generados por `npcs/fabrica` y `city_tools rocketbox` (ver sus README).
 //! LOD por distancia a cámara: LOD0 < 18 m, LOD1 < 45 m, LOD2 resto.
 //!
 //! Variables: `OC_ROCKETBOX=0` apaga solo la gente de paseo;
@@ -279,7 +279,7 @@ pub fn variation(seed: u64) -> (Vec3, [f32; 3], f32) {
     (scale, tint, pace)
 }
 
-/// Bailes del combate de aura (`tools/npcs/aura.py`): solo los traen los dos que combaten.
+/// Bailes del combate de aura (`npcs/fabrica/aura.py`): solo los traen los dos que combaten.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dance {
     SixSeven,

@@ -1,7 +1,7 @@
 """Mete en el juego un personaje de Meshy con esqueleto de Mixamo.
 
     blender -b --factory-startup --disable-autoexec --python-exit-code 1 \\
-        -P tools/npcs/mixamo.py -- <Id> <modelo.fbx> [--limpia <fichero.json>] [--baile <fichero.json>] [--sin-ktx]
+        -P npcs/fabrica/mixamo.py -- <Id> <modelo.fbx> [--limpia <fichero.json>] [--baile <fichero.json>] [--sin-ktx]
 
 Al lado del FBX tienen que estar sus texturas, con el mismo nombre: `.png`,
 `_normal.png` y `_roughness.png`. Hace con él lo mismo que `src/` con la gente
@@ -32,7 +32,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 DONOR = "assets/rocketbox/Male_Adult_04/lod2.glb"
-MOVES = "tools/npcs/animaciones.json"
+MOVES = "npcs/fabrica/animaciones.json"
 KTX = ".cache/rocketbox/KTX-Software-4.4.2-Linux-x86_64/bin"
 # Velocidad (m/s) a la que anda el modelo de origen.
 WALK = 1.012
@@ -678,7 +678,7 @@ def write_glb(path, name, material, skeleton, level):
         animations.append({"name": clip["name"], "channels": channels, "samplers": samplers})
     files = [f"{name}_{material}_{kind}" for kind in ("surface", "color", "normal")]
     info = {
-        "asset": {"version": "2.0", "generator": "open-city tools/npcs"},
+        "asset": {"version": "2.0", "generator": "open-city npcs/fabrica"},
         "scene": 0,
         "scenes": [{"name": "Scene", "nodes": [0]}],
         "nodes": nodes,

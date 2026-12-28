@@ -48,7 +48,7 @@ max_structural_nodes = 1280
 # por armas y 30 MB de texturas). Lo comprueba `city_tools validate`
 # (comprobación 8) sobre assets/rocketbox/manifiesto.json. MakeHuman
 # retirado en fase 2: sin peatones.bin, atlas ni generador procedural.
-# Desde el 2026-12-24 la gente sale de tools/npcs (assets/npcs, 27 vecinos y
+# Desde el 2026-12-24 la gente sale de npcs/fabrica (assets/npcs, 27 vecinos y
 # 4 policías a ~6,6 MB, <= 206 MB en total) con los mismos límites por
 # persona; de Rocketbox se carga solo el jugador.
 

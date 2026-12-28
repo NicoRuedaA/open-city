@@ -1,60 +1,71 @@
-# Fábrica de personas
+# Las personas y su generador
 
-Convierte a las personas que inventa
-[face-generator-rust](https://github.com/NicoRuedaA/face-generator-rust) en
-modelos que el juego puede mover y dibujar: el protagonista, los vecinos y los
-policías de `assets/npcs`.
+Aquí está todo lo que hace a la gente de Open City: el **generador**, que inventa personas (cara, cuerpo, pelo y ropa), y la **fábrica**, que las convierte en modelos que el juego puede mover y dibujar: el protagonista, los vecinos y los policías.
 
-El generador tarda segundos en hacer una persona y otro tanto en dibujarla, así
-que no va dentro del juego. Se fabrican antes, una vez, y el juego solo abre
-los archivos que quedan.
+Hacer una persona tarda segundos, así que no se hace dentro del juego. Se fabrican antes, una vez, y el juego solo abre los archivos que quedan en `assets/npcs`.
 
-## Uso
+| Carpeta | Qué hay |
+| :--- | :--- |
+| `abrir.sh` | Abre el editor de personas |
+| `fabrica.sh` | Fabrica la gente del juego |
+| `generador/` | El generador, con su editor, sus prendas y su guía ([README](generador/README.md), en inglés) |
+| `fabrica/` | El conversor a modelos del juego, quién lleva qué ropa, las animaciones y los bailes |
+| `../assets/npcs/` | La gente ya hecha, que es lo que lee el juego |
+
+## Ver y editar personas
 
 ```sh
-tools/npcs/fabrica.sh                                 # todas (unos 2 minutos)
-tools/npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas, si ya estaban en la lista
-tools/npcs/fabrica.sh --civilians 27 --police 4       # cuántas (sin contar los de Meshy)
+npcs/abrir.sh                                  # editor, galería y equipos
+npcs/abrir.sh batch --town yes --body yes      # fotos de gente de un pueblo
+```
+
+La primera vez tarda varios minutos en prepararse. El editor sirve para probar caras, cuerpos y ropa: lo que se cambia en él no llega solo al juego. Quién sale en el juego se decide en `fabrica/src/main.rs`.
+
+## Fabricar la gente del juego
+
+```sh
+npcs/fabrica.sh                                 # todas (unos 2 minutos)
+npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas, si ya estaban en la lista
+npcs/fabrica.sh --civilians 27 --police 4       # cuántas (sin contar los de Meshy)
 cargo run -p city_tools -- validate                   # comprobación 8
 cargo build --release -p city_app                     # el juego lee la lista al compilar
 ```
 
-Hace falta tarjeta gráfica con Vulkan, acceso al repositorio del generador y
-KTX-Software (lo baja `city_tools rocketbox`; si no, `OC_KTX_BIN`). La misma
-lista de semillas da las mismas personas. Con `OC_NPCS_PNG=1` deja además las
+Hace falta tarjeta gráfica con Vulkan y KTX-Software (lo baja `city_tools rocketbox`; si no, `OC_KTX_BIN`). La misma
+lista de semillas da las mismas personas, mientras no cambie el generador. Con `OC_NPCS_PNG=1` deja además las
 texturas en PNG en `.cache/npcs/tmp`, para mirarlas.
 
 Para ver a la gente en el juego en lo que no es pasear (agacharse, correr, caer,
 apuntar), `OC_PRUEBA=gestos OC_PRUEBA_CASOS=Vecino_03,Vecino_20` deja fotos en
 `logs/gestos-*.png`.
 
-El protagonista lo decide `hero` en `src/main.rs`: edad, estatura, peso, cara,
-pelo y ropa. `tools/npcs/fabrica.sh --only Protagonista` lo rehace solo a él, y
+El protagonista lo decide `hero` en `fabrica/src/main.rs`: edad, estatura, peso, cara,
+pelo y ropa. `npcs/fabrica.sh --only Protagonista` lo rehace solo a él, y
 `OC_PRUEBA=protagonista` deja fotos suyas con cada arma en
 `logs/protagonista-*.png`. Con `OC_PRUEBA_CASOS=corre,anda` hace solo esas
 posturas y una tira de seis fotos seguidas de cada una, para juzgar el movimiento.
 
 ### Ropa y complementos hechos fuera
 
-`ropa.json` dice qué vecinos llevan prendas que no hace el generador, sino que
+`fabrica/ropa.json` dice qué vecinos llevan prendas que no hace el generador, sino que
 vienen de un modelo (de Meshy, por ejemplo): `"Vecino_01": ["tailored-blazer",
-"leather-handbag"]`. Los nombres son las carpetas de `garments/` del generador, y
-su guía `docs/prendas.md` cuenta cómo añadir más. Después de cambiarlo,
+"leather-handbag"]`. Los nombres son las carpetas de `generador/garments/`, y
+la guía `generador/docs/prendas.md` cuenta cómo añadir más. Después de cambiarlo,
 `fabrica.sh --only` con esos vecinos. Solo para adultos sin uniforme; una prueba
 mira que a cada uno le vaya lo suyo. No pesan más: entran en los mismos límites.
 
-Las prendas con marcas de verdad (`garments-local/`) no pueden acabar en `assets/`:
+Las prendas con marcas de verdad (`generador/garments-local/`, que no va en git) no pueden acabar en `assets/`:
 la fábrica solo las encuentra si se le da otra carpeta y otra lista, con `--out` y
 `--ropa`.
 
 Las fotos engañan: para saber si un arma atraviesa el cuerpo, después de esa
-prueba `blender -b -P tools/npcs/choques.py` dice cuántos centímetros entra cada
+prueba `blender -b -P npcs/fabrica/choques.py` dice cuántos centímetros entra cada
 una en cada parte. Los 2 o 3 cm del antebrazo derecho son la muñeca que la agarra.
 
-Para cambiar quién sale por la calle, `census` en `src/main.rs`: semillas, edades y
+Para cambiar quién sale por la calle, `census` en `fabrica/src/main.rs`: semillas, edades y
 oficios. **Solo adultos**, con una excepción decidida por Nico: el chaval del
 combate de aura (`kid`, oficio `"show"`), que solo sale ahí y recibe daño como los
-demás ([decisión 2.40](../../docs/DECISIONES_FASE1.md)). El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
+demás ([decisión 2.40](../docs/DECISIONES_FASE1.md)). El número de vecinos no puede ser múltiplo de `CIVILIAN_STEP` (11,
 en `city_app::rocketbox`), y hay una prueba que lo mira.
 
 ## Cómo se hace una persona
@@ -98,7 +109,7 @@ que se le digan en `CLIPS` y las deja en `animaciones.json`. Son del mismo
 esqueleto, así que sirven sin adaptar nada. Hay 471, para hombre y mujer. Hace
 falta Blender:
 
-    blender -b -P tools/npcs/animaciones.py
+    blender -b -P npcs/fabrica/animaciones.py
 
 Después, `fabrica.sh` se las pone a todos; para que se vean hay que mezclarlas en
 `drive_animation` (`city_app::rocketbox`).
@@ -109,10 +120,10 @@ Después, `fabrica.sh` se las pone a todos; para que se vean hay que mezclarlas 
 (`city_app::aura`) y los deja en `aura.json`. No salen de ninguna biblioteca: cada
 postura se da por el sitio de manos, cadera y pies.
 
-    blender -b --factory-startup --python-exit-code 1 -P tools/npcs/aura.py
+    blender -b --factory-startup --python-exit-code 1 -P npcs/fabrica/aura.py
 
 Después hay que ponérselos a los dos: `fabrica.sh --only Chaval_67` y `mixamo.py`
-con `--baile tools/npcs/aura.json`, uno detrás de otro, porque los dos escriben en
+con `--baile npcs/fabrica/aura.json`, uno detrás de otro, porque los dos escriben en
 `manifiesto.json`.
 
 ## Personajes de Meshy
@@ -123,8 +134,8 @@ que es la versión que trae esqueleto. Hace falta Blender:
 
 ```sh
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
-    -P tools/npcs/mixamo.py -- Aqua_Paws <modelo.fbx> --limpia tools/npcs/aqua_paws.json \
-    --baile tools/npcs/aura.json
+    -P npcs/fabrica/mixamo.py -- Aqua_Paws <modelo.fbx> --limpia npcs/fabrica/aqua_paws.json \
+    --baile npcs/fabrica/aura.json
 ```
 
 Las texturas van al lado del FBX con su mismo nombre, como las da Meshy (`.png`,
@@ -142,25 +153,21 @@ personajes adultos**, y nada de marcas conocidas.
 
 ## Pendiente
 
-- [ ] **Una carpeta `npcs/` con todo lo de las personas**, como `coches/` con los coches (decidido el 2026-12-28; se
-  empieza al acabar con los coches). Dentro irá el generador, que hoy está en su propio repositorio
-  (`face-generator-rust`), con lo que haga falta para fabricarlas.
-- [ ] **Todo el movimiento de las personas, también ahí.** Las posturas y animaciones de conducir, llevar armas, dar
+- [ ] **Todo el movimiento de las personas, también aquí.** Las posturas y animaciones de conducir, llevar armas, dar
   puñetazos y demás se harán y se cambiarán desde el generador.
   Hoy están en el código del juego: `seat.rs` (al volante y encima de un patinete), `weapon.rs` (brazos y armas) y
   `fists.rs` (puñetazos), en `crates/city_app/src`. A tener en cuenta:
   - El volante y los pedales están en un sitio distinto en cada coche (`[conductor]` y `[montado]` de su ficha).
   - Al juego le han de llegar datos, como ahora las animaciones, y no código: esta herramienta es GPL-2.0.
 
-## Versión del generador
+## El generador y su repositorio
 
-`generador.txt` es la versión exacta. Todo lo que el generador necesita está ya
-en su repositorio: no se le añade nada aquí, y las mejoras se hacen allí. Para
-subir de versión: cambia `generador.txt`, borra `.cache/npcs/face-generator-rust`
-y vuelve a lanzar `fabrica.sh`. Con `OC_GENERADOR=<carpeta>` se clona de una copia
-local.
+`generador/` es [npc-generator](https://github.com/NicoRuedaA/npc-generator) en su versión `9d8b538`. Son dos copias: lo que se cambia en una no llega solo a la otra. Al cambiar algo del generador, `cargo test` dentro de `generador/` pasa sus pruebas (hace falta tarjeta gráfica) y `cargo test` dentro de `fabrica/`, las de la fábrica.
 
-El generador es GPL-2.0, y por eso esta herramienta también lo es y tiene su
-propio espacio de Cargo: el juego no enlaza ni una cosa ni la otra. Las
-atribuciones de lo que contienen los modelos están en
-[`assets/npcs/CREDITS.md`](../../assets/npcs/CREDITS.md).
+La gente que hay ahora en `assets/npcs` se fabricó con la versión anterior (`bb758e1`). Al volver a fabricarla cambia de aspecto.
+
+## Licencia
+
+**Todo lo de esta carpeta es GPL-2.0** ([LICENSE](LICENSE)), al contrario que el resto del proyecto. Por eso `generador/` y `fabrica/` tienen cada uno su propio espacio de Cargo y el juego no enlaza ninguno: solo lee los archivos que dejan escritos. **Ningún programa de `crates/` ni de `coches/` puede usar código de aquí.** Lo único que se lee es `fabrica/aura.json`, en una prueba de `city_app` que comprueba cuánto dura cada baile.
+
+Lo que lleva dentro el generador tiene sus propias atribuciones, en los créditos de [su guía](generador/README.md#credits). Las de la gente ya hecha están en [`assets/npcs/CREDITS.md`](../assets/npcs/CREDITS.md).

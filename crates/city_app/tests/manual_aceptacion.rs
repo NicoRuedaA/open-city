@@ -6,7 +6,7 @@
 
 const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
 
-/// Gente del juego (`tools/npcs`) y jugador (Rocketbox): presupuestos de
+/// Gente del juego (`npcs/fabrica`) y jugador (Rocketbox): presupuestos de
 /// triángulos por LOD y de texturas GPU de los manifiestos, y coincidencia con
 /// las identidades que usa el juego.
 #[test]

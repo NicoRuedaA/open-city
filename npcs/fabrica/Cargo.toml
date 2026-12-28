@@ -1,0 +1,26 @@
+[package]
+name = "npcs"
+description = "Fabrica las personas de Open City con su generador"
+version = "0.1.0"
+edition = "2024"
+# Enlaza el generador, que es GPL: esta herramienta también lo es. El juego no
+# la enlaza; solo lee los modelos que deja escritos.
+license = "GPL-2.0-only"
+publish = false
+
+# Fuera del espacio de trabajo del juego, a propósito.
+[workspace]
+
+[dependencies]
+body-core = { path = "../generador/crates/body-core" }
+closet = { path = "../generador/crates/closet" }
+face-core = { path = "../generador/crates/face-core" }
+face-render = { path = "../generador/crates/face-render" }
+glam = "0.33"
+meshopt = "0.7"
+png = "0.18"
+serde_json = "1"
+xatlas-rs-v2 = "0.1.4"
+
+[profile.dev]
+opt-level = 2

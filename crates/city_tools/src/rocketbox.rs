@@ -27,7 +27,7 @@ const KTX_TARBALL_SHA256: &str = "a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ec
 /// Las 22 identidades residentes de la fase 2 (20 civiles + Police_Male_01/07;
 /// Police_Male_05/06 fuera por la gorra de capitán blanco). El juego no carga
 /// ninguna, salvo que se pida con `OC_PLAYER_IDENTITY`: su gente sale de
-/// `tools/npcs`, que toma de estas el esqueleto y las animaciones.
+/// `npcs/fabrica`, que toma de estas el esqueleto y las animaciones.
 pub const RESIDENT_IDS: [&str; 22] = [
     "Female_Adult_03",
     "Male_Adult_04",
@@ -285,7 +285,7 @@ fn import(root: &Path, args: &RocketboxArgs) -> Result<(), String> {
 }
 
 /// Comprobación 8 de `validate`: manifiestos de Rocketbox y de la gente de
-/// `tools/npcs`, presupuestos, GLB limpio para Bevy (sin extensiones
+/// `npcs/fabrica`, presupuestos, GLB limpio para Bevy (sin extensiones
 /// requeridas, clip walk, imágenes KTX2 BC7 externas) y licencias presentes.
 /// Con LFS sin descargar, no aplica.
 pub fn validate(root: &Path, report: &mut Report) {
@@ -303,7 +303,7 @@ pub fn validate(root: &Path, report: &mut Report) {
     }
     // Las atribuciones que piden los datos del generador (CC BY).
     let license = credits("npcs", "CREDITS.md", &["Lee Perry-Smith", "Elvaerwyn", "Thomas Tolkien", "GNM"]);
-    let list = check_people(root, "npcs", "tools/npcs/fabrica.sh", license, report);
+    let list = check_people(root, "npcs", "npcs/fabrica.sh", license, report);
     let gpu: u64 = list.iter().filter_map(|id| id["texture_gpu_bytes"].as_u64()).sum();
     if gpu > MAX_NPCS_GPU_BYTES {
         report.add("npcs", 8, Status::Error, format!("texturas de toda la gente: {gpu} bytes > {MAX_NPCS_GPU_BYTES}"));
