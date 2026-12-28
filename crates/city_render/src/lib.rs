@@ -85,7 +85,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::step_puffs,
                 destruction::step_crumbs,
                 destruction::step_leaves,
-                car::spin_wheels,
+                (car::spin_wheels, car::lean),
                 destruction::step_shockwaves,
                 (destruction::rubble_hits, destruction::debris_dust).chain(),
                 destruction::grow_mounds,

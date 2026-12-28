@@ -117,7 +117,8 @@ pub fn assets_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
-/// Deja cargar los ficheros de la ciudad como `ciudad://…`. Va antes que los del motor.
+/// Deja cargar los ficheros de la ciudad como `ciudad://…` y los coches como `coches://…`. Va antes que los
+/// del motor.
 pub struct CityFilesPlugin(pub PathBuf);
 
 impl Default for CityFilesPlugin {
@@ -129,6 +130,7 @@ impl Default for CityFilesPlugin {
 impl Plugin for CityFilesPlugin {
     fn build(&self, app: &mut App) {
         app.register_asset_source(city_render::plaza::CITY_SOURCE, AssetSourceBuilder::platform_default(&self.0.to_string_lossy(), None));
+        app.register_asset_source(car_files::SOURCE, AssetSourceBuilder::platform_default(&assets_dir().join("..").join(car_files::DIR).to_string_lossy(), None));
     }
 }
 

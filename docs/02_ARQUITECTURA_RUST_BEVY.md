@@ -21,11 +21,15 @@ open-city/
 │   ├── city_procgen/          # Generador procedural de interiores, determinista (sin Bevy)
 │   ├── city_sim/              # Lógica ECS pura: tráfico, IA peatonal, navegación, integridad estructural (DAG), daño
 │   ├── city_stream/           # Carga/descarga asíncrona de chunks y parcelas, caché de deltas y LOD
-│   ├── city_physics/          # Integración con Avian3D, colisiones compuestas, fractura, personaje y vehículo
+│   ├── city_physics/          # Integración con Avian3D, colisiones compuestas, fractura y personaje
 │   ├── city_render/           # Materiales PBR, decals de daño, iluminación, interior mapping, culling, HUD
 │   ├── city_net/              # Red cliente-servidor autoritativa (Fase 4)
 │   ├── city_tools/            # CLI de validación en CI, generación de créditos y budgets.toml
 │   └── city_app/              # Binario ejecutable principal (ensamblaje de plugins y audio)
+├── coches/                    # Los coches y car-editor, el programa para probarlos (coches/README.md)
+│   ├── ficha/                 # car_files: ficha, ajustes y medidas de cada coche (sin Bevy)
+│   ├── conduccion/            # car_driving: cómo se conduce un coche
+│   └── listos/                # Una carpeta por coche; no van en git
 ├── assets/
 │   ├── districts/             # Registros de distrito: reservas de parcelas y rejilla de cotas
 │   ├── parcels/               # Contenido comunitario aislado por parcela (<carpeta de parcela>/)
@@ -37,15 +41,20 @@ open-city/
 | # | Crate | Crates internos permitidos | Dependencias externas principales |
 | :--- | :--- | :--- | :--- |
 | 1 | `city_types` | Ninguno | XXH64 (p. ej. `xxhash-rust`); sin Bevy |
-| 2 | `city_proto` | `city_types` | `serde`, `toml`, `bincode` |
+| 2 | `city_proto` | `city_types`, `car_files` | `serde`, `toml`, `bincode` |
 | 3 | `city_procgen` | `city_types`, `city_proto` | `rand_chacha`, `libm`; sin Bevy |
 | 4 | `city_sim` | `city_types`, `city_proto` | `bevy_ecs`, `bevy_app` (sin render: permite servidor *headless*) |
 | 5 | `city_stream` | `city_types`, `city_proto`, `city_procgen`, `city_sim` | `bevy_ecs`, `bevy_app`, `bevy_asset`, `gltf` |
-| 6 | `city_physics` | `city_types`, `city_proto`, `city_sim`, `city_stream` | `avian3d`, `bevy-tnua`, `bevy-tnua-avian3d` |
-| 7 | `city_render` | `city_types`, `city_proto`, `city_sim`, `city_stream` | `bevy` (completo). Observa sin mutar el estado autoritativo |
+| 6 | `city_physics` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `car_driving` | `avian3d`, `bevy-tnua`, `bevy-tnua-avian3d` |
+| 7 | `city_render` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `car_files` | `bevy` (completo). Observa sin mutar el estado autoritativo |
 | 8 | `city_net` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `city_physics` | `lightyear` |
 | 9 | `city_tools` | `city_types`, `city_proto`, `city_sim`, `city_procgen` | `gltf`, `clap` |
 | 10 | `city_app` | Todos | `bevy` (incluido `bevy_audio`) |
+| 11 | `car_files` | Ninguno | `serde`, `toml`; sin Bevy |
+| 12 | `car_driving` | `car_files` | `bevy`, `avian3d` |
+| 13 | `car-editor` | `car_files`, `car_driving` | `bevy`, `avian3d`, `bevy_egui` |
+
+Los tres últimos están en `coches/`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
 
 `city_procgen` no depende de Bevy. Así `city_tools` puede ejecutar el generador en CI (documento 05) y `city_stream` puede usarlo en tiempo de carga sin romper las reglas 3, 5 y 9.
 
@@ -54,7 +63,7 @@ open-city/
 | :--- | :--- | :--- | :--- |
 | Física | `city_physics` | Avian3D 0.8.0 | Fijada |
 | Controlador de personaje | `city_physics` | `bevy-tnua` 0.33.2 + `bevy-tnua-avian3d` 0.13.2 (`avian3d ^0.8`, `bevy ^0.20`) | Fijada |
-| Vehículo | `city_physics` | Controlador propio de suspensión por *raycast* sobre cuerpos rígidos de Avian3D | Implementación propia |
+| Vehículo | `car_driving` | Controlador propio de suspensión por *raycast* sobre cuerpos rígidos de Avian3D | Implementación propia |
 | Navegación | `city_sim` | Grafo jerárquico propio (documento 03 §7) sobre un *backend* de *NavMesh* intercambiable (`trait NavMeshBackend`): `rerecast` 0.5.1 + `polyanya` 0.18.0 | Fijada el 2026-12-18 por prueba comparativa (docs/PRUEBA_NAVMESH.md) |
 | Audio | `city_app` | `bevy_audio` (incluido en Bevy 0.20) | Fijada |
 | Red | `city_net` | `lightyear` + `lightyear_avian3d` 0.31.0 (`avian3d ^0.8`, Bevy `^0.20`) | Candidata; fijar al iniciar la Fase 4 |

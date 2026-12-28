@@ -198,7 +198,7 @@ fn jets(time: Res<Time>, driving: Res<Driving>, cars: Query<(&Transform, &Vehicl
         let shake = (beat * 1.9).sin() * 0.5 + (beat * 3.7).sin() * 0.3 + (beat * 0.7).sin() * 0.2;
         let wide = jet.glow * (1.0 + 0.10 * shake);
         *at = Transform {
-            translation: t.transform_point(Vec3::new(jet.x, 0.32 - spec.rest_y_m, 2.12)),
+            translation: t.transform_point(Vec3::new(jet.x, 0.32 - spec.rest_y_m, spec.size_m.z / 2.0 + 0.02)),
             rotation: t.rotation,
             scale: Vec3::new(wide, wide, jet.glow * (1.0 + 0.25 * shake)),
         };

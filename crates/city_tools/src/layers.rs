@@ -6,13 +6,16 @@ use std::path::Path;
 /// Crates internos permitidos por crate (documento 02 §3). `None` = todos.
 pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
     Some(Some(match krate {
-        "city_types" => &[],
-        "city_proto" => &["city_types"],
+        "city_types" | "car_files" => &[],
+        "car_driving" => &["car_files"],
+        // El programa para probar coches va sin nada más del juego.
+        "car-editor" => &["car_files", "car_driving"],
+        "city_proto" => &["city_types", "car_files"],
         "city_procgen" => &["city_types", "city_proto"],
         "city_sim" => &["city_types", "city_proto"],
         "city_stream" => &["city_types", "city_proto", "city_procgen", "city_sim"],
-        "city_physics" => &["city_types", "city_proto", "city_sim", "city_stream"],
-        "city_render" => &["city_types", "city_proto", "city_sim", "city_stream"],
+        "city_physics" => &["city_types", "city_proto", "city_sim", "city_stream", "car_driving"],
+        "city_render" => &["city_types", "city_proto", "city_sim", "city_stream", "car_files"],
         "city_net" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics"],
         "city_tools" => &["city_types", "city_proto", "city_procgen", "city_sim"],
         "city_app" => return Some(None),

@@ -1380,6 +1380,21 @@ impl TrafficSim {
         id
     }
 
+    /// Da al vehículo `id` sus medidas. Recién puesto: si está al principio de un carril, avanza hasta caber.
+    pub fn resize(&mut self, id: u32, length: f32, width: f32) {
+        if let Some(i) = self.index_of(id) {
+            let v = &mut self.vehicles[i];
+            (v.length, v.width, v.s) = (length, width, v.s.max(length));
+        }
+    }
+
+    /// Velocidad máxima propia del vehículo `id` (m/s).
+    pub fn limit(&mut self, id: u32, v_max: f32) {
+        if let Some(i) = self.index_of(id) {
+            self.vehicles[i].v_max = v_max;
+        }
+    }
+
     /// Como [`Self::set_destination`], pero a un punto exacto de un carril
     /// (parada de bus en su carril y sentido, no el más cercano en planta).
     pub fn set_destination_lane(&mut self, id: u32, lane: LaneId, s: f32) -> bool {
@@ -2350,6 +2365,81 @@ mod tests {
     /// Fila de círculos de un coche de 4,5 m atravesado en `p` con rumbo `yaw`.
     fn wreck(p: [f32; 2], yaw: f32) -> [Obstacle; 3] {
         [-1.35f32, 0.0, 1.35].map(|k| Obstacle { pos: [p[0] + yaw.cos() * k, p[1] + yaw.sin() * k], radius: 0.9, fixed: true })
+    }
+
+    /// La trasera de un coche largo sigue la curva: al salir de ella no da un salto.
+    #[test]
+    fn a_long_car_does_not_jump_out_of_a_bend() {
+        let mut sim = TrafficSim::new(example(), 1, 3);
+        sim.resize(0, 7.4, 2.05);
+        let mut last = sim.pose(&sim.vehicles[0]);
+        for t in 0..20_000 {
+            sim.step(1.0 / 64.0, &[]);
+            let now = sim.pose(&sim.vehicles[0]);
+            let moved = (now.0[0] - last.0[0]).hypot(now.0[1] - last.0[1]);
+            let turned = (now.1[0] * last.1[0] + now.1[1] * last.1[1]).clamp(-1.0, 1.0).acos();
+            assert!(moved < 0.6 && turned < 0.2, "tick {t}: salta {moved:.2} m y gira {turned:.2} rad");
+            last = now;
+        }
+    }
+
+    /// Con coches de todos los largos, del cuadriciclo al furgón de 7,5 m: ni se tocan ni se atascan.
+    #[test]
+    fn long_and_short_cars_share_the_street() {
+        let sizes = [(7.4, 2.05), (2.3, 1.1), (6.1, 2.0), (4.0, 1.7), (5.9, 2.05), (4.4, 1.85)];
+        let grid = [(LaneGraph::district(DistrictCoord::new(0, 0)), 36)];
+        for (graph, cars) in grid.into_iter().chain(drawn().into_iter().map(|(c, n)| (LaneGraph::network(&c, n), cars(&c, n)))) {
+            for seed in [1, 2, 3, 4, 6] {
+                let mut sim = TrafficSim::new(graph.clone(), cars, seed);
+                for id in 0..sim.vehicles.len() as u32 {
+                    let (length, width) = sizes[id as usize % sizes.len()];
+                    sim.resize(id, length, width);
+                }
+                let mut late = 0.0;
+                for t in 0..12_000 {
+                    sim.step(1.0 / 64.0, &[]);
+                    let hits = sim.collisions();
+                    assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?}");
+                    if t >= 6_000 {
+                        late += sim.vehicles.iter().map(|v| v.v).sum::<f32>() / 64.0 / cars as f32;
+                    }
+                }
+                // Con todos iguales, unos 250 m de media en minuto y medio.
+                assert!(late > 120.0, "semilla {seed}: atasco, {late:.0} m de media");
+            }
+        }
+    }
+
+    /// Camiones de hasta 11,2 m y patinetes a 22 km/h entre los coches, en la proporción del juego: nadie se
+    /// toca y la calle no se para.
+    #[test]
+    fn trucks_and_scooters_share_the_street() {
+        let trucks = [(11.2, 2.54), (6.3, 2.5), (9.2, 2.54), (5.2, 2.0)];
+        for (city, network) in drawn() {
+            let (graph, cars) = (LaneGraph::network(&city, network), cars(&city, network));
+            for seed in [1, 2, 3, 4, 6, 42] {
+                let mut sim = TrafficSim::new(graph.clone(), cars, seed);
+                for id in 0..sim.vehicles.len() as u32 {
+                    let (size, top) = match id % 10 {
+                        3 => (trucks[(id / 10) as usize % trucks.len()], 12.0),
+                        7 => ((1.1, 0.5), 6.2),
+                        _ => ((4.3, 1.8), f32::INFINITY),
+                    };
+                    sim.resize(id, size.0, size.1);
+                    sim.limit(id, top);
+                }
+                let mut late = 0.0;
+                for t in 0..12_000 {
+                    sim.step(1.0 / 64.0, &[]);
+                    let hits = sim.collisions();
+                    assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?}");
+                    if t >= 6_000 {
+                        late += sim.vehicles.iter().map(|v| v.v).sum::<f32>() / 64.0 / cars as f32;
+                    }
+                }
+                assert!(late > 100.0, "semilla {seed}: atasco, {late:.0} m de media");
+            }
+        }
     }
 
     /// Un coche quemado en un carril no corta la calle: el tráfico lo rodea,

@@ -274,7 +274,7 @@ pub fn probar(
         }
         2 | 3 => {
             if c.toca(0, pasa, 0.0) {
-                let e = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SEDAN, CarLook { color: 2, id: 3 }, None, at + Vec3::Y * 0.1, dir);
+                let (e, _) = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SEDAN, CarLook { color: 2, id: 3 }, None, at + Vec3::Y * 0.1, dir);
                 (c.coche, c.partida) = (Some(e), at);
                 yo.translation = city::on_ground(at - dir.cross(Vec3::Y) * 1.8, FLOAT_HEIGHT_M + 0.1);
                 (cam.yaw, cam.pitch) = ((-dir.x).atan2(-dir.z), -0.12);
