@@ -34,16 +34,35 @@ procedencia = "Hecha por mí en Blender"
 
 | Campo | Qué es | Si no se pone |
 | :--- | :--- | :--- |
-| `conduce_como` | `utilitario`, `berlina`, `todoterreno` o `deportivo` ([CONDUCCION.md](CONDUCCION.md)). También decide a qué coches de la calle sustituye | Obligatorio |
+| `conduce_como` | `utilitario`, `berlina`, `todoterreno`, `deportivo` ([CONDUCCION.md](CONDUCCION.md)), `camion` o `patinete`. También decide a qué coches de la calle sustituye | Obligatorio |
 | `etiquetas` | Palabras que lo describen. Puedes inventarte las que quieras | Ninguna |
 | `frecuencia` | De 0 (no sale) a 10 (muy visto), comparado con los demás de su clase | 5 |
 | `colores` | `blanco`, `azul`, `gris`, `negro`, `rojo`, `crema`, `antracita`, `verde`, `naranja`, uno propio como `"#1e90ff"`, o `propio` (la pintura del modelo, sin teñir) | Cualquiera de la calle |
+| `punta_kmh` | Velocidad máxima, de 5 a 350 | La de su clase: 90 un camión, 25 un patinete |
 | `licencia` | `CC0-1.0`, `CC-BY-4.0` o `privado` (solo para tu ordenador) | Obligatorio |
 | `[conductor]` | Dónde va sentado quien conduce | No se ve a nadie dentro |
+| `[montado]` | En un `patinete`, dónde van la cadera, los pies y las manos de quien lo lleva | Obligatorio en un `patinete` |
 
 Etiquetas que conviene compartir para que los grupos se entiendan: `viejo`, `lujo`, `trabajo`, `rapido`, `familiar`.
 
 **El conductor.** Medidas en metros desde el centro del coche, a 0,75 m del suelo: `x` a la derecha, `y` arriba y `z` negativa hacia el morro. Lo más fácil es copiar las de `tools/coches/fichas/` del coche que más se parezca y retocarlas.
+
+**Camiones** (`camion`). Chocan con todo su largo y su alto, pesan una tonelada por metro y no llevan nitro. Si hay alguno, uno de cada diez vehículos de la calle es un camión.
+
+**Patinetes y monorruedas** (`patinete`). Se va encima, y se inclinan en las curvas. Un golpe fuerte tira a quien lo lleva; si eres tú, te quita vida. No se abollan ni llevan nitro. Si hay alguno, uno de cada diez vehículos de la calle es de estos. Llevan `[montado]` en vez de `[conductor]`, con las mismas medidas:
+
+```toml
+conduce_como = "patinete"
+punta_kmh = 25
+
+[montado]
+cadera = [0.0, 0.313, 0.086]
+pies = [[-0.028, -0.607, -0.058], [0.028, -0.607, 0.109]]   # el izquierdo y el derecho
+manos = [[-0.156, 0.351, -0.24], [0.156, 0.351, -0.24]]     # los puños; sin manillar, no se pone
+sentado = false
+```
+
+Si los pies van uno delante del otro y no hay manillar, va de lado, como en una tabla.
 
 ## 3. Los grupos: quién lleva cada coche
 `assets/coches/grupos.toml` es la lista. Un grupo se queda con los coches que llevan **todas** sus `etiquetas` y **ninguna** de `sin`:
@@ -74,14 +93,23 @@ Lleva la etiqueta `policia`, y con eso el juego ya sabe que no circula como los 
 | `rapido` | 4 y 5 | Deportivo |
 | `rapido` y `especial` | 5 | Unidad especial |
 
+Los de las colecciones llevan además su cuerpo, `nacional`, `guardia_civil` o `local`, y los locales, su municipio (`murcia`, `san_pedro`, `castilleja`, `aldaia`). Los grupos del juego los mezclan todos, con los locales muy de vez en cuando. Una ciudad que quiera solo los suyos lo dice en su `coches.toml`: por ejemplo, `sin = ["local"]` en sus grupos de policía.
+
 La velocidad en una persecución depende de las estrellas, no del modelo.
 
 ## 5. Hacer un coche nuevo
 Hace falta Blender y un modelo `.blend` o `.glb`:
 
-- [ ] En **metros**, de 3,4 a 5,2 de largo y de 1,4 a 2,4 de ancho.
+- [ ] En **metros**, y dentro de lo que admite su clase, con retrovisores. La caja con la que choca y el sitio que ocupa en el tráfico salen de ahí solos.
+
+| Clase | Largo | Ancho | Alto | Ruedas |
+| :--- | :--- | :--- | :--- | :--- |
+| Coches | 2,3 a 7,6 | 1,1 a 2,4 | 0,9 a 3 | 4 |
+| `camion` | 4,5 a 12 | 1,8 a 3,3 | 1,8 a 4,2 | 4 a 12 |
+| `patinete` | 0,2 a 3,7 | 0,2 a 1,7 | 0,2 a 2,2 | 1 a 4 |
+
 - [ ] Mira hacia **−Y** (se le ve la cara en la vista frontal de Blender, tecla 1 del teclado numérico).
-- [ ] Las **cuatro ruedas** son cuatro objetos sueltos, y su nombre empieza por `rueda` o `wheel`.
+- [ ] Cada **rueda** es un objeto suelto, y su nombre empieza por `rueda` o `wheel`. Si las hay de dos modelos (las gemelas de un camión, la de atrás de un patinete), las otras empiezan por `rueda2`.
 - [ ] El nombre de cada material dice qué es:
 
 | Empieza por | Qué es |
@@ -100,17 +128,22 @@ Y se convierte:
 blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
     -- --modelo mi_furgo.glb --nombre furgo_vieja
 ```
-Crea `assets/coches/furgo_vieja/` con el modelo en tres niveles de detalle y una ficha para rellenar. Si algo falta, lo dice. Con `--escala 0.9` se ajusta el tamaño. Si tienes KTX-Software, pon delante `OC_KTX_BIN=<carpeta>/bin` y las texturas ocuparán menos en la gráfica.
+Crea `assets/coches/furgo_vieja/` con el modelo en tres niveles de detalle y una ficha para rellenar. Si algo falta, lo dice. Con `--escala 0.9` se ajusta el tamaño, y con `--ruedas 6` se dice cuántas lleva, si no son cuatro. Si tienes KTX-Software, pon delante `OC_KTX_BIN=<carpeta>/bin` y las texturas ocuparán menos en la gráfica.
 
 ### Las colecciones «Coches 3D»
-Son dos paquetes, España 2000 (24 coches) e Históricos (22), que no vienen como pide el juego: miran a otro lado, los materiales tienen otros nombres y cada uno trae medio millón de triángulos. Un guion los pasa todos, con su ficha y su conductor sentado:
+Son ocho paquetes, España 2000 (24 coches), España 2010-2020 (30), Históricos (22), Lujo (20), Servicios (20), Ambulancias (14), Camiones y camionetas (46) y Patinetes y monorruedas (26), que no vienen como pide el juego: miran a otro lado, los materiales tienen otros nombres y cada uno trae medio millón de triángulos. Un guion los pasa todos, con su ficha y su conductor sentado:
 ```bash
 OC_KTX_BIN=<carpeta>/bin python3 tools/coches/colecciones.py <carpeta descomprimida>
 ```
 - `--solo seat_ibiza renault_clio` hace solo esos. Los que ya están no se tocan, salvo con `--rehacer`, que también rehace su ficha.
 - Se quita lo que no se ve desde fuera ni por las lunas (motor, maletero). Quedan unos 70.000 triángulos de cerca y 9 o 10 MB por coche.
 - Nombre, clase, etiquetas, frecuencia y colores están en la tabla `COCHES` del guion. Los históricos llevan las etiquetas `viejo` e `historico`: una ciudad que no los quiera pone `sin = ["historico"]`.
-- **Se quedan fuera por tamaño:** SEAT 600 (3,30 × 1,38 m), Biscúter, triciclo Bonet y cuadriciclo Clément. Esperan a los coches de distinto tamaño (§8).
+- **Los rotulados** (policía, carreteras) llevan sus letreros en una lámina aparte, `pintura`, y no se tiñen. Los demás dibujos pequeños caben en 15 casillas: si hay más, los menores se quedan en su color medio.
+- **Las ambulancias** traen varios rótulos cada una y se usa uno, el que dice `COCHES`. Al aligerar, el dibujo se vuelve a proyectar sobre cada cara, para que las letras no se deformen. Circulan como un coche más: no acuden a emergencias.
+- **Los camiones con remolque** (cinco) van sin él: el juego no sabe engancharlo.
+- **De lejos** (a más de 55 m) un coche se queda en 4.200 triángulos y un camión, en unos 12.000 (`LEJOS_CAMION`): con menos pierde las ruedas y los paneles de la caja.
+- Si a un vehículo le faltan paneles, su carga ha gastado el presupuesto de triángulos: pon el material del panel en `ENTEROS`. Si es la rueda la que sale con cortes, dale más en `RUEDA_GRANDE`.
+- A los que se pasan de tamaño menos de un 1,5 % se les encoge ese poco.
 - Son marcas reales y no se sabe de dónde salen: licencia `privado`, solo para tu ordenador.
 
 ## 6. Comprobarlo
@@ -122,12 +155,14 @@ Dice qué le falta a cada coche, si se puede repartir y qué coches tiene cada g
 | Quiero… | Orden |
 | :--- | :--- |
 | Verlo ya, conducido solo | `OC_DRIVE_DEMO=1 OC_DEMO_CAR=furgo_vieja cargo run --release -p city_app` (tiene que estar circulando) |
-| Fotos y prueba de cada coche | `OC_PRUEBA=coches`: aparca cada uno, lo fotografía, se sube, lo conduce y se baja. Deja `logs/coche-*.png` y `logs/coches.txt`. Con `OC_HORA=23`, fotos de noche. `OC_PRUEBA_CASOS=seat_ibiza,skyline` elige cuáles |
+| Fotos y prueba de cada coche | `OC_PRUEBA=coches`: aparca cada uno, lo fotografía, se sube, lo conduce y se baja. Deja `logs/coche-*.png` y `logs/coches.txt`. Con `OC_HORA=23`, fotos de noche. `OC_PRUEBA_CASOS=seat_ibiza,skyline` elige cuáles; si no, todos |
 | Repetir el mismo reparto | `OC_SORTEO=7`: sin esto, cada vez que se abre el juego salen modelos distintos |
 | Que toda la policía lleve el mío | `OC_POLICIA_MODELO=mi_patrulla` |
 | Comparar con los del juego | `OC_SIN_MODELOS=1` |
 
-Se cargan a la vez como mucho 48 coches de calle y 12 patrullas, los de más `frecuencia`, para no llenar la memoria de la gráfica. Cuáles circulan se sortea al abrir el juego, según su `frecuencia`.
+No hay tope de modelos. De los de calle solo se cargan los que salen a circular, que se sortean al abrir el juego según su `frecuencia`: como en Palma hay 64 coches, da igual tener cien carpetas que mil. Las patrullas se cargan todas al empezar.
+
+Cada coche choca como un rectángulo de su largo (menos 4 cm por punta) y del ancho de su chapa, sin retrovisores (`read_size`, en `car_models.rs`). Los camiones chocan con toda su altura. En los demás es la misma para todos: a un furgón, las balas altas lo atraviesan.
 
 ## 7. Repartir coches
 Los coches no se guardan en el repositorio: pesan mucho. Se reparten en un zip con la carpeta dentro.
@@ -137,4 +172,4 @@ Los coches no se guardan en el repositorio: pesan mucho. Se reparten en un zip c
 - Sin logotipos ni nombres de marcas reales.
 
 ## 8. Pendiente
-Está en la [hoja de ruta](06_HOJA_DE_RUTA.md#7-pendiente-vehículos): coches de distinto tamaño, motos, camiones y grupos por tipo de persona.
+Está en la [hoja de ruta](06_HOJA_DE_RUTA.md#7-pendiente-vehículos): altura de los furgones, remolques, motos y grupos por tipo de persona.

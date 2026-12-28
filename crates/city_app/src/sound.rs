@@ -26,7 +26,7 @@ use bevy::audio::{
 use bevy::prelude::*;
 use bevy::reflect::TypePath;
 use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::{Vehicle, VehicleIntent};
+use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{Collapsing, RubbleHit};
 use std::sync::Arc;
 use std::time::Duration;
@@ -1289,7 +1289,7 @@ fn update_loops(
     bank: Res<SoundBank>,
     driving: Res<Driving>,
     slow: Option<Res<crate::boost::SlowMotion>>,
-    vehicles: Query<(&Vehicle, &VehicleIntent)>,
+    vehicles: Query<(&Vehicle, &VehicleIntent, &VehicleSpec)>,
     mut ambience: Query<
         &mut AudioSink,
         (With<AmbienceLoop>, Without<EngineLoop>, Without<SkidLoop>),
@@ -1305,11 +1305,17 @@ fn update_loops(
     let gain = if paused { 0.0 } else { bank.gain() };
     let car = driving.0.and_then(|e| vehicles.get(e).ok());
 
+    // El motorcillo de un patinete zumba más agudo y mucho más bajo; el de un camión, más grave.
+    let (loud, pitch) = match car {
+        Some((.., spec)) if spec.is_scooter() => (0.3f32, 1.7f32),
+        Some((.., spec)) if spec.is_truck() => (1.2, 0.72),
+        _ => (1.0, 1.0),
+    };
     let (rpm_target, engine_target, skid_target) = match car {
-        Some((v, intent)) => {
+        Some((v, intent, _)) => {
             // Vueltas reales del motor: se oye subir y caer en cada marcha.
             let rpm = 0.08 + 0.78 * v.rpm + 0.1 * intent.throttle.max(0.0) + if v.nitro_on { 0.16 } else { 0.0 };
-            let engine_vol = (0.13 + 0.21 * rpm) * gain;
+            let engine_vol = (0.13 + 0.21 * rpm) * gain * loud;
             let slip = v.slip_ms.abs();
             let skid_vol = if v.skidding || (v.speed_ms.abs() > 4.0 && slip > 2.0) {
                 (0.12 + (slip - 2.0).max(0.0) / 6.0 * 0.38).min(0.5) * gain
@@ -1340,11 +1346,11 @@ fn update_loops(
     if let Ok(mut sink) = engine.single_mut() {
         sink.set_volume(Volume::Linear(state.engine_vol));
         // En cámara lenta todo suena más grave.
-        sink.set_speed((0.72 + state.rpm * 1.55) * slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate));
+        sink.set_speed(pitch * (0.72 + state.rpm * 1.55) * slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate));
     }
     if let Ok(mut sink) = skid.single_mut() {
         sink.set_volume(Volume::Linear(state.skid_vol));
-        let slip = car.map_or(0.0, |(v, _)| v.slip_ms.abs());
+        let slip = car.map_or(0.0, |(v, ..)| v.slip_ms.abs());
         sink.set_speed(0.92 + slip * 0.025);
     }
 }

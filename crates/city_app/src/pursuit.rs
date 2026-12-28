@@ -21,7 +21,7 @@
 //! y velocidad va cada patrulla.
 
 use crate::blast::{Burning, Wreck};
-use crate::driving::{steal_car, StolenCar, VehicleDamage};
+use crate::driving::{spec_for, steal_car, StolenCar, VehicleDamage};
 use crate::hud::Wallet;
 use crate::player::{Driving, MainCamera, Notice};
 use crate::police::{CarState, CarVisual, Chase, PoliceCar};
@@ -298,17 +298,18 @@ fn join_chase(
     alert: Res<Alert>,
     driving: Res<Driving>,
     traffic: Option<ResMut<Traffic>>,
-    mut cars: Query<(Entity, &mut PoliceCar, &AiCar, &Transform)>,
+    mut cars: Query<(Entity, &mut PoliceCar, &AiCar, &Transform, &Collider)>,
 ) {
     let Some(mut traffic) = traffic else { return };
     if alert.0.level == 0 || driving.0.is_none() {
         return;
     }
-    for (e, mut car, ai, t) in &mut cars {
+    for (e, mut car, ai, t, col) in &mut cars {
         if car.state != CarState::Responding || car.crew == 0 {
             continue;
         }
-        if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, patrol_spec(alert.0.level), f32::INFINITY).is_some() {
+        let own = spec_for(col).size_m;
+        if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, patrol_spec(alert.0.level).sized(own.x, own.z), f32::INFINITY).is_some() {
             car.physical = true;
             commands.entity(e).insert(Pursuer { level: alert.0.level, ram_in_s: 1.5, ..default() });
         }
@@ -317,7 +318,8 @@ fn join_chase(
 
 /// Una patrulla ya en persecución, por los suelos en `at` y a `speed_ms`: para rodar (`crate::film`).
 pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u8, at: Transform, speed_ms: f32) {
-    let spec = patrol_spec(level);
+    let seed = at.translation.x.to_bits() as usize;
+    let spec = visual.fit(patrol_spec(level), &crate::police::patrol_groups(level), seed);
     let mut car = PoliceCar::sent(u32::MAX, crate::city::zone(at.translation), xz(at.translation));
     car.physical = true;
     commands
@@ -332,7 +334,7 @@ pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u
             at.with_translation(at.translation.with_y(spec.rest_y_m)),
             Visibility::default(),
         ))
-        .with_children(|p| visual.spawn(p, level, at.translation.x.to_bits() as usize));
+        .with_children(|p| visual.spawn(p, level, seed));
 }
 
 /// Da por perdida la patrulla destrozada, volcada o en llamas: se queda sin
@@ -492,7 +494,7 @@ fn drive(
         car.sim = crate::city::zone(t.translation);
         if level > 0 && p.level != level {
             p.level = level;
-            let next = patrol_spec(level);
+            let next = patrol_spec(level).sized(spec.size_m.x, spec.size_m.z);
             // Con las ruedas pinchadas no recupera la punta.
             if spec.max_speed_ms > 20.0 {
                 *spec = next;

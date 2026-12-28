@@ -1,9 +1,9 @@
 """Prepara coches para el juego. Cómo tiene que ser el modelo: `docs/COCHES.md`.
 
-Un modelo cualquiera (`.glb` o `.blend`), con las cuatro ruedas sueltas:
+Un modelo cualquiera (`.glb` o `.blend`), con las ruedas sueltas:
 
     blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
-        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--salida assets/coches]
+        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--ruedas 4] [--salida assets/coches]
 
 Los remasterizados de `MW-Coches-Blender`:
 
@@ -16,6 +16,7 @@ Cada coche sale en `assets/coches/<nombre>/`:
 - `atlas` (color de todo lo que no es chapa), `arm` (rugosidad y metal) y, si
   la chapa lleva dibujo, `pintura`.
 - `coche.json`: sitio y radio de las ruedas, y de las luces si es de policía.
+Si las ruedas de atrás son otras (se llaman `rueda2…`), van en dos mallas más, la de cerca y la de media distancia.
 - `ficha.toml`: cómo es el coche. Si ya la hay, no se toca.
 
 Los modelos no se guardan en git (ver `docs/CONDUCCION.md`). Usa KTX-Software
@@ -35,6 +36,8 @@ import numpy as np
 GROUND_Y = -0.75
 # Mallas de coche.glb: cerca (7), media distancia (7) y lejos (2).
 PIEZAS = ["pintura", "resto", "calcas", "vidrio", "faros", "pilotos", "rueda"]
+# Triángulos de lejos: la pintura y lo demás.
+LEJOS = (1600, 2600)
 MID = {"pintura": 0.25, "resto": 0.18, "calcas": 0.5, "vidrio": 0.4, "faros": 0.12, "pilotos": 0.3, "rueda": 0.14}
 CARS = {
     "bmw": dict(src="BMW-M3-GTR_BMWM3GTRH/BMWM3GTRH.glb", wheel="Wheel_front_right", scale=1.0, paint="tal cual"),
@@ -133,7 +136,7 @@ def stop(why):
     sys.exit(f"## No se puede convertir: {why}")
 
 
-def open_own(path):
+def open_own(path, count):
     """Abre el modelo de alguien y comprueba que se puede convertir."""
     if path.suffix.lower() == ".blend":
         bpy.ops.wm.open_mainfile(filepath=str(path))
@@ -144,8 +147,8 @@ def open_own(path):
         stop(f"«{path.name}» no es .glb ni .blend")
     objs = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.polygons)]
     wheels = [o for o in objs if o.name.lower().startswith(RUEDAS)]
-    if len(wheels) != 4:
-        stop(f"hacen falta cuatro objetos que empiecen por «rueda» o «wheel», y hay {len(wheels)}")
+    if len(wheels) != count:
+        stop(f"hacen falta {count} objetos que empiecen por «rueda» o «wheel», y hay {len(wheels)}")
     mats = {s.material.name: s.material for o in objs for s in o.material_slots if s.material}
     if any(not o.material_slots or any(s.material is None for s in o.material_slots) for o in objs):
         stop("hay piezas sin material")
@@ -258,7 +261,55 @@ def temp_object(parts):
     return ob
 
 
-def simplify(part, ratio):
+# Lo que puede apartarse un punto (en UV) de la proyección plana de su cara y contar como suyo.
+SE_APARTA = 0.002
+
+
+def flat_maps(part):
+    """Los rótulos se proyectan en plano sobre cada cara del coche: la matriz de cada una, y cuál usa cada
+    triángulo (−1, ninguna; −2, color liso)."""
+    pos, _, uv = part
+    normal = np.cross(pos[:, 1] - pos[:, 0], pos[:, 2] - pos[:, 0])
+    size = np.maximum(np.linalg.norm(normal, axis=1), 1e-12)
+    at = np.concatenate([pos, np.ones((len(pos), 3, 1))], axis=2)
+    plain = np.ptp(uv, axis=1).max(axis=1) < 1e-6
+    maps, off = [], []
+    for axis, sign in ((a, s) for a in range(3) for s in (1, -1)):
+        side = np.flatnonzero((normal[:, axis] * sign > 0.8 * size) & ~plain)
+        if len(side) < 40:
+            continue
+        # Se ajusta a la mayoría, y lo que no encaja (cantos, piezas con su propio dibujo) se va quedando fuera.
+        keep = side
+        for share in (0.9, 0.8, 0.7, 0.6, 0.6, 0.6):
+            m = np.linalg.lstsq(at[keep].reshape(-1, 4), uv[keep].reshape(-1, 2), rcond=1e-6)[0]
+            far = np.abs(at[side] @ m - uv[side]).max(axis=(1, 2))
+            keep = side[far <= np.quantile(far, share)]
+        far = np.abs(at @ m - uv).max(axis=(1, 2))
+        if size[side][far[side] < SE_APARTA].sum() > 0.4 * size[side].sum():
+            maps.append(m)
+            off.append(far)
+    if not maps:
+        return maps, np.where(plain, -2, -1)
+    off = np.array(off)
+    return maps, np.where(plain, -2, np.where(off.min(axis=0) < SE_APARTA, off.argmin(axis=0), -1))
+
+
+def redrawn(part, before):
+    """Al aligerar, el dibujo se arrastra y las letras se deforman: cada triángulo recupera la proyección de su cara."""
+    from mathutils.bvhtree import BVHTree
+
+    maps, use = flat_maps(before)
+    pos, nor, uv = part[0], part[1], part[2].copy()
+    tree = BVHTree.FromPolygons(before[0].reshape(-1, 3).tolist(), np.arange(len(use) * 3).reshape(-1, 3).tolist())
+    old = np.array([tree.find_nearest(p)[2] for p in pos.mean(axis=1).tolist()])
+    use = use[old]
+    uv[use == -2] = before[2][old[use == -2]]
+    for i, m in enumerate(maps):
+        uv[use == i] = np.concatenate([pos[use == i], np.ones((int((use == i).sum()), 3, 1))], axis=2) @ m
+    return pos, nor, uv
+
+
+def simplify(part, ratio, lettered=False):
     ob = temp_object([part])
     mod = ob.modifiers.new("d", "DECIMATE")
     mod.ratio = ratio
@@ -268,7 +319,7 @@ def simplify(part, ratio):
     me.set_sharp_from_angle(angle=math.radians(40))
     out = corners(ob, me, ob.matrix_world.inverted())[:3]
     bpy.data.objects.remove(ob)
-    return out
+    return redrawn(out, part) if lettered else out
 
 
 class Glb:
@@ -345,7 +396,7 @@ def convert(name, cfg, src, out):
 
     own = cfg.get("own", False)
     if own:
-        objs, own_wheels = open_own(src)
+        objs, own_wheels = open_own(src, cfg.get("wheels", 4))
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=str(src / cfg["src"]))
@@ -355,8 +406,12 @@ def convert(name, cfg, src, out):
     use_remastered_wheels = not own and not legacy_wheels and bool(remastered_tyres)
     if own:
         # Mirando a −Y, como la vista frontal de Blender, la derecha del coche es −X.
-        front = sorted(own_wheels, key=lambda o: bounds(o)[1])[:2]
-        ref_wheel = min(front, key=lambda o: bounds(o)[0])
+        def front_right(some):
+            first = min(bounds(o)[1] for o in some)
+            return min((o for o in some if bounds(o)[1] < first + 0.05), key=lambda o: bounds(o)[0])
+
+        second = [o for o in own_wheels if o.name.lower().startswith("rueda2")]
+        ref_wheel = front_right([o for o in own_wheels if o not in second])
         wheel_anchors = legacy_wheels = {o.name: o for o in own_wheels}
         cfg = {**cfg, "wheel": ref_wheel.name}
         body_objs = [o for o in objs if o.name not in legacy_wheels]
@@ -386,7 +441,8 @@ def convert(name, cfg, src, out):
 
     atlas = Atlas(cfg.get("atlas", 2048), own)
     dark = atlas.solid((0.10, 0.11, 0.12), 0.0, 0.08)
-    parts = {p: [] for p in PIEZAS}
+    parts = {p: [] for p in [*PIEZAS, "rueda2"]}
+    other_wheel = front_right(second) if own and second else None
     tints, paint_img = [], None
     for ob in objs:
         if use_remastered_wheels:
@@ -396,11 +452,12 @@ def convert(name, cfg, src, out):
                 continue
         else:
             wheel = ob.name in legacy_wheels
-            if wheel and ob.name != cfg["wheel"]:
+            if wheel and ob.name != cfg["wheel"] and ob is not other_wheel:
                 continue
-        frame = to_game
+        frame, rolls = to_game, "rueda"
         if wheel:
-            c = to_game @ center(ref_wheel)
+            rolls = "rueda2" if ob is other_wheel else "rueda"
+            c = to_game @ center(other_wheel if ob is other_wheel else ref_wheel)
             frame = Matrix.Translation(-c) @ to_game
         pos, nor, uv, mats = corners(ob, ob.data, frame)
         for mi, slot in enumerate(ob.material_slots):
@@ -416,6 +473,8 @@ def convert(name, cfg, src, out):
                     sel[sel] = ~tall_islands(pos[sel], GROUND_Y + 1.47 * k)
             d = describe(mat)
             t, wide = wrap(uv[sel])
+            if wheel and kind in ("pintura", "vidrio"):
+                kind = "resto"
             if kind == "pintura":
                 paint_img = d["img"]
                 # La V de Blender va hacia arriba y la del juego hacia abajo.
@@ -442,12 +501,12 @@ def convert(name, cfg, src, out):
             )
             slot = atlas.solid(average(d), d["metal"], d["rough"]) if flat else atlas.picture(d, kind == "calcas")
             if kind == "calcas" and wheel:
-                kind = "rueda"
+                kind = rolls
                 keep = opaque(d["img"], t)
                 sel[sel] = keep
                 t = t[keep]
             elif wheel:
-                kind = "rueda"
+                kind = rolls
             parts[kind].append((pos[sel], nor[sel], place(t, slot) * [1, -1] + [0, 1]))
 
     none = (np.zeros((1, 3, 3)), np.tile([0.0, 1.0, 0.0], (1, 3, 1)), np.zeros((1, 3, 2)))
@@ -455,22 +514,27 @@ def convert(name, cfg, src, out):
     tint = np.concatenate(tints) if tints else np.tile([0.0, 0.0, 0.0, 1.0], (3, 1))
     glb, count = Glb(), []
     count.append(sum(glb.mesh(p, whole[p], tint if p == "vidrio" else None) for p in PIEZAS))
-    mids = {p: whole[p] if whole[p] is none else simplify(whole[p], MID[p]) for p in PIEZAS}
+    letters = own and cfg["paint"] == "tal cual"
+    mids = {p: whole[p] if whole[p] is none else simplify(whole[p], MID[p], letters and p == "pintura") for p in PIEZAS}
     # De lejos, todas las lunas del mismo tono.
     glass = lambda part: np.tile([*linear([0.06, 0.07, 0.08]), 0.72], (len(part[0]) * 3, 1))
     count.append(sum(glb.mesh(p + "-media", mids[p], glass(mids[p]) if p == "vidrio" else None) for p in PIEZAS))
     spots = [[*(to_game @ center(o))] for o in wheel_anchors.values()]
+    twin = [i for i, o in enumerate(wheel_anchors.values()) if own and o in second]
+    far_paint, far_rest = cfg.get("lejos", LEJOS)
     far = [mids["resto"], mids["faros"], mids["pilotos"]]
     pane = mids["vidrio"]
     far.append((pane[0], pane[1], place(pane[2], dark) * [1, -1] + [0, 1]))
-    for s in spots:
-        side = np.array([1.0, 1.0, 1.0]) if s[0] > 0 else np.array([-1.0, 1.0, -1.0])
-        w = simplify(whole["rueda"], 0.03)
+    for i, s in enumerate(spots):
+        side = np.array([1.0, 1.0, 1.0]) if s[0] > -0.01 else np.array([-1.0, 1.0, -1.0])
+        w = simplify(whole["rueda2" if i in twin else "rueda"], 0.03 if far_rest < 5000 else 0.06)
         far.append((w[0] * side + np.array(s), w[1] * side, w[2]))
-    lo = [simplify(whole["pintura"], min(1.0, 1600 / len(whole["pintura"][0])))]
+    lo = [simplify(whole["pintura"], min(1.0, far_paint / len(whole["pintura"][0])), letters)]
     rest = tuple(np.concatenate(a) for a in zip(*far))
-    lo.append(simplify(rest, min(1.0, 2600 / len(rest[0]))))
+    lo.append(simplify(rest, min(1.0, far_rest / len(rest[0]))))
     count.append(glb.mesh("pintura-lejos", lo[0]) + glb.mesh("resto-lejos", lo[1]))
+    if twin:
+        count.append(glb.mesh("rueda2", whole["rueda2"]) + glb.mesh("rueda2-media", simplify(whole["rueda2"], MID["rueda"])))
 
     dest = out / name
     dest.mkdir(parents=True, exist_ok=True)
@@ -494,6 +558,8 @@ def convert(name, cfg, src, out):
     radius = float(np.abs(whole["rueda"][0][..., 1]).max())
     allp = whole["pintura"][0].reshape(-1, 3)
     meta = dict(wheels=[[round(c, 4) for c in s] for s in spots], radius=round(radius, 4))
+    if twin:
+        meta["twin"], meta["twin_radius"] = twin, round(float(np.abs(whole["rueda2"][0][..., 1]).max()), 4)
     # Posición exacta de los destellos azules del puente (o del visor interior en deportivos sin puente).
     bar_objs = [o for o in objs if (o.name.lower().startswith(SIRENAS) if own else o.name.startswith("LightBar_"))]
     if bar_objs:
@@ -563,11 +629,12 @@ def main(args):
         cli.add_argument("--modelo", type=Path, required=True)
         cli.add_argument("--nombre", required=True)
         cli.add_argument("--escala", type=float, default=1.0)
+        cli.add_argument("--ruedas", type=int, default=4)
         cli.add_argument("--salida", type=Path, default=Path("assets/coches"))
         a = cli.parse_args(args)
         if a.nombre != Path(a.nombre).name or a.nombre.startswith("."):
             stop("el nombre es el de una carpeta, sin barras")
-        convert(a.nombre, dict(own=True, scale=a.escala, paint="tal cual"), a.modelo.resolve(), a.salida)
+        convert(a.nombre, dict(own=True, scale=a.escala, wheels=a.ruedas, paint="tal cual"), a.modelo.resolve(), a.salida)
     else:
         for car in args[2:] or CARS:
             convert(car, CARS[car], Path(args[0]), Path(args[1]))

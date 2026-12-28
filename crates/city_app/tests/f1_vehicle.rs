@@ -508,3 +508,50 @@ fn classic_corners_nitro_and_swerves() {
         }
     }
 }
+
+/// Camiones y patinetes: se quedan a su altura, llegan a su velocidad, giran a tope sin volcar y frenan.
+#[test]
+fn trucks_and_scooters_stay_upright() {
+    let truck = |x, y, z| VehicleSpec::TRUCK.fitted(Vec3::new(x, y, z));
+    let scooter = |x, z, kmh: f32| VehicleSpec { max_speed_ms: kmh / 3.6, ..VehicleSpec::SCOOTER.fitted(Vec3::new(x, 1.1, z)) };
+    // (vehículo, hueco para girar en grados cada dos segundos)
+    let all = [
+        ("corto", truck(2.0, 2.3, 5.2), 25.0),
+        ("alto", truck(2.55, 4.0, 9.2), 14.0),
+        ("largo", truck(2.55, 3.8, 11.2), 10.0),
+        ("patinete", scooter(0.43, 1.0, 25.0), 60.0),
+        ("de gasolina", scooter(0.5, 1.2, 48.0), 45.0),
+        ("hoverboard", scooter(0.64, 0.25, 14.0), 45.0),
+        ("monorrueda", scooter(1.59, 3.5, 60.0), 30.0),
+    ];
+    for (name, spec, turns) in all {
+        // Con su caja entera, no solo su peso y sus ruedas.
+        let mut app = app();
+        app.update();
+        let w = app.world_mut();
+        let e = w.query_filtered::<Entity, With<Vehicle>>().single(w).unwrap();
+        w.entity_mut(e).insert((spec.body(), Transform::from_xyz(0.0, spec.rest_y_m + 0.1, 0.0)));
+        let (t, v, g) = drive(&mut app, VehicleIntent::default(), 5.0);
+        assert!(g == [true; 4] && v.length() < 0.05, "{name}: en reposo {v}, {g:?}");
+        assert!((t.translation.y - spec.rest_y_m).abs() < 0.08, "{name}: altura {} y es {}", t.translation.y, spec.rest_y_m);
+        let (t, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 12.0);
+        let speed = v.dot(t.rotation * Vec3::NEG_Z);
+        assert!(speed > spec.max_speed_ms * 0.6 && speed < spec.max_speed_ms * 1.05, "{name}: {speed} m/s de {}", spec.max_speed_ms);
+        let mut last = heading(&t);
+        let mut turned = 0.0;
+        for i in 0..40 {
+            // Volantazos a fondo a un lado y a otro.
+            let steer = if i < 20 { 1.0 } else { -1.0 };
+            let (t, _, _) = drive(&mut app, VehicleIntent { throttle: 0.6, steer, ..default() }, 0.1);
+            assert!((t.rotation * Vec3::Y).y > 0.93, "{name}: se vuelca, {}", (t.rotation * Vec3::Y).y);
+            let h = heading(&t);
+            if i < 20 {
+                turned += (h - last + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            }
+            last = h;
+        }
+        assert!(turned.abs().to_degrees() > turns, "{name}: solo gira {}°", turned.to_degrees());
+        let (t, v, _) = drive(&mut app, VehicleIntent { brake: true, ..default() }, 5.0);
+        assert!(v.length() < 0.3 && (t.rotation * Vec3::Y).y > 0.99, "{name}: frena, {v}");
+    }
+}

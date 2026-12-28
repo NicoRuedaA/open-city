@@ -87,13 +87,21 @@ Deben fijarse antes de cerrar el criterio que los usa. Los de presupuesto y simu
 
 ## 7. Pendiente: vehículos
 A petición del usuario el 2026-12-27, para más adelante. El sistema de carpetas, fichas y grupos ([COCHES.md](COCHES.md)) ya está.
-- [ ] **Coches de distinto tamaño.** Hoy todos chocan y ocupan carril como uno de 1,8 × 4,2 m, mida lo que mida el modelo. Hace falta que el tamaño salga del modelo: caja de choque, sitio que ocupa en el tráfico, adelantamientos, asientos y cámara.
-- [ ] **Camiones.** Después de lo anterior: más peso y frenada, giros más abiertos y calles por las que no caben.
-- [ ] **Motos.** Conducción y equilibrio propios, caída del piloto, y personas montadas en vez de sentadas dentro.
+- [x] **Coches de distinto tamaño** (2026-12-28). Cada uno choca y ocupa carril según su modelo, de 2,4 a 7,5 m.
+- [ ] **Altura de los furgones.** Todos los coches chocan con la misma altura: falta que la parte alta de un furgón pare balas y golpes.
+- [x] **Camiones** (2026-12-28). 26, con su peso, su tamaño y su giro. Uno de cada diez vehículos de la calle es un camión.
+- [ ] **Calles estrechas.** El tráfico no mira el ancho de la calle al elegir por dónde va un camión.
+- [ ] **Remolques.** Cinco camiones van sin el suyo: `camion_iveco_turbostar`, `camion_pegaso_troner`, `camion_volvo_forestal`, `camion_daf_xf` y `camion_mercedes_actros`. El juego no sabe engancharlos.
+- [ ] **Cisterna de leche.** A `camion_pegaso_cisterna` le falta la chapa del depósito, y ya viene así en el original.
+- [x] **Patinetes y monorruedas** (2026-12-28). 26. Se va encima, se inclinan en las curvas y un golpe fuerte tira a quien lo lleva.
+- [x] **Ambulancias y camionetas** (2026-12-28). 14 y 20.
+- [ ] **Ambulancias de servicio.** Hoy circulan como un coche más: falta que acudan a los heridos.
+- [ ] **Motos.** Hay 94 modelos en el Drive del usuario, sin descargar. Con ellas irán el triciclo Bonet y el cuadriciclo Clément, de la colección de históricos, que llevan manillar. Conducción y equilibrio propios, caída del piloto, y personas montadas en vez de sentadas dentro.
 - [ ] **Grupos por tipo de persona.** Cuando existan tipos de personas, cada uno dirá qué grupo de coches lleva (`assets/coches/grupos.toml`).
-- [ ] **Policía Local.** Coches con sus colores y rótulos. Hoy todas las patrullas son de la Policía Nacional.
-- [ ] **Guardia Civil.** Coches con sus colores y rótulos.
+- [ ] **Policía Local.** Ya hay de Murcia, San Pedro del Pinatar, Castilleja de la Cuesta y Aldaia (2026-12-27). Falta la de Palma, y que cada ciudad saque solo la suya.
+- [x] **Guardia Civil** (2026-12-27). Cuatro coches: SEAT Ateca, Citroën C4, Alfa Romeo Stelvio y KGM Rexton.
 - [ ] **TIB.** Autobuses interurbanos de Mallorca, además del de la EMT que ya circula.
+- [ ] **Renovar los coches de antes.** `bmw`, `skyline`, `aspire`, `pizza` y las seis patrullas se quedan como están por ahora. Más adelante se cambian por modelos nuevos pasados por el sistema de las colecciones ([COCHES.md](COCHES.md), apartado 5).
 - [ ] Coches con licencia libre para repartir en un zip con cada versión.
 
 ## 8. Pendiente: que la ciudad responda

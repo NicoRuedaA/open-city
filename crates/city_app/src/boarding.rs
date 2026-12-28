@@ -157,7 +157,8 @@ pub fn enter_exit_vehicle(
         crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Theft, pos: vt.translation });
     }
     let what = if stolen { "Robado" } else { "Conduciendo" };
-    notice.write(Notice(format!("{what}: {name}. Espacio derrape, Mayús nitro, C cámara lenta, F bajar")));
+    let nitro = if [VehicleSpec::SCOOTER.name, VehicleSpec::TRUCK.name].contains(&name) { "" } else { "Mayús nitro, " };
+    notice.write(Notice(format!("{what}: {name}. Espacio derrape, {nitro}C cámara lenta, F bajar")));
 }
 
 /// Devuelve el cuerpo al jugador: vuelve a chocar y a verse.
@@ -171,6 +172,41 @@ fn step_out(commands: &mut Commands, player: Entity, vis: &mut Visibility, drivi
 pub fn dragged_out(spatial: &SpatialQuery, commands: &mut Commands, (player, at, seen): (Entity, &mut Transform, &mut Visibility), (car, ct, spec): (Entity, &Transform, &VehicleSpec), driving: &mut Driving) {
     at.translation = exit_spot(spatial, car, player, ct, spec);
     step_out(commands, player, seen, driving);
+}
+
+/// Frenazo (m/s de golpe) que tira al jugador de un patinete, y vida que le quita cada m/s.
+const THROWN_MS: f32 = 4.0;
+const FALL_HP_PER_MS: f32 = 3.0;
+
+/// En patinete no hay carrocería: un golpe fuerte lo tira al suelo.
+pub fn thrown_off(
+    spatial: SpatialQuery,
+    mut commands: Commands,
+    mut driving: ResMut<Driving>,
+    mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
+    rides: Query<(&Transform, &VehicleSpec, &LinearVelocity), (With<Vehicle>, Without<PlayerCharacter>)>,
+    health: Option<ResMut<crate::hud::PlayerHealth>>,
+    mut before: Local<Option<(Entity, Vec3)>>,
+    mut notice: MessageWriter<Notice>,
+) {
+    let Some((v, (vt, spec, vel))) = driving.0.and_then(|v| Some((v, rides.get(v).ok()?))).filter(|(_, r)| r.1.is_scooter()) else {
+        *before = None;
+        return;
+    };
+    let jolt = before.replace((v, vel.0)).filter(|b| b.0 == v).map_or(0.0, |b| (b.1 - vel.0).with_y(0.0).length());
+    if jolt < THROWN_MS {
+        return;
+    }
+    let Ok((pe, mut pt, mut vis)) = player.single_mut() else { return };
+    pt.translation = exit_spot(&spatial, v, pe, vt, spec);
+    step_out(&mut commands, pe, &mut vis, &mut driving);
+    *before = None;
+    if let Some(mut health) = health {
+        // Duele, pero caerse no mata.
+        health.hp = (health.hp - jolt * FALL_HP_PER_MS).max(health.hp.min(5.0));
+        health.since_damage_s = 0.0;
+    }
+    notice.write(Notice("¡Te has caído!".into()));
 }
 
 /// Si el vehículo que se conduce arde del todo, el jugador sale de él.

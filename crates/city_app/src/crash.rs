@@ -11,7 +11,6 @@ use crate::traffic::{unseen, AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::vehicle::{handling::HandlingStyle, Vehicle, VehicleIntent, VehicleSpec};
-use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 
 /// Peso y agarre del coche golpeado respecto a los suyos. Con esto quien
 /// embiste conserva unos dos tercios de su velocidad (con más peso lo clavaría).
@@ -49,6 +48,18 @@ pub struct Knocked {
     coming: Option<Vec3>,
     /// Lo que queda de [`HEAVY_S`].
     heavy_s: f32,
+}
+
+impl Knocked {
+    #[cfg(test)]
+    pub fn by(coming: Vec3) -> Self {
+        Self { sim: 0, y: 0.75, size: Vec3::ONE, patrol: false, still_s: 0.0, coming: Some(coming), heavy_s: 0.0 }
+    }
+
+    /// Velocidad del que lo embiste, si aún no lo ha tocado.
+    pub fn blow(&self) -> Vec3 {
+        self.coming.unwrap_or(Vec3::ZERO)
+    }
 }
 
 /// Devuelve al coche golpeado su peso y agarre: al subirse vuelve a ser normal.
@@ -91,8 +102,10 @@ pub fn knock_traffic(
         for e in spatial.shape_intersections(&shape, t.translation + flat / speed * ahead, t.rotation, &SpatialQueryFilter::from_excluded_entities([me])) {
             let Ok((ai, at, col, who, patrol)) = targets.get(e) else { continue };
             let Some(size) = col.shape_scaled().as_cuboid().map(|c| Vec3::from(c.half_extents) * 2.0) else { continue };
-            // El autobús sí que para a cualquiera.
-            if size.z > 7.0 || done.contains(&e) {
+            // El autobús sí que para a cualquiera, y a un patinete, cualquier coche.
+            let scooter = who.is_some_and(|w| w.0.is_scooter());
+            let bus = size.z > crate::driving::BUS_HALF_M * 2.0 && !who.is_some_and(|w| w.0.is_truck());
+            if bus || (spec.is_scooter() && !scooter) || done.contains(&e) {
                 continue;
             }
             let sim = &traffic.0[ai.sim];
@@ -102,6 +115,8 @@ pub fn knock_traffic(
                 continue;
             }
             let whole = who.map_or_else(|| spec_for(col), |c| c.0);
+            // Un camión pesa lo suyo, y a un patinete no se le puede quitar más peso.
+            let weight = if whole.is_truck() || scooter { 1.0 } else { weight };
             let light = VehicleSpec { mass_kg: whole.mass_kg * weight, grip: whole.grip * hold, ..whole };
             let knocked = Knocked { sim: ai.sim, y: ai.y, size, patrol, still_s: 0.0, coming: Some(meet), heavy_s: 0.0 };
             if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, at, light, f32::INFINITY).is_none() {
@@ -163,13 +178,13 @@ pub fn rejoin_traffic(
     traffic: Option<ResMut<Traffic>>,
     driving: Res<Driving>,
     cam: Query<&Transform, With<MainCamera>>,
-    mut cars: Query<(Entity, &mut Knocked, &Transform, &LinearVelocity, &VehicleDamage, &StolenCar), (Without<Wreck>, Without<Burning>)>,
+    mut cars: Query<(Entity, &mut Knocked, &Transform, &LinearVelocity, &VehicleDamage, &StolenCar, Option<&Character>), (Without<Wreck>, Without<Burning>)>,
     mut parts: Query<&mut Transform, (Without<Knocked>, Without<MainCamera>)>,
     children: Query<&Children>,
     bent: Query<&crate::dents::OwnMesh>,
 ) {
     let (Some(mut traffic), Ok(cam)) = (traffic, cam.single()) else { return };
-    for (e, mut k, t, vel, dmg, stolen) in &mut cars {
+    for (e, mut k, t, vel, dmg, stolen, who) in &mut cars {
         k.still_s = if vel.0.length() < 0.4 { k.still_s + time.delta_secs() } else { 0.0 };
         if k.still_s < REJOIN_S || driving.0 == Some(e) || !unseen(cam, t.translation) {
             continue;
@@ -181,7 +196,7 @@ pub fn rejoin_traffic(
         }
         let sim = &mut traffic.0[k.sim];
         let first = sim.graph.lanes[0].id;
-        let id = sim.add_vehicle(first, 0.0, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M, f32::INFINITY);
+        let id = sim.add_vehicle(first, 0.0, k.size.z, k.size.x, who.map_or(f32::INFINITY, |w| crate::traffic::cruise(&w.0)));
         if !sim.relocate(id, [cam.translation.x, cam.translation.z], 70.0) {
             sim.remove(id);
             k.still_s = REJOIN_S - 2.0;
