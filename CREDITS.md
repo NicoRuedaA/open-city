@@ -85,7 +85,7 @@ Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Direcc
 | `d1_-1_m11_02` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
 | `d1_0_m01_03` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
 
-### Plaça d'Espanya, Palma (`palma`)
+### Palma (`palma`)
 Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md).
 
 | Parcela | Autores | Licencia | Procedencia |
