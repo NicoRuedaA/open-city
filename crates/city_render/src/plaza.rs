@@ -208,8 +208,14 @@ fn own_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, name:
 
 /// Pintura de calle: la transparencia de la textura es el desgaste.
 /// Dibujo de un rótulo: uno del juego, por su nombre, o uno de la ciudad (`signs/mi_rotulo.png`).
-fn sign_texture(assets: &AssetServer, name: &str) -> Handle<Image> {
-    if name.contains('.') { crate::facade_materials::repeated_texture(assets, format!("{CITY_SOURCE}://signs/{name}"), true) } else { polyhaven_texture(assets, name, true) }
+/// Si la ciudad trae uno con el nombre de uno del juego, vale el suyo.
+pub(crate) fn sign_texture(assets: &AssetServer, name: &str) -> Handle<Image> {
+    let signs = city::current().root.join("signs");
+    let own = ["", ".ktx2", ".png"].map(|end| format!("{name}{end}")).into_iter().find(|f| f.contains('.') && signs.join(f).is_file());
+    match own {
+        Some(file) => crate::facade_materials::repeated_texture(assets, format!("{CITY_SOURCE}://signs/{file}"), true),
+        None => polyhaven_texture(assets, name, true),
+    }
 }
 
 /// Rótulo: la textura trae fondo y letras.
@@ -395,7 +401,7 @@ impl Builder<'_, '_, '_> {
         );
     }
 
-    /// Prisma de planta poligonal (convexa o casi): suelo con forma real, no rejilla.
+    /// Prisma de planta poligonal de cualquier forma: suelo con forma real, no rejilla.
     fn prism(
         &mut self,
         pts: &[(f32, f32)],
@@ -432,9 +438,9 @@ impl Builder<'_, '_, '_> {
             pos.push([x, top - thickness, z]);
             nor.push([0.0, -1.0, 0.0]);
         }
-        for i in 1..n - 1 {
-            idx.extend_from_slice(&[0, i as u32 + 1, i as u32]);
-            idx.extend_from_slice(&[n as u32, n as u32 + i as u32, n as u32 + i as u32 + 1]);
+        for [a, b, c] in city_sim::hollow::triangulate(&pts) {
+            let [a, b, c] = [a as u32, b as u32, c as u32];
+            idx.extend_from_slice(&[a, b, c, n as u32 + a, n as u32 + c, n as u32 + b]);
         }
         for i in 0..n {
             let j = (i + 1) % n;
@@ -649,7 +655,7 @@ pub fn spawn_scenery(
     assets: &AssetServer,
     city: &City,
 ) -> Vec<(Vec3, Vec3, Quat)> {
-    let layouts: Vec<Layout> = city.zones.iter().map(Layout::new).collect();
+    let layouts = Layout::all(city);
     let nowhere = Layout::default();
     let pal = Palette {
         stone: mat(materials, 0.78, 0.73, 0.63, 0.92),
@@ -754,7 +760,11 @@ pub fn spawn_scenery(
         crate::weather::Wettable::note(b.commands, ground);
     }
     crate::weather::note_bulb(b.commands, &p.furniture.lens, LinearRgba::BLACK, LinearRgba::rgb(9000.0, 6200.0, 3400.0));
-    skyline::skyline(&mut b, city.file.skyline.as_ref());
+    let hollows = layouts.first().map_or(Vec::new(), |l| l.hollows.clone());
+    skyline::skyline(&mut b, city.file.skyline.as_ref(), &hollows);
+    for h in city.zones.iter().flat_map(|z| &z.scenery.hollows) {
+        dig(&mut b, h);
+    }
     for (zone, layout) in city.zones.iter().zip(&layouts) {
         b.layout = layout;
         b.trees.clear();
@@ -791,6 +801,41 @@ pub fn spawn_scenery(
         }
     }
     raised
+}
+
+/// Paredes y fondo de un hueco del suelo.
+fn dig(b: &mut Builder, h: &city::Hollow) {
+    let m = finish(b, h.wall);
+    let floor: Vec<_> = h.corners.iter().map(|p| pair(*p)).collect();
+    b.prism(&floor, h.floor, 0.05, &m);
+    let turn: f32 = (0..floor.len()).map(|i| Vec2::from(floor[i]).perp_dot(floor[(i + 1) % floor.len()].into())).sum();
+    let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut run = 0.0;
+    for i in 0..floor.len() {
+        let (mut p, mut q) = (Vec2::from(floor[i]), Vec2::from(floor[(i + 1) % floor.len()]));
+        // Todas miran hacia dentro.
+        if turn < 0.0 {
+            (p, q) = (q, p);
+        }
+        let len = p.distance(q);
+        let inward = (q - p).normalize_or(Vec2::X).perp();
+        let base = pos.len() as u32;
+        for (c, along, y) in [(p, 0.0, 0.0), (q, len, 0.0), (q, len, h.floor), (p, 0.0, h.floor)] {
+            pos.push([c.x, y, c.y]);
+            nor.push([inward.x, 0.0, inward.y]);
+            uv.push([(run + along) / 4.0, -y / 4.0]);
+        }
+        idx.extend([0, 1, 2, 0, 2, 3].map(|k| base + k));
+        run += len;
+    }
+    let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nor)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_indices(Indices::U32(idx))
+        .with_generated_tangents()
+        .expect("malla con normales y UV");
+    b.piece(mesh, &m, Transform::default());
 }
 
 fn pair(p: Point) -> (f32, f32) {
@@ -888,12 +933,44 @@ fn place(b: &mut Builder, piece: &Piece) {
         Piece::Station { at: [x, z], sign } => halls::station(b, *x, *z, sign.as_deref()),
         Piece::RailTrack { from, to } => rail_track(b, *from, *to),
         Piece::RoofSign { at: [x, z], y, width, sign } => roof_sign(b, Vec3::new(*x, *y, *z), *width, sign),
-        Piece::Model { file, at: [x, z], y, yaw_deg, scale, solid } => {
+        Piece::Water { corners, y, look } => {
+            let pts: Vec<_> = corners.iter().map(|p| pair(*p)).collect();
+            let mesh = Builder::prism_mesh(&pts, *y, 0.05);
+            let m = b.pal.piedra.clone();
+            let pool = crate::water::Pool { level: *y, look: Some(*look) };
+            b.commands.spawn((PlazaPiece, Name::new("agua"), pool, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(m), Transform::default()));
+        }
+        Piece::Jets { streams } => crate::fountain::spawn_jets(b.commands, b.meshes, streams),
+        Piece::Flag { at: [x, z], y, size, yaw_deg, stripes } => {
+            let tf = Transform::from_xyz(*x, *y, *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians()));
+            crate::fountain::spawn_flag(b.commands, b.meshes, b.materials, tf, (*size).into(), stripes);
+        }
+        Piece::Light { at: [x, z], y, lumens, range, towards, angle_deg, color, always } => {
+            let at = Vec3::new(*x, *y, *z);
+            let color = Color::srgb(color[0], color[1], color[2]);
+            let shines = if *always { *lumens } else { 0.0 };
+            let hidden = if *always { Visibility::Inherited } else { Visibility::Hidden };
+            let mut e = b.commands.spawn((Name::new("luz"), hidden));
+            match towards {
+                Some(to) => e.insert((
+                    SpotLight { color, intensity: shines, range: *range, radius: 0.1, shadow_maps_enabled: false, outer_angle: (angle_deg / 2.0).to_radians(), inner_angle: (angle_deg / 3.5).to_radians(), ..default() },
+                    Transform::from_translation(at).looking_at((*to).into(), if (Vec3::from(*to) - at).normalize().y.abs() > 0.99 { Vec3::X } else { Vec3::Y }),
+                )),
+                None => e.insert((PointLight { color, intensity: shines, range: *range, radius: 0.1, shadow_maps_enabled: false, ..default() }, Transform::from_translation(at))),
+            };
+            if !always {
+                e.insert(crate::weather::StreetLight { lumens: *lumens, turn: 0.3 });
+            }
+        }
+        Piece::Model { file, at: [x, z], y, yaw_deg, scale, solid, bob } => {
             let tf = Transform::from_xyz(*x, *y, *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians())).with_scale(Vec3::splat(*scale));
             let scene = b.assets.load(bevy::gltf::GltfAssetLabel::Scene(0).from_asset(format!("{CITY_SOURCE}://models/{file}")));
-            b.commands.spawn((Name::new(format!("modelo {file}")), WorldAssetRoot(scene), tf, Visibility::default()));
+            let mut e = b.commands.spawn((Name::new(format!("modelo {file}")), WorldAssetRoot(scene), tf, Visibility::default()));
+            if *bob != 0.0 {
+                e.insert(crate::fountain::Afloat { y: *y, swing: *bob });
+            }
             for s in solid {
-                b.push_box(tf.transform_point(s.center.into()), Vec3::from(s.size) * *scale, tf.rotation);
+                b.push_box(tf.transform_point(s.center.into()), Vec3::from(s.size) * *scale, tf.rotation * Quat::from_rotation_y(s.yaw_deg.to_radians()));
             }
         }
     }

@@ -1,0 +1,51 @@
+# Calles de Murcia (distrito 1, -1). Las escribe tools/ciudades/murcia/traza.py con medidas de la foto aérea oficial (PNOA, IGN);
+# los nombres son los de CartoCiudad (IGN). Un nudo que se llama igual en dos distritos es el mismo: por ahí pasan los coches.
+
+crossings = []
+
+[[node]]
+id = "baquero"
+at = [454.8, -253]
+
+[[node]]
+id = "pinares"
+at = [463, -222]
+
+[[node]]
+id = "seiquer-200"
+at = [469.1, -200]
+
+[[node]]
+id = "seiquer-165"
+at = [480.8, -165]
+
+[[node]]
+id = "seiquer-130"
+at = [490.1, -130]
+
+[[node]]
+id = "seiquer-105"
+at = [497.6, -105]
+
+[[node]]
+id = "seiquer-80"
+at = [505.6, -80]
+
+[[node]]
+id = "cetina"
+at = [509.4, -67.5]
+
+[[street]]
+name = "Calles Andrés Baquero y Alejandro Séiquer"
+through = ["baquero", "pinares", "seiquer-200", "seiquer-165", "seiquer-130", "seiquer-105", "seiquer-80", "cetina"]
+stop_before = [0.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 0.0]
+lanes = [1.45]
+speed = 7.0
+
+[[block]]
+name = "Manzana 1"
+corners = [[454.1, -256, 0, 0], [451.28, -255.34, 0, 0], [451.99, -252.3, 0, 0], [460.2, -221.24, 0, 0], [466.33, -199.15, 0, 0], [478.02, -164.17, 0, 0], [487.31, -129.21, 0, 0], [494.83, -104.14, 0, 0], [502.83, -79.14, 0, 0], [506.64, -66.62, 0, 0], [509.15, -59.08, 0, 0], [512, -60.03, 0, 0], [512, 0, 0, 0], [256, 0, 0, 0], [256, -256, 0, 0]]
+
+[[block]]
+name = "Manzana 2"
+corners = [[512, -68.92, 0, 0], [508.37, -80.86, 0, 0], [500.37, -105.86, 0, 0], [492.89, -130.79, 0, 0], [483.58, -165.83, 0, 0], [471.87, -200.85, 0, 0], [465.8, -222.76, 0, 0], [457.61, -253.7, 0, 0], [457.08, -256, 0, 0], [512, -256, 0, 0]]

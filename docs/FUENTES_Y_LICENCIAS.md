@@ -8,7 +8,11 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Fuente | Qué se usa | Licencia / condiciones | Entra |
 | :--- | :--- | :--- | :--- |
 | Catastro INSPIRE BU (D. G. del Catastro) | Huella de edificios y partes (`Building`/`BuildingPart`), plantas sobre rasante, uso, año | Datos no protegidos reutilizables con atribución a la Dirección General del Catastro; metadatos CC BY 4.0 | **Sí** |
-| Ortofoto IGN/PNOA | Solo referencia visual: importador y trazado de calles de la plaza (isletas, pasos y marcas; ver [PLAZA_FASE1.md](PLAZA_FASE1.md)) | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
+| Ortofoto IGN/PNOA | Solo referencia visual: importador y trazado de calles de la plaza (isletas, pasos y marcas; ver [PLAZA_FASE1.md](PLAZA_FASE1.md)) y de las calles, suelos, río y árboles de Murcia | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
+| murcia3d, de mazarzycki (NubeCode) | Edificios, Catedral por fuera y por dentro, casa, fuentes de la Glorieta, embarcadero y barcas de `ciudades/murcia`, sacados con `tools/ciudades/murcia`. Plantas del Catastro; nada de sus calles, comercios, árboles ni arriates, que salen de OpenStreetMap | Permiso de su autor para usarlo en Open City, confirmado por Nico el 2026-12-27; el 2026-12-28 confirma que ya lo tiene. El repositorio no trae licencia | **Sí** |
+| murcia-3d, de Fedeparg | Iglesias de San Bartolomé y San Lorenzo de `ciudades/murcia`, exportadas a `.glb` por su autor y entregadas el 2026-12-28. Nada de su carpeta `app/data`, que lleva OpenStreetMap y alturas de uso no comercial | Unlicense (código y modelos propios) | **Sí**, sin `app/data` |
+| CartoCiudad (IGN) | Nombres de las calles de Murcia | CC BY 4.0 con atribución al IGN | **Sí** |
+| murcia-calle-a-calle, de antroc | Nada hasta que comparta su material | Pendiente | **No** |
 | OpenStreetMap | Nada | ODbL (share-alike): una base derivada distribuida quedaría bajo ODbL y rompería el esquema CC0/CC-BY de assets | **No** |
 | Modelos Meshy de Nico (bus, tren, taxi, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Generados por Nico con Meshy, plan Pro con permiso comercial confirmado por él el 2026-12-19; no son CC0 | **Sí** |
 | Aqua Paws, personaje de Nico hecho con Meshy | Un vecino más y uno de los dos del combate de aura (`assets/npcs/Aqua_Paws/`), convertido con `tools/npcs/mixamo.py` | Mismo plan Pro que los modelos Meshy de arriba; no es CC0. Esqueleto y animaciones de Microsoft Rocketbox (MIT) | **Sí** |

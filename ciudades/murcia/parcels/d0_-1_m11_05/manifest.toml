@@ -1,0 +1,65 @@
+# Casa de Murcia en la que se entra. La escribe tools/ciudades/murcia/casas.py.
+# Planta y pisos: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0). Interior: city_procgen.
+district = [0, -1]
+module = [11, 5]
+size = "32x32"
+facing = "East"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de planta y pisos)"]
+license = "CC-BY-4.0"
+provenance = "Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 4285
+generator_version = 19
+place = "Junto a la plaza de Julián Romea, Murcia"
+origin_lon_lat = [-1.131190, 37.986366]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "4261803XH6046S_part6"
+floors = 5
+use = "1_residential"
+year = 1991
+polygon = [[0.77, 9.59], [0.65, 5.91], [4.37, 5.83], [3.90, 1.40], [-13.35, 1.88], [-13.02, 7.30], [-6.16, 7.11], [-6.21, 6.14], [-1.62, 5.99], [-1.42, 10.02]]
+facade = { style = "moderna", tone = "crema", edges = [0, 1, 3, 5, 7, 8] }
+
+[[source.buildings]]
+reference = "4261803XH6046S_part5"
+floors = 4
+use = "1_residential"
+year = 1991
+polygon = [[3.90, 1.40], [3.53, -1.21], [-0.61, -1.15], [-0.60, -1.61], [-7.97, -1.36], [-7.90, -0.37], [-13.48, -0.18], [-13.35, 1.88]]
+facade = { style = "moderna", tone = "crema", edges = [1, 3, 5] }
+
+[[source.buildings]]
+reference = "4261803XH6046S_part3"
+floors = 3
+use = "1_residential"
+year = 1991
+polygon = [[3.53, -1.21], [3.13, -3.86], [-13.68, -3.48], [-13.48, -0.18], [-7.90, -0.37], [-7.97, -1.36], [-0.60, -1.61], [-0.61, -1.15]]
+facade = { style = "moderna", tone = "crema", edges = [1] }
+
+[[source.buildings]]
+reference = "4261803XH6046S_part4"
+floors = 4
+use = "1_residential"
+year = 1991
+polygon = [[-1.42, 10.02], [-1.62, 5.99], [-6.21, 6.14], [-6.16, 7.11], [-9.68, 7.21], [-9.50, 10.41], [-2.80, 10.30]]
+facade = { style = "moderna", tone = "crema", edges = [4] }
+
+[[source.buildings]]
+reference = "4261803XH6046S_part1"
+floors = 1
+use = "1_residential"
+year = 1991
+polygon = [[-9.50, 10.41], [-9.68, 7.21], [-13.75, 7.31], [-13.56, 10.56]]
+facade = { style = "moderna", tone = "crema", edges = [2] }
+
+[[source.buildings]]
+reference = "4261803XH6046S_part2"
+floors = 1
+use = "1_residential"
+year = 1991
+polygon = [[4.37, 5.83], [0.65, 5.91], [0.77, 9.59], [4.66, 8.81]]
+facade = { style = "moderna", tone = "crema", edges = [] }

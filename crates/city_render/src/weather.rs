@@ -292,6 +292,7 @@ pub(crate) fn light_lamps(
     bulbs: Option<Res<Bulbs>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut lamps: Query<(&StreetLight, &GlobalTransform, &mut PointLight, &mut Visibility)>,
+    mut spots: Query<(&StreetLight, &mut SpotLight, &mut Visibility), Without<PointLight>>,
     mut shown: Local<i32>,
 ) {
     // Con tormenta de día también se encienden.
@@ -304,9 +305,17 @@ pub(crate) fn light_lamps(
             light.intensity = want;
         }
     }
+    for (lamp, mut light, mut vis) in &mut spots {
+        let on = smooth((dark - 0.35 - 0.25 * lamp.turn) / 0.06);
+        vis.set_if_neq(if on > 0.0 { Visibility::Inherited } else { Visibility::Hidden });
+        if (light.intensity - lamp.lumens * on).abs() > 1.0 {
+            light.intensity = lamp.lumens * on;
+        }
+    }
     let step = (smooth((dark - 0.35) / 0.3) * 24.0).round() as i32;
     let Some(bulbs) = bulbs else { return };
-    if step != *shown {
+    // También cuando llega un modelo con bombillas nuevas.
+    if step != *shown || bulbs.is_changed() {
         *shown = step;
         let k = step as f32 / 24.0;
         for (mat, day, night) in &bulbs.0 {

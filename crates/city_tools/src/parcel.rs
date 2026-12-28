@@ -129,7 +129,7 @@ pub fn check(dir: &Path, p: &mut Loaded, budgets: &Budgets, r: &mut Report) {
     // 2. Carpeta, colocación en manzana y regla de fachada.
     match m.validate(&f) {
         Ok(pl) => {
-            match pl.validate() {
+            match m.check_placement(&pl) {
                 Ok(()) => r.add(&f, 2, Status::Ok, format!("carpeta y coordenadas coinciden; manzana y fachada {:?} correctas", pl.facing)),
                 Err(e) => r.add(&f, 2, Status::Error, format!("colocación: {e:?} (documento 03 §1.3)")),
             }

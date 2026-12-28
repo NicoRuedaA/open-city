@@ -253,11 +253,15 @@ impl ParcelPlacement {
     }
 }
 
-/// Valida un conjunto de parcelas de un mismo distrito (manzana, fachada y solapes).
+/// Valida un conjunto de parcelas de un mismo distrito (manzana y solapes). La fachada la mira cada
+/// manifiesto (`ParcelManifest::check_placement`), que sabe si la casa es importada.
 pub fn validate_layout(parcels: &[ParcelPlacement]) -> Result<(), (usize, PlacementError)> {
     let mut owner = [[None::<usize>; 16]; 16];
     for (i, p) in parcels.iter().enumerate() {
-        p.validate().map_err(|e| (i, e))?;
+        match p.validate() {
+            Ok(()) | Err(PlacementError::NoRoadFrontage) => {}
+            Err(e) => return Err((i, e)),
+        }
         for m in p.modules() {
             let cell = &mut owner[m.mz as usize][m.mx as usize];
             if let Some(other) = *cell {

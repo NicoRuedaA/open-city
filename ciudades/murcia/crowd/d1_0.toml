@@ -1,0 +1,32 @@
+# Por dónde pasea la gente en el centro de Murcia. Cada paseo es cerrado: del último punto se vuelve
+# al primero. La avenida solo se cruza por los pasos de peatones.
+
+[[route]]
+name = "Vuelta a Belluga"
+walkers = 9
+points = [[310.0, 112.0], [345.0, 106.0], [368.0, 100.0], [376.0, 122.0], [366.0, 126.0], [340.0, 122.0], [312.0, 121.0]]
+
+[[route.pause]]
+point = 2
+seconds = 7.0
+facing_deg = 90.0
+
+[[route]]
+name = "De Belluga a los Apóstoles"
+walkers = 9
+points = [[376.0, 126.0], [396.0, 139.5], [412.0, 139.0], [432.0, 124.5], [462.0, 111.0], [476.0, 101.0], [488.0, 98.0], [476.0, 105.0], [464.0, 111.9], [432.0, 127.5], [413.0, 142.0], [394.0, 141.0]]
+
+[[route]]
+name = "Glorieta"
+walkers = 8
+points = [[272.0, 180.0], [314.0, 182.0], [328.0, 184.0], [346.0, 188.0], [345.0, 203.0], [326.0, 201.0], [300.0, 198.0], [272.0, 195.0]]
+
+[[route]]
+name = "Junto al río"
+walkers = 5
+points = [[262.0, 231.0], [300.0, 238.5], [344.0, 241.0], [300.0, 240.2], [262.0, 232.6]]
+
+[[route]]
+name = "De la Glorieta al río"
+walkers = 5
+points = [[345.0, 200.0], [351.0, 214.0], [352.0, 237.0], [340.0, 238.0], [352.6, 237.0], [352.6, 214.0], [347.0, 200.0]]

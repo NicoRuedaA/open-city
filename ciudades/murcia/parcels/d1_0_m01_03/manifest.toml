@@ -1,0 +1,33 @@
+# Casa de Murcia en la que se entra. La escribe tools/ciudades/murcia/casas.py.
+# Planta y pisos: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0). Interior: city_procgen.
+district = [1, 0]
+module = [1, 3]
+size = "32x32"
+facing = "South"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de planta y pisos)"]
+license = "CC-BY-4.0"
+provenance = "Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 4100
+generator_version = 19
+place = "Junto a la plaza del Cardenal Belluga, Murcia"
+origin_lon_lat = [-1.130149, 37.984331]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "4259314XH6045N_part2"
+floors = 5
+use = "1_residential"
+year = 1935
+polygon = [[7.44, 6.80], [5.07, 2.46], [6.96, 1.61], [9.63, 6.04], [15.57, 3.99], [9.68, -6.66], [9.08, -7.26], [8.28, -7.53], [7.78, -7.50], [-0.89, -0.03], [-1.22, 0.26], [-1.32, 0.77], [0.96, 8.85]]
+facade = { style = "balcones", tone = "ocre", edges = [0, 1, 2, 4, 8, 11] }
+
+[[source.buildings]]
+reference = "4259314XH6045N_part1"
+floors = 4
+use = "1_residential"
+year = 1935
+polygon = [[7.44, 6.80], [9.63, 6.04], [6.96, 1.61], [5.07, 2.46]]
+facade = { style = "balcones", tone = "ocre", edges = [] }

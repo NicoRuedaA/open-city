@@ -147,10 +147,25 @@ fn house(walls: &mut Shape, plain: &mut Shape, tf: Transform, w: f32, d: f32, fl
 }
 
 /// Suelo hasta el horizonte y, si la ciudad los pide, casas y montes.
-pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>) {
+pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>, hollows: &[Vec<Vec2>]) {
     let mut ground = Shape::default();
     let g = 2600.0;
-    ground.quad([Vec3::new(-g, -0.14, g), Vec3::new(g, -0.14, g), Vec3::new(g, -0.14, -g), Vec3::new(-g, -0.14, -g)], None, [1.0; 3]);
+    let mut flat = |lo: Vec2, hi: Vec2| ground.quad([Vec3::new(lo.x, -0.14, hi.y), Vec3::new(hi.x, -0.14, hi.y), Vec3::new(hi.x, -0.14, lo.y), Vec3::new(lo.x, -0.14, lo.y)], None, [1.0; 3]);
+    if hollows.is_empty() {
+        flat(Vec2::splat(-g), Vec2::splat(g));
+    } else {
+        // Alrededor de los huecos, cuatro losas; entre ellas, lo que dejan.
+        let (lo, hi) = city_sim::hollow::bounds(hollows);
+        for (a, c) in city_sim::hollow::frame(lo, hi, g) {
+            flat(a, c);
+        }
+        for p in city_sim::hollow::cut(&[lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)], hollows) {
+            for t in city_sim::hollow::triangles(&p) {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|p| Vec3::new(p.x, -0.14, p.y));
+                ground.quad([a, c, b, b], None, [1.0; 3]);
+            }
+        }
+    }
     let tiles = b.pal.baldosa.clone();
     b.backdrop(tiled(ground), &tiles);
     let Some(view) = view else { return };

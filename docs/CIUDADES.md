@@ -100,6 +100,7 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[skyline]` | Casas y montes a lo lejos | `built` (donde no van), `reach` (hasta dónde), `center`, `hills`, `avenue` |
 | `[map]` | Dibujo propio del minimapa | `image`, `area`. Sin esto, el juego lo pinta solo |
 | `[[place]]` | Dibujo sobre el minimapa | `icon` (`monumento` o `estacion`, de `assets/ui/`), `at` |
+| `[[door]]` | Puerta que se cruza con la E, de la calle a una sala y vuelta | `name` («la Catedral»), `outside` e `inside`: `{ at = [x, altura, z], towards = [x, z] }`. La sala puede estar en alto, donde no se vea |
 | `[train]` | Tren que va y viene en línea recta | `from`, `to`, `stops = [{ at_m = 40.0, wait_s = 10.0 }]` |
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
 
@@ -124,6 +125,10 @@ lanes = [2.5]                     # del centro a cada carril; [2.0, 5.2] son dos
 speed = 9.0                       # metros por segundo: 9 son unos 32 km/h
 ```
 Entre nudo y nudo tienen que quedar al menos 8 m de carril, descontando `stop_before`.
+
+**De un distrito a otro.** Pon en los dos el mismo nudo, con el mismo `id` y el mismo `at`, en el borde. Si las dos calles que acaban en él llevan los mismos `lanes`, `speed` y `room`, los coches siguen como si fuera una sola.
+
+Desde cada carril se tiene que poder llegar a todos los demás. Con dos carriles por sentido en todas las calles no se puede: hace falta alguna de uno que las cruce.
 
 **3. Manzanas.** Son las aceras: **lo que no es manzana es calzada**. Cada esquina es `[x, z, a, b]`; `a` y `b` son los metros que se redondean a cada lado (0, esquina en punta).
 ```toml
@@ -185,6 +190,15 @@ pieces = [
 | `strip` | Franja recta | `from`, `to`, `width`, `y`, `height`, `finish` |
 | `block` | Bloque macizo | `center` y `size` (`[x, altura, z]`), `finish` |
 
+**Agua, banderas y luces**
+
+| `kind` | Qué es | Campos |
+| :--- | :--- | :--- |
+| `water` | Lámina de agua | `corners`, `y`, `look` (`river` o `fountain`; la de las fuentes se ilumina de noche) |
+| `jets` | Chorros de una fuente | `streams`: cada uno, `[x, altura, z, vx, vy, vz, altura final, ancho, lo que se abre]` |
+| `flag` | Bandera que ondea | `at` e `y` (donde se ata arriba), `size`, `stripes = [[[r, g, b], parte], …]` de arriba abajo; las partes suman 1 (`yaw_deg`) |
+| `light` | Luz que se enciende de noche | `at`, `y`, `lumens`, `range` (`towards` la hace foco, con `angle_deg`; `color`; `always` si no se apaga nunca) |
+
 **Edificios en los que no se entra**
 
 | `kind` | Qué es | Campos |
@@ -201,6 +215,8 @@ En `building`:
 - `style`: `palma` (miradores), `balcones` o `moderna`. `tone`: `sillar`, `crema`, `ocre`, `rosa` o `blanco`.
 - `detailed`: lados que se ven de cerca (`north`, `south`, `east`, `west`). Pon solo los que dan a la calle: cada uno le cuesta trabajo al ordenador.
 - `party_walls`: lados pegados a otra casa, sin ventanas.
+
+**Un río o un foso** se escribe fuera de los grupos: `[[hollow]]` abre un hueco en el suelo, con `corners`, `floor` (lo hondo, en negativo) y `wall` (el material de las paredes). El agua se pone aparte, con `water`. Deja siempre una salida, o cierra las orillas: quien caiga tiene que poder volver.
 
 Fuera de los grupos, `puddles` son los charcos de cuando llueve y `[grime]`, cuántas manchas hay en las aceras.
 
@@ -221,7 +237,7 @@ provenance = "Planta inventada"
 [source]
 kind = "imported"
 seed = 22               # cámbialo y cambia la casa
-generator_version = 18  # no se cambia
+generator_version = 19  # no se cambia
 place = "Calle Mayor"
 origin_lon_lat = [0.0, 0.0]
 rotation_deg = 0.0
@@ -237,6 +253,7 @@ facade = { style = "balcones", tone = "rosa", edges = [2] }
 
 - `polygon` se mide desde el **centro** de la parcela y con la entrada hacia **−z**. Después `facing` gira la casa entera, así que no hay que girarla a mano.
 - `edges` son los lados con fachada bonita, contando desde 0: el 2 va del tercer punto al cuarto.
+- En un distrito `free`, la casa no puede pisar la calzada, pero no hace falta que dé a una: puede estar en una calle peatonal.
 
 **Apúntala** en `districts/d1_0.toml`. Sin esto, el comprobador se queja:
 ```toml
@@ -274,8 +291,9 @@ En vez de `points` puede ir un óvalo: `ring = { center = [350.0, 190.0], radii 
   ```toml
   { kind = "model", file = "arco.glb", at = [350.0, 190.0], yaw_deg = 90.0, solid = [{ center = [0.0, 2.6, 0.0], size = [1.0, 4.8, 1.0] }] }
   ```
-  `solid` son las cajas con las que se choca, medidas desde el pie. Sin ellas, coches y personas lo atraviesan.
-- **Rótulos**: `.png` en `signs/`, y su nombre en el campo `sign` de la pieza.
+  `solid` son las cajas con las que se choca, medidas desde el pie. Sin ellas, coches y personas lo atraviesan. Con `bob = 0.03` el modelo flota y se mece esos metros. Un material cuyo nombre acaba en `@noche` se enciende al anochecer. Una pared en diagonal lleva su propio giro: `{ center = [...], size = [...], yaw_deg = 21.0 }`.
+- **Piezas que solo se ven de cerca**: un nodo del `.glb` cuyo nombre acaba en `@150m` deja de dibujarse a partir de 150 m. Sirve para balcones y molduras.
+- **Rótulos**: `.png` en `signs/`, y su nombre en el campo `sign` de la pieza. Si se llama como uno del juego (`rotulo_2.png`), lo sustituye en toda la ciudad, también en las tiendas de las casas.
 - **Minimapa**: un `.png` con el norte arriba, en `[map]`.
 
 El arco de la ciudad de ejemplo sale de un guion de Blender, `tools/ciudades/arco.py`.

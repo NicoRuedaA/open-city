@@ -6,6 +6,7 @@
 
 use super::*;
 use city_proto::city::{Avenue, Stain as Spot, StainKind, Wear};
+use city_sim::hollow::{cut, triangulate};
 use city_sim::layout::{inside, Crossing, Layout, POND_HALF};
 use city_sim::traffic::{LaneGraph, LaneKind};
 
@@ -20,36 +21,6 @@ const PAINT_Y: f32 = -0.052;
 const KERB_Y: f32 = 0.035;
 const RAMP_Y: f32 = -0.03;
 const ISLAND_KERB_Y: f32 = 0.12;
-
-/// Parte un polígono simple en triángulos (índices), con la cara hacia arriba.
-fn triangulate(pts: &[P]) -> Vec<[usize; 3]> {
-    let n = pts.len();
-    let cross = |a: P, b: P, c: P| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
-    let area: f32 = (0..n).map(|i| pts[i].0 * pts[(i + 1) % n].1 - pts[(i + 1) % n].0 * pts[i].1).sum();
-    let mut left: Vec<usize> = (0..n).collect();
-    if area < 0.0 {
-        left.reverse();
-    }
-    let mut out = Vec::new();
-    while left.len() > 2 {
-        let m = left.len();
-        let ear = (0..m).find(|&i| {
-            let (a, b, c) = (pts[left[(i + m - 1) % m]], pts[left[i]], pts[left[(i + 1) % m]]);
-            cross(a, b, c) > 1e-5
-                && left.iter().all(|&k| {
-                    let p = pts[k];
-                    p == a || p == b || p == c || cross(a, b, p) < 0.0 || cross(b, c, p) < 0.0 || cross(c, a, p) < 0.0
-                })
-        });
-        // Sin oreja solo quedan puntos en línea: se quita uno.
-        let i = ear.unwrap_or(0);
-        if ear.is_some() {
-            out.push([left[(i + m - 1) % m], left[(i + 1) % m], left[i]]);
-        }
-        left.remove(i);
-    }
-    out
-}
 
 /// Superficies horizontales que comparten material, en una sola malla.
 #[derive(Default)]
@@ -72,6 +43,15 @@ impl Flat {
         for t in triangulate(pts) {
             self.idx.extend(t.map(|i| base + i as u32));
         }
+    }
+
+    /// Lo mismo, sin lo que caiga en los huecos del suelo.
+    fn ground(&mut self, l: &Layout, pts: &[P], y: f32, tile: f32) {
+        if l.hollows.is_empty() {
+            return self.poly(pts, y, tile);
+        }
+        let pts: Vec<Vec2> = pts.iter().map(|p| Vec2::from(*p)).collect();
+        cut(&pts, &l.hollows).iter().for_each(|p| self.poly(&pairs(p), y, tile));
     }
 
     /// Rectángulo centrado en `c`, `len` a lo largo de `dir`, girado con ella.
@@ -196,13 +176,13 @@ pub(super) fn streets(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     let l = b.layout;
     let mut road = Flat::default();
     let [x0, z0, x1, z1] = l.rect;
-    road.poly(&[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], ROAD_Y, 8.0);
+    road.ground(l, &[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], ROAD_Y, 8.0);
     road.spawn(b, &b.pal.asfalto.clone());
 
     let (mut walk, mut stone) = (Flat::default(), Flat::default());
     for outline in &l.blocks {
         let outline = pairs(outline);
-        walk.poly(&outline, SIDEWALK_Y, 3.2);
+        walk.ground(l, &outline, SIDEWALK_Y, 3.2);
         kerb(l, &mut stone, &outline, |p| KERB_Y + (RAMP_Y - KERB_Y) * ramp(l, p));
     }
     walk.spawn(b, &b.pal.baldosa.clone());
@@ -586,6 +566,24 @@ mod tests {
 
     fn layouts() -> Vec<Layout> {
         installed().iter().flat_map(|id| City::load(&cities_dir().join(id)).unwrap().zones).filter(|z| z.is_free()).map(|z| Layout::new(&z)).collect()
+    }
+
+    /// Un suelo con entrantes se rellena entero y sin salirse.
+    #[test]
+    fn a_floor_with_corners_inwards_keeps_its_shape() {
+        let l = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)];
+        let mesh = Builder::prism_mesh(&l, 0.1, 0.1);
+        let pos = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let idx: Vec<usize> = mesh.indices().unwrap().iter().collect();
+        let up: f32 = idx
+            .chunks(3)
+            .map(|t| {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(pos[i]));
+                (b - a).cross(c - a).y / 2.0
+            })
+            .filter(|a| *a > 0.0)
+            .sum();
+        assert!((up - 64.0).abs() < 1e-3, "mide {up} m² y son 64");
     }
 
     /// Las manchas de acera no asoman a la calzada ni flotan en el estanque.

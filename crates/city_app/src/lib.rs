@@ -16,6 +16,7 @@ pub mod diag;
 #[cfg(feature = "perfil")]
 pub mod perfil;
 pub mod dents;
+pub mod doors;
 pub mod digits;
 pub mod driving;
 pub mod film;

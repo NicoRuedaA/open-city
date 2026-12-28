@@ -113,3 +113,19 @@ Pedidos por el usuario el 2026-12-27. Van en `minijuegos/` ([guía](../minijuego
 ## 10. Pendiente: memoria de la gente
 
 - [ ] **Hacer sitio para más gente** (apuntado el 2026-12-27). Las texturas de todas las personas ocupan 215,2 MB de los 216 MB que se permiten, a 6,6 MB cada una: no cabe ningún vecino más. Vestir a los que ya hay no gasta más. A estudiar: subir el tope midiendo antes en la gráfica de referencia, bajar a la mitad las texturas de lejos o cargar solo a la gente que está cerca.
+
+## 11. Murcia
+Pedida por el usuario el 2026-12-27. Cómo se hace: [tools/ciudades/murcia/LEEME.md](../tools/ciudades/murcia/LEEME.md). Las calles de los tres cuadrados nuevos las escribe `traza.py`; las del primero, (1, 0), se editan a mano porque su programa se perdió.
+- [x] **Catedral, Belluga y Glorieta** (2026-12-27). Primer cuadrado de 256 × 256 m, con edificios de murcia3d (mazarzycki).
+- [x] **Lo que faltaba de mazarzycki** (2026-12-28). Fuentes con chorros, estanques y bandera de la Glorieta; río 3,2 m más bajo, con embarcadero y barcas; Catedral y una casa por dentro; ventanas y fachada de la Catedral con luz de noche.
+- [x] **Permiso de mazarzycki** (2026-12-28). El usuario confirma que ya lo tiene.
+- [x] **Nombre del puente de la avenida** (2026-12-28). Es la pasarela Miguel Caballero, no el Puente Viejo; solo cabe su arranque.
+- [x] **Fluidez** (2026-12-28). 60 imágenes por segundo, el tope de la pantalla, de día y de noche en diez sitios de los cuatro cuadrados, a 1920 × 1080 con una RTX 4060 y el ordenador libre.
+- [ ] **Segunda versión, más detallada, con OpenStreetMap.** La primera no lo usa, pero no es una fuente prohibida: se admite desde el 2026-12-28 (decisión del usuario). De ahí salen las calles, los comercios, los árboles y los arriates de murcia3d que hoy descarta `exporta.ts`. La ciudad entera tendría que pasar de `CC-BY-4.0` a `ODbL-1.0`, licencia que el juego ya acepta en la rama `santander`, sin mezclar todavía.
+- [ ] **Vida en los interiores.** Gente dentro de la Catedral y de la casa, y usar la cama, la ducha o el armario.
+- [x] **Trapería, Gran Vía y ayuntamiento** (2026-12-28). Tres cuadrados más, (0, 0), (0, −1) y (1, −1): 512 × 512 m en total. Los coches pasan de uno a otro por la avenida del río y la Gran Vía. San Bartolomé y San Lorenzo son de Fedeparg.
+- [x] **Puente Viejo** (2026-12-28). Se cruza a pie por las dos aceras; los coches no lo usan.
+- [x] **Nueve casas en las que se entra y que se rompen** (2026-12-28), con la planta, los pisos y el año del Catastro. El interior y la fachada los pone el juego. Se pisan la planta baja y la primera; a las demás no sube la escalera.
+- [ ] **Coches en el Puente Viejo.** La boca real no deja sitio a los dos carriles con los márgenes que pide el comprobador, y la otra orilla queda fuera de los cuadrados.
+- [ ] **Lo de Fedeparg** (dejado para más adelante por el usuario el 2026-12-28). Ya están puestas sus iglesias de San Bartolomé y San Lorenzo. Queda comparar su Catedral, el Palacio, el edificio Moneo, el Ayuntamiento y el suelo de Belluga con lo que hay, y ver si se usan las cuestas reales del terreno. Su código es libre; `app/data` no se puede usar.
+- [ ] **Material de antroc** (murcia-calle-a-calle), cuando lo comparta.

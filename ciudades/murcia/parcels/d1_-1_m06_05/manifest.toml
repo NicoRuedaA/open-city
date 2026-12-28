@@ -1,0 +1,41 @@
+# Casa de Murcia en la que se entra. La escribe tools/ciudades/murcia/casas.py.
+# Planta y pisos: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0). Interior: city_procgen.
+district = [1, -1]
+module = [6, 5]
+size = "32x32"
+facing = "West"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de planta y pisos)"]
+license = "CC-BY-4.0"
+provenance = "Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 4137
+generator_version = 19
+place = "Calle Trapería, Murcia"
+origin_lon_lat = [-1.129187, 37.986334]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "4461107XH6046S_part3"
+floors = 4
+use = "1_residential"
+year = 1935
+polygon = [[-6.34, -1.30], [-1.67, -1.86], [-1.64, -2.68], [-3.34, -7.36], [-7.31, -6.30], [-7.59, -6.99], [-5.01, -11.55], [-2.88, -12.06], [-3.14, -12.89], [-15.86, -10.61], [-13.93, -4.86], [-12.37, -5.49], [-10.76, -0.68], [-6.47, -1.80]]
+facade = { style = "balcones", tone = "rosa", edges = [0, 8] }
+
+[[source.buildings]]
+reference = "4461107XH6046S_part4"
+floors = 5
+use = "1_residential"
+year = 1935
+polygon = [[-0.01, -2.92], [-2.88, -12.06], [-5.01, -11.55], [-7.59, -6.99], [-7.31, -6.30], [-3.34, -7.36], [-1.64, -2.68]]
+facade = { style = "balcones", tone = "rosa", edges = [1, 2, 4, 5, 6] }
+
+[[source.buildings]]
+reference = "4461107XH6046S_part1"
+floors = 1
+use = "1_residential"
+year = 1935
+polygon = [[-6.34, -1.30], [-5.47, 1.89], [-3.04, 1.33], [-3.51, -1.63]]
+facade = { style = "balcones", tone = "rosa", edges = [2] }

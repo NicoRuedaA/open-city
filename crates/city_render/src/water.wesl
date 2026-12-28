@@ -30,6 +30,8 @@ struct Water {
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var waves: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var waves_sampler: sampler;
+// x: 0 estanque, 1 fuente, 2 río; y: noche.
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var<uniform> look: vec4<f32>;
 
 const DEPTH: f32 = 0.55;
 
@@ -45,6 +47,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let t = globals.time;
     let p = in.world_position.xz;
     var slope = wave(p, t);
+    if (look.x > 1.5) {
+        // El río corre hacia el este, con ondas más largas.
+        let q = p * vec2(0.35, 0.55) - vec2(0.30, 0.06) * t;
+        slope = wave(q, t * 0.6) * 0.8 + wave(p * 0.13 - vec2(0.05, 0.0) * t, 0.0) * 0.4;
+    } else if (look.x > 0.5) {
+        // Los chorros la tienen revuelta.
+        slope = slope * 1.5 + wave(p * 2.3, t * 5.0) * 0.9;
+    }
     var foam = 0.0;
     for (var i = 0; i < 16; i = i + 1) {
         let d = water.drops[i];
@@ -79,6 +89,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         bottom *= 0.85 + 0.9 * net;
         let clear = exp(-path * vec3(1.3, 0.70, 0.75));
         var color = bottom * clear + vec3(0.005, 0.014, 0.013) * (1.0 - clear);
+        if (look.x > 1.5) {
+            // Turbia: no se ve el fondo, solo manchas de verde.
+            let mud = textureSample(waves, waves_sampler, p * 0.013 - vec2(0.0030, 0.0) * t).x;
+            color = vec3(0.075, 0.098, 0.055) * (0.75 + 0.5 * mud);
+        } else if (look.x > 0.5) {
+            let glow = 0.35 + 0.65 * net;
+            color = color * 1.6 + vec3(0.030, 0.058, 0.050);
+            pbr.material.emissive = vec4(vec3(0.55, 0.80, 0.90) * smoothstep(0.1, 0.8, look.y) * 0.9 * glow, 1.0);
+        }
         let spots = textureSample(waves, waves_sampler, p * 0.9 + t * 0.03).x;
         foam = clamp(foam * smoothstep(0.30, 0.62, spots + foam * 0.35), 0.0, 1.0);
         color = mix(color, vec3(0.80, 0.86, 0.86), foam);

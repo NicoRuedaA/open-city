@@ -899,7 +899,7 @@ pub(crate) fn drive_demo(
     // pasar: el coche robado ya va en su carril).
     let mut steer = 0.0;
     if let Some(traffic) = traffic.as_deref() {
-        let sim = &traffic.0[crate::city::zone(ct.translation)];
+        let sim = &traffic.0[crate::city::network(ct.translation)];
         if let Some((lane, s, _)) = sim.nearest_road_point([ct.translation.x, ct.translation.z]) {
             let lane = sim.graph.lane(lane);
             let (p, d) = lane.pose_at((s + 16.0).min(lane.length));

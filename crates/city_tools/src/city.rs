@@ -61,9 +61,9 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         }
         buildings.extend(volumes.iter().map(|v| (p.folder.as_str(), place.district, footprint(&place, &v.polygon))));
     }
-    for zone in &city.zones {
+    let layouts = Layout::all(city);
+    for (zone, layout) in city.zones.iter().zip(&layouts) {
         let name = format!("d{}_{}.toml", zone.coord.x, zone.coord.z);
-        let layout = Layout::new(zone);
         out.extend(layout.problems(zone).into_iter().map(|p| format!("{name}: {p}")));
         for (folder, _, outline) in buildings.iter().filter(|b| b.1 == zone.coord) {
             // Lo que asoma por el borde del distrito da a otra calle, y 40 cm no se notan.
@@ -75,11 +75,20 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
     // Nadie aparece dentro de una casa, ni se compra a través de una pared.
     let spots = [("el comienzo", Some(f.start.at)), ("el coche", f.car.as_ref().map(|c| c.at)), ("el taller", f.shops.garage), ("la armería", f.shops.guns), ("el reparto", f.jobs.delivery), ("el encargo de aguantar", f.jobs.survive)];
     let stores = f.stores.iter().map(|s| (format!("el puesto «{}»", s.name), s.at));
-    for (what, at) in spots.into_iter().filter_map(|(w, at)| Some((w.to_string(), at?))).chain(stores) {
+    let doors = f.doors.iter().map(|d| (format!("la puerta de «{}»", d.name), [d.outside.at[0], d.outside.at[2]]));
+    for (what, at) in spots.into_iter().filter_map(|(w, at)| Some((w.to_string(), at?))).chain(stores).chain(doors) {
+        if layouts.iter().any(|l| l.in_hollow(at.into(), 0.0)) {
+            out.push(format!("city.toml: {what} cae en un hueco del suelo"));
+        }
         if let Some((folder, ..)) = buildings.iter().find(|b| inside(&b.2, at.into())) {
             out.push(format!("city.toml: {what} está dentro de la casa {folder}"));
         }
-        let solid = |p: &&Piece| matches!(p, Piece::Building { at: c, size, .. } if (at[0] - c[0]).abs() < size[0] / 2.0 && (at[1] - c[1]).abs() < size[1] / 2.0);
+        let solid = |p: &&Piece| match p {
+            Piece::Building { at: c, size, .. } => (at[0] - c[0]).abs() < size[0] / 2.0 && (at[1] - c[1]).abs() < size[1] / 2.0,
+            // Lo que queda por encima de la cabeza (una sala en alto, el dintel de un arco) no estorba.
+            Piece::Model { at: c, y, yaw_deg, scale, solid, .. } => solid.iter().any(|s| y + (s.center[1] - s.size[1] / 2.0) * scale < 2.0 && s.covers(*c, *yaw_deg, *scale, at)),
+            _ => false,
+        };
         if city.zones.iter().flat_map(|z| z.pieces()).any(|p| solid(&p)) {
             out.push(format!("city.toml: {what} está dentro de un edificio"));
         }
@@ -118,6 +127,7 @@ mod tests {
         assert!(spoil(&|c, _| c.file.license = "GPL".into()).contains("no admitida"));
         assert!(spoil(&|c, _| c.file.shops.guns = Some([280.0, 120.0])).contains("la armería está dentro de un edificio"));
         assert!(spoil(&|c, _| c.file.stores[0].at = [280.0, 120.0]).contains("el puesto «Frutería» está dentro de un edificio"));
+        assert!(spoil(&|c, _| c.file.shops.guns = Some([352.2, 190.0])).contains("la armería está dentro de un edificio"), "en la pata del arco");
         assert!(spoil(&|c, _| c.file.stores[0].towards = c.file.stores[0].at).contains("no mira a ningún lado"));
         assert!(spoil(&|c, _| c.file.start.at = [304.0, 120.0]).contains("el comienzo está dentro de la casa"));
         assert!(spoil(&|c, _| c.zones[1].cars = 0).is_empty(), "sin coches también vale");

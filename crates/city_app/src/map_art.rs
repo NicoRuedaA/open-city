@@ -147,6 +147,11 @@ fn ground(c: &mut Canvas, piece: &Piece) {
             }
         }
         Piece::Floor { area, finish: Finish::Soil, .. } => c.rect(*area, LAWN),
+        Piece::Water { corners, .. } => {
+            let rim = city_sim::hollow::outline(corners);
+            let (lo, hi) = (rim.iter().copied().reduce(Vec2::min).unwrap_or_default(), rim.iter().copied().reduce(Vec2::max).unwrap_or_default());
+            c.fill([lo.x, lo.y, hi.x, hi.y], WATER, |p| inside(&rim, p));
+        }
         Piece::RailTrack { from, to } => c.line((*from).into(), (*to).into(), 3.0, RAIL),
         Piece::Monument { at, garden, .. } => {
             let mut oval = |half: Vec2, color| {
@@ -208,8 +213,20 @@ mod tests {
     fn every_city_gets_a_map_with_streets_and_roofs() {
         for id in installed() {
             let city = City::load(&cities_dir().join(&id)).unwrap();
-            let c = draw(&city);
-            let share = |color: Rgb| c.pixels.iter().filter(|p| **p == color).count() as f32 / c.pixels.len() as f32;
+            // La que trae su propio dibujo se mira en él: sus casas pueden ser modelos y no parcelas.
+            let pixels: Vec<Rgb> = match &city.file.map {
+                Some(m) => {
+                    let (kind, formats) = (bevy::image::ImageType::Extension("png"), bevy::image::CompressedImageFormats::NONE);
+                    let image = Image::from_buffer(&std::fs::read(city.root.join(&m.image)).unwrap(), kind, formats, true, Default::default(), RenderAssetUsages::default()).unwrap();
+                    let (w, h) = (image.width() as f32, image.height() as f32);
+                    let ratio = (m.area[2] - m.area[0]) / (m.area[3] - m.area[1]);
+                    assert!((w / h - ratio).abs() < 0.01, "{id}: el dibujo mide {w} × {h} y su zona, {:?}", m.area);
+                    image.data.unwrap().chunks_exact(4).map(|p| [p[0], p[1], p[2]]).collect()
+                }
+                None => draw(&city).pixels,
+            };
+            let near = |a: &Rgb, b: Rgb| a.iter().zip(b).all(|(x, y)| x.abs_diff(y) < 8);
+            let share = |color: Rgb| pixels.iter().filter(|p| near(p, color)).count() as f32 / pixels.len() as f32;
             assert!(share(ROAD) > 0.05 && share(WALK) > 0.05 && share(ROOF) > 0.1, "{id}: {} {} {}", share(ROAD), share(WALK), share(ROOF));
         }
     }

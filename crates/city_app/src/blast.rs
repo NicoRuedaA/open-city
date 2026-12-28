@@ -518,7 +518,7 @@ fn crush_props(
 fn fall_in_water(
     time: Res<Time>,
     mut step: Local<f32>,
-    mut ponds: Local<Option<Vec<Vec2>>>,
+    mut ponds: Local<Option<Vec<(Vec<Vec2>, f32)>>>,
     mut splashes: MessageWriter<city_render::water::Splash>,
     bodies: Query<(&Transform, &LinearVelocity, Option<&Mass>), (With<RigidBody>, Without<Sleeping>)>,
     player: Query<(&Transform, &LinearVelocity), With<city_physics::character::PlayerCharacter>>,
@@ -526,26 +526,36 @@ fn fall_in_water(
     use city_render::water::{Splash, LEVEL_M};
     let ponds = ponds.get_or_insert_with(|| {
         let pieces = crate::city::current().zones.iter().flat_map(|z| z.pieces());
-        pieces.filter_map(|p| if let city_proto::city::Piece::Monument { at, .. } = p { Some(Vec2::from(*at)) } else { None }).collect()
+        pieces
+            .filter_map(|p| match p {
+                city_proto::city::Piece::Monument { at, .. } => {
+                    let rim = (0..32).map(|i| Vec2::from(*at) + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 32.0) * city_render::plaza::POND_HALF);
+                    Some((rim.collect(), LEVEL_M))
+                }
+                city_proto::city::Piece::Water { corners, y, .. } => Some((city_sim::hollow::outline(corners), *y)),
+                _ => None,
+            })
+            .collect()
     });
-    let inside = |p: Vec3| ponds.iter().any(|c| ((p.xz() - *c) / city_render::plaza::POND_HALF).length_squared() < 1.0);
+    // Altura del agua que hay en `p`.
+    let level = |p: Vec3| ponds.iter().find(|(rim, y)| (p.y - y).abs() < 2.0 && city_sim::layout::inside(rim, p.xz())).map(|w| w.1);
     let dt = time.delta_secs();
     for (t, v, mass) in &bodies {
         let p = t.translation;
-        if v.0.y < -1.2 && p.y - 0.2 <= LEVEL_M && p.y - 0.2 - v.0.y * dt > LEVEL_M && inside(p) {
+        if v.0.y < -1.2 && let Some(y) = level(p) && p.y - 0.2 <= y && p.y - 0.2 - v.0.y * dt > y {
             let mass = mass.map_or(20.0, |m| m.0);
-            splashes.write(Splash { pos: p, strength: (0.25 + (mass * -v.0.y / 2500.0).sqrt()).min(1.2) });
+            splashes.write(Splash { pos: p.with_y(y), strength: (0.25 + (mass * -v.0.y / 2500.0).sqrt()).min(1.2) });
         }
     }
     *step -= dt;
     if let Ok((t, v)) = player.single()
         && *step <= 0.0
-        && t.translation.y < 1.3
         && v.0.xz().length() > 0.6
-        && inside(t.translation)
+        && let Some(y) = level(t.translation)
+        && t.translation.y < y + 1.0
     {
         *step = 0.34;
-        splashes.write(Splash { pos: t.translation, strength: 0.22 });
+        splashes.write(Splash { pos: t.translation.with_y(y), strength: 0.22 });
     }
 }
 

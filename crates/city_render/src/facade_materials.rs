@@ -98,7 +98,7 @@ pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<S
         n if n.starts_with("palma_persiana") || n == "palma_enrollable" => textured("persiana", 1.0),
         n if n.starts_with("palma_toldo") => StandardMaterial { reflectance: 0.3, ..own("lona", 1.6) },
         n if n.starts_with("palma_rotulo_") => StandardMaterial {
-            base_color_texture: Some(polyhaven_texture(assets, n.trim_start_matches("palma_"), true)),
+            base_color_texture: Some(crate::plaza::sign_texture(assets, n.trim_start_matches("palma_"))),
             ..plain(0.6)
         },
         _ => return None,

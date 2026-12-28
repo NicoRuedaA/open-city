@@ -233,10 +233,12 @@ fn spawn_traffic(
     root: Option<Res<AssetsRoot>>,
 ) {
     let (mut sims, mut buses, mut taxis) = (Vec::new(), Vec::new(), Vec::new());
-    for (i, zone) in crate::city::current().zones.iter().enumerate() {
-        let count = cfg.count.filter(|_| !zone.is_free()).unwrap_or(zone.cars);
-        let mut sim = TrafficSim::new(LaneGraph::of(zone), count, cfg.seed.wrapping_add(i as u64));
-        if let Some(near) = zone.streets.as_ref().and_then(|s| s.taxi) {
+    let city = crate::city::current();
+    let is_free = |net: &crate::city::Network| city.zones[net.zones[0]].is_free();
+    for (i, net) in city.networks.iter().enumerate() {
+        let count = cfg.count.filter(|_| !is_free(net)).unwrap_or(net.cars);
+        let mut sim = TrafficSim::new(LaneGraph::whole(city, net), count, cfg.seed.wrapping_add(i as u64));
+        if let Some(near) = net.streets.taxi {
             taxis.extend(add_taxi(&mut sim, near).map(|id| (i, id)));
         }
         buses.extend(add_bus(&mut sim).map(|id| BusState { sim: i, id, stop: 0, dwell: 0.0 }));
@@ -345,7 +347,7 @@ fn spawn_traffic(
                 let (p, d) = l.pose_at(l.length);
                 // Derecha del sentido de marcha: (−dz, dx).
                 let side = [-d[1], d[0]];
-                let off = lamp_offset(&sim.graph, l, crate::city::current().zones[sim_idx].is_free());
+                let off = lamp_offset(&sim.graph, l, is_free(&city.networks[sim_idx]));
                 let base = Vec3::new(p[0] + side[0] * off, 0.0, p[1] + side[1] * off);
                 commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5)));
                 commands.spawn((
@@ -384,17 +386,17 @@ fn step_traffic(
     mut obstacles: Local<Vec<Vec<Obstacle>>>,
     mut swerve: Local<std::collections::HashMap<(usize, usize), (f32, f32)>>,
 ) {
-    // Obstáculos repartidos por distrito con margen de 35 m sobre su borde:
+    // Obstáculos repartidos por red de calles, con margen de 35 m sobre el borde de sus distritos:
     // cada simulación solo comprueba los suyos (antes, todas comprobaban
     // todos, a 64 Hz). El margen cubre el alcance de `obstacle_gap` (30 m).
-    let zones = &crate::city::current().zones;
-    obstacles.resize_with(zones.len(), Vec::new);
+    let city = crate::city::current();
+    obstacles.resize_with(city.networks.len(), Vec::new);
     for v in obstacles.iter_mut() {
         v.clear();
     }
     let mut push = |o: Obstacle| {
-        for (zone, list) in zones.iter().zip(obstacles.iter_mut()) {
-            if zone.gap(o.pos) < 35.0 {
+        for (net, list) in city.networks.iter().zip(obstacles.iter_mut()) {
+            if net.zones.iter().any(|z| city.zones[*z].gap(o.pos) < 35.0) {
                 list.push(o);
             }
         }

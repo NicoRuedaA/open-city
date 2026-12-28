@@ -9,6 +9,7 @@ pub mod batch;
 pub mod decal;
 pub mod destruction;
 pub mod facade_materials;
+pub mod fountain;
 pub mod glass;
 pub mod interior;
 pub mod lawn;
@@ -70,8 +71,9 @@ impl Plugin for CityRenderPlugin {
             app.add_plugins(MaterialPlugin::<lawn::LawnMaterial>::default()).add_systems(Update, lawn::dress_lawn);
             bevy::asset::embedded_asset!(app, "water.wesl");
             app.add_plugins(MaterialPlugin::<water::WaterMaterial>::default())
-                .add_systems(Update, (water::dress_pool, water::splash).chain());
+                .add_systems(Update, (water::dress_pool, water::light_pools, water::splash).chain());
             weather::plugin(app);
+            fountain::plugin(app);
             aura::plugin(app);
         }
         app.add_systems(

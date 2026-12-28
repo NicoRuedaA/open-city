@@ -14,7 +14,8 @@ struct Case {
 }
 
 fn cases() -> Vec<Case> {
-    let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).unwrap().flatten();
+    // Una ciudad puede no tener parcelas: solo modelos.
+    let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).into_iter().flatten().flatten();
     let mut dirs: Vec<_> = city_proto::city::installed().into_iter().flat_map(parcels).collect();
     dirs.sort_by_key(|d| d.path());
     let mut out = Vec::new();

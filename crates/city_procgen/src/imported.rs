@@ -45,7 +45,13 @@ pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARA
 /// v18: desde dentro, las ventanas de las fachadas de detalle dejan ver la
 /// calle en las dos plantas que se pisan ([`OPEN_FLOORS`]); antes eran un panel
 /// azulado sobre la pared. Las demás tienen los porticones cerrados.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 18;
+///
+/// v19: en plantas cóncavas ya no asoman a la calle el tabique de la cocina, el
+/// canto de los forjados y cubiertas ni la escalera. La v18 se sigue pudiendo pedir.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 19;
+
+/// Versiones que se saben repetir, byte a byte.
+pub const IMPORTED_VERSIONS: std::ops::RangeInclusive<u32> = 18..=IMPORTED_GENERATOR_VERSION;
 
 /// Rangos de id de las piezas que no son paños de fachada.
 const SLAB_IDS: u32 = 1_000_000;
@@ -537,6 +543,31 @@ fn clip(poly: &[[f32; 2]], axis: usize, limit: f32, keep_below: bool) -> Vec<[f3
     out
 }
 
+/// Al recortar una planta cóncava, `clip` deja los trozos unidos por un borde de ida y vuelta sobre la
+/// línea de corte, que se dibujaba como un canto fuera de la casa. Aquí se separan.
+fn unbridged(c: Vec<[f32; 2]>) -> Vec<Vec<[f32; 2]>> {
+    let n = c.len();
+    if n < 3 {
+        return Vec::new();
+    }
+    let edge = |i: usize| (c[i], c[(i + 1) % n]);
+    for i in 0..n {
+        for j in i + 1..n {
+            let ((a, b), (p, q)) = (edge(i), edge(j));
+            let back = (0..2).any(|k| {
+                let (line, u) = ([b, p, q].iter().all(|v| (v[k] - a[k]).abs() < 1e-3), 1 - k);
+                let (lo, hi) = (a[u].min(b[u]).max(p[u].min(q[u])), a[u].max(b[u]).min(p[u].max(q[u])));
+                line && (b[u] - a[u]) * (q[u] - p[u]) < 0.0 && hi - lo > 1e-3
+            });
+            if back {
+                let (one, other) = (c[i + 1..=j].to_vec(), c[j + 1..].iter().chain(&c[..=i]).copied().collect());
+                return [one, other].into_iter().flat_map(unbridged).collect();
+            }
+        }
+    }
+    vec![c]
+}
+
 /// Hash estable de crujía (v6): la misma ventana se dibuja en los dos
 /// tramos que la comparten; su variante (persiana abierta/cerrada, balcón)
 /// no puede depender del RNG secuencial o las mitades no casarían.
@@ -563,7 +594,7 @@ fn poly_area(poly: &[[f32; 2]]) -> f32 {
 /// nodo (o de la mayoría de la planta alta) y quedaban suspendidas enteras
 /// sobre el hueco (Nico, 2026-12-20). Cada celda va al nodo del tramo que
 /// la apoya y cae con él.
-fn grid_cells(poly: &[[f32; 2]], cell: f32) -> Vec<Vec<[f32; 2]>> {
+fn grid_cells(tight: bool, poly: &[[f32; 2]], cell: f32) -> Vec<Vec<[f32; 2]>> {
     let (lo, hi) = bbox(poly);
     let mut out = Vec::new();
     let mut x = (lo[0] / cell).floor() * cell;
@@ -572,7 +603,9 @@ fn grid_cells(poly: &[[f32; 2]], cell: f32) -> Vec<Vec<[f32; 2]>> {
         let mut z = (lo[1] / cell).floor() * cell;
         while z < hi[1] {
             let c = clip(&clip(&strip, 1, z, false), 1, z + cell, true);
-            if c.len() >= 3 && poly_area(&c) > 0.03 {
+            if tight {
+                out.extend(unbridged(c).into_iter().filter(|c| poly_area(c) > 0.03));
+            } else if c.len() >= 3 && poly_area(&c) > 0.03 {
                 out.push(c);
             }
             z += cell;
@@ -627,6 +660,7 @@ fn nearest_seg(
 /// Prisma segmentado en celdas, cada una en el nodo de su tramo de apoyo.
 #[allow(clippy::too_many_arguments)]
 fn add_prism_cells(
+    tight: bool,
     targets: &mut [&mut [Parts]],
     edges: &[Edge],
     seg_ranges: &[Vec<(f32, f32)>],
@@ -638,7 +672,7 @@ fn add_prism_cells(
     y0: f32,
     y1: f32,
 ) {
-    for c in grid_cells(poly, cell) {
+    for c in grid_cells(tight, poly, cell) {
         let seg = nearest_seg(edges, seg_ranges, internal, centroid(&c));
         for t in targets.iter_mut() {
             t[seg].mesh_emissive(color, emissive).push_polygon_prism(&c, y0, y1);
@@ -650,6 +684,7 @@ fn add_prism_cells(
 /// mayores: el presupuesto de colisión es el 10 % del de LOD0).
 #[allow(clippy::too_many_arguments)]
 fn add_collider_cells(
+    tight: bool,
     col: &mut [Vec<Mesh>],
     edges: &[Edge],
     seg_ranges: &[Vec<(f32, f32)>],
@@ -658,7 +693,7 @@ fn add_collider_cells(
     y0: f32,
     y1: f32,
 ) {
-    for c in grid_cells(poly, 6.0) {
+    for c in grid_cells(tight, poly, 6.0) {
         let seg = nearest_seg(edges, seg_ranges, internal, centroid(&c));
         // Solo caras superior e inferior: la envolvente convexa de la
         // física recupera el prisma (como los colisionadores de muebles).
@@ -948,13 +983,24 @@ fn split_wall(
     mid: f32,
     vertical: bool,
     y0: f32,
+    outline: Option<&[[f32; 2]]>,
 ) {
+    // Con `outline`, solo lo que cae dentro: en una planta en L el cuadrante puede asomar a la calle.
+    let within = |a: f32, b: f32| {
+        if b - a <= 0.2 {
+            return Vec::new();
+        }
+        let Some(poly) = outline else { return vec![(a, b)] };
+        let runs = runs_inside(poly, None, a, b, mid, !vertical);
+        if runs.iter().map(|r| r.1 - r.0).sum::<f32>() > b - a - 0.01 { vec![(a, b)] } else { runs }
+    };
+    let lintel = |a: [f32; 2], b: [f32; 2]| outline.is_none_or(|poly| point_in_poly(a, poly) && point_in_poly(b, poly));
     let tone = [0.90, 0.86, 0.76];
     let (gap, h) = (0.9, 2.55);
     if vertical {
         let gz = (q.2 + q.3) / 2.0;
-        for (za, zb) in [(q.2, gz - gap / 2.0), (gz + gap / 2.0, q.3)] {
-            if zb - za > 0.2 {
+        for (a, b) in [(q.2, gz - gap / 2.0), (gz + gap / 2.0, q.3)] {
+            for (za, zb) in within(a, b) {
                 pieces.push(BoxPiece {
                     color: tone,
                     emissive: INNER_EMISSIVE,
@@ -965,17 +1011,19 @@ fn split_wall(
                 colliders.push([mid - 0.06, y0, za, mid + 0.06, y0 + h, zb]);
             }
         }
-        pieces.push(BoxPiece {
-            color: tone,
-            emissive: INNER_EMISSIVE,
-            origin: [mid - 0.06, y0 + 2.1, gz - gap / 2.0],
-            axes: [[0.12, 0.0, 0.0], [0.0, 0.0, gap], [0.0, h - 2.1, 0.0]],
+        if lintel([mid, gz - gap / 2.0], [mid, gz + gap / 2.0]) {
+            pieces.push(BoxPiece {
+                color: tone,
+                emissive: INNER_EMISSIVE,
+                origin: [mid - 0.06, y0 + 2.1, gz - gap / 2.0],
+                axes: [[0.12, 0.0, 0.0], [0.0, 0.0, gap], [0.0, h - 2.1, 0.0]],
                 faces_only: false,
-        });
+            });
+        }
     } else {
         let gx = (q.0 + q.1) / 2.0;
-        for (xa, xb) in [(q.0, gx - gap / 2.0), (gx + gap / 2.0, q.1)] {
-            if xb - xa > 0.2 {
+        for (a, b) in [(q.0, gx - gap / 2.0), (gx + gap / 2.0, q.1)] {
+            for (xa, xb) in within(a, b) {
                 pieces.push(BoxPiece {
                     color: tone,
                     emissive: INNER_EMISSIVE,
@@ -986,13 +1034,15 @@ fn split_wall(
                 colliders.push([xa, y0, mid - 0.06, xb, y0 + h, mid + 0.06]);
             }
         }
-        pieces.push(BoxPiece {
-            color: tone,
-            emissive: INNER_EMISSIVE,
-            origin: [gx - gap / 2.0, y0 + 2.1, mid - 0.06],
-            axes: [[gap, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h - 2.1, 0.0]],
+        if lintel([gx - gap / 2.0, mid], [gx + gap / 2.0, mid]) {
+            pieces.push(BoxPiece {
+                color: tone,
+                emissive: INNER_EMISSIVE,
+                origin: [gx - gap / 2.0, y0 + 2.1, mid - 0.06],
+                axes: [[gap, 0.0, 0.0], [0.0, 0.0, 0.12], [0.0, h - 2.1, 0.0]],
                 faces_only: false,
-        });
+            });
+        }
     }
 }
 
@@ -1206,9 +1256,12 @@ struct Ctx<'a> {
     /// planta; los secundarios solo en planta baja (presupuesto
     /// interior s32: cocina+baño por volumen y planta lo rompía).
     main_bi: usize,
+    /// Nada asoma de una planta cóncava (v19).
+    tight: bool,
 }
 
-pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
+pub fn generate(seed: u64, version: u32, buildings: &[ImportedBuilding]) -> Output {
+    let tight = version >= 19;
     let polys: Vec<Vec<[f32; 2]>> = buildings.iter().map(|b| ccw_xz(&b.polygon)).collect();
     // Puerta: arista frontal más larga del edificio mayor.
     let main = (0..buildings.len())
@@ -1265,6 +1318,7 @@ pub fn generate(seed: u64, buildings: &[ImportedBuilding]) -> Output {
         seed_mix: seed,
         door,
         main_bi: main_by_area,
+        tight,
         style: style_of(
             &buildings[main_by_area.min(buildings.len().saturating_sub(1))],
             seed,
@@ -1539,7 +1593,7 @@ impl Ctx<'_> {
                 let mut part_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
                 // Por donde pasa la escalera no hay tabiques ni muebles.
                 let void = (Some(bi) == home)
-                    .then(|| stair_layout(&poly, floor_heights(&self.buildings[bi])[0]))
+                    .then(|| stair_layout(self.tight, &poly))
                     .flatten()
                     .map(|r| [r.x1, r.z0 - STAIR_PASS_M]);
                 self.partitions_pieces(
@@ -1616,6 +1670,7 @@ impl Ctx<'_> {
             let mut roof1: Vec<Parts> = (0..nseg).map(|_| Parts::default()).collect();
             let mut roof_col: Vec<Vec<Mesh>> = vec![Vec::new(); nseg];
             let roof_top = roof_pieces(
+                self.tight,
                 &mut roof0,
                 &mut roof1,
                 &mut roof_col,
@@ -1630,7 +1685,7 @@ impl Ctx<'_> {
                 b.facade.as_ref().map(|f| (f.style, f.tone)),
             );
             let mut roof_box: Vec<Vec<PieceBox>> = vec![Vec::new(); nseg];
-            for c in grid_cells(&poly, 3.0) {
+            for c in grid_cells(self.tight, &poly, 3.0) {
                 let g = nearest_seg(&edges, &seg_ranges, &internal_flags[top_l], centroid(&c));
                 let (lo, hi) = bbox(&c);
                 roof_box[g].push(box_of([lo[0], top, lo[1]], [hi[0], top + 0.16, hi[1]]));
@@ -1734,7 +1789,7 @@ impl Ctx<'_> {
         let main = home.unwrap_or(main);
         let stair_box = stair.as_ref().and_then(|_| {
             let h = floor_heights(&self.buildings[main])[0];
-            let run = stair_layout(&self.polys[main], h)?;
+            let run = stair_layout(self.tight, &self.polys[main])?;
             Some(box_of([run.x0, 0.0, run.z0], [run.x1, h, run.z1]))
         });
         if let Some((stair_id, nav_a, nav_b, top_pos)) = stair {
@@ -1814,6 +1869,8 @@ impl Ctx<'_> {
 
         // Portal principal: marco, hoja y colisionador.
         let (door_pos, door_out) = self.door_geometry(&mut lod0, &mut collision);
+        // v19: más cerca, para que caiga dentro de las calles estrechas y de la zona por la que se anda.
+        let ahead = if self.tight { 4.0 } else { 6.0 };
         portals.insert(
             0,
             ManifestPortal {
@@ -1823,9 +1880,9 @@ impl Ctx<'_> {
                 is_open: false,
                 nav_offmesh_link: Some([
                     [
-                        door_pos[0] + door_out[0] * 6.0,
+                        door_pos[0] + door_out[0] * ahead,
                         0.0,
-                        door_pos[2] + door_out[1] * 6.0,
+                        door_pos[2] + door_out[1] * ahead,
                     ],
                     [
                         door_pos[0] - door_out[0] * 1.5,
@@ -3051,12 +3108,12 @@ impl Ctx<'_> {
             let (qw, qd) = (q.1 - q.0, q.3 - q.2);
             if qw >= qd && qw >= 4.4 {
                 let mid = (q.0 + q.1) / 2.0;
-                split_wall(&mut pieces, &mut colliders, q, mid, true, y0);
+                split_wall(&mut pieces, &mut colliders, q, mid, true, y0, self.tight.then_some(poly));
                 kitchen_pieces(&mut pieces, &mut faces, &mut colliders, (q.0, mid - 0.1, q.2, q.3), y0, seed, poly);
                 bathroom_pieces(&mut pieces, &mut faces, &mut colliders, (mid + 0.1, q.1, q.2, q.3), y0, seed, poly);
             } else if qd >= 4.4 {
                 let mid = (q.2 + q.3) / 2.0;
-                split_wall(&mut pieces, &mut colliders, q, mid, false, y0);
+                split_wall(&mut pieces, &mut colliders, q, mid, false, y0, self.tight.then_some(poly));
                 kitchen_pieces(&mut pieces, &mut faces, &mut colliders, (q.0, q.1, q.2, mid - 0.1), y0, seed, poly);
                 bathroom_pieces(&mut pieces, &mut faces, &mut colliders, (q.0, q.1, mid + 0.1, q.3), y0, seed, poly);
             } else if qw >= 2.6 && qd >= 2.2 {
@@ -3142,7 +3199,7 @@ impl Ctx<'_> {
         if floor == 0 {
             slabs.push((poly.to_vec(), vec![(FLOOR_WOOD, 0.45, 0.0, 0.06)]));
         } else if Some(bi) == home
-            && let Some(run) = stair_layout(poly, floor_heights(&self.buildings[bi])[0])
+            && let Some(run) = stair_layout(self.tight, poly)
         {
             // Sin forjado sobre el tramo (z trasera) salvo el desembarco (x final).
             let below = clip(poly, 1, run.z0, true);
@@ -3171,7 +3228,7 @@ impl Ctx<'_> {
             // ~7.800 tris del interior de la torre este; v10 a 3,4 m
             // para que quepa cocina/baño por planta en el volumen
             // principal; el borde roto sigue escalonado por celdas).
-            for cell in grid_cells(p, 5.0) {
+            for cell in grid_cells(self.tight, p, 5.0) {
                 let mut parts = Parts::default();
                 // Capa inferior: fondo y canto. Capa superior: solo la
                 // cara de arriba (suelo de madera), sin prisma duplicado.
@@ -3209,7 +3266,7 @@ impl Ctx<'_> {
             (hi[0] - lo[0]) * (hi[1] - lo[1])
         };
         // A igual tamaño, el primero.
-        (0..self.buildings.len()).rev().filter(|&i| self.buildings[i].floors >= 2 && stair_layout(&self.polys[i], 0.0).is_some()).max_by(|&a, &b| area(a).total_cmp(&area(b)))
+        (0..self.buildings.len()).rev().filter(|&i| self.buildings[i].floors >= 2 && stair_layout(self.tight, &self.polys[i]).is_some()).max_by(|&a, &b| area(a).total_cmp(&area(b)))
     }
 
     fn stair(
@@ -3224,7 +3281,7 @@ impl Ctx<'_> {
         }
         let poly = &self.polys[main];
         let ground_h = floor_heights(b)[0];
-        let run = stair_layout(poly, ground_h)?;
+        let run = stair_layout(self.tight, poly)?;
         let id = 900_000;
         let mut parts = Parts::default();
         let steps = 23u32;
@@ -3411,13 +3468,19 @@ struct StairRun {
 }
 
 /// Tramo recto pegado a la trasera (+Z) del edificio principal. `None` si no cabe.
-fn stair_layout(poly: &[[f32; 2]], _ground_h: f32) -> Option<StairRun> {
+fn stair_layout(tight: bool, poly: &[[f32; 2]]) -> Option<StairRun> {
     let (lo, hi) = bbox(poly);
     if hi[0] - lo[0] < 11.0 || hi[1] - lo[1] < 5.0 {
         return None;
     }
     // Tramo recto pegado a la trasera (+Z) si cabe; si la huella es irregular o el
     // volumen viene desplazado en un frente agrupado, se buscan otras bandas/fondos.
+    // Primero, donde quepa entera con su pie y su desembarco; si no hay sitio, donde quepan sus esquinas.
+    tight.then(|| stair_band(poly, lo, hi, true)).flatten().or_else(|| stair_band(poly, lo, hi, false))
+}
+
+/// Primera banda libre: caen dentro su centro y sus esquinas o, con `whole`, los dos lados enteros.
+fn stair_band(poly: &[[f32; 2]], lo: [f32; 2], hi: [f32; 2], whole: bool) -> Option<StairRun> {
     let mut z0 = hi[1] - 1.75;
     while z0 > lo[1] + 0.4 {
         let mut x0 = lo[0] + 2.2;
@@ -3428,15 +3491,10 @@ fn stair_layout(poly: &[[f32; 2]], _ground_h: f32) -> Option<StairRun> {
                 z0,
                 z1: z0 + 1.2,
             };
-            let inside = [
-                [run.x0, run.z0],
-                [run.x1, run.z0],
-                [run.x0, run.z1],
-                [run.x1, run.z1],
-                [(run.x0 + run.x1) / 2.0, (run.z0 + run.z1) / 2.0],
-            ]
-            .iter()
-            .all(|p| point_in_poly(*p, poly));
+            let (a, b, steps) = if whole { (run.x0 - STAIR_PASS_M, run.x1 + STAIR_EXIT_M, 16) } else { (run.x0, run.x1, 1) };
+            let along = |k: usize| if k == steps { b } else { a + (b - a) * k as f32 / steps as f32 };
+            let inside = point_in_poly([(run.x0 + run.x1) / 2.0, (run.z0 + run.z1) / 2.0], poly)
+                && (0..=steps).all(|k| [run.z0, run.z1].iter().all(|z| point_in_poly([along(k), *z], poly)));
             if inside {
                 return Some(run);
             }
@@ -3454,6 +3512,7 @@ fn stair_layout(poly: &[[f32; 2]], _ground_h: f32) -> Option<StairRun> {
 /// Devuelve la cota superior.
 #[allow(clippy::too_many_arguments)]
 fn roof_pieces(
+    tight: bool,
     lod0: &mut [Parts],
     lod1: &mut [Parts],
     col: &mut [Vec<Mesh>],
@@ -3504,6 +3563,7 @@ fn roof_pieces(
         // Azotea plana con peto (también en volúmenes enormes tipo Caputxins, donde
         // una pirámide de teja sobre toda la huella sería una losa inventada).
         add_prism_cells(
+            tight,
             &mut [lod0, lod1],
             edges,
             seg_ranges,
@@ -3528,6 +3588,7 @@ fn roof_pieces(
                 [cx - w / 2.0, cz + d / 2.0],
             ];
             add_prism_cells(
+                tight,
                 &mut [lod0, lod1],
                 edges,
                 seg_ranges,
@@ -3549,6 +3610,7 @@ fn roof_pieces(
                 })
                 .collect();
             add_prism_cells(
+                tight,
                 &mut [lod0, lod1],
                 edges,
                 seg_ranges,
@@ -3581,29 +3643,30 @@ fn roof_pieces(
         };
         if bw > 13.0 && bd > 11.0 {
             if let Some(r) = rect_in(cx + bw * 0.30, cz - bd * 0.28, bw * 0.20, bd * 0.24) {
-                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                add_prism_cells(tight, &mut [lod0, lod1], edges, seg_ranges, internal,
                                 &r, 3.0, style.facade, 0.0, top + 0.16, top + 1.76);
-                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                add_prism_cells(tight, &mut [lod0, lod1], edges, seg_ranges, internal,
                                 &r, 3.0, style.flat_roof, 0.0, top + 1.76, top + 1.90);
             }
             // Patio: hueco oscuro retranqueado con borde de peto bajo; se
             // lee como vacío en sombra desde arriba, no como mancha plana.
             if let Some(r) = rect_in(cx - bw * 0.31, cz + bd * 0.27, bw * 0.22, bd * 0.26) {
-                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                add_prism_cells(tight, &mut [lod0, lod1], edges, seg_ranges, internal,
                                 &r, 3.0, [0.19, 0.18, 0.16], 0.0, top + 0.16, top + 0.24);
                 let inner_r: Vec<[f32; 2]> = r.iter().map(|p| {
                     let (px, pz) = (cx - bw * 0.31, cz + bd * 0.27);
                     [px + (p[0] - px) * 0.82, pz + (p[1] - pz) * 0.82]
                 }).collect();
-                add_prism_cells(&mut [lod0, lod1], edges, seg_ranges, internal,
+                add_prism_cells(tight, &mut [lod0, lod1], edges, seg_ranges, internal,
                                 &inner_r, 3.0, [0.13, 0.12, 0.11], 0.0, top + 0.24, top + 0.30);
             }
         }
-        add_collider_cells(col, edges, seg_ranges, internal, poly, top, top + 0.98);
+        add_collider_cells(tight, col, edges, seg_ranges, internal, poly, top, top + 0.98);
         return top + 2.5;
     }
     if floors < 2 {
         add_prism_cells(
+            tight,
             &mut [lod0, lod1],
             edges,
             seg_ranges,
@@ -3616,7 +3679,7 @@ fn roof_pieces(
             top + 0.14,
         );
         parapet(lod0, lod1, 0.5, false);
-        add_collider_cells(col, edges, seg_ranges, internal, poly, top, top + 0.5);
+        add_collider_cells(tight, col, edges, seg_ranges, internal, poly, top, top + 0.5);
         return top + 0.5;
     }
     let (lo, hi) = bbox(poly);
@@ -3644,6 +3707,7 @@ fn roof_pieces(
     // Alero en celdas y faldones por tramo de su arista: el faldón cae
     // con el tramo de fachada que lo apoya, sin cuñas triangulares sueltas.
     add_prism_cells(
+        tight,
         &mut [lod0, lod1],
         edges,
         seg_ranges,
@@ -3683,6 +3747,7 @@ fn roof_pieces(
         }
     }
     add_prism_cells(
+        tight,
         &mut [lod0, lod1],
         edges,
         seg_ranges,
@@ -3694,7 +3759,7 @@ fn roof_pieces(
         top + ridge_h - 0.12,
         top + ridge_h,
     );
-    add_collider_cells(col, edges, seg_ranges, internal, &eave, top, top + ridge_h);
+    add_collider_cells(tight, col, edges, seg_ranges, internal, &eave, top, top + ridge_h);
     top + ridge_h
 }
 
@@ -3729,8 +3794,8 @@ mod tests {
             polygon: vec![[-17.0, -9.0], [21.0, -9.0], [21.0, 3.0], [-17.0, 3.0]],
             facade: None,
         }];
-        let a = generate(1913, &buildings);
-        let b = generate(1913, &buildings);
+        let a = generate(1913, IMPORTED_GENERATOR_VERSION, &buildings);
+        let b = generate(1913, IMPORTED_GENERATOR_VERSION, &buildings);
         assert_eq!(a.nodes, b.nodes);
         assert_eq!(a.portals.len(), 2);
         let nodes: Vec<city_types::StructuralNode> = a
@@ -3758,6 +3823,33 @@ mod tests {
 
     /// v12: suelo y cubierta van en piezas propias de ≤ 5 m, con su caja, y
     /// ningún tabique ni mueble se sale del contorno del edificio.
+    /// Desde la calle no se ve asomar nada del interior, tampoco en las plantas cóncavas (v19).
+    #[test]
+    fn nothing_inside_shows_through_the_facade() {
+        use city_proto::city::{cities_dir, installed};
+        let (mut seen, mut out_of_place) = (0, Vec::new());
+        for d in installed().into_iter().flat_map(|c| std::fs::read_dir(cities_dir().join(c).join("parcels")).into_iter().flatten().flatten()) {
+            let m = city_proto::ParcelManifest::from_toml(&std::fs::read_to_string(d.path().join("manifest.toml")).unwrap()).unwrap();
+            let city_proto::ManifestSource::Imported { seed, generator_version: v @ 19.., buildings, .. } = &m.source else { continue };
+            seen += 1;
+            let polys: Vec<_> = buildings.iter().map(|b| ccw_xz(&b.polygon)).collect();
+            let gap = |p: [f32; 2]| polys.iter().map(|q| if point_in_poly(p, q) { 0.0 } else { edges_of(q).iter().map(|e| {
+                let (u, w) = ((p[0] - e.a[0]) * e.dir[0] + (p[1] - e.a[1]) * e.dir[1], [p[0] - e.a[0], p[1] - e.a[1]]);
+                let u = u.clamp(0.0, e.len);
+                (w[0] - e.dir[0] * u).hypot(w[1] - e.dir[1] * u)
+            }).fold(f32::MAX, f32::min) }).fold(f32::MAX, f32::min);
+            for node in generate(*seed, *v, buildings).scenes[3].iter().filter(|n| !n.name.starts_with("room")) {
+                let t = node.translation.unwrap_or([0.0; 3]);
+                let far = node.mesh.iter().chain(node.colored.iter().map(|c| &c.0)).flat_map(|mesh| &mesh.positions).map(|p| gap([p[0] + t[0], p[2] + t[2]])).fold(0.0, f32::max);
+                if far > 0.45 {
+                    out_of_place.push(format!("{}: {} sale {far:.2} m", d.file_name().to_string_lossy(), node.name));
+                }
+            }
+        }
+        println!("{seen} casas");
+        assert!(out_of_place.is_empty(), "{out_of_place:#?}");
+    }
+
     #[test]
     fn slabs_roof_and_partitions_are_own_pieces_inside_the_outline() {
         let (sin, cos) = (0.35f32.sin(), 0.35f32.cos());
@@ -3773,7 +3865,7 @@ mod tests {
             polygon: turned.clone(),
             facade: None,
         }];
-        let out = generate(1913, &buildings);
+        let out = generate(1913, IMPORTED_GENERATOR_VERSION, &buildings);
         let poly = ccw_xz(&turned);
         let of = |from: u32| out.nodes.iter().filter(move |n| n.id / 1_000_000 == from / 1_000_000).collect::<Vec<_>>();
         assert!(of(SLAB_IDS).len() >= 3 * 12, "celdas de suelo: {}", of(SLAB_IDS).len());
@@ -3818,9 +3910,9 @@ mod tests {
             for before in 0..4 {
                 let mut list = vec![small.clone(); before];
                 list.push(ImportedBuilding { reference: "alto".into(), floors: 4, polygon: shape.to_vec(), ..small.clone() });
-                let out = generate(7, &list);
+                let out = generate(7, IMPORTED_GENERATOR_VERSION, &list);
                 let poly = ccw_xz(shape);
-                let run = stair_layout(&poly, 0.0).expect("cabe la escalera");
+                let run = stair_layout(true, &poly).expect("cabe la escalera");
                 let h = floor_heights(&list[before])[0];
                 let clear = ([run.x0 - 0.5, 0.1, run.z0 - 0.7], [run.x1, h + 1.9, run.z1]);
                 for n in &out.scenes[4] {
@@ -3854,7 +3946,7 @@ mod tests {
             polygon: vec![[-12.0, -8.0], [12.0, -8.0], [12.0, 8.0], [-12.0, 8.0]],
             facade: None,
         }];
-        let out = generate(7, &buildings);
+        let out = generate(7, IMPORTED_GENERATOR_VERSION, &buildings);
         for n in &out.nodes {
             if n.id >= 10_000 && n.id < 900_000 {
                 // Columna + (en planta baja) la escalera, que se apoya

@@ -318,7 +318,7 @@ fn join_chase(
 /// Una patrulla ya en persecución, por los suelos en `at` y a `speed_ms`: para rodar (`crate::film`).
 pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u8, at: Transform, speed_ms: f32) {
     let spec = patrol_spec(level);
-    let mut car = PoliceCar::sent(u32::MAX, crate::city::zone(at.translation), xz(at.translation));
+    let mut car = PoliceCar::sent(u32::MAX, crate::city::network(at.translation), xz(at.translation));
     car.physical = true;
     commands
         .spawn((
@@ -489,7 +489,7 @@ fn drive(
     let mates: Vec<(Entity, Vec3)> = cars.iter().map(|c| (c.0, c.3.translation)).collect();
     for (e, mut p, mut car, mut t, mut vel, mut spin, vehicle, mut intent, mut spec) in &mut cars {
         // Va donde está: al cruzar de barrio cambian la red de calles y la de aceras.
-        car.sim = crate::city::zone(t.translation);
+        car.sim = crate::city::network(t.translation);
         if level > 0 && p.level != level {
             p.level = level;
             let next = patrol_spec(level);
@@ -535,7 +535,7 @@ fn drive(
         let behind = hunting && !leaving && (gap > LOST_M || p.stuck_s > 1.5) && cam.single().is_ok_and(|c| unseen(c, me.at));
         p.lost_s = if behind { p.lost_s + dt } else { 0.0 };
         if p.lost_s > LOST_S
-            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::zone(goal.at)], c, &goal, &taken))
+            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::network(goal.at)], c, &goal, &taken))
         {
             t.translation = at.with_y(spec.rest_y_m + 0.05);
             t.rotation = Quat::from_rotation_y((-dir.x).atan2(-dir.z));

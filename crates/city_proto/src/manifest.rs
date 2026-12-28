@@ -235,6 +235,15 @@ impl ParcelManifest {
             .collect()
     }
 
+    /// Regla de manzana y de fachada. Una casa importada da a la calle de su ciudad, no a los viales
+    /// de la cuadrícula: a ella no se le pide fachada.
+    pub fn check_placement(&self, p: &ParcelPlacement) -> Result<(), PlacementError> {
+        match p.validate() {
+            Err(PlacementError::NoRoadFrontage) if matches!(self.source, ManifestSource::Imported { .. }) => Ok(()),
+            r => r,
+        }
+    }
+
     /// Validación del manifiesto (documentos 03 §2–§3 y 04 §2). La validación del grafo está en `city_sim`.
     pub fn validate(&self, folder_name: &str) -> Result<ParcelPlacement, ManifestError> {
         let p = self.placement()?;
@@ -242,7 +251,7 @@ impl ParcelManifest {
         if expected != folder_name {
             return Err(ManifestError::FolderMismatch { folder: folder_name.into(), expected });
         }
-        p.validate().map_err(ManifestError::Placement)?;
+        self.check_placement(&p).map_err(ManifestError::Placement)?;
         if !matches!(self.license.as_str(), "CC0-1.0" | "CC-BY-4.0") {
             return Err(ManifestError::License(self.license.clone()));
         }

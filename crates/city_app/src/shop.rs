@@ -41,12 +41,14 @@ pub struct Counter {
     pub offer: bool,
     /// Un minijuego al que se puede entrar desde aquí (`crate::minigames`).
     pub game: bool,
+    /// Una puerta de la ciudad (`crate::doors`).
+    pub door: bool,
     row: usize,
 }
 
 impl Counter {
     pub fn takes_e(&self) -> bool {
-        self.shop.is_some() || self.offer || self.game
+        self.shop.is_some() || self.offer || self.game || self.door
     }
 }
 

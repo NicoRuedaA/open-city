@@ -119,7 +119,7 @@ pub fn probar(
             r.turno += 1;
             return;
         };
-        let sim = &traffic.0[crate::city::zone(Vec3::new(CALLE[0], 0.0, CALLE[1]))];
+        let sim = &traffic.0[crate::city::network(Vec3::new(CALLE[0], 0.0, CALLE[1]))];
         let Some((lane, ..)) = sim.nearest_road_point(CALLE) else { return };
         let (p, d) = sim.graph.lane(lane).pose_at(8.0);
         let at = Vec3::new(p[0], 0.05, p[1]);

@@ -69,6 +69,21 @@ Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
 | `d1_0_m04_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 | `d1_0_m10_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 
+### Murcia (`murcia`)
+Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Dirección General del Catastro. Licencia CC-BY-4.0. Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad (PNOA y CartoCiudad CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0).
+
+| Parcela | Autores | Licencia | Procedencia |
+| :--- | :--- | :--- | :--- |
+| `d0_-1_m04_11` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d0_-1_m11_05` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d0_0_m03_04` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d0_0_m13_01` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d1_-1_m04_04` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d1_-1_m04_13` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d1_-1_m06_05` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d1_-1_m11_02` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+| `d1_0_m01_03` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
+
 ### Plaça d'Espanya, Palma (`palma`)
 Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md).
 

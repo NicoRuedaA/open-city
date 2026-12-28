@@ -3,7 +3,7 @@
 //! ciudades (`city_tools validate`), así que los dos ven lo mismo.
 
 use crate::traffic::{Lane, LaneGraph, LaneKind};
-use city_proto::city::{Avenue, Block, Piece, Rect, WalkRoute, Zone};
+use city_proto::city::{Avenue, Block, City, Piece, Rect, WalkRoute, Zone};
 use city_types::ParcelPlacement;
 use glam::Vec2;
 
@@ -29,12 +29,23 @@ pub struct Layout {
     pub rails: Vec<(Vec2, Vec2)>,
     /// Centros de los estanques.
     pub ponds: Vec<Vec2>,
+    /// Contornos de los huecos del suelo.
+    pub hollows: Vec<Vec<Vec2>>,
     pub avenue: Option<Avenue>,
 }
 
 impl Layout {
+    /// Los de una ciudad entera, en el orden de sus distritos. Un hueco vale en todos: el río que
+    /// pasa de un distrito a otro se cava una sola vez.
+    pub fn all(city: &City) -> Vec<Self> {
+        let mut out: Vec<Self> = city.zones.iter().map(Self::new).collect();
+        let hollows: Vec<Vec<Vec2>> = out.iter().flat_map(|l| l.hollows.iter().cloned()).collect();
+        out.iter_mut().for_each(|l| l.hollows.clone_from(&hollows));
+        out
+    }
+
     pub fn new(zone: &Zone) -> Self {
-        let mut out = Self { rect: zone.rect(), ..Default::default() };
+        let mut out = Self { rect: zone.rect(), hollows: zone.scenery.hollows.iter().map(|h| crate::hollow::outline(&h.corners)).collect(), ..Default::default() };
         for p in zone.pieces() {
             match p {
                 Piece::RailTrack { from, to } => out.rails.push(((*from).into(), (*to).into())),
@@ -129,6 +140,9 @@ impl Layout {
     /// ¿Está sobre una acera, a más de `margin` metros del bordillo?
     /// Con `margin` negativo se perdona salirse esos metros.
     pub fn on_pavement(&self, p: Vec2, margin: f32) -> bool {
+        if self.in_hollow(p, margin) {
+            return false;
+        }
         self.blocks.iter().any(|b| {
             if margin < 0.0 {
                 return inside(b, p) || sides(b).any(|(a, c)| to_segment(p, a, c) <= -margin);
@@ -137,10 +151,18 @@ impl Layout {
         })
     }
 
+    /// ¿Cae en un hueco del suelo, o a menos de `margin` metros de su borde?
+    pub fn in_hollow(&self, p: Vec2, margin: f32) -> bool {
+        self.hollows.iter().any(|h| inside(h, p) || (margin > 0.0 && sides(h).any(|(a, c)| to_segment(p, a, c) < margin)))
+    }
+
     /// Por qué no se puede plantar nada en `p`, con `margin` metros de separación del bordillo.
     pub fn blocked(&self, p: Vec2, margin: f32) -> Option<&'static str> {
         if self.rails.iter().any(|(a, b)| to_segment(p, *a, *b) < RAIL_M) {
             return Some("las vías");
+        }
+        if self.in_hollow(p, margin) {
+            return Some("un hueco del suelo");
         }
         // En la cuadrícula las calles las pone el juego.
         if self.blocks.is_empty() {
@@ -179,6 +201,8 @@ impl Layout {
             (0..steps as usize).map(|k| a.lerp(b, k as f32 / steps)).find_map(|p| {
                 if self.ponds.iter().any(|c| ((p - *c) / POND_HALF).length_squared() < 1.0) {
                     Some((p, "el estanque"))
+                } else if self.in_hollow(p, 0.0) {
+                    Some((p, "un hueco del suelo"))
                 } else {
                     (!self.walkable(p)).then_some((p, "la calzada, fuera de un paso de peatones,"))
                 }

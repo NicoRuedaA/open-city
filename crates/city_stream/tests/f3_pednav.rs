@@ -90,6 +90,54 @@ fn procedural_building_route_to_top_floor() {
     println!("{} plantas: {:.2} m", g.floors, r.length);
 }
 
+/// Las casas de Murcia: desde la calle, por su puerta, se llega a la planta baja y, por la escalera,
+/// a la primera. Las casas importadas no tienen más tramos.
+#[test]
+fn the_houses_of_murcia_are_entered_from_the_street_and_have_an_upstairs() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/murcia/parcels");
+    let houses: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|d| d.path()).collect();
+    assert!(houses.len() >= 9);
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let jobs: Vec<_> = houses
+            .iter()
+            .map(|house| {
+                s.spawn(move || {
+                    let folder = house.file_name().unwrap().to_string_lossy().into_owned();
+                    let m = ParcelManifest::from_toml(&std::fs::read_to_string(house.join("manifest.toml")).unwrap()).unwrap();
+                    let (full, g) = city_procgen::expand_manifest(&m).unwrap().unwrap();
+                    let placement = full.validate(&folder).unwrap();
+                    let doors = portals(&full);
+                    let (pieces, links) = parcel_nav_source(&g.files[4], &g.files[3], &doors, placement.size.meters() / 2.0).unwrap();
+                    let mut nav = ParcelNav::new(RecastPolyanya::new(AGENT), pieces, links);
+                    let street = full.portals.iter().find(|p| p.rooms.len() == 1).unwrap().nav_offmesh_link.unwrap()[0];
+                    let floors = nav.floors().to_vec();
+                    let mut bad = Vec::new();
+                    if floors.len() != 2 {
+                        bad.push(format!("{folder}: se pisan {} plantas", floors.len()));
+                    }
+                    for k in 0..floors.len() {
+                        let (mut tried, mut reached) = (0, 0);
+                        // Puntos repartidos por la planta, siempre los mismos.
+                        for i in 1..=40 {
+                            let u = [0.618_034, 0.754_878, 0.569_84].map(|step: f32| (i as f32 * step).fract());
+                            let Some(to) = nav.random_point(k, u) else { continue };
+                            tried += 1;
+                            reached += nav.route(street, to).is_some() as u32;
+                        }
+                        println!("{folder} planta {k}: {reached} de {tried}; calle {street:?} puertas {doors:?}");
+                        if tried == 0 || reached == 0 {
+                            bad.push(format!("{folder}: a la planta {k} no se llega ({reached} de {tried})"));
+                        }
+                    }
+                    bad
+                })
+            })
+            .collect();
+        jobs.into_iter().flat_map(|j| j.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// Navegación de un edificio cualquiera del distrito (manual o procedural).
 fn parcel_nav(folder: &str) -> (city_types::ParcelPlacement, ParcelNav<RecastPolyanya>) {
     let dir = format!("{CITY}/parcels/{folder}");

@@ -1,0 +1,41 @@
+# Casa de Murcia en la que se entra. La escribe tools/ciudades/murcia/casas.py.
+# Planta y pisos: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0). Interior: city_procgen.
+district = [1, -1]
+module = [11, 2]
+size = "32x32"
+facing = "East"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de planta y pisos)"]
+license = "CC-BY-4.0"
+provenance = "Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 4396
+generator_version = 19
+place = "Calle Alejandro Séiquer, Murcia"
+origin_lon_lat = [-1.128266, 37.986752]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "4461301XH6046S_part2"
+floors = 4
+use = "1_residential"
+year = 1931
+polygon = [[-1.66, 4.32], [-3.02, 0.19], [0.01, -0.64], [-0.90, -3.43], [2.76, -4.68], [1.65, -8.06], [5.55, -9.18], [5.48, -9.37], [6.68, -9.71], [5.63, -12.31], [7.93, -13.06], [6.87, -15.79], [-6.90, -11.90], [-7.77, -9.42], [-3.05, 4.80]]
+facade = { style = "moderna", tone = "blanco", edges = [4, 5, 11, 12, 13] }
+
+[[source.buildings]]
+reference = "4461301XH6046S_part3"
+floors = 5
+use = "1_residential"
+year = 1931
+polygon = [[7.93, -13.06], [5.63, -12.31], [6.68, -9.71], [5.48, -9.37], [7.96, -2.81], [3.75, -1.66], [2.76, -4.68], [-0.90, -3.43], [0.01, -0.64], [-3.02, 0.19], [-1.66, 4.32], [7.05, 1.32], [9.34, 1.38], [12.88, 0.01]]
+facade = { style = "moderna", tone = "blanco", edges = [0, 1, 3, 4, 5, 6, 7, 8, 9] }
+
+[[source.buildings]]
+reference = "4461301XH6046S_part1"
+floors = 1
+use = "1_residential"
+year = 1931
+polygon = [[5.55, -9.18], [1.65, -8.06], [3.75, -1.66], [7.96, -2.81]]
+facade = { style = "moderna", tone = "blanco", edges = [] }

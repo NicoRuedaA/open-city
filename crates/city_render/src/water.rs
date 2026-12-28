@@ -3,6 +3,7 @@
 use crate::destruction::Puff;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
+use city_proto::city::WaterLook;
 use bevy::render::render_resource::AsBindGroup;
 use bevy::shader::ShaderRef;
 
@@ -16,6 +17,9 @@ pub struct Water {
     /// Últimas cosas que han caído: x, z, instante y fuerza.
     #[uniform(100)]
     pub drops: [Vec4; 16],
+    /// Qué agua es (0 estanque, 1 fuente, 2 río) y la noche, de 0 a 1.
+    #[uniform(103)]
+    pub look: Vec4,
     #[texture(101)]
     #[sampler(102)]
     pub waves: Handle<Image>,
@@ -33,11 +37,17 @@ impl MaterialExtension for Water {
 
 /// Lámina de agua que aún no tiene su material.
 #[derive(Component)]
-pub struct Pool;
+pub struct Pool {
+    /// Altura de la superficie.
+    pub level: f32,
+    /// Sin nada, el estanque del monumento.
+    pub look: Option<WaterLook>,
+}
 
 /// Algo ha caído al agua.
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Splash {
+    /// Dónde, a la altura del agua.
     pub pos: Vec3,
     /// 1 = un bloque de piedra; 0,1 = una zancada.
     pub strength: f32,
@@ -47,14 +57,35 @@ pub fn dress_pool(
     mut commands: Commands,
     assets: Res<AssetServer>,
     mut materials: ResMut<Assets<WaterMaterial>>,
-    q: Query<Entity, (With<Pool>, Without<MeshMaterial3d<WaterMaterial>>)>,
+    amb: Res<crate::weather::Ambience>,
+    q: Query<(Entity, &Pool), Without<MeshMaterial3d<WaterMaterial>>>,
 ) {
-    for e in &q {
+    for (e, pool) in &q {
+        let kind = match pool.look {
+            None => 0.0,
+            Some(WaterLook::Fountain) => 1.0,
+            Some(WaterLook::River) => 2.0,
+        };
         let mat = materials.add(WaterMaterial {
             base: StandardMaterial { perceptual_roughness: 0.07, reflectance: 0.5, ..default() },
-            extension: Water { drops: [Vec4::ZERO; 16], waves: crate::facade_materials::polyhaven_texture(&assets, "agua_nor", false) },
+            extension: Water { drops: [Vec4::ZERO; 16], look: Vec4::new(kind, amb.night, 0.0, 0.0), waves: crate::facade_materials::polyhaven_texture(&assets, "agua_nor", false) },
         });
         commands.entity(e).remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(mat));
+    }
+}
+
+/// De noche los focos del fondo alumbran las fuentes.
+pub fn light_pools(amb: Res<crate::weather::Ambience>, mut materials: ResMut<Assets<WaterMaterial>>, mut shown: Local<i32>) {
+    let step = (amb.night * 48.0).round() as i32;
+    if step == *shown {
+        return;
+    }
+    *shown = step;
+    let fountains: Vec<_> = materials.iter().filter(|(_, m)| m.extension.look.x == 1.0).map(|(id, _)| id).collect();
+    for id in fountains {
+        if let Some(mut m) = materials.get_mut(id) {
+            m.extension.look.y = step as f32 / 48.0;
+        }
     }
 }
 
@@ -64,19 +95,19 @@ pub fn splash(
     time: Res<Time>,
     mut next: Local<usize>,
     mut events: MessageReader<Splash>,
-    pools: Query<&MeshMaterial3d<WaterMaterial>>,
+    pools: Query<(&Pool, &MeshMaterial3d<WaterMaterial>)>,
     mut materials: ResMut<Assets<WaterMaterial>>,
 ) {
     if events.is_empty() {
         return;
     }
-    let Some(mut mat) = pools.iter().next().and_then(|h| materials.get_mut(&h.0)) else {
-        events.clear();
-        return;
-    };
     // Como mucho unas pocas por fotograma: un derrumbe tira cientos.
     for s in events.read().take(6) {
-        mat.extension.drops[*next] = Vec4::new(s.pos.x, s.pos.z, time.elapsed_secs_wrapped(), s.strength.min(1.2));
+        for (_, mat) in pools.iter().filter(|(p, _)| (p.level - s.pos.y).abs() < 0.5) {
+            if let Some(mut mat) = materials.get_mut(&mat.0) {
+                mat.extension.drops[*next] = Vec4::new(s.pos.x, s.pos.z, time.elapsed_secs_wrapped(), s.strength.min(1.2));
+            }
+        }
         *next = (*next + 1) % 16;
         if s.strength < 0.2 {
             continue;
@@ -92,7 +123,7 @@ pub fn splash(
             puff.rise = -7.5;
             puff.drag = 0.4;
             puff.seed = i * 97 + (r * 1000.0) as u32;
-            commands.spawn((puff, Transform::from_translation(s.pos.with_y(LEVEL_M + 0.05) + out * 0.2 * k), Visibility::default()));
+            commands.spawn((puff, Transform::from_translation((s.pos + Vec3::Y * 0.05) + out * 0.2 * k), Visibility::default()));
         }
     }
 }

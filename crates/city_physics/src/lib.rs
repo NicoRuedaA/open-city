@@ -67,6 +67,37 @@ pub fn ground() -> impl Bundle {
     (Name::new("ground"), RigidBody::Static, Collider::cuboid(4000.0, 60.0, 4000.0), Transform::from_xyz(0.0, -30.0, 0.0))
 }
 
+/// Fondo de la losa de [`ground`].
+const GROUND_BOTTOM_M: f32 = -60.0;
+
+/// El mismo suelo, con huecos (contorno y altura del fondo): cuatro losas alrededor y, en medio,
+/// un prisma por trozo.
+pub fn spawn_ground(commands: &mut Commands, hollows: &[(Vec<Vec2>, f32)]) {
+    use city_sim::hollow::{bounds, cut, frame, triangles};
+    if hollows.is_empty() {
+        commands.spawn(ground());
+        return;
+    }
+    let outlines: Vec<Vec<Vec2>> = hollows.iter().map(|h| h.0.clone()).collect();
+    let (lo, hi) = bounds(&outlines);
+    for (a, c) in frame(lo, hi, 2000.0) {
+        let (size, mid) = (c - a, (a + c) / 2.0);
+        commands.spawn((Name::new("ground"), RigidBody::Static, Collider::cuboid(size.x, -GROUND_BOTTOM_M, size.y), Transform::from_xyz(mid.x, GROUND_BOTTOM_M / 2.0, mid.y)));
+    }
+    let mut prism = |p: &[Vec2], top: f32| {
+        let points: Vec<Vec3> = p.iter().flat_map(|q| [Vec3::new(q.x, top, q.y), Vec3::new(q.x, GROUND_BOTTOM_M, q.y)]).collect();
+        if let Some(hull) = Collider::convex_hull(&points) {
+            commands.spawn((Name::new("ground"), RigidBody::Static, hull, Transform::default()));
+        }
+    };
+    for p in cut(&[lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)], &outlines) {
+        prism(&p, 0.0);
+    }
+    for (outline, floor) in hollows {
+        triangles(outline).iter().for_each(|t| prism(t, *floor));
+    }
+}
+
 /// Componentes de la raíz de `collision.glb`: cuerpo estático y una envolvente convexa por malla
 /// (las piezas ya son convexas: documento 04 §3).
 pub fn collision_layer_components() -> impl Bundle {

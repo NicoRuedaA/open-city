@@ -7,11 +7,16 @@ use city_types::DistrictCoord;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use city_proto::city::{current, City, Point, Zone};
+pub use city_proto::city::{current, City, Network, Point, Zone};
 
-/// Distrito en el que cae `p`, o el más cercano. Es el mismo número en `Traffic`.
+/// Distrito en el que cae `p`, o el más cercano.
 pub fn zone(p: Vec3) -> usize {
     current().nearest_zone([p.x, p.z])
+}
+
+/// Red de calles de `p`: su número en `Traffic`.
+pub fn network(p: Vec3) -> usize {
+    current().network_at([p.x, p.z])
 }
 
 /// ¿Está `p` en un distrito de calles a mano? Ahí no hay mapa de aceras: se anda en línea recta.

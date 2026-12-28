@@ -78,11 +78,11 @@ pub fn expand_manifest(m: &ParcelManifest) -> Result<Option<(ParcelManifest, Gen
         ManifestSource::Handcrafted => return Ok(None),
         ManifestSource::Procedural { archetype, seed, generator_version } => generate(archetype, *seed, *generator_version, m.size)?,
         ManifestSource::Imported { seed, generator_version, buildings, .. } => {
-            if *generator_version != imported::IMPORTED_GENERATOR_VERSION {
+            if !imported::IMPORTED_VERSIONS.contains(generator_version) {
                 return Err(ProcgenError::VersionMismatch { declared: *generator_version, current: imported::IMPORTED_GENERATOR_VERSION });
             }
-            let out = imported::generate(*seed, buildings);
-            let tag = format!("city_procgen importado v{} seed={seed}", imported::IMPORTED_GENERATOR_VERSION);
+            let out = imported::generate(*seed, *generator_version, buildings);
+            let tag = format!("city_procgen importado v{generator_version} seed={seed}");
             let [a, b, c, d, e] = &out.scenes;
             Generated {
                 nodes: out.nodes,

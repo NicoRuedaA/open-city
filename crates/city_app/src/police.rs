@@ -617,7 +617,7 @@ fn dispatch(
         }
     }
     // Tráfico de la zona denunciada.
-    let sim_idx = city::current().nearest_zone([center[0], center[2]]);
+    let sim_idx = city::current().network_at([center[0], center[2]]);
     // Coches de la otra zona: se retiran; la respuesta es local.
     for (_, mut c, t) in &mut cars {
         if c.sim != sim_idx && !c.physical && staying(&c) {

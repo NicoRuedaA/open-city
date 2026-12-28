@@ -254,7 +254,7 @@ fn set_up(
         let v: Vec<f32> = spot.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         if *built == 0 && time.elapsed_secs() > 2.0 && v.len() == 2 {
             *built = 1;
-            let sim = &traffic.0[crate::city::current().nearest_zone([v[0], v[1]])];
+            let sim = &traffic.0[crate::city::current().network_at([v[0], v[1]])];
             if let Some((lane, s, _)) = sim.nearest_road_point([v[0], v[1]]) {
                 let l = sim.graph.lane(lane);
                 let (c, d) = l.pose_at(s);
@@ -281,7 +281,7 @@ fn set_up(
     if next.wait_s > 0.0 || !standing.is_empty() || flat.length() < FLEEING_MS {
         return;
     }
-    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::zone(t.translation))) else { return };
+    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::network(t.translation))) else { return };
     let sites = sites_ahead(&sim.graph, t.translation, flat.normalize());
     // Que no caiga encima de un coche ni se vea aparecer.
     let free = |s: &Site| cars.iter().all(|(c, _)| c.translation.with_y(0.0).distance(s.at) > 11.0) && sim.vehicles.iter().all(|v| {

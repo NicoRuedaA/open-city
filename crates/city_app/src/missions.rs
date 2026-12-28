@@ -146,7 +146,7 @@ fn spawn_text(mut commands: Commands) {
 }
 
 fn sim_at(traffic: &Traffic, p: Vec3) -> &TrafficSim {
-    &traffic.0[city::zone(p)]
+    &traffic.0[city::network(p)]
 }
 
 /// Metros por la calle de `a` a `b`; si no hay camino, en línea recta y un poco más.
@@ -235,7 +235,7 @@ fn offer(
                 return;
             };
             // Entrega en la misma red de calles, para que haya camino.
-            let near: Vec<_> = spots.iter().filter(|(p, _)| city::zone(*p) == city::zone(from)).copied().collect();
+            let near: Vec<_> = spots.iter().filter(|(p, _)| city::network(*p) == city::network(from)).copied().collect();
             let Some((to, _)) = pick(&near, from, 130.0, 260.0, seed / 7 + 3, |_, _| true) else { return };
             let e = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SPORT, CarLook { color: if seed % 2 == 0 { 4 } else { 8 }, id: seed as usize % 100 }, None, from.with_y(0.15), dir);
             run.car = Some(e);
@@ -453,7 +453,8 @@ mod tests {
 
     /// La ciudad entera sin coches.
     fn empty_streets() -> Traffic {
-        Traffic(city::current().zones.iter().map(|z| TrafficSim::new(LaneGraph::of(z), 0, 7)).collect())
+        let city = city::current();
+        Traffic(city.networks.iter().map(|n| TrafficSim::new(LaneGraph::whole(city, n), 0, 7)).collect())
     }
 
     fn at(job: Job) -> Vec3 {

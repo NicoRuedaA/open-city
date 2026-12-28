@@ -1,0 +1,83 @@
+# Murcia: la Catedral, Belluga y la Glorieta (distrito 1, 0); la Gran Vía, las Flores y el Puente Viejo (0, 0);
+# las plazas de Julián Romea y Santa Catalina y San Bartolomé (0, -1); Trapería, la plaza de Santo Domingo
+# y Alejandro Séiquer (1, -1).
+# Cómo se escribe este fichero: docs/CIUDADES.md. De dónde sale cada cosa: tools/ciudades/murcia/LEEME.md.
+
+format = 1
+name = "Murcia"
+description = "La Catedral, la plaza de Belluga, Trapería, la Gran Vía, el Puente Viejo y la avenida junto al Segura."
+authors = ["Proyecto Open City", "mazarzycki (NubeCode), murcia3d", "Fedeparg, murcia-3d", "Dirección General del Catastro"]
+license = "CC-BY-4.0"
+provenance = "Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad (PNOA y CartoCiudad CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0)"
+
+# En Belluga, mirando a la fachada de la Catedral.
+[start]
+at = [330.0, 113.0]
+look_at = [372.0, 106.0]
+
+[car]
+at = [300.0, 211.9]
+towards = [280.0, 208.4]
+
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 10
+
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 16
+
+[[district]]
+at = [0, -1]
+kind = "free"
+cars = 10
+
+[[district]]
+at = [1, -1]
+kind = "free"
+cars = 3
+
+[shops]
+garage = [388.0, 228.0]
+guns = [331.0, 100.6]
+
+[[store]]
+name = "Quiosco de la Glorieta"
+at = [346.0, 184.0]
+towards = [340.0, 184.0]
+
+# Se entra y se sale con la E. Las salas las coloca tools/ciudades/murcia/piezas.py.
+[[door]]
+name = "la Catedral"
+outside = { at = [381.8, 0.0, 112.4], towards = [358.5, 121.4] }
+inside = { at = [392.0, 200.0, 135.8], towards = [392.0, 112.0] }
+
+[[door]]
+name = "tu casa"
+outside = { at = [290.5, 0.0, 105.2], towards = [279.0, 103.0] }
+inside = { at = [291.41, 24.0, 112.65], towards = [292.28, 117.58] }
+
+[jobs]
+delivery = [412.0, 140.0]
+survive = [352.0, 118.0]
+
+[show]
+at = [345.0, 112.0]
+open = [-1.0, 0.1]
+
+# Pintado con tools/ciudades/murcia/mapa.py.
+[map]
+image = "mapa.png"
+area = [0.0, -256.0, 512.0, 256.0]
+
+[[place]]
+icon = "monumento"
+at = [372.0, 106.0]
+
+[skyline]
+built = [-64.0, -320.0, 584.0, 340.0]
+reach = [-860.0, -900.0, 1400.0, 900.0]
+center = [256.0, 0.0]
+hills = true

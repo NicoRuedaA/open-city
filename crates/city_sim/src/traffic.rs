@@ -21,7 +21,7 @@
 //!   el carril contrario. Pasado el prioritario, vuelve al eje del carril.
 //! - **Determinismo:** paso fijo, orden de vehículos fijo, ChaCha8 con semilla; solo +, −, ×, ÷ y √.
 
-use city_proto::city::{StreetMap, Zone};
+use city_proto::city::{City, Network, StreetMap, Zone};
 use city_types::{DistrictCoord, ROAD_INDICES, DISTRICT_SIZE_M, MODULE_SIZE_M};
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
@@ -52,6 +52,9 @@ pub struct Lane {
     pub signal: Option<(u16, u8)>,
     /// Carril del que parte (conectores): los conectores con el mismo origen comparten su inicio.
     pub from: Option<LaneId>,
+    /// Único carril por el que se llega a este, si solo hay uno: por él va aún la trasera de
+    /// quien acaba de entrar.
+    prev: Option<LaneId>,
     /// Tramos (s inicial y final) donde no se para una cola: pasos de peatones.
     pub keep_clear: Vec<[f32; 2]>,
     /// Cuánto puede salirse del eje un coche para rodear algo, a izquierda y a
@@ -67,7 +70,7 @@ impl Lane {
             cum.push(cum.last().unwrap() + d);
         }
         let length = *cum.last().unwrap();
-        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] } }
+        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, prev: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] } }
     }
 
     /// Lo más cerca que pasa de `p`: distancia desde el inicio y hasta `p` (m).
@@ -302,6 +305,7 @@ impl LaneGraph {
             lanes.push(lane);
             lanes[lin].next_lanes.push(LaneId(id as u32));
         }
+        link_back(&mut lanes);
         let conflicts = compute_conflicts(&lanes);
         Self { lanes, intersections, conflicts, bus_stops: Vec::new() }
     }
@@ -311,6 +315,14 @@ impl LaneGraph {
         match &zone.streets {
             Some(map) => Self::from_streets(map),
             None => Self::district(zone.coord),
+        }
+    }
+
+    /// Red por la que circulan los coches, que puede ir de un distrito a otro.
+    pub fn whole(city: &City, net: &Network) -> Self {
+        match &city.zones[net.zones[0]] {
+            zone if zone.is_free() => Self::from_streets(&net.streets),
+            zone => Self::district(zone.coord),
         }
     }
 
@@ -468,7 +480,7 @@ impl LaneGraph {
                     let p1 = lanes[e_out.lane].waypoints[0];
                     let (kind, speed, pts) = if uturn {
                         (LaneKind::UTurn, 5.0, uturn_arc(p0, p1, e_in.heading))
-                    } else if straight {
+                    } else if straight && cross.abs() < BEND {
                         (LaneKind::Connector { intersection: ix }, 10.0, vec![p0, p1])
                     } else {
                         // Bézier con control en el corte de las rectas de entrada/salida.
@@ -480,7 +492,7 @@ impl LaneGraph {
                         } else {
                             [(p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0]
                         };
-                        (LaneKind::Connector { intersection: ix }, TURN_LIMIT_MS, bezier(p0, c, p1, 12))
+                        (LaneKind::Connector { intersection: ix }, if straight { 10.0 } else { TURN_LIMIT_MS }, bezier(p0, c, p1, 12))
                     };
                     let id = lanes.len();
                     let mut lane = Lane::new(id as u32, kind, pts, speed);
@@ -507,6 +519,7 @@ impl LaneGraph {
                 Some(BusStop { lane: LaneId(lane as u32), s: t * l.length + 6.0 + IDM_S0 })
             })
             .collect();
+        link_back(&mut lanes);
         let conflicts = compute_conflicts(&lanes);
         Self { lanes, intersections, conflicts, bus_stops }
     }
@@ -516,6 +529,21 @@ impl LaneGraph {
     }
 }
 
+
+/// Apunta en cada carril el único por el que se llega a él.
+fn link_back(lanes: &mut [Lane]) {
+    let mut before: Vec<Vec<LaneId>> = vec![Vec::new(); lanes.len()];
+    for l in lanes.iter() {
+        l.next_lanes.iter().for_each(|n| before[n.0 as usize].push(l.id));
+    }
+    for (l, b) in lanes.iter_mut().zip(before) {
+        l.prev = if let [only] = b[..] { Some(only) } else { None };
+    }
+}
+
+/// Seno del quiebro a partir del cual una calle dobla en curva al pasar por un nudo. En línea recta
+/// se arrimaría a quien entra girando en el carril de al lado.
+const BEND: f32 = 0.26;
 
 /// Semicircunferencia de cambio de sentido de `p0` a `p1` hacia delante (`dir`),
 /// con cos/sin tabulados de 15° (determinista entre plataformas).
@@ -1555,14 +1583,18 @@ impl TrafficSim {
     }
 
     /// Posición (x, z) y dirección de un punto del vehículo a `back` metros detrás del frontal,
-    /// siguiendo el carril (y el anterior, no conocido: se acota al inicio del carril).
+    /// siguiendo el carril y los anteriores mientras no haya duda de por dónde vino.
     pub fn point_behind(&self, v: &Vehicle, back: f32) -> ([f32; 2], [f32; 2]) {
-        let lane = self.graph.lane(v.lane);
-        let s = v.s - back;
+        let mut lane = self.graph.lane(v.lane);
+        let mut s = v.s - back;
+        while let (true, Some(prev)) = (s < 0.0, lane.prev) {
+            lane = self.graph.lane(prev);
+            s += lane.length;
+        }
         let (p, d) = if s >= 0.0 {
             lane.pose_at(s)
         } else {
-            // Parte trasera aún en el carril anterior: se extrapola en línea recta desde el inicio.
+            // Pudo venir por varios carriles: la trasera se extrapola en línea recta desde el inicio.
             let (p, d) = lane.pose_at(0.0);
             ([p[0] + d[0] * s, p[1] + d[1] * s], d)
         };
@@ -1805,10 +1837,10 @@ mod tests {
         assert_eq!(me.lane, v.lane, "no pasa el obstáculo");
         assert!(me.s < target - 0.5 && me.v < 0.05, "detenido antes: s = {} (obstáculo en {target}), v = {}", me.s, me.v);
     }
-    /// Los distritos con calles a mano de las ciudades instaladas.
-    fn drawn() -> Vec<(String, Zone)> {
-        use city_proto::city::{cities_dir, installed, City};
-        let open = |id: String| City::load(&cities_dir().join(&id)).unwrap().zones.into_iter().filter(Zone::is_free).map(move |z| (id.clone(), z));
+    /// Las redes de calles a mano de las ciudades instaladas.
+    fn drawn() -> Vec<(String, Network)> {
+        use city_proto::city::{cities_dir, installed};
+        let open = |id: String| City::load(&cities_dir().join(&id)).unwrap().networks.into_iter().filter(|n| !n.streets.streets.is_empty()).map(move |n| (id.clone(), n));
         let all: Vec<_> = installed().into_iter().flat_map(open).collect();
         assert!(!all.is_empty());
         all
@@ -1816,13 +1848,13 @@ mod tests {
 
     /// El de la ciudad de ejemplo, que siempre está.
     fn example() -> LaneGraph {
-        LaneGraph::of(&drawn().into_iter().find(|d| d.0 == "ejemplo").expect("falta ciudades/ejemplo").1)
+        LaneGraph::from_streets(&drawn().into_iter().find(|d| d.0 == "ejemplo").expect("falta ciudades/ejemplo").1.streets)
     }
 
     #[test]
     fn drawn_streets_are_connected_right_hand_and_signalized() {
-        for (city, zone) in drawn() {
-            let (g, map) = (LaneGraph::of(&zone), zone.streets.as_ref().unwrap());
+        for (city, net) in drawn() {
+            let (g, map) = (LaneGraph::from_streets(&net.streets), &net.streets);
             assert!(g.lanes.iter().all(|l| !l.next_lanes.is_empty()), "{city}: todo carril tiene salida");
             for l in &g.lanes {
                 let end = *l.waypoints.last().unwrap();
@@ -1860,11 +1892,10 @@ mod tests {
     /// colisiones, sin atasco permanente y el autobús completa varias paradas.
     #[test]
     fn drawn_traffic_and_bus_flow_without_collisions() {
-        // Con otras semillas el bus puede nacer encima de un coche.
         let runs: Vec<_> = drawn()
             .into_iter()
-            .filter(|(_, z)| z.streets.as_ref().is_some_and(|m| !m.bus_stops.is_empty()))
-            .flat_map(|(_, z)| [0, 1, 7, 9].map(|seed| (LaneGraph::of(&z), z.cars + 2, seed)))
+            .filter(|(_, n)| !n.streets.bus_stops.is_empty())
+            .flat_map(|(_, n)| [0, 1, 7, 9].map(|seed| (LaneGraph::from_streets(&n.streets), n.cars + 2, seed)))
             .map(|(graph, cars, seed)| std::thread::spawn(move || bus_run(graph, cars, seed)))
             .collect();
         for r in runs {
@@ -1953,7 +1984,7 @@ mod tests {
     /// vuelta sale más largo que seguir de frente.
     #[test]
     fn road_routes_are_continuous_and_arrive() {
-        for graph in drawn().iter().map(|(_, z)| LaneGraph::of(z)).chain([LaneGraph::district(DistrictCoord::new(0, 0))]) {
+        for graph in drawn().iter().map(|(_, n)| LaneGraph::from_streets(&n.streets)).chain([LaneGraph::district(DistrictCoord::new(0, 0))]) {
             let sim = TrafficSim::new(graph, 0, 1);
             let roads: Vec<&Lane> = sim.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 20.0).collect();
             for (i, from) in roads.iter().enumerate().step_by(5) {
@@ -1989,6 +2020,8 @@ mod tests {
     fn bus_run(g: LaneGraph, cars: usize, seed: u64) {
         let stops = g.bus_stops.clone();
         let mut sim = TrafficSim::new(g, cars, seed);
+        // El autobús ocupa de 3 a 15 m del carril: ahí no empieza ningún coche.
+        sim.vehicles.retain(|v| v.lane != stops[0].lane || v.s < 1.0 || v.s - v.length > 17.0);
         let bus = sim.add_vehicle(stops[0].lane, 15.0, 12.0, 2.55, 8.0);
         let mut next_stop = 0usize;
         assert!(sim.set_destination_lane(bus, stops[0].lane, stops[0].s));

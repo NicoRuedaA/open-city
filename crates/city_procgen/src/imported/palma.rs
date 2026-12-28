@@ -1221,7 +1221,7 @@ mod tests {
         let (seed, buildings) = parcel();
         assert!(buildings.iter().any(|b| b.facade.is_some()), "la parcela ya no lleva fachada de detalle");
         let plain: Vec<_> = buildings.iter().cloned().map(|b| ImportedBuilding { facade: None, ..b }).collect();
-        (generate(seed, &buildings), generate(seed, &plain))
+        (generate(seed, 18, &buildings), generate(seed, 18, &plain))
     }
 
     fn meshes(out: &Output, scene: usize) -> impl Iterator<Item = (&str, &Mesh)> {
@@ -1256,7 +1256,8 @@ mod tests {
         // Los límites del validador, en todas las parcelas de todas las ciudades instaladas.
         let mut over = Vec::new();
         let mut seen = 0;
-        let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).unwrap().flatten();
+        // Una ciudad puede no tener parcelas: solo modelos.
+        let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).into_iter().flatten().flatten();
         for entry in city_proto::city::installed().into_iter().flat_map(parcels) {
             let name = entry.path().display().to_string();
             let text = std::fs::read_to_string(entry.path().join("manifest.toml")).unwrap();
@@ -1267,8 +1268,8 @@ mod tests {
                 ManifestSize::S32 => 4,
                 ManifestSize::S64 => 16,
             };
-            let ManifestSource::Imported { seed, buildings, .. } = manifest.source else { continue };
-            let out = generate(seed, &buildings);
+            let ManifestSource::Imported { seed, generator_version, buildings, .. } = manifest.source else { continue };
+            let out = generate(seed, generator_version, &buildings);
             let count = |s: usize| meshes(&out, s).map(|(_, m)| m.triangles()).sum::<usize>();
             println!("{name}: {} {} {}", count(0), count(1), count(3));
             for (s, limit) in [(0, 6_250 * area), (1, 1_875 * area), (3, 6_250 * area)] {

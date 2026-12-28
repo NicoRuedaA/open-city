@@ -1,0 +1,33 @@
+# Casa de Murcia en la que se entra. La escribe tools/ciudades/murcia/casas.py.
+# Planta y pisos: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0). Interior: city_procgen.
+district = [0, -1]
+module = [4, 11]
+size = "32x32"
+facing = "West"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de planta y pisos)"]
+license = "CC-BY-4.0"
+provenance = "Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 4248
+generator_version = 19
+place = "Junto a la plaza de Santa Catalina, Murcia"
+origin_lon_lat = [-1.132487, 37.985522]
+rotation_deg = 0.0
+
+[[source.buildings]]
+reference = "4160806XH6046S_part2"
+floors = 4
+use = "1_residential"
+year = 1924
+polygon = [[2.52, 12.83], [1.91, 9.52], [4.31, 9.05], [4.82, 12.47], [8.97, 11.81], [8.13, 6.83], [13.28, 5.93], [13.04, 3.26], [10.79, 3.52], [10.78, 1.80], [10.39, -0.76], [12.61, -0.94], [11.97, -7.57], [9.22, -7.13], [8.54, -11.10], [-2.40, -9.16], [0.69, 3.49], [0.07, 3.62], [0.75, 5.49], [0.28, 5.62], [0.46, 6.62], [-1.31, 6.99], [-0.72, 10.24], [0.06, 13.19]]
+facade = { style = "balcones", tone = "rosa", edges = [0, 1, 2, 7, 8, 9, 10, 14] }
+
+[[source.buildings]]
+reference = "4160806XH6046S_part3"
+floors = 5
+use = "1_residential"
+year = 1924
+polygon = [[2.19, -5.20], [3.49, -0.32], [7.07, -1.32], [6.10, -6.20]]
+facade = { style = "balcones", tone = "rosa", edges = [0, 1, 2, 3] }
