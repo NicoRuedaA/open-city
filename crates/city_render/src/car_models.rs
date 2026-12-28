@@ -1,15 +1,17 @@
-//! Coches con modelo propio (`tools/coches/convierte.py`): los que haya en
-//! `assets/coches/`, cada uno en su carpeta (docs/COCHES.md, [`city_proto::cars`]).
+//! Coches con modelo propio (`coches/tools/convierte.py`): los que haya en
+//! `coches/listos/`, cada uno en su carpeta (docs/COCHES.md, [`city_proto::cars`]).
 //! No van en git: donde falten salen los coches de [`crate::car`].
 //!
 //! Tres niveles de detalle por distancia. Todas las piezas, menos las ruedas,
 //! comparten origen: así se abollan juntas (`city_app::dents`).
 
-use crate::car::{car_paint, CarGlass, Wheel};
+use crate::car::{car_paint, CarGlass, Leaning, Wheel, LEAN_PIVOT_M};
 use crate::facade_materials::repeated_texture;
 use bevy::camera::visibility::VisibilityRange;
 use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
+use car_files::model::PIECES;
+use car_files::{DIR, SOURCE};
 use city_proto::cars::{Car, Drives, Garage};
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,13 +20,6 @@ use std::sync::Arc;
 /// Hasta dónde se ve el detalle completo y el medio (m).
 const NEAR_M: f32 = 18.0;
 const MID_M: f32 = 55.0;
-
-/// Orden de las mallas en `coche.glb` (`PIEZAS` en el conversor).
-const PIECES: [&str; 7] = ["pintura", "resto", "calcas", "vidrio", "faros", "pilotos", "rueda"];
-
-/// Coches distintos que se cargan de una vez, los más frecuentes: cada uno ocupa sitio en la gráfica.
-const MOST_STREET: usize = 48;
-const MOST_POLICE: usize = 12;
 
 /// Qué modelo lleva un coche, con su ficha.
 #[derive(Component, Debug, Clone, PartialEq)]
@@ -42,16 +37,27 @@ impl RealCar {
 #[derive(Component)]
 pub struct Dentable;
 
-struct Model {
+/// Lo que ocupa sitio en la gráfica: solo se carga de los modelos que salen.
+struct Look {
     meshes: Vec<Handle<Mesh>>,
     paint: Option<Handle<Image>>,
     solid: Handle<StandardMaterial>,
     decal: Handle<StandardMaterial>,
     head: Handle<StandardMaterial>,
     tail: Handle<StandardMaterial>,
+}
+
+struct Model {
     wheels: Vec<Vec3>,
     radius: f32,
+    /// Las que llevan la otra malla de rueda (gemelas de un camión, la de atrás de un patinete), y su radio.
+    twin: (Vec<usize>, f32),
     beacons: Vec<Vec3>,
+    /// Ancho de la caja de choque, alto desde el suelo y largo (m).
+    size: Vec3,
+    /// Archivos de `atlas`, `arm` y, si la trae, `pintura`.
+    images: (String, String, Option<String>),
+    look: Option<Look>,
 }
 
 /// Coches encontrados en disco, con su modelo.
@@ -60,101 +66,72 @@ pub struct RealCars {
     garage: Garage,
     models: HashMap<String, Model>,
     glass: Handle<StandardMaterial>,
-}
-
-/// Sitio de las ruedas, su radio y (si es patrulla) los focos del puente, de `coche.json`.
-fn read_meta(text: &str) -> Option<(Vec<Vec3>, f32, Vec<Vec3>)> {
-    let v: serde_json::Value = serde_json::from_str(text).ok()?;
-    let num = |v: &serde_json::Value| v.as_f64().map(|n| n as f32);
-    let vec3 = |w: &serde_json::Value| Some(Vec3::new(num(&w[0])?, num(&w[1])?, num(&w[2])?));
-    let wheels = v["wheels"].as_array()?.iter().map(vec3).collect::<Option<Vec<_>>>()?;
-    let beacons = v
-        .get("beacons")
-        .and_then(|b| b.as_array())
-        .and_then(|arr| arr.iter().map(vec3).collect::<Option<Vec<_>>>())
-        .unwrap_or_default();
-    Some((wheels, num(&v["radius"])?, beacons))
-}
-
-#[cfg(test)]
-fn read_wheels(text: &str) -> Option<(Vec<Vec3>, f32)> {
-    read_meta(text).map(|(w, r, _)| (w, r))
+    assets: Option<AssetServer>,
 }
 
 impl RealCars {
-    /// `root`: carpeta de assets en disco. `city`: la de la ciudad, que puede cambiar los grupos.
-    /// Carga las patrullas o los demás; devuelve también lo que no se ha podido usar.
+    /// `root`: carpeta de assets en disco; los coches están al lado, en [`DIR`]. `city`: la de la ciudad, que puede cambiar los grupos.
+    /// Busca las patrullas o los demás; devuelve también lo que no se ha podido usar. No los carga
+    /// todavía: eso, con [`RealCars::ready`], cuando sale cada uno.
     pub fn load(root: &Path, city: &Path, police: bool, assets: &AssetServer, materials: &mut Assets<StandardMaterial>) -> (Self, Vec<String>) {
-        let (garage, mut notes) = Garage::read(&root.join("coches"), Some(city));
-        let mut wanted: Vec<_> = garage.cars.iter().filter(|c| c.file.is_police() == police).collect();
-        wanted.sort_by_key(|c| std::cmp::Reverse(c.file.frequency));
-        let most = if police { MOST_POLICE } else { MOST_STREET };
-        if wanted.len() > most {
-            notes.push(format!("hay {} coches y se usan los {most} de más `frecuencia`", wanted.len()));
-            wanted.truncate(most);
-        }
+        let folder = root.join("..").join(DIR);
+        let (garage, mut notes) = Garage::read(&folder, Some(city));
         let mut models = HashMap::new();
-        for car in wanted {
-            let dir = root.join("coches").join(&car.id);
-            let Some((wheels, radius, beacons)) = std::fs::read_to_string(dir.join("coche.json")).ok().and_then(|t| read_meta(&t)) else {
-                notes.push(format!("coche «{}»: falta coche.json o está mal", car.id));
-                continue;
+        for car in garage.cars.iter().filter(|c| c.file.is_police() == police) {
+            let m = match car_files::model::Model::read(&folder.join(&car.id)) {
+                Ok(m) => m,
+                Err(e) => {
+                    notes.push(format!("coche «{}»: {e}", car.id));
+                    continue;
+                }
             };
-            if !dir.join("coche.glb").is_file() {
-                notes.push(format!("coche «{}»: falta coche.glb", car.id));
-                continue;
-            }
-            if police && beacons.len() < 2 {
+            if police && m.beacons.len() < 2 {
                 notes.push(format!("coche «{}»: es de policía y no tiene luces (`beacons` en coche.json)", car.id));
                 continue;
             }
-            // Sin KTX-Software el conversor deja PNG.
-            let image = |name: &str, srgb: bool| {
-                let file = ["ktx2", "png"].map(|x| format!("{name}.{x}")).into_iter().find(|f| dir.join(f).exists())?;
-                Some(repeated_texture(assets, format!("coches/{}/{file}", car.id), srgb))
-            };
-            let (Some(atlas), Some(arm)) = (image("atlas", true), image("arm", false)) else {
-                notes.push(format!("coche «{}»: falta la textura `atlas` o `arm`", car.id));
+            let size = Vec3::from(m.size(car.file.drives));
+            if size.min_element() <= 0.1 {
+                notes.push(format!("coche «{}»: coche.glb está mal", car.id));
                 continue;
-            };
-            let solid = StandardMaterial {
-                base_color_texture: Some(atlas.clone()),
-                metallic_roughness_texture: Some(arm),
-                metallic: 1.0,
-                perceptual_roughness: 1.0,
-                ..default()
-            };
-            let lamp = |k: f32| StandardMaterial { emissive: LinearRgba::rgb(k, k, k), emissive_texture: Some(atlas.clone()), ..solid.clone() };
-            let (head, tail) = (lamp(3.0), lamp(2.0));
-            let mesh = |i: usize| assets.load(GltfAssetLabel::Primitive { mesh: i, primitive: 0 }.from_asset(format!("coches/{}/coche.glb", car.id)));
-            models.insert(
-                car.id.clone(),
-                Model {
-                    meshes: (0..PIECES.len() * 2 + 2).map(mesh).collect(),
-                    paint: image("pintura", true),
-                    decal: materials.add(StandardMaterial { alpha_mode: AlphaMode::Mask(0.5), depth_bias: 20.0, ..solid.clone() }),
-                    solid: materials.add(solid),
-                    head: materials.add(head),
-                    tail: materials.add(tail),
-                    wheels,
-                    radius,
-                    beacons,
-                },
-            );
+            }
+            let spots = |v: Vec<[f32; 3]>| v.into_iter().map(Vec3::from).collect();
+            models.insert(car.id.clone(), Model { wheels: spots(m.wheels), radius: m.radius, twin: m.twin, beacons: spots(m.beacons), size, images: m.images, look: None });
         }
         // El tono de cada luna va en el color de sus vértices; aclarado, que
         // ahora dentro hay quien conduce.
         let glass = materials.add(StandardMaterial { base_color: Color::WHITE.with_alpha(0.55), alpha_mode: AlphaMode::Blend, perceptual_roughness: 0.05, reflectance: 0.75, ..default() });
-        (Self { garage, models, glass }, notes)
+        (Self { garage, models, glass, assets: Some(assets.clone()) }, notes)
     }
 
-    /// Faros y pilotos, que brillan de verdad de noche.
-    pub fn note_lamps(&self, commands: &mut Commands) {
-        let grey = |k: f32| LinearRgba::rgb(k, k, k);
-        for m in self.models.values() {
-            crate::weather::note_bulb(commands, &m.head, grey(3.0), grey(2600.0));
-            crate::weather::note_bulb(commands, &m.tail, grey(2.0), grey(260.0));
+    /// Carga ese modelo, si no lo estaba. Sus faros y pilotos brillan de verdad de noche.
+    pub fn ready(&mut self, car: &RealCar, commands: &mut Commands, materials: &mut Assets<StandardMaterial>) {
+        let (Some(m), Some(assets)) = (self.models.get_mut(car.name()), &self.assets) else { return };
+        if m.look.is_some() {
+            return;
         }
+        let image = |file: &str, srgb: bool| repeated_texture(assets, format!("{SOURCE}://{}/{file}", car.name()), srgb);
+        let (atlas, arm) = (image(&m.images.0, true), image(&m.images.1, false));
+        let solid = StandardMaterial {
+            base_color_texture: Some(atlas.clone()),
+            metallic_roughness_texture: Some(arm),
+            metallic: 1.0,
+            perceptual_roughness: 1.0,
+            ..default()
+        };
+        let lamp = |k: f32| StandardMaterial { emissive: LinearRgba::rgb(k, k, k), emissive_texture: Some(atlas.clone()), ..solid.clone() };
+        let (head, tail) = (materials.add(lamp(3.0)), materials.add(lamp(2.0)));
+        let grey = |k: f32| LinearRgba::rgb(k, k, k);
+        crate::weather::note_bulb(commands, &head, grey(3.0), grey(2600.0));
+        crate::weather::note_bulb(commands, &tail, grey(2.0), grey(260.0));
+        let mesh = |i: usize| assets.load(GltfAssetLabel::Primitive { mesh: i, primitive: 0 }.from_asset(format!("{SOURCE}://{}/coche.glb", car.name())));
+        m.look = Some(Look {
+            meshes: (0..PIECES.len() * 2 + if m.twin.0.is_empty() { 2 } else { 4 }).map(mesh).collect(),
+            paint: m.images.2.as_deref().map(|f| image(f, true)),
+            decal: materials.add(StandardMaterial { alpha_mode: AlphaMode::Mask(0.5), depth_bias: 20.0, ..solid.clone() }),
+            solid: materials.add(solid),
+            head,
+            tail,
+        });
     }
 
     /// Un coche de ese grupo ([`Garage::pick`]) que se pueda dibujar.
@@ -162,7 +139,7 @@ impl RealCars {
         self.garage.pick(group, drives, seed, |c| self.models.contains_key(&c.id)).cloned().map(RealCar)
     }
 
-    /// Los que se han cargado.
+    /// Los que se pueden dibujar.
     pub fn all(&self) -> impl Iterator<Item = RealCar> {
         self.garage.cars.iter().filter(|c| self.models.contains_key(&c.id)).cloned().map(RealCar)
     }
@@ -172,70 +149,79 @@ impl RealCars {
         self.garage.get(id).filter(|c| self.models.contains_key(&c.id)).cloned().map(RealCar)
     }
 
+    /// Ancho, alto desde el suelo y largo de su caja de choque (m).
+    pub fn size(&self, car: &RealCar) -> Option<Vec3> {
+        self.models.get(car.name()).map(|m| m.size)
+    }
+
     pub fn beacons(&self, car: &RealCar) -> &[Vec3] {
         self.models.get(car.name()).map_or(&[], |m| m.beacons.as_slice())
     }
 
     /// Chapa de ese coche en un color; blanco la deja como viene.
     pub fn paint(&self, car: &RealCar, [r, g, b]: [f32; 3], materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
-        let texture = self.models.get(car.name()).and_then(|m| m.paint.clone());
+        let texture = self.models.get(car.name()).and_then(|m| m.look.as_ref()?.paint.clone());
         materials.add(StandardMaterial { base_color_texture: texture, ..car_paint(r, g, b) })
     }
 
-    /// Cuelga las piezas del coche. No hace nada si no está en disco.
-    pub fn spawn(&self, parent: &mut ChildSpawnerCommands, car: &RealCar, paint: &Handle<StandardMaterial>) {
-        let Some(m) = self.models.get(car.name()) else { return };
+    /// Cuelga las piezas del coche, `up` metros más arriba de lo suyo (el origen, a 0,75 m del suelo).
+    /// No hace nada si no está cargado ([`RealCars::ready`]).
+    pub fn spawn(&self, parent: &mut ChildSpawnerCommands, car: &RealCar, paint: &Handle<StandardMaterial>, up: f32) {
+        let Some((m, look)) = self.models.get(car.name()).and_then(|m| Some((m, m.look.as_ref()?))) else { return };
+        if car.0.file.drives == Drives::Patinete {
+            let mut whole = parent.spawn((Name::new("patinete"), Leaning::default(), Transform::from_xyz(0.0, up - LEAN_PIVOT_M, 0.0), Visibility::default()));
+            whole.with_children(|p| self.pieces(p, m, look, paint, LEAN_PIVOT_M));
+        } else {
+            self.pieces(parent, m, look, paint, up);
+        }
+    }
+
+    fn pieces(&self, parent: &mut ChildSpawnerCommands, m: &Model, look: &Look, paint: &Handle<StandardMaterial>, up: f32) {
+        let up = Vec3::Y * up;
         let n = PIECES.len();
         for (level, range) in [(0, VisibilityRange::abrupt(0.0, NEAR_M)), (n, VisibilityRange::abrupt(NEAR_M, MID_M))] {
             for (i, piece) in PIECES.into_iter().enumerate() {
-                let mesh = Mesh3d(m.meshes[level + i].clone());
+                let mesh = Mesh3d(look.meshes[level + i].clone());
                 let mat = match piece {
                     "pintura" => paint,
-                    "calcas" => &m.decal,
+                    "calcas" => &look.decal,
                     "vidrio" => &self.glass,
-                    "faros" => &m.head,
-                    "pilotos" => &m.tail,
-                    _ => &m.solid,
+                    "faros" => &look.head,
+                    "pilotos" => &look.tail,
+                    _ => &look.solid,
                 };
                 let bundle = (Name::new(piece), mesh, MeshMaterial3d(mat.clone()), range.clone());
                 if piece == "rueda" {
-                    for at in &m.wheels {
+                    for (k, at) in m.wheels.iter().enumerate() {
+                        let mut bundle = bundle.clone();
+                        let twin = m.twin.0.contains(&k);
+                        if twin {
+                            // Detrás de las dos de lejos: cerca y media distancia.
+                            bundle.1 = Mesh3d(look.meshes[n * 2 + 2 + level / n].clone());
+                        }
+                        let radius = if twin { m.twin.1 } else { m.radius };
                         // La malla es la rueda derecha; la izquierda, girada.
-                        let turn = if at.x < 0.0 { Quat::from_rotation_y(std::f32::consts::PI) } else { Quat::IDENTITY };
-                        parent.spawn((bundle.clone(), Dentable, Wheel::new(m.radius), Transform::from_translation(*at).with_rotation(turn)));
+                        let turn = if at.x < -0.01 { Quat::from_rotation_y(std::f32::consts::PI) } else { Quat::IDENTITY };
+                        parent.spawn((bundle, Dentable, Wheel::new(radius), Transform::from_translation(*at + up).with_rotation(turn)));
                     }
                     continue;
                 }
-                let mut e = parent.spawn((bundle, Dentable, Transform::default()));
+                let mut e = parent.spawn((bundle, Dentable, Transform::from_translation(up)));
                 // Las lunas saltan con el fuego y las calcas se queman.
                 if matches!(piece, "vidrio" | "calcas") {
                     e.insert(CarGlass);
                 }
             }
         }
-        for (i, mat) in [paint, &m.solid].into_iter().enumerate() {
+        for (i, mat) in [paint, &look.solid].into_iter().enumerate() {
             parent.spawn((
                 Name::new("lejos"),
-                Mesh3d(m.meshes[n * 2 + i].clone()),
+                Mesh3d(look.meshes[n * 2 + i].clone()),
                 MeshMaterial3d(mat.clone()),
                 VisibilityRange::abrupt(MID_M, f32::MAX),
                 Dentable,
-                Transform::default(),
+                Transform::from_translation(up),
             ));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wheel_file_is_read_and_bad_ones_are_ignored() {
-        let (w, r) = read_wheels(r#"{"wheels": [[-0.9, -0.4, -1.5], [0.9, -0.4, -1.5]], "radius": 0.33}"#).unwrap();
-        assert_eq!(w[1], Vec3::new(0.9, -0.4, -1.5));
-        assert!((r - 0.33).abs() < 1e-6);
-        assert!(read_wheels("{}").is_none());
-        assert!(read_wheels("nada").is_none());
     }
 }

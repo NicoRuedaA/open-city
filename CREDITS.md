@@ -153,6 +153,9 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 | `d1_0_m14_06` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 | `d1_0_m14_09` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 
+### Santander (`santander`)
+Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
+
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.

@@ -39,6 +39,15 @@ at = [1, -1]
 kind = "free"
 cars = 3
 
+# Calles que siguen de un distrito a otro: la Gran Vía y la avenida del río.
+[[link]]
+from = { district = [0, 0], node = "limite-gran-via" }
+to = { district = [0, -1], node = "limite-gran-via" }
+
+[[link]]
+from = { district = [0, 0], node = "limite-rio" }
+to = { district = [1, 0], node = "limite-rio" }
+
 [shops]
 garage = [388.0, 228.0]
 guns = [331.0, 100.6]

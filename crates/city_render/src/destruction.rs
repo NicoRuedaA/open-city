@@ -545,14 +545,18 @@ pub fn add_leaf_visuals(
     }
 }
 
+/// Altura del suelo bajo las bocanadas ([`crate::PuffPlugin`]).
+#[derive(Resource, Clone, Copy)]
+pub struct PuffGround(pub fn(Vec3) -> f32);
+
 /// Altura del suelo de la calle bajo `p`.
-fn ground(p: Vec3) -> f32 {
-    city_proto::city::ground(p.x, p.z)
+pub(crate) fn ground(p: Vec3) -> f32 {
+    city_proto::city::current().ground_near(p.x, p.y, p.z)
 }
 
 /// Giro para tumbar sobre la cuesta algo hecho para un suelo llano.
 fn tilt(p: Vec3) -> Quat {
-    let [east, south] = city_proto::city::current().slope(p.x, p.z);
+    let [east, south] = city_proto::city::current().slope_near(p.x, p.y, p.z);
     Quat::from_rotation_arc(Vec3::Y, Vec3::new(-east, 1.0, -south).normalize())
 }
 
@@ -1064,6 +1068,7 @@ pub fn animate_collapsing(
 /// Adjunta visual a partículas nuevas y las anima (billboard a cámara).
 #[allow(clippy::too_many_arguments)]
 pub fn step_puffs(
+    ground: Res<PuffGround>,
     time: Res<Time>,
     mut commands: Commands,
     mut fx: ResMut<FxAssets>,
@@ -1097,7 +1102,7 @@ pub fn step_puffs(
         puff.vel.y += puff.rise * dt;
         tf.translation += puff.vel * dt;
         let size = puff.size + puff.grow * u;
-        tf.translation.y = tf.translation.y.max(ground(tf.translation) + 0.25 + size * 0.18);
+        tf.translation.y = tf.translation.y.max((ground.0)(tf.translation) + 0.25 + size * 0.18);
         tf.scale = Vec3::splat(size);
         // Ángulo propio + giro lento: ningún disco repite orientación.
         tf.rotation = cam_rot

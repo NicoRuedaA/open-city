@@ -30,7 +30,9 @@ use crate::rocketbox::RocketboxPed;
 use crate::traffic::{AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use car_effects::sound::Bump;
 use city_physics::character::PlayerCharacter;
+use city_sim::traffic::VEHICLE_LENGTH_M;
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_render::breakable::Vida;
 use city_render::car_models::{Dentable, RealCar};
@@ -219,9 +221,10 @@ pub struct DrivingPlugin;
 impl Plugin for DrivingPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Notice>()
+            .add_message::<Bump>()
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, tyre_smoke).chain().run_if(crate::hud::not_paused),
+                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, car_effects::smoke::tyre_smoke).chain().run_if(crate::hud::not_paused),
             )
             .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
     }
@@ -231,10 +234,17 @@ impl Plugin for DrivingPlugin {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Character(pub VehicleSpec);
 
+/// Medio largo (m) desde el que es un autobús o el tren; el furgón más largo mide 7,5 m.
+pub const BUS_HALF_M: f32 = 4.5;
+
 /// Medidas físicas de un vehículo del tráfico, por su caja de choque.
 pub fn spec_for(col: &Collider) -> VehicleSpec {
-    let long = col.shape_scaled().as_cuboid().is_some_and(|c| c.half_extents.z > 3.5);
-    if long { VehicleSpec::BUS } else { VehicleSpec::CAR }
+    match col.shape_scaled().as_cuboid().map(|c| c.half_extents) {
+        Some(h) if h.z > BUS_HALF_M => VehicleSpec::BUS,
+        // La caja de los coches sin modelo es algo más larga que ellos.
+        Some(h) if h.z * 2.0 != VEHICLE_LENGTH_M => VehicleSpec::CAR.sized(h.x * 2.0, h.z * 2.0),
+        _ => VehicleSpec::CAR,
+    }
 }
 
 /// Potencia del motor según la salud: los golpes apenas la bajan; destrozado, nada.
@@ -353,6 +363,7 @@ fn impact_damage(
     mut commands: Commands,
     mut cars: Query<(Entity, &Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity, &VehicleSpec)>,
     mut dents: Query<&mut Dents>,
+    mut bumps: MessageWriter<Bump>,
 ) {
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
@@ -368,12 +379,16 @@ fn impact_damage(
         // El contacto puede avisar un paso antes de frenar el coche: se mira
         // durante un momento cuánta velocidad quita de golpe.
         let impact = (dmg.prev_vel - vel.0).with_y(0.0).length();
+        if dmg.hit_s > 0.0 {
+            bumps.write(Bump { car: e, at: t.translation, push_ms: impact });
+        }
         if dmg.hit_s > 0.0 && impact > DAMAGE_MIN_MS {
             let before = dmg.stage;
             let left = (dmg.health - CRASH_FLOOR).max(0.0);
             let loss = ((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS).min(left);
             dmg.hurt(loss);
-            if loss > 0.01 {
+            // Un patinete no tiene chapa que hundir.
+            if loss > 0.01 && !spec.is_scooter() {
                 let new = crash_dent(t, spec, dmg.prev_vel - vel.0, loss);
                 match dents.get_mut(e) {
                     Ok(mut d) => d.0.push(new),
@@ -465,14 +480,14 @@ fn smoke(
         }
         dmg.smoke_in = if dmg.health < 0.3 { 0.05 } else { 0.11 };
         // En un autobús o el tren sale a lo largo, por ventanas y techo.
-        let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents)).filter(|h| h.z > 3.5);
+        let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents)).filter(|h| h.z > BUS_HALF_M);
         let hood = match half {
             Some(h) => {
                 let r = |k: f32| ((time.elapsed_secs() * 61.7 + t.translation.z * 3.1) * k).sin();
                 t.translation + t.rotation * Vec3::new(r(1.7) * h.x * 0.9, h.y * (0.55 + 0.4 * r(2.9)), r(1.0) * h.z * 0.8)
             }
             // Pegado a la chapa del capó, también en cuesta o volcado.
-            None => t.transform_point(Vec3::new(0.0, 0.10, -1.5)),
+            None => t.transform_point(Vec3::new(0.0, 0.10, -0.71 * col.and_then(|c| Some(c.shape_scaled().as_cuboid()?.half_extents.z)).unwrap_or(2.1))),
         };
         let big = if half.is_some() { 1.9 } else { 1.0 };
         let dark = 1.0 - dmg.health;
@@ -505,27 +520,6 @@ fn smoke(
             flame.drag = 0.3;
             flame.seed = puff.seed ^ 0x5eed;
             commands.spawn((flame, Transform::from_translation(hood), Visibility::default()));
-        }
-    }
-}
-
-/// Humo de las ruedas traseras al derrapar o quemar goma.
-fn tyre_smoke(time: Res<Time>, mut commands: Commands, mut wait: Local<f32>, cars: Query<(&Transform, &LinearVelocity, &Vehicle, &VehicleSpec)>) {
-    *wait -= time.delta_secs();
-    if *wait > 0.0 {
-        return;
-    }
-    *wait = 0.05;
-    for (t, vel, v, spec) in &cars {
-        if !v.skidding {
-            continue;
-        }
-        for (i, anchor) in spec.anchors.iter().enumerate().skip(2).filter(|(i, _)| v.grounded[*i]) {
-            let at = t.translation + t.rotation * (*anchor - Vec3::Y * (spec.rest_y_m + anchor.y - 0.12));
-            let mut puff = Puff::new(vel.0 * 0.18 + Vec3::Y * 0.5, 0.28, 1.7, 0.9, [0.95, 0.95, 0.96], 0.16 + 0.16 * v.drift);
-            puff.rise = 0.5;
-            puff.seed = (time.elapsed_secs() * 811.0) as u32 ^ (i as u32 * 7919);
-            commands.spawn((puff, Transform::from_translation(at), Visibility::default()));
         }
     }
 }
@@ -868,7 +862,7 @@ pub(crate) fn drive_demo(
             return;
         };
         // Coche robable más cercano al jugador (la plaza al arrancar), del
-        // modelo que pida `OC_DEMO_CAR` (su carpeta de `assets/coches`).
+        // modelo que pida `OC_DEMO_CAR` (su carpeta de `coches/listos`).
         let wanted = std::env::var("OC_DEMO_CAR").ok();
         let nearest = ai_cars
             .iter()
@@ -906,8 +900,8 @@ pub(crate) fn drive_demo(
     // pasar: el coche robado ya va en su carril).
     let mut steer = 0.0;
     if let Some(traffic) = traffic.as_deref() {
-        let sim = &traffic.0[crate::city::network(ct.translation)];
-        if let Some((lane, s, _)) = sim.nearest_road_point([ct.translation.x, ct.translation.z]) {
+        let sim = &traffic.0[crate::city::net(ct.translation)];
+        if let Some((lane, s, _)) = sim.nearest_road_point_from([ct.translation.x, ct.translation.z], crate::city::is_below(ct.translation)) {
             let lane = sim.graph.lane(lane);
             let (p, d) = lane.pose_at((s + 16.0).min(lane.length));
             let target = Vec3::new(p[0], ct.translation.y, p[1]);

@@ -29,6 +29,7 @@ mod monument;
 mod park;
 mod skyline;
 mod streets;
+mod underpass;
 
 use city_proto::city::{self, City, Finish, Grime, Piece, Point, Rect, SplitFront, StreetMap};
 use city_proto::{FacadeStyle, FacadeTone};
@@ -237,6 +238,8 @@ fn paint_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, nam
 pub const CITY_SOURCE: &str = "ciudad";
 
 struct Builder<'a, 'w, 's> {
+    /// Plantas de las rampas de los pasos inferiores: ahí no se tiende nada.
+    openings: Vec<[Point; 4]>,
     city: &'a City,
     /// Altura a la que se apoya la pieza que se está montando, si va toda de una vez sobre un
     /// suelo llano (un edificio, un quiosco). Si no, cada objeto se apoya en el suelo de su sitio
@@ -311,7 +314,7 @@ impl Builder<'_, '_, '_> {
     /// Malla y sitio de algo que va suelto: tendido sobre la cuesta, si la hay.
     fn on_slope(&self, mesh: Mesh, tf: Transform) -> (Mesh, Transform) {
         match &self.city.relief {
-            Some(relief) if self.group.is_none() && self.rigid.is_none() => (crate::drape::drape(&mesh, tf, relief, &[]), Transform::default()),
+            Some(relief) if self.group.is_none() && self.rigid.is_none() => (crate::drape::drape(&mesh, tf, relief, &self.openings), Transform::default()),
             _ => (mesh, tf),
         }
     }
@@ -780,6 +783,7 @@ pub fn spawn_scenery(
     };
     let mut b = Builder {
         city,
+        openings: city.holes(),
         rigid: None,
         layout: &nowhere,
         commands,
@@ -807,6 +811,7 @@ pub fn spawn_scenery(
     for h in city.zones.iter().flat_map(|z| &z.scenery.hollows) {
         dig(&mut b, h);
     }
+    underpass::underpasses(&mut b);
     for (zone, layout) in city.zones.iter().zip(&layouts) {
         b.layout = layout;
         b.trees.clear();
@@ -838,6 +843,7 @@ pub fn spawn_scenery(
             streets::grime(&mut b, map, &graph, zone.scenery.grime.as_ref());
         }
     }
+    crate::scenic::room_lights(b.commands, &city.rooms);
     let raised = b.raised;
     for f in &city.file.furnished {
         match f.room {
@@ -1035,7 +1041,7 @@ fn place(b: &mut Builder, piece: &Piece) {
                 e.insert(crate::fountain::Afloat { y: tf.translation.y, swing: *bob });
             }
             for s in solid {
-                b.raised.push((tf.transform_point(s.center.into()), Vec3::from(s.size) * *scale, tf.rotation * Quat::from_rotation_y(s.yaw_deg.to_radians())));
+                b.raised.push((tf.transform_point(s.center.into()), Vec3::from(s.size) * *scale, tf.rotation * Quat::from_rotation_y(s.yaw_deg.to_radians()) * Quat::from_rotation_z(s.tilt_deg.to_radians())));
             }
         }
     }
@@ -1692,10 +1698,12 @@ mod obstacle_tests {
             let clear = if lane.kind == LaneKind::Road { 1.0 } else { 0.9 };
             for k in 0..=(lane.length / 0.5) as usize {
                 let (p, _) = lane.pose_at(k as f32 * 0.5);
+                // Lo que hay encima de un túnel no estorba dentro.
+                let floor = if lane.below { city.ground_below(p[0], p[1]) } else { city.ground(p[0], p[1]) };
                 for (name, c, size, rot) in &solids {
                     let q = rot.inverse() * (Vec3::new(p[0], c.y, p[1]) - *c);
                     let gap = Vec2::new((q.x.abs() - size.x / 2.0).max(0.0), (q.z.abs() - size.z / 2.0).max(0.0));
-                    if gap.length() < clear && c.y - size.y / 2.0 < city.ground(p[0], p[1]) + 3.0 {
+                    if gap.length() < clear && c.y - size.y / 2.0 < floor + 3.0 {
                         bad.insert(format!("{name} en ({:.1}, {:.1}), {:.1} x {:.1}", c.x, c.z, size.x, size.z));
                     }
                 }

@@ -14,7 +14,7 @@
 
 use crate::driving::{StolenCar, VehicleDamage};
 use crate::player::{Driving, MainCamera, Notice};
-use crate::police::{CarVisual, Chase};
+use crate::police::{roadblock_groups, CarVisual, Chase};
 use crate::pursuit::patrol_spec;
 use crate::traffic::{unseen, Traffic, CAR_HEIGHT};
 use crate::weapon::{FxRng, SparkAssets};
@@ -129,7 +129,7 @@ pub fn sites_ahead(graph: &LaneGraph, from: Vec3, dir: Vec3) -> Vec<(f32, Site)>
         .lanes
         .iter()
         .map(|l| {
-            let (s, d) = l.nearest(p);
+            let (s, d) = l.nearest_from(p, crate::city::is_below(from));
             let along = l.pose_at(s).1;
             (d + (1.0 - (along[0] * dir.x + along[1] * dir.z)) * 8.0, l.id, s)
         })
@@ -144,7 +144,8 @@ pub fn sites_ahead(graph: &LaneGraph, from: Vec3, dir: Vec3) -> Vec<(f32, Site)>
             continue;
         }
         seen[id.0 as usize] = walked;
-        if l.kind == LaneKind::Road {
+        // En un paso inferior no se monta: los coches no tienen por dónde salir.
+        if l.kind == LaneKind::Road && !l.below {
             let mut s = CORNER_GAP_M;
             while s < l.length - CORNER_GAP_M {
                 let ahead = walked + s;
@@ -169,10 +170,11 @@ pub fn choose_site(sites: &[(f32, Site)], hidden: impl Fn(&Site) -> bool) -> Opt
 
 /// Dónde van las piezas, a lo ancho desde el eje (derecha positiva): patrullas cruzadas y centro y
 /// medio largo de la banda. La patrulla ocupa el lado que toque y los pinchos, el resto.
-pub fn layout(site: &Site, on_left: bool) -> (Vec<f32>, (f32, f32)) {
+/// `long`: lo que mide la patrulla más larga (m).
+pub fn layout(site: &Site, on_left: bool, long: f32) -> (Vec<f32>, (f32, f32)) {
     let (from, to) = (-site.left, site.right);
     let width = to - from;
-    let car = VEHICLE_LENGTH_M + 0.3;
+    let car = long + 0.3;
     // En una calle estrecha, la patrulla sola casi la tapa.
     if width < car + 1.6 {
         return (vec![from + width / 2.0], (from + width / 2.0, width / 2.0));
@@ -204,9 +206,10 @@ fn strip_mesh(half: f32) -> Mesh {
 #[allow(clippy::too_many_arguments)]
 fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &CarVisual, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) {
     let right = site.dir.cross(Vec3::Y);
-    let (cars, (mid, half)) = layout(site, seed % 2 == 0);
-    let spec = patrol_spec(level);
+    let specs = [0, 1].map(|i| visual.fit(patrol_spec(level), &roadblock_groups(level), seed as usize + i));
+    let (cars, (mid, half)) = layout(site, seed % 2 == 0, specs.iter().map(|s| s.size_m.z).fold(VEHICLE_LENGTH_M, f32::max));
     for (i, x) in cars.iter().enumerate() {
+        let spec = specs[i];
         // Cruzada, con el morro algo hacia quien viene.
         let turn = if (seed as usize + i) % 2 == 0 { 0.22 } else { -0.22 };
         let nose = Quat::from_rotation_y(turn) * if i % 2 == 0 { right } else { -right };
@@ -254,12 +257,12 @@ fn set_up(
         let v: Vec<f32> = spot.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         if *built == 0 && time.elapsed_secs() > 2.0 && v.len() == 2 {
             *built = 1;
-            let sim = &traffic.0[crate::city::current().network_at([v[0], v[1]])];
+            let sim = &traffic.0[crate::city::net(Vec3::new(v[0], 0.0, v[1]))];
             if let Some((lane, s, _)) = sim.nearest_road_point([v[0], v[1]]) {
                 let l = sim.graph.lane(lane);
                 let (c, d) = l.pose_at(s);
                 let site = Site { at: Vec3::new(c[0], 0.0, c[1]), dir: Vec3::new(d[0], 0.0, d[1]), left: l.room[0] + 0.9, right: l.room[1] + 0.9 };
-                let (mid, half) = layout(&site, true).1;
+                let (mid, half) = layout(&site, true, VEHICLE_LENGTH_M).1;
                 let strip = site.at + site.dir.cross(Vec3::Y) * mid - site.dir * STRIP_BEFORE_M;
                 info!("OC_CONTROL: control en {:.1},{:.1} hacia {:.2},{:.2}; pinchos en {:.1},{:.1}, medio largo {half:.1}", c[0], c[1], d[0], d[1], strip.x, strip.z);
                 build(&mut commands, &site, 0, 3, &visual, &mut meshes, &mut materials);
@@ -281,7 +284,7 @@ fn set_up(
     if next.wait_s > 0.0 || !standing.is_empty() || flat.length() < FLEEING_MS {
         return;
     }
-    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::network(t.translation))) else { return };
+    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::net(t.translation))) else { return };
     let sites = sites_ahead(&sim.graph, t.translation, flat.normalize());
     // Que no caiga encima de un coche ni se vea aparecer.
     let free = |s: &Site| cars.iter().all(|(c, _)| c.translation.with_y(0.0).distance(s.at) > 11.0) && sim.vehicles.iter().all(|v| {
@@ -432,9 +435,9 @@ mod tests {
     fn a_roadblock_leaves_only_the_spikes_open() {
         for (left, right) in [(7.3, 2.3), (4.0, 2.3), (2.2, 2.3), (9.0, 5.0)] {
             let site = Site { at: Vec3::ZERO, dir: Vec3::NEG_Z, left, right };
-            for on_left in [true, false] {
-                let (cars, (mid, half)) = layout(&site, on_left);
-                let mut covered: Vec<(f32, f32)> = cars.iter().map(|x| (x - VEHICLE_LENGTH_M / 2.0, x + VEHICLE_LENGTH_M / 2.0)).collect();
+            for (on_left, long) in [(true, VEHICLE_LENGTH_M), (false, VEHICLE_LENGTH_M), (true, 7.4), (false, 6.0)] {
+                let (cars, (mid, half)) = layout(&site, on_left, long);
+                let mut covered: Vec<(f32, f32)> = cars.iter().map(|x| (x - long / 2.0, x + long / 2.0)).collect();
                 covered.push((mid - half, mid + half));
                 covered.sort_by(|a, b| a.0.total_cmp(&b.0));
                 // De lado a lado no queda hueco por el que quepa un coche.

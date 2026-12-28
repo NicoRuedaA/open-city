@@ -19,6 +19,8 @@
 
 use crate::manifest::{FacadeStyle, FacadeTone};
 use crate::relief::Relief;
+use crate::rooms::{self, Rooms};
+use crate::underpass::{Dip, Tunnel, Underpass};
 use city_types::{DistrictCoord, DISTRICT_SIZE_M};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -98,6 +100,15 @@ pub struct CityFile {
     /// Puertas que llevan de un sitio a otro.
     #[serde(default, rename = "door")]
     pub doors: Vec<Door>,
+    /// Calles que pasan por debajo del suelo ([`crate::underpass`]).
+    #[serde(default, rename = "underpass")]
+    pub underpasses: Vec<Underpass>,
+    /// Calles que siguen de un distrito a otro.
+    #[serde(default, rename = "link")]
+    pub links: Vec<Link>,
+    /// Sin líneas, un autobús recorre en orden las paradas de cada red de calles.
+    #[serde(default, rename = "bus_line")]
+    pub bus_lines: Vec<BusLine>,
 }
 
 /// Puerta que se cruza con la E, en los dos sentidos: de la calle a una sala y vuelta. La sala
@@ -118,6 +129,34 @@ pub struct DoorSide {
     pub at: [f32; 3],
     /// Hacia dónde se mira al aparecer aquí.
     pub towards: Point,
+}
+
+/// Une dos finales de calle: los coches siguen de largo en vez de dar la vuelta. Los distritos unidos
+/// comparten una sola red de tráfico.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Link {
+    pub from: LinkEnd,
+    pub to: LinkEnd,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkEnd {
+    pub district: [i32; 2],
+    /// Nudo de ese distrito, al final de su calle.
+    pub node: String,
+}
+
+/// Recorrido cerrado: de la última parada se vuelve a la primera.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BusLine {
+    pub name: String,
+    /// Autobuses que la recorren a la vez.
+    pub buses: usize,
+    /// Nombres de las paradas, en orden.
+    pub stops: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -343,6 +382,17 @@ pub struct Node {
     /// Con semáforo.
     #[serde(default)]
     pub lights: bool,
+    /// Glorieta: radio (m) por el que se da la vuelta. Los carriles se quedan cortos antes del anillo,
+    /// y quien llega cede el paso.
+    #[serde(default)]
+    pub roundabout: Option<f32>,
+    /// Final de calle que entra en la glorieta de otro nudo sin apuntar a su centro.
+    #[serde(default)]
+    pub arm_of: Option<String>,
+    /// Al final de una avenida con semáforo, todos los carriles pueden dar la vuelta, y no solo el de
+    /// dentro.
+    #[serde(default)]
+    pub turn_back: bool,
 }
 
 /// Calle de dos sentidos que pasa por varios nudos.
@@ -361,11 +411,17 @@ pub struct Street {
     /// Sitio libre a izquierda y derecha de cada carril para rodear algo parado (m).
     #[serde(default)]
     pub room: Vec<[f32; 2]>,
+    /// Va por un paso inferior: donde lo hay, sus coches circulan por debajo.
+    #[serde(default)]
+    pub below: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BusStopPlace {
+    /// Para nombrarla en una línea.
+    #[serde(default)]
+    pub name: Option<String>,
     pub street: String,
     /// Tramo de la calle: 0 es el que va del primer nudo al segundo.
     pub section: usize,
@@ -570,6 +626,9 @@ pub struct SolidBox {
     /// Giro propio, además del que lleve el modelo.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub yaw_deg: f32,
+    /// Lo que sube hacia su +x, antes de girarla: una escalera es una sola caja inclinada.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub tilt_deg: f32,
 }
 
 /// Punto del plano girado `deg` grados, como gira un modelo.
@@ -584,6 +643,16 @@ impl SolidBox {
         let q = turned([p[0] - at[0], p[1] - at[1]], -model_yaw_deg);
         let q = turned([q[0] / scale - self.center[0], q[1] / scale - self.center[2]], -self.yaw_deg);
         q[0].abs() < self.size[0] / 2.0 && q[1].abs() < self.size[2] / 2.0
+    }
+
+    /// Metros de la caja al punto `p` de la ciudad, con el modelo puesto en `at` a la altura `y`.
+    pub fn distance(&self, at: Point, y: f32, model_yaw_deg: f32, scale: f32, p: [f32; 3]) -> f32 {
+        let q = turned([p[0] - at[0], p[2] - at[1]], -model_yaw_deg);
+        let q = turned([q[0] / scale - self.center[0], q[1] / scale - self.center[2]], -self.yaw_deg);
+        let (up, (s, c)) = ((p[1] - y) / scale - self.center[1], self.tilt_deg.to_radians().sin_cos());
+        let q = [q[0] * c + up * s, up * c - q[0] * s, q[1]];
+        let past = [0, 1, 2].map(|k| (q[k].abs() - self.size[k] / 2.0).max(0.0));
+        (past[0] * past[0] + past[1] * past[1] + past[2] * past[2]).sqrt() * scale
     }
 }
 
@@ -951,6 +1020,8 @@ pub struct Zone {
     pub cars: usize,
     /// Solo en los distritos `free`.
     pub streets: Option<StreetMap>,
+    /// Nudos de `streets` donde la calle sigue en otro distrito ([`Link`]).
+    pub open: Vec<usize>,
     pub scenery: Scenery,
     pub crowd: Crowd,
 }
@@ -985,114 +1056,32 @@ pub struct City {
     pub zones: Vec<Zone>,
     /// Sin él, la ciudad es llana.
     pub relief: Option<Relief>,
-    /// Redes de calles, cada una con sus coches.
-    pub networks: Vec<Network>,
+    /// Los de `file.underpasses`, con sus cuentas hechas.
+    pub tunnels: Vec<Tunnel>,
+    /// Casas con interior del decorado ([`crate::rooms`]).
+    pub rooms: Vec<rooms::Room>,
+    /// Distritos que comparten red de tráfico, de menor a mayor. Sin enlaces, uno por red.
+    pub networks: Vec<Vec<usize>>,
 }
 
-/// Calles por las que circulan los mismos coches: las de un distrito o las de varios que comparten
-/// un nudo (el mismo `id` en el mismo sitio).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Network {
-    /// Sus distritos, en el orden de `City::zones`.
-    pub zones: Vec<usize>,
-    /// Las calles de todos, con las que se siguen de un distrito a otro ya empalmadas. Vacío en
-    /// los distritos `grid`.
-    pub streets: StreetMap,
-    pub cars: usize,
-}
-
-/// Más cerca que esto, dos nudos del mismo nombre son el mismo.
-const SAME_NODE_M: f32 = 0.05;
-
-fn same_node(a: &Node, b: &Node) -> bool {
-    a.id == b.id && (a.at[0] - b.at[0]).hypot(a.at[1] - b.at[1]) < SAME_NODE_M
-}
-
-/// Reparte los distritos en redes.
-fn networks(zones: &[Zone]) -> Vec<Network> {
-    let joined = |a: &Zone, b: &Zone| {
-        let (Some(a), Some(b)) = (&a.streets, &b.streets) else { return false };
-        a.nodes.iter().any(|n| b.nodes.iter().any(|m| same_node(n, m)))
-    };
-    let mut out: Vec<Network> = Vec::new();
-    for (i, zone) in zones.iter().enumerate() {
-        let (mut mine, others): (Vec<Network>, Vec<Network>) = out.into_iter().partition(|n| n.zones.iter().any(|z| joined(&zones[*z], zone)));
-        out = others;
-        let mut members: Vec<usize> = mine.drain(..).flat_map(|n| n.zones).chain([i]).collect();
-        members.sort_unstable();
-        out.push(Network { zones: members, ..Default::default() });
+/// Junta los distritos que se tocan por algún enlace.
+fn networks(zones: &[Zone], links: &[Link]) -> Vec<Vec<usize>> {
+    let mut group: Vec<usize> = (0..zones.len()).collect();
+    let index = |e: &LinkEnd| zones.iter().position(|z| [z.coord.x, z.coord.z] == e.district);
+    for l in links {
+        if let (Some(a), Some(b)) = (index(&l.from), index(&l.to)) {
+            let (keep, drop) = (group[a].min(group[b]), group[a].max(group[b]));
+            group.iter_mut().filter(|g| **g == drop).for_each(|g| *g = keep);
+        }
     }
-    out.sort_by_key(|n| n.zones[0]);
-    for n in &mut out {
-        n.cars = n.zones.iter().map(|z| zones[*z].cars).sum();
-        for map in n.zones.iter().filter_map(|z| zones[*z].streets.as_ref()) {
-            n.streets.join(map);
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for (i, g) in group.iter().enumerate() {
+        match out.iter_mut().find(|n| n[0] == *g) {
+            Some(n) => n.push(i),
+            None => out.push(vec![i]),
         }
     }
     out
-}
-
-impl StreetMap {
-    /// Añade las calles de otro distrito. La que acaba en un nudo compartido y sigue al otro lado
-    /// con los mismos carriles pasa a ser una sola.
-    fn join(&mut self, other: &StreetMap) {
-        let shared: Vec<String> = other.nodes.iter().filter(|n| self.nodes.iter().any(|m| same_node(m, n))).map(|n| n.id.clone()).collect();
-        for n in &other.nodes {
-            if !self.nodes.iter().any(|m| same_node(m, n)) {
-                self.nodes.push(n.clone());
-            }
-        }
-        self.blocks.extend(other.blocks.iter().cloned());
-        self.crossings.extend(&other.crossings);
-        self.taxi = self.taxi.or(other.taxi);
-        self.avenue = self.avenue.take().or_else(|| other.avenue.clone());
-        for street in &other.streets {
-            let mut street = street.clone();
-            let mut stops: Vec<BusStopPlace> = other.bus_stops.iter().filter(|b| b.street == street.name).cloned().collect();
-            // Puede empalmar por las dos puntas.
-            while let Some(i) = self.streets.iter().position(|s| s.meets(&street, &shared)) {
-                let mut first = self.streets.remove(i);
-                let (mut before, rest): (Vec<_>, Vec<_>) = self.bus_stops.drain(..).partition(|b| b.street == first.name);
-                self.bus_stops = rest;
-                if first.through.last() != street.through.first() && first.through.last() != street.through.last() {
-                    first.turn(&mut before);
-                }
-                if first.through.last() != street.through.first() {
-                    street.turn(&mut stops);
-                }
-                let sections = first.through.len() - 1;
-                stops.iter_mut().for_each(|b| b.section += sections);
-                stops.splice(0..0, before);
-                stops.iter_mut().for_each(|b| b.street.clone_from(&first.name));
-                let last = first.stop_before.len() - 1;
-                first.stop_before[last] = first.stop_before[last].max(street.stop_before[0]);
-                first.through.extend(street.through.drain(1..));
-                first.stop_before.extend(street.stop_before.drain(1..));
-                street = first;
-            }
-            self.streets.push(street);
-            self.bus_stops.extend(stops);
-        }
-    }
-}
-
-impl Street {
-    /// ¿Se sigue una de otra? Las dos acaban en uno de los nudos `shared` y llevan los mismos carriles.
-    fn meets(&self, o: &Street, shared: &[String]) -> bool {
-        let ends = |s: &Street| [s.through.first().cloned(), s.through.last().cloned()];
-        self.lanes == o.lanes && self.speed == o.speed && self.room == o.room && self.through.len() > 1 && o.through.len() > 1 && ends(self).iter().flatten().any(|e| shared.contains(e) && ends(o).iter().flatten().any(|f| f == e))
-    }
-
-    /// La misma calle contada desde la otra punta.
-    fn turn(&mut self, stops: &mut [BusStopPlace]) {
-        self.through.reverse();
-        self.stop_before.reverse();
-        let last = self.through.len() - 2;
-        for b in stops {
-            b.section = last.saturating_sub(b.section);
-            b.backwards = !b.backwards;
-        }
-    }
 }
 
 impl City {
@@ -1126,17 +1115,75 @@ impl City {
                 coord: DistrictCoord::new(d.at[0], d.at[1]),
                 kind: d.kind,
                 cars: d.cars,
+                open: file
+                    .links
+                    .iter()
+                    .flat_map(|l| [&l.from, &l.to])
+                    .filter(|e| e.district == d.at)
+                    .filter_map(|e| streets.as_ref()?.node(&e.node))
+                    .collect(),
                 streets,
                 scenery: read(&root.join("scenery").join(&name))?.unwrap_or_default(),
                 crowd: read(&root.join("crowd").join(&name))?.unwrap_or_default(),
             });
         }
         let relief = read(&root.join("relief.toml"))?;
-        Ok(Self { id, root: root.to_path_buf(), file, networks: networks(&zones), zones, relief })
+        let tunnels = file.underpasses.iter().cloned().map(Tunnel::new).collect();
+        let networks = networks(&zones, &file.links);
+        let rooms = read::<Rooms>(&root.join("rooms.toml"))?.unwrap_or_default().rooms;
+        Ok(Self { id, root: root.to_path_buf(), file, zones, relief, tunnels, rooms, networks })
     }
 
-    /// Altura del suelo en el punto: la de las aceras. Siempre 0 en una ciudad llana.
-    pub fn ground(&self, x: f32, z: f32) -> f32 {
+    /// Casa del decorado en la que cae el punto.
+    pub fn room_at(&self, x: f32, z: f32) -> Option<&rooms::Room> {
+        self.rooms.iter().find(|r| r.contains(x, z))
+    }
+
+    /// Camino a pie de `from` a `to` donde no hay mapa de aceras: recto, salvo que en las casas se entra
+    /// por la puerta y se sube por la escalera, y a los pasos inferiores se baja por la rampa.
+    pub fn way(&self, from: [f32; 3], to: [f32; 3]) -> Vec<[f32; 3]> {
+        let mut chain = rooms::way(&self.rooms, from, to);
+        for t in &self.tunnels {
+            let mut out = vec![from];
+            for leg in chain.windows(2) {
+                out.extend(t.detour(leg[0], leg[1]).into_iter().map(|([x, z], below)| [x, if below { self.ground_below(x, z) } else { self.surface(x, z) }, z]));
+                out.push(leg[1]);
+            }
+            chain = out;
+        }
+        chain
+    }
+
+    /// Un puesto junto a `center`: `spot`, o más cerca si hay por medio el muro de un paso inferior.
+    pub fn beside(&self, center: [f32; 3], spot: [f32; 3]) -> [f32; 3] {
+        let at = |k: f32| std::array::from_fn(|i| center[i] + (spot[i] - center[i]) * k);
+        [spot, at(0.75), at(0.5), at(0.25)].into_iter().find(|p| self.tunnels.iter().all(|t| t.together(center, *p))).unwrap_or(center)
+    }
+
+    /// `p`, o el sitio más a mano en el que se cabe si cae en un muro de un paso inferior.
+    pub fn open_spot(&self, p: [f32; 3]) -> [f32; 3] {
+        self.tunnels.iter().fold(p, |p, t| {
+            let [x, z] = t.free([p[0], p[2]], t.holds(p));
+            [x, p[1], z]
+        })
+    }
+
+    /// Dónde acaba alguien a quien empujan de `from` a `to`: los muros de un paso inferior le paran.
+    pub fn pushed(&self, from: [f32; 3], to: [f32; 3]) -> [f32; 3] {
+        if self.tunnels.iter().any(|t| t.stops(from, to)) { from } else { to }
+    }
+
+    /// Trozos sin acera ni terreno, vistos desde arriba: las rampas de los pasos inferiores y las
+    /// casas del decorado en las que se entra.
+    pub fn holes(&self) -> Vec<[Point; 4]> {
+        self.tunnels.iter().flat_map(Tunnel::openings).chain(self.rooms.iter().map(|r| r.corners)).collect()
+    }
+
+    /// Altura del suelo sin contar los pasos inferiores. Dentro de una casa, la de su planta baja.
+    fn surface(&self, x: f32, z: f32) -> f32 {
+        if let Some(r) = self.room_at(x, z) {
+            return r.floors[0];
+        }
         self.relief.as_ref().map_or(0.0, |r| r.height(x, z))
     }
 
@@ -1178,9 +1225,158 @@ impl City {
         }
     }
 
+    /// Paso inferior que hay en el punto, al aire o bajo el suelo.
+    pub fn dip(&self, x: f32, z: f32) -> Option<Dip> {
+        self.tunnels.iter().find_map(|t| t.dip(x, z))
+    }
+
+    /// Altura del suelo en el punto: la de las aceras. Siempre 0 en una ciudad llana. En la rampa de un
+    /// paso inferior es la de la rampa; donde va cubierto, la de lo que tiene encima.
+    pub fn ground(&self, x: f32, z: f32) -> f32 {
+        match self.dip(x, z) {
+            Some(Dip { floor, ceiling: None, .. }) => floor,
+            _ => self.surface(x, z),
+        }
+    }
+
+    /// Altura del suelo para quien va por debajo donde se pueda ([`Street::below`]).
+    pub fn ground_below(&self, x: f32, z: f32) -> f32 {
+        self.dip(x, z).map_or_else(|| self.surface(x, z), |d| d.floor)
+    }
+
+    /// ¿Está a la altura `y` dentro de un paso inferior, con el techo encima?
+    pub fn is_below(&self, x: f32, y: f32, z: f32) -> bool {
+        self.dip(x, z).and_then(|d| d.ceiling).is_some_and(|c| y < c)
+    }
+
+    /// Altura del suelo que tiene debajo algo que está a la altura `y`.
+    pub fn ground_near(&self, x: f32, y: f32, z: f32) -> f32 {
+        if let Some(r) = self.room_at(x, z) {
+            return r.ground_near(x, y, z);
+        }
+        if self.is_below(x, y, z) { self.ground_below(x, z) } else { self.ground(x, z) }
+    }
+
     /// Lo que sube el suelo por metro hacia el este y hacia el sur.
     pub fn slope(&self, x: f32, z: f32) -> [f32; 2] {
-        self.relief.as_ref().map_or([0.0; 2], |r| r.slope(x, z))
+        if self.room_at(x, z).is_some() {
+            return [0.0; 2];
+        }
+        match self.dip(x, z) {
+            Some(Dip { slope, ceiling: None, .. }) => slope,
+            _ => self.relief.as_ref().map_or([0.0; 2], |r| r.slope(x, z)),
+        }
+    }
+
+    /// Como [`Self::slope`], del suelo que tiene debajo algo que está a la altura `y`.
+    pub fn slope_near(&self, x: f32, y: f32, z: f32) -> [f32; 2] {
+        match self.dip(x, z) {
+            Some(d) if d.ceiling.is_none_or(|c| y < c) => d.slope,
+            _ => self.slope(x, z),
+        }
+    }
+
+    /// Red de tráfico de un distrito: su sitio en [`Self::networks`].
+    pub fn network_of(&self, zone: usize) -> usize {
+        self.networks.iter().position(|n| n.contains(&zone)).unwrap_or(0)
+    }
+
+    /// Paradas con nombre de una red, en el orden en que las lleva su red de carriles.
+    pub fn stops_of(&self, network: usize) -> impl Iterator<Item = &BusStopPlace> {
+        self.networks[network].iter().filter_map(|z| self.zones[*z].streets.as_ref()).flat_map(|s| &s.bus_stops)
+    }
+
+    /// Recorridos de los autobuses de una red: cuántos van y por qué paradas ([`Self::stops_of`]).
+    pub fn bus_routes(&self, network: usize) -> Vec<(usize, Vec<usize>)> {
+        let names: Vec<Option<&str>> = self.stops_of(network).map(|s| s.name.as_deref()).collect();
+        if self.file.bus_lines.is_empty() {
+            return if names.is_empty() { Vec::new() } else { vec![(1, (0..names.len()).collect())] };
+        }
+        self.file
+            .bus_lines
+            .iter()
+            .filter_map(|l| Some((l.buses, l.stops.iter().map(|s| names.iter().position(|n| *n == Some(s))).collect::<Option<Vec<_>>>()?)))
+            .collect()
+    }
+
+    /// Fallos de los pasos inferiores, los enlaces y las líneas de autobús.
+    /// Primer sitio por el que no se cabe al ir de la calle al último piso de una casa del decorado.
+    fn tight(&self, room: &rooms::Room) -> Option<String> {
+        /// Lo que ocupa una persona, y las alturas a las que se mira: de encima de un escalón a la cabeza.
+        const BODY_M: f32 = 0.33;
+        const AT_M: [f32; 3] = [0.7, 1.2, 1.7];
+        let near = |s: &SolidBox, at: Point| (at[0] + s.center[0] - room.corners[0][0]).hypot(at[1] + s.center[2] - room.corners[0][1]) < 40.0 + s.size[0].max(s.size[2]);
+        let models = self.zones.iter().flat_map(Zone::pieces).filter_map(|p| match p {
+            Piece::Model { at, y, yaw_deg, scale, absolute, solid, .. } => Some((*at, if *absolute { *y } else { self.ground(at[0], at[1]) + y }, *yaw_deg, *scale, solid)),
+            _ => None,
+        });
+        let walls: Vec<_> = models.flat_map(|(at, y, yaw, scale, solid)| solid.iter().map(move |s| (s, at, y, yaw, scale))).filter(|(s, at, ..)| near(s, *at)).collect();
+        let path = room.tour();
+        for leg in path.windows(2) {
+            let steps = ((leg[1][0] - leg[0][0]).hypot(leg[1][2] - leg[0][2]) / 0.1).ceil().max(1.0) as i32;
+            for k in 0..=steps {
+                let t = k as f32 / steps as f32;
+                let p = [0, 1, 2].map(|i| leg[0][i] + (leg[1][i] - leg[0][i]) * t);
+                let hit = AT_M.iter().any(|h| walls.iter().any(|(s, at, y, yaw, scale)| s.distance(*at, *y, *yaw, *scale, [p[0], p[1] + h, p[2]]) < BODY_M));
+                if hit {
+                    return Some(format!("rooms.toml: en la casa «{}» no se cabe en ({:.2}, {:.2}), a {:.2} de altura", room.name, p[0], p[2], p[1]));
+                }
+            }
+        }
+        None
+    }
+
+    fn joints(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        out.extend(self.rooms.iter().flat_map(rooms::Room::problems));
+        if out.is_empty() {
+            out.extend(self.rooms.iter().filter_map(|r| self.tight(r)));
+        }
+        if self.relief.is_none() && !self.rooms.is_empty() {
+            out.push("rooms.toml: las casas con interior necesitan `relief.toml`, aunque sea llano".into());
+        }
+        for t in &self.tunnels {
+            let who = &t.plan.name;
+            if self.relief.is_none() {
+                out.push(format!("city.toml: el paso inferior «{who}» necesita `relief.toml`, aunque sea llano"));
+                continue;
+            }
+            out.extend(t.problems(|x, z| self.surface(x, z)).into_iter().map(|p| format!("city.toml: el paso inferior «{who}»: {p}")));
+        }
+        for l in &self.file.links {
+            let end = |e: &LinkEnd| -> Result<(Point, &Street), String> {
+                let at = format!("[{}, {}]", e.district[0], e.district[1]);
+                let map = self.zones.iter().find(|z| [z.coord.x, z.coord.z] == e.district).and_then(|z| z.streets.as_ref()).ok_or(format!("el distrito {at} no tiene calles a mano"))?;
+                let node = map.node(&e.node).ok_or(format!("el distrito {at} no tiene el nudo «{}»", e.node))?;
+                let mut through = map.streets.iter().filter(|s| s.through.contains(&e.node));
+                match (through.next(), through.next()) {
+                    (Some(s), None) if s.through.first() == Some(&e.node) || s.through.last() == Some(&e.node) => Ok((map.nodes[node].at, s)),
+                    _ => Err(format!("en «{}» de {at} no acaba una calle, y solo una", e.node)),
+                }
+            };
+            match (end(&l.from), end(&l.to)) {
+                (Ok((a, s)), Ok((b, t))) => {
+                    if s.lanes != t.lanes {
+                        out.push(format!("city.toml: «{}» y «{}» se unen (`link`) con distintos carriles", s.name, t.name));
+                    }
+                    let gap = (a[0] - b[0]).hypot(a[1] - b[1]);
+                    if gap > 40.0 {
+                        out.push(format!("city.toml: «{}» y «{}» se unen (`link`) a {gap:.0} m una de otra; como mucho, 40", s.name, t.name));
+                    }
+                }
+                (a, b) => out.extend([a.err(), b.err()].into_iter().flatten().map(|e| format!("city.toml: un `link` no encaja: {e}"))),
+            }
+        }
+        for l in &self.file.bus_lines {
+            if l.buses == 0 || l.stops.len() < 2 {
+                out.push(format!("city.toml: la línea «{}» necesita algún autobús y dos paradas o más", l.name));
+            }
+            let has = |n: usize, s: &String| self.stops_of(n).any(|p| p.name.as_ref() == Some(s));
+            if !(0..self.networks.len()).any(|n| l.stops.iter().all(|s| has(n, s))) {
+                out.push(format!("city.toml: la línea «{}» pasa por paradas que no existen o que no están unidas por calles", l.name));
+            }
+        }
+        out
     }
 
     /// Fallos que impiden abrir la ciudad, con el fichero donde están.
@@ -1221,7 +1417,7 @@ impl City {
             inside("la contrarreloj (`jobs.race`)", r.at);
             if r.lap.is_empty() {
                 out.push("city.toml: la contrarreloj no tiene aros (`lap`)".into());
-            } else if let (Some(z), true) = (self.zone_at(r.at), r.lap.iter().any(|p| self.zone_at(*p).is_none() || self.network_at(*p) != self.network_at(r.at))) {
+            } else if let (Some(z), true) = (self.zone_at(r.at), r.lap.iter().any(|p| self.zone_at(*p).map(|z| self.network_of(z)) != self.zone_at(r.at).map(|z| self.network_of(z)))) {
                 out.push(format!("city.toml: los aros de la contrarreloj tienen que estar en la misma red de calles que su salida (distrito [{}, {}])", self.zones[z].coord.x, self.zones[z].coord.z));
             }
         }
@@ -1260,6 +1456,9 @@ impl City {
                 }
             }
         }
+        if out.is_empty() {
+            out.extend(self.joints());
+        }
         out
     }
 
@@ -1274,12 +1473,6 @@ impl City {
     /// Distrito en el que cae un punto o, si está fuera de todos, el más cercano.
     pub fn nearest_zone(&self, p: Point) -> usize {
         self.zone_at(p).unwrap_or_else(|| (0..self.zones.len()).min_by(|a, b| self.zones[*a].gap(p).total_cmp(&self.zones[*b].gap(p))).unwrap_or(0))
-    }
-
-    /// Red de calles del distrito en el que cae un punto, o del más cercano.
-    pub fn network_at(&self, p: Point) -> usize {
-        let zone = self.nearest_zone(p);
-        self.networks.iter().position(|n| n.zones.contains(&zone)).unwrap_or(0)
     }
 
     /// ¿Se anda por aquí en línea recta? En los distritos `free` no hay mapa de aceras.
@@ -1316,6 +1509,14 @@ impl StreetMap {
         for (i, n) in self.nodes.iter().enumerate() {
             if self.node(&n.id) != Some(i) {
                 out.push(format!("hay dos nudos con el nombre «{}»", n.id));
+            }
+            if n.roundabout.is_some_and(|r| !(10.0..60.0).contains(&r)) || (n.roundabout.is_some() && n.lights) {
+                out.push(format!("la glorieta «{}» va sin semáforo y con un radio de 10 a 60 m", n.id));
+            }
+            if let Some(ring) = &n.arm_of
+                && !self.nodes.iter().any(|o| o.id == *ring && o.roundabout.is_some())
+            {
+                out.push(format!("el nudo «{}» entra en «{ring}» (`arm_of`), que no es una glorieta", n.id));
             }
         }
         if self.streets.is_empty() {
@@ -1493,6 +1694,78 @@ mod tests {
         assert!((city.ground(256.0, 100.0) - 25.6).abs() < 1e-3);
     }
 
+    /// Dentro de una casa del decorado se pisa su suelo, aunque la calle esté en cuesta.
+    #[test]
+    fn a_room_has_its_own_floors() {
+        let mut city = City::load(&cities_dir().join(FALLBACK)).unwrap();
+        city.relief = Some(Relief { at: [-50.0, -50.0], cell: 200.0, heights: vec![vec![0.0, 20.0]; 2] });
+        city.rooms = vec![crate::rooms::tests::house()];
+        assert_eq!((city.ground(5.0, 4.0), city.ground_near(5.0, 5.9, 4.0), city.slope(5.0, 4.0)), (1.0, 5.0, [0.0; 2]));
+        assert!((city.ground(5.0, -4.0) - 5.5).abs() < 1e-3 && city.slope(5.0, -4.0)[0] > 0.04);
+        assert_eq!(city.holes(), vec![city.rooms[0].corners]);
+    }
+
+    /// La distancia a una caja inclinada: por encima de la rampa, en perpendicular a ella.
+    #[test]
+    fn boxes_can_be_ramps() {
+        let ramp = SolidBox { center: [0.0, 0.0, 0.0], size: [10.0, 0.2, 1.0], yaw_deg: 90.0, tilt_deg: 30.0 };
+        // Girada 90°, su +x mira a −z: sube hacia el norte.
+        let up = |z: f32, over: f32| [0.0, -z * 30f32.to_radians().tan() + over, z];
+        for z in [-3.0, 0.0, 3.0] {
+            let d = ramp.distance([0.0; 2], 0.0, 0.0, 1.0, up(z, 1.0));
+            assert!((d - (30f32.to_radians().cos() - 0.1)).abs() < 1e-3, "{z}: {d}");
+        }
+        assert_eq!(ramp.distance([0.0; 2], 0.0, 0.0, 1.0, up(2.0, 0.0)), 0.0);
+    }
+
+    /// En un paso inferior hay dos suelos: manda el que se tiene debajo.
+    #[test]
+    fn an_underpass_has_two_grounds() {
+        let mut city = City::load(&cities_dir().join(FALLBACK)).unwrap();
+        city.relief = Some(Relief { at: [-50.0, -50.0], cell: 400.0, heights: vec![vec![0.0; 2]; 2] });
+        city.tunnels = vec![Tunnel::new(crate::underpass::tests::bent())];
+        assert_eq!(city.joints(), Vec::<String>::new());
+        // La rampa está al aire: solo hay un suelo.
+        assert!((city.ground(15.0, 0.0) + 1.5).abs() < 1e-4 && (city.ground_near(15.0, 3.0, 0.0) + 1.5).abs() < 1e-4);
+        // Donde va cubierto, dos.
+        assert_eq!((city.ground(80.0, 25.0), city.ground_below(80.0, 25.0)), (0.0, -6.0));
+        assert_eq!((city.ground_near(80.0, 0.9, 25.0), city.ground_near(80.0, -5.1, 25.0)), (0.0, -6.0));
+        assert!(city.is_below(80.0, -5.1, 25.0) && !city.is_below(80.0, 0.9, 25.0) && !city.is_below(15.0, -1.0, 0.0));
+        assert_eq!(city.ground_below(200.0, 200.0), 0.0);
+        // De la calle de encima a la calzada se baja por la rampa, y cada paso va a la altura de su suelo.
+        let (top, road) = ([80.0, 0.0, 25.0], [80.0, -6.0, 25.0]);
+        let way = city.way(top, road);
+        assert!(way.len() > 3 && way[0] == top && way[way.len() - 1] == road);
+        assert!(way.iter().all(|p| (city.ground_near(p[0], p[1], p[2]) - p[1]).abs() < 1e-3), "{way:?}");
+        // Nadie se pone al otro lado de un muro: ni fuera del túnel ni en la calle de encima.
+        assert_eq!(city.beside(top, [83.0, 0.0, 25.0]), [83.0, 0.0, 25.0]);
+        assert_eq!(city.open_spot(top), top);
+        let off = city.open_spot([15.0, 0.0, 6.2])[2];
+        assert!(off > 6.4, "en el pretil no se está: {off}");
+        let slot = city.beside(road, [92.0, -6.0, 25.0]);
+        assert!(slot[0] > 80.0 && slot[0] < 86.0, "{slot:?}");
+        city.relief = None;
+        assert!(city.joints()[0].contains("necesita `relief.toml`"));
+    }
+
+    /// Los enlaces juntan distritos en una red; sin ellos, cada uno va por su cuenta.
+    #[test]
+    fn links_join_districts() {
+        let city = City::load(&cities_dir().join(FALLBACK)).unwrap();
+        assert_eq!(city.networks, vec![vec![0], vec![1]]);
+        let end = |x, node: &str| LinkEnd { district: [x, 0], node: node.into() };
+        let link = |a, b| Link { from: end(a, "x"), to: end(b, "y") };
+        let zones: Vec<Zone> = (0..4).map(|x| Zone { coord: DistrictCoord::new(x, 0), ..city.zones[1].clone() }).collect();
+        assert_eq!(networks(&zones, &[link(2, 3), link(3, 0)]), vec![vec![0, 2, 3], vec![1]]);
+        let mut bad = city.clone();
+        bad.file.links = vec![link(0, 1)];
+        let p = bad.problems().join("\n");
+        assert!(p.contains("[0, 0] no tiene calles a mano") && p.contains("no tiene el nudo «y»"), "{p}");
+        bad.file.links.clear();
+        bad.file.bus_lines = vec![BusLine { name: "1".into(), buses: 1, stops: vec!["a".into(), "b".into()] }];
+        assert!(bad.problems()[0].contains("paradas que no existen"));
+    }
+
     fn streets(text: &str) -> Vec<String> {
         toml::from_str::<StreetMap>(text).unwrap().problems()
     }
@@ -1512,7 +1785,7 @@ mod tests {
     /// Una pared girada tapa lo que tapa en la calle, también si el modelo gira y crece.
     #[test]
     fn a_turned_wall_covers_its_own_ground() {
-        let wall = SolidBox { center: [10.0, 1.0, 0.0], size: [8.0, 2.0, 0.5], yaw_deg: 90.0 };
+        let wall = SolidBox { center: [10.0, 1.0, 0.0], size: [8.0, 2.0, 0.5], yaw_deg: 90.0, tilt_deg: 0.0 };
         let covers = |yaw, scale, p| wall.covers([100.0, 50.0], yaw, scale, p);
         assert!(covers(0.0, 1.0, [110.0, 53.5]) && !covers(0.0, 1.0, [113.5, 50.0]), "va de norte a sur");
         assert!(covers(90.0, 1.0, [103.5, 40.0]) && !covers(90.0, 1.0, [100.0, 43.5]), "con el modelo girado, de oeste a este");

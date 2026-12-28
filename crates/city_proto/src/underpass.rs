@@ -76,6 +76,38 @@ pub struct Tunnel {
     /// Hacia la derecha en cada punto del eje, alargado para que los muros sigan rectos en las curvas.
     right: Vec<Point>,
     rect: [f32; 4],
+    paths: Paths,
+}
+
+/// Por dónde se rodea a pie: los pretiles no se saltan, y de la calle a la calzada solo se pasa por las
+/// bocas. En las parejas, primero lo de arriba y luego lo de abajo.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Paths {
+    walls: [Vec<[Point; 2]>; 2],
+    /// Lado de la boca visto desde arriba, y lo que se puede cruzar de él.
+    mouths: Vec<[Point; 2]>,
+    doors: Vec<[Point; 2]>,
+    /// Sitios por los que se rodea, y si están abajo.
+    nodes: Vec<(Point, bool)>,
+    /// De cada nodo a cada nodo: metros y el siguiente al que se va.
+    steps: Vec<(f32, usize)>,
+}
+
+/// Lo que se aparta de un muro quien anda, y por dónde lo rodea (m).
+const CLEAR_M: f32 = 0.3;
+const ROUND_M: f32 = 0.5;
+
+fn far(a: Point, b: Point) -> f32 {
+    dot(sub(a, b), sub(a, b)).sqrt()
+}
+
+/// Punto en el que se cortan dos segmentos.
+fn crossing([a, b]: [Point; 2], [p, q]: [Point; 2]) -> Option<Point> {
+    let cross = |u: Point, v: Point| u[0] * v[1] - u[1] * v[0];
+    let (d, e, to) = (sub(b, a), sub(q, p), sub(p, a));
+    let turn = cross(d, e);
+    let (t, u) = (cross(to, e) / turn, cross(to, d) / turn);
+    (turn != 0.0 && (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some([a[0] + d[0] * t, a[1] + d[1] * t])
 }
 
 fn sub(a: Point, b: Point) -> Point {
@@ -105,14 +137,187 @@ impl Tunnel {
                 [-mid[1] * long, mid[0] * long]
             })
             .collect();
-        let mut out = Self { plan, right, rect: [f32::MAX, f32::MAX, f32::MIN, f32::MIN] };
+        let mut out = Self { plan, right, rect: [f32::MAX, f32::MAX, f32::MIN, f32::MIN], paths: Paths::default() };
         for i in 0..n {
             for side in [-1.0, 1.0] {
                 let p = out.edge(i, side * out.plan.half_width);
                 out.rect = [out.rect[0].min(p[0]), out.rect[1].min(p[1]), out.rect[2].max(p[0]), out.rect[3].max(p[1])];
             }
         }
+        // Mal puesto no hay por dónde pasar: lo cuenta `problems`.
+        let [from, to] = out.plan.covered;
+        if from > 0 && from < to && to + 1 < n {
+            out.paths = out.lay_paths();
+        }
         out
+    }
+
+    fn lay_paths(&self) -> Paths {
+        let (plan, last) = (&self.plan, self.plan.axis.len() - 1);
+        let half = plan.half_width;
+        let (outer, inner) = (half + WALL_M + CLEAR_M, half - CLEAR_M);
+        let middle = if plan.barrier { BARRIER_M[0] + CLEAR_M } else { 0.0 };
+        // Punto `i` del eje, `off` metros a la derecha y `on` metros más adelante.
+        let at = |i: usize, off: f32, on: f32| {
+            let (p, r) = (self.edge(i, off), unit(self.right[i]));
+            [p[0] + r[1] * on, p[1] - r[0] * on]
+        };
+        let mut out = Paths::default();
+        // La mitad de un carril: por ahí se anda abajo.
+        let lane = (middle + half - plan.walkway) / 2.0;
+        for side in [-1.0, 1.0] {
+            for i in self.sections() {
+                if !self.is_covered(i) {
+                    // El frente de la boca es tan grueso como los muros.
+                    let on = |k: usize| if k == plan.covered[0] { WALL_M + CLEAR_M } else if k == plan.covered[1] { -WALL_M - CLEAR_M } else { 0.0 };
+                    out.walls[0].push([at(i, side * outer, on(i)), at(i + 1, side * outer, on(i + 1))]);
+                }
+                out.walls[1].push([at(i, side * inner, 0.0), at(i + 1, side * inner, 0.0)]);
+                if plan.barrier {
+                    out.walls[1].push([at(i, side * middle, 0.0), at(i + 1, side * middle, 0.0)]);
+                }
+            }
+            for (i, back) in [(0, -1.0), (last, 1.0)] {
+                out.doors.push([at(i, side * middle, 0.0), at(i, side * inner, 0.0)]);
+                out.nodes.push((at(i, side * lane, back * ROUND_M), false));
+            }
+            for i in 0..=last {
+                let back = if i == 0 { 1.0 } else if i == last { -1.0 } else { 0.0 };
+                out.nodes.push((at(i, side * lane, back * ROUND_M), true));
+                if i <= plan.covered[0] || i >= plan.covered[1] {
+                    let on = if i == plan.covered[0] { 1.0 } else if i == plan.covered[1] { -1.0 } else { -back };
+                    out.nodes.push((at(i, side * (half + WALL_M + ROUND_M), on * (WALL_M + ROUND_M)), false));
+                }
+            }
+        }
+        for (i, on) in [(plan.covered[0], WALL_M + CLEAR_M), (plan.covered[1], -WALL_M - CLEAR_M)] {
+            out.walls[0].push([at(i, -outer, on), at(i, outer, on)]);
+        }
+        out.mouths = [0, last].map(|i| [at(i, -outer, 0.0), at(i, outer, 0.0)]).to_vec();
+        let n = out.nodes.len();
+        let mut steps = vec![(f32::INFINITY, 0); n * n];
+        for a in 0..n {
+            for b in 0..n {
+                if out.clear(out.nodes[a], out.nodes[b]) {
+                    steps[a * n + b] = (far(out.nodes[a].0, out.nodes[b].0), b);
+                }
+            }
+        }
+        for k in 0..n {
+            for a in 0..n {
+                for b in 0..n {
+                    let around = steps[a * n + k].0 + steps[k * n + b].0;
+                    if around < steps[a * n + b].0 {
+                        steps[a * n + b] = (around, steps[a * n + k].1);
+                    }
+                }
+            }
+        }
+        out.steps = steps;
+        out
+    }
+
+    /// Tramo en el que cae el punto, `more` metros más ancho por cada lado: metros pasados desde el
+    /// corte del principio y hasta el del final, y a la derecha del eje.
+    fn place(&self, p: Point, more: f32) -> Option<(usize, [f32; 2], f32)> {
+        let [x0, z0, x1, z1] = self.rect;
+        if p[0] < x0 - more || p[0] > x1 + more || p[1] < z0 - more || p[1] > z1 + more {
+            return None;
+        }
+        let axis = &self.plan.axis;
+        self.sections().find_map(|i| {
+            let (a, b) = ([axis[i][0], axis[i][1]], [axis[i + 1][0], axis[i + 1][1]]);
+            let (d, q) = (unit(sub(b, a)), sub(p, a));
+            let off = q[1] * d[0] - q[0] * d[1];
+            if off.abs() > self.plan.half_width + more {
+                return None;
+            }
+            let ahead = |r: Point| unit([r[1], -r[0]]);
+            let (from, to) = (dot(q, ahead(self.right[i])), dot(sub(b, p), ahead(self.right[i + 1])));
+            (from >= 0.0 && to >= 0.0).then_some((i, [from, to], off))
+        })
+    }
+
+    /// ¿Está `p` en la calzada del paso, en una rampa o bajo techo?
+    pub fn holds(&self, p: [f32; 3]) -> bool {
+        self.dip(p[0], p[2]).is_some_and(|d| d.ceiling.is_none_or(|c| p[1] < c))
+    }
+
+    /// El sitio libre más a mano de quien está pegado a un muro, o dentro de él.
+    pub fn free(&self, p: Point, below: bool) -> Point {
+        let (half, thick) = (self.plan.half_width, WALL_M + CLEAR_M);
+        let Some((i, [from, to], off)) = self.place(p, if below { 0.0 } else { thick }) else { return p };
+        let (a, b) = (self.plan.axis[i], self.plan.axis[i + 1]);
+        let d = unit([b[0] - a[0], b[1] - a[1]]);
+        let shift = |aside: f32, on: f32| [p[0] - d[1] * aside + d[0] * on, p[1] + d[0] * aside + d[1] * on];
+        if below {
+            let low = if self.plan.barrier { BARRIER_M[0] + ROUND_M } else { 0.0 };
+            return shift(off.abs().clamp(low, half - ROUND_M).copysign(off) - off, 0.0);
+        }
+        if !self.is_covered(i) {
+            // Un pelo dentro de la rampa, pero arriba, no se puede estar: es el muro.
+            return shift((half + WALL_M + ROUND_M).copysign(off) - off, 0.0);
+        }
+        if i == self.plan.covered[0] && from < thick {
+            return shift(0.0, WALL_M + ROUND_M - from);
+        }
+        if i + 1 == self.plan.covered[1] && to < thick {
+            return shift(0.0, to - WALL_M - ROUND_M);
+        }
+        p
+    }
+
+    /// Camino a pie de `from` a `to` sin saltarse un pretil: por dónde se pasa entre los dos, y si es por
+    /// abajo. Vacío si se puede ir recto.
+    pub fn detour(&self, from: [f32; 3], to: [f32; 3]) -> Vec<(Point, bool)> {
+        const NEAR_M: f32 = 2.0;
+        let flat = |p: [f32; 3]| [p[0], p[2]];
+        let [x0, z0, x1, z1] = self.rect;
+        let beside = |k: usize, low: f32, high: f32| (from[k] < low - NEAR_M && to[k] < low - NEAR_M) || (from[k] > high + NEAR_M && to[k] > high + NEAR_M);
+        if self.paths.nodes.is_empty() || beside(0, x0, x1) || beside(2, z0, z1) {
+            return Vec::new();
+        }
+        let [a, b] = [from, to].map(|p| {
+            let below = self.holds(p);
+            (self.free(flat(p), below), below)
+        });
+        let mut out = Vec::new();
+        // Delante de quien está pegado al muro: ya solo queda arrimarse.
+        if a.1 == b.1 && b.0 != flat(to) && far(flat(from), flat(to)) < far(b.0, flat(to)) + 0.02 {
+            return out;
+        }
+        if a.0 != flat(from) {
+            out.push(a);
+        }
+        out.extend(self.paths.between(a, b));
+        if b.0 != flat(to) {
+            out.push(b);
+        }
+        out
+    }
+
+    /// ¿Se va recto de `a` a `b`, los dos arriba o los dos abajo, y en `b` se cabe?
+    pub fn together(&self, a: [f32; 3], b: [f32; 3]) -> bool {
+        let (below, at) = (self.holds(b), [b[0], b[2]]);
+        self.holds(a) == below && self.free(at, below) == at && self.detour(a, b).len() < 2
+    }
+
+    /// ¿Mete un empujón de `from` a `to` a alguien en un muro, o se lo hace saltar?
+    pub fn stops(&self, from: [f32; 3], to: [f32; 3]) -> bool {
+        const SKIN_M: f32 = 0.05;
+        let below = self.holds(to);
+        let off = |p: [f32; 3]| self.place([p[0], p[2]], 0.0).map_or(0.0, |(.., off)| off);
+        if below != self.holds(from) {
+            return true;
+        }
+        if below {
+            let (was, is) = (off(from), off(to));
+            return is.abs() > self.plan.half_width - SKIN_M || (self.plan.barrier && (is.abs() < BARRIER_M[0] + SKIN_M || was * is < 0.0));
+        }
+        let thick = WALL_M + SKIN_M;
+        self.place([to[0], to[2]], thick).is_some_and(|(i, [on, left], _)| {
+            !self.is_covered(i) || (i == self.plan.covered[0] && on < thick) || (i + 1 == self.plan.covered[1] && left < thick)
+        })
     }
 
     /// Punto a `off` metros a la derecha del punto `i` del eje.
@@ -191,32 +396,13 @@ impl Tunnel {
     }
 
     pub fn dip(&self, x: f32, z: f32) -> Option<Dip> {
-        let [x0, z0, x1, z1] = self.rect;
-        if x < x0 || x > x1 || z < z0 || z > z1 {
-            return None;
-        }
-        let axis = &self.plan.axis;
-        self.sections().find_map(|i| {
-            let (a, b) = ([axis[i][0], axis[i][1]], [axis[i + 1][0], axis[i + 1][1]]);
-            let ab = sub(b, a);
-            let (len, d) = (dot(ab, ab).sqrt(), unit(ab));
-            let p = sub([x, z], a);
-            if (p[1] * d[0] - p[0] * d[1]).abs() > self.plan.half_width {
-                return None;
-            }
-            // Metros pasado el corte del principio y hasta el del final.
-            let ahead = |r: Point| unit([r[1], -r[0]]);
-            let (from, to) = (dot(p, ahead(self.right[i])), dot(sub(b, [x, z]), ahead(self.right[i + 1])));
-            if from < 0.0 || to < 0.0 {
-                return None;
-            }
-            let (y0, y1) = (axis[i][2], axis[i + 1][2]);
-            let floor = y0 + (y1 - y0) * from / (from + to).max(1e-6);
-            let rise = (y1 - y0) / len.max(1e-6);
-            let off = (p[1] * d[0] - p[0] * d[1]).abs();
-            let room = (self.plan.half_width - self.plan.walkway - off).min(if self.plan.barrier { off - BARRIER_M[0] } else { f32::MAX });
-            Some(Dip { floor, slope: [d[0] * rise, d[1] * rise], ceiling: self.is_covered(i).then_some(floor + self.plan.clearance), room })
-        })
+        let (i, [from, to], off) = self.place([x, z], 0.0)?;
+        let ([x0, z0, y0], [x1, z1, y1]) = (self.plan.axis[i], self.plan.axis[i + 1]);
+        let (d, len) = (unit([x1 - x0, z1 - z0]), (x1 - x0).hypot(z1 - z0));
+        let floor = y0 + (y1 - y0) * from / (from + to).max(1e-6);
+        let rise = (y1 - y0) / len.max(1e-6);
+        let room = (self.plan.half_width - self.plan.walkway - off.abs()).min(if self.plan.barrier { off.abs() - BARRIER_M[0] } else { f32::MAX });
+        Some(Dip { floor, slope: [d[0] * rise, d[1] * rise], ceiling: self.is_covered(i).then_some(floor + self.plan.clearance), room })
     }
 
     /// Fallos del propio paso y de cómo encaja en el suelo (`surface`: altura en cada punto).
@@ -259,6 +445,39 @@ impl Tunnel {
     }
 }
 
+impl Paths {
+    /// ¿Se va recto de `a` a `b`?
+    fn clear(&self, a: (Point, bool), b: (Point, bool)) -> bool {
+        let open = |walls: &[[Point; 2]], way: [Point; 2]| walls.iter().all(|w| crossing(*w, way).is_none());
+        if a.1 == b.1 {
+            return open(&self.walls[usize::from(a.1)], [a.0, b.0]) && (a.1 || open(&self.mouths, [a.0, b.0]));
+        }
+        let (up, down) = if a.1 { (b.0, a.0) } else { (a.0, b.0) };
+        self.doors.iter().filter_map(|d| crossing(*d, [up, down])).any(|p| open(&self.walls[0], [up, p]) && open(&self.walls[1], [p, down]))
+    }
+
+    /// Los nodos por los que se va de `a` a `b`, si no se puede ir recto.
+    fn between(&self, a: (Point, bool), b: (Point, bool)) -> Vec<(Point, bool)> {
+        if self.clear(a, b) {
+            return Vec::new();
+        }
+        let n = self.nodes.len();
+        let near = |p: (Point, bool)| -> Vec<(usize, f32)> { (0..n).filter(|k| self.clear(p, self.nodes[*k])).map(|k| (k, far(p.0, self.nodes[k].0))).collect() };
+        let (starts, ends) = (near(a), near(b));
+        let all = starts.iter().flat_map(|s| ends.iter().map(move |e| (s.1 + self.steps[s.0 * n + e.0].0 + e.1, s.0, e.0)));
+        let Some((long, mut k, end)) = all.min_by(|p, q| p.0.total_cmp(&q.0)) else { return Vec::new() };
+        if long.is_infinite() {
+            return Vec::new();
+        }
+        let mut out = vec![self.nodes[k]];
+        while k != end {
+            k = self.steps[k * n + end].1;
+            out.push(self.nodes[k]);
+        }
+        out
+    }
+}
+
 /// Lo menos que mide el forjado entre el techo y el suelo de encima (m).
 pub const ROOF_M: f32 = 0.3;
 
@@ -283,7 +502,11 @@ fn clip<T: Copy>(poly: &[T], side: impl Fn(&T) -> f32, mix: impl Fn(&T, &T, f32)
 pub fn carve<T: Copy>(poly: &[T], holes: &[[Point; 4]], at: impl Fn(&T) -> Point, mix: impl Fn(&T, &T, f32) -> T) -> Option<Vec<Vec<T>>> {
     let mut whole = true;
     let mut left = vec![poly.to_vec()];
-    for hole in holes {
+    let span = |v: &mut dyn Iterator<Item = Point>| v.fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |r, p| [r[0].min(p[0]), r[1].min(p[1]), r[2].max(p[0]), r[3].max(p[1])]);
+    let all = span(&mut poly.iter().map(&at));
+    // Los que quedan lejos ni se miran.
+    let beside = |r: [f32; 4]| r[0] > all[2] || r[1] > all[3] || r[2] < all[0] || r[3] < all[1];
+    for hole in holes.iter().filter(|h| !beside(span(&mut h.iter().copied()))) {
         let turn = |k: usize| sub(hole[(k + 1) % 4], hole[k]);
         let area: f32 = (0..4).map(|k| hole[k][0] * hole[(k + 1) % 4][1] - hole[(k + 1) % 4][0] * hole[k][1]).sum();
         // Metros hacia dentro del lado `k`.
@@ -402,6 +625,76 @@ pub(crate) mod tests {
         assert!(spoil(&|u| u.clearance = 5.9, 0.0).contains("el techo asoma"));
         assert!(spoil(&|_| (), 1.0).contains("y el suelo está a 1.00"));
         assert!(spoil(&|u| u.axis[1][2] = -8.0, 0.0).contains("cuesta del 27 %"));
+    }
+
+    /// Paso a paso y rehaciendo el camino cada vez, como los agentes, se llega a todas partes sin tocar un
+    /// muro ni la barrera, y solo se cambia de altura por las bocas.
+    #[test]
+    fn walkers_go_round_the_parapets_and_in_by_the_mouths() {
+        for barrier in [false, true] {
+            let t = Tunnel::new(Underpass { barrier, ..bent() });
+            let ground = |p: [f32; 3]| match t.dip(p[0], p[2]) {
+                Some(d) if d.ceiling.is_none_or(|c| p[1] < c) => d.floor,
+                _ => 0.0,
+            };
+            let spots = [
+                [30.0, 0.0, 20.0],   // a un lado de la primera rampa
+                [30.0, 0.0, -20.0],  // al otro
+                [30.0, 0.0, 6.5],    // con la espalda en el pretil
+                [-15.0, 0.0, 1.0],   // delante de la boca
+                [78.0, 0.0, 25.0],   // encima del túnel
+                [95.0, 0.0, 70.0],   // al lado de la segunda rampa
+                [40.0, -4.0, 3.0],   // en la primera rampa, por la derecha
+                [40.0, -4.0, -3.0],  // y por la izquierda
+                [77.0, -6.0, 25.0],  // bajo techo
+                [83.0, -3.0, 70.0],  // en la segunda rampa
+                [40.0, -4.0, 5.9],   // pegado al muro, abajo
+            ];
+            assert!(t.detour([30.0, 0.0, 20.0], [50.0, 0.0, 25.0]).is_empty(), "sin nada en medio, recto");
+            for (n, from) in spots.into_iter().enumerate() {
+                for to in spots.into_iter().enumerate().filter(|(k, _)| *k != n).map(|(_, p)| p) {
+                    let (mut p, mut walked) = (from, 0.0);
+                    p[1] = ground(p);
+                    let mut settled = false;
+                    while far([p[0], p[2]], [to[0], to[2]]) > 0.06 {
+                        let next = t.detour(p, to).first().map_or([to[0], to[2]], |s| s.0);
+                        let d = sub(next, [p[0], p[2]]);
+                        let k = (0.05 / dot(d, d).sqrt().max(1e-6)).min(1.0);
+                        let was = t.holds(p);
+                        p = [p[0] + d[0] * k, p[1], p[2] + d[1] * k];
+                        p[1] = ground(p);
+                        if was != t.holds(p) {
+                            let mouth = far([p[0], p[2]], [0.0, 0.0]).min(far([p[0], p[2]], [80.0, 100.0]));
+                            assert!(mouth < 6.0 && p[1].abs() < 0.05, "de {from:?} a {to:?} salta en {p:?}");
+                        }
+                        // Se sale del muro en el que se estuviera, y no se vuelve a entrar en ninguno.
+                        let touches = if t.holds(p) {
+                            t.dip(p[0], p[2]).is_some_and(|_| t.place([p[0], p[2]], 0.0).is_some_and(|(.., off)| off.abs() > 5.8 || (barrier && off.abs() < 0.35)))
+                        } else {
+                            t.place([p[0], p[2]], WALL_M + 0.1).is_some_and(|(i, ..)| !t.is_covered(i))
+                        };
+                        settled |= !touches;
+                        let arriving = far([p[0], p[2]], [to[0], to[2]]) < 1.0;
+                        assert!(!touches || !settled || arriving, "de {from:?} a {to:?} atraviesa un muro en {p:?}");
+                        walked += 0.05;
+                        assert!(walked < 500.0, "de {from:?} a {to:?} se queda en {p:?}");
+                    }
+                    assert!((p[1] - ground([to[0], to[1], to[2]])).abs() < 0.1, "de {from:?} a {to:?} acaba a otra altura: {p:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_is_pushed_into_a_wall() {
+        let t = Tunnel::new(Underpass { barrier: true, ..bent() });
+        let stops = |from: [f32; 3], x: f32, z: f32| t.stops(from, [x, from[1], z]);
+        let (road, street, top) = ([40.0, -3.1, 1.0], [40.0, 0.9, 7.0], [62.0, 0.9, 0.0]);
+        assert!(!stops(road, 40.0, 2.0) && !stops(street, 40.0, 8.0) && !stops(top, 64.0, 0.0));
+        assert!(stops(road, 40.0, 0.2) && stops(road, 40.0, -1.0), "la barrera");
+        assert!(stops([40.0, -3.1, 5.0], 40.0, 6.1), "el muro, desde abajo");
+        assert!(stops(street, 40.0, 6.3) && stops(street, 40.0, 5.0), "el pretil, desde la calle");
+        assert!(stops(top, 60.2, 0.0), "el frente de la boca, desde encima");
     }
 
     fn area(p: &[Point]) -> f32 {

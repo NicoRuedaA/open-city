@@ -33,8 +33,7 @@ const CAM_PITCH_DRIVE: f32 = -0.13;
 const CAM_NITRO_M: f32 = 1.4;
 
 /// Vehículo que conduce el jugador (`None` = a pie).
-#[derive(Resource, Debug, Default, Clone, Copy)]
-pub struct Driving(pub Option<Entity>);
+pub use car_effects::Driving;
 
 #[derive(Component, Debug)]
 pub struct MainCamera {
@@ -76,7 +75,7 @@ impl Plugin for PlayerPlugin {
                     attach_player_visual,
                     cursor_grab,
                     toggle_camera_mode,
-                    (crate::boarding::enter_exit_vehicle, crate::boarding::leave_wreck, crate::boarding::right_overturned).chain(),
+                    (crate::boarding::enter_exit_vehicle, crate::boarding::leave_wreck, crate::boarding::thrown_off, crate::boarding::right_overturned).chain(),
                     (player_input, wade_through_hedges).chain(),
                     crate::respawn::settle,
                     interact,

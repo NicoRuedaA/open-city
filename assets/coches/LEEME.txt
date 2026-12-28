@@ -1,5 +1,0 @@
-Mete aquí tus coches: una carpeta por coche, con su ficha.toml dentro.
-Si los has bajado en un zip, descomprímelo aquí y abre el juego: ya circulan.
-Para saber por qué no sale uno:  cargo run -p city_tools -- validate coches --all
-Cómo hacer uno, qué es la ficha y quién lleva cada coche:  docs/COCHES.md
-Nada de lo que pongas en esta carpeta se guarda en git, salvo este archivo y grupos.toml.

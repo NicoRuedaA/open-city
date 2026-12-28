@@ -203,7 +203,7 @@ pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, 
     for zone in &city.zones {
         let y = if zone.is_free() { -0.048 } else { -0.026 };
         let graph = LaneGraph::of(zone);
-        for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 10.0) {
+        for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 10.0 && !l.below) {
             let mut s = 4.0;
             while s < lane.length - 4.0 {
                 let i = spots.len();

@@ -11,8 +11,8 @@ use crate::rocketbox::RocketboxAvatar;
 use bevy::app::AnimationSystems;
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
-use city_proto::cars::Seat;
-use city_render::car::CarGlass;
+use city_proto::cars::{CarFile, Rider, Seat};
+use city_render::car::{CarGlass, Leaning, LEAN_PIVOT_M};
 use city_render::car_models::RealCar;
 use std::collections::HashMap;
 
@@ -36,6 +36,35 @@ struct Cockpit {
 impl From<&Seat> for Cockpit {
     fn from(s: &Seat) -> Self {
         Self { hip: s.hip.into(), recline: s.recline, roof: s.roof, wheel: s.wheel.into(), rim: s.rim, rim_up: s.rim_up.into(), pedals: s.pedals.into() }
+    }
+}
+
+/// Dónde va quien conduce: dentro, al volante, o encima.
+enum Post {
+    Inside(Cockpit),
+    OnTop(Rider),
+}
+
+impl Post {
+    fn of(file: &CarFile) -> Option<Self> {
+        file.seat.as_ref().map(|s| Self::Inside(s.into())).or_else(|| file.rider.clone().map(Self::OnTop))
+    }
+
+    /// Dobla el cuerpo y devuelve dónde va la raíz del modelo respecto al vehículo.
+    fn pose(
+        &self,
+        root: Entity,
+        paunch: f32,
+        children: &Query<&Children>,
+        names: &Query<&Name>,
+        parents: &Query<&ChildOf>,
+        transforms: &mut Query<&mut Transform, Without<PlayerVisualRoot>>,
+    ) -> Option<Transform> {
+        match self {
+            Self::Inside(seat) => pose(root, seat, paunch, children, names, parents, transforms),
+            // El cuerpo se inclina con el patinete, desde el suelo.
+            Self::OnTop(rider) => ride(root, rider, paunch, children, names, parents, transforms).map(|t| t.with_translation(t.translation + Vec3::Y * LEAN_PIVOT_M)),
+        }
     }
 }
 
@@ -109,7 +138,7 @@ fn arc(from: Vec3, to: Vec3) -> Quat {
 pub(crate) fn sit(
     driving: Res<Driving>,
     cars: Query<&RealCar>,
-    cabin: Query<(), With<CarGlass>>,
+    cabin: Query<(), Or<(With<CarGlass>, With<Leaning>)>>,
     mut player: Query<(Entity, &mut Visibility), With<PlayerCharacter>>,
     mut visual: Query<(Entity, &mut Transform, &mut RocketboxAvatar), With<PlayerVisualRoot>>,
     children: Query<&Children>,
@@ -118,7 +147,7 @@ pub(crate) fn sit(
     mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
 ) {
     let (Ok((owner, mut seen)), Ok((root, mut at, mut avatar))) = (player.single_mut(), visual.single_mut()) else { return };
-    let car = driving.0.and_then(|e| Some((e, Cockpit::from(cars.get(e).ok()?.0.file.seat.as_ref()?))));
+    let car = driving.0.and_then(|e| Some((e, Post::of(&cars.get(e).ok()?.0.file)?)));
     if avatar.seated != car.is_some() {
         avatar.seated = car.is_some();
         // De pie otra vez: el modelo vuelve a colgar de los pies.
@@ -126,7 +155,7 @@ pub(crate) fn sit(
         at.rotation = Quat::IDENTITY;
     }
     let Some((car, seat)) = car else { return };
-    let Some(place) = pose(root, &seat, avatar.paunch(), &children, &names, &parents, &mut transforms) else {
+    let Some(place) = seat.pose(root, avatar.paunch(), &children, &names, &parents, &mut transforms) else {
         // Aún no ha cargado: mejor nadie que alguien de pie atravesando el techo.
         seen.set_if_neq(Visibility::Hidden);
         return;
@@ -145,15 +174,15 @@ fn sit_drivers(
     mut commands: Commands,
     drivers: Query<(Entity, &crate::drivers::AtWheel, &RocketboxAvatar)>,
     cars: Query<&RealCar>,
-    cabin: Query<(), With<CarGlass>>,
+    cabin: Query<(), Or<(With<CarGlass>, With<Leaning>)>>,
     children: Query<&Children>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
     mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
 ) {
     for (e, at, avatar) in &drivers {
-        let Some(seat) = cars.get(at.car).ok().and_then(|c| c.0.file.seat.as_ref()).map(Cockpit::from) else { continue };
-        let place = pose(e, &seat, avatar.paunch(), &children, &names, &parents, &mut transforms);
+        let Some(seat) = cars.get(at.car).ok().and_then(|c| Post::of(&c.0.file)) else { continue };
+        let place = seat.pose(e, avatar.paunch(), &children, &names, &parents, &mut transforms);
         // Hasta que carga, mejor nadie que alguien de pie atravesando el techo.
         commands.entity(e).insert(if place.is_some() { Visibility::Inherited } else { Visibility::Hidden });
         let (Some(place), Ok(car_at)) = (place, transforms.get(at.car).copied()) else { continue };
@@ -223,6 +252,81 @@ fn pose(
     Some(place)
 }
 
+/// Del tobillo a la suela (m).
+const SOLE_M: f32 = 0.10;
+
+/// Encima de un patinete: de pie (o sentado), con los pies donde pisan y las manos en el manillar. En una
+/// tabla, sin manillar y con un pie detrás del otro, va de lado y mira hacia delante.
+fn ride(
+    root: Entity,
+    rider: &Rider,
+    paunch: f32,
+    children: &Query<&Children>,
+    names: &Query<&Name>,
+    parents: &Query<&ChildOf>,
+    transforms: &mut Query<&mut Transform, Without<PlayerVisualRoot>>,
+) -> Option<Transform> {
+    let bones = Bones::read(root, children, names, transforms);
+    let (_, pelvis) = bones.get("Pelvis")?;
+    let (head_e, head) = bones.get("Head")?;
+    let feet = rider.feet.map(Vec3::from);
+    let along = feet[1] - feet[0];
+    let sideways = rider.hands.is_none() && along.z.abs() > along.x.abs();
+    let face = Quat::from_rotation_y(if sideways { -std::f32::consts::FRAC_PI_2 * along.z.signum() } else { 0.0 });
+    let turn = |g: &GlobalTransform| face * g.rotation();
+    let mut legs = Vec::new();
+    for side in ["L", "R"] {
+        legs.push([bones.get(&format!("{side} Thigh"))?, bones.get(&format!("{side} Calf"))?, bones.get(&format!("{side} Foot"))?, bones.get(&format!("{side} Toe0"))?]);
+    }
+    let mut hip = Vec3::from(rider.hip);
+    if let (false, Some(bar)) = (rider.sits, rider.hands) {
+        // Con el manillar pegado al cuerpo, se echa atrás lo que pida la barriga.
+        hip.z = hip.z.max((bar[0][2] + bar[1][2]) / 2.0 + 0.2 + paunch * 0.5);
+    }
+    if !rider.sits {
+        // Quien tiene las piernas cortas no se queda flotando: baja hasta pisar.
+        for (leg, foot) in legs.iter().zip(feet) {
+            let [thigh, calf, ankle, _] = leg.each_ref().map(|b| b.1.translation());
+            let reach = (thigh.distance(calf) + calf.distance(ankle)) * 0.985;
+            let from = face * (thigh - pelvis.translation());
+            let flat = (hip + from - foot).with_y(0.0).length();
+            hip.y = hip.y.min(foot.y + SOLE_M + (reach * reach - flat * flat).max(0.0).sqrt() - from.y);
+        }
+    }
+    let place = Transform::from_translation(hip - face * pelvis.translation()).with_rotation(face);
+    let spot = |g: &GlobalTransform| place.transform_point(g.translation());
+    let parent_turn = |e: Entity| parents.get(e).ok().and_then(|p| bones.at.get(&p.parent())).map(turn);
+    let mut wanted: Vec<(Entity, Quat)> = Vec::new();
+    for ((leg, foot), x) in legs.iter().zip(feet).zip([-1.0f32, 1.0]) {
+        let [(thigh_e, thigh), (calf_e, calf), (foot_e, ankle), (_, toe)] = leg;
+        let (a, b, c) = (spot(thigh), spot(calf), spot(ankle));
+        let pole = face * Vec3::new(x * 0.2, if rider.sits { 0.8 } else { 0.0 }, -1.0);
+        let (bend, sole) = knee(a, foot + Vec3::Y * SOLE_M, a.distance(b), b.distance(c), pole);
+        let up = arc(b - a, bend - a) * turn(thigh);
+        let shin = arc(up * turn(thigh).inverse() * (c - b), sole - bend) * up * turn(thigh).inverse() * turn(calf);
+        wanted.push((*thigh_e, parent_turn(*thigh_e)?.inverse() * up));
+        wanted.push((*calf_e, up.inverse() * shin));
+        // La planta, plana: del tobillo a la punta se baja lo mismo que de pie.
+        let step = toe.translation() - ankle.translation();
+        let tread = face * Vec3::new(x * 0.02, step.y, -step.with_y(0.0).length());
+        wanted.push((*foot_e, shin.inverse() * arc(spot(toe) - c, tread) * turn(ankle)));
+    }
+    if sideways {
+        wanted.push((head_e, parent_turn(head_e)?.inverse() * face.inverse().slerp(Quat::IDENTITY, 0.25) * turn(&head)));
+    }
+    for (e, rot) in wanted {
+        if let Ok(mut t) = transforms.get_mut(e) {
+            t.rotation = rot;
+        }
+    }
+    if let Some([left, right]) = rider.hands {
+        // Puños de través: los nudillos al frente y el índice hacia dentro.
+        let grips = [(1.0f32, right), (-1.0, left)].map(|(x, at)| [place.compute_affine().inverse().transform_point3(at.into()), Vec3::new(0.0, -0.25, -1.0).normalize(), Vec3::X * -x]);
+        crate::weapon::hold_fixed(root, grips, paunch, children, names, parents, transforms);
+    }
+    Some(place)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,9 +374,48 @@ mod tests {
     }
 
     #[test]
+    fn a_rider_stands_on_the_deck_and_holds_the_bar() {
+        // Un patinete con manillar y una tabla de una rueda, donde se va de lado.
+        let scooter = serde_json::json!({ "cadera": [0.0, 0.31, 0.1], "pies": [[-0.03, -0.61, -0.05], [0.03, -0.61, 0.12]], "manos": [[-0.16, 0.35, -0.23], [0.16, 0.35, -0.23]] });
+        let board = serde_json::json!({ "cadera": [0.0, 0.31, 0.0], "pies": [[0.0, -0.58, -0.29], [0.0, -0.58, 0.29]] });
+        for (which, rider) in [("patinete", scooter), ("tabla", board)] {
+            let file: CarFile = serde_json::from_value(serde_json::json!({ "nombre": "P", "conduce_como": "patinete", "autor": "yo", "licencia": "CC0-1.0", "montado": rider })).unwrap();
+            let r = file.rider.clone().unwrap();
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, TransformPlugin)).init_resource::<Driving>().add_systems(PostUpdate, sit.before(TransformSystems::Propagate));
+            let root = skeleton(&mut app);
+            let player = app.world_mut().spawn((PlayerCharacter, Transform::from_xyz(3.0, 1.0, 5.0), Visibility::Hidden)).id();
+            app.world_mut().entity_mut(root).insert(ChildOf(player));
+            let at = Transform::from_xyz(40.0, 0.75, -20.0).with_rotation(Quat::from_rotation_y(1.1));
+            let car = app.world_mut().spawn((RealCar(std::sync::Arc::new(city_proto::cars::Car { id: which.into(), file, tuning: default() })), at)).id();
+            app.world_mut().spawn((Leaning::default(), Transform::from_xyz(0.0, -LEAN_PIVOT_M, 0.0), ChildOf(car)));
+            app.world_mut().resource_mut::<Driving>().0 = Some(car);
+            app.update();
+            app.update();
+            let mut q = app.world_mut().query::<(&Name, &GlobalTransform)>();
+            let seen: HashMap<String, Vec3> = q.iter(app.world()).map(|(n, g)| (n.trim_start_matches("Bip01 ").to_string(), at.compute_affine().inverse().transform_point3(g.translation()))).collect();
+            for (s, foot) in ["L", "R"].into_iter().zip(r.feet) {
+                let ankle = seen[&format!("{s} Foot")];
+                assert!(ankle.distance(Vec3::from(foot) + Vec3::Y * SOLE_M) < 0.03, "{which}: pie {s} en {ankle}");
+            }
+            assert!(seen["Head"].y > 0.8, "{which}: va de pie, {}", seen["Head"]);
+            let toe = seen["L Toe0"] - seen["L Foot"];
+            match r.hands {
+                Some(hands) => {
+                    assert!(toe.z < -0.1, "{which}: mira al frente, {toe}");
+                    for (s, bar) in ["L", "R"].into_iter().zip(hands) {
+                        assert!(seen[&format!("{s} Hand")].distance(bar.into()) < 0.13, "{which}: mano {s} en {}", seen[&format!("{s} Hand")]);
+                    }
+                }
+                None => assert!(toe.x > 0.1, "{which}: va de lado, {toe}"),
+            }
+        }
+    }
+
+    #[test]
     fn the_driver_sits_with_hands_on_the_wheel_and_stands_up_again() {
-        // Las fichas de los coches que sabe convertir `tools/coches`.
-        let fichas = city_proto::cars::car_dirs(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/coches/fichas"));
+        // Las fichas de los coches que sabe convertir `coches/tools`.
+        let fichas = city_proto::cars::car_dirs(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches/tools/fichas"));
         assert!(fichas.len() >= 10);
         for dir in fichas {
             let kind = RealCar(std::sync::Arc::new(city_proto::cars::Car::read(&dir).unwrap()));

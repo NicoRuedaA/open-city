@@ -77,6 +77,13 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
     for (zone, layout) in city.zones.iter().zip(&layouts) {
         let name = format!("d{}_{}.toml", zone.coord.x, zone.coord.z);
         out.extend(layout.problems(zone).into_iter().map(|p| format!("{name}: {p}")));
+        for lane in LaneGraph::of(zone).lanes.iter().filter(|l| l.below) {
+            // A la vista de los muros: por donde no hay paso, la calle ya va por el suelo.
+            let tight = (0..=(lane.length / 0.5) as i32).map(|k| lane.pose_at(k as f32 * 0.5).0).filter_map(|p| Some((city.dip(p[0], p[1])?.room, p))).min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((room, p)) = tight.filter(|t| t.0 < 1.1) {
+                out.push(format!("{name}: un carril pasa a {room:.2} m del muro, la acera o la barrera del paso inferior en ({:.1}, {:.1}); como poco, 1,1", p[0], p[1]));
+            }
+        }
         for (folder, _, outline) in buildings.iter().filter(|b| b.1 == zone.coord) {
             // Lo que asoma por el borde del distrito da a otra calle, y 40 cm no se notan.
             if let Some((p, what)) = outline.iter().filter(|p| zone.gap([p.x, p.y]) == 0.0).find_map(|p| layout.blocked(*p, -0.4).map(|w| (p, w))) {
@@ -129,6 +136,7 @@ fn slopes(city: &City, relief: &Relief) -> Vec<String> {
         let steepest = LaneGraph::of(zone)
             .lanes
             .iter()
+            .filter(|l| !l.below)
             .flat_map(|l| {
                 (0..=(l.length / 2.0) as i32).map(|i| {
                     let (p, d) = l.pose_at(i as f32 * 2.0);

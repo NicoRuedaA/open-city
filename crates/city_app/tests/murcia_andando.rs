@@ -23,7 +23,7 @@ fn app(feet: Vec3) -> App {
             let city = murcia();
             let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
             assert!(!hollows.is_empty(), "el río va hundido");
-            city_physics::spawn_ground(&mut commands, city.relief.as_ref(), &hollows);
+            city_physics::spawn_ground(&mut commands, city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows);
             for p in city.zones.iter().flat_map(|z| z.pieces()) {
                 match p {
                     Piece::Model { at: [x, z], y, yaw_deg, scale, solid, absolute, .. } => {

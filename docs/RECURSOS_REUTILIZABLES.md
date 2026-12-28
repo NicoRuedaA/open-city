@@ -88,6 +88,6 @@ No hay ningún plugin específico de Bevy, Rust para juegos ni Blender. Instalad
 | 7.1 | Mixamo descartado para el repositorio. |
 | 7.2 | Personajes: Quaternius (parte gratuita, CC0) + Mesh2Motion (CC0) + MPFB2 (assets base CC0). |
 | 7.3 | Bonsai (BIM) solo como prueba sobre el edificio piloto: medir la conversión al contrato `.glb` (documento 04 §5) y los triángulos antes de adoptarlo. |
-| 7.4 | Excluida la geometría derivada de OpenStreetMap (ODbL). |
+| 7.4 | Excluida la geometría derivada de OpenStreetMap (ODbL). **Cambiada el 2026-12-28**: se admite en ciudades publicadas enteras como `ODbL-1.0` ([FUENTES_Y_LICENCIAS.md](FUENTES_Y_LICENCIAS.md)). |
 | 7.5 | Licencias de assets admitidas: solo CC0-1.0 y CC-BY-4.0 (README). |
 | 7.6 | No se instala `context7`: se verifica en crates.io y docs.rs. |

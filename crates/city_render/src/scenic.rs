@@ -32,6 +32,37 @@ pub(crate) fn dress(mut commands: Commands, new: Query<Entity, Added<Mesh3d>>, p
     }
 }
 
+/// Desde dónde se encienden las luces de una casa del decorado (m).
+const LIT_M: f32 = 38.0;
+
+/// Luz de un piso de una casa en la que se entra ([`city_proto::rooms`]).
+#[derive(Component)]
+pub(crate) struct RoomLight;
+
+pub(crate) fn room_lights(commands: &mut Commands, rooms: &[city_proto::rooms::Room]) {
+    for room in rooms {
+        let [x, z] = [0, 1].map(|k| room.corners.iter().map(|c| c[k]).sum::<f32>() / 4.0);
+        let reach = room.corners.iter().map(|c| (c[0] - x).hypot(c[1] - z)).fold(0.0, f32::max);
+        for y in &room.floors {
+            commands.spawn((
+                Name::new("luz de una casa"),
+                RoomLight,
+                PointLight { color: Color::srgb(1.0, 0.93, 0.82), intensity: 160_000.0, range: reach + 2.5, radius: 0.3, shadow_maps_enabled: false, ..default() },
+                Transform::from_xyz(x, y + 2.3, z),
+                Visibility::Hidden,
+            ));
+        }
+    }
+}
+
+/// Solo cuentan las de las casas que se tienen al lado.
+pub(crate) fn light_rooms(eyes: Query<&GlobalTransform, With<Camera3d>>, mut lights: Query<(&Transform, &mut Visibility), With<RoomLight>>) {
+    for (at, mut vis) in &mut lights {
+        let near = eyes.iter().any(|e| e.translation().distance_squared(at.translation) < LIT_M * LIT_M);
+        vis.set_if_neq(if near { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
 /// Media anchura del mar (m): llega a donde deja de ver la cámara.
 const REACH_M: f32 = 15_000.0;
 /// Metros que ocupa el dibujo de las olas.
@@ -72,6 +103,22 @@ pub(crate) fn roll(time: Res<Time>, seas: Query<&MeshMaterial3d<StandardMaterial
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// De lejos, las luces de las casas no cuentan.
+    #[test]
+    fn rooms_are_lit_only_from_nearby() {
+        let mut app = App::new();
+        let room = city_proto::rooms::Room { name: "Prueba".into(), corners: [[0.0, 0.0], [8.0, 0.0], [8.0, 6.0], [0.0, 6.0]], floors: vec![1.0, 5.0], door: [[2.0, -1.0], [2.0, 1.0]], stairs: None };
+        app.add_systems(Startup, move |mut commands: Commands| room_lights(&mut commands, std::slice::from_ref(&room)));
+        app.add_systems(Update, light_rooms);
+        let eye = app.world_mut().spawn((Camera3d::default(), GlobalTransform::from_xyz(4.0, 2.0, -10.0))).id();
+        app.update();
+        let lit = |app: &mut App| app.world_mut().query::<(&RoomLight, &Visibility)>().iter(app.world()).filter(|l| *l.1 != Visibility::Hidden).count();
+        assert_eq!(lit(&mut app), 2);
+        app.world_mut().entity_mut(eye).insert(GlobalTransform::from_xyz(4.0, 2.0, -60.0));
+        app.update();
+        assert_eq!(lit(&mut app), 0);
+    }
 
     /// Solo cambian las mallas que cuelgan de un modelo de fondo.
     #[test]

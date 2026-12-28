@@ -1101,7 +1101,7 @@ fn walk(
     for (e, mut p, mut t, panic) in &mut peds {
         // Nadie dentro de un coche, ni parado ni esperando ruta.
         if p.placed {
-            t.translation = capsule_push(t.translation, &capsules);
+            t.translation = crate::city::pushed(t.translation, capsule_push(t.translation, &capsules));
         }
         // Testigo parado mirando, salvo en pánico: huye mientras avisa.
         // Agachado en pánico: no se mueve hasta levantarse.
@@ -1130,8 +1130,12 @@ fn walk(
                         let seed = p.next_seed();
                         let ang = (seed % 628) as f32 / 100.0;
                         let r = radius_m * 0.45 * ((seed >> 10) % 100) as f32 / 100.0;
-                        let to = [center[0] + ang.cos() * r, center[1], center[2] + ang.sin() * r];
-                        p.route = vec![from, to];
+                        // Si se le vio por última vez dentro de una casa, casi todos entran a mirar.
+                        let to = match crate::city::current().room_at(center[0], center[2]) {
+                            Some(room) if seed % 3 != 0 => room.spot(((seed >> 4) % 100) as f32 / 100.0, ((seed >> 12) % 100) as f32 / 100.0, center[1]),
+                            _ => crate::city::current().open_spot([center[0] + ang.cos() * r, center[1], center[2] + ang.sin() * r]),
+                        };
+                        p.route = crate::city::way(from, to);
                         p.next = 1;
                         p.rest_s = 0.5;
                     }
@@ -1139,7 +1143,7 @@ fn walk(
                         if (Vec3::from_array(from) - Vec3::from_array(to)).with_y(0.0).length() < 1.2 {
                             p.done = true;
                         } else {
-                            p.route = vec![from, to];
+                            p.route = crate::city::way(from, to);
                             p.next = 1;
                             p.rest_s = 0.5;
                         }
@@ -1214,7 +1218,7 @@ fn walk(
         // La ruta puede cruzar donde hay un coche aparcado o una patrulla:
         // se rodea deslizándose por su cápsula, no se atraviesa.
         if p.placed {
-            t.translation = capsule_push(t.translation, &capsules);
+            t.translation = crate::city::pushed(t.translation, capsule_push(t.translation, &capsules));
         }
         if street {
             t.translation = crate::city::on_ground(t.translation, HALF_HEIGHT * t.scale.y);

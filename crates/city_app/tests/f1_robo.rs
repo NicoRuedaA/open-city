@@ -6,7 +6,7 @@ use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use city_app::blast::Wreck;
-use city_app::boarding::{enter_exit_vehicle, leave_wreck, right_overturned};
+use city_app::boarding::{enter_exit_vehicle, leave_wreck, right_overturned, thrown_off};
 use city_app::driving::VehicleDamage;
 use city_app::player::{CameraMode, Driving, Notice};
 use city_app::traffic::{AiCar, Traffic, CAR_HEIGHT};
@@ -35,7 +35,7 @@ fn street(size: Vec3, y: f32, feet: Vec3) -> (App, Entity, Transform) {
         .add_message::<Crime>()
         .add_message::<city_app::drivers::Carjacked>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 60.0)))
-        .add_systems(Update, (enter_exit_vehicle, leave_wreck, right_overturned).chain());
+        .add_systems(Update, (enter_exit_vehicle, leave_wreck, thrown_off, right_overturned).chain());
     let sim = TrafficSim::new(streets(), 1, 7);
     let (id, (c, d)) = (sim.vehicles[0].id, sim.pose(&sim.vehicles[0]));
     app.insert_resource(Traffic(vec![sim]));
@@ -151,4 +151,52 @@ fn an_overturned_car_rights_itself() {
         assert!((t.rotation * Vec3::Y).y > 0.98 && v.length() < 0.5, "giro {roll}: {:?}", t.rotation * Vec3::Y);
         assert!((t.translation.y - VehicleSpec::CAR.rest_y_m).abs() < 0.1, "altura {}", t.translation.y);
     }
+}
+
+/// En patinete, un golpe seco tira al jugador y le quita vida; frenar, no.
+#[test]
+fn a_hard_hit_throws_the_player_off_a_scooter() {
+    let size = VehicleSpec::SCOOTER.size_m.with_y(CAR_HEIGHT);
+    let (mut app, scooter, at) = street(size, CAR_HEIGHT / 2.0, Vec3::new(-1.0, 0.0, 0.0));
+    app.init_resource::<city_app::hud::PlayerHealth>();
+    app.world_mut().entity_mut(scooter).insert(city_app::driving::Character(VehicleSpec::SCOOTER));
+    press_f(&mut app);
+    run(&mut app, 30);
+    assert_eq!(driven(&app), Some(scooter), "se sube");
+    let fwd = at.rotation * Vec3::NEG_Z;
+    for v in [2.0, 4.0, 6.0, 4.0, 3.0] {
+        app.world_mut().get_mut::<LinearVelocity>(scooter).unwrap().0 = fwd * v;
+        app.update();
+    }
+    assert_eq!(driven(&app), Some(scooter), "frenando sigue encima");
+    app.world_mut().get_mut::<LinearVelocity>(scooter).unwrap().0 = fwd * 6.0;
+    app.update();
+    app.world_mut().get_mut::<LinearVelocity>(scooter).unwrap().0 = Vec3::ZERO;
+    app.update();
+    assert_eq!(driven(&app), None, "se cae");
+    let hp = app.world().resource::<city_app::hud::PlayerHealth>().hp;
+    assert!((60.0..99.0).contains(&hp), "vida {hp}");
+}
+
+/// Un camión que circula se roba en marcha: se queda en el suelo, sigue rodando sin saltos y obedece.
+#[test]
+fn a_moving_truck_is_stolen_without_a_jolt() {
+    let truck = VehicleSpec::TRUCK.fitted(Vec3::new(2.5, 3.6, 9.0));
+    let (mut app, e, at) = street(Vec3::new(2.5, 3.6, 9.0), 1.8, Vec3::new(-1.7, 0.0, -2.5));
+    app.world_mut().entity_mut(e).insert(city_app::driving::Character(truck));
+    app.world_mut().resource_mut::<Traffic>().0[0].vehicles[0].v = 5.0;
+    press_f(&mut app);
+    assert_eq!(driven(&app), Some(e), "sube");
+    assert_eq!(*app.world().get::<VehicleSpec>(e).unwrap(), truck);
+    let fwd = at.rotation * Vec3::NEG_Z;
+    for i in 0..60 {
+        app.update();
+        let (t, v) = state(&app, e);
+        assert!((t.translation.y - truck.rest_y_m).abs() < 0.12 && (t.rotation * Vec3::Y).y > 0.99, "{i}: altura {} de {}", t.translation.y, truck.rest_y_m);
+        assert!((1.5..5.6).contains(&v.dot(fwd)) && v.y.abs() < 0.6, "{i}: velocidad {v}");
+    }
+    app.world_mut().get_mut::<VehicleIntent>(e).unwrap().throttle = 1.0;
+    run(&mut app, 240);
+    let (t, v) = state(&app, e);
+    assert!(v.dot(t.rotation * Vec3::NEG_Z) > 8.0 && (t.rotation * Vec3::Y).y > 0.98, "acelera derecho: {v}");
 }

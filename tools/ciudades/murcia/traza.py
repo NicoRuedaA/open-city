@@ -62,7 +62,7 @@ NODES = {
     (0, -1): {"limite-gran-via": (129.5, 0), "gran-via-60": (120.7, -60), "gran-via-112": (112.1, -112), "gran-via-165": (106.2, -165), "gran-via-210": (104.5, -210), "gran-via-norte": (102.9, -252)},
     (1, -1): dict(zip(("baquero", "pinares", "seiquer-200", "seiquer-165", "seiquer-130", "seiquer-105", "seiquer-80", "cetina"), SEIQUER[1:-1])),
 }
-# La avenida del río y la Gran Vía siguen en el cuadrado de al lado: mismo nudo y mismos carriles.
+# La avenida del río y la Gran Vía siguen en el cuadrado de al lado: mismos carriles y, en city.toml, un [[link]] entre los dos nudos.
 STREETS = {
     (0, 0): [("Plano de San Francisco y avenida Teniente Flomesta", ["plano", "plano-70", "jara", "plano-120", "martinez-tornel", "glorieta", "glorieta-212", "limite-rio"], [0, 3, 3, 3, 12, 3, 3, 3], [1.6, 4.2], 11),
              ("Gran Vía Salzillo", ["martinez-tornel", "gran-via-plaza", "gran-via-118", "madre-de-dios", "limite-gran-via"], [31, 3, 3, 9, 3], [1.8, 5.0], 11),

@@ -19,7 +19,7 @@ tools/trailer/monta.py <carpeta> --letra Anton-Regular.ttf   # monta trailer-hor
 
 El modo de grabación está en `crates/city_app/src/film.rs` (`OC_RODAJE`).
 
-El coche del tráiler es el BMW de `assets/coches/`, que **es de un juego comercial**, igual que su dibujo. La
+El coche del tráiler es el BMW de `coches/listos/`, que **es de un juego comercial**, igual que su dibujo. La
 matrícula (6767 SVN) es inventada y va en su `atlas.ktx2`; `convierte.py` vuelve a poner la original, guardada en
 `atlas-matricula-original.ktx2`. Para una versión sin esos coches, graba con `rueda.py --coches-propios`.
 

@@ -7,21 +7,65 @@ use city_types::DistrictCoord;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use city_proto::city::{current, City, Network, Point, Zone};
+pub use city_proto::city::{current, City, Point, Zone};
 
 /// Distrito en el que cae `p`, o el más cercano.
 pub fn zone(p: Vec3) -> usize {
     current().nearest_zone([p.x, p.z])
 }
 
-/// Red de calles de `p`: su número en `Traffic`.
-pub fn network(p: Vec3) -> usize {
-    current().network_at([p.x, p.z])
+/// Red de tráfico de `p`: su número en `Traffic`. Los distritos unidos por calles comparten red.
+pub fn net(p: Vec3) -> usize {
+    current().network_of(zone(p))
+}
+
+/// ¿Está `p` dentro de un paso inferior, con la calle encima?
+pub fn is_below(p: Vec3) -> bool {
+    current().is_below(p.x, p.y, p.z)
+}
+
+/// Metros en el plano de `a` a `b`. De un paso inferior a la calle de encima no se llega andando en
+/// línea recta: cuenta como lejos.
+pub fn apart(a: Vec3, b: Vec3) -> f32 {
+    const LEVEL_M: f32 = 60.0;
+    a.xz().distance(b.xz()) + if is_below(a) == is_below(b) { 0.0 } else { LEVEL_M }
+}
+
+/// Punto de un carril, a la altura de su calzada.
+pub fn on_lane(lane: &city_sim::traffic::Lane, [x, z]: Point) -> Vec3 {
+    Vec3::new(x, if lane.below { current().ground_below(x, z) } else { current().ground(x, z) }, z)
 }
 
 /// ¿Está `p` en un distrito de calles a mano? Ahí no hay mapa de aceras: se anda en línea recta.
 pub fn is_free(p: Vec3) -> bool {
     current().is_free_at(p.x, p.z)
+}
+
+/// Camino a pie de `from` a `to` donde se anda en línea recta ([`City::way`]).
+pub fn way(from: [f32; 3], to: [f32; 3]) -> Vec<[f32; 3]> {
+    current().way(from, to)
+}
+
+/// Dónde acaba alguien a quien empujan ([`City::pushed`]).
+pub fn pushed(from: Vec3, to: Vec3) -> Vec3 {
+    current().pushed(from.to_array(), to.to_array()).into()
+}
+
+/// ¿Se ven, sin una pared de una casa del decorado por medio?
+pub fn in_sight(a: [f32; 3], b: [f32; 3]) -> bool {
+    city_proto::rooms::in_sight(&current().rooms, a, b)
+}
+
+/// ¿Se está en `spot` como en `foot`: los dos en la calle, o en la misma casa del decorado y en el mismo
+/// piso? Un peldaño no vale.
+pub fn same_floor(spot: Vec3, foot: Vec3) -> bool {
+    const STEP_M: f32 = 0.3;
+    let room = |p: Vec3| current().room_at(p.x, p.z);
+    match (room(spot), room(foot)) {
+        (None, None) => true,
+        (Some(a), Some(b)) => std::ptr::eq(a, b) && (a.ground_near(spot.x, foot.y, spot.z) - foot.y).abs() < STEP_M,
+        _ => false,
+    }
 }
 
 /// Distrito en cuadrícula, el que tiene mapa de aceras. Sin él, el primero, donde nadie lo usa.
@@ -31,12 +75,13 @@ pub fn walk_district() -> DistrictCoord {
 
 /// Punto del plano a `y` metros del suelo.
 pub fn spot(p: Point, y: f32) -> Vec3 {
-    Vec3::new(p[0], ground([p[0], 0.0, p[1]].into()) + y, p[1])
+    Vec3::new(p[0], current().ground(p[0], p[1]) + y, p[1])
 }
 
-/// Altura del suelo de la ciudad bajo `p` (0 en una llana). No cuenta lo construido encima.
+/// Altura del suelo de la ciudad bajo `p` (0 en una llana). No cuenta lo construido encima. La altura
+/// de `p` solo importa donde hay dos suelos: dentro de un paso inferior es el de su calzada.
 pub fn ground(p: Vec3) -> f32 {
-    current().ground(p.x, p.z)
+    current().ground_near(p.x, p.y, p.z)
 }
 
 /// `p`, a `y` metros del suelo que tiene debajo.
@@ -46,7 +91,7 @@ pub fn on_ground(p: Vec3, y: f32) -> Vec3 {
 
 /// Hacia dónde mira el suelo en `p`.
 pub fn up(p: Vec3) -> Vec3 {
-    let [east, south] = current().slope(p.x, p.z);
+    let [east, south] = current().slope_near(p.x, p.y, p.z);
     if east == 0.0 && south == 0.0 { Vec3::Y } else { Vec3::new(-east, 1.0, -south).normalize() }
 }
 
@@ -72,7 +117,8 @@ pub fn assets_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
-/// Deja cargar los ficheros de la ciudad como `ciudad://…`. Va antes que los del motor.
+/// Deja cargar los ficheros de la ciudad como `ciudad://…` y los coches como `coches://…`. Va antes que los
+/// del motor.
 pub struct CityFilesPlugin(pub PathBuf);
 
 impl Default for CityFilesPlugin {
@@ -84,6 +130,7 @@ impl Default for CityFilesPlugin {
 impl Plugin for CityFilesPlugin {
     fn build(&self, app: &mut App) {
         app.register_asset_source(city_render::plaza::CITY_SOURCE, AssetSourceBuilder::platform_default(&self.0.to_string_lossy(), None));
+        app.register_asset_source(car_files::SOURCE, AssetSourceBuilder::platform_default(&assets_dir().join("..").join(car_files::DIR).to_string_lossy(), None));
     }
 }
 

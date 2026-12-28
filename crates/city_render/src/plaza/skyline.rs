@@ -149,7 +149,9 @@ fn house(walls: &mut Shape, plain: &mut Shape, tf: Transform, w: f32, d: f32, fl
 /// Suelo o mar hasta el horizonte y, si la ciudad los pide, casas y montes.
 pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>, sea: Option<&Sea>, hollows: &[Vec<Vec2>]) {
     if let Some(sea) = sea {
-        b.commands.spawn((super::PlazaPiece, crate::scenic::sea(b.meshes, b.materials, b.assets, sea.level, &[])));
+        // El mar pasa por debajo de la ciudad: que no inunde los pasos inferiores.
+        let holes: Vec<_> = b.city.tunnels.iter().flat_map(|t| t.sections().map(|i| t.quad(i, 0.3))).collect();
+        b.commands.spawn((super::PlazaPiece, crate::scenic::sea(b.meshes, b.materials, b.assets, sea.level, &holes)));
         return;
     }
     // `near`: entre los distritos y la llanura, el suelo del relieve.

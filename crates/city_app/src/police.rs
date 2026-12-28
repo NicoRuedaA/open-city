@@ -67,6 +67,7 @@ use crate::witness::{Alert, CooldownHold, WitnessConfig};
 use avian3d::prelude::{Collider, ColliderDisabled, LinearVelocity, RigidBody, RigidBodyDisabled};
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
+use city_physics::vehicle::VehicleSpec;
 use city_physics::vehicle::{Vehicle, CHASSIS_SIZE_M};
 use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use city_sim::witness::{EYE_HEIGHT_M, MAX_ALERT_LEVEL};
@@ -330,7 +331,7 @@ pub struct CarVisual {
 }
 
 /// Grupos de patrullas (docs/COCHES.md) para esas estrellas, por orden de preferencia.
-fn patrol_groups(level: u8) -> [String; 2] {
+pub(crate) fn patrol_groups(level: u8) -> [String; 2] {
     [format!("policia_{}", level.clamp(1, 5)), "policia".into()]
 }
 
@@ -360,7 +361,7 @@ impl CarVisual {
     fn spawn_from(&self, p: &mut ChildSpawnerCommands, groups: &[String], seed: usize) {
         if let (Some(real), Some(kind)) = (self.real.as_ref(), self.resolve(groups, seed)) {
             if let Some(paint) = self.real_paint.get(kind.name()) {
-                real.spawn(p, &kind, paint);
+                real.spawn(p, &kind, paint, 0.0);
                 let beacons = real.beacons(&kind);
                 if beacons.len() >= 2 {
                     for (first, at) in [(true, beacons[0]), (false, beacons[1])] {
@@ -388,9 +389,19 @@ impl CarVisual {
 
     /// Patrulla para un control de carretera: ligera a 3 estrellas, pesada a 4–5.
     pub fn spawn_roadblock(&self, p: &mut ChildSpawnerCommands, level: u8, seed: usize) {
-        let group = if level >= 4 { "policia_control_pesado" } else { "policia_control" };
-        self.spawn_from(p, &[group.into(), "policia".into()], seed);
+        self.spawn_from(p, &roadblock_groups(level), seed);
     }
+
+    /// `spec` con las medidas del modelo que saldrá con esos grupos y ese número.
+    pub fn fit(&self, spec: VehicleSpec, groups: &[String], seed: usize) -> VehicleSpec {
+        self.resolve(groups, seed).and_then(|kind| self.real.as_ref()?.size(&kind)).map_or(spec, |s| spec.sized(s.x, s.z))
+    }
+}
+
+/// Grupos de los que salen las patrullas de un control, por orden.
+pub fn roadblock_groups(level: u8) -> [String; 2] {
+    let group = if level >= 4 { "policia_control_pesado" } else { "policia_control" };
+    [group.into(), "policia".into()]
 }
 
 pub struct PolicePlugin;
@@ -444,16 +455,16 @@ fn xz(v: Vec3) -> [f32; 2] {
 
 /// Punto de acera más cercano a la puerta derecha del coche (pies): la calzada no es parte de la
 /// red peatonal (`city_sim::pednav::street_input`).
-fn side_point(t: &Transform, sim: usize) -> [f32; 3] {
-    door_point(t, sim, 1.0)
+fn side_point(t: &Transform) -> [f32; 3] {
+    door_point(t, 1.0)
 }
 
 /// Como [`side_point`], por la puerta derecha (`side` 1) o izquierda (−1).
-fn door_point(t: &Transform, sim: usize, side: f32) -> [f32; 3] {
+fn door_point(t: &Transform, side: f32) -> [f32; 3] {
     let right = t.rotation * Vec3::X;
     let p = t.translation + right * side * (VEHICLE_WIDTH_M / 2.0 + 0.6);
     let p = [p.x, city::ground(p), p.z];
-    if city::current().zones[sim].is_free() {
+    if city::is_free(t.translation) {
         // Distrito libre: sin red peatonal de parcelas; junto al coche.
         return p;
     }
@@ -475,7 +486,7 @@ fn recall_crew(car: &PoliceCar, car_t: &Transform, police: &mut Query<(Entity, &
     for e in &car.crew_out {
         if let Ok((_, mut p, ..)) = police.get_mut(*e) {
             release_door(&mut p, holds);
-            p.task = Task::Return { to: side_point(car_t, car.sim), sent: false };
+            p.task = Task::Return { to: side_point(car_t), sent: false };
             p.next = p.route.len();
             p.rest_s = 0.0;
         }
@@ -532,10 +543,10 @@ fn dispatch(
             kit.note_lamps(&mut commands);
             let mut real_paint = HashMap::new();
             let real = assets.as_deref().map(|srv| {
-                let (loaded, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &city::current().root, true, srv, &mut materials);
+                let (mut loaded, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &city::current().root, true, srv, &mut materials);
                 notes.iter().for_each(|n| warn!("{n}"));
-                loaded.note_lamps(&mut commands);
-                for kind in loaded.all() {
+                for kind in loaded.all().collect::<Vec<_>>() {
+                    loaded.ready(&kind, &mut commands, &mut materials);
                     let paint = loaded.paint(&kind, kind.0.file.tint(0, [1.0; 3]), &mut materials);
                     real_paint.insert(kind.name().to_owned(), paint);
                 }
@@ -617,8 +628,9 @@ fn dispatch(
         }
     }
     // Tráfico de la zona denunciada.
-    let sim_idx = city::current().network_at([center[0], center[2]]);
-    // Coches de la otra zona: se retiran; la respuesta es local.
+    let sim_idx = city::net(center.into());
+    let under = city::is_below(center.into());
+    // Coches de otra red de calles: se retiran; la respuesta es local.
     for (_, mut c, t) in &mut cars {
         if c.sim != sim_idx && !c.physical && staying(&c) {
             recall_crew(&c, t, &mut police, &mut holds);
@@ -632,8 +644,11 @@ fn dispatch(
     if active.len() < wanted {
         let mut n = 0;
         for _ in active.len()..wanted {
-            let Some(id) = traffic.0[sim_idx].spawn_emergency([center[0], center[2]], radius_m) else { break };
-            traffic.0[sim_idx].set_destination(id, [center[0], center[2]]);
+            let Some(id) = traffic.0[sim_idx].spawn_emergency_for([center[0], center[2]], under, radius_m) else { break };
+            traffic.0[sim_idx].set_destination_at(id, [center[0], center[2]], under);
+            let size = visual.as_ref().map(|vis| vis.fit(VehicleSpec::CAR.sized(VEHICLE_WIDTH_M, VEHICLE_LENGTH_M), &patrol_groups(a.level), id as usize).size_m);
+            let size = size.unwrap_or(Vec3::new(VEHICLE_WIDTH_M, 0.0, VEHICLE_LENGTH_M));
+            traffic.0[sim_idx].resize(id, size.z, size.x);
             let v = traffic.0[sim_idx].vehicles[traffic.0[sim_idx].index_of(id).unwrap()];
             let (c, d) = traffic.0[sim_idx].pose(&v);
             let mut e = commands.spawn((
@@ -641,8 +656,8 @@ fn dispatch(
                 AiCar { sim: sim_idx, id: id as usize, y: CAR_HEIGHT / 2.0, stealable: false },
                 PoliceCar::sent(id, sim_idx, [center[0], center[2]]),
                 RigidBody::Kinematic,
-                Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),
-                crate::traffic::ride(c, d, CAR_HEIGHT / 2.0),
+                Collider::cuboid(size.x, CAR_HEIGHT, size.z),
+                crate::traffic::ride(traffic.0[sim_idx].graph.lane(v.lane), c, d, CAR_HEIGHT / 2.0),
                 Visibility::default(),
             ));
             if let Some(vis) = visual.as_ref() {
@@ -713,9 +728,11 @@ fn look_for_player(
         })
         .collect();
     // Coches con la dotación a bordo.
-    eyes.extend(cars.iter().filter(|(_, c, _)| c.state == CarState::Responding).map(|(e, _, t)| (e, [t.translation.x, CAR_EYE_HEIGHT_M, t.translation.z])));
+    eyes.extend(cars.iter().filter(|(_, c, _)| c.state == CarState::Responding).map(|(e, _, t)| (e, city::on_ground(t.translation, CAR_EYE_HEIGHT_M).to_array())));
+    // Las paredes de las casas del decorado tapan: desde la calle solo se ve por la puerta.
+    eyes.retain(|(_, eye)| city::in_sight(*eye, target.to_array()));
     if eyes.is_empty() {
-        // Nadie vivo que mire: le han perdido de vista.
+        // Nadie vivo que mire, o hay una pared por medio: le han perdido de vista.
         state.seen = false;
     } else {
         let _ = service.tx.send(NavRequest::SeePlayer { target: target.to_array(), sight_m: cfg.0.sight_m, eyes });
@@ -878,7 +895,9 @@ fn position_agents(
             };
             first_bearing = first_bearing.or(Some(bearing));
             let dist = if in_car { 2.6 } else { 1.1 };
-            suspect_foot + bearing * dist
+            let slot = suspect_foot + bearing * dist;
+            // Con la pared de una casa por medio, o desde la escalera, no se detiene a nadie.
+            if city::same_floor(slot, suspect_foot) { slot } else { suspect_foot - bearing * 0.6 }
         } else {
             // El sitio a cubierto más a mano; si ya tenía uno, ese.
             let here = t.translation.with_y(0.0);
@@ -891,6 +910,7 @@ fn position_agents(
                 slots.get(k).copied().unwrap_or(suspect_foot)
             }
         };
+        let slot = Vec3::from_array(city::current().beside(suspect_foot.to_array(), slot.to_array()));
         let f = foot(&t);
         let dist_slot = Vec3::from_array(f).with_y(0.0).distance(slot.with_y(0.0));
         if dist_slot < 0.35 {
@@ -908,7 +928,7 @@ fn position_agents(
             // puesto, esquivando coches al caminar (`walk`).
             release_door(&mut p, &mut holds);
             p.pending = false;
-            p.route = vec![f, slot.to_array()];
+            p.route = city::way(f, slot.to_array());
             p.doors.clear();
             p.parcels.clear();
             p.next = 1;
@@ -940,8 +960,8 @@ fn keep_apart(time: Res<Time>, mut police: Query<(&Pedestrian, &mut Transform), 
             continue;
         }
         let push = if len > 0.01 { d / len } else { Vec3::X } * ((AGENT_GAP_M - len) / 2.0).min(step);
-        a.translation -= push;
-        b.translation += push;
+        a.translation = city::pushed(a.translation, a.translation - push);
+        b.translation = city::pushed(b.translation, b.translation + push);
     }
 }
 
@@ -982,8 +1002,8 @@ fn drive_cars(
     for (ce, mut car, t, vel) in &mut cars {
         // Dotación que ya no existe (retirada por otro sistema).
         car.crew_out.retain(|e| police.contains(*e));
-        let here = t.translation.with_y(0.0);
-        let dist = suspect.map(|(p, ..)| p.with_y(0.0).distance(here));
+        let here = t.translation;
+        let dist = suspect.map(|(p, ..)| city::apart(p, here));
         if car.crew == 0 {
             car.recall_s += time.delta_secs();
             // Patrulla sin nadie: se queda aparcada y se retira lejos y sin que se vea.
@@ -1020,7 +1040,11 @@ fn drive_cars(
                 };
                 if let Some(target) = target {
                     let far = car.target.is_none_or(|c| ((c[0] - target[0]).powi(2) + (c[1] - target[1]).powi(2)).sqrt() > RETARGET_M);
-                    if far && traffic.0[car.sim].set_destination(car.vehicle, target) {
+                    let under = match (state.seen, suspect) {
+                        (true, Some((p, ..))) => city::is_below(p),
+                        _ => alert.0.last_position.is_some_and(|c| city::is_below(c.into())),
+                    };
+                    if far && traffic.0[car.sim].set_destination_at(car.vehicle, target, under) {
                         car.target = Some(target);
                     }
                 }
@@ -1051,14 +1075,14 @@ fn drive_cars(
                 // La física tarda en frenar: que no bajen en marcha.
                 let close = !chasing_car && on_road && (!car.physical || v < 5.0) && focus.is_some_and(|f| {
                     // Lejos de la calzada (en mitad de la plaza) cuenta desde donde se puede llegar.
-                    let off_road = traffic.0[car.sim].nearest_road_point(xz(f)).map_or(0.0, |r| r.2);
+                    let off_road = traffic.0[car.sim].nearest_road_point_from(xz(f), city::is_below(f)).map_or(0.0, |r| r.2);
                     // Si huía en coche y le pierden un momento, siguen hasta donde le vieron: al
                     // bajar antes se pasaban la persecución subiendo y bajando.
                     let range = if state.fleeing_by_car { DISMOUNT_RANGE_M } else { DEPLOY_RANGE_M };
                     // Con la calle cortada (otra patrulla vacía, un atasco) y él a pie, bajan y siguen andando.
                     let blocked = suspect.is_some_and(|(_, in_car, _)| !in_car) && traffic.0[car.sim].waiting_s(car.vehicle) > BLOCKED_S;
                     let range = if blocked { range.max(ON_FOOT_M) } else { range };
-                    f.with_y(0.0).distance(here) <= range.max(off_road + 12.0)
+                    city::apart(f, here) <= range.max(off_road + 12.0)
                 });
                 if close || (arrived && !chasing_car) || (stopped_player && v < 6.0) {
                     traffic.0[car.sim].park(car.vehicle);
@@ -1068,7 +1092,7 @@ fn drive_cars(
                     };
                     for k in 0..car.crew {
                         // Uno por cada puerta: no salen en fila india.
-                        let from = door_point(t, car.sim, if k % 2 == 0 { 1.0 } else { -1.0 });
+                        let from = door_point(t, if k % 2 == 0 { 1.0 } else { -1.0 });
                         *spawned += 1;
                         let mut p = Pedestrian::new(0x9_0000 ^ *spawned, Task::Search { center, radius_m: search_radius_m(alert.0.level), first: true }, POLICE_SPEED);
                         let mut e = commands.spawn((
@@ -1088,12 +1112,12 @@ fn drive_cars(
                             ));
                         }
                         let id = e.id();
-                        if car.sim == 1 {
-                            // Plaza: directo al centro buscado, sin navegación
-                            // de parcelas (el hilo solo conoce el distrito 0).
+                        if city::is_free(here) {
+                            // Calles a mano: directo al centro buscado, sin navegación
+                            // de parcelas (el hilo solo conoce el distrito en cuadrícula).
                             p.placed = true;
                             p.pending = false;
-                            p.route = vec![from, center];
+                            p.route = city::way(from, center);
                             p.next = 1;
                             e.insert(Visibility::Inherited);
                         } else if let Some(req) = p.request(id, Some(from)) {
@@ -1122,7 +1146,7 @@ fn drive_cars(
                     let Ok((_, mut p, _, pt)) = police.get_mut(*e) else { continue };
                     let gap = point_segment(pt.translation.xz(), a, b) - VEHICLE_WIDTH_M / 2.0;
                     let late = car.recall_s > RECALL_MAX_S && cam.single().is_ok_and(|c| crate::traffic::unseen(c, pt.translation));
-                    let reach = if car.sim == 0 { BOARD_FROM_SIDEWALK_M } else { BOARD_GAP_M };
+                    let reach = if city::is_free(t.translation) { BOARD_GAP_M } else { BOARD_FROM_SIDEWALK_M };
                     if !p.done && ((gap < reach && !lying.contains(*e)) || late) {
                         release_door(&mut p, &mut holds);
                         p.next = p.route.len();

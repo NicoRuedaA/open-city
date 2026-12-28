@@ -1,8 +1,11 @@
 //! `OC_PRUEBA=cuestas`: en una ciudad con relieve, busca el tramo de calle más empinado, lo sube y
 //! lo baja a pie y en coche con las teclas de siempre, y llama a la policía allí mismo. Mientras,
-//! mide cuánto se separan del suelo el tráfico, la gente y los agentes. Dura un minuto. Deja
-//! `logs/cuestas.txt` y fotos `logs/cuestas-*.png`. `OC_PRUEBA_CASOS=x,z,x,z` prueba ese tramo de
-//! 20 m, del pie a la cima, en vez de buscarlo: hay cuestas por las que no pasa el tráfico.
+//! mide cuánto se separan del suelo el tráfico, la gente y los agentes, también en las rampas de un paso
+//! inferior. Si hay un paso inferior, anda
+//! por dentro y por encima. Dura de uno a dos minutos. Deja `logs/cuestas.txt` y fotos
+//! `logs/cuestas-*.png`. `OC_PRUEBA_CASOS=x,z,x,z` prueba ese tramo de 20 m, del pie a la cima, en vez
+//! de buscarlo: hay cuestas por las que no pasa el tráfico. Si ese tramo pasa de la cuesta máxima de una
+//! calle ([`MAX_STREET_SLOPE`]) es una escalera: el coche no se prueba, y se dice.
 
 use crate::city;
 use crate::driving::KnockedDown;
@@ -17,6 +20,7 @@ use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
 use city_physics::vehicle::VehicleSpec;
 use city_physics::Hills;
+use city_proto::relief::MAX_STREET_SLOPE;
 use city_sim::traffic::LaneKind;
 
 pub fn activa() -> bool {
@@ -59,6 +63,10 @@ const CLASES: [&str; 6] = ["tráfico", "gente con encargo", "paseantes", "agente
 pub struct Cuestas {
     /// Pie del tramo y dirección cuesta arriba.
     tramo: Option<(Vec3, Vec3)>,
+    /// Las calzadas de los pasos inferiores: en sus rampas, el suelo son ellas.
+    pasos: Vec<Entity>,
+    /// Tramo pedido a mano por el que no cabe un coche.
+    escalera: bool,
     paso: usize,
     desde: f32,
     hecho: u32,
@@ -67,6 +75,8 @@ pub struct Cuestas {
     mide_en: f32,
     medidas: [Medida; 6],
     policia_m: f32,
+    /// Lo más cerca que llega un agente a pie (m).
+    agente_m: f32,
     texto: String,
     fallos: u32,
 }
@@ -114,7 +124,11 @@ fn peor_tramo(traffic: &Traffic) -> Option<(Vec3, Vec3, f32)> {
     let mut best: Option<(Vec3, Vec3, f32)> = None;
     for lane in traffic.0.iter().flat_map(|s| &s.graph.lanes).filter(|l| l.kind == LaneKind::Road && l.length > HALF_M * 2.0 + 2.0) {
         for i in 0..((lane.length - HALF_M * 2.0) / 2.0) as i32 {
-            let ends = [i as f32 * 2.0 + 1.0, i as f32 * 2.0 + 1.0 + HALF_M * 2.0].map(|s| city::spot(lane.pose_at(s).0, 0.0));
+            let ends = [i as f32 * 2.0 + 1.0, i as f32 * 2.0 + 1.0 + HALF_M * 2.0].map(|s| city::on_lane(lane, lane.pose_at(s).0));
+            // Las rampas de un paso inferior cuentan; lo que va bajo techo tiene su propia prueba.
+            if ends.iter().any(|p| city::is_below(*p)) {
+                continue;
+            }
             let (low, high) = if ends[0].y < ends[1].y { (ends[0], ends[1]) } else { (ends[1], ends[0]) };
             if best.is_none_or(|b| high.y - low.y > b.2) {
                 best = Some((low, (high - low).with_y(0.0).normalize_or(Vec3::X), high.y - low.y));
@@ -122,6 +136,14 @@ fn peor_tramo(traffic: &Traffic) -> Option<(Vec3, Vec3, f32)> {
         }
     }
     best
+}
+
+/// Un carril bajo techo: el punto de en medio, a la altura de su suelo, y hacia dónde va.
+fn bajo_techo(traffic: &Traffic) -> Option<(Vec3, Vec3)> {
+    let lanes = traffic.0.iter().flat_map(|s| &s.graph.lanes);
+    let (lane, [a, b]) = lanes.filter_map(|l| Some((l, l.roof?))).max_by(|p, q| (p.1[1] - p.1[0]).total_cmp(&(q.1[1] - q.1[0])))?;
+    let (p, d) = lane.pose_at((a + b) / 2.0);
+    Some((Vec3::new(p[0], city::current().ground_below(p[0], p[1]), p[1]), Vec3::new(d[0], 0.0, d[1])))
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -133,7 +155,7 @@ pub fn probar(
     (mut modo, mut salud, mut alert): (ResMut<CameraMode>, ResMut<crate::hud::PlayerHealth>, ResMut<Alert>),
     (traffic, driving, spatial): (Res<Traffic>, Res<Driving>, SpatialQuery),
     mut cam: Query<&mut MainCamera>,
-    suelo: Query<Entity, With<Hills>>,
+    (suelo, fijos): (Query<Entity, With<Hills>>, Query<(Entity, &Name), With<avian3d::prelude::RigidBody>>),
     mut yo: Query<&mut Transform, With<PlayerCharacter>>,
     trafico: Query<(Entity, &Transform, &AiCar), Without<PlayerCharacter>>,
     gente: Query<(&Transform, &Pedestrian, Has<Police>), (Without<PlayerCharacter>, Without<KnockedDown>)>,
@@ -157,8 +179,10 @@ pub fn probar(
     };
     let Some((pie, sube)) = c.tramo else {
         let Some((pie, sube, alto)) = peor_tramo(&traffic) else { return };
+        c.pasos = fijos.iter().filter(|(_, n)| n.as_str() == "paso inferior").map(|(e, _)| e).collect();
         c.anota(true, &format!("tramo más empinado: desde ({:.0}, {:.0}), sube {alto:.2} m en {:.0} m ({:.1} %)", pie.x, pie.z, HALF_M * 2.0, alto / HALF_M / 2.0 * 100.0));
-        (c.tramo, c.desde, c.policia_m) = (Some((pie, sube)), ahora, f32::MAX);
+        c.escalera = std::env::var_os("OC_PRUEBA_CASOS").is_some() && alto / HALF_M / 2.0 > MAX_STREET_SLOPE;
+        (c.tramo, c.desde, c.policia_m, c.agente_m) = (Some((pie, sube)), ahora, f32::MAX, f32::MAX);
         return;
     };
     let cima = city::on_ground(pie + sube * HALF_M * 2.0, 0.0);
@@ -166,9 +190,11 @@ pub fn probar(
     // --- medir, contra el suelo que pisa la física
     if ahora >= c.mide_en {
         c.mide_en = ahora + 0.1;
+        let pasos = std::mem::take(&mut c.pasos);
         let hasta = |p: Vec3| {
-            let from = p + Vec3::Y * 1.5;
-            spatial.cast_ray_predicate(from, Dir3::NEG_Y, 60.0, true, &SpatialQueryFilter::default(), &|e| e == suelo).map(|h| h.distance - 1.5)
+            // Un rayo a plomo sobre la raya entre dos cuadros del relieve no toca ninguno: va un pelo al lado.
+            let from = p + Vec3::new(0.007, 1.5, 0.011);
+            spatial.cast_ray_predicate(from, Dir3::NEG_Y, 60.0, true, &SpatialQueryFilter::default(), &|e| e == suelo || pasos.contains(&e)).map(|h| h.distance - 1.5)
         };
         let mut suma = |k: usize, p: Vec3, y: f32| {
             // Lo que va por el aire o dentro de una casa no cuenta.
@@ -187,6 +213,10 @@ pub fn probar(
             // Al subir y bajar del coche va por el aire: ahí no se mide.
             suma(4, yo.translation, FLOAT_HEIGHT_M);
         }
+        c.pasos = pasos;
+        for (t, ..) in gente.iter().filter(|(_, p, agente)| *agente && p.placed) {
+            c.agente_m = c.agente_m.min(t.translation.distance(yo.translation));
+        }
         for t in &patrullas {
             c.policia_m = c.policia_m.min(t.translation.distance(yo.translation));
         }
@@ -196,6 +226,14 @@ pub fn probar(
     if c.paso < 4 {
         for (e, t, _) in &trafico {
             if t.translation.distance(pie.lerp(cima, 0.5)) < 26.0 {
+                commands.entity(e).despawn();
+            }
+        }
+    }
+    let techo = bajo_techo(&traffic);
+    if let (5, Some((p, _))) = (c.paso, techo) {
+        for (e, t, _) in &trafico {
+            if t.translation.distance(p) < 45.0 {
                 commands.entity(e).despawn();
             }
         }
@@ -230,9 +268,15 @@ pub fn probar(
                 c.sigue(ahora);
             }
         }
+        2 | 3 if c.escalera => {
+            if c.paso == 2 {
+                c.anota(true, &format!("SIN PROBAR el coche: el tramo pasa del {:.0} %, la cuesta máxima de una calle", MAX_STREET_SLOPE * 100.0));
+            }
+            c.sigue(ahora);
+        }
         2 | 3 => {
             if c.toca(0, pasa, 0.0) {
-                let e = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SEDAN, CarLook { color: 2, id: 3 }, None, at + Vec3::Y * 0.1, dir);
+                let (e, _) = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SEDAN, CarLook { color: 2, id: 3 }, None, at + Vec3::Y * 0.1, dir);
                 (c.coche, c.partida) = (Some(e), at);
                 yo.translation = city::on_ground(at - dir.cross(Vec3::Y) * 1.8, FLOAT_HEIGHT_M + 0.1);
                 (cam.yaw, cam.pitch) = ((-dir.x).atan2(-dir.z), -0.12);
@@ -282,9 +326,48 @@ pub fn probar(
             if c.toca(2, pasa, 14.0) {
                 foto(&mut commands, nombre[4]);
             }
-            if pasa > 20.0 {
-                let (m, n) = (c.policia_m, c.medidas[3].veces);
-                c.anota(m < 30.0, &format!("policía: la patrulla se acerca a {m:.0} m; {n} medidas de agentes a pie"));
+            // Hasta que un agente llega a su lado, o tres cuartos de minuto.
+            if pasa > 45.0 || (pasa > 15.0 && c.agente_m < 6.0) {
+                let (m, n, a, en) = (c.policia_m, c.medidas[3].veces, c.agente_m, c.medidas[3].en_cuesta);
+                // Se bajan a 25 m, o donde acaba la calzada si está más lejos.
+                let calzada = traffic.0[city::net(yo.translation)].nearest_road_point([yo.translation.x, yo.translation.z]).map_or(0.0, |r| r.2);
+                let hasta = 30.0f32.max(calzada + 12.0);
+                c.anota(m < hasta, &format!("policía: la patrulla se acerca a {m:.0} m, y vale {hasta:.0}; {n} medidas de agentes a pie"));
+                c.anota(a < 6.0, &format!("policía: el agente más cercano llega a {a:.1} m en {pasa:.0} s; {en} medidas suyas en cuesta"));
+                c.sigue(ahora);
+            }
+        }
+        5 => {
+            let Some((p, d)) = techo else {
+                c.sigue(ahora);
+                return;
+            };
+            let aqui = city::current();
+            let alto = |t: Vec3, suelo: f32| t.y - FLOAT_HEIGHT_M - suelo;
+            if c.toca(0, pasa, 0.0) {
+                yo.translation = p + Vec3::Y * (FLOAT_HEIGHT_M + 0.1);
+                (cam.yaw, cam.pitch) = ((-d.x).atan2(-d.z), -0.10);
+            }
+            if c.toca(2, pasa, 1.8) {
+                let h = alto(yo.translation, aqui.ground_below(yo.translation.x, yo.translation.z));
+                c.anota(h.abs() < 0.25, &format!("parado dentro del túnel: a {h:+.2} m de su suelo"));
+            }
+            if (2.0..5.0).contains(&pasa) {
+                keys.press(KeyCode::KeyW);
+                keys.press(KeyCode::ShiftLeft);
+            }
+            if c.toca(3, pasa, 3.6) {
+                foto(&mut commands, "6-tunel");
+            }
+            if c.toca(4, pasa, 5.6) {
+                let (m, h) = ((yo.translation - p).dot(d), alto(yo.translation, aqui.ground_below(yo.translation.x, yo.translation.z)));
+                c.anota(m > 8.0 && h.abs() < 0.25, &format!("a pie por el túnel: anda {m:.1} m y queda a {h:+.2} m de su suelo"));
+                let top = city::on_ground(yo.translation, 0.0);
+                yo.translation = top + Vec3::Y * (FLOAT_HEIGHT_M + 0.1);
+            }
+            if pasa > 7.6 {
+                let h = alto(yo.translation, city::ground(yo.translation));
+                c.anota(h.abs() < 0.25, &format!("parado encima del túnel: a {h:+.2} m del suelo"));
                 c.sigue(ahora);
             }
         }
@@ -294,7 +377,11 @@ pub fn probar(
             for k in 0..6 {
                 let m = c.medidas[k];
                 let bien = m.hundido > -HASTA[k] && m.en_alto < HASTA[k];
-                c.anota(bien || m.veces == 0, &format!("{}: {} medidas, {} en cuesta; de {:+.3} a {:+.3} m del suelo (lo peor, en ({:.0}, {:.0}), paso {})", CLASES[k], m.veces, m.en_cuesta, m.hundido, m.en_alto, m.peor.0, m.peor.1, m.peor.2));
+                // El jugador siempre está: si no hay medidas, la prueba no ha mirado.
+                if k == 5 && c.escalera {
+                    continue;
+                }
+                c.anota(if m.veces == 0 { k != 4 } else { bien }, &format!("{}: {} medidas, {} en cuesta; de {:+.3} a {:+.3} m del suelo (lo peor, en ({:.0}, {:.0}), paso {})", CLASES[k], m.veces, m.en_cuesta, m.hundido, m.en_alto, m.peor.0, m.peor.1, m.peor.2));
             }
             let fallos = c.fallos;
             c.anota(fallos == 0, &format!("{fallos} fallos"));

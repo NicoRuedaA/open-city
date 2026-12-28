@@ -55,7 +55,7 @@ def main():
     p.add_argument("--salida", type=Path, required=True)
     p.add_argument("--formato", choices=[*SIZES, "ambos"], default="ambos")
     p.add_argument("--escala", type=float, default=1.0)
-    p.add_argument("--coches-propios", action="store_true", help="sin los coches de assets/coches, que son de un juego comercial")
+    p.add_argument("--coches-propios", action="store_true", help="sin los coches de coches/listos, que son de un juego comercial")
     p.add_argument("--limite", type=float, default=300)
     p.add_argument("--a-la-vez", type=int, default=2, help="partidas a la vez: tres no caben en 8 GB de gráfica")
     p.add_argument("--weston", default="weston --backend=headless --renderer=gl --shell=kiosk --idle-time=0 --no-config")

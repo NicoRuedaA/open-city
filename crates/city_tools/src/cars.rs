@@ -1,24 +1,46 @@
-//! Comprobación 9: los coches de `assets/coches` (docs/COCHES.md). No van en git: se miran los que
+//! Comprobación 9: los coches de `coches/listos` (docs/COCHES.md). No van en git: se miran los que
 //! tenga cada uno, para saber por qué no sale uno o si se puede repartir.
 
 use crate::{glb, Report, Status};
-use city_proto::cars::{car_dirs, read_groups, Car, Garage, PRIVATE};
+use city_proto::cars::{car_dirs, read_groups, Car, Drives, Garage, PRIVATE};
+use city_proto::tuning::Tuning;
 use std::path::Path;
 
-/// Mallas de `coche.glb`: siete piezas de cerca, siete a media distancia y dos de lejos.
+/// Mallas de `coche.glb`: siete piezas de cerca, siete a media distancia y dos de lejos. Dos más si lleva
+/// dos clases de rueda (`twin` en coche.json).
 const MESHES: usize = 16;
-/// Hoy todos los coches chocan como uno de 1,8 × 4,2 m: con otro tamaño se atravesarían cosas.
-const LENGTH_M: [f32; 2] = [3.4, 5.2];
-const WIDTH_M: [f32; 2] = [1.4, 2.4];
-const HEIGHT_M: [f32; 2] = [0.9, 2.2];
+
+/// Lo que puede medir cada clase, con retrovisores, y sus ruedas. Las mismas que en `coches/tools/colecciones.py`.
+struct Limits {
+    width: [f32; 2],
+    height: [f32; 2],
+    length: [f32; 2],
+    wheels: std::ops::RangeInclusive<usize>,
+    radius: [f32; 2],
+}
+
+/// Del cuadriciclo al furgón largo.
+const CAR: Limits = Limits { width: [1.1, 2.4], height: [0.9, 3.0], length: [2.3, 7.6], wheels: 4..=4, radius: [0.2, 0.6] };
+/// Más largos, no caben en las curvas.
+const TRUCK: Limits = Limits { width: [1.8, 3.3], height: [1.8, 4.2], length: [4.5, 12.0], wheels: 4..=12, radius: [0.25, 0.7] };
+/// Del hoverboard a la monorrueda de 1917, que va dentro de su rueda.
+const SCOOTER: Limits = Limits { width: [0.2, 1.7], height: [0.2, 2.2], length: [0.2, 3.7], wheels: 1..=4, radius: [0.05, 1.1] };
+
+fn limits(drives: Drives) -> Limits {
+    match drives {
+        Drives::Camion => TRUCK,
+        Drives::Patinete => SCOOTER,
+        _ => CAR,
+    }
+}
 const MOST_TRIANGLES: u64 = 110_000;
 const MOST_BYTES: u64 = 40_000_000;
 
 pub fn check(root: &Path, r: &mut Report) {
-    let dir = root.join("assets/coches");
+    let dir = root.join("coches/listos");
     let groups = match read_groups(&dir.join("grupos.toml")) {
         Ok(Some(g)) => g,
-        Ok(None) => return r.add("coches", 9, Status::Error, "falta assets/coches/grupos.toml".into()),
+        Ok(None) => return r.add("coches", 9, Status::Error, "falta coches/listos/grupos.toml".into()),
         Err(e) => return r.add("coches", 9, Status::Error, e),
     };
     let mut garage = Garage { groups, ..Default::default() };
@@ -45,6 +67,7 @@ pub fn check(root: &Path, r: &mut Report) {
 
 fn problems(dir: &Path, car: &Car) -> Vec<String> {
     let mut out: Vec<String> = car.file.problems().into_iter().map(|p| format!("ficha.toml: {p}")).collect();
+    out.extend(Tuning::read(dir).1);
     let license = car.file.license.as_str();
     if !matches!(license, "CC0-1.0" | "CC-BY-4.0" | PRIVATE) {
         out.push(format!("ficha.toml: licencia «{license}» no admitida: CC0-1.0, CC-BY-4.0 o {PRIVATE} (solo para ti)"));
@@ -60,12 +83,22 @@ fn problems(dir: &Path, car: &Car) -> Vec<String> {
             out.push(format!("falta la textura {t}.ktx2 (o .png)"));
         }
     }
+    let own = limits(car.file.drives);
+    let (mut wheels, mut twins) = (Vec::new(), 0);
     match std::fs::read_to_string(dir.join("coche.json")).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string())) {
         Ok(v) => {
             let points = |k: &str| v[k].as_array().map_or(0, |a| a.iter().filter(|p| p.as_array().is_some_and(|p| p.len() == 3 && p.iter().all(|n| n.is_number()))).count());
-            if points("wheels") != 4 || !v["radius"].as_f64().is_some_and(|r| (0.2..0.6).contains(&r)) {
-                out.push("coche.json: hacen falta cuatro ruedas (`wheels`) y su radio, de 0,2 a 0,6 m (`radius`)".into());
+            let n = points("wheels");
+            let radius = v["radius"].as_f64().unwrap_or(0.0) as f32;
+            if !own.wheels.contains(&n) || !(own.radius[0]..own.radius[1]).contains(&radius) {
+                let many = if own.wheels.start() == own.wheels.end() { "cuatro ruedas".into() } else { format!("de {} a {} ruedas", own.wheels.start(), own.wheels.end()) };
+                out.push(format!("coche.json: hacen falta {many} (`wheels`) y su radio, de {} a {} m (`radius`)", own.radius[0], own.radius[1]));
             }
+            twins = v["twin"].as_array().map_or(0, Vec::len);
+            if v["twin"].as_array().is_some_and(|a| a.iter().any(|i| i.as_u64().is_none_or(|i| i as usize >= n))) {
+                out.push("coche.json: `twin` nombra una rueda que no está".into());
+            }
+            wheels = v["wheels"].as_array().into_iter().flatten().map(|w| ([0, 1, 2].map(|i| w[i].as_f64().unwrap_or(0.0) as f32), radius)).collect();
             if car.file.is_police() && points("beacons") < 2 {
                 out.push("coche.json: es de policía y no tiene sus dos luces (`beacons`)".into());
             }
@@ -73,7 +106,7 @@ fn problems(dir: &Path, car: &Car) -> Vec<String> {
         Err(e) => out.push(format!("coche.json: {e}")),
     }
     match glb::meshes(&dir.join("coche.glb")) {
-        Ok(m) => out.extend(shape(&m)),
+        Ok(m) => out.extend(shape(&m, &own, &wheels, MESHES + if twins > 0 { 2 } else { 0 })),
         Err(e) => out.push(format!("coche.glb: {e}")),
     }
     let bytes: u64 = std::fs::read_dir(dir).map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum()).unwrap_or(0);
@@ -83,15 +116,22 @@ fn problems(dir: &Path, car: &Car) -> Vec<String> {
     out
 }
 
-fn shape(m: &[glb::MeshInfo]) -> Vec<String> {
+/// `wheels`: centro y radio de cada una.
+fn shape(m: &[glb::MeshInfo], own: &Limits, wheels: &[([f32; 3], f32)], meshes: usize) -> Vec<String> {
     let mut out = Vec::new();
-    if m.len() != MESHES {
-        return vec![format!("coche.glb: tiene {} mallas y son {MESHES}: hay que pasarlo por tools/coches/convierte.py", m.len())];
+    if m.len() != meshes {
+        return vec![format!("coche.glb: tiene {} mallas y son {meshes}: hay que pasarlo por coches/tools/convierte.py", m.len())];
     }
     // La rueda, la última de las siete de cerca, va medida desde su propio centro.
-    let (lo, hi) = m[..6].iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), x| (std::array::from_fn(|i| lo[i].min(x.min[i])), std::array::from_fn(|i| hi[i].max(x.max[i]))));
+    let (mut lo, mut hi) = m[..6].iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), x| (std::array::from_fn(|i| lo[i].min(x.min[i])), std::array::from_fn(|i| hi[i].max(x.max[i]))));
+    // En una monorrueda, la rueda es lo que más ocupa.
+    for (at, r) in wheels {
+        for i in [1, 2] {
+            (lo[i], hi[i]) = (lo[i].min(at[i] - r), hi[i].max(at[i] + r));
+        }
+    }
     // El suelo está a 0,75 m por debajo del origen.
-    for (what, size, [min, max]) in [("ancho", hi[0] - lo[0], WIDTH_M), ("alto", hi[1] + 0.75, HEIGHT_M), ("largo", hi[2] - lo[2], LENGTH_M)] {
+    for (what, size, [min, max]) in [("ancho", hi[0] - lo[0], own.width), ("alto", hi[1] + 0.75, own.height), ("largo", hi[2] - lo[2], own.length)] {
         if !(min..=max).contains(&size) {
             out.push(format!("coche.glb: mide {size:.1} m de {what} y tiene que estar entre {min} y {max}"));
         }
@@ -113,15 +153,21 @@ mod tests {
 
     #[test]
     fn a_car_of_another_size_is_explained() {
-        assert!(shape(&meshes([0.95, 0.7, 2.1])).is_empty());
-        let bus = shape(&meshes([1.3, 2.5, 6.0]));
+        let shape = |half, own| shape(&meshes(half), own, &[], MESHES);
+        assert!(shape([0.95, 0.7, 2.1], &CAR).is_empty());
+        let bus = shape([1.3, 2.5, 6.0], &CAR);
+        assert!(shape([1.17, 2.0, 3.7], &CAR).is_empty(), "un furgón largo cabe");
         assert_eq!(bus.len(), 3, "{bus:?}");
-        assert!(shape(&meshes([0.95, 0.7, 2.1])[..5])[0].contains("convierte.py"));
+        assert!(shape([1.25, 2.9, 5.6], &TRUCK).is_empty(), "un camión de cuatro ejes cabe");
+        assert_eq!(shape([1.25, 2.9, 5.6], &SCOOTER).len(), 3);
+        assert!(super::shape(&meshes([0.95, 0.7, 2.1])[..5], &CAR, &[], MESHES)[0].contains("convierte.py"));
+        // Una monorrueda: el armazón es pequeño y la rueda, de dos metros.
+        assert!(super::shape(&meshes([0.2, 0.3, 0.4]), &SCOOTER, &[([0.0, 0.3, 0.0], 1.05)], MESHES).is_empty());
     }
 
     #[test]
     fn a_folder_with_only_its_file_says_all_that_is_missing() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/coches/fichas/patrulla");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches/tools/fichas/patrulla");
         let car = Car::read(&dir).unwrap();
         let p = problems(&dir, &car);
         for part in ["atlas", "arm", "coche.json", "coche.glb"] {

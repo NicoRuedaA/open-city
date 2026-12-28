@@ -1,6 +1,6 @@
 # Conducción arcade
 
-Estado a 2026-12-23. Código: `city_physics::vehicle` (fuerzas), `city_physics::vehicle::handling` (reglas puras),
+Estado a 2026-12-23. Código: `coches/conduccion/`, que comparten el juego y [car-editor](../coches/README.md): `vehicle` (fuerzas), `vehicle::handling` (reglas puras) y `tuning` (ajustes de cada coche);
 `city_app::boost` (cámara lenta, barras, llamas, estelas y bordes borrosos) y `city_app::crash` (choques con el tráfico).
 Solo afecta a los coches que conduce el jugador; el tráfico y la policía siguen su propio modelo (`city_sim::traffic`).
 
@@ -10,8 +10,8 @@ De la documentación de conducción de Nico (`nfsmw-research/documentacion-2026-
 el comportamiento de un juego comercial de 2005. Nico autorizó el 2026-12-23 usar ese material porque el proyecto no es
 comercial. El código es propio: no se ha copiado código ni la ficha de ningún coche concreto, y no hay nombres ni marcas.
 
-**Pendiente antes de publicar el repositorio:** el README prohíbe material derivado de propiedades intelectuales
-comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores marcados con «doc» en `handling.rs`.
+El 2026-12-28 Nico decidió conservar estos valores y quitar del README la norma que prohibía material derivado de
+propiedades intelectuales comerciales. Los valores tomados de ahí están marcados con «doc» en `handling.rs`.
 
 ## Qué hace
 
@@ -56,7 +56,7 @@ documentación y, donde esta y el realismo chocan, manda parecerse al juego de r
 | Teclado | El giro crece poco a poco | Solo limita lo que tardan las ruedas |
 | Rueda que patina | Solo pierde agarre con el freno de mano | Agarra un 12 % menos |
 
-No incluye lo que la documentación da a cada coche: suspensión, frenos, marchas, turbo ni control de tracción.
+No incluye lo que la documentación da a cada coche: suspensión, frenos, marchas, turbo ni control de tracción. La suspensión y los frenos se pueden ajustar coche a coche ([abajo](#ajustes-de-cada-coche)).
 
 ## Coches
 
@@ -70,6 +70,38 @@ No incluye lo que la documentación da a cada coche: suspensión, frenos, marcha
 
 El deportivo lleva el nitro máximo (×2 durante 5 s); el resto, el básico (×1,83 durante 3,3 s); el autobús, ninguno.
 Los tiempos son los medidos en `every_street_car_drifts_and_has_its_own_pace`.
+
+### Ajustes de cada coche
+
+Un coche puede apartarse de los de su clase con un archivo `conduccion.toml` en su carpeta. Solo lleva lo que cambia.
+Lo escribe [car-editor](../coches/README.md), el banco de pruebas de coches, y también vale a mano:
+
+```toml
+agarre = 2.1
+masa_kg = 1800
+suspension_largo = 0.45
+```
+
+| Ajuste | Qué es | De | A |
+| :--- | :--- | ---: | ---: |
+| `empuje` | Aceleración máxima en primera (m/s²) | 1 | 25 |
+| `traccion_trasera` | 0, delantera; 0,5, total; 1, trasera | 0 | 1 |
+| `nitro_fuerza`, `nitro_segundos` | Por cuánto multiplica el empuje y lo que dura | 1 y 0 | 4 y 12 |
+| `freno`, `freno_motor` | Frenada máxima y al soltar el gas (m/s²) | 2 y 0 | 30 y 5 |
+| `agarre` | Veces su peso que aguantan las ruedas de lado | 0,3 | 3,5 |
+| `respuesta_giro` | Cuánto del giro llega al coche, en la conducción clásica | 0,05 | 1 |
+| `carga_aire` | Lo que aprieta el aire a 200 km/h, en veces su peso | 0 | 3 |
+| `masa_kg`, `centro_masas` | Peso, y altura del centro de masas desde el centro de la caja (m) | 40 y −1,8 | 40.000 y 0,8 |
+| `suspension_largo`, `suspension_hundida` | Lo que se estira y lo que baja en reposo (m) | 0,12 y 0,02 | 0,9 y 0,4 |
+| `amortiguacion`, `estabilizadora` | Lo que tarda en dejar de botar y lo que une las ruedas de cada eje | 0,05 y 0 | 1,5 y 2 |
+| `batalla`, `via`, `radio_rueda` | Distancia entre ejes, ancho entre ruedas y radio (m) | 0,4, 0,2 y 0,08 | 12, 3 y 1,2 |
+| `caja_ancho`, `caja_alto`, `caja_largo` | Caja con la que choca (m) | 0,2, 0,2 y 0,4 | 4, 5 y 20 |
+
+- La velocidad punta va en la ficha (`punta_kmh`).
+- Se leen al abrir el juego. Las mejoras del taller se suman a lo que ponga aquí.
+- Las patrullas no los usan: conducen según las estrellas.
+- Lo que esté mal escrito se salta y se avisa en la consola; `validate coches --all` también lo dice.
+- Los nombres y los límites están en `coches/ficha/src/tuning.rs`, y lo que hace cada uno, en `coches/conduccion/src/tuning.rs`.
 
 En los coches cuya ficha dice dónde va el asiento se ve al protagonista al volante (`city_app/src/seat.rs`): caderas en el asiento,
 pies en los pedales y manos en el aro, con las medidas de cada modelo. En los demás coches, el autobús y el tren las
@@ -98,11 +130,11 @@ GTO y Corvette con puente azul / G.O.E.S. según las estrellas). Berlinas y todo
 hecho por código (`car.rs`). Desde el 2026-12-27 no están escritos en el juego: cada uno es una carpeta con su ficha, y
 cualquiera puede añadir más ([COCHES.md](COCHES.md)).
 
-- **No están en git** (`assets/coches/*`, ignorada; ficha con licencia `privado`): son material de un juego comercial, que el README no admite. Donde
+- **No están en git** (`coches/listos/*`, ignorada; ficha con licencia `privado`): son material de un juego comercial y no se reparten con el proyecto. Donde
   falten salen los coches de siempre. Para generarlos:
-  `OC_KTX_BIN=<KTX-Software>/bin blender -b --factory-startup --python tools/coches/convierte.py -- <Remasterizados> assets/coches`
+  `OC_KTX_BIN=<KTX-Software>/bin blender -b --factory-startup --python coches/tools/convierte.py -- <Remasterizados> coches/listos`
 - Tres niveles de detalle (hasta 18 m, hasta 55 m y más lejos) y las texturas de cada coche reunidas en una
-  (`tools/coches/convierte.py`, `car_models.rs`).
+  (`coches/tools/convierte.py`, `car_models.rs`).
 - La chapa se hunde y se arruga donde pega el golpe (`dents.rs`), y vuelve a la de fábrica cuando el coche regresa al tráfico.
 - `OC_SIN_MODELOS=1` los quita, para comparar; `OC_DEMO_CAR=<carpeta>` elige el de `OC_DRIVE_DEMO`;
   `OC_POLICIA_MODELO=<carpeta>` fija el modelo policial.
@@ -166,8 +198,9 @@ Petición de Nico del 2026-12-23, hecha el 2026-12-24 (`pursuit.rs`, `roadblock.
 
 ## Pruebas
 
-`cargo test -p city_physics --lib handling` (reglas) y `cargo test -p city_app --test f1_vehicle` (coche completo).
+`cargo test -p car_driving` (reglas y ajustes) y `cargo test -p city_app --test f1_vehicle` (coche completo).
 `cargo test -p city_app --test f1_choque -- --nocapture` escribe a cuánto queda cada coche tras chocar;
+`… --test f1_vehicle tuning -- --nocapture`, lo que cambia un coche ajustado;
 `… --test f1_vehicle street_corners -- --nocapture`, lo que ocupa cada esquina; con `classic`, las medidas de la clásica.
 `OC_TRACE=1 cargo test -p city_app --test f1_vehicle a_drift -- --nocapture` escribe velocidad, marcha y ángulo paso a paso.
 `cargo test -p city_app --test f3_persecucion -- --nocapture` escribe la velocidad y la distancia de las patrullas.

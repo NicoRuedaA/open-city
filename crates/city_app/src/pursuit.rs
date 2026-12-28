@@ -21,7 +21,7 @@
 //! y velocidad va cada patrulla.
 
 use crate::blast::{Burning, Wreck};
-use crate::driving::{steal_car, StolenCar, VehicleDamage};
+use crate::driving::{spec_for, steal_car, StolenCar, VehicleDamage};
 use crate::hud::Wallet;
 use crate::player::{Driving, MainCamera, Notice};
 use crate::police::{CarState, CarVisual, Chase, PoliceCar};
@@ -298,17 +298,18 @@ fn join_chase(
     alert: Res<Alert>,
     driving: Res<Driving>,
     traffic: Option<ResMut<Traffic>>,
-    mut cars: Query<(Entity, &mut PoliceCar, &AiCar, &Transform)>,
+    mut cars: Query<(Entity, &mut PoliceCar, &AiCar, &Transform, &Collider)>,
 ) {
     let Some(mut traffic) = traffic else { return };
     if alert.0.level == 0 || driving.0.is_none() {
         return;
     }
-    for (e, mut car, ai, t) in &mut cars {
+    for (e, mut car, ai, t, col) in &mut cars {
         if car.state != CarState::Responding || car.crew == 0 {
             continue;
         }
-        if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, patrol_spec(alert.0.level), f32::INFINITY).is_some() {
+        let own = spec_for(col).size_m;
+        if steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, patrol_spec(alert.0.level).sized(own.x, own.z), f32::INFINITY).is_some() {
             car.physical = true;
             commands.entity(e).insert(Pursuer { level: alert.0.level, ram_in_s: 1.5, ..default() });
         }
@@ -317,8 +318,9 @@ fn join_chase(
 
 /// Una patrulla ya en persecución, por los suelos en `at` y a `speed_ms`: para rodar (`crate::film`).
 pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u8, at: Transform, speed_ms: f32) {
-    let spec = patrol_spec(level);
-    let mut car = PoliceCar::sent(u32::MAX, crate::city::network(at.translation), xz(at.translation));
+    let seed = at.translation.x.to_bits() as usize;
+    let spec = visual.fit(patrol_spec(level), &crate::police::patrol_groups(level), seed);
+    let mut car = PoliceCar::sent(u32::MAX, crate::city::net(at.translation), xz(at.translation));
     car.physical = true;
     commands
         .spawn((
@@ -332,7 +334,7 @@ pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u
             crate::city::parked(at.translation, at.rotation * Vec3::NEG_Z, spec.rest_y_m, crate::city::AXLE_M),
             Visibility::default(),
         ))
-        .with_children(|p| visual.spawn(p, level, at.translation.x.to_bits() as usize));
+        .with_children(|p| visual.spawn(p, level, seed));
 }
 
 /// Da por perdida la patrulla destrozada, volcada o en llamas: se queda sin
@@ -439,10 +441,10 @@ fn way_in(sim: &TrafficSim, cam: &Transform, prey: &Body, taken: &[Vec3]) -> Opt
     for l in sim.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 16.0) {
         for k in 1..(l.length / 14.0) as i32 {
             let (p, d) = l.pose_at(k as f32 * 14.0);
-            let (at, dir) = (Vec3::new(p[0], 0.0, p[1]), Vec3::new(d[0], 0.0, d[1]));
-            let to = flat(prey.at) - at;
+            let (at, dir) = (crate::city::on_lane(l, p), Vec3::new(d[0], 0.0, d[1]));
+            let to = flat(prey.at - at);
             let far = to.length();
-            if !(50.0..100.0).contains(&far) || !unseen(cam, crate::city::on_ground(at, 1.0)) || taken.iter().any(|t| flat(*t).distance(at) < 12.0) {
+            if !(50.0..100.0).contains(&far) || !unseen(cam, crate::city::on_ground(at, 1.0)) || taken.iter().any(|t| flat(*t - at).length() < 12.0) {
                 continue;
             }
             // Que venga hacia ti, y mejor desde donde vas.
@@ -489,10 +491,10 @@ fn drive(
     let mates: Vec<(Entity, Vec3)> = cars.iter().map(|c| (c.0, c.3.translation)).collect();
     for (e, mut p, mut car, mut t, mut vel, mut spin, vehicle, mut intent, mut spec) in &mut cars {
         // Va donde está: al cruzar de barrio cambian la red de calles y la de aceras.
-        car.sim = crate::city::network(t.translation);
+        car.sim = crate::city::net(t.translation);
         if level > 0 && p.level != level {
             p.level = level;
-            let next = patrol_spec(level);
+            let next = patrol_spec(level).sized(spec.size_m.x, spec.size_m.z);
             // Con las ruedas pinchadas no recupera la punta.
             if spec.max_speed_ms > 20.0 {
                 *spec = next;
@@ -535,7 +537,7 @@ fn drive(
         let behind = hunting && !leaving && (gap > LOST_M || p.stuck_s > 1.5) && cam.single().is_ok_and(|c| unseen(c, me.at));
         p.lost_s = if behind { p.lost_s + dt } else { 0.0 };
         if p.lost_s > LOST_S
-            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::network(goal.at)], c, &goal, &taken))
+            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::net(goal.at)], c, &goal, &taken))
         {
             let place = crate::city::parked(at, dir, spec.rest_y_m + 0.05, crate::city::AXLE_M);
             (t.translation, t.rotation) = (place.translation, place.rotation);
@@ -566,7 +568,7 @@ fn drive(
                 p.route_in_s = ROUTE_S;
                 // Quien corta el paso apunta a donde vas a estar.
                 let lead = if hunting && Role::pick(p.order) != Role::Ram { (gap / 30.0).min(2.5) } else { 0.6 };
-                p.route = sim.road_route(xz(me.at), xz(me.fwd), xz(goal.at + flat(goal.vel) * lead), ROUTE_AHEAD_M).unwrap_or_default();
+                p.route = sim.road_route_from((xz(me.at), crate::city::is_below(me.at)), xz(me.fwd), (xz(goal.at + flat(goal.vel) * lead), crate::city::is_below(goal.at)), ROUTE_AHEAD_M).unwrap_or_default();
             }
             // Los puntos ya pasados sobran.
             while p.route.len() > 1 {

@@ -4,11 +4,13 @@ pub mod character;
 pub mod debris;
 pub mod fracture;
 mod still;
-pub mod vehicle;
+
+pub use car_driving::{tuning, vehicle};
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_proto::relief::Relief;
+use city_proto::rooms::Room;
 use city_proto::underpass::{carve, Tunnel};
 use city_stream::{door_open, CollapseFxSet, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
@@ -73,18 +75,22 @@ pub fn ground() -> impl Bundle {
 /// Fondo de la losa de [`ground`].
 const GROUND_BOTTOM_M: f32 = -60.0;
 
-/// El suelo de una ciudad, con sus cuestas, si las tiene, y sus huecos (contorno y altura del fondo).
+/// El suelo de una ciudad, con sus cuestas, si las tiene, sus pasos inferiores, sus casas en las que
+/// se entra y sus huecos (contorno y altura del fondo).
 /// Sin cuestas: cuatro losas alrededor de los huecos y, en medio, un prisma por trozo.
-pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, hollows: &[(Vec<Vec2>, f32)]) {
+pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) {
     use city_sim::hollow::{bounds, cut, frame, triangles};
     if let Some(relief) = relief {
-        commands.spawn((hills(relief, &[], hollows), Pits(hollows.to_vec())));
-        commands.spawn(bedrock(relief, &[], hollows));
+        commands.spawn((hills(relief, tunnels, rooms, hollows), Pits(hollows.to_vec())));
+        commands.spawn(bedrock(relief, tunnels, hollows));
         for pit in pits(relief, hollows) {
             commands.spawn(pit);
         }
-        if let Some(rim) = rim(relief, &[], hollows) {
+        if let Some(rim) = rim(relief, tunnels, rooms, hollows) {
             commands.spawn(rim);
+        }
+        for tunnel in tunnels {
+            commands.spawn(underpass(relief, tunnel));
         }
         return;
     }
@@ -114,38 +120,46 @@ pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, hollows: &
 
 /// Suelo con cuestas. Guarda el relieve del que sale y los pasos inferiores que lo abren.
 #[derive(Component)]
-pub struct Hills(pub Relief, pub Vec<Tunnel>);
+pub struct Hills(pub Relief, pub Vec<Tunnel>, pub Vec<Room>);
 
 /// El suelo de una ciudad con cuestas: los mismos triángulos que se dibujan ([`Relief`]). Los cuadros
-/// que abre la rampa de un paso inferior faltan: van aparte ([`rim`]).
-pub fn hills(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]) -> impl Bundle {
+/// que abre la rampa de un paso inferior, una casa en la que se entra o un hueco faltan: van aparte
+/// ([`rim`]).
+pub fn hills(relief: &Relief, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) -> impl Bundle {
     use avian3d::parry::{math::Vector, shape::{HeightFieldFlags, SharedShape}, utils::Array2, shape::{HeightField, HeightFieldCellStatus}};
     let (w, h) = relief.size();
     // Parry las guarda por columnas: de oeste a este y, dentro de cada una, de norte a sur.
     let heights = (0..w).flat_map(|j| relief.heights.iter().map(move |row| row[j])).collect();
     let [x0, z0, x1, z1] = relief.rect();
     let mut field = HeightField::with_flags(Array2::new(h, w, heights), Vector::new(x1 - x0, 1.0, z1 - z0), HeightFieldFlags::FIX_INTERNAL_EDGES);
-    for (i, j, _) in opened(relief, tunnels, hollows) {
+    for (i, j, _) in opened(relief, tunnels, rooms, hollows) {
         field.set_cell_status(i, j, HeightFieldCellStatus::CELL_REMOVED);
     }
     let shape = SharedShape::new(field);
-    (Name::new("ground"), Hills(relief.clone(), tunnels.to_vec()), RigidBody::Static, Collider::from(shape), Transform::from_xyz((x0 + x1) / 2.0, 0.0, (z0 + z1) / 2.0))
+    (Name::new("ground"), Hills(relief.clone(), tunnels.to_vec(), rooms.to_vec()), RigidBody::Static, Collider::from(shape), Transform::from_xyz((x0 + x1) / 2.0, 0.0, (z0 + z1) / 2.0))
 }
 
-/// Cuadros del relieve que toca alguna rampa o algún hueco (fila y columna) y lo que queda de sus dos
-/// triángulos.
-fn opened(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]) -> Vec<(usize, usize, Vec<Vec<Vec3>>)> {
-    let holes: Vec<_> = tunnels.iter().flat_map(Tunnel::openings).chain(hollows.iter().flat_map(|h| city_sim::hollow::quads(&h.0))).collect();
+/// Cuadros del relieve que toca algún hueco (fila y columna) y lo que queda de sus dos triángulos.
+fn opened(relief: &Relief, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) -> Vec<(usize, usize, Vec<Vec<Vec3>>)> {
     let (w, h) = relief.size();
     let [x0, z0] = relief.at;
-    let reach = |k: usize| {
-        let all = holes.iter().flatten().map(|p| (p[k] - relief.at[k]) / relief.cell);
-        all.fold((f32::MAX, 0.0f32), |(lo, hi), v| (lo.min(v), hi.max(v)))
-    };
-    let ((xa, xb), (za, zb)) = (reach(0), reach(1));
+    // Los huecos que puede tocar cada cuadro.
+    let mut near: std::collections::BTreeMap<(usize, usize), Vec<[[f32; 2]; 4]>> = Default::default();
+    for hole in tunnels.iter().flat_map(Tunnel::openings).chain(rooms.iter().map(|r| r.corners)).chain(hollows.iter().flat_map(|h| city_sim::hollow::quads(&h.0))) {
+        let reach = |k: usize, n: usize| {
+            let all = hole.iter().map(|p| (p[k] - relief.at[k]) / relief.cell);
+            let (lo, hi) = all.fold((f32::MAX, 0.0f32), |(lo, hi), v| (lo.min(v), hi.max(v)));
+            (lo.max(0.0) as usize)..(hi.ceil() as usize).min(n - 1)
+        };
+        for i in reach(1, h) {
+            for j in reach(0, w) {
+                near.entry((i, j)).or_default().push(hole);
+            }
+        }
+    }
     let mut out = Vec::new();
-    for i in (za.max(0.0) as usize)..(zb.ceil() as usize).min(h - 1) {
-        for j in (xa.max(0.0) as usize)..(xb.ceil() as usize).min(w - 1) {
+    for ((i, j), holes) in near {
+        {
             let corner = |di: usize, dj: usize| Vec3::new(x0 + (j + dj) as f32 * relief.cell, relief.heights[i + di][j + dj], z0 + (i + di) as f32 * relief.cell);
             let (nw, ne, sw, se) = (corner(0, 0), corner(0, 1), corner(1, 0), corner(1, 1));
             let halves = [[nw, sw, ne], [ne, sw, se]];
@@ -165,11 +179,11 @@ fn opened(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]) -> 
     out
 }
 
-/// El suelo que queda alrededor de las rampas de los pasos inferiores y de los huecos, dentro de los
-/// cuadros que le faltan a [`hills`].
-pub fn rim(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]) -> Option<impl Bundle> {
+/// El suelo que queda alrededor de las rampas de los pasos inferiores, de las casas en las que se
+/// entra y de los huecos, dentro de los cuadros que le faltan a [`hills`].
+pub fn rim(relief: &Relief, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) -> Option<impl Bundle> {
     let (mut points, mut faces) = (Vec::new(), Vec::new());
-    for piece in opened(relief, tunnels, hollows).into_iter().flat_map(|c| c.2) {
+    for piece in opened(relief, tunnels, rooms, hollows).into_iter().flat_map(|c| c.2) {
         let first = points.len() as u32;
         for k in 1..piece.len() - 1 {
             // Sin las astillas que dejan los recortes.
@@ -237,14 +251,15 @@ fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, mut bodies: Query<(&RigidBod
     if !tick.is_multiple_of(16) {
         return;
     }
-    let Ok((Hills(relief, tunnels), pits)) = hills.single() else { return };
+    let Ok((Hills(relief, tunnels, rooms), pits)) = hills.single() else { return };
     for (body, mut at, mut v) in &mut bodies {
         if *body != RigidBody::Dynamic || !relief.contains(at.x, at.z) {
             continue;
         }
         let dip = tunnels.iter().find_map(|t| t.dip(at.x, at.z)).filter(|d| d.ceiling.is_none_or(|c| at.y < c));
+        let room = || rooms.iter().find(|r| r.contains(at.x, at.z)).map(|r| r.floors[0]);
         let pit = || pits?.0.iter().find(|h| city_sim::layout::inside(&h.0, at.0.xz())).map(|h| h.1);
-        let ground = dip.map(|d| d.floor).or_else(pit).unwrap_or_else(|| relief.height(at.x, at.z));
+        let ground = dip.map(|d| d.floor).or_else(room).or_else(pit).unwrap_or_else(|| relief.height(at.x, at.z));
         if at.y < ground - SUNK_M {
             at.y = ground + 0.6;
             v.0 = Vec3::ZERO;
@@ -317,7 +332,7 @@ mod tests {
     fn the_hills_you_step_on_are_the_ones_in_the_relief() {
         let relief = bumpy();
         let mut app = physics();
-        let e = app.world_mut().spawn(hills(&relief, &[], &[])).id();
+        let e = app.world_mut().spawn(hills(&relief, &[], &[], &[])).id();
         let (tf, collider) = (*app.world().get::<Transform>(e).unwrap(), app.world().get::<Collider>(e).unwrap().clone());
         let [x0, z0, x1, z1] = relief.rect();
         for i in 1..2000 {
@@ -336,7 +351,7 @@ mod tests {
         let relief = bumpy();
         let mut app = physics();
         app.add_systems(FixedUpdate, lift_sunk);
-        app.world_mut().spawn(hills(&relief, &[], &[]));
+        app.world_mut().spawn(hills(&relief, &[], &[], &[]));
         app.world_mut().spawn(bedrock(&relief, &[], &[]));
         let boxes: Vec<Entity> = (0..30)
             .map(|i| {
@@ -354,6 +369,38 @@ mod tests {
             let above = p.y - relief.height(p.x, p.z);
             assert!((0.05..0.45).contains(&above) && v < 0.2, "a {above} del suelo en {p}, velocidad {v}");
         }
+    }
+
+    /// En la planta de una casa no hay terreno, y alrededor sigue donde estaba.
+    #[test]
+    fn a_room_opens_the_ground_under_it() {
+        let relief = bumpy();
+        let [x0, z0, x1, z1] = relief.rect();
+        let (cx, cz) = ((x0 + x1) / 2.0 + 0.3, (z0 + z1) / 2.0 - 0.7);
+        let corners = [[cx - 5.0, cz - 2.0], [cx + 3.0, cz - 5.0], [cx + 5.0, cz + 2.0], [cx - 3.0, cz + 5.0]];
+        let room = Room { name: "Prueba".into(), corners, floors: vec![1.0], door: [[cx, cz]; 2], stairs: None };
+        let rooms = [room];
+        let mut app = physics();
+        let pieces = [app.world_mut().spawn(hills(&relief, &[], &rooms, &[])).id(), app.world_mut().spawn(rim(&relief, &[], &rooms, &[]).unwrap()).id()];
+        let shapes = pieces.map(|e| (*app.world().get::<Transform>(e).unwrap(), app.world().get::<Collider>(e).unwrap().clone()));
+        let mut inside = 0;
+        for i in 1..6000 {
+            let part = |k: f32| (i as f32 * k).fract() * 0.998 + 0.001;
+            // La mitad, por todo el terreno; la otra, alrededor de la casa.
+            let (x, z) = if i % 2 == 0 { (x0 + (x1 - x0) * part(0.618_034), z0 + (z1 - z0) * part(0.414_214)) } else { (cx + 16.0 * part(0.618_034) - 8.0, cz + 16.0 * part(0.414_214) - 8.0) };
+            let near = |m: f32| [[m, 0.0], [-m, 0.0], [0.0, m], [0.0, -m]].iter().any(|d| rooms[0].contains(x + d[0], z + d[1]) != rooms[0].contains(x, z));
+            if near(0.02) {
+                continue;
+            }
+            let hit = shapes.iter().filter_map(|(tf, c)| c.cast_ray(tf.translation, tf.rotation, Vec3::new(x, 50.0, z), Vec3::NEG_Y, 200.0, true)).map(|(d, _)| 50.0 - d).reduce(f32::max);
+            if rooms[0].contains(x, z) {
+                inside += 1;
+                assert_eq!(hit, None, "queda terreno dentro, en ({x}, {z})");
+            } else {
+                assert!(hit.is_some_and(|y| (y - relief.height(x, z)).abs() < 2e-3), "({x}, {z}): pisa a {hit:?}");
+            }
+        }
+        assert!(inside > 50, "solo {inside} puntos dentro");
     }
 
     /// Un túnel que baja 6 m, gira y vuelve a salir, en un terreno con una loma encima.
@@ -381,7 +428,7 @@ mod tests {
     fn an_underpass_opens_the_ground_only_on_its_ramps() {
         let (relief, tunnels) = tunnel();
         let mut app = physics();
-        let pieces = [app.world_mut().spawn(hills(&relief, &tunnels, &[])).id(), app.world_mut().spawn(rim(&relief, &tunnels, &[]).unwrap()).id(), app.world_mut().spawn(underpass(&relief, &tunnels[0])).id()];
+        let pieces = [app.world_mut().spawn(hills(&relief, &tunnels, &[], &[])).id(), app.world_mut().spawn(rim(&relief, &tunnels, &[], &[]).unwrap()).id(), app.world_mut().spawn(underpass(&relief, &tunnels[0])).id()];
         let shapes = pieces.map(|e| (*app.world().get::<Transform>(e).unwrap(), app.world().get::<Collider>(e).unwrap().clone()));
         let below = |x: f32, y: f32, z: f32| {
             let hits = shapes.iter().filter_map(|(tf, c)| c.cast_ray(tf.translation, tf.rotation, Vec3::new(x, y, z), Vec3::NEG_Y, 60.0, true));
@@ -419,9 +466,9 @@ mod tests {
         let (relief, tunnels) = tunnel();
         let mut app = physics();
         app.add_systems(FixedUpdate, lift_sunk);
-        app.world_mut().spawn(hills(&relief, &tunnels, &[]));
+        app.world_mut().spawn(hills(&relief, &tunnels, &[], &[]));
         app.world_mut().spawn(bedrock(&relief, &tunnels, &[]));
-        app.world_mut().spawn(rim(&relief, &tunnels, &[]).unwrap());
+        app.world_mut().spawn(rim(&relief, &tunnels, &[], &[]).unwrap());
         app.world_mut().spawn(underpass(&relief, &tunnels[0]));
         let mut drop = |x: f32, y: f32, z: f32| app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(0.6, 0.3, 0.4), Friction::new(0.95), Transform::from_xyz(x, y, z))).id();
         let cases = [(drop(80.0, -4.0, 25.0), -6.0), (drop(80.0, 2.5, 25.0), relief.height(80.0, 25.0)), (drop(78.0, -8.5, 30.0), -6.0), (drop(70.0, 4.0, 5.0), relief.height(70.0, 5.0)), (drop(30.0, 1.0, 2.0), -3.0), (drop(30.0, -5.5, 2.0), -3.0), (drop(30.0, -4.0, 12.0), 0.0)];
@@ -431,45 +478,6 @@ mod tests {
         for (i, (e, ground)) in cases.iter().enumerate() {
             let p = app.world().get::<Position>(*e).unwrap().0;
             assert!((0.05..0.6).contains(&(p.y - ground)), "caso {i}: acaba en {p} y su suelo está a {ground}");
-        }
-    }
-
-    /// Un río cóncavo entre lomas: dentro se pisa el fondo, fuera el suelo sigue donde estaba hasta el
-    /// mismo borde, y nada de lo que hay en el agua vuelve a la calle.
-    #[test]
-    fn a_river_opens_the_hills_only_inside_its_banks() {
-        let relief = bumpy();
-        let river = vec![Vec2::new(-20.3, 40.1), Vec2::new(10.7, 44.9), Vec2::new(30.2, 41.0), Vec2::new(33.1, 70.4), Vec2::new(9.6, 60.8), Vec2::new(-18.9, 66.2)];
-        let hollows = vec![(river.clone(), -9.0)];
-        let mut app = physics();
-        app.add_systems(FixedUpdate, lift_sunk);
-        app.world_mut().spawn((hills(&relief, &[], &hollows), Pits(hollows.clone())));
-        app.world_mut().spawn(bedrock(&relief, &[], &hollows));
-        app.world_mut().spawn(rim(&relief, &[], &hollows).unwrap());
-        for p in pits(&relief, &hollows) {
-            app.world_mut().spawn(p);
-        }
-        let mut q = app.world_mut().query::<(&Transform, &Collider)>();
-        let shapes: Vec<_> = q.iter(app.world()).map(|(t, c)| (*t, c.clone())).collect();
-        let to_bank = |p: Vec2| (0..river.len()).map(|i| { let (a, b) = (river[i], river[(i + 1) % river.len()]); p.distance(a + (b - a) * ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0)) }).fold(f32::MAX, f32::min);
-        for k in 0..4000 {
-            let part = |f: f32| (k as f32 * f).fract();
-            let p = Vec2::new(-28.0 + 80.0 * part(0.618_034), 20.0 + 70.0 * part(0.414_214));
-            if to_bank(p) < 0.03 {
-                continue;
-            }
-            let y = shapes.iter().filter_map(|(tf, c)| c.cast_ray(tf.translation, tf.rotation, Vec3::new(p.x, 40.0, p.y), Vec3::NEG_Y, 90.0, true)).map(|(d, _)| 40.0 - d).fold(f32::MIN, f32::max);
-            let ground = if city_sim::layout::inside(&river, p) { -9.0 } else { relief.height(p.x, p.y) };
-            assert!((y - ground).abs() < 0.012, "en {p} pisa a {y} y el suelo está a {ground}");
-        }
-        let mut drop = |x: f32, y: f32, z: f32| app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(0.6, 0.3, 0.4), Friction::new(0.95), Transform::from_xyz(x, y, z))).id();
-        let cases = [(drop(0.0, 2.0, 52.0), -9.0), (drop(28.0, -8.0, 50.0), -9.0), (drop(0.0, 5.0, 30.0), relief.height(0.0, 30.0))];
-        for _ in 0..64 * 4 {
-            app.update();
-        }
-        for (e, ground) in cases {
-            let p = app.world().get::<Position>(e).unwrap().0;
-            assert!((0.05..0.6).contains(&(p.y - ground)), "acaba en {p} y su suelo está a {ground}");
         }
     }
 
@@ -496,6 +504,45 @@ mod tests {
         for b in boxes {
             let (y, v) = (app.world().get::<Position>(b).unwrap().y, app.world().get::<LinearVelocity>(b).unwrap().length());
             assert!((0.08..0.32).contains(&y) && v < 0.05, "altura {y}, velocidad {v}");
+        }
+    }
+
+    /// Un río cóncavo entre lomas: dentro se pisa el fondo, fuera el suelo sigue donde estaba hasta el
+    /// mismo borde, y nada de lo que hay en el agua vuelve a la calle.
+    #[test]
+    fn a_river_opens_the_hills_only_inside_its_banks() {
+        let relief = bumpy();
+        let river = vec![Vec2::new(-20.3, 40.1), Vec2::new(10.7, 44.9), Vec2::new(30.2, 41.0), Vec2::new(33.1, 70.4), Vec2::new(9.6, 60.8), Vec2::new(-18.9, 66.2)];
+        let hollows = vec![(river.clone(), -9.0)];
+        let mut app = physics();
+        app.add_systems(FixedUpdate, lift_sunk);
+        app.world_mut().spawn((hills(&relief, &[], &[], &hollows), Pits(hollows.clone())));
+        app.world_mut().spawn(bedrock(&relief, &[], &hollows));
+        app.world_mut().spawn(rim(&relief, &[], &[], &hollows).unwrap());
+        for p in pits(&relief, &hollows) {
+            app.world_mut().spawn(p);
+        }
+        let mut q = app.world_mut().query::<(&Transform, &Collider)>();
+        let shapes: Vec<_> = q.iter(app.world()).map(|(t, c)| (*t, c.clone())).collect();
+        let to_bank = |p: Vec2| (0..river.len()).map(|i| { let (a, b) = (river[i], river[(i + 1) % river.len()]); p.distance(a + (b - a) * ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0)) }).fold(f32::MAX, f32::min);
+        for k in 0..4000 {
+            let part = |f: f32| (k as f32 * f).fract();
+            let p = Vec2::new(-28.0 + 80.0 * part(0.618_034), 20.0 + 70.0 * part(0.414_214));
+            if to_bank(p) < 0.03 {
+                continue;
+            }
+            let y = shapes.iter().filter_map(|(tf, c)| c.cast_ray(tf.translation, tf.rotation, Vec3::new(p.x, 40.0, p.y), Vec3::NEG_Y, 90.0, true)).map(|(d, _)| 40.0 - d).fold(f32::MIN, f32::max);
+            let ground = if city_sim::layout::inside(&river, p) { -9.0 } else { relief.height(p.x, p.y) };
+            assert!((y - ground).abs() < 0.012, "en {p} pisa a {y} y el suelo está a {ground}");
+        }
+        let mut drop = |x: f32, y: f32, z: f32| app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(0.6, 0.3, 0.4), Friction::new(0.95), Transform::from_xyz(x, y, z))).id();
+        let cases = [(drop(0.0, 2.0, 52.0), -9.0), (drop(28.0, -8.0, 50.0), -9.0), (drop(0.0, 5.0, 30.0), relief.height(0.0, 30.0))];
+        for _ in 0..64 * 4 {
+            app.update();
+        }
+        for (e, ground) in cases {
+            let p = app.world().get::<Position>(e).unwrap().0;
+            assert!((0.05..0.6).contains(&(p.y - ground)), "acaba en {p} y su suelo está a {ground}");
         }
     }
 }

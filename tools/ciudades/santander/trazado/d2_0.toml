@@ -1,0 +1,164 @@
+# Calles con tráfico del distrito (2, 0): del Banco Santander a Pancho Cossío, con la glorieta de
+# Antonio López y su túnel. Seguidas a mano sobre los ejes de OpenStreetMap (data/roads.geojson). Las
+# aceras (`block`) y la calzada (`ground`) las añade genera.py. La glorieta y las rampas, medidas en la
+# ortofoto PNOA (CC-BY 4.0 scne.es); el túnel, en OpenStreetMap (vías 25114652 y 289283869) y en la
+# nota de la Fundación Botín del 21-06-2014. Sus muros y su techo: `[[underpass]]`, en city.toml.
+#
+# Al este de la glorieta el Paseo tiene dos calzadas con una mediana ancha en medio, medidas en la misma
+# ortofoto: tres carriles por sentido (el de fuera, para el bus) y una franja de aparcamiento junto a la
+# mediana, que genera.py dibuja como una manzana más. En la realidad la mediana sigue hasta x = 772;
+# aquí se corta en x = 742, para que los coches den la vuelta antes del final del distrito.
+
+taxi = [570.0, 100.0]
+
+crossings = [
+    [746.5, 53.5, 754.5, 59.5],
+    [555.5, 26.0, 565.0, 29.5],
+]
+
+[[node]]
+id = "banco"
+at = [514.0, 99.8]
+
+[[node]]
+id = "paseo-oeste"
+at = [612.0, 91.6]
+
+[[node]]
+id = "glorieta"
+at = [659.5, 96.0]
+roundabout = 16.0
+
+[[node]]
+id = "cossio"
+at = [753.0, 81.9]
+lights = true
+turn_back = true
+
+[[node]]
+id = "rampa"
+at = [647.3, 121.0]
+arm_of = "glorieta"
+
+[[node]]
+id = "boca-este"
+at = [590.0, 164.0]
+
+[[node]]
+id = "tunel-1"
+at = [473.8, 255.9]
+
+[[node]]
+id = "tunel-2"
+at = [456.0, 268.5]
+
+[[node]]
+id = "tunel-3"
+at = [430.5, 278.3]
+
+[[node]]
+id = "boca-oeste"
+at = [401.0, 285.8]
+
+[[node]]
+id = "rampa-oeste-1"
+at = [380.0, 289.5]
+
+[[node]]
+id = "rampa-oeste-2"
+at = [360.0, 295.0]
+
+[[node]]
+id = "rampa-oeste-3"
+at = [340.0, 304.0]
+
+[[node]]
+id = "rampa-oeste-fin"
+at = [320.0, 313.5]
+
+[[node]]
+id = "cossio-norte"
+at = [747.4, 26.9]
+
+[[node]]
+id = "sautuola"
+at = [562.0, 51.3]
+
+[[node]]
+id = "sautuola-fin"
+at = [557.2, 11.0]
+
+[[node]]
+id = "argenta-fin"
+at = [522.0, 55.3]
+
+[[street]]
+name = "Paseo de Pereda"
+through = ["banco", "paseo-oeste", "glorieta"]
+stop_before = [1.0, 2.0, 28.0]
+lanes = [3.15, 6.7]
+speed = 11.0
+room = [[0.9, 4.2], [4.4, 0.8]]
+
+[[street]]
+name = "Paseo de Pereda este"
+through = ["glorieta", "cossio"]
+stop_before = [26.0, 10.0]
+lanes = [8.3, 11.4, 14.5]
+speed = 11.0
+room = [[2.6, 3.8], [3.8, 3.8], [3.8, 1.0]]
+
+[[street]]
+name = "Túnel de Antonio López"
+through = ["rampa", "boca-este", "tunel-1", "tunel-2", "tunel-3", "boca-oeste", "rampa-oeste-1", "rampa-oeste-2", "rampa-oeste-3", "rampa-oeste-fin"]
+stop_before = [0.0, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.0]
+lanes = [2.45, 5.85]
+speed = 11.0
+room = [[0.8, 4.2], [4.2, 0.4]]
+below = true
+
+[[street]]
+name = "Pancho Cossío"
+through = ["cossio-norte", "cossio"]
+stop_before = [8.0, 31.0]
+lanes = [1.75]
+speed = 7.5
+
+[[street]]
+name = "Ataúlfo Argenta"
+through = ["argenta-fin", "sautuola", "cossio-norte"]
+stop_before = [0.0, 8.0, 8.0]
+lanes = [1.75]
+speed = 7.5
+
+[[street]]
+name = "Marcelino Sanz de Sautuola"
+through = ["sautuola-fin", "sautuola"]
+stop_before = [0.0, 8.0]
+lanes = [1.75]
+speed = 7.5
+
+[[bus_stop]]
+name = "Jardines de Pereda"
+street = "Paseo de Pereda"
+section = 0
+at = [554.0, 106.0]
+
+[[bus_stop]]
+name = "Paseo de Pereda"
+street = "Paseo de Pereda este"
+section = 0
+backwards = true
+at = [728.0, 67.6]
+
+[avenue]
+street = "Paseo de Pereda"
+axis = [[480.0, 102.7], [612.0, 91.6], [659.5, 96.0]]
+half_width = 8.5
+half_median = 1.15
+islands = [[513.0, 556.4], [563.6, 629.0]]
+crossings = [560.0]
+crossing_half = 2.6
+junctions = [[631.5, 660.0]]
+lines = [512.0, 632.0]
+edge_until = 632.0
