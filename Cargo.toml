@@ -13,6 +13,7 @@ members = [
     "coches",
     "coches/ficha",
     "coches/conduccion",
+    "coches/efectos",
 ]
 
 [workspace.package]
@@ -33,6 +34,7 @@ city_procgen = { path = "crates/city_procgen" }
 # Los coches y cómo se conducen: los comparten el juego y car-editor (coches/README.md).
 car_files = { path = "coches/ficha" }
 car_driving = { path = "coches/conduccion" }
+car_effects = { path = "coches/efectos" }
 
 bevy = { version = "=0.20.1", features = ["bluenoise_texture"] }
 bevy_app = "=0.20.1"

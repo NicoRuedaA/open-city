@@ -1,5 +1,6 @@
 //! Banco de pruebas de coches: verlos, ajustarlos y conducirlos en un escenario vacío con líneas.
-//! La ficha, los ajustes y la conducción son los del juego: `ficha/` y `conduccion/`, en esta carpeta.
+//! La ficha, los ajustes, la conducción y los efectos son los del juego: `ficha/`, `conduccion/` y
+//! `efectos/`, en esta carpeta.
 
 pub mod blender;
 pub mod camera;
@@ -7,6 +8,7 @@ pub mod car;
 pub mod cars;
 pub mod controls;
 pub mod dents;
+pub mod effects;
 pub mod meter;
 pub mod models;
 pub mod panel;

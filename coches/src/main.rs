@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowMode, WindowResolution};
 use car_editor::car::{Current, Order};
 use car_editor::models::Garage;
-use car_editor::{blender, camera, car, controls, dents, meter, panel, root, script, track, vehicle, view, PHOTOS};
+use car_editor::{blender, camera, car, controls, dents, effects, meter, panel, root, script, track, vehicle, view, PHOTOS};
 use std::path::PathBuf;
 
 fn main() {
@@ -31,7 +31,7 @@ fn main() {
         // Cerrar pasa por el panel, que pregunta si queda algo sin guardar.
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), close_when_requested: false, ..default() }).set(AssetPlugin { file_path: root().join("../assets").to_string_lossy().into_owned(), ..default() }))
         .add_plugins((PhysicsPlugins::default(), vehicle::VehiclePlugin, track::TrackPlugin))
-        .add_plugins((panel::PanelPlugin, camera::CameraPlugin, car::CarPlugin, dents::DentsPlugin, view::ViewPlugin, controls::ControlsPlugin, meter::MeterPlugin, blender::BlenderPlugin, script::ScriptPlugin))
+        .add_plugins((panel::PanelPlugin, camera::CameraPlugin, car::CarPlugin, dents::DentsPlugin, view::ViewPlugin, controls::ControlsPlugin, meter::MeterPlugin, blender::BlenderPlugin, effects::EffectsPlugin, script::ScriptPlugin))
         .add_systems(Startup, first)
         .add_systems(Update, remember)
         .run();

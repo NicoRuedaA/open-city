@@ -98,6 +98,8 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
         // Un poco más de contraste y de color, como en el juego: el revelado de la imagen los apaga.
         grading(),
         Msaa::Sample4,
+        // Con esto el humo se funde con el suelo en vez de cortarse.
+        bevy::core_pipeline::prepass::DepthPrepass,
         bevy::light::EnvironmentMapLight { diffuse_map: assets.load("materials/polyhaven/cielo_difusa.ktx2"), specular_map: assets.load("materials/polyhaven/cielo_reflejos.ktx2"), intensity: SKY, ..default() },
         DistanceFog { color: FOG, falloff: FogFalloff::Exponential { density: 0.0022 }, ..default() },
         Bloom { intensity: 0.045, low_frequency_boost: 0.35, ..Bloom::NATURAL },

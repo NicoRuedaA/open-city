@@ -29,6 +29,7 @@ open-city/
 ├── coches/                    # Los coches y car-editor, el programa para probarlos (coches/README.md)
 │   ├── ficha/                 # car_files: ficha, ajustes y medidas de cada coche (sin Bevy)
 │   ├── conduccion/            # car_driving: cómo se conduce un coche
+│   ├── efectos/               # car_effects: cómo suena, el humo de las ruedas y las llamas del nitro
 │   └── listos/                # Una carpeta por coche; no van en git
 ├── assets/
 │   ├── districts/             # Registros de distrito: reservas de parcelas y rejilla de cotas
@@ -52,9 +53,10 @@ open-city/
 | 10 | `city_app` | Todos | `bevy` (incluido `bevy_audio`) |
 | 11 | `car_files` | Ninguno | `serde`, `toml`; sin Bevy |
 | 12 | `car_driving` | `car_files` | `bevy`, `avian3d` |
-| 13 | `car-editor` | `car_files`, `car_driving` | `bevy`, `avian3d`, `bevy_egui` |
+| 13 | `car_effects` | `car_driving`, `city_render` (solo las bocanadas de humo) | `bevy`, `avian3d` |
+| 14 | `car-editor` | `car_files`, `car_driving`, `car_effects` | `bevy`, `avian3d`, `bevy_egui` |
 
-Los tres últimos están en `coches/`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
+Los cuatro últimos están en `coches/`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
 
 `city_procgen` no depende de Bevy. Así `city_tools` puede ejecutar el generador en CI (documento 05) y `city_stream` puede usarlo en tiempo de carga sin romper las reglas 3, 5 y 9.
 
@@ -65,7 +67,7 @@ Los tres últimos están en `coches/`. `city_proto` y `city_physics` reexportan 
 | Controlador de personaje | `city_physics` | `bevy-tnua` 0.33.2 + `bevy-tnua-avian3d` 0.13.2 (`avian3d ^0.8`, `bevy ^0.20`) | Fijada |
 | Vehículo | `car_driving` | Controlador propio de suspensión por *raycast* sobre cuerpos rígidos de Avian3D | Implementación propia |
 | Navegación | `city_sim` | Grafo jerárquico propio (documento 03 §7) sobre un *backend* de *NavMesh* intercambiable (`trait NavMeshBackend`): `rerecast` 0.5.1 + `polyanya` 0.18.0 | Fijada el 2026-12-18 por prueba comparativa (docs/PRUEBA_NAVMESH.md) |
-| Audio | `city_app` | `bevy_audio` (incluido en Bevy 0.20) | Fijada |
+| Audio | `city_app`; el de los coches, `car_effects` | `bevy_audio` (incluido en Bevy 0.20) | Fijada |
 | Red | `city_net` | `lightyear` + `lightyear_avian3d` 0.31.0 (`avian3d ^0.8`, Bevy `^0.20`) | Candidata; fijar al iniciar la Fase 4 |
 
 **Nota de navegación:** candidatas con versión para Bevy 0.20 en crates.io (consulta 2026-12-18):

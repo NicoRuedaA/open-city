@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 car_files.workspace = true
 car_driving.workspace = true
+car_effects.workspace = true
 bevy.workspace = true
 avian3d.workspace = true
 bevy_egui = "=0.43.2"

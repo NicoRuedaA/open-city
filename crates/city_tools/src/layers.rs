@@ -8,8 +8,9 @@ pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
     Some(Some(match krate {
         "city_types" | "car_files" => &[],
         "car_driving" => &["car_files"],
-        // El programa para probar coches va sin nada más del juego.
-        "car-editor" => &["car_files", "car_driving"],
+        // Del dibujo del juego solo usa las bocanadas de humo.
+        "car_effects" => &["car_driving", "city_render"],
+        "car-editor" => &["car_files", "car_driving", "car_effects"],
         "city_proto" => &["city_types", "car_files"],
         "city_procgen" => &["city_types", "city_proto"],
         "city_sim" => &["city_types", "city_proto"],

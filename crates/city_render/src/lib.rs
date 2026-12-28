@@ -37,12 +37,35 @@ use city_stream::{
     RoomVisible, RoomVolume, StructActive, StructMesh, StructSyncSet, WorldAabb, WorldPoint,
 };
 
+/// Las bocanadas de humo, polvo y fuego ([`destruction::Puff`]), sin nada más de la ciudad: también las
+/// usa car-editor.
+pub struct PuffPlugin {
+    /// Altura del suelo bajo un punto. Quien no tiene ciudad dice la suya: preguntar por la ciudad la abre.
+    pub ground: fn(Vec3) -> f32,
+}
+
+impl Plugin for PuffPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<destruction::FxAssets>().insert_resource(destruction::PuffGround(self.ground));
+        // En los tests no hay gráfica: sin ella no se registra el material.
+        if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
+            bevy::asset::embedded_asset!(app, "puff.wesl");
+            app.add_plugins(MaterialPlugin::<destruction::PuffMaterial>::default());
+        }
+        app.add_systems(Update, destruction::step_puffs).add_systems(
+            Startup,
+            (|mut images: ResMut<Assets<Image>>, mut fx: ResMut<destruction::FxAssets>| fx.prepare(&mut images))
+                .run_if(resource_exists::<Assets<Image>>),
+        );
+    }
+}
+
 pub struct CityRenderPlugin;
 
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<destruction::FxLimits>();
-        app.init_resource::<destruction::FxAssets>();
+        app.add_plugins(PuffPlugin { ground: destruction::ground });
         app.init_resource::<pile::Piles>().add_systems(
             Update,
             pile::join_still_debris.run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
@@ -52,8 +75,6 @@ impl Plugin for CityRenderPlugin {
         // En los tests no hay gráfica: sin ella no se registra el material.
         if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
             reflections::replace_engine_shader(app);
-            bevy::asset::embedded_asset!(app, "puff.wesl");
-            app.add_plugins(MaterialPlugin::<destruction::PuffMaterial>::default());
             bevy::asset::embedded_asset!(app, "rubble.wesl");
             app.add_plugins(MaterialPlugin::<rubble::RubbleMaterial>::default()).add_systems(
                 Startup,
@@ -82,7 +103,6 @@ impl Plugin for CityRenderPlugin {
                 compute_world_bounds,
                 meshy::lod_swap,
                 destruction::animate_collapsing,
-                destruction::step_puffs,
                 destruction::step_crumbs,
                 destruction::step_leaves,
                 (car::spin_wheels, car::lean),
@@ -93,11 +113,6 @@ impl Plugin for CityRenderPlugin {
             ),
         );
         app.add_systems(Update, (scenic::dress, scenic::light_rooms, scenic::roll.run_if(resource_exists::<Assets<StandardMaterial>>)));
-        app.add_systems(
-            Startup,
-            (|mut images: ResMut<Assets<Image>>, mut fx: ResMut<destruction::FxAssets>| fx.prepare(&mut images))
-                .run_if(resource_exists::<Assets<Image>>),
-        );
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.
         app.init_resource::<glass::Panes>().init_resource::<facade_materials::FacadeMaterials>().add_systems(

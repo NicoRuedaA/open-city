@@ -5,6 +5,7 @@ use crate::camera::{MainCamera, Mode, Rig};
 use crate::car::{first_tint, Current, Notice, Order};
 use crate::cars::{paint, Drives, MAX_FREQUENCY, OWN_PAINT, PAINTS};
 use crate::controls::{style_name, Clock};
+use crate::effects::Loudness;
 use crate::meter::{Kind, Meter, Sample, Sheet, Trial, KEPT, RATE};
 use crate::models::{Garage, PIECES};
 use crate::track::SPOTS;
@@ -111,6 +112,7 @@ struct World<'w, 's> {
     road: ResMut<'w, RoadGrip>,
     trial: ResMut<'w, Trial>,
     shop: ResMut<'w, Workshop>,
+    loudness: ResMut<'w, Loudness>,
     meter: Res<'w, Meter>,
     time: Res<'w, Time<Real>>,
     assets: Res<'w, AssetServer>,
@@ -751,6 +753,17 @@ fn viewing(ui: &mut Ui, w: &mut World, view: &mut View) {
         ui.checkbox(on, label).on_hover_text(help);
     }
     ui.add_space(6.0);
+    ui.label(RichText::new("Sonido").strong().color(DIM));
+    ui.horizontal(|ui| {
+        let mut now = *w.loudness;
+        let mut percent = now.level * 100.0;
+        if ui.add(egui::Slider::new(&mut percent, 0.0..=100.0).fixed_decimals(0).suffix(" %")).on_hover_text("Teclas + y −").changed() {
+            now = Loudness { level: percent / 100.0, muted: false };
+        }
+        ui.checkbox(&mut now.muted, "Silencio").on_hover_text("Tecla M");
+        w.loudness.set_if_neq(now);
+    });
+    ui.add_space(6.0);
     ui.label(RichText::new("Tiempo").strong().color(DIM));
     ui.horizontal_wrapped(|ui| {
         for (rate, label) in [(1.0, "Normal"), (0.5, "1/2"), (0.25, "1/4"), (0.1, "1/10")] {
@@ -781,6 +794,7 @@ fn viewing(ui: &mut Ui, w: &mut World, view: &mut View) {
                 ("Inicio", "Volver al centro, sin golpes"),
                 ("Re Pág / Av Pág", "Coche anterior / siguiente"),
                 ("P y punto", "Pausa y avanzar un paso"),
+                ("M, + y −", "Silencio y volumen"),
                 ("Ctrl+S", "Guardar el coche"),
                 ("F1", "Esconder los paneles"),
             ] {
