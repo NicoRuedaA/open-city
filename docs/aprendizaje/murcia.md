@@ -25,7 +25,7 @@ Cuatro cuadrados de 256 × 256 m a tamaño real: la Catedral y Belluga, la Gran 
 | Fuente | Qué se usa | Condiciones |
 | --- | --- | --- |
 | murcia3d, de mazarzycki (versión `8fda0c2`) | Edificios, Catedral, fuentes, puentes, barcas y salas | Permiso de su autor, confirmado el 27/12. Su repositorio no trae licencia |
-| [murcia-3d](https://github.com/Fedeparg/murcia-3d), de Fedeparg | Iglesias de San Bartolomé y San Lorenzo | Unlicense, menos su carpeta `app/data` |
+| [murcia-3d](https://github.com/Fedeparg/murcia-3d), de Fedeparg | Iglesias de San Bartolomé y San Lorenzo, que su autor entregó ya en `.glb` | Unlicense, menos su carpeta `app/data` |
 | Catastro INSPIRE | Planta, pisos y año de las casas | Reutilizable citando a la D. G. del Catastro |
 | Foto aérea PNOA (IGN) | Guía para trazar calles, suelos, río y árboles | CC BY 4.0; la foto no se guarda en el proyecto |
 | MDT05 (IGN) | Altura del suelo, un punto cada 5 m | CC BY 4.0 |
@@ -33,7 +33,9 @@ Cuatro cuadrados de 256 × 256 m a tamaño real: la Catedral y Belluga, la Gran 
 
 La ciudad se publica como CC-BY-4.0, y eso condicionó todo el trabajo: no puede llevar nada de OpenStreetMap.
 
-**De dónde sale este documento:** de git, de las guías del proyecto y de las conversaciones y notas de trabajo del 27/12 y de la mañana del 28/12. No se han encontrado las conversaciones de la tarde del 28; ese tramo sale solo de git y de las guías.
+Se publicó el 28/12, a la vez que Santander y Palma.
+
+**De dónde sale este documento:** de git, de las guías del proyecto y de las conversaciones y notas de trabajo del 27 y el 28/12, hasta que se publicó. Las del 28 desde las 10:00 estaban en otro ordenador, en los perfiles `claude` y `claude-angel`. En `claude-corsoft` no hay nada de esta ciudad.
 
 ## 2. Qué se aprovechó y qué se rehízo
 
@@ -74,7 +76,7 @@ flowchart TB
 5. **Hacer las casas en las que se entra.** `casas.py` las crea con datos del Catastro y las apunta en una lista para que el paso 3 no las dibuje también.
 6. **Trazar la ciudad.** `traza.py` escribe calles, suelos, mobiliario y paseos, con medidas tomadas sobre la foto aérea.
 7. **Dar altura al suelo.** `suelo.py` convierte las alturas del IGN en `relief.toml`. Las alturas vienen casi redondeadas al metro, así que se busca la superficie más suave que encaja con ellas. Casas, iglesias y fuentes se dejan a nivel.
-8. **Subir los modelos al terreno.** `levanta.py` sube cada punto lo mismo que el suelo que tiene debajo y entierra los muros 15 cm para que no queden rendijas.
+8. **Subir los modelos al terreno.** `levanta.py` sube cada punto lo mismo que el suelo que tiene debajo y entierra los muros 15 cm para que no queden rendijas. Las fachadas se inclinan un poco con su calle, casi siempre menos del 1,3 %.
 9. **Poner paredes invisibles.** `choques.py` las levanta sobre las plantas. Los tramos largos se parten en trozos de menos de 4 m para que sigan la cuesta.
 10. **Colocar lo especial y comprobar.** `piezas.py` coloca la Glorieta, el embarcadero y las salas; `mapa.py` dibuja el minimapa. Después se valida, se recorre y se simula el tráfico.
 
@@ -88,9 +90,16 @@ Todo esto lo puede usar ya cualquier ciudad:
 - Puertas que llevan a una sala interior.
 - Rótulos propios de cada ciudad.
 - Piezas que dejan de dibujarse a cierta distancia.
-- Coches que pasan de un cuadrado a otro. La primera versión se cambió al unir las ramas por la de Santander, para no mantener dos sistemas.
 
-Las cuestas llegaron con el sistema hecho para Santander.
+### Un solo sistema con Santander
+Las dos ciudades se hicieron a la vez, en ramas separadas, y las dos necesitaban cuestas y coches que pasaran de un cuadrado a otro. Se decidió no mantener dos sistemas para lo mismo:
+
+| Parte | Qué usa Murcia | Qué aportó Murcia |
+| --- | --- | --- |
+| Cuestas | Las de Santander (`relief.toml`) | Un río más bajo que la calle dentro de un suelo con cuestas |
+| Coches entre cuadrados | Los `[[link]]` de Santander: uno en la Gran Vía y otro en la avenida del río | La curva de las calles que doblan en un cruce |
+
+Murcia tenía ya su propia forma de unir cuadrados: poner el mismo cruce en los dos. Se quitó porque la de Santander hacía eso y más: glorietas, túneles, líneas de autobús y turnos en los cruces sin semáforo. Además, si una unión está mal escrita, el comprobador dice cuál; antes los coches daban la vuelta en el borde sin ningún aviso.
 
 ## 5. Lo descartado
 
@@ -100,6 +109,8 @@ Las cuestas llegaron con el sistema hecho para Santander.
 | Datos de OpenStreetMap | La ciudad tendría que pasar a ODbL-1.0 | Foto aérea, Catastro y CartoCiudad. Queda para una segunda versión |
 | Carpeta `app/data` de Fedeparg | Lleva OpenStreetMap y alturas de uso no comercial | Alturas del IGN |
 | [murcia-calle-a-calle](https://github.com/antroc/murcia-calle-a-calle), de antroc | Solo está publicada la web, sin modelos ni licencia | Nada, hasta que lo comparta |
+| Unir los cuadrados con el sistema propio de Murcia | El juego tendría dos sistemas para lo mismo | El de Santander |
+| Bajar el río a su altura real, unos 6 m bajo la calle | No se podría subir por la escalera del embarcadero | Agua a 3,2 m por debajo |
 | Coches por el Puente Viejo | No caben los dos carriles con los márgenes del comprobador | Se cruza a pie |
 | Calle corta con semáforo junto a la avenida | Atascaba toda la avenida | Se quitó |
 | Nave de la Catedral en su sitio real | No cabe dentro de la planta | Está 200 m más arriba, y se llega por la puerta |
@@ -114,6 +125,10 @@ Las cuestas llegaron con el sistema hecho para Santander.
 | Sacar los modelos tardaba 64 s | Había 730 materiales casi iguales | Agruparlos en 43: 7 s |
 | Piedra demasiado blanca | La luz de los dos juegos es distinta | Bajar los colores al sacar los modelos |
 | Un puente con el nombre equivocado | Se dio por hecho que era el Puente Viejo | Es la pasarela Miguel Caballero; contrastar los nombres con una fuente |
+| Dos muros invisibles cortaban el Puente Viejo | Eran los costados de la pila central, que está en el agua, puestos a la altura de la acera | Corregir su altura. Lo encontró la prueba que cruza el puente andando |
+| La nave de la Catedral se veía flotando en el cielo desde Trapería | Está 200 m más arriba y se dibujaba siempre | No dibujarla a más de 100 m |
+| La casa elegida en la plaza de la Cruz no servía | No cabía la escalera, y otra candidata pisaba el sitio que el juego reserva a las calles | Se cambió por Trapería, 32. Los requisitos están en la guía de la herramienta |
+| Las alturas del IGN llegaban cada 5,01 m, ya retocadas | El recorte pedido no empezaba en un múltiplo de 5 m | Pedirlo alineado |
 | Se perdió el programa que trazó las primeras calles | Estaba en una carpeta temporal y el ordenador se reinició | Guardar los programas en `tools/ciudades/<ciudad>/` |
 
 **Al jugar**
@@ -125,10 +140,27 @@ Las cuestas llegaron con el sistema hecho para Santander.
 | El autobús no circulaba | Solo tenía una parada | Hacen falta dos |
 | Ventanas y estanques en blanco puro de noche | El brillo propio no se atenúa como el resto de la luz | Bajarlo mucho: unos 2,4 en ventanas y 0,9 en agua |
 | El comprobador veía una pared en una puerta libre | Confundía la nave, 200 m más arriba, con algo a pie de calle | Tener en cuenta la altura |
-| El tablero y los pretiles del Puente Viejo no paraban a nadie | Solo se dibujaban | Las franjas de más de 0,3 m de alto ahora chocan |
+| El tablero y los pretiles del Puente Viejo no paraban a nadie | Solo se dibujaban. La prueba no lo vio porque creaba sus propios choques | Las franjas de más de 0,3 m de alto ahora chocan, y la prueba usa los mismos choques que el juego |
 | Fluidez de 26 a 41 imágenes por segundo de noche | Otros programas ocupaban el ordenador | Repetir con el equipo libre: 60, el tope de la pantalla, en diez sitios |
 
-La última medida es del 28/12, a 1920 × 1080 con una RTX 4060.
+**Al unir las ramas y publicar**
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| El ensayo de la mezcla decía «0 conflictos» y era falso | Faltaba `git-lfs` en esa conexión y los errores estaban ocultos, así que se ensayó sin los cambios | Repetirlo sin ocultar errores. Los de verdad eran 12 archivos al unir Santander con `main` y 34 al unir Murcia |
+| 125 puntos en conflicto | Murcia había copiado las cuestas de Santander a medio hacer, y git las veía como dos trabajos distintos | Comparar las dos ramas con aquella copia: quedaron unos 35 |
+| En una descarga limpia, el comprobador daba 10 errores | Era un comprobador compilado antes, de una versión anterior | Compilarlo de nuevo antes de validar |
+| Había que subir 551 MB | Git LFS sube también las versiones antiguas de los modelos, y diez eran de Murcia | Rehacer los commits aún sin publicar solo con la última: 357 MB, con Palma incluida |
+
+**Fluidez** (28/12, 1920 × 1080, RTX 4060, con el equipo libre), en imágenes por segundo:
+
+| Momento | Sitio | Mínimo | Mediana |
+| --- | --- | ---: | ---: |
+| Antes de unir las ramas, con el tope de la pantalla | Diez sitios | – | 60 |
+| Después, sin tope | Plaza de Belluga | 61 | 70 |
+| Después, sin tope | Avenida del río | 89 | 90 |
+
+No se sabe si la unión hizo más lenta Belluga: por la mañana se midieron unas 82 de día, pero no consta en qué sitio.
 
 ## 7. Para traer otro mapa así
 
@@ -140,7 +172,8 @@ La última medida es del 28/12, a 1920 × 1080 con una RTX 4060.
 - [ ] Mis cambios están en programas dentro de `tools/ciudades/<ciudad>/`, para repetirlos si el original mejora.
 - [ ] He comparado el resultado con el original y he anotado lo que falta y por qué.
 - [ ] Los choques, las calles y los paseos son nuevos y están probados andando y en coche.
-- [ ] `validate` acaba sin errores y el tráfico simulado no choca ni se atasca.
+- [ ] `validate`, recién compilado, acaba sin errores, y el tráfico simulado no choca ni se atasca.
+- [ ] Si otra rama resuelve lo mismo, he acordado con cuál nos quedamos **antes** de escribir la segunda versión.
 
 **La lección principal:** comparar con el original al terminar. Faltaba casi toda la Glorieta y no se vio hasta que se hizo esa comparación.
 
@@ -151,4 +184,9 @@ La última medida es del 28/12, a 1920 × 1080 con una RTX 4060.
 - Las calles del primer cuadrado se editan a mano, porque su programa se perdió.
 - Solo se rompen las nueve casas del generador, y en ellas se pisan la planta baja y la primera.
 - Las calles con coches son todas de dos sentidos.
-- No consta en el proyecto una copia escrita del permiso de mazarzycki.
+- Medir la fluidez de noche después de unir las ramas, y aclarar por qué Belluga va más justa que el resto.
+- El juego se cerró solo dos veces en las pruebas de la mañana del 28/12. No se encontró la causa, y hay cierres del mismo tipo desde el 26/12 en otras copias del juego.
+- No consta que alguien la haya recorrido a mano con las cuestas: se comprobó con pruebas automáticas y fotos.
+- Las casas del fondo, fuera de los cuatro cuadrados, siguen sobre un suelo llano.
+- No hay gente dentro de la Catedral ni del ático.
+- El material de antroc, cuando lo comparta.
