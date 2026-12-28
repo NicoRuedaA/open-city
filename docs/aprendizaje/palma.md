@@ -1,0 +1,427 @@
+# Open City Palma: historial del proyecto y guía para rehacer otra ciudad
+
+Fecha: 28/12/2026
+
+## Índice
+1. [Objeto, alcance y fuentes](#1-objeto-alcance-y-fuentes)
+2. [Estado actual de Palma](#2-estado-actual-de-palma)
+3. [Cronología](#3-cronología)
+4. [Datos de partida y licencias](#4-datos-de-partida-y-licencias)
+5. [Proceso de generación](#5-proceso-de-generación)
+6. [Lo modificado](#6-lo-modificado)
+7. [Lo descartado](#7-lo-descartado)
+8. [Errores y solución](#8-errores-y-solución)
+9. [Guía para rehacer otra ciudad](#9-guía-para-rehacer-otra-ciudad)
+10. [Pendientes y puntos por confirmar](#10-pendientes-y-puntos-por-confirmar)
+11. [Referencias](#11-referencias)
+
+## 1. Objeto, alcance y fuentes
+
+Este documento recoge cómo se generó Palma en Open City entre el 18 y el 28 de diciembre de 2026, qué se cambió, qué se descartó y por qué. Sirve de referencia a quien rehaga su ciudad, para que parta de lo ya aprendido y devuelva sus mejoras.
+
+**Qué es Open City.** Un juego de mundo abierto en Rust y Bevy 0.20.1, con física Avian 0.8.0. Se entra en edificios y se pueden derribar. «Palma» es la Plaça d'Espanya y su entorno, no la ciudad entera.
+
+**Fuentes leídas**
+
+| Fuente | Periodo | Contenido |
+| --- | --- | --- |
+| Git del proyecto, 174 commits | 18–28/12 | Cronología y motivos de cada cambio |
+| Carpeta `docs/` | 18–27/12 | Decisiones, fases, licencias y mediciones |
+| Claude en casa, perfil principal: 15 sesiones | 22–28/12 | Peticiones, pruebas y descartes; incluye Murcia, Santander y coches |
+| Claude en el portátil, perfil `claude-angel`: 1 sesión con contenido | 21–22/12 | Destrucción, fluidez y búsqueda de referencias |
+| Gemini (Antigravity) en casa: 6 conversaciones, 4 con trabajo del juego | 21–26/12 | Revisión de un vídeo y texturas de coches |
+
+**Límites de la reconstrucción**
+
+- No hay conversaciones guardadas del 18 al 21/12 en ningún perfil encontrado. Ese tramo sale de git y de `docs/`.
+- Los perfiles `cuenta1` y `cuenta2` de Claude no contienen sesiones de Open City.
+- Las cifras son las que se anotaron en su día; no se han vuelto a medir para este documento.
+
+## 2. Estado actual de Palma
+
+Palma es hoy una carpeta de datos, `ciudades/palma`, que el juego abre sin programar. Ocupa 135 MB y cubre dos cuadrados de 256 × 256 m: la plaza, dibujada a mano, y un barrio en cuadrícula al oeste.
+
+| Elemento | Cantidad | Dónde está |
+| --- | --- | --- |
+| Casas en las que se entra | 62 parcelas: 48 en el barrio y 14 en la plaza | `parcels/` |
+| Calles dibujadas en la plaza | 5, con 9 nudos y 4 paradas de autobús | `streets/d1_0.toml` |
+| Piezas colocadas en la plaza | 242 en 29 grupos | `scenery/d1_0.toml` |
+| Árboles y palmeras | 81: 46 ficus, 18 plátanos y 17 palmeras | `scenery/d1_0.toml` |
+| Paseos de peatones | 7 | `crowd/d1_0.toml` |
+| Coches circulando | 34 en la plaza y 30 en el barrio | `city.toml` |
+
+**Qué se reconoce de la plaza real:** monumento a Jaume I, les Avingudes, Parc de ses Estacions, Estación Intermodal, estación y tren de Sóller, Hostal Términus, edificio curvo y torre de cristal.
+
+**Qué no es fiel**
+
+- La planta está comprimida: el entorno real mide unos 420 × 330 m y el cuadrado, 256 × 256 m.
+- Las posiciones siguen la vista aérea, no coordenadas exactas.
+- El suelo es plano.
+- Los interiores son inventados y las fachadas sin foto libre llevan un estilo de Palma, no una copia.
+
+**Palma no se comparte por ahora.** Está excluida del repositorio en `.gitignore`. Quien descargue el proyecto verá `ciudades/ejemplo`, que es la plantilla para empezar.
+
+## 3. Cronología
+
+La plaza tuvo tres versiones en un solo día antes de reconocerse; el realismo llegó después, en cinco fases con visto bueno. Las fechas son las de git, en hora local.
+
+| Día | Qué se hizo | Qué cambió de rumbo |
+| --- | --- | --- |
+| 18/12 | Motor base: edificio piloto, personaje, carga por distancia, generador de casas, barrio de 48 parcelas, peatones, tráfico y policía | Se excluye OpenStreetMap por licencia |
+| 19/12 | Primera manzana desde el Catastro, importador v2 y 20 parcelas. Plaza, tráfico, autobús, tren de Sóller y primeros modelos de Meshy | La plaza en cruz era inventada y no se reconocía. Se rehízo girada 45° y, después, con el norte arriba según la vista aérea |
+| 20/12 | Destrucción, habitaciones amuebladas, 17 materiales propios, armas, sonido y estatuas | La plaza se corrige comparando el juego con la foto desde el mismo punto de vista |
+| 21–22/12 | Derribo rehecho en 8 fases | Se mide antes de arreglar y no se acepta perder calidad visual |
+| 22/12 | Plan de plaza realista y sus fases 0 a 4: monumento, calles, jardín, fachadas, mobiliario y luz | Se descartan las capturas de Google y se pasa a fuentes abiertas |
+| 23/12 | Dos revisiones de vídeo, materiales por código, escaparates, conducción y radio | Pabellones y estación, que eran macizos, pasan a romperse |
+| 24/12 | Vecinos y policías propios, protagonista, minimapa, marcas de bala, luz de tarde y reflejos | El minimapa se obtiene midiendo el propio juego |
+| 25/12 | Persecuciones, dinero, encargos, noche y lluvia | — |
+| 26/12 | Niveles de calidad, guardado, menús y ajustes | Los daños de la plaza se perdían al cargar; corregido |
+| 27/12 | Separación entre juego y ciudades, coches por carpetas, atracos, minijuego y modo turista | Palma deja de ser código y sale del repositorio |
+| 27–28/12 | Murcia, Santander y 86 vehículos más, cada uno en su copia de trabajo | Se admiten datos de OpenStreetMap en Santander |
+
+**Las cinco fases de la plaza (22/12)**
+
+| Fase | Contenido | Efecto medido en la fluidez |
+| --- | --- | --- |
+| 0. Muestra | Monumento de 51 piedras, losas, cielo y una fachada | 231 → 217 fps |
+| 1. Calles | Asfalto, líneas, 5 isletas, 7 pasos y aceras | Sin cambio apreciable |
+| 2. Jardín | Setos, flores, árboles y palmeras | −5 % |
+| 3. Fachadas | Tres estilos, cinco colores y bajos comerciales | −9 % en 4K |
+| 4. Mobiliario y luz | Bancos, papeleras, sol más intenso y sombras más cálidas | 67–81 fps en el segundo más lento del derribo |
+
+Cada fase siguió el mismo ciclo: capturas desde el punto de vista de las fotos, lista de diferencias, mejora de esa zona, comparación con fps y visto bueno. Una fase, un commit.
+
+## 4. Datos de partida y licencias
+
+La regla que más condiciona una ciudad es la licencia de sus datos: el proyecto solo publica contenido CC0-1.0 o CC-BY-4.0. Por eso no se importa ningún mapa web. Se importan datos del Catastro y el juego construye los edificios.
+
+| Fuente | Uso en Palma | Licencia | ¿Entra? |
+| --- | --- | --- | --- |
+| Catastro INSPIRE (BU) | Huella, plantas, uso y año de los edificios | Reutilizable citando a la D. G. del Catastro | Sí |
+| Ortofoto PNOA (IGN) | Guía para carriles, isletas y arbolado | CC BY 4.0 | Solo como referencia |
+| Fotos de Wikimedia Commons | Comparar formas, proporciones y colores | CC0, CC BY y CC BY-SA | Solo mirar |
+| Vista aérea y capturas aportadas el 19/12 | Orientar la plaza y comparar, sin copiar texturas | Origen no anotado | Solo mirar |
+| Poly Haven | Texturas, cielo, hojas y muebles | CC0 | Sí |
+| Quaternius | Armas, cocina y baño | CC0 | Sí |
+| Microsoft Rocketbox | Esqueleto y animaciones de personas | MIT | Sí |
+| Modelos hechos con Meshy (plan Pro) | Autobús, tren, taxi, marquesina, banco, farola, reloj y estatuas | Permiso comercial; no son CC0 | Sí, declarados aparte |
+| OpenStreetMap | Nada | ODbL: obliga a compartir igual | No en Palma |
+| Google Maps y Street View | Nada en el juego. Las 38 capturas del 22/12 se apartaron sin usarlas | Sus normas prohíben capturar Street View y calcar sus imágenes | No |
+
+**Servicio del Catastro usado:** `https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx` (WFS 2.0, EPSG:4326). Las plantas vienen en `BuildingPart`; en `Building`, el campo de plantas llega vacío.
+
+**Qué no da el Catastro:** distribución interior, aspecto de fachada, carriles, arbolado ni mobiliario. En Palma, los interiores son inventados y lo demás se dibujó a mano.
+
+> ⚠️ Desde el 28/12 se admite OpenStreetMap en las ciudades que se publiquen enteras con licencia ODbL-1.0 y citen a sus colaboradores. Santander es la primera. El cambio está escrito en su copia de trabajo, todavía sin unir a la rama principal.
+
+## 5. Proceso de generación
+
+El Catastro dice dónde están los edificios y cuánto miden; el generador del juego levanta fachada, interior, choques y piezas rompibles. Lo demás se dibuja sobre referencias y se corrige comparando capturas con fotos.
+
+```mermaid
+flowchart TB
+  A["<b>Catastro INSPIRE</b><br/>Huella, plantas, uso y año"]
+  B["<b>Foto aérea y fotos</b><br/>Solo para mirar y medir"]
+  C["<b>Modelos y texturas</b><br/>Poly Haven, Blender, Meshy"]
+  subgraph CARPETA["Carpeta ciudades/tu_ciudad"]
+    D["<b>parcels/ y districts/</b><br/>Casas con interior, hechas por el generador"]
+    E["<b>streets/ scenery/ crowd/</b><br/>Calles, piezas y paseos, dibujados sobre la referencia"]
+    F["<b>models/ y signs/</b><br/>Monumentos, piezas únicas y rótulos propios"]
+  end
+  G["<b>1. Comprobar</b><br/>city_tools validate dice qué falla y en qué archivo"]
+  H["<b>2. Recorrer y romper</b><br/>A pie, en coche y a tiros; medir la fluidez"]
+  I["<b>3. Comparar con la foto</b><br/>Misma cámara, captura y foto lado a lado"]
+  A --> D
+  B --> E
+  C --> F
+  D --> G
+  G --> H --> I
+  I -->|corregir y repetir| F
+```
+
+*Los datos reales entran en una carpeta y el juego construye la ciudad.*
+
+**Pasos seguidos en Palma**
+
+1. **Acotar.** Se empezó por una manzana, la del Hostal Términus, antes de abordar la plaza (19/12).
+2. **Importar edificios.** `city_tools import` baja las huellas del Catastro, simplifica el polígono y escribe un `manifest.toml` por parcela, con un informe de lo descartado.
+3. **Encajarlos.** Cada parcela ocupa 16, 32 o 64 m en una rejilla de 16 m. Las manzanas de 70–140 m no caben, así que se partieron por edificios y se agruparon por frentes.
+4. **Trazar el suelo.** Calzadas, aceras, pasos, isletas y vías se dibujaron con la aérea como guía. Líneas de detención, flechas y paradas salen de los mismos datos que usan los coches.
+5. **Colocar piezas.** Pocas piezas buenas repetidas con giro y tamaño variados según su posición, siempre igual en cada arranque.
+6. **Vestir fachadas.** Tres estilos (`palma`, `balcones`, `moderna`) y cinco colores. El detalle completo va solo en los lados que se ven de cerca.
+7. **Tratar aparte lo reconocible.** Monumento, estación de Sóller, Términus, edificio curvo y torre tienen diseño propio.
+8. **Darle vida.** Tráfico, autobús con paradas, tren, peatones en rutas cerradas, tiendas y encargos.
+9. **Comprobar.** Validador, pruebas automáticas, recorridos a pie, derribos y medición de fluidez.
+
+**Orden de importación**
+
+```bash
+cargo run -p city_tools -- import --bbox <lon,lat,lon,lat> --district 1 --seed <n> --out ciudades/<ciudad>/parcels/
+```
+
+Con `--facing`, `--front-offset`, `--size` y `--ref` se fijan la orientación, la acera delantera, el tamaño y los edificios concretos. Se genera una parcela por ejecución.
+
+## 6. Lo modificado
+
+Cambiaron tres cosas: el trazado, los edificios y la forma de guardar la ciudad. Cada fila indica qué había, qué quedó y el motivo anotado.
+
+**Trazado y suelo**
+
+| Antes | Después | Motivo |
+| --- | --- | --- |
+| Plaza en cruz, con calles rectas inventadas | Plano con el norte arriba, según la vista aérea | No se reconocía el sitio |
+| Calle en el borde este | Eliminada | Atravesaba cuatro edificios |
+| Avenida de 22 m y cubierta de la Intermodal de 60 m | 17 m y 44 m | La calle del parque quedaba tapada |
+| Marcas viales pintadas aparte del tráfico | Marcas y carriles salen de los mismos datos | Los coches paraban sobre los pasos: de 14.192 casos a 6 en una simulación y a 1.200–1.350 en otras |
+| Línea central amarilla y sin isletas | Líneas blancas, cinco isletas, flechas y carril bus | Es lo que muestra la ortofoto |
+| Jardín abierto al norte | Cerrado hacia la avenida y abierto al sur | Estaba al revés que en las fotos |
+
+**Edificios y piezas**
+
+| Antes | Después | Motivo |
+| --- | --- | --- |
+| Escaparates falsos delante de los edificios | Tiendas en los bajos del propio edificio | Tapaban la fachada y no caían con ella |
+| Ventanas simples iguales | Tres estilos y cinco colores, con relieve solo en los lados visibles | Parecido con Palma sin pasar el límite de triángulos |
+| Pabellones, estación y rellenos macizos | Construidos por piezas, con habitaciones detrás | No se rompían o dejaban un muro liso |
+| Pedestal del monumento con cajas inclinadas | 51 piedras que se apoyan unas en otras | Parecido y derrumbe por partes |
+| Setos de tubos y bolas | Volumen oscuro con láminas de hoja, que se ocultan a más de 65 m | Parecían bloques de hormigón |
+| Cielo de un color y luz de mediodía | Cielo fotográfico y luz de tarde | La plaza se veía plana |
+
+**Juego y organización**
+
+| Antes | Después | Motivo |
+| --- | --- | --- |
+| Peatones MakeHuman | Rocketbox y, después, 27 vecinos y 4 policías de un generador propio | Aspecto y variedad |
+| Coches hechos con cajas | Modelos con carrocería, lunas y ruedas | Era el contraste más fuerte con los edificios |
+| Plaza escrita en unas 6.300 líneas de código | Carpeta `ciudades/palma` con textos y modelos | Que otras personas hagan su ciudad sin programar |
+| Suelo físico infinito | Losa de 60 m de grosor | Derribar bajaba de 60 fps; después, 74–80 fps |
+| Lista fija de 10 coches | Una carpeta por coche, con ficha y grupos | Añadir coches sin tocar el juego |
+
+El paso de código a carpeta se hizo con un inventario previo de 8.909 piezas. Al compararlo después, faltaban 20 caminos del parque, que se recuperaron. Cambiaron la posición de los charcos, las manchas del suelo y 2 m del horizonte; se dio por aceptable.
+
+## 7. Lo descartado
+
+Las fuentes se descartaron casi siempre por su licencia; las soluciones técnicas, por límites del motor, pérdida de calidad o falta de mejora. Conviene leer esta lista antes de repetir un camino ya probado.
+
+**Fuentes y materiales**
+
+| Descartado | Motivo | En su lugar |
+| --- | --- | --- |
+| OpenStreetMap en Palma | Su licencia ODbL obliga a compartir igual y no encaja con CC0 y CC-BY | Catastro y trazado a mano |
+| Capturas de Google Maps y Street View | Las condiciones se leyeron después de capturar y no lo permiten | Ortofoto del IGN y Wikimedia Commons |
+| Ortofoto como textura del suelo, y como guía junto al monumento | Decisión de no copiar imágenes; además, la foto mostraba la plaza en obras | Materiales propios y fotos de Commons |
+| Texturas de fachada sacadas de fotos ajenas | Ninguna textura sale de fotos de terceros | Módulos de fachada generados |
+| Mixamo | Exige cuenta de Adobe | Animaciones de Rocketbox y propias |
+| Copiar código de proyectos sin licencia | Sin licencia no hay permiso | Se estudian las ideas, no el código |
+| Marcas reales en rótulos y ropa | Norma del proyecto | Oficios genéricos y prendas sin marca |
+| Coches y ropa de origen comercial o sin aclarar | No se pueden repartir | Se quedan fuera de git, con licencia `privado` |
+
+**Soluciones probadas y retiradas**
+
+| Descartado | Motivo |
+| --- | --- |
+| Importar manzanas enteras como una parcela | Miden 70–140 m y el máximo es 64 m |
+| Parcela `d1_0_m05_14` como fachada de muestra | Ya usaba 24.932 de 25.000 triángulos |
+| Texturas dentro del modelo de la casa | El validador solo admite KTX2 |
+| Reducir las sombras de 4 a 2 niveles | Ganaba fluidez a costa de calidad visible |
+| Bajar la resolución interna | Bevy 0.20 no la amplía después |
+| Barniz brillante en los coches | Quedaban como un espejo |
+| Recorrer solo los choques que cambian y dar menos pasos de física | Sin mejora medida |
+| Chorros de agua en la fuente | No aparecen en ninguna foto consultada |
+| Un repositorio por ciudad | Cada cambio de formato rompería las ciudades de los demás; queda aplazado |
+| Multijugador | Coste alto y obliga a rehacer partes; queda aplazado |
+
+## 8. Errores y solución
+
+Todos estos fallos ocurrieron en Palma y tienen causa conocida. Están ordenados por el momento en que aparecen al hacer una ciudad.
+
+**Al construir la ciudad**
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| Suelo casi negro | La cara superior estaba al revés | Corregir la orientación de la malla |
+| Las texturas se ven lisas | A la malla le faltaban los datos del relieve (tangentes) | Generarlas al crear la pieza |
+| Texturas de Meshy deformadas, como camuflaje | La coordenada vertical venía invertida | Voltearla; el validador ya lo detecta |
+| Árboles en la calzada | Se colocaban sin mirar las calles | Una comprobación impide plantar en calzada |
+| La partida empieza dentro de un edificio | Punto de inicio sin comprobar | El validador avisa |
+| Rellenos que pisan casas visitables | Relleno y casa ocupaban el mismo sitio | Separarlos; el validador avisa si una casa se mete en otra cosa |
+| Se ve la calle desde una planta baja | Faltaba la cara superior del suelo interior | Corregido en el generador |
+| Varias farmacias seguidas | El rótulo se elegía siempre igual | Elegirlo según la posición |
+
+**Al circular y derribar**
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| Coches parados sobre los pasos | La cola no dejaba libre el cruce | Regla para no entrar si no hay salida |
+| La gente atraviesa setos al huir | No detectaba obstáculos bajos | Detectar a la altura de las piernas |
+| Suelos y muebles flotando tras un derribo | Bastaba tocar un borde para sostenerse | Regla de equilibrio; lo que no apoya, cae |
+| Tirón de 98 ms en la primera explosión | El humo se preparaba en ese instante | Prepararlo al arrancar: 40 ms |
+| Daños de la plaza perdidos al cargar | Se guardaban en el archivo de otra zona | Un archivo por zona |
+
+**Al medir y trabajar**
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| Fluidez falsa de 14–24 fps | Otros programas usaban la gráfica | Medir con el equipo libre y repetir |
+| Medición «antes» no válida | La versión antigua omitía un edificio | Misma escena en las dos versiones |
+| El juego no abre: memoria gráfica llena | Otra grabación ocupaba unos 6,3 de 8 GB | Mirar la memoria libre antes de abrir |
+| Archivos dañados al compilar | Disco en formato exFAT | Compilar en un disco btrfs |
+| `CREDITS.md` pierde textos escritos a mano | `city_tools credits` lo reescribe entero | Recuperarlos de git y revisar antes de guardar |
+| Una copia de trabajo sale sin Palma ni coches | Git no copia lo que está en `.gitignore` | Copiarlo aparte |
+| Un arma atravesaba el cuerpo y se dio por buena | Se revisó solo con fotos | Medir en centímetros, además de mirar |
+
+## 9. Guía para rehacer otra ciudad
+
+Una ciudad nueva es una copia de `ciudades/ejemplo` que se cambia poco a poco: un cambio, una prueba. La guía completa, campo por campo, es [`docs/CIUDADES.md`](../CIUDADES.md); aquí está el orden y lo que Palma enseñó en cada paso.
+
+### 9.1 Pasos
+
+| Paso | Qué hacer | Se sigue cuando… |
+| --- | --- | --- |
+| 1. Copiar | Duplicar `ciudades/ejemplo` con un nombre en minúsculas, sin espacios ni acentos, y rellenar `city.toml` | La copia se abre |
+| 2. Acotar | Elegir un cuadrado de 256 × 256 m con un lugar reconocible | Se sabe qué queda dentro y qué será fondo |
+| 3. Reunir referencias | Catastro, ortofoto y fotos con licencia. Leer las condiciones **antes** de descargar | Cada fuente está anotada con su licencia |
+| 4. Probar una manzana | Importar una sola y mirarla en el juego | Se reconoce y cumple los límites. Si no, se para ahí |
+| 5. Completar casas | Una carpeta por parcela y su línea en `districts/` | El validador no da errores |
+| 6. Trazar calles | Nudos, calles y manzanas, con el norte arriba | Ninguna calle cruza un edificio y los coches llegan a todos los carriles |
+| 7. Colocar piezas | Árboles, bancos, farolas y edificios de relleno | No hay nada en la calzada y se puede pasar |
+| 8. Hacer lo único | Monumentos y edificios singulares en `.glb`, con sus cajas de choque (`solid`) | Se reconoce el sitio en una captura |
+| 9. Dar vida | Paseos de peatones, tiendas, encargos y, si hay, tren | Los paseos cruzan por los pasos |
+| 10. Comparar | Captura y foto con el mismo encuadre; anotar diferencias y corregir | La lista de diferencias está cerrada o aceptada |
+| 11. Medir | Fluidez con el equipo libre, antes y después | Se cumple el mínimo fijado |
+| 12. Enviar | Validador, vuelta a pie y en coche, autoría y licencias | La lista de envío de `docs/CIUDADES.md` está completa |
+
+**Mínimo de fluidez usado en Palma:** 60 fps en el segundo más lento y ningún fotograma de más de 33 ms, a 1920 × 1080 en una RTX 4060.
+
+### 9.2 Medidas y límites
+
+- Todo va en metros, como `[x, z]`: x crece hacia el este y z hacia el **sur**.
+- El distrito `[1, 0]` va de x 256 a 512 y de z 0 a 256. Las casas se colocan en cuadros de 16 m.
+- La acera está a 0,15 m. Lo que no es manzana es calzada.
+- Entre dos nudos deben quedar al menos 8 m de carril, descontando `stop_before`.
+
+| Parcela | Triángulos de cerca / medio / lejos | Triángulos de choque | Piezas rompibles |
+| --- | --- | --- | --- |
+| 16 × 16 m | 6.250 / 1.875 / 375 | 625 | 64 |
+| 32 × 32 m | 25.000 / 7.500 / 1.500 | 2.500 | 512 |
+| 64 × 64 m | 100.000 / 30.000 / 6.000 | 10.000 | 1.280 |
+
+**Lo que el juego aún no hace en la rama principal:** cuestas, más de un distrito en cuadrícula, avenidas con mediana de norte a sur, encargos nuevos, ni gente o ropa distinta por ciudad.
+
+### 9.3 Órdenes
+
+```bash
+# Abrir la ciudad
+OC_CIUDAD=mi_ciudad cargo run --release -p city_app
+
+# Comprobarla; con --all enseña también lo que está bien
+cargo run -p city_tools -- validate mi_ciudad
+
+# Empezar en otro punto (x,z)
+OC_START="330,150" OC_CIUDAD=mi_ciudad cargo run --release -p city_app
+
+# Captura con encuadre fijo: posición de la cámara ; punto al que mira
+OC_CIUDAD=mi_ciudad OC_HIDE_HUD=1 OC_CAM="x,y,z;tx,ty,tz" OC_SCREENSHOT=captura.png cargo run --release -p city_app
+```
+
+### 9.4 Tres ciudades, tres caminos
+
+Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a mano. Los datos son del 28/12, con las dos primeras aún en desarrollo.
+
+| | Palma | Murcia | Santander |
+| --- | --- | --- | --- |
+| Origen | Catastro y trazado a mano | `murcia3d` y `murcia-3d`, con calles trazadas sobre la foto del PNOA | `vuela-santander-mapas`, con datos de OpenStreetMap |
+| Zona jugable | 2 cuadrados; uno es cuadrícula inventada | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
+| Casas en las que se entra | 62 | 9 | Ninguna |
+| Relieve | Plano | Plano, con el río más bajo | Cuestas reales |
+| Cómo se rehace | Archivos editados a mano | Programas y retoques a mano | Un programa genera casi todo |
+| Licencia | CC-BY-4.0 | CC-BY-4.0 | ODbL-1.0 |
+
+**Lo que aportan a las demás**
+
+- **Murcia:** agrupar materiales bajó la extracción de 64 s a 7 s (de 730 a 43 materiales). También añade puertas a salas interiores, ríos, banderas y luces de noche.
+- **Murcia:** un reinicio borró un programa guardado en la carpeta temporal. Los programas que generan la ciudad van en `tools/ciudades/<ciudad>/`.
+- **Santander:** la ciudad se regenera en medio minuto y sale siempre igual, así que nada generado se edita a mano.
+- **Santander:** las calles con tráfico se limitan al 14 % de pendiente para poder conducir.
+
+### 9.5 Qué anotar para aprender unos de otros
+
+Se propone que cada ciudad tenga un documento con este mismo índice y, como mínimo, esta ficha:
+
+| Campo | Qué escribir |
+| --- | --- |
+| Zona y tamaño | Cuadrados usados y qué se ha comprimido u omitido |
+| Fuentes | Enlace, versión, licencia y texto de atribución |
+| Cambios | Antes, después y motivo |
+| Descartes | Qué se probó, por qué no sirvió y qué se usó |
+| Errores | Síntoma, causa y solución |
+| Mediciones | Equipo, resolución, escena, y fps antes y después |
+| Cambios del juego | Qué hizo falta tocar fuera de la carpeta de la ciudad |
+| Para reutilizar | Piezas, programas o modelos que sirven a otras ciudades |
+
+## 10. Pendientes y puntos por confirmar
+
+Palma se juega entera, pero no está cerrada: quedan defectos anotados y cinco decisiones que corresponden a quien dirige el proyecto.
+
+**Pendiente en Palma**
+
+- El validador da 13 errores en casas de la plaza que superan los límites de tamaño o de piezas.
+- La torre oscura se cruza con un edificio de pisos (anotado el 23/12).
+- Un edificio de la acera norte sobresale unos 30 cm sobre el bordillo.
+- Faltan fotos propias de las fachadas: de frente, en día nublado y una por fachada.
+- Las tiendas de los bajos son un efecto visual: no se entra en ellas.
+- Las calles del barrio en cuadrícula tienen menos detalle que la plaza.
+- El guardado no conserva farolas y bancos rotos, tráfico ni encargo a medias.
+- Con calidad alta, el 1 % de fotogramas más lentos tarda 19,8 ms o más; el objetivo es 16,7 ms.
+- No consta una copia de Palma fuera del disco donde se trabaja.
+
+**Por confirmar**
+
+1. ¿Cuándo se comparte Palma y con qué contenido? Hoy está excluida de git de forma temporal, sin fecha.
+2. ¿Quién tendrá acceso al repositorio? El 27/12 seguía siendo privado.
+3. ¿Qué se hace con los coches y la música de origen comercial antes de publicar? No están en git, pero sí en el equipo de desarrollo.
+4. ¿Se une a la rama principal la norma que admite OpenStreetMap por ciudad? Hoy `docs/CIUDADES.md` todavía lo prohíbe.
+5. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
+
+## 11. Referencias
+
+Cada dato de este documento sale de una de estas fuentes. En los documentos del proyecto está el detalle que aquí se resume.
+
+**Documentos del proyecto (`docs/`)**
+
+| Tema | Archivo |
+| --- | --- |
+| Hacer una ciudad, paso a paso | [`CIUDADES.md`](../CIUDADES.md) |
+| Importar edificios reales | [`PLAN_IMPORTAR_MAPA.md`](../PLAN_IMPORTAR_MAPA.md) |
+| Licencias de cada fuente | [`FUENTES_Y_LICENCIAS.md`](../FUENTES_Y_LICENCIAS.md), [`RECURSOS_REUTILIZABLES.md`](../RECURSOS_REUTILIZABLES.md) y [`CREDITS.md`](../../CREDITS.md) (en la raíz) |
+| Plaza realista | [`PLAN_PLAZA_REALISTA.md`](../PLAN_PLAZA_REALISTA.md) y [`PLAZA_FASE0.md`](../PLAZA_FASE0.md) a [`PLAZA_FASE4.md`](../PLAZA_FASE4.md) |
+| Repetir piezas con variación | [`KIT_MODULAR.md`](../KIT_MODULAR.md) |
+| Límites por parcela | [`04_PIPELINE_ARTE_Y_PARCELAS.md`](../04_PIPELINE_ARTE_Y_PARCELAS.md) y [`crates/city_tools/budgets.toml`](../../crates/city_tools/budgets.toml) |
+| Fluidez y aspecto | [`TIRONES.md`](../TIRONES.md) y [`ASPECTO.md`](../ASPECTO.md) |
+| Revisiones de vídeo | [`REVISION_VIDEO.md`](../REVISION_VIDEO.md) y [`REVISION_VIDEO_23.md`](../REVISION_VIDEO_23.md) |
+| Coches y conducción | [`COCHES.md`](../COCHES.md) y [`CONDUCCION.md`](../CONDUCCION.md) |
+| Decisiones numeradas | [`DECISIONES_FASE1.md`](../DECISIONES_FASE1.md) (2.43 ciudades, 2.44 coches) |
+| Instalar el entorno | [`ENTORNO_DESARROLLO.md`](../ENTORNO_DESARROLLO.md) |
+
+**Datos y materiales**
+
+- Catastro INSPIRE, servicio de edificios: `https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx`
+- [Ortofoto PNOA, Instituto Geográfico Nacional](https://www.ign.es/wms-inspire/pnoa-ma)
+- [Wikimedia Commons](https://commons.wikimedia.org/)
+- [Poly Haven, licencia](https://polyhaven.com/license)
+- [murcia3d](https://github.com/mazarzycki/murcia3d), [murcia-3d](https://github.com/Fedeparg/murcia-3d) y [vuela-santander-mapas](https://github.com/diegoctal/vuela-santander-mapas)
+
+**Licencias y condiciones de uso**
+
+- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) y [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)
+- [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) y [atribución de OpenStreetMap](https://www.openstreetmap.org/copyright)
+- [Normas de Google para mapas y Street View](https://about.google/brand-resource-center/products-and-services/geo-guidelines/), consultadas el 22/12/2026
+- [Condiciones de Google Maps](https://www.google.com/help/terms_maps/), versión del 27/01/2026
+
+**Legislación relacionada**
+
+- [Ley 37/2007](https://www.boe.es/buscar/act.php?id=BOE-A-2007-19814), sobre reutilización de la información del sector público
+- [Ley 14/2010](https://www.boe.es/buscar/act.php?id=BOE-A-2010-10707), sobre infraestructuras y servicios de información geográfica, que transpone la Directiva 2007/2/CE (INSPIRE)
+- [Real Decreto Legislativo 1/1996](https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930), texto refundido de la Ley de Propiedad Intelectual
+
+Las leyes se citan como marco; este documento no contiene una valoración jurídica. No se aplicaron normas UNE ni ASME: los derrumbes son una simulación de juego, no un cálculo de estructuras.
