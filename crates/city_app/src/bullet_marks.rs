@@ -421,8 +421,9 @@ fn step_chips(time: Res<Time>, mut commands: Commands, mut chips: Query<(Entity,
         }
         c.vel.y -= 9.8 * dt;
         t.translation += c.vel * dt;
-        if t.translation.y < 0.02 {
-            t.translation.y = 0.02;
+        let floor = crate::city::ground(t.translation) + 0.02;
+        if t.translation.y < floor {
+            t.translation.y = floor;
             c.vel *= Vec3::new(0.4, -0.25, 0.4);
         }
         t.rotate(Quat::from_scaled_axis(c.spin * dt));

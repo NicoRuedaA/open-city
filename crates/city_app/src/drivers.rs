@@ -81,7 +81,7 @@ fn doorway(t: &Transform, half_width: f32, car: Entity, spatial: &SpatialQuery) 
     let clear = |d: Vec3| Dir3::new(d).is_ok_and(|d| spatial.cast_ray(t.translation, d, half_width + 1.4, true, &filter).is_none());
     let side = if clear(left) || !clear(-left) { left } else { -left };
     let at = t.translation + side * (half_width + 0.55) - fwd * 0.9;
-    let floor = spatial.cast_ray(at + Vec3::Y * 0.4, Dir3::NEG_Y, 3.0, true, &filter).map_or(0.0, |h| at.y + 0.4 - h.distance);
+    let floor = spatial.cast_ray(at + Vec3::Y * 0.4, Dir3::NEG_Y, 3.0, true, &filter).map_or(crate::city::ground(at), |h| at.y + 0.4 - h.distance);
     (at.with_y(floor + HALF_HEIGHT), side)
 }
 

@@ -311,7 +311,8 @@ pub(super) fn monument(b: &mut Builder, center: Vec2, lettering: Option<&[String
     // Lámina de agua, isla de tierra y su cerco.
     let water = b.pal.agua_tex.clone();
     let mesh = Builder::prism_mesh(&ellipse_pts(cx, cz, 15.8, 9.45, 48), crate::water::LEVEL_M, 0.28);
-    b.commands.spawn((PlazaPiece, Name::new("agua"), crate::water::Pool { level: crate::water::LEVEL_M, look: None }, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(water), Transform::default()));
+    let tf = Transform::from_xyz(0.0, b.lift(Vec3::new(cx, 0.0, cz)), 0.0);
+    b.commands.spawn((PlazaPiece, Name::new("agua"), crate::water::Pool { level: tf.translation.y + crate::water::LEVEL_M, look: None }, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(water), tf));
     b.prism(&ellipse_pts(cx, cz, 6.6, 4.5, 40), 0.52, 0.52, &b.pal.stone.clone());
     b.prism(&ellipse_pts(cx, cz, 6.2, 4.1, 40), 0.60, 0.20, &soil);
     b.collider(Vec3::new(cx, 0.26, cz), Vec3::new(9.4, 0.52, 6.2));

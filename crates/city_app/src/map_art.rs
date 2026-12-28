@@ -213,6 +213,10 @@ mod tests {
     fn every_city_gets_a_map_with_streets_and_roofs() {
         for id in installed() {
             let city = City::load(&cities_dir().join(&id)).unwrap();
+            // Sin parcelas no hay tejados que pintar: esa trae su propio dibujo.
+            if city.file.map.is_some() && !city.root.join("parcels").exists() {
+                continue;
+            }
             // La que trae su propio dibujo se mira en él: sus casas pueden ser modelos y no parcelas.
             let pixels: Vec<Rgb> = match &city.file.map {
                 Some(m) => {

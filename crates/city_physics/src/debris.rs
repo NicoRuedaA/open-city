@@ -433,7 +433,7 @@ pub fn step_collapsing(
             }
             let half_diag = Vec3::from_array(d.size).length() * 0.5;
             let slow = frozen || vel.length_squared() < 0.02;
-            if tf.translation.y <= half_diag + 0.15 || (!sleeping && !slow) {
+            if tf.translation.y <= ground(tf.translation) + half_diag + 0.15 || (!sleeping && !slow) {
                 still_s.remove(&e);
                 continue;
             }
@@ -760,6 +760,11 @@ pub fn hold_down(time: Res<Time>, mut commands: Commands, mut q: Query<(Entity, 
     }
 }
 
+/// Altura del suelo de la calle bajo `p`.
+fn ground(p: Vec3) -> f32 {
+    city_proto::city::ground(p.x, p.z)
+}
+
 /// Vigila las piezas que caen y las rompe donde chocan.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn step_falling(
@@ -782,7 +787,7 @@ pub fn step_falling(
         f.fastest = f.fastest.max(-v.y);
         let hit = f.age > 0.08 && (f.before - v.0).length() > IMPACT_MS + 9.81 * dt;
         let stuck = f.age > 0.7 && v.length() < 0.35;
-        if hit || stuck || f.age > 7.0 || t.translation.y < -3.0 {
+        if hit || stuck || f.age > 7.0 || t.translation.y < ground(t.translation) - 3.0 {
             f.broken = true;
         }
         if f.broken {
@@ -808,7 +813,7 @@ pub fn step_falling(
         }
         let Ok((_, f, t, _, children)) = pieces.get(e) else { continue };
         let (surfaces, lo, hi) = node_surfaces(children, &prims, meshes.as_deref(), materials.as_deref());
-        let on_ground = t.translation.y < 3.0;
+        let on_ground = t.translation.y < ground(t.translation) + 3.0;
         let panels: Vec<(Transform, Vec3)> = f.panels.iter().map(|(p, size)| (*t * *p, *size)).collect();
         let volume: f32 = f.panels.iter().map(|(_, s)| s.x * s.y * s.z).sum();
         hits.write(city_stream::RubbleHit {
@@ -847,7 +852,7 @@ fn spawn_mound(commands: &mut Commands, parcel: city_types::ParcelId, lo: Vec3, 
                 color: mound_color.to_array(),
                 seed: seed0,
             },
-            Transform::from_xyz(center.x, (seed0 % 40) as f32 / 1000.0, center.z),
+            Transform::from_xyz(center.x, ground(center) + (seed0 % 40) as f32 / 1000.0, center.z),
             Visibility::default(),
         ));
 }
@@ -1295,7 +1300,7 @@ fn shatter(
                 // dormido contra la fachada, suspendido a media altura.
                 let mut pos = point + normal * (thick * 0.55);
                 // Que ningún fragmento nazca hundido en el suelo.
-                pos.y = pos.y.max(0.32 * sx.max(sy) + 0.03);
+                pos.y = pos.y.max(ground(pos) + 0.32 * sx.max(sy) + 0.03);
                 centroid += pos;
                 color_sum += Vec3::from_array(surface.color);
                 // Empujón inicial hacia fuera y ya cayendo: nada de

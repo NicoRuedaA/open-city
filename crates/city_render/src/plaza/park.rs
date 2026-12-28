@@ -201,8 +201,9 @@ fn blade_material(b: &mut Builder) -> Handle<StandardMaterial> {
 /// árboles.
 pub(super) fn park(b: &mut Builder, park: &Park) {
     let trees: Vec<P> = b.trees.iter().copied().filter(|t| within(park.ground, Vec2::from(*t))).collect();
-    let mesh = b.meshes.add(ground_mesh(park, &trees));
-    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), Transform::default()));
+    let (mesh, tf) = b.on_slope(ground_mesh(park, &trees), Transform::default());
+    let mesh = b.meshes.add(mesh);
+    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), tf));
 
     let material = blade_material(b);
     for [x0, z0, x1, z1] in park.lawns.iter().copied() {
@@ -211,38 +212,42 @@ pub(super) fn park(b: &mut Builder, park: &Park) {
         for (i, j) in (0..nx).flat_map(|i| (0..nz).map(move |j| (i, j))) {
             let corner = Vec2::new(x0, z0) + size * Vec2::new(i as f32, j as f32);
             let center = corner + size / 2.0;
+            let base = b.city.ground(center.x, center.y);
             let mut r = Rng::at(corner, 7);
             let mut blades = Blades::default();
             for _ in 0..(size.x * size.y * BLADES_M2) as usize {
                 let p = corner + size * Vec2::new(r.next(), r.next());
                 if let Some(tall) = park.blade_height(p, &trees, &mut r) {
                     let at = p - center;
-                    blades.push(&mut r, Vec3::new(at.x, 0.0, at.y), tall, park.dryness(p));
+                    blades.push(&mut r, Vec3::new(at.x, b.city.ground(p.x, p.y) - base, at.y), tall, park.dryness(p));
                 }
             }
-            blades.spawn(b, Vec3::new(center.x, TOP_Y, center.y), &material);
+            blades.spawn(b, Vec3::new(center.x, base + TOP_Y, center.y), &material);
         }
     }
 }
 
 /// Césped de un tramo de mediana: malla ya recortada y su eje de briznas.
 pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P, (x0, x1): (f32, f32), half: f32, y: f32) {
+    let (mesh, tf) = b.on_slope(mesh, Transform::default());
     let mesh = b.meshes.add(mesh);
-    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), Transform::default()));
+    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), tf));
     let material = blade_material(b);
     let n = ((x1 - x0) / PATCH_M).ceil() as i32;
     let step = (x1 - x0) / n as f32;
     for i in 0..n {
         let from = x0 + step * i as f32;
         let center = Vec2::from(axis(from + step / 2.0, 0.0));
+        let base = b.city.ground(center.x, center.y);
         let mut r = Rng::at(center, 9);
         let mut blades = Blades::default();
         for _ in 0..(step * half * 2.0 * BLADES_M2) as usize {
-            let p = Vec2::from(axis(from + step * r.next(), r.range(-half, half))) - center;
+            let at = Vec2::from(axis(from + step * r.next(), r.range(-half, half)));
+            let p = at - center;
             let tall = r.range(0.035, 0.060);
-            blades.push(&mut r, Vec3::new(p.x, 0.0, p.y), tall, 0.2);
+            blades.push(&mut r, Vec3::new(p.x, b.city.ground(at.x, at.y) - base, p.y), tall, 0.2);
         }
-        blades.spawn(b, Vec3::new(center.x, y, center.y), &material);
+        blades.spawn(b, Vec3::new(center.x, base + y, center.y), &material);
     }
 }
 

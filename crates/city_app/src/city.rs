@@ -31,8 +31,41 @@ pub fn walk_district() -> DistrictCoord {
 
 /// Punto del plano a `y` metros del suelo.
 pub fn spot(p: Point, y: f32) -> Vec3 {
-    Vec3::new(p[0], y, p[1])
+    Vec3::new(p[0], ground([p[0], 0.0, p[1]].into()) + y, p[1])
 }
+
+/// Altura del suelo de la ciudad bajo `p` (0 en una llana). No cuenta lo construido encima.
+pub fn ground(p: Vec3) -> f32 {
+    current().ground(p.x, p.z)
+}
+
+/// `p`, a `y` metros del suelo que tiene debajo.
+pub fn on_ground(p: Vec3, y: f32) -> Vec3 {
+    p.with_y(ground(p) + y)
+}
+
+/// Hacia dónde mira el suelo en `p`.
+pub fn up(p: Vec3) -> Vec3 {
+    let [east, south] = current().slope(p.x, p.z);
+    if east == 0.0 && south == 0.0 { Vec3::Y } else { Vec3::new(-east, 1.0, -south).normalize() }
+}
+
+/// Giro para tumbar sobre la cuesta algo hecho para un suelo llano.
+pub fn tilt(p: Vec3) -> Quat {
+    Quat::from_rotation_arc(Vec3::Y, up(p))
+}
+
+/// Algo largo que mira hacia `dir` (en el plano) con su origen a `y` metros del suelo, apoyado en
+/// la cuesta: el morro sube o baja con ella. `half` es lo que hay del centro a cada eje.
+pub fn parked(at: Vec3, dir: Vec3, y: f32, half: f32) -> Transform {
+    let dir = dir.with_y(0.0).normalize_or(Vec3::NEG_Z);
+    let (front, back) = (ground(at + dir * half), ground(at - dir * half));
+    let along = Vec3::new(dir.x, (front - back) / (2.0 * half), dir.z);
+    Transform::from_translation(at.with_y((front + back) / 2.0 + y)).looking_to(along, up(at))
+}
+
+/// Del centro de un coche a cada eje (m), para [`parked`].
+pub const AXLE_M: f32 = 1.35;
 
 /// Carpeta de lo que es del juego y no de una ciudad.
 pub fn assets_dir() -> PathBuf {

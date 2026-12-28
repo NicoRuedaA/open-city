@@ -35,6 +35,7 @@ Lo más cómodo es ir de poco en poco: un cambio, una prueba.
 | `streets/d1_0.toml` | Calles, aceras y carriles | Solo en distritos `free` |
 | `scenery/d1_0.toml` | Árboles, bancos, farolas, edificios de relleno | No |
 | `crowd/d1_0.toml` | Paseos de la gente | No |
+| `relief.toml` | Cuestas: la altura del suelo (apartado 3) | No. Sin él, todo es llano |
 | `districts/d1_0.toml` | Lista de las casas en las que se entra | Si hay `parcels/` |
 | `parcels/d1_0_m04_06/` | Una casa en la que se entra | No |
 | `models/*.glb` | Modelos 3D propios | No |
@@ -65,8 +66,25 @@ Todo va en **metros** y como `[x, z]`: `x` crece hacia el este y `z` crece hacia
 ```
 
 - Rectángulo: `[x0, z0, x1, z1]`, de la esquina noroeste a la sureste.
-- Alturas: el suelo de la calle está a 0 y la acera, a 0,15.
+- Alturas: se cuentan desde el suelo de cada sitio. En una ciudad llana la calle está a 0 y la acera, a 0,15.
 - Giros (`yaw_deg`): en grados, en sentido contrario a las agujas del reloj visto desde arriba.
+
+### Cuestas: `relief.toml`
+Es una cuadrícula con la altura del suelo, en metros, en cada esquina:
+```toml
+at = [-48.0, -48.0]     # esquina noroeste (x, z)
+cell = 2.0              # lado de cada cuadro
+heights = [             # una fila por cada z, de norte a sur; dentro, de oeste a este
+    [5.8, 5.7, 5.7],
+    [5.6, 5.5, 5.4],
+]
+```
+- Tiene que cubrir todos los distritos. Fuera de ella, el suelo sigue a la altura del borde.
+- Las calles, las aceras y la gente siguen el suelo solas. Bancos, árboles y edificios se quedan rectos, a la altura de su punto `at`; a los `building` se les pone un zócalo hasta el suelo más bajo.
+- **Por las calles, como mucho un 20 % de cuesta** (2 m de subida en 10 m). `validate` dice dónde te pasas.
+- Las casas en las que se entra (`parcels/`) todavía no suben con el suelo: ponlas donde esté a 0.
+
+Con números a mano solo salen cuestas sencillas. Para un sitio real, mejor un guion: el de Santander es `tools/ciudades/santander/relieve.py`, y Murcia lo usa también (`tools/ciudades/murcia/suelo.py`).
 
 ## 4. `city.toml`: la ficha de la ciudad
 ```toml
@@ -74,7 +92,7 @@ format = 1                              # no se cambia
 name = "Mi ciudad"
 description = "Lo que se lee en el menú."
 authors = ["Tu nombre o apodo"]
-license = "CC0-1.0"                     # o "CC-BY-4.0" (apartado 11)
+license = "CC0-1.0"                     # o "CC-BY-4.0", o "ODbL-1.0" (apartado 11)
 provenance = "De dónde sale: inventada, fotos propias…"
 
 [start]                                 # dónde se aparece y hacia dónde se mira
@@ -100,8 +118,9 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[skyline]` | Casas y montes a lo lejos | `built` (donde no van), `reach` (hasta dónde), `center`, `hills`, `avenue` |
 | `[map]` | Dibujo propio del minimapa | `image`, `area`. Sin esto, el juego lo pinta solo |
 | `[[place]]` | Dibujo sobre el minimapa | `icon` (`monumento` o `estacion`, de `assets/ui/`), `at` |
-| `[[door]]` | Puerta que se cruza con la E, de la calle a una sala y vuelta | `name` («la Catedral»), `outside` e `inside`: `{ at = [x, altura, z], towards = [x, z] }`. La sala puede estar en alto, donde no se vea |
+| `[[door]]` | Puerta que se cruza con la E, de la calle a una sala y vuelta | `name` («la Catedral»), `outside` e `inside`: `{ at = [x, altura, z], towards = [x, z] }`, con la altura contada desde el suelo de ahí. La sala puede estar en alto, donde no se vea |
 | `[train]` | Tren que va y viene en línea recta | `from`, `to`, `stops = [{ at_m = 40.0, wait_s = 10.0 }]` |
+| `[sea]` | Mar alrededor, hasta el horizonte. No se pone con `[skyline]`: el fondo lo dibujas tú | `level`: altura del agua, bajo cero (`-3.6`) |
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
 
 ## 5. `streets/`: calles, aceras y carriles
@@ -141,6 +160,7 @@ corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.
 
 | Apartado | Qué pone |
 | :--- | :--- |
+| `ground` | Hasta dónde llega el asfalto: lista de contornos `[[x, z], …]`. Sin esto llena el distrito entero; hace falta si dentro hay mar |
 | `crossings` | Pasos de peatones: lista de rectángulos |
 | `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` |
 | `taxi` | Cerca de dónde sale el taxi |
@@ -187,7 +207,7 @@ pieces = [
 | :--- | :--- | :--- |
 | `floor` | Suelo rectangular | `area`, `top`, `thickness`, `finish` |
 | `paving` | Suelo con la forma que quieras | `corners`, `top`, `thickness`, `finish` |
-| `strip` | Franja recta | `from`, `to`, `width`, `y`, `height`, `finish` |
+| `strip` | Franja recta. Si mide más de 0,3 m de alto (un pretil, el tablero de un puente), para a la gente y a los coches | `from`, `to`, `width`, `y`, `height`, `finish` |
 | `block` | Bloque macizo | `center` y `size` (`[x, altura, z]`), `finish` |
 
 **Agua, banderas y luces**
@@ -216,7 +236,7 @@ En `building`:
 - `detailed`: lados que se ven de cerca (`north`, `south`, `east`, `west`). Pon solo los que dan a la calle: cada uno le cuesta trabajo al ordenador.
 - `party_walls`: lados pegados a otra casa, sin ventanas.
 
-**Un río o un foso** se escribe fuera de los grupos: `[[hollow]]` abre un hueco en el suelo, con `corners`, `floor` (lo hondo, en negativo) y `wall` (el material de las paredes). El agua se pone aparte, con `water`. Deja siempre una salida, o cierra las orillas: quien caiga tiene que poder volver.
+**Un río o un foso** se escribe fuera de los grupos: `[[hollow]]` abre un hueco en el suelo, con `corners`, `floor` (la altura del fondo, en negativo) y `wall` (el material de las paredes). El agua se pone aparte, con `water`. Deja siempre una salida, o cierra las orillas: quien caiga tiene que poder volver. En una ciudad con cuestas, `floor` y el `y` de un agua `look = "river"` cuentan desde la altura 0 de la ciudad, como el mar: el río no sube y baja con las orillas. Las paredes sí llegan hasta la calle. El agua de una fuente cuenta desde su suelo.
 
 Fuera de los grupos, `puddles` son los charcos de cuando llueve y `[grime]`, cuántas manchas hay en las aceras.
 
@@ -263,7 +283,7 @@ size = "32x32"
 status = "merged"
 holder = "Tu nombre"
 ```
-`heights` son las alturas del suelo. Déjalas a 0: de momento todas las ciudades son planas.
+`heights` son las alturas del suelo. Déjalas a 0: las casas en las que se entra todavía no siguen las cuestas.
 
 Las casas de un distrito `grid` usan `kind = "procedural"` y se colocan igual. También puedes modelar una casa entera en Blender: [04_PIPELINE_ARTE_Y_PARCELAS.md](04_PIPELINE_ARTE_Y_PARCELAS.md).
 
@@ -292,6 +312,10 @@ En vez de `points` puede ir un óvalo: `ring = { center = [350.0, 190.0], radii 
   { kind = "model", file = "arco.glb", at = [350.0, 190.0], yaw_deg = 90.0, solid = [{ center = [0.0, 2.6, 0.0], size = [1.0, 4.8, 1.0] }] }
   ```
   `solid` son las cajas con las que se choca, medidas desde el pie. Sin ellas, coches y personas lo atraviesan. Con `bob = 0.03` el modelo flota y se mece esos metros. Un material cuyo nombre acaba en `@noche` se enciende al anochecer. Una pared en diagonal lleva su propio giro: `{ center = [...], size = [...], yaw_deg = 21.0 }`.
+
+  Para lo que solo se ve de lejos hay dos ajustes más: `hide_beyond = 1500.0` esconde cada trozo del modelo a partir de esos metros, y `backdrop = true` dice que es fondo y no da sombra.
+
+  En una ciudad con cuestas, `y` cuenta desde el suelo de `at`. Con `absolute = true` cuenta desde la altura 0 de la ciudad: sirve para modelos grandes que ya traen sus cuestas.
 - **Piezas que solo se ven de cerca**: un nodo del `.glb` cuyo nombre acaba en `@150m` deja de dibujarse a partir de 150 m. Sirve para balcones y molduras.
 - **Rótulos**: `.png` en `signs/`, y su nombre en el campo `sign` de la pieza. Si se llama como uno del juego (`rotulo_2.png`), lo sustituye en toda la ciudad, también en las tiendas de las casas.
 - **Minimapa**: un `.png` con el norte arriba, en `[map]`.
@@ -317,15 +341,16 @@ Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra
 | «pasa por el nudo «x», que no existe» | El nombre de `through` no coincide con ningún `[[node]]` |
 | «lleva un número por nudo» | Faltan o sobran números en `stop_before` |
 | «la casa … se mete en …» | La planta pisa la calzada u otra cosa. Muévela o encógela |
+| «tiene una cuesta del…» | La calle sube más de un 20 %. Suaviza `relief.toml` en ese sitio |
 | «está dentro de un edificio» | El comienzo o una tienda ha quedado dentro de una pared |
 
 Cada ciudad tiene sus propias partidas guardadas: no se mezclan.
 
 ## 11. Qué se puede publicar
-- **Licencia**: `CC0-1.0` (que cualquiera lo use) o `CC-BY-4.0` (igual, pero citándote). No se admiten otras.
+- **Licencia**: `CC0-1.0` (que cualquiera lo use), `CC-BY-4.0` (igual, pero citándote) u `ODbL-1.0` (la de OpenStreetMap). No se admiten otras.
 - **Todo tiene que ser tuyo o poder compartirse.** En `provenance` se dice de dónde sale.
 - **Nada de otros juegos**, ni marcas o logotipos reales.
-- **Nada copiado de OpenStreetMap**: su licencia no encaja con las nuestras. En España sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
+- **OpenStreetMap se puede usar** si la ciudad entera va con `license = "ODbL-1.0"` y `provenance` dice «© colaboradores de OpenStreetMap (ODbL)». Quien cambie esos datos y los publique tiene que compartirlos igual. No se pueden pasar a `CC0-1.0` ni a `CC-BY-4.0`. Ejemplo: `ciudades/santander`. En España también sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
 - Fuentes de modelos y texturas que sí valen: [RECURSOS_REUTILIZABLES.md](RECURSOS_REUTILIZABLES.md).
 
 ## 12. Enviar tu ciudad
@@ -338,7 +363,8 @@ Cada ciudad tiene sus propias partidas guardadas: no se mezclan.
 Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos capturas. Firma los commits con `git commit -s`. Si necesitas algo que el juego no sabe hacer, abre un *issue* y cuéntalo antes: es un cambio del juego, no de tu ciudad.
 
 ## 13. Lo que todavía no se puede hacer
-- Cuestas: el suelo es plano.
+- Casas en las que se entra puestas en una cuesta.
+- Túneles y puentes por los que se conduce: en cada punto hay un solo suelo.
 - Más de un distrito `grid` por ciudad.
 - Avenidas con mediana de norte a sur; solo de oeste a este.
 - Encargos inventados: se elige dónde están los tres que hay.

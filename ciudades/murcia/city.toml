@@ -8,7 +8,7 @@ name = "Murcia"
 description = "La Catedral, la plaza de Belluga, Trapería, la Gran Vía, el Puente Viejo y la avenida junto al Segura."
 authors = ["Proyecto Open City", "mazarzycki (NubeCode), murcia3d", "Fedeparg, murcia-3d", "Dirección General del Catastro"]
 license = "CC-BY-4.0"
-provenance = "Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad (PNOA y CartoCiudad CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0)"
+provenance = "Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad y las alturas del MDT05 (PNOA, CartoCiudad y MDT05 CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0)"
 
 # En Belluga, mirando a la fachada de la Catedral.
 [start]

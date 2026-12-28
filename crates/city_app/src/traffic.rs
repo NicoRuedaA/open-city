@@ -211,12 +211,25 @@ pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut A
             spec.body(),
             crate::driving::VehicleDamage::default(),
             crate::driving::StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
-            Transform::from_translation(at.with_y(at.y + spec.rest_y_m)).looking_to(dir, Vec3::Y),
+            at_rest(at, dir, spec.rest_y_m),
             Visibility::default(),
         ))
         .id();
     looks.dress(commands, materials, e, model, spec, look, known);
     e
+}
+
+/// Sitio de un coche del tráfico en `at` mirando a `dir`, con su origen a `y` del suelo y el morro
+/// siguiendo la cuesta. El autobús, que es el único alto, tiene los ejes más separados.
+pub fn ride(at: [f32; 2], dir: [f32; 2], y: f32) -> Transform {
+    let half = if y > 1.5 { BUS_LENGTH * 0.3 } else { crate::city::AXLE_M };
+    crate::city::parked(Vec3::new(at[0], 0.0, at[1]), Vec3::new(dir[0], 0.0, dir[1]), y, half)
+}
+
+/// Coche parado en `at`, que ya trae su altura; en cuesta, inclinado como ella.
+fn at_rest(at: Vec3, dir: Vec3, rest_y_m: f32) -> Transform {
+    let lifted = at.y - crate::city::ground(at);
+    crate::city::parked(at, dir, rest_y_m + lifted, crate::city::AXLE_M)
 }
 
 /// Sorteo de modelos de este arranque. `OC_SORTEO=<número>` lo fija, para repetir una prueba.
@@ -284,7 +297,7 @@ fn spawn_traffic(
                 AiCar { sim: sim_idx, id: v.id as usize, y, stealable: true },
                 RigidBody::Kinematic,
                 Collider::cuboid(size.x, size.y, size.z),
-                Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+                ride(c, d, y),
                 Visibility::default(),
             )).id();
             if is_taxi {
@@ -348,7 +361,7 @@ fn spawn_traffic(
                 // Derecha del sentido de marcha: (−dz, dx).
                 let side = [-d[1], d[0]];
                 let off = lamp_offset(&sim.graph, l, is_free(&city.networks[sim_idx]));
-                let base = Vec3::new(p[0] + side[0] * off, 0.0, p[1] + side[1] * off);
+                let base = crate::city::spot([p[0] + side[0] * off, p[1] + side[1] * off], 0.0);
                 commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5)));
                 commands.spawn((
                     Mesh3d(housing.clone()),
@@ -416,7 +429,7 @@ fn step_traffic(
         }
     }
     for (t, p) in &peds {
-        if p.placed && t.translation.y < 2.0 {
+        if p.placed && t.translation.y - crate::city::ground(t.translation) < 2.0 {
             push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false });
         }
     }
@@ -449,15 +462,14 @@ fn step_traffic(
         let Some(i) = sim.index_of(car.id as u32) else { continue };
         let v = &sim.vehicles[i];
         let (c, d) = sim.pose(v);
-        t.translation = Vec3::new(c[0], car.y, c[1]);
         // Al cambiar de lado gira el morro hacia donde va.
         let (lateral, yaw) = swerve.entry((car.sim, car.id)).or_insert((v.lateral, 0.0));
         let side = (v.lateral - *lateral) / dt.max(1e-4);
         *lateral = v.lateral;
         let want = if v.v > 0.2 && side.abs() < 10.0 { side.atan2(v.v.max(1.5)).clamp(-0.45, 0.45) } else { 0.0 };
         *yaw += (want - *yaw) * (dt * 5.0).min(1.0);
-        t.look_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y);
-        t.rotate_y(-*yaw);
+        *t = ride(c, d, car.y);
+        t.rotate_local_y(-*yaw);
     }
 }
 

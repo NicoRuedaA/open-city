@@ -191,6 +191,9 @@ pub fn spawn_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materia
     }
 }
 
+/// Cuesta a partir de la que no se hacen charcos.
+const PUDDLE_SLOPE: f32 = 0.03;
+
 /// Charcos junto a los bordillos, siguiendo los carriles, y donde diga la ciudad.
 pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, city: &city_proto::city::City) {
     use city_sim::traffic::{LaneGraph, LaneKind};
@@ -206,14 +209,20 @@ pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, 
                 let i = spots.len();
                 let (p, d) = lane.pose_at(s);
                 let (along, side) = (Vec3::new(d[0], 0.0, d[1]), Vec3::new(-d[1], 0.0, d[0]));
-                spots.push((Vec3::new(p[0], y, p[1]) + side * (r(i, 1) * 2.6 - 1.0), along, 0.45 + 0.85 * r(i, 2)));
+                let at = Vec3::new(p[0], y, p[1]) + side * (r(i, 1) * 2.6 - 1.0);
                 s += 9.0 + 16.0 * r(i, 3);
+                let [east, south] = city.slope(at.x, at.z);
+                // En una cuesta el agua no se para.
+                if Vec2::new(east, south).length() < PUDDLE_SLOPE {
+                    let along = along + Vec3::Y * (east * d[0] + south * d[1]);
+                    spots.push((at + Vec3::Y * city.ground(at.x, at.z), along, 0.45 + 0.85 * r(i, 2)));
+                }
             }
         }
     }
     for [x, z] in city.zones.iter().flat_map(|z| &z.scenery.puddles) {
         let i = spots.len();
-        spots.push((Vec3::new(*x, 0.012, *z), Vec3::new(r(i, 1) - 0.5, 0.0, 0.6), 0.6 + 0.9 * r(i, 2)));
+        spots.push((Vec3::new(*x, city.ground(*x, *z) + 0.012, *z), Vec3::new(r(i, 1) - 0.5, 0.0, 0.6), 0.6 + 0.9 * r(i, 2)));
     }
     spawn_puddles(commands, meshes, materials, &spots);
 }

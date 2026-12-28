@@ -4,9 +4,12 @@
 
 use crate::parcel::Loaded;
 use crate::{Report, Status};
-use city_proto::city::{City, Piece};
+use city_proto::city::{City, Piece, LICENSES};
+use city_proto::relief::{Relief, MAX_STREET_SLOPE};
 use city_proto::ManifestSource;
 use city_sim::layout::{footprint, inside, Layout};
+use city_sim::traffic::LaneGraph;
+use city_types::DISTRICT_SIZE_M;
 use std::path::Path;
 
 pub fn check(dir: &Path, parcels: &[Loaded], r: &mut Report) {
@@ -28,8 +31,8 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         return out;
     }
     let f = &city.file;
-    if !matches!(f.license.as_str(), "CC0-1.0" | "CC-BY-4.0") {
-        out.push(format!("city.toml: licencia «{}» no admitida (CC0-1.0 o CC-BY-4.0)", f.license));
+    if !LICENSES.contains(&f.license.as_str()) {
+        out.push(format!("city.toml: licencia «{}» no admitida ({})", f.license, LICENSES.join(", ")));
     }
     if f.authors.iter().all(|a| a.trim().is_empty()) || f.provenance.trim().is_empty() {
         out.push("city.toml: hay que decir quién la ha hecho (`authors`) y de dónde sale (`provenance`)".into());
@@ -59,6 +62,15 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         if !city.zones.iter().any(|z| z.coord == place.district) {
             out.push(format!("{} es de un distrito que no está en city.toml", p.folder));
         }
+        if let Some(relief) = &city.relief {
+            // La casa es plana por debajo: con cuesta, asomaría el suelo dentro o quedaría en el aire.
+            let (base, c, half) = (city.parcel_base(&place), place.center_m(), place.size.meters() as f32 / 2.0);
+            let steps = || (-4..=4).map(|k| k as f32 / 4.0 * half);
+            let off = steps().flat_map(|x| steps().map(move |z| (x, z))).map(|(x, z)| relief.height(c[0] as f32 + x, c[1] as f32 + z) - base).max_by(|a, b| a.abs().total_cmp(&b.abs()));
+            if let Some(off) = off.filter(|o| o.abs() > 0.15) {
+                out.push(format!("la casa {} está en cuesta: el suelo varía {:.2} m bajo ella; aplana `relief.toml` en su parcela (como mucho, 0,15)", p.folder, off.abs()));
+            }
+        }
         buildings.extend(volumes.iter().map(|v| (p.folder.as_str(), place.district, footprint(&place, &v.polygon))));
     }
     let layouts = Layout::all(city);
@@ -71,6 +83,9 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
                 out.push(format!("la casa {folder} se mete en {what} en ({:.1}, {:.1})", p.x, p.y));
             }
         }
+    }
+    if let Some(relief) = &city.relief {
+        out.extend(slopes(city, relief));
     }
     // Nadie aparece dentro de una casa, ni se compra a través de una pared.
     let spots = [("el comienzo", Some(f.start.at)), ("el coche", f.car.as_ref().map(|c| c.at)), ("el taller", f.shops.garage), ("la armería", f.shops.guns), ("el reparto", f.jobs.delivery), ("el encargo de aguantar", f.jobs.survive)];
@@ -86,11 +101,54 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         let solid = |p: &&Piece| match p {
             Piece::Building { at: c, size, .. } => (at[0] - c[0]).abs() < size[0] / 2.0 && (at[1] - c[1]).abs() < size[1] / 2.0,
             // Lo que queda por encima de la cabeza (una sala en alto, el dintel de un arco) no estorba.
-            Piece::Model { at: c, y, yaw_deg, scale, solid, .. } => solid.iter().any(|s| y + (s.center[1] - s.size[1] / 2.0) * scale < 2.0 && s.covers(*c, *yaw_deg, *scale, at)),
+            Piece::Model { at: c, y, yaw_deg, scale, solid, absolute, .. } => {
+                let foot = y + if *absolute { -city.ground(at[0], at[1]) } else { city.ground(c[0], c[1]) - city.ground(at[0], at[1]) };
+                solid.iter().any(|s| foot + (s.center[1] - s.size[1] / 2.0) * scale < 2.0 && s.covers(*c, *yaw_deg, *scale, at))
+            }
             _ => false,
         };
         if city.zones.iter().flat_map(|z| z.pieces()).any(|p| solid(&p)) {
             out.push(format!("city.toml: {what} está dentro de un edificio"));
+        }
+    }
+    out
+}
+
+/// Las cuestas: que haya suelo en toda la ciudad, que por las calles se pueda conducir y que nadie
+/// aparezca bajo el agua.
+fn slopes(city: &City, relief: &Relief) -> Vec<String> {
+    let mut out = Vec::new();
+    for zone in &city.zones {
+        let name = format!("d{}_{}", zone.coord.x, zone.coord.z);
+        let (x, z) = (zone.coord.x as f32 * DISTRICT_SIZE_M, zone.coord.z as f32 * DISTRICT_SIZE_M);
+        if !relief.contains(x, z) || !relief.contains(x + DISTRICT_SIZE_M, z + DISTRICT_SIZE_M) {
+            out.push(format!("relief.toml: no llega a cubrir el distrito {name}"));
+            continue;
+        }
+        // Una sola queja por distrito, la del sitio peor.
+        let steepest = LaneGraph::of(zone)
+            .lanes
+            .iter()
+            .flat_map(|l| {
+                (0..=(l.length / 2.0) as i32).map(|i| {
+                    let (p, d) = l.pose_at(i as f32 * 2.0);
+                    // Entre los dos ejes de un coche.
+                    let end = |s: f32| relief.height(p[0] + d[0] * s, p[1] + d[1] * s);
+                    ((end(1.35) - end(-1.35)).abs() / 2.7, p)
+                })
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((slope, p)) = steepest.filter(|s| s.0 > MAX_STREET_SLOPE) {
+            out.push(format!("relief.toml: la calle de ({:.1}, {:.1}), en {name}, tiene una cuesta del {:.0} %; como mucho, {:.0} %", p[0], p[1], slope * 100.0, MAX_STREET_SLOPE * 100.0));
+        }
+    }
+    let f = &city.file;
+    let spots = [("el comienzo", Some(f.start.at)), ("el coche", f.car.as_ref().map(|c| c.at)), ("el taller", f.shops.garage), ("la armería", f.shops.guns)];
+    if let Some(sea) = &f.sea {
+        for (what, at) in spots.into_iter().filter_map(|(w, at)| Some((w, at?))) {
+            if relief.height(at[0], at[1]) <= sea.level {
+                out.push(format!("city.toml: {what} está bajo el agua"));
+            }
         }
     }
     out
@@ -116,6 +174,26 @@ mod tests {
         assert_eq!(problems(&example(), &[house()]), Vec::<String>::new());
     }
 
+    /// Una cuesta suave vale; una calle demasiado empinada o un relieve que no llega, no.
+    #[test]
+    fn slopes_are_checked() {
+        let with = |cell: f32, rise: f32| {
+            let mut city = example();
+            // Sube hacia el este y hacia el sur, para que la cuesta la note cualquier calle.
+            let heights = (0..41).map(|i| (0..41).map(|j| (i + j) as f32 * cell * rise).collect()).collect();
+            city.relief = Some(Relief { at: [-600.0, -600.0], cell, heights });
+            [problems(&city, &[]).join("\n"), problems(&city, &[house()]).join("\n")]
+        };
+        // Las calles aguantan la cuesta; la casa, que es plana por debajo, no.
+        let [streets, house_too] = with(50.0, 0.1);
+        assert_eq!(streets, "");
+        assert!(house_too.contains("está en cuesta"), "{house_too}");
+        assert_eq!(with(50.0, 0.0), ["", ""]);
+        let steep = with(50.0, 0.3)[1].clone();
+        assert!(steep.contains("tiene una cuesta del 30 %") || steep.contains("tiene una cuesta del 4"), "{steep}");
+        assert!(with(5.0, 0.0)[1].contains("no llega a cubrir el distrito"));
+    }
+
     /// Los descuidos de siempre, cada uno con su explicación.
     #[test]
     fn usual_mistakes_are_explained() {
@@ -125,6 +203,7 @@ mod tests {
             problems(&city, &[house]).join("\n")
         };
         assert!(spoil(&|c, _| c.file.license = "GPL".into()).contains("no admitida"));
+        assert!(spoil(&|c, _| c.file.license = "ODbL-1.0".into()).is_empty(), "la de OpenStreetMap vale");
         assert!(spoil(&|c, _| c.file.shops.guns = Some([280.0, 120.0])).contains("la armería está dentro de un edificio"));
         assert!(spoil(&|c, _| c.file.stores[0].at = [280.0, 120.0]).contains("el puesto «Frutería» está dentro de un edificio"));
         assert!(spoil(&|c, _| c.file.shops.guns = Some([352.2, 190.0])).contains("la armería está dentro de un edificio"), "en la pata del arco");

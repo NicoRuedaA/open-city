@@ -210,7 +210,7 @@ pub fn rejoin_traffic(
                 Collider::cuboid(k.size.x, k.size.y, k.size.z),
                 LinearVelocity::ZERO,
                 AngularVelocity::ZERO,
-                Transform::from_xyz(c[0], k.y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+                crate::traffic::ride(c, d, k.y),
             ));
     }
 }

@@ -1,6 +1,6 @@
 # Fuentes de datos externos y licencias (fase 0 del plan de importación)
 
-Estado a 2026-12-19. Este documento fija qué datos externos pueden entrar en Open City y con
+Estado a 2026-12-28. Este documento fija qué datos externos pueden entrar en Open City y con
 qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md).
 
 ## Qué entra y qué no
@@ -13,7 +13,10 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | murcia-3d, de Fedeparg | Iglesias de San Bartolomé y San Lorenzo de `ciudades/murcia`, exportadas a `.glb` por su autor y entregadas el 2026-12-28. Nada de su carpeta `app/data`, que lleva OpenStreetMap y alturas de uso no comercial | Unlicense (código y modelos propios) | **Sí**, sin `app/data` |
 | CartoCiudad (IGN) | Nombres de las calles de Murcia | CC BY 4.0 con atribución al IGN | **Sí** |
 | murcia-calle-a-calle, de antroc | Nada hasta que comparta su material | Pendiente | **No** |
-| OpenStreetMap | Nada | ODbL (share-alike): una base derivada distribuida quedaría bajo ODbL y rompería el esquema CC0/CC-BY de assets | **No** |
+| OpenStreetMap | Calles, edificios, costa y árboles de `ciudades/santander` | ODbL 1.0: hay que citar a sus colaboradores y compartir igual los datos derivados. La ciudad que lo usa se publica entera como `ODbL-1.0`, aparte del código y de las demás ciudades | **Sí**, desde el 2026-12-28 (decisión de Nico) |
+| Vuela Santander (diegoctal/vuela-santander-mapas, versión `63bdc05`) | Mapa, relieve y monumentos de `ciudades/santander` | Datos ODbL; relieve y modelos CC BY 4.0, con la atribución de `ciudades/santander/LEEME.md`. No cubre logotipos, esculturas ni arquitectura de terceros | **Sí** |
+| MDT05, MDT25 y PNOA (IGN) | Relieve de alrededor de `ciudades/santander`, a través de Vuela Santander | CC BY 4.0: «Obra derivada de MDT05, MDT25 y PNOA CC-BY 4.0 scne.es» | **Sí** |
+| MDT05 (IGN) | Altura del suelo de `ciudades/murcia` (`relief.toml`), del servicio WCS del IGN | CC BY 4.0: «Obra derivada de MDT05 CC-BY 4.0 scne.es» | **Sí** |
 | Modelos Meshy de Nico (bus, tren, taxi, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Generados por Nico con Meshy, plan Pro con permiso comercial confirmado por él el 2026-12-19; no son CC0 | **Sí** |
 | Aqua Paws, personaje de Nico hecho con Meshy | Un vecino más y uno de los dos del combate de aura (`assets/npcs/Aqua_Paws/`), convertido con `tools/npcs/mixamo.py` | Mismo plan Pro que los modelos Meshy de arriba; no es CC0. Esqueleto y animaciones de Microsoft Rocketbox (MIT) | **Sí** |
 | Ropa y complementos de Nico hechos con Meshy | Los llevan algunos vecinos (`tools/npcs/ropa.json`), dentro de sus modelos de `assets/npcs/` | Mismo plan Pro que los modelos Meshy de arriba; no son CC0. Los que llevan marcas de verdad no están en el repositorio | **Sí** |
@@ -30,7 +33,7 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 - Cada parcela importada declara en su `manifest.toml` la procedencia catastral, la referencia
   de cada volumen y la licencia `CC-BY-4.0`, con la D. G. del Catastro entre los autores.
 - `cargo run -p city_tools -- credits` genera en `CREDITS.md` la sección «Datos externos»
-  con la atribución al Catastro, la exclusión de OpenStreetMap y la procedencia Meshy.
+  con la atribución al Catastro, la de OpenStreetMap y la procedencia Meshy.
 - La pantalla de créditos del juego deberá incluir «Datos de edificios: Dirección General
   del Catastro» cuando exista; hoy la atribución vive en `CREDITS.md` y en los manifiestos.
 

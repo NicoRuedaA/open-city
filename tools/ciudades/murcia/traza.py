@@ -13,6 +13,7 @@ import json, math, sys
 from pathlib import Path
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
+from suelo import RIVERBED, WATER
 
 data, city = json.load(open(sys.argv[1])), Path(sys.argv[2])
 MX, MZ = data["move"]
@@ -48,7 +49,7 @@ road = unary_union([gran_via, avenue, bridge_road, tomas_maestre, jara, madre_w,
 ISLANDS = {"Isleta de la parada": [(158.7, 164.5), (161, 162.8), (163, 166), (163.4, 184.5), (158.7, 184.5)], "Isleta de Martínez Tornel": [(159.5, 193.8), (168, 193), (172, 195.2), (166, 197.2), (159.5, 197.6)],
            "Isleta del Plano norte": [(11, 175.3), (20, 174), (27, 178), (15, 178.2)], "Isleta del Plano": [(4, 185.8), (8, 184.8), (24, 187), (27, 189), (25, 190.4), (5, 188.4)], "Isleta del Plano sur": [(8, 200), (25, 199.5), (20, 203), (11, 202.4)]}
 road = road.difference(unary_union([Polygon(i) for i in ISLANDS.values()]))
-# El Segura entre los pretiles, 3,2 m por debajo de la calle: ribera norte y, de vuelta, la sur.
+# El Segura entre los pretiles, 3,2 m por debajo del embarcadero: ribera norte y, de vuelta, la sur.
 RIVER = [(20, 250), (50, 241), (62, 240.6), (82, 236.6), (103, 233.2), (126, 230), (143.7, 228.4), across(0, 0.0), across(0, 1.0), (183.2, 224.8), (193.1, 225.2), (207, 226.2), (219.5, 228.6), (240, 234.2), (256, 234.3), (265.27, 236.69), (284.7, 241.43), (293, 243.9), (330, 254.2), (352, 259.2), (359, 257.4), (346, 304), (318, 298), (212, 270),
          across(1, 1.0), across(1, 0.0), (148.7, 264.4), (135.3, 266.6), (95, 273.8), (60, 280), (20, 286)]
 RIVER[7] = (RIVER[7][0], RIVER[7][1] + 0.6); RIVER[8] = (RIVER[8][0], RIVER[8][1] + 0.6)
@@ -318,8 +319,8 @@ for key, rect in RECT.items():
         # Donde murcia3d no tiene balaustrada, un pretil: del río no se sale si no es por el embarcadero.
         edge = [(85, 234.7), (62, 239.3), (50, 239.7), (20, 248.5), (19.7, 286.3), (60, 280.6), (95, 275.2)], [(219.5, 227), (240, 234)], [(212, 270), (across(1, 1.0)[0] + 0.3, across(1, 1.0)[1] + 0.2)]
         wall = [f'{{ kind = "strip", from = {row(a)}, to = {row(b)}, width = 0.45, y = 0.5, height = 1, finish = "sandstone" }}' for e in edge for a, b in zip(e, e[1:])]
-        groups.append(("Río", [f'{{ kind = "water", corners = {pts(RIVER)}, y = -3.2, look = "river" }}', *wall]))
-        head += f'\n# El Segura, 3,2 m por debajo de la calle, con un solo hueco para los dos cuadrados.\n[[hollow]]\ncorners = {pts(RIVER)}\nfloor = -4.1\nwall = "sandstone"\n'
+        groups.append(("Río", [f'{{ kind = "water", corners = {pts(RIVER)}, y = {n(WATER)}, look = "river" }}', *wall]))
+        head += f'\n# El Segura, 3,2 m por debajo del embarcadero, con un solo hueco para los dos cuadrados.\n[[hollow]]\ncorners = {pts(RIVER)}\nfloor = {n(RIVERBED)}\nwall = "sandstone"\n'
     body = "\n".join(f'[[group]]\nname = "{g}"\npieces = [\n' + "".join(f"    {p},\n" for p in ps) + "]\n" for g, ps in groups if ps)
     (city / "scenery").mkdir(exist_ok=True)
     (city / f"scenery/{name}.toml").write_text(f"{head}\n# >>> traza (tools/ciudades/murcia/traza.py)\n{body}# <<< traza\n\n# >>> choques\n# <<< choques\n\n# >>> modelos\n# <<< modelos\n")

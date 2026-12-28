@@ -175,8 +175,13 @@ fn kerb(l: &Layout, flat: &mut Flat, outline: &[P], top: impl Fn(P) -> f32) {
 pub(super) fn streets(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     let l = b.layout;
     let mut road = Flat::default();
-    let [x0, z0, x1, z1] = l.rect;
-    road.ground(l, &[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], ROAD_Y, 8.0);
+    if map.ground.is_empty() {
+        let [x0, z0, x1, z1] = l.rect;
+        road.ground(l, &[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], ROAD_Y, 8.0);
+    }
+    for outline in &map.ground {
+        road.ground(l, &outline.iter().map(|p| pair(*p)).collect::<Vec<_>>(), ROAD_Y, 8.0);
+    }
     road.spawn(b, &b.pal.asfalto.clone());
 
     let (mut walk, mut stone) = (Flat::default(), Flat::default());

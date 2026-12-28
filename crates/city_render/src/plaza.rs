@@ -237,6 +237,11 @@ fn paint_mat(materials: &mut Assets<StandardMaterial>, assets: &AssetServer, nam
 pub const CITY_SOURCE: &str = "ciudad";
 
 struct Builder<'a, 'w, 's> {
+    city: &'a City,
+    /// Altura a la que se apoya la pieza que se está montando, si va toda de una vez sobre un
+    /// suelo llano (un edificio, un quiosco). Si no, cada objeto se apoya en el suelo de su sitio
+    /// y lo que va suelto se tiende sobre la cuesta.
+    rigid: Option<f32>,
     /// Planta del distrito que se está montando.
     layout: &'a Layout,
     commands: &'a mut Commands<'w, 's>,
@@ -265,9 +270,10 @@ impl Builder<'_, '_, '_> {
     /// Construye un objeto rompible con origen en `base`: todo lo que cree
     /// `f` cuelga de una raíz con [`Breakable`].
     fn prop(&mut self, kind: PropKind, base: Vec3, height_m: f32, f: impl FnOnce(&mut Self)) -> Entity {
+        let lift = self.lift(base);
         let root = self
             .commands
-            .spawn((Name::new(format!("{kind:?}")), Transform::from_translation(base), Visibility::default()))
+            .spawn((Name::new(format!("{kind:?}")), Transform::from_translation(base + Vec3::Y * lift), Visibility::default()))
             .id();
         let outer = self.group.replace(Group { root, base, boxes: Vec::new() });
         f(self);
@@ -276,18 +282,47 @@ impl Builder<'_, '_, '_> {
         root
     }
 
-    /// Cuelga `e` del objeto abierto, si lo hay.
+    /// Lo que hay que subir algo que está en `at` para que se apoye en el suelo.
+    fn lift(&self, at: Vec3) -> f32 {
+        self.rigid.unwrap_or_else(|| self.city.ground(at.x, at.z))
+    }
+
+    /// Monta `f` de una pieza, a la altura del suelo en `at`.
+    fn rigidly(&mut self, at: Point, f: impl FnOnce(&mut Self)) {
+        let before = self.rigid.replace(self.city.ground(at[0], at[1]));
+        f(self);
+        self.rigid = before;
+    }
+
+    /// Cuelga `e` del objeto abierto o, si no lo hay, lo sube al suelo de su sitio.
     fn adopt(&mut self, e: Entity, mut tf: Transform) {
         if let Some(g) = &self.group {
             tf.translation -= g.base;
             self.commands.entity(e).insert((tf, ChildOf(g.root)));
+        } else {
+            let lift = self.lift(tf.translation);
+            if lift != 0.0 {
+                tf.translation.y += lift;
+                self.commands.entity(e).insert(tf);
+            }
+        }
+    }
+
+    /// Malla y sitio de algo que va suelto: tendido sobre la cuesta, si la hay.
+    fn on_slope(&self, mesh: Mesh, tf: Transform) -> (Mesh, Transform) {
+        match &self.city.relief {
+            Some(relief) if self.group.is_none() && self.rigid.is_none() => (crate::drape::drape(&mesh, tf, relief, &[]), Transform::default()),
+            _ => (mesh, tf),
         }
     }
 
     fn push_box(&mut self, center: Vec3, size: Vec3, rot: Quat) {
         match &mut self.group {
             Some(g) => g.boxes.push(PropBox { center: center - g.base, size, rot }),
-            None => self.raised.push((center, size, rot)),
+            None => {
+                let lift = self.lift(center);
+                self.raised.push((center + Vec3::Y * lift, size, rot));
+            }
         }
     }
 
@@ -335,13 +370,17 @@ impl Builder<'_, '_, '_> {
     }
 
     fn piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
+        let draped = self.group.is_none() && self.rigid.is_none() && self.city.relief.is_some();
+        let (mesh, tf) = self.on_slope(mesh, tf);
         let e = self.commands.spawn((
             PlazaPiece,
             Mesh3d(self.meshes.add(mesh)),
             MeshMaterial3d(material.clone()),
             tf,
         )).id();
-        self.adopt(e, tf);
+        if !draped {
+            self.adopt(e, tf);
+        }
     }
 
     /// Trozo de rótulo: enseña de `u.0` a `u.1` de la textura.
@@ -353,6 +392,7 @@ impl Builder<'_, '_, '_> {
             }
         }
         let tf = Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw));
+        let tf = tf.with_translation(center + Vec3::Y * self.lift(center));
         self.commands.spawn((PlazaPiece, Mesh3d(self.meshes.add(mesh)), MeshMaterial3d(material.clone()), tf)).id()
     }
 
@@ -739,6 +779,8 @@ pub fn spawn_scenery(
         franja_roja: ktx_mat(materials, assets, "acera", 1.25, Color::srgb(0.74, 0.47, 0.40)),
     };
     let mut b = Builder {
+        city,
+        rigid: None,
         layout: &nowhere,
         commands,
         meshes,
@@ -761,7 +803,7 @@ pub fn spawn_scenery(
     }
     crate::weather::note_bulb(b.commands, &p.furniture.lens, LinearRgba::BLACK, LinearRgba::rgb(9000.0, 6200.0, 3400.0));
     let hollows = layouts.first().map_or(Vec::new(), |l| l.hollows.clone());
-    skyline::skyline(&mut b, city.file.skyline.as_ref(), &hollows);
+    skyline::skyline(&mut b, city.file.skyline.as_ref(), city.file.sea.as_ref(), &hollows);
     for h in city.zones.iter().flat_map(|z| &z.scenery.hollows) {
         dig(&mut b, h);
     }
@@ -780,7 +822,10 @@ pub fn spawn_scenery(
                 warn!("«{name}» en ({:.1}, {:.1}) cae en {road}: no se pone", at[0], at[1]);
                 continue;
             }
-            place(&mut b, p);
+            match p.stands_on() {
+                Some(at) => b.rigidly(at, |b| place(b, p)),
+                None => place(&mut b, p),
+            }
         }
         // Al final: la hierba clarea al pie de los árboles.
         for p in zone.pieces() {
@@ -807,6 +852,8 @@ pub fn spawn_scenery(
 fn dig(b: &mut Builder, h: &city::Hollow) {
     let m = finish(b, h.wall);
     let floor: Vec<_> = h.corners.iter().map(|p| pair(*p)).collect();
+    // El fondo es llano aunque las orillas suban y bajen.
+    let before = b.rigid.replace(0.0);
     b.prism(&floor, h.floor, 0.05, &m);
     let turn: f32 = (0..floor.len()).map(|i| Vec2::from(floor[i]).perp_dot(floor[(i + 1) % floor.len()].into())).sum();
     let (mut pos, mut nor, mut uv, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -819,13 +866,19 @@ fn dig(b: &mut Builder, h: &city::Hollow) {
         }
         let len = p.distance(q);
         let inward = (q - p).normalize_or(Vec2::X).perp();
-        let base = pos.len() as u32;
-        for (c, along, y) in [(p, 0.0, 0.0), (q, len, 0.0), (q, len, h.floor), (p, 0.0, h.floor)] {
-            pos.push([c.x, y, c.y]);
-            nor.push([inward.x, 0.0, inward.y]);
-            uv.push([(run + along) / 4.0, -y / 4.0]);
+        // Un trozo por cuadro del relieve: el canto sigue la cuesta.
+        let cuts = b.city.relief.as_ref().map_or(vec![0.0, 1.0], |r| r.crossings(p.into(), q.into()));
+        for w in cuts.windows(2) {
+            let base = pos.len() as u32;
+            for (t, top) in [(w[0], true), (w[1], true), (w[1], false), (w[0], false)] {
+                let c = p.lerp(q, t);
+                let y = if top { b.city.ground(c.x, c.y) } else { h.floor };
+                pos.push([c.x, y, c.y]);
+                nor.push([inward.x, 0.0, inward.y]);
+                uv.push([(run + len * t) / 4.0, -y / 4.0]);
+            }
+            idx.extend([0, 1, 2, 0, 2, 3].map(|k| base + k));
         }
-        idx.extend([0, 1, 2, 0, 2, 3].map(|k| base + k));
         run += len;
     }
     let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
@@ -836,6 +889,7 @@ fn dig(b: &mut Builder, h: &city::Hollow) {
         .with_generated_tangents()
         .expect("malla con normales y UV");
     b.piece(mesh, &m, Transform::default());
+    b.rigid = before;
 }
 
 fn pair(p: Point) -> (f32, f32) {
@@ -917,6 +971,7 @@ fn place(b: &mut Builder, piece: &Piece) {
         Piece::Strip { from, to, width, y, height, finish: f } => {
             let m = finish(b, *f);
             b.strip(pair(*from), pair(*to), *width, *y, *height, &m);
+            b.raised.extend(b.city.strip_boxes(piece).into_iter().map(|(c, size, yaw, pitch)| (c.into(), size.into(), Quat::from_rotation_y(yaw) * Quat::from_rotation_z(pitch))));
         }
         Piece::Block { center, size, finish: f } => {
             let m = finish(b, *f);
@@ -924,6 +979,7 @@ fn place(b: &mut Builder, piece: &Piece) {
         }
         Piece::Building { at, size, height, style, tone, tiled, variant, detailed, party_walls, split } => {
             let look = Look::of_height(*style, *tone, *height);
+            plinth(b, *at, *size);
             building(b, &Building { at: *at, size: *size, height: *height, look, tiled: *tiled, idx: *variant, detailed, party_walls, split: split.as_ref() });
         }
         Piece::CurvedBuilding { at: [x, z] } => curved_building(b, *x, *z),
@@ -935,18 +991,23 @@ fn place(b: &mut Builder, piece: &Piece) {
         Piece::RoofSign { at: [x, z], y, width, sign } => roof_sign(b, Vec3::new(*x, *y, *z), *width, sign),
         Piece::Water { corners, y, look } => {
             let pts: Vec<_> = corners.iter().map(|p| pair(*p)).collect();
-            let mesh = Builder::prism_mesh(&pts, *y, 0.05);
+            let level = b.city.water_level(corners, *y, *look);
+            let mesh = Builder::prism_mesh(&pts, level, 0.05);
             let m = b.pal.piedra.clone();
-            let pool = crate::water::Pool { level: *y, look: Some(*look) };
+            let pool = crate::water::Pool { level, look: Some(*look) };
             b.commands.spawn((PlazaPiece, Name::new("agua"), pool, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(m), Transform::default()));
         }
-        Piece::Jets { streams } => crate::fountain::spawn_jets(b.commands, b.meshes, streams),
+        Piece::Jets { streams } => {
+            let streams: Vec<_> = streams.iter().map(|s| { let (mut s, up) = (*s, b.city.ground(s[0], s[2])); s[1] += up; s[6] += up; s }).collect();
+            crate::fountain::spawn_jets(b.commands, b.meshes, &streams);
+        }
         Piece::Flag { at: [x, z], y, size, yaw_deg, stripes } => {
-            let tf = Transform::from_xyz(*x, *y, *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians()));
+            let tf = Transform::from_xyz(*x, *y + b.city.ground(*x, *z), *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians()));
             crate::fountain::spawn_flag(b.commands, b.meshes, b.materials, tf, (*size).into(), stripes);
         }
         Piece::Light { at: [x, z], y, lumens, range, towards, angle_deg, color, always } => {
-            let at = Vec3::new(*x, *y, *z);
+            let up = Vec3::Y * b.city.ground(*x, *z);
+            let at = Vec3::new(*x, *y, *z) + up;
             let color = Color::srgb(color[0], color[1], color[2]);
             let shines = if *always { *lumens } else { 0.0 };
             let hidden = if *always { Visibility::Inherited } else { Visibility::Hidden };
@@ -954,7 +1015,7 @@ fn place(b: &mut Builder, piece: &Piece) {
             match towards {
                 Some(to) => e.insert((
                     SpotLight { color, intensity: shines, range: *range, radius: 0.1, shadow_maps_enabled: false, outer_angle: (angle_deg / 2.0).to_radians(), inner_angle: (angle_deg / 3.5).to_radians(), ..default() },
-                    Transform::from_translation(at).looking_at((*to).into(), if (Vec3::from(*to) - at).normalize().y.abs() > 0.99 { Vec3::X } else { Vec3::Y }),
+                    Transform::from_translation(at).looking_at(Vec3::from(*to) + up, if (Vec3::from(*to) + up - at).normalize().y.abs() > 0.99 { Vec3::X } else { Vec3::Y }),
                 )),
                 None => e.insert((PointLight { color, intensity: shines, range: *range, radius: 0.1, shadow_maps_enabled: false, ..default() }, Transform::from_translation(at))),
             };
@@ -962,17 +1023,33 @@ fn place(b: &mut Builder, piece: &Piece) {
                 e.insert(crate::weather::StreetLight { lumens: *lumens, turn: 0.3 });
             }
         }
-        Piece::Model { file, at: [x, z], y, yaw_deg, scale, solid, bob } => {
-            let tf = Transform::from_xyz(*x, *y, *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians())).with_scale(Vec3::splat(*scale));
+        Piece::Model { file, at: [x, z], y, yaw_deg, scale, absolute, hide_beyond, backdrop, solid, bob } => {
+            let ground = if *absolute { 0.0 } else { b.city.ground(*x, *z) };
+            let tf = Transform::from_xyz(*x, *y + ground, *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians())).with_scale(Vec3::splat(*scale));
             let scene = b.assets.load(bevy::gltf::GltfAssetLabel::Scene(0).from_asset(format!("{CITY_SOURCE}://models/{file}")));
             let mut e = b.commands.spawn((Name::new(format!("modelo {file}")), WorldAssetRoot(scene), tf, Visibility::default()));
+            if *hide_beyond > 0.0 || *backdrop {
+                e.insert(crate::scenic::Scenic { hide_beyond: *hide_beyond, backdrop: *backdrop });
+            }
             if *bob != 0.0 {
-                e.insert(crate::fountain::Afloat { y: *y, swing: *bob });
+                e.insert(crate::fountain::Afloat { y: tf.translation.y, swing: *bob });
             }
             for s in solid {
-                b.push_box(tf.transform_point(s.center.into()), Vec3::from(s.size) * *scale, tf.rotation * Quat::from_rotation_y(s.yaw_deg.to_radians()));
+                b.raised.push((tf.transform_point(s.center.into()), Vec3::from(s.size) * *scale, tf.rotation * Quat::from_rotation_y(s.yaw_deg.to_radians())));
             }
         }
+    }
+}
+
+/// Zócalo de piedra de una casa en cuesta: baja hasta el suelo por donde la planta queda en alto.
+fn plinth(b: &mut Builder, [x, z]: Point, [w, d]: Point) {
+    let Some(relief) = &b.city.relief else { return };
+    let base = b.lift(Vec3::new(x, 0.0, z));
+    let steps = |len: f32| (0..=8).map(move |k| (k as f32 / 8.0 - 0.5) * len);
+    let low = steps(w).flat_map(|dx| steps(d).map(move |dz| (dx, dz))).map(|(dx, dz)| relief.height(x + dx, z + dz)).fold(base, f32::min) - base;
+    if low < -0.02 {
+        let stone = b.pal.piedra.clone();
+        b.raised_box(Vec3::new(x, (low - 0.3) / 2.0, z), Vec3::new(w, 0.3 - low, d), &stone);
     }
 }
 
@@ -1608,7 +1685,8 @@ mod obstacle_tests {
             *rot = Quat::IDENTITY;
         }
         assert!(solids.len() > 20, "{id} sin montar: {}", solids.len());
-        let graphs: Vec<LaneGraph> = app.world().resource::<Which>().0.zones.iter().filter(|z| z.is_free()).map(LaneGraph::of).collect();
+        let city = &app.world().resource::<Which>().0;
+        let graphs: Vec<LaneGraph> = city.zones.iter().filter(|z| z.is_free()).map(LaneGraph::of).collect();
         let mut bad = std::collections::BTreeSet::new();
         for lane in graphs.iter().flat_map(|g| &g.lanes) {
             let clear = if lane.kind == LaneKind::Road { 1.0 } else { 0.9 };
@@ -1617,7 +1695,7 @@ mod obstacle_tests {
                 for (name, c, size, rot) in &solids {
                     let q = rot.inverse() * (Vec3::new(p[0], c.y, p[1]) - *c);
                     let gap = Vec2::new((q.x.abs() - size.x / 2.0).max(0.0), (q.z.abs() - size.z / 2.0).max(0.0));
-                    if gap.length() < clear && c.y - size.y / 2.0 < 3.0 {
+                    if gap.length() < clear && c.y - size.y / 2.0 < city.ground(p[0], p[1]) + 3.0 {
                         bad.insert(format!("{name} en ({:.1}, {:.1}), {:.1} x {:.1}", c.x, c.z, size.x, size.z));
                     }
                 }

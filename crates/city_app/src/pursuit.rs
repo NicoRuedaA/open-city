@@ -329,7 +329,7 @@ pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u
             VehicleDamage::default(),
             StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
             LinearVelocity(at.rotation * Vec3::NEG_Z * speed_ms),
-            at.with_translation(at.translation.with_y(spec.rest_y_m)),
+            crate::city::parked(at.translation, at.rotation * Vec3::NEG_Z, spec.rest_y_m, crate::city::AXLE_M),
             Visibility::default(),
         ))
         .with_children(|p| visual.spawn(p, level, at.translation.x.to_bits() as usize));
@@ -442,7 +442,7 @@ fn way_in(sim: &TrafficSim, cam: &Transform, prey: &Body, taken: &[Vec3]) -> Opt
             let (at, dir) = (Vec3::new(p[0], 0.0, p[1]), Vec3::new(d[0], 0.0, d[1]));
             let to = flat(prey.at) - at;
             let far = to.length();
-            if !(50.0..100.0).contains(&far) || !unseen(cam, at.with_y(1.0)) || taken.iter().any(|t| flat(*t).distance(at) < 12.0) {
+            if !(50.0..100.0).contains(&far) || !unseen(cam, crate::city::on_ground(at, 1.0)) || taken.iter().any(|t| flat(*t).distance(at) < 12.0) {
                 continue;
             }
             // Que venga hacia ti, y mejor desde donde vas.
@@ -537,8 +537,8 @@ fn drive(
         if p.lost_s > LOST_S
             && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::network(goal.at)], c, &goal, &taken))
         {
-            t.translation = at.with_y(spec.rest_y_m + 0.05);
-            t.rotation = Quat::from_rotation_y((-dir.x).atan2(-dir.z));
+            let place = crate::city::parked(at, dir, spec.rest_y_m + 0.05, crate::city::AXLE_M);
+            (t.translation, t.rotation) = (place.translation, place.rotation);
             // También en el motor físico: si no, la suspensión empuja durante un paso desde el
             // sitio antiguo y el coche sale volando.
             commands.entity(e).insert((Position(t.translation), Rotation(t.rotation)));

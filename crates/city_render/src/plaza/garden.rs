@@ -516,7 +516,9 @@ pub(super) fn tree_pit(b: &mut Builder, x: f32, z: f32, r: f32) {
     let rim = b.shared(if big { "alcorque_chapa" } else { "alcorque_chapa_s" }, || edging(&ring(r), 0.09));
     let (m, iron) = (b.pal.garden.soil.clone(), b.pal.iron.clone());
     for (mesh, mat) in [(soil, m), (rim, iron)] {
-        b.commands.spawn((PlazaPiece, Mesh3d(mesh), MeshMaterial3d(mat), Transform::from_translation(at)));
+        let tf = Transform::from_translation(at);
+        let e = b.commands.spawn((PlazaPiece, Mesh3d(mesh), MeshMaterial3d(mat), tf)).id();
+        b.adopt(e, tf);
     }
     if big && veg_yaw(x, z) > TAU / 2.0 {
         let ivy = b.shared("alcorque_hiedra", || leaf_cards(&ribbon(&ring(0.45), &ring(1.18), 0.10), 42.0, 0.30, 6.6, 0..4));

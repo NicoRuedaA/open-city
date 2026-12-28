@@ -452,7 +452,7 @@ fn side_point(t: &Transform, sim: usize) -> [f32; 3] {
 fn door_point(t: &Transform, sim: usize, side: f32) -> [f32; 3] {
     let right = t.rotation * Vec3::X;
     let p = t.translation + right * side * (VEHICLE_WIDTH_M / 2.0 + 0.6);
-    let p = [p.x, 0.0, p.z];
+    let p = [p.x, city::ground(p), p.z];
     if city::current().zones[sim].is_free() {
         // Distrito libre: sin red peatonal de parcelas; junto al coche.
         return p;
@@ -642,7 +642,7 @@ fn dispatch(
                 PoliceCar::sent(id, sim_idx, [center[0], center[2]]),
                 RigidBody::Kinematic,
                 Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),
-                Transform::from_xyz(c[0], CAR_HEIGHT / 2.0, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+                crate::traffic::ride(c, d, CAR_HEIGHT / 2.0),
                 Visibility::default(),
             ));
             if let Some(vis) = visual.as_ref() {
@@ -1064,7 +1064,7 @@ fn drive_cars(
                     traffic.0[car.sim].park(car.vehicle);
                     let center = match (state.seen, suspect) {
                         (true, Some((p, ..))) => [p.x, p.y - FLOAT_HEIGHT_M, p.z],
-                        _ => alert.0.last_position.unwrap_or([here.x, 0.0, here.z]),
+                        _ => alert.0.last_position.unwrap_or(city::on_ground(here, 0.0).to_array()),
                     };
                     for k in 0..car.crew {
                         // Uno por cada puerta: no salen en fila india.

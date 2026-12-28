@@ -8,6 +8,7 @@
 //!   streets/d1_0.toml      calles dibujadas a mano, si el distrito es `free`
 //!   scenery/d1_0.toml      árboles, bancos, farolas, edificios de relleno…
 //!   crowd/d1_0.toml        por dónde pasea la gente
+//!   relief.toml            altura del suelo, si hay cuestas ([`crate::relief`])
 //!   models/*.glb           modelos propios de la ciudad
 //!   signs/*.png            dibujos de los rótulos
 //!   coches.toml            grupos de coches que cambia, si quiere ([`crate::cars`])
@@ -17,6 +18,7 @@
 //! arrancar y no cambia hasta que se cierra el juego ([`current`]).
 
 use crate::manifest::{FacadeStyle, FacadeTone};
+use crate::relief::Relief;
 use city_types::{DistrictCoord, DISTRICT_SIZE_M};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -33,6 +35,10 @@ pub const FALLBACK: &str = "ejemplo";
 pub type Point = [f32; 2];
 /// Rectángulo x0, z0, x1, z1.
 pub type Rect = [f32; 4];
+
+/// Licencias con las que se puede compartir una ciudad. `ODbL-1.0` es la de lo que sale de
+/// OpenStreetMap: obliga a compartir igual los datos de esa ciudad, no el juego.
+pub const LICENSES: [&str; 3] = ["CC0-1.0", "CC-BY-4.0", "ODbL-1.0"];
 
 fn yes() -> bool {
     true
@@ -54,7 +60,7 @@ pub struct CityFile {
     #[serde(default)]
     pub description: String,
     pub authors: Vec<String>,
-    /// `CC0-1.0` o `CC-BY-4.0`, como los edificios.
+    /// Una de [`LICENSES`].
     pub license: String,
     pub provenance: String,
     pub start: Start,
@@ -83,6 +89,9 @@ pub struct CityFile {
     pub show: Option<ShowPlace>,
     #[serde(default)]
     pub skyline: Option<Skyline>,
+    /// Mar alrededor, en vez del suelo llano que llega al horizonte.
+    #[serde(default)]
+    pub sea: Option<Sea>,
     /// Bajos con muebles de verdad.
     #[serde(default, rename = "furnished")]
     pub furnished: Vec<Furnished>,
@@ -105,7 +114,7 @@ pub struct Door {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DoorSide {
-    /// Dónde se ponen los pies: `[x, altura, z]`.
+    /// Dónde se ponen los pies: `[x, altura, z]`. La altura, desde el suelo de ahí.
     pub at: [f32; 3],
     /// Hacia dónde se mira al aparecer aquí.
     pub towards: Point,
@@ -232,6 +241,14 @@ pub struct ShowPlace {
     pub open: Point,
 }
 
+/// Mar hasta el horizonte. La costa y lo que asoma de él lo ponen los modelos de la ciudad.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sea {
+    /// Altura del agua (m): negativa, por debajo de los muelles.
+    pub level: f32,
+}
+
 /// Lo que se ve a lo lejos: casas hasta el horizonte y montes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -300,6 +317,10 @@ pub struct StreetMap {
     /// Aceras: cada manzana es la lista de sus esquinas.
     #[serde(rename = "block")]
     pub blocks: Vec<Block>,
+    /// Contornos de la calzada, que va por debajo de las aceras. Sin esto llena el cuadrado del
+    /// distrito; hace falta donde parte del distrito es agua.
+    #[serde(default)]
+    pub ground: Vec<Vec<Point>>,
     /// Pasos de peatones.
     #[serde(default)]
     pub crossings: Vec<Rect>,
@@ -451,7 +472,7 @@ pub struct Scenery {
 #[serde(deny_unknown_fields)]
 pub struct Hollow {
     pub corners: Vec<Point>,
-    /// Altura del fondo: negativa.
+    /// Altura del fondo, desde la cota 0 de la ciudad: negativa. No sigue las cuestas.
     pub floor: f32,
     /// Material de las paredes.
     pub wall: Finish,
@@ -525,6 +546,9 @@ pub enum WaterLook {
     /// Clara y revuelta por los chorros; de noche la alumbran por debajo.
     Fountain,
 }
+
+/// Una franja más alta que esto (m) para a la gente y a los coches; las demás solo se ven.
+pub const SOLID_STRIP_M: f32 = 0.3;
 
 /// Trozo de fachada distinto en un edificio de relleno.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -725,6 +749,16 @@ pub enum Piece {
         yaw_deg: f32,
         #[serde(default = "one")]
         scale: f32,
+        /// `y` cuenta desde la cota 0 de la ciudad y no desde el suelo de su sitio. Para modelos
+        /// grandes que ya traen sus cuestas.
+        #[serde(default)]
+        absolute: bool,
+        /// Metros a partir de los que deja de verse cada una de sus mallas (0, se ve siempre).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        hide_beyond: f32,
+        /// Decorado de fondo: no da sombra.
+        #[serde(default)]
+        backdrop: bool,
         /// Cajas que chocan. Sin ellas se atraviesa.
         #[serde(default)]
         solid: Vec<SolidBox>,
@@ -734,7 +768,7 @@ pub enum Piece {
     },
 
     // --- agua, telas y luces
-    /// Lámina de agua.
+    /// Lámina de agua. En un río (`look = "river"`), `y` cuenta desde la cota 0 de la ciudad.
     Water { corners: Vec<Point>, y: f32, look: WaterLook },
     /// Chorros de una fuente. Cada uno: de dónde sale (x, altura, z), a qué velocidad (x, arriba,
     /// z, en m/s), a qué altura acaba, su ancho y lo que se abre por segundo.
@@ -811,6 +845,41 @@ impl Piece {
             Piece::Clock { at } => ("clock", *at, 0.0),
             Piece::Kiosk { at } => ("kiosk", *at, 0.0),
             _ => return None,
+        })
+    }
+
+    /// Punto cuya altura manda en toda la pieza, si se monta de una vez y queda a nivel aunque el
+    /// suelo tenga cuesta (un edificio, un banco). `None`: se tiende sobre el suelo o, como los
+    /// modelos, se coloca sola.
+    pub fn stands_on(&self) -> Option<Point> {
+        Some(match self {
+            Piece::Park { .. } | Piece::Hedge { .. } | Piece::Floor { .. } | Piece::Paving { .. } | Piece::Strip { .. } | Piece::RailTrack { .. } | Piece::Model { .. } => return None,
+            Piece::Water { .. } | Piece::Jets { .. } | Piece::Flag { .. } | Piece::Light { .. } => return None,
+            Piece::Block { center: [x, _, z], .. } => [*x, *z],
+            Piece::Ficus { at, .. }
+            | Piece::Palm { at, .. }
+            | Piece::PlaneTree { at, .. }
+            | Piece::Bush { at, .. }
+            | Piece::Planter { at, .. }
+            | Piece::Bench { at, .. }
+            | Piece::Lamp { at }
+            | Piece::MastLamp { at }
+            | Piece::Bin { at }
+            | Piece::Bollard { at }
+            | Piece::Terrace { at, .. }
+            | Piece::BusShelter { at, .. }
+            | Piece::Clock { at }
+            | Piece::Kiosk { at }
+            | Piece::Cabin { at, .. }
+            | Piece::Playground { at }
+            | Piece::Monument { at, .. }
+            | Piece::Building { at, .. }
+            | Piece::CurvedBuilding { at }
+            | Piece::GlassTower { at }
+            | Piece::Pavilion { at, .. }
+            | Piece::FanCanopy { at, .. }
+            | Piece::Station { at, .. }
+            | Piece::RoofSign { at, .. } => *at,
         })
     }
 }
@@ -914,6 +983,8 @@ pub struct City {
     pub root: PathBuf,
     pub file: CityFile,
     pub zones: Vec<Zone>,
+    /// Sin él, la ciudad es llana.
+    pub relief: Option<Relief>,
     /// Redes de calles, cada una con sus coches.
     pub networks: Vec<Network>,
 }
@@ -1060,7 +1131,56 @@ impl City {
                 crowd: read(&root.join("crowd").join(&name))?.unwrap_or_default(),
             });
         }
-        Ok(Self { id, root: root.to_path_buf(), file, networks: networks(&zones), zones })
+        let relief = read(&root.join("relief.toml"))?;
+        Ok(Self { id, root: root.to_path_buf(), file, networks: networks(&zones), zones, relief })
+    }
+
+    /// Altura del suelo en el punto: la de las aceras. Siempre 0 en una ciudad llana.
+    pub fn ground(&self, x: f32, z: f32) -> f32 {
+        self.relief.as_ref().map_or(0.0, |r| r.height(x, z))
+    }
+
+    /// Altura a la que se apoya una casa de `parcels/`: la del suelo delante de su puerta.
+    pub fn parcel_base(&self, p: &city_types::ParcelPlacement) -> f32 {
+        let (c, half) = (p.center_m(), p.size.meters() as f32 / 2.0);
+        let (s, k) = p.facing.yaw_degrees().to_radians().sin_cos();
+        self.ground(c[0] as f32 - half * s, c[1] as f32 - half * k)
+    }
+
+    /// Cajas que paran a la gente y a los coches en una franja de más de [`SOLID_STRIP_M`] de alto (un
+    /// pretil, el tablero de un puente): centro, tamaño, giro y cuesta (radianes, a lo largo). En una
+    /// ciudad con relieve va a trozos, cada uno con la cuesta de su sitio.
+    pub fn strip_boxes(&self, piece: &Piece) -> Vec<([f32; 3], [f32; 3], f32, f32)> {
+        let Piece::Strip { from, to, width, y, height, .. } = piece else { return Vec::new() };
+        let d = [to[0] - from[0], to[1] - from[1]];
+        let long = d[0].hypot(d[1]);
+        if *height <= SOLID_STRIP_M || long < 1e-3 {
+            return Vec::new();
+        }
+        let n = self.relief.as_ref().map_or(1.0, |r| (long / r.cell).ceil());
+        let at = |t: f32| [from[0] + d[0] * t, from[1] + d[1] * t];
+        (0..n as u32)
+            .map(|k| {
+                let (a, b) = (at(k as f32 / n), at((k + 1) as f32 / n));
+                let (ya, yb) = (self.ground(a[0], a[1]), self.ground(b[0], b[1]));
+                let center = [(a[0] + b[0]) / 2.0, y + (ya + yb) / 2.0, (a[1] + b[1]) / 2.0];
+                (center, [(long / n).hypot(yb - ya), *height, *width], (-d[1]).atan2(d[0]), (yb - ya).atan2(long / n))
+            })
+            .collect()
+    }
+
+    /// Altura de una lámina de agua: la de un río se cuenta desde la cota 0 de la ciudad, como la del mar,
+    /// porque no sigue las cuestas; la de una fuente, desde el suelo.
+    pub fn water_level(&self, corners: &[Point], y: f32, look: WaterLook) -> f32 {
+        match (look, corners.first()) {
+            (WaterLook::Fountain, Some([x, z])) => y + self.ground(*x, *z),
+            _ => y,
+        }
+    }
+
+    /// Lo que sube el suelo por metro hacia el este y hacia el sur.
+    pub fn slope(&self, x: f32, z: f32) -> [f32; 2] {
+        self.relief.as_ref().map_or([0.0; 2], |r| r.slope(x, z))
     }
 
     /// Fallos que impiden abrir la ciudad, con el fichero donde están.
@@ -1081,6 +1201,9 @@ impl City {
         // El juego lleva un solo mapa de aceras para los peatones que entran en las casas.
         if self.zones.iter().filter(|z| !z.is_free()).count() > 1 {
             out.push("city.toml: de momento solo puede haber un distrito `grid`; los demás, `free`".into());
+        }
+        if let Some(r) = &self.relief {
+            out.extend(r.problems().into_iter().map(|p| format!("relief.toml: {p}")));
         }
         let mut inside = |what: &str, p: Point| {
             if self.zone_at(p).is_none() {
@@ -1110,6 +1233,9 @@ impl City {
         }
         if f.train.as_ref().is_some_and(|t| t.stops.is_empty() || t.from == t.to) {
             out.push("city.toml: el tren necesita una vía con largo y al menos una parada".into());
+        }
+        if f.sea.as_ref().is_some_and(|s| s.level >= 0.0) {
+            out.push("city.toml: el mar (`sea.level`) va por debajo de las calles, que están a 0".into());
         }
         for h in f.furnished.iter().filter(|h| h.room == Room::KitchenAndBath && h.rect.is_none()) {
             out.push(format!("city.toml: la cocina con baño de «{}» necesita su hueco (`rect`)", h.parcel));
@@ -1235,6 +1361,9 @@ impl StreetMap {
                 _ => {}
             }
         }
+        if self.ground.iter().any(|g| g.len() < 3) {
+            out.push("cada contorno de la calzada (`ground`) necesita al menos tres esquinas".into());
+        }
         for b in self.blocks.iter().filter(|b| b.corners.len() < 3) {
             out.push(format!("la manzana «{}» necesita al menos tres esquinas", b.name));
         }
@@ -1326,9 +1455,43 @@ pub fn current() -> &'static City {
     CURRENT.get().expect("ciudad abierta")
 }
 
+/// Altura del suelo de la ciudad en marcha.
+pub fn ground(x: f32, z: f32) -> f32 {
+    current().ground(x, z)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un pretil para y una raya pintada no; en una cuesta, los trozos empalman y van con ella.
+    #[test]
+    fn tall_strips_are_solid_and_follow_the_slope() {
+        let strip = |height| Piece::Strip { from: [2.0, 4.0], to: [2.0, 14.0], width: 0.4, y: height / 2.0, height, finish: Finish::Sandstone };
+        let mut city = City::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo"))).unwrap();
+        assert!(city.strip_boxes(&strip(0.03)).is_empty());
+        let flat = city.strip_boxes(&strip(1.0));
+        assert_eq!((flat.len(), flat[0].0, flat[0].1, flat[0].3), (1, [2.0, 0.5, 9.0], [10.0, 1.0, 0.4], 0.0));
+        city.relief = Some(Relief { at: [0.0, 0.0], cell: 2.0, heights: (0..10).map(|i| vec![i as f32 * 0.1; 10]).collect() });
+        let hill = city.strip_boxes(&strip(1.0));
+        assert_eq!(hill.len(), 5);
+        for (k, (c, size, _, pitch)) in hill.iter().enumerate() {
+            assert!((c[1] - (0.5 + 0.05 * c[2])).abs() < 1e-5 && (c[2] - (5.0 + 2.0 * k as f32)).abs() < 1e-5, "{c:?}");
+            assert!((pitch.tan() - 0.05).abs() < 1e-5 && (size[0] * pitch.cos() - 2.0).abs() < 1e-5);
+        }
+    }
+
+    /// Sin relieve, el suelo está a 0 justo; con él, a lo que diga.
+    #[test]
+    fn a_city_without_relief_is_flat() {
+        let mut city = City::load(&cities_dir().join(FALLBACK)).unwrap();
+        assert!(city.relief.is_none(), "la de ejemplo es llana");
+        for (x, z) in [(0.0, 0.0), (350.0, 222.0), (-900.0, 4000.0)] {
+            assert_eq!((city.ground(x, z), city.slope(x, z)), (0.0, [0.0; 2]));
+        }
+        city.relief = Some(Relief { at: [0.0, 0.0], cell: 512.0, heights: vec![vec![0.0, 51.2]; 2] });
+        assert!((city.ground(256.0, 100.0) - 25.6).abs() < 1e-3);
+    }
 
     fn streets(text: &str) -> Vec<String> {
         toml::from_str::<StreetMap>(text).unwrap().problems()

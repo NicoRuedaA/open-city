@@ -3,7 +3,7 @@
 //! cercano para a los coches y a las personas.
 
 use super::Builder;
-use city_proto::city::{Rect, Skyline};
+use city_proto::city::{Rect, Sea, Skyline};
 use crate::shape::{chance, linear, Shape};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
@@ -146,28 +146,40 @@ fn house(walls: &mut Shape, plain: &mut Shape, tf: Transform, w: f32, d: f32, fl
     }
 }
 
-/// Suelo hasta el horizonte y, si la ciudad los pide, casas y montes.
-pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>, hollows: &[Vec<Vec2>]) {
-    let mut ground = Shape::default();
+/// Suelo o mar hasta el horizonte y, si la ciudad los pide, casas y montes.
+pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>, sea: Option<&Sea>, hollows: &[Vec<Vec2>]) {
+    if let Some(sea) = sea {
+        b.commands.spawn((super::PlazaPiece, crate::scenic::sea(b.meshes, b.materials, b.assets, sea.level, &[])));
+        return;
+    }
+    // `near`: entre los distritos y la llanura, el suelo del relieve.
+    let (mut ground, mut near) = (Shape::default(), Shape::default());
     let g = 2600.0;
     let mut flat = |lo: Vec2, hi: Vec2| ground.quad([Vec3::new(lo.x, -0.14, hi.y), Vec3::new(hi.x, -0.14, hi.y), Vec3::new(hi.x, -0.14, lo.y), Vec3::new(lo.x, -0.14, lo.y)], None, [1.0; 3]);
-    if hollows.is_empty() {
+    if hollows.is_empty() && b.city.relief.is_none() {
         flat(Vec2::splat(-g), Vec2::splat(g));
     } else {
-        // Alrededor de los huecos, cuatro losas; entre ellas, lo que dejan.
-        let (lo, hi) = city_sim::hollow::bounds(hollows);
+        // Alrededor de los huecos y del relieve, cuatro losas; entre ellas, lo que dejan. Los distritos
+        // ya traen su suelo.
+        let (mut hollows, hills) = (hollows.to_vec(), b.city.relief.as_ref().map(|r| r.rect()));
+        let (lo, hi) = hills.map_or_else(|| city_sim::hollow::bounds(&hollows), |[x0, z0, x1, z1]| (Vec2::new(x0, z0), Vec2::new(x1, z1)));
+        let square = |[x0, z0, x1, z1]: Rect| vec![Vec2::new(x0, z0), Vec2::new(x1, z0), Vec2::new(x1, z1), Vec2::new(x0, z1)];
+        hollows.extend(b.city.zones.iter().filter(|_| hills.is_some()).map(|z| square(z.rect())));
         for (a, c) in city_sim::hollow::frame(lo, hi, g) {
             flat(a, c);
         }
-        for p in city_sim::hollow::cut(&[lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)], hollows) {
+        for p in city_sim::hollow::cut(&[lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)], &hollows) {
             for t in city_sim::hollow::triangles(&p) {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|p| Vec3::new(p.x, -0.14, p.y));
-                ground.quad([a, c, b, b], None, [1.0; 3]);
+                if hills.is_some() { &mut near } else { &mut ground }.quad([a, c, b, b], None, [1.0; 3]);
             }
         }
     }
     let tiles = b.pal.baldosa.clone();
     b.backdrop(tiled(ground), &tiles);
+    if !near.pos.is_empty() {
+        b.piece(tiled(near), &tiles, Transform::default());
+    }
     let Some(view) = view else { return };
     let corners = |[x0, z0, x1, z1]: Rect| (Vec2::new(x0, z0), Vec2::new(x1, z1));
     let (built, reach) = (corners(view.built), corners(view.reach));

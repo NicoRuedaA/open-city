@@ -19,7 +19,7 @@ pub struct DoorsPlugin;
 impl Plugin for DoorsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Counter>()
-            .insert_resource(Doors(crate::city::current().file.doors.clone()))
+            .insert_resource(Doors(standing(crate::city::current())))
             .add_systems(Startup, mark)
             .add_systems(Update, cross.run_if(crate::hud::not_paused));
     }
@@ -27,6 +27,15 @@ impl Plugin for DoorsPlugin {
 
 #[derive(Resource, Debug, Default)]
 pub struct Doors(pub Vec<Door>);
+
+/// Las puertas de la ciudad, con las alturas ya puestas sobre el suelo.
+fn standing(city: &crate::city::City) -> Vec<Door> {
+    let mut doors = city.file.doors.clone();
+    for side in doors.iter_mut().flat_map(|d| [&mut d.outside, &mut d.inside]) {
+        side.at[1] += city.ground(side.at[0], side.at[2]);
+    }
+    doors
+}
 
 fn mark(mut commands: Commands, doors: Res<Doors>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
     for d in &doors.0 {

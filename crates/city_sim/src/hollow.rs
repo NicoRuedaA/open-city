@@ -61,6 +61,18 @@ pub fn triangles(p: &[Vec2]) -> Vec<Vec<Vec2>> {
         .collect()
 }
 
+/// Los mismos triángulos, como los piden los recortes del relieve (`city_proto::underpass::carve`): con
+/// un cuarto punto en medio de un lado.
+pub fn quads(p: &[Vec2]) -> Vec<[Point; 4]> {
+    triangles(p).iter().map(|t| [t[0], t[1], t[2], t[2].midpoint(t[0])].map(Into::into)).collect()
+}
+
+/// Lados de un contorno: de dónde a dónde, y hacia dónde queda fuera.
+pub fn sides(p: &[Vec2]) -> Vec<(Vec2, Vec2, Vec2)> {
+    let out = turn(p).signum();
+    (0..p.len()).map(|i| (p[i], p[(i + 1) % p.len()])).filter(|(a, b)| a.distance(*b) > 1e-3).map(|(a, b)| (a, b, -(b - a).normalize().perp() * out)).collect()
+}
+
 /// Lo que queda de un convexo a un lado de la recta `a`-`b`: `keep` = 1, el de dentro.
 fn clip(p: &[Vec2], a: Vec2, b: Vec2, keep: f32) -> Vec<Vec2> {
     let side = |q: Vec2| (b - a).perp_dot(q - a) * keep;

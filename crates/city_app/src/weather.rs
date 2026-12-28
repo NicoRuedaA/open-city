@@ -147,7 +147,7 @@ fn shelter(
     };
     let mut now = *amb;
     now.under_roof = ray(Dir3::Y, 60.0).is_some();
-    now.ground_m = ray(Dir3::NEG_Y, 60.0).map_or(0.0, |d| eye.translation.y - d);
+    now.ground_m = ray(Dir3::NEG_Y, 60.0).map_or(crate::city::ground(eye.translation), |d| eye.translation.y - d);
     amb.set_if_neq(now);
 }
 

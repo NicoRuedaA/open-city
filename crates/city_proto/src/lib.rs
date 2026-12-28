@@ -6,6 +6,8 @@ pub mod city;
 pub mod delta_io;
 pub mod district;
 pub mod manifest;
+pub mod relief;
+pub mod underpass;
 pub mod save_io;
 pub mod songs;
 

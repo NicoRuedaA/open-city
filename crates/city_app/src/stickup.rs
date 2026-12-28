@@ -133,7 +133,7 @@ fn open_stores(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
     let goods = [paint(0.86, 0.55, 0.10), paint(0.16, 0.42, 0.66), paint(0.30, 0.56, 0.20), paint(0.80, 0.74, 0.20)];
     for (i, store) in stores.iter().enumerate() {
         let (at, to) = (crate::city::spot(store.at, 0.0), crate::city::spot(store.towards, 0.0));
-        let out = (to - at).normalize_or(Vec3::NEG_Z);
+        let out = (to - at).with_y(0.0).normalize_or(Vec3::NEG_Z);
         let place = Transform::from_translation(at).looking_to(out, Vec3::Y);
         let boxes = [
             (Vec3::new(0.0, 0.48, 0.0), Vec3::new(2.3, 0.96, 0.55), &wood),
@@ -168,9 +168,9 @@ fn open_stores(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
             ped,
             Busy,
             Fearless,
-            Clerk { name: store.name.clone(), home: home.with_y(HALF_HEIGHT), looking: out, till: till(home, 0), next_s: 0.0, taken: 0, refill_s: 0.0 },
+            Clerk { name: store.name.clone(), home: crate::city::on_ground(home, HALF_HEIGHT), looking: out, till: till(home, 0), next_s: 0.0, taken: 0, refill_s: 0.0 },
             RocketboxAvatar::new(civilian_identity(who), who as u64, -HALF_HEIGHT, std::f32::consts::PI),
-            Transform::from_translation(home.with_y(HALF_HEIGHT)).looking_to(out, Vec3::Y),
+            Transform::from_translation(crate::city::on_ground(home, HALF_HEIGHT)).looking_to(out, Vec3::Y),
             Visibility::default(),
         ));
         // Solo en el minimapa: el puesto ya se ve.

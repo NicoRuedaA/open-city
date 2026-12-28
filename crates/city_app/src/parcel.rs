@@ -11,10 +11,11 @@ use std::collections::VecDeque;
 /// Altura envolvente del piloto para la distancia de LOD (3 plantas de 3,5 m; tools/blender/pilot_build.py).
 pub const PILOT_HEIGHT_M: f32 = 10.5;
 
-/// Transform de la parcela: centro de la huella, cota base, giro según `facing` (documento 03 §1.3).
+/// Transform de la parcela: centro de la huella, a la altura del suelo de su puerta, giro según
+/// `facing` (documento 03 §1.3).
 pub fn parcel_transform(p: &ParcelPlacement) -> Transform {
     let c = p.center_m();
-    Transform::from_xyz(c[0] as f32, 0.0, c[1] as f32)
+    Transform::from_xyz(c[0] as f32, crate::city::current().parcel_base(p), c[1] as f32)
         .with_rotation(Quat::from_rotation_y(p.facing.yaw_degrees().to_radians()))
 }
 

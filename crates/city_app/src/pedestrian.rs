@@ -1096,6 +1096,7 @@ fn walk(
     vehicles: Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
 ) {
     let dt = time.delta_secs();
+    let hilly = crate::city::current().relief.is_some();
     let capsules = collect_capsules(&ai_cars, &vehicles);
     for (e, mut p, mut t, panic) in &mut peds {
         // Nadie dentro de un coche, ni parado ni esperando ruta.
@@ -1167,6 +1168,7 @@ fn walk(
             }
             continue;
         }
+        let street = p.placed && hilly && crate::city::is_free(t.translation);
         let mut budget = p.speed * dt;
         while budget > 0.0 && p.next < p.route.len() {
             // Inicio de un cruce de puerta: la abre (y espera si estaba cerrada).
@@ -1186,6 +1188,8 @@ fn walk(
             let target = p.route[p.next];
             // Con el aplastado de agachado, el centro baja lo mismo.
             let goal = Vec3::new(target[0], target[1] + HALF_HEIGHT * t.scale.y, target[2]);
+            // Por la calle, el camino recto no sabe de cuestas: se anda sobre el suelo.
+            let goal = if street { crate::city::on_ground(goal, HALF_HEIGHT * t.scale.y) } else { goal };
             let d = goal - t.translation;
             let len = d.length();
             if len <= budget {
@@ -1211,6 +1215,9 @@ fn walk(
         // se rodea deslizándose por su cápsula, no se atraviesa.
         if p.placed {
             t.translation = capsule_push(t.translation, &capsules);
+        }
+        if street {
+            t.translation = crate::city::on_ground(t.translation, HALF_HEIGHT * t.scale.y);
         }
     }
 }

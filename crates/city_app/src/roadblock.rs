@@ -217,7 +217,7 @@ fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &Ca
                 spec.body(),
                 VehicleDamage::default(),
                 StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
-                Transform::from_translation((site.at + right * *x).with_y(spec.rest_y_m)).looking_to(nose, Vec3::Y),
+                crate::city::parked(site.at + right * *x, nose, spec.rest_y_m, crate::city::AXLE_M),
                 Visibility::default(),
             ))
             .with_children(|p| visual.spawn_roadblock(p, level, seed as usize + i));
@@ -229,7 +229,7 @@ fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &Ca
         SpikeStrip { half_m: half },
         Mesh3d(meshes.add(strip_mesh(half))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.10, 0.10, 0.11), metallic: 0.7, perceptual_roughness: 0.35, ..default() })),
-        Transform::from_translation((site.at + right * mid - site.dir * STRIP_BEFORE_M).with_y(-0.005)).looking_to(site.dir, Vec3::Y),
+        crate::city::parked(site.at + right * mid - site.dir * STRIP_BEFORE_M, site.dir, -0.005, STRIP_DEPTH_M / 2.0),
     ));
 }
 
@@ -290,8 +290,9 @@ fn set_up(
     });
     let sites: Vec<(f32, Site)> = sites.into_iter().filter(|(_, s)| free(s)).collect();
     let hidden = |s: &Site| {
-        let to = s.at.with_y(1.2) - cam.translation;
-        unseen(cam, s.at) || Dir3::new(to).is_ok_and(|d| spatial.cast_ray(cam.translation, d, to.length() - 4.0, true, &SpatialQueryFilter::default()).is_some_and(|h| h.distance > 8.0))
+        let at = crate::city::on_ground(s.at, 0.0);
+        let to = at + Vec3::Y * 1.2 - cam.translation;
+        unseen(cam, at) || Dir3::new(to).is_ok_and(|d| spatial.cast_ray(cam.translation, d, to.length() - 4.0, true, &SpatialQueryFilter::default()).is_some_and(|h| h.distance > 8.0))
     };
     let Some(site) = choose_site(&sites, hidden) else {
         next.wait_s = 2.0;

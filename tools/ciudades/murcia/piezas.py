@@ -6,8 +6,12 @@ Cambia en el .toml lo que hay entre las dos marcas «piezas». Los sitios de la 
 embarcadero son los de murcia3d (`glorieta.ts`, `quay.ts`), medidos sobre la foto aérea.
 """
 import json, math, sys
+from pathlib import Path
+from suelo import QUAY_Y, load
 
 data = json.load(open(sys.argv[1]))
+GROUND = load(Path(sys.argv[2]).parent.parent)
+up = lambda x, z: float(GROUND.at(x, z))
 MOVE = (434.0, 120.0)  # de murcia3d al juego
 HOME = (384.0, 128.0)  # centro del distrito, origen de los modelos
 out = []
@@ -74,6 +78,10 @@ out.append(f'    {{ kind = "flag", at = {row((pole[0] + 0.06, pole[1]))}, y = 14
 # Cardenal Belluga, la fuente de los Apóstoles y la cruz: de antes.
 solids += [(HOME[0] + x, y, HOME[1] + z, w, h, d, 0) for x, y, z, w, h, d in ((31.1, 1.5, -88.2, 3.2, 3, 3.2), (36.4, 0.4, 17, 2.3, 0.8, 2.3), (-50.1, 2.2, 67.6, 3.2, 4.4, 3.2))]
 
+# En la calle, cada cosa desde su suelo; en el río y el embarcadero, todo a la vez.
+solids = [(x, y + up(x, z), z, *more) for x, y, z, *more in solids]
+street = len(solids)
+
 # --- el embarcadero: plataforma, escalera, tarima flotante y peldaños bajo el agua para salir
 LEVEL = -3.2
 TOP, BANK, OUTER, HEAD, FIRST, LAST, STEPS = LEVEL + 0.38, -2.23, -0.7, -8.65, -7.05, -3.0, 16
@@ -89,14 +97,17 @@ for i, top in enumerate((-3.0, -3.28, -3.56, -3.84)):
     solids.append(quay.box(-3.33 - 0.62 * i, 1.05, DEEP, top, 0.62, 2.1))
 # La sardina y su cola.
 solids += [(-189.1 + MOVE[0], -2.9, 136.1 + MOVE[1], 8.9, 3.4, 2.4, 0), (-173.1 + MOVE[0], -3, 139.8 + MOVE[1], 6.8, 2.6, 0.9, -31.7)]
-model("plaza_1_0.glb", HOME, 0, solid(solids, (HOME[0], 0, HOME[1])))
+solids[street:] = [(x, y + QUAY_Y, z, *more) for x, y, z, *more in solids[street:]]
+model("plaza_1_0.glb", HOME, 0, solid(solids, (HOME[0], 0, HOME[1])), ", absolute = true")
 boats = [Frame(*quay.at(u, v), -0.239 + t).box(0, 0, LEVEL - 0.3, LEVEL + 0.35, 1.25, 3.5) for u, v, t in ((-2.2, 4.4, 0.05), (-0.6, 4.5, -0.06), (1, 4.4, 0.03), (2.6, 4.5, 0.1), (3.78, 0.4, 0.02))]
 boats.append(Frame(-108.9 + MOVE[0], 177.6 + MOVE[1], 2.35).box(0, 0, LEVEL - 0.4, LEVEL + 0.62, 2.5, 7.6))
-model("barcas.glb", HOME, 0, solid(boats, (HOME[0], 0, HOME[1])), ", bob = 0.025")
+model("barcas.glb", HOME, 0, solid(boats, (HOME[0], -QUAY_Y, HOME[1])), ", absolute = true, bob = 0.025")
 
 # --- chorros: los de la Glorieta por un lado y el de la sardina por otro
 for name, mine in (("Glorieta", lambda j: j["y"] > 0), ("sardina", lambda j: j["y"] < 0)):
-    rows = [row([j["x"] + MOVE[0], j["y"], j["z"] + MOVE[1], j["vx"], j["vy"], j["vz"], j["end"]])[:-1] + f', {j["wide"]:.3f}, {j["more"]:.3f}]' for j in data["streams"] if mine(j) and j["x"] + MOVE[0] > 200]
+    # El juego los cuenta desde el suelo; el de la sardina va con el agua.
+    off = lambda j: QUAY_Y - up(j["x"] + MOVE[0], j["z"] + MOVE[1]) if j["y"] < 0 else 0
+    rows = [row([j["x"] + MOVE[0], j["y"] + off(j), j["z"] + MOVE[1], j["vx"], j["vy"], j["vz"], j["end"] + off(j)])[:-1] + f', {j["wide"]:.3f}, {j["more"]:.3f}]' for j in data["streams"] if mine(j) and j["x"] + MOVE[0] > 200]
     out.append(f'    # {name}\n    {{ kind = "jets", streams = [\n        ' + ",\n        ".join(rows) + ",\n    ] },")
 
 

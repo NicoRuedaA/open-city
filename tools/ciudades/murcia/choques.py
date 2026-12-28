@@ -9,6 +9,7 @@ import json, math, sys
 from pathlib import Path
 from shapely.geometry import LineString, MultiPoint, Polygon, box
 from shapely.ops import unary_union
+from suelo import QUAY_Y, load
 
 THICK, TALL = 0.5, 12.0
 data, rooms, city = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), Path(sys.argv[3])
@@ -28,7 +29,13 @@ parcels = unary_union([Polygon(pairs(b["r"][0])).buffer(0) for b in data["quitad
 mass = mass.difference(parcels.buffer(0.02)) if not parcels.is_empty else mass
 
 
-def piece(cx, cy, cz, w, h, d, yaw, at):
+GROUND = load(city)
+up = lambda x, z: float(GROUND.at(x, z))
+
+
+def piece(cx, cy, cz, w, h, d, yaw, at, base=None):
+    """`cy` cuenta desde el suelo de ahí o, con `base`, desde esa altura."""
+    cy += up(cx, cz) if base is None else base
     return f"        {{ center = {row((cx - at[0], cy, cz - at[1]))}, size = {row((w, h, d))}, yaw_deg = {yaw:.2f} }},"
 
 
@@ -51,8 +58,16 @@ def walls(q, at):
             cx, cz = (ax + bx) / 2 + dz * -THICK / 2, (az + bz) / 2 - dx * -THICK / 2
             if not part.contains(Polygon([(cx - .05, cz), (cx, cz - .05), (cx + .05, cz)]).centroid):
                 cx, cz = (ax + bx) - cx, (az + bz) - cz
-            out.append(piece(cx, TALL / 2, cz, long, TALL, THICK, math.degrees(math.atan2(-dz, dx)), at))
+            # Medio metro bajo tierra: en una cuesta, la pared sigue llegando al suelo.
+            out.append(piece(cx, TALL / 2 - 0.25, cz, long, TALL + 0.5, THICK, math.degrees(math.atan2(-dz, dx)), at))
     return out
+
+
+def short(a, b):
+    """Un tramo largo, en trozos de menos de 4 m: cada uno, a la altura de su sitio."""
+    k = max(1, math.ceil(math.dist(a, b) / 4))
+    at = lambda i: (a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k)
+    return [(at(i), at(i + 1)) for i in range(k)]
 
 
 def loose(q, at):
@@ -71,13 +86,13 @@ def loose(q, at):
                 continue
             u, v = (r[1][0] - r[0][0], r[1][1] - r[0][1]), (r[2][0] - r[1][0], r[2][1] - r[1][1])
             c = Polygon(r).centroid
-            out.append(piece(c.x, (low + top) / 2, c.y, max(.1, math.hypot(*u)), top - low, max(.1, math.hypot(*v)), math.degrees(math.atan2(-u[1], u[0])), at))
+            out.append(piece(c.x, (low + top) / 2, c.y, max(.1, math.hypot(*u)), top - low, max(.1, math.hypot(*v)), math.degrees(math.atan2(-u[1], u[0])), at, QUAY_Y if wet else None))
         else:
             low, top = (-4.1, -0.5) if wet else (0, max(w["h"], 1.0))
-            for (ax, az), (bx, bz) in zip(p, p[1:]):
+            for (ax, az), (bx, bz) in (s for a, b in zip(p, p[1:]) for s in short(a, b)):
                 long = math.hypot(bx - ax, bz - az)
                 if long > 0.1:
-                    out.append(piece((ax + bx) / 2, (low + top) / 2, (az + bz) / 2, long, top - low, 0.14, math.degrees(math.atan2(-(bz - az), bx - ax)), at))
+                    out.append(piece((ax + bx) / 2, (low + top) / 2, (az + bz) / 2, long, top - low, 0.14, math.degrees(math.atan2(-(bz - az), bx - ax)), at, QUAY_Y if wet else None))
     return out
 
 
@@ -85,8 +100,8 @@ def bridge(at):
     """Barandillas del Puente Viejo, que en murcia3d van con el tablero."""
     out = []
     for (ax, az), (bx, bz) in (((-280.96, 106.27), (-270.46, 142.62)), ((-267.72, 105.14), (-257.48, 140.64))):
-        ax, bx, az, bz = ax + MX, bx + MX, az + MZ, bz + MZ
-        out.append(piece((ax + bx) / 2, 0.6, (az + bz) / 2, math.dist((ax, az), (bx, bz)), 1.2, 0.2, math.degrees(math.atan2(-(bz - az), bx - ax)), at))
+        for (ax, az), (bx, bz) in short((ax + MX, az + MZ), (bx + MX, bz + MZ)):
+            out.append(piece((ax + bx) / 2, 0.6, (az + bz) / 2, math.dist((ax, az), (bx, bz)), 1.2, 0.2, math.degrees(math.atan2(-(bz - az), bx - ax)), at))
     return out
 
 
@@ -113,9 +128,9 @@ if len(sys.argv) > 4:
 for q in SQUARES:
     file, at = city / f"scenery/d{q[0]}_{q[1]}.toml", ((q[0] + .5) * 256, (q[1] + .5) * 256)
     text, w = file.read_text(), walls(q, at)
-    model = f'kind = "model", file = "%s", at = {row(at)}'
+    model = f'kind = "model", file = "%s", at = {row(at)}, absolute = true'
     if q == (1, 0):
-        text = swap(text, "choques", f'[[group.pieces]]\nkind = "model"\nfile = "casas_1_0.glb"\nat = {row(at)}\nsolid = [\n' + "\n".join(w) + "\n]\n")
+        text = swap(text, "choques", f'[[group.pieces]]\nkind = "model"\nfile = "casas_1_0.glb"\nat = {row(at)}\nabsolute = true\nsolid = [\n' + "\n".join(w) + "\n]\n")
     else:
         text = swap(text, "choques", f'[[group]]\nname = "Casas"\npieces = [\n    {{ {model % f"casas_{q[0]}_{q[1]}.glb"}, solid = [\n' + "\n".join(w) + "\n    ] },\n]\n")
         extra = loose(q, at) + (bridge(at) if q == (0, 0) else [])

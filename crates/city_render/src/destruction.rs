@@ -545,6 +545,22 @@ pub fn add_leaf_visuals(
     }
 }
 
+/// Altura del suelo de la calle bajo `p`.
+fn ground(p: Vec3) -> f32 {
+    city_proto::city::ground(p.x, p.z)
+}
+
+/// Giro para tumbar sobre la cuesta algo hecho para un suelo llano.
+fn tilt(p: Vec3) -> Quat {
+    let [east, south] = city_proto::city::current().slope(p.x, p.z);
+    Quat::from_rotation_arc(Vec3::Y, Vec3::new(-east, 1.0, -south).normalize())
+}
+
+/// Punto del suelo de la calle.
+pub(crate) fn on_ground(x: f32, z: f32) -> Vec3 {
+    Vec3::new(x, city_proto::city::ground(x, z), z)
+}
+
 pub fn step_leaves(time: Res<Time>, mut commands: Commands, cam: Query<&GlobalTransform, With<Camera3d>>, mut q: Query<(Entity, &mut Leaf, &mut Transform)>) {
     let dt = time.delta_secs();
     let eye = cam.iter().next().map(|c| c.translation());
@@ -559,7 +575,7 @@ pub fn step_leaves(time: Res<Time>, mut commands: Commands, cam: Query<&GlobalTr
         // Pegada a la cámara taparía media pantalla: encoge hasta desaparecer.
         let near = eye.map_or(1.0, |e| ((e.distance(t.translation) - 1.5) / 3.5).clamp(0.0, 1.0));
         t.scale = Vec3::splat(l.size * near * ((life - l.age) / 1.5).clamp(0.02, 1.0));
-        if t.translation.y <= 0.03 && l.vel.y <= 0.0 {
+        if t.translation.y <= ground(t.translation) + 0.03 && l.vel.y <= 0.0 {
             continue;
         }
         l.vel.y -= 9.81 * dt;
@@ -570,8 +586,9 @@ pub fn step_leaves(time: Res<Time>, mut commands: Commands, cam: Query<&GlobalTr
         t.translation += (l.vel + sway) * dt;
         let k = l.vel.length().min(5.0) * dt;
         t.rotation = (Quat::from_scaled_axis(Vec3::new(1.3, 2.1, 0.9) * k) * t.rotation).normalize();
-        if t.translation.y < 0.03 {
-            t.translation.y = 0.03;
+        let floor = ground(t.translation) + 0.03;
+        if t.translation.y < floor {
+            t.translation.y = floor;
             l.vel = Vec3::ZERO;
             // Tumbada en el suelo.
             t.rotation = Quat::from_rotation_y(phase);
@@ -935,7 +952,7 @@ pub fn step_crumbs(limits: Res<FxLimits>, time: Res<Time>, mut commands: Command
             commands.entity(e).despawn();
             continue;
         }
-        let floor = c.size * 0.35;
+        let floor = ground(t.translation) + c.size * 0.35;
         let mut vel = Vec3::from_array(c.vel);
         if t.translation.y > floor || vel.y > 0.0 {
             vel.y -= 9.81 * dt;
@@ -943,6 +960,7 @@ pub fn step_crumbs(limits: Res<FxLimits>, time: Res<Time>, mut commands: Command
             let spin = Vec3::from_array(c.spin) * dt;
             t.rotation = (Quat::from_scaled_axis(spin) * t.rotation).normalize();
         }
+        let floor = ground(t.translation) + c.size * 0.35;
         if t.translation.y <= floor && vel.y < 0.0 {
             t.translation.y = floor;
             vel = if vel.y < -2.0 { Vec3::new(vel.x * 0.4, -vel.y * 0.22, vel.z * 0.4) } else { Vec3::ZERO };
@@ -1079,7 +1097,7 @@ pub fn step_puffs(
         puff.vel.y += puff.rise * dt;
         tf.translation += puff.vel * dt;
         let size = puff.size + puff.grow * u;
-        tf.translation.y = tf.translation.y.max(0.25 + size * 0.18);
+        tf.translation.y = tf.translation.y.max(ground(tf.translation) + 0.25 + size * 0.18);
         tf.scale = Vec3::splat(size);
         // Ángulo propio + giro lento: ningún disco repite orientación.
         tf.rotation = cam_rot
@@ -1221,7 +1239,7 @@ pub fn debris_dust(
                 out = Vec3::X;
             }
             let (mut puff, tf) = Puff::dust(
-                pos.with_y(pos.y.min(2.0)),
+                pos.with_y(pos.y.min(ground(pos) + 2.0)),
                 turn * out * rng.range(2.5, 5.0) + Vec3::Y * rng.range(0.2, 0.9),
                 rng.range(2.8, 4.2),
                 h.color,
@@ -1323,8 +1341,8 @@ pub fn add_mound_visuals(
                 strength: 0.50,
                 color: [0.60, 0.54, 0.45],
             },
-            Transform::from_xyz(tf.translation.x, 0.02, tf.translation.z)
-                .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            Transform::from_translation(on_ground(tf.translation.x, tf.translation.z) + Vec3::Y * 0.02)
+                .with_rotation(tilt(tf.translation) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
             Visibility::default(),
         ));
         // Polvo del asentamiento, en el borde del montículo.
