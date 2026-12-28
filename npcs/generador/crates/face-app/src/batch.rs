@@ -17,10 +17,9 @@ use closet::Closet;
 
 use crate::files::{file_name, parse_codes, save_png};
 
-pub struct Options {
-    pub output: PathBuf,
-    /// Side of the pictures (pixels).
-    pub size: u32,
+/// Who to make.
+#[derive(Clone, Debug)]
+pub struct People {
     /// Random faces to make when there is no file with codes.
     pub count: usize,
     pub seed: u32,
@@ -28,6 +27,13 @@ pub struct Options {
     pub team: Option<usize>,
     pub wanted: Wanted,
     pub codes: Option<PathBuf>,
+}
+
+pub struct Options {
+    pub output: PathBuf,
+    /// Side of the pictures (pixels).
+    pub size: u32,
+    pub people: People,
     pub lighting: Lighting,
     pub camera: Camera,
     /// How far (degrees) the camera is turned around the head; the usual turn
@@ -238,32 +244,34 @@ pub fn random_profile(random: &mut Randomizer) -> Profile {
     Profile::new(seed, age, presentations[random.below(3) as usize])
 }
 
-fn profiles(options: &Options) -> Result<Vec<Profile>, Box<dyn Error>> {
-    let Some(path) = &options.codes else {
-        let wanted = &options.wanted;
-        let profiles = match options.team {
-            Some(players) => wanted
-                .team(options.seed, players)
-                .profiles_where(|profile| wanted.suits(profile))
-                .into_iter()
-                .map(|profile| wanted.suits(&profile).then_some(profile))
-                .collect(),
-            None => {
-                let mut random = Randomizer::new(options.seed);
-                (0..options.count)
-                    .map(|_| wanted.player(&mut random))
-                    .collect()
-            }
+impl People {
+    pub fn profiles(&self) -> Result<Vec<Profile>, Box<dyn Error>> {
+        let Some(path) = &self.codes else {
+            let wanted = &self.wanted;
+            let profiles = match self.team {
+                Some(players) => wanted
+                    .team(self.seed, players)
+                    .profiles_where(|profile| wanted.suits(profile))
+                    .into_iter()
+                    .map(|profile| wanted.suits(&profile).then_some(profile))
+                    .collect(),
+                None => {
+                    let mut random = Randomizer::new(self.seed);
+                    (0..self.count)
+                        .map(|_| wanted.player(&mut random))
+                        .collect()
+                }
+            };
+            let profiles: Option<_> = profiles;
+            return Ok(profiles.ok_or("nobody is like that: change the filters")?);
         };
-        let profiles: Option<_> = profiles;
-        return Ok(profiles.ok_or("nobody is like that: change the filters")?);
-    };
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let (profiles, errors) = parse_codes(&text);
-    match errors.is_empty() {
-        true => Ok(profiles),
-        false => Err(errors.join("\n").into()),
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let (profiles, errors) = parse_codes(&text);
+        match errors.is_empty() {
+            true => Ok(profiles),
+            false => Err(errors.join("\n").into()),
+        }
     }
 }
 
@@ -274,7 +282,7 @@ const MOST_WORKERS: [usize; 2] = [4, 7];
 
 /// Generate on a few cores, draw on this thread, save on two more.
 pub fn run(options: &Options) -> Result<(), Box<dyn Error>> {
-    let profiles = profiles(options)?;
+    let profiles = options.people.profiles()?;
     let closet = match options.wear.is_empty() {
         true => Closet::default(),
         false => Closet::open()?,

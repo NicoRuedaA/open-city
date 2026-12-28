@@ -865,6 +865,19 @@ impl Loader<'_> {
             bare = style.bare_crown();
             softness = style.hairline_softness();
             tint = style.scalp_tint();
+        } else if face.profile.variation().is_some() {
+            // Some shaved their head this morning, others days ago. With the
+            // years less hair grows on top.
+            let mut random = Randomizer::new(hash_seed(&format!("{}:shaved", face.profile.seed())));
+            let age = f64::from(face.profile.age());
+            tint = 0.45 + 0.65 * random.next_f64();
+            bare = ((age - 24.0) / 34.0).clamp(0.0, 1.0) * (0.2 + 0.8 * random.next_f64());
+            shape = [
+                4.0 + 8.0 * random.next_f64(),
+                3.0 * random.next_f64(),
+                0.0,
+                0.0,
+            ];
         }
         let part = face.part.map_or([0.0; 3], |part| {
             let kind = match part.kind {

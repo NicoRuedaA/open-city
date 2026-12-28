@@ -14,6 +14,7 @@ mod eyes;
 mod face;
 mod facial_hair;
 mod feature;
+mod gestures;
 mod growth;
 mod hair;
 mod life;
@@ -45,6 +46,7 @@ pub use face::{
     Underlay, bust_neighbors,
 };
 pub use feature::Feature;
+pub use gestures::{FaceMove, Movement};
 pub use growth::{ADULT, CITIZEN_AGES};
 pub use hair::{HEAD_CENTER, Part, Parting};
 pub use math::{cloth_color, srgb_to_linear};

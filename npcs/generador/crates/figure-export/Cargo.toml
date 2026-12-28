@@ -1,0 +1,20 @@
+[package]
+name = "figure-export"
+description = "Generated players as animated models that game engines open"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+body-core = { path = "../body-core" }
+face-core = { path = "../face-core" }
+face-render = { path = "../face-render" }
+glam = "0.33"
+meshopt = "0.7"
+png = "0.18"
+serde_json = "1"
+xatlas-rs-v2 = "0.1.4"
+
+[dev-dependencies]
+gltf = { version = "1.4", features = ["extras", "names"] }

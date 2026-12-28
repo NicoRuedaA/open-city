@@ -15,6 +15,7 @@
 //! ```
 
 mod anatomy;
+mod clips;
 mod cloth;
 mod data;
 mod garment;
@@ -41,6 +42,7 @@ use stance::Stance;
 use sway::Sway;
 use wardrobe::{Wardrobe, Wearer};
 
+pub use clips::{Clip, ClipFrame, FRAMES_PER_SECOND, Mimic, Motion};
 pub use garment::{Fit, Garment, GarmentKind, Worn};
 pub use twist::Part;
 pub use wardrobe::{Clothes, Material};

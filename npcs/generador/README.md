@@ -1,6 +1,6 @@
 # bevy-face
 
-People for games, from short codes: players of a team, or the people of a Spanish town from 6 to 85 years, as portraits or from head to toe. A Bevy 0.20 plugin, an editor, and a command that makes pictures in bulk. Ported from the JavaScript `face-generator` project.
+People for games, from short codes: players of a team, or the people of a Spanish town from 6 to 85 years, as portraits or from head to toe. A Bevy 0.20 plugin, an editor, and commands that make pictures and animated 3D models in bulk. Ported from the JavaScript `face-generator` project.
 
 ![Portraits of 28 generated players](docs/faces.jpg)
 
@@ -173,7 +173,7 @@ The place and the lens also belong to the picture, not to the face. Photographs 
 
 ```toml
 [dependencies]
-bevy_face = { path = "../npc-generator/crates/bevy_face" }
+bevy_face = { path = "../face-generator-rust/crates/bevy_face" }
 ```
 
 ```rust
@@ -196,32 +196,48 @@ Portraits of more than 320 pixels show the clothes of the player down to the che
 
 ## As models for a game
 
-A portrait is a picture. To make 3D models that a game moves and lights itself, there are two more functions, without Bevy:
+A portrait is a picture. `face-app export` makes 3D models that a game or a 3D program moves and lights itself, one GLB file for each person:
 
-```rust
-// Standing straight with hanging arms, and what it takes to move the figure.
-let (figure, rig) = bodies.rigged(&faces, &profile, look);
-
-// Color, normals, roughness and shade of any part, on a texture of your own.
-let model = renderer.load_figure(&figure.face, &figure.body, figure.scale);
-let atlas = renderer.bake(faces.topology(), &model, &figure.face, &figure.body, 2048, &parts);
+```sh
+cargo run --release -p face-app -- export --town yes --count 5 --output models
+cargo run --release -p face-app -- export --team 11 --quality game --texture 1024
 ```
 
-- `Rig` has the joints, their parents and turns, and which joints every point of the skin follows. Clothes and hair have no joints of their own: take those of the closest skin.
+![Three exported people, moving in Blender](docs/models.jpg)
+
+- **Skeleton** of 70 bones with the usual names (`Hips`, `LeftArm`, `RightHandIndex1`...), in meters, standing on the ground and looking along +Z. Two bones in each arm keep shoulders and wrists from twisting, and two more carry the cloth around the legs.
+- **Motions** (`Motion::ALL`): idle, walk, run, sprint, talk, wave, celebrate and jump. Everybody has their own stride, arms and lean, by seed and age. The figure stays in its place: `extras.speed` of each animation says how fast the game has to move it (m/s) for its feet not to slide, and `extras.loops` whether it repeats.
+- **Face** (`FaceMove::ALL`): `eyeBlinkRight`, `eyeBlinkLeft`, `jawOpen`, `mouthPucker`, `browsUp`, `smile`, `angry`, `sad`, `alert` and `tired`, as morph targets from 0 to 1. The motions already blink, talk and smile.
+- **Pictures** of color, relief, and shade, roughness and metal, for the skin and for everything else. Hair, beard, brows and lashes are strips with hairs painted on them.
+- `--quality high` has some 100 000 triangles, for close shots, and `game` some 25 000. A person takes about 3 seconds and 20 to 36 MB, or some 7 MB with `--quality game --texture 1024`.
+
+Limits: only for codes of version 7, which all new faces have. In a deep squat a skirt can come through the hem of the shirt.
+
+In Rust, without Bevy, the crate `figure-export` does the same:
+
+```rust
+let exporter = Exporter::new(&faces, &bodies, &renderer);
+let glb = exporter.model(&profile, &Options::default(), &garments)?;
+```
+
+For another kind of file, these are the parts to use:
+
+- `BodyGenerator::rigged` gives a figure that stands straight and its `Rig`: the joints, their parents and turns, and which joints every point of the skin follows. Clothes and hair have no joints of their own: take those of the closest skin.
 - `Rig::parts` adds 24 twist bones to the 64 joints, so that arms and legs keep their thickness when they turn; `follows_parts` says which ones the skin follows, and `parts_at` how they turn. An engine without them can use `follows`.
 - `BodyGenerator::motion` gives the movement of a pose as frames for that skeleton, and `seconds` how long it takes and whether it repeats. `Frame::ahead` is how far a walker has come, so that the feet do not slide.
 - `FaceGenerator::shapes` gives the face moved by each muscle, as shapes to mix in the engine (morph targets).
-- `AtlasPart` says which triangles to paint and where on the texture. Hair is not painted; it comes as strands in `Face`.
-- Unfolding, simplifying and files are up to the game. `npcs/fabrica` in Open City does all of it, from a profile to a GLB with three levels of detail.
+- `Motion::clip` gives the movements of the exported models, as turns of the joints at 30 moments per second, and `FaceGenerator::moves` how every point of the head moves in them. They are another set than those of `BodyGenerator::motion` and `Muscles`, which move the pictures and films.
+- `Renderer::bake` paints color, normals, roughness and shade of any part on a texture; `AtlasPart` says which triangles and where. Hair comes as strands in `Face`.
 
 ## Parts
 
 | Crate | Job |
 |---|---|
 | `face-core` | Codes, editing, and geometry; knows no engine |
-| `body-core` | Whole bodies under those heads, their clothes and poses; knows no engine |
+| `body-core` | Whole bodies under those heads, their clothes, poses and motions; knows no engine |
 | `closet` | Garments made elsewhere: reads their sheets and models |
 | `face-render` | Draws portraits on any wgpu device |
+| `figure-export` | Whole people as animated GLB models |
 | `bevy_face` | The plugin |
 | `face-app` | The program |
 
@@ -232,7 +248,7 @@ let atlas = renderer.bake(faces.topology(), &model, &figure.face, &figure.body, 
 
 ## Checks
 
-- `cargo test` compares identity, geometry, and pictures of classic faces with recordings of the original, and checks the codes and extremes of the finer traits, the expressions, and the gazes. The tests of pictures and atlases need a graphics card. If its driver is not certified for Vulkan, as on Apple computers with Linux, set `WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1`.
+- `cargo test` compares identity, geometry, and pictures of classic faces with recordings of the original, and checks the codes and extremes of the finer traits, the expressions, and the gazes. It also opens exported models and checks that they move without coming apart, that motions repeat without a jump, and that feet do not slide. The tests of pictures, atlases and models need a graphics card. If its driver is not certified for Vulkan, as on Apple computers with Linux, set `WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1`.
 - `node reference/generate.mjs` and `node reference/meshes.mjs` record identity and geometry again.
 - `uv run reference/capture.py` takes the 50 pictures in `reference/images` again (about 4 minutes; `--part 1/10` takes five).
 

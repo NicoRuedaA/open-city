@@ -1663,6 +1663,30 @@ void main() {
         albedo = mix(albedo, roots, parting * 0.35);
       }
       occlusion *= 1.0 - mix(0.8, 0.45, uSkinDetail2.z) * parting;
+    } else if (uSkinDetail2.z > 0.5) {
+      // A shaved head: the cut hairs still darken the skin where they grow.
+      vec3 p = vTemplate;
+      float threshold = hairThreshold(vC.y);
+      float forehead = smoothstep(0.02, 0.06, p.z) * smoothstep(0.30, 0.33, p.y);
+      float side = (abs(p.x) - 0.045) / 0.017, middle = p.x / 0.012;
+      float above = vC.x - threshold - (uHairlineShape.x * exp(-side * side) - uHairlineShape.y * exp(-middle * middle)) * forehead;
+      above += (noise3(p * 95.0) - 0.5) * 9.0 + (noise3(p * 420.0) - 0.5) * 6.0;
+      float scalp = smoothstep(-5.0, 19.0, above) * (1.0 - vB.z);
+      // Hair that went with the years leaves a wreath over the ears.
+      float top = smoothstep(18.0, 62.0, above + (noise3(p * 60.0 + 4.0) - 0.5) * 22.0 + 26.0 * smoothstep(0.2, 0.8, vC.y));
+      float grown = scalp * mix(1.0, 0.06, top * smoothstep(0.05, 0.6, uBareCrown));
+      float footprint = max(length(dFdx(vObject)), length(dFdy(vObject)));
+      float dots = smoothstep(0.42, 0.74, noise3(p * 1900.0) * 0.75 + noise3(p * 700.0) * 0.25);
+      dots = mix(dots, 0.42, smoothstep(0.00022, 0.0007, footprint));
+      // Seen through the skin the hair looks blue on fair skin.
+      vec3 shade = mix(min(uHair * 0.5, albedo * 0.45), albedo * vec3(0.52, 0.58, 0.64), 0.55);
+      float uneven = 0.8 + 0.4 * noise3(p * 130.0 + 2.0);
+      albedo = mix(albedo, shade, clamp(grown * uHairPart.w * uneven * mix(0.42, 1.25, dots), 0.0, 0.85));
+      // Tight skin over the bone shines, and more where no hair is left.
+      float bone = smoothstep(4.0, 40.0, above);
+      roughness -= bone * mix(0.15, 0.06, grown * uHairPart.w);
+      albedo *= 1.0 + vec3(0.10, 0.03, 0.0) * (noise3(p * 48.0 + 6.0) - 0.4) * bone;
+      albedo *= 1.0 + vec3(0.05, 0.08, 0.09) * (noise3(p * 210.0 + 3.0) - 0.5) * 2.0 * bone;
     }
 
   } else if (uComponent == 1) {

@@ -430,6 +430,36 @@ pub(crate) fn limit_mouth(
     }
 }
 
+/// Raise the inner and outer halves of the brows (mm); the lids stay.
+pub(crate) fn move_brows(
+    [inner, outer]: [f64; 2],
+    landmarks: &[Vec3],
+    template: &[Vec3],
+    positions: &mut [Vec3],
+) {
+    if inner == 0.0 && outer == 0.0 {
+        return;
+    }
+    let sides = [true, false].map(|left| Side::new(landmarks, left));
+    let ends = [[22, 25], [21, 18]];
+    for (position, &point) in positions.iter_mut().zip(template) {
+        let mut rise = 0.0;
+        let mut pinch = 0.0;
+        for (side, [near, far]) in sides.iter().zip(ends) {
+            let clear = smoothstep(-2.0 * MM, 15.0 * MM, point[1] - side.upper_lid[1]);
+            let near = bump(point, landmarks[near], millimeters([11.0, 10.0, 24.0])) * clear;
+            let far = bump(point, landmarks[far], millimeters([13.0, 10.0, 24.0])) * clear;
+            // Between the brows both sides overlap; the skin must not fold.
+            let half = smoothstep(-6.0 * MM, 6.0 * MM, side.sign * point[0]);
+            let near = near * half;
+            rise += inner * near + outer * far;
+            // Lowered brows also draw together.
+            pinch += side.sign * 0.35 * inner.min(0.0) * near;
+        }
+        *position = add(*position, millimeters([pinch, rise, 0.0]));
+    }
+}
+
 /// Move the vertices of a head to the age and build of the player.
 pub(crate) fn reshape(
     profile: &Profile,

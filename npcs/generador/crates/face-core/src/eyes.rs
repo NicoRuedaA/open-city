@@ -1,6 +1,6 @@
 //! Eyelashes, tear line and iris, fitted to the reconstructed eyelids.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 
 use crate::appearance::{fill, hair_color};
@@ -450,6 +450,93 @@ impl EyeTopology {
         }
     }
 
+    /// Edges of the upper and the lower lid of an eye (right, then left), from
+    /// the inner to the outer corner.
+    fn edges(&self, side: usize, positions: &[Vec3]) -> Vec<[Vec3; 2]> {
+        const SAMPLES: usize = 32;
+        let eye = &self.eyes[side];
+        let at = |lid: &Lid, t: f64| {
+            let LidSample { a, b, f } = lid.sample(t);
+            let [a, b] = [a, b].map(|spoke| positions[eye.vertex(spoke, 0)]);
+            lerp3(a, b, f)
+        };
+        (0..=SAMPLES)
+            .map(|k| k as f64 / SAMPLES as f64)
+            .map(|t| [at(&eye.upper, t), at(&eye.lower, t)])
+            .collect()
+    }
+
+    /// How far (m) the lids of an eye are from each other.
+    #[cfg(test)]
+    pub fn gaps(&self, side: usize, positions: &[Vec3]) -> Vec<f64> {
+        let edges = self.edges(side, positions);
+        let lower = from_side(edges.iter().map(|edge| edge[1]));
+        let over = |up: Vec3| (up[1] - at_side(&lower, up[0])[1]).max(0.0);
+        edges.iter().map(|edge| over(edge[0])).collect()
+    }
+
+    /// Close an eye: the upper lid slides down over the eyeball, and the lower
+    /// one comes up a little.
+    pub fn close(&self, side: usize, positions: &mut [Vec3]) {
+        /// Part of the way that the lower lid does, and how far (m) the upper
+        /// one goes past it.
+        const LOWER: f64 = 0.14;
+        const PAST: f64 = 0.000_4;
+        let eye = &self.eyes[side];
+        let ball = Frame::fit(positions, &eye.sclera, &eye.pupil).ball;
+        let cornea = Sphere::fit(positions, &eye.dome);
+        let surface = |direction| outside(&ball, &cornea, direction);
+        let edges = self.edges(side, positions);
+        let lids = [0, 1].map(|lid| from_side(edges.iter().map(|edge| edge[lid])));
+        let sides = || edges.iter().flatten().map(|edge| edge[0]);
+        let reach = [
+            sides().fold(f64::MAX, f64::min),
+            sides().fold(f64::MIN, f64::max),
+        ];
+        let own: HashSet<usize> = eye.ball.iter().copied().collect();
+        for (vertex, position) in positions.iter_mut().enumerate() {
+            let offset = sub(*position, ball.center);
+            let far = length(offset);
+            if far > 0.032 || offset[2] < 0.0 || own.contains(&vertex) {
+                continue;
+            }
+            let [up, low] = [&lids[0], &lids[1]].map(|lid| at_side(lid, position[0]));
+            let gap = sub(up, low);
+            let open = length(gap);
+            if open < 1e-5 || gap[1] <= 0.0 {
+                continue;
+            }
+            let way = scale(gap, 1.0 / open);
+            let height = dot(sub(*position, low), way);
+            let past = PAST * smoothstep(0.0, 0.002, open);
+            let down =
+                -((1.0 - LOWER) * open + past) * (1.0 - smoothstep(0.000_5, 0.011, height - open));
+            let rise = LOWER * open * (1.0 - smoothstep(0.000_5, 0.008, -height));
+            // Past the corners the skin is one piece: it moves less and less,
+            // and does not split.
+            let x = position[0];
+            let beyond = (reach[0] - x).max(x - reach[1]).max(0.0);
+            let soft = 0.004 * smoothstep(0.0, 0.001, beyond) + 1e-9;
+            let upper = smoothstep(-soft, soft, height - open / 2.0);
+            let moved = lerp(rise, down, upper) * (1.0 - smoothstep(0.0, 0.004, beyond));
+            if moved == 0.0 {
+                continue;
+            }
+            let slid = add(*position, scale(way, moved));
+            // Both sides of the lid stay outside of the eyeball, one over the
+            // other.
+            let forward = [0.0, 0.0, 1.0];
+            let thick = (far - surface(normalize_or(offset, forward))).clamp(0.0, 0.001_2);
+            let after = sub(slid, ball.center);
+            let direction = normalize_or(after, forward);
+            let over = if moved < 0.0 { 0.000_6 } else { 0.000_2 };
+            let least = surface(direction) + thick + over;
+            let much = (moved.abs() / open).min(1.0);
+            let lift = (least - length(after)).max(0.0) * much;
+            *position = add(slid, scale(direction, lift));
+        }
+    }
+
     /// Lash-line darkening and wet-margin masks per model vertex.
     pub fn surface_masks(&self, model: &Model) -> Vec<[f32; 2]> {
         let mut masks = vec![[0f32; 2]; model.vertex_count];
@@ -510,6 +597,21 @@ impl EyeRig {
     fn envelope(&self, direction: Vec3) -> f64 {
         outside(&self.ball, &self.cornea, direction)
     }
+}
+
+/// Points of a line in their order from side to side.
+fn from_side(points: impl Iterator<Item = Vec3>) -> Vec<Vec3> {
+    let mut points: Vec<Vec3> = points.collect();
+    points.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    points
+}
+
+/// Point of such a line at a place across, or its end.
+fn at_side(line: &[Vec3], x: f64) -> Vec3 {
+    let next = line.partition_point(|point| point[0] < x);
+    let next = next.clamp(1, line.len() - 1);
+    let (a, b) = (line[next - 1], line[next]);
+    lerp3(a, b, ((x - a[0]) / (b[0] - a[0]).max(1e-9)).clamp(0.0, 1.0))
 }
 
 /// Fitted eye plus the lid data needed to grow lashes.

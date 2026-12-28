@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bevy_face", "crates/body-core", "crates/closet", "crates/face-app", "crates/face-core", "crates/face-render"]
+members = ["crates/bevy_face", "crates/body-core", "crates/closet", "crates/face-app", "crates/face-core", "crates/face-render", "crates/figure-export"]
 
 [workspace.package]
 version = "0.1.0"

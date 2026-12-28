@@ -403,6 +403,19 @@ impl FaceGenerator {
         }
     }
 
+    pub(crate) fn model(&self) -> &Model {
+        &self.model
+    }
+
+    pub(crate) fn eyelids(&self) -> &EyeTopology {
+        &self.eyes
+    }
+
+    /// Triangles of the whole head over the points of its surface.
+    pub(crate) fn triangles(&self) -> &[[u32; 3]] {
+        &self.all
+    }
+
     pub fn topology(&self) -> &HeadTopology {
         &self.topology
     }

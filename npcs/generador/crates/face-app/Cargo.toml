@@ -22,4 +22,5 @@ bevy_egui = { version = "0.43.1", default-features = false, features = [
 bevy_face = { path = "../bevy_face" }
 body-core = { path = "../body-core" }
 closet = { path = "../closet" }
+figure-export = { path = "../figure-export" }
 png = "0.18"

@@ -17,9 +17,10 @@ Hacer una persona tarda segundos, así que no se hace dentro del juego. Se fabri
 ```sh
 npcs/abrir.sh                                  # editor, galería y equipos
 npcs/abrir.sh batch --town yes --body yes      # fotos de gente de un pueblo
+npcs/abrir.sh export --town yes --count 3      # modelos con esqueleto y movimientos, para otros programas
 ```
 
-La primera vez tarda varios minutos en prepararse. El editor sirve para probar caras, cuerpos y ropa: lo que se cambia en él no llega solo al juego. Quién sale en el juego se decide en `fabrica/src/main.rs`.
+La primera vez tarda varios minutos en prepararse. El editor sirve para probar caras, cuerpos y ropa: lo que se cambia en él no llega solo al juego, y los modelos de `export` tampoco son los del juego, que los hace la fábrica. Quién sale en el juego se decide en `fabrica/src/main.rs`.
 
 ## Fabricar la gente del juego
 
@@ -162,7 +163,7 @@ personajes adultos**, y nada de marcas conocidas.
 
 ## El generador y su repositorio
 
-`generador/` es [npc-generator](https://github.com/NicoRuedaA/npc-generator) en su versión `9d8b538`. Son dos copias: lo que se cambia en una no llega solo a la otra. Al cambiar algo del generador, `cargo test` dentro de `generador/` pasa sus pruebas (hace falta tarjeta gráfica) y `cargo test` dentro de `fabrica/`, las de la fábrica.
+`generador/` es [npc-generator](https://github.com/NicoRuedaA/npc-generator) en su versión `71e550f`. Son dos copias: lo que se cambia en una no llega solo a la otra. Al cambiar algo del generador, `cargo test` dentro de `generador/` pasa sus pruebas (hace falta tarjeta gráfica) y `cargo test` dentro de `fabrica/`, las de la fábrica.
 
 La gente que hay ahora en `assets/npcs` se fabricó con la versión anterior (`bb758e1`). Al volver a fabricarla cambia de aspecto.
 

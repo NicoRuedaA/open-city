@@ -2,22 +2,26 @@
 
 mod batch;
 mod editor;
+mod export;
 mod files;
 
+use std::error::Error;
 use std::process::ExitCode;
 
 use batch::Shot;
 use bevy_face::face_core::{ADULT, CITIZEN_AGES, MAX_AGE, MIN_AGE};
 use bevy_face::{Camera, Expression, Extra, Gaze, Kit, Lighting, Muscles, Presentation, Rgb};
-use body_core::{Clothes, Pose};
+use body_core::{Clothes, Motion, Pose};
+use figure_export::Quality;
 
 const HELP: &str = "\
 Usage:
   face-app                 open the editor
   face-app batch [options] make portraits without a window
+  face-app export [options] make animated 3D models (GLB) for games
 
-Batch options:
-  --count <number>   random faces to make (100)
+Who to make, for both:
+  --count <number>   random people to make (100 portraits or 1 model)
   --seed <number>    same number, same faces (1)
   --town <yes|no>    people of a Spanish town from 6 to 85 years, in clothes for
                      the street, instead of players (no)
@@ -33,6 +37,8 @@ Batch options:
                      box-braids-01, or shaved (any)
   --colors <a,b>     colors of the shirt and its details, such as 1d4ed8,facc15
   --codes <file>     make the faces of a file with one code per line instead
+
+Batch options:
   --size <pixels>    side of the pictures (512)
   --lighting <place> studio, passport, stadium, daylight, overcast or sunset (studio)
   --expression <e>   neutral, alert, soft, focused, smile, angry, sad, tired, joyful or
@@ -59,7 +65,16 @@ Batch options:
   --takes <count>    how many moments make up each picture of a film: with 8 of
                      them what moves fast is blurred, and it takes 8 times as
                      long (1)
-  --output <folder>  where to save them (portraits)";
+  --output <folder>  where to save them (portraits)
+
+Export options:
+  --quality <q>      high, with some 100 000 triangles, or game, with some 25 000 (high)
+  --texture <pixels> side of the pictures: 256, 512, 1024, 2048 or 4096 (2048)
+  --motions <names>  idle, walk, run, sprint, talk, wave, celebrate and jump, as
+                     idle,walk, or none (all of them)
+  --clothes <which>  kit or street (kit; street for a town)
+  --wear <names>     garments of the closet, on those they are made for
+  --output <folder>  where to save them (models)";
 
 /// `18-35`, or `18` for a range of one, within what there is.
 fn range<T>(name: &str, text: &str, (least, most): (T, T)) -> Result<(T, T), String>
@@ -111,15 +126,95 @@ fn color(text: &str) -> Option<Rgb> {
     value.filter(|_| plain).map(Rgb)
 }
 
-fn batch_options(arguments: &[String]) -> Result<batch::Options, String> {
-    let mut options = batch::Options {
-        output: "portraits".into(),
-        size: 512,
-        count: 100,
+fn number(name: &str, text: &str) -> Result<u32, String> {
+    text.parse()
+        .map_err(|_| format!("{name}: not a number: {text}"))
+}
+
+fn people(count: usize) -> batch::People {
+    batch::People {
+        count,
         seed: 1,
         team: None,
         wanted: batch::Wanted::default(),
         codes: None,
+    }
+}
+
+/// Read an option about whom to make. False if it is about something else.
+fn who(people: &mut batch::People, name: &str, value: &String) -> Result<bool, String> {
+    match name {
+        "--count" => people.count = number(name, value)? as usize,
+        "--seed" => people.seed = number(name, value)?,
+        "--team" => {
+            let players = number(name, value)? as usize;
+            if !(1..=40).contains(&players) {
+                return Err("--team must be between 1 and 40".into());
+            }
+            people.team = Some(players);
+        }
+        "--presentation" => {
+            people.wanted.presentation = Some(match value.as_str() {
+                "masculine" => Presentation::Masculine,
+                "feminine" => Presentation::Feminine,
+                "neutral" => Presentation::Neutral,
+                _ => return Err(format!("unknown presentation {value}")),
+            });
+        }
+        "--age" => {
+            let most = (*CITIZEN_AGES.start(), *CITIZEN_AGES.end());
+            people.wanted.ages = Some(range(name, value, most)?);
+        }
+        "--town" => people.wanted.town = yes(name, value)?,
+        "--trade" => {
+            let trades = 1..Extra::Trade.count();
+            let found = trades
+                .into_iter()
+                .find(|&k| Extra::Trade.label(k) == *value);
+            people.wanted.trade = Some(found.ok_or(format!("unknown trade {value}"))?);
+        }
+        "--skin" => people.wanted.skin = Some(range(name, value, (1, 8))?),
+        "--hair" => people.wanted.hair = Some(value.clone()),
+        "--colors" => {
+            let pair = value.split_once(',');
+            let pair = pair.and_then(|(a, b)| color(a).zip(color(b)));
+            let Some((primary, secondary)) = pair else {
+                return Err(format!("--colors: not two colors: {value}"));
+            };
+            people.wanted.kit = Some(Kit { primary, secondary });
+        }
+        "--codes" => people.codes = Some(value.into()),
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+/// Whether the options about whom to make agree.
+fn check(people: &batch::People) -> Result<(), String> {
+    let wanted = &people.wanted;
+    if !wanted.town {
+        let players = MIN_AGE..=MAX_AGE;
+        if (wanted.ages).is_some_and(|(a, b)| !players.contains(&a) || !players.contains(&b)) {
+            return Err(format!(
+                "--age: players are from {MIN_AGE} to {MAX_AGE}; others need --town yes"
+            ));
+        }
+        if wanted.trade.is_some() {
+            return Err("--trade needs --town yes".into());
+        }
+    } else if people.team.is_some() {
+        return Err("--team is of players, not of a town".into());
+    } else if wanted.trade.is_some() && wanted.ages.is_some_and(|(_, oldest)| oldest < ADULT) {
+        return Err("--trade: nobody under 18 has one".into());
+    }
+    Ok(())
+}
+
+fn batch_options(arguments: &[String]) -> Result<batch::Options, String> {
+    let mut options = batch::Options {
+        output: "portraits".into(),
+        size: 512,
+        people: people(100),
         lighting: Lighting::default(),
         camera: Camera::default(),
         expression: None,
@@ -137,58 +232,16 @@ fn batch_options(arguments: &[String]) -> Result<batch::Options, String> {
         let [name, value] = pair else {
             return Err(format!("{} needs a value", pair[0]));
         };
-        let number = || {
-            value
-                .parse::<u32>()
-                .map_err(|_| format!("{name}: not a number: {value}"))
-        };
+        if who(&mut options.people, name, value)? {
+            continue;
+        }
         let decimal = || {
             value
                 .parse::<f64>()
                 .map_err(|_| format!("{name}: not a number: {value}"))
         };
         match name.as_str() {
-            "--count" => options.count = number()? as usize,
-            "--seed" => options.seed = number()?,
-            "--size" => options.size = number()?,
-            "--team" => {
-                let players = number()? as usize;
-                if !(1..=40).contains(&players) {
-                    return Err("--team must be between 1 and 40".into());
-                }
-                options.team = Some(players);
-            }
-            "--presentation" => {
-                options.wanted.presentation = Some(match value.as_str() {
-                    "masculine" => Presentation::Masculine,
-                    "feminine" => Presentation::Feminine,
-                    "neutral" => Presentation::Neutral,
-                    _ => return Err(format!("unknown presentation {value}")),
-                });
-            }
-            "--age" => {
-                let most = (*CITIZEN_AGES.start(), *CITIZEN_AGES.end());
-                options.wanted.ages = Some(range(name, value, most)?);
-            }
-            "--town" => options.wanted.town = yes(name, value)?,
-            "--trade" => {
-                let trades = 1..Extra::Trade.count();
-                let found = trades
-                    .into_iter()
-                    .find(|&k| Extra::Trade.label(k) == *value);
-                options.wanted.trade = Some(found.ok_or(format!("unknown trade {value}"))?);
-            }
-            "--skin" => options.wanted.skin = Some(range(name, value, (1, 8))?),
-            "--hair" => options.wanted.hair = Some(value.clone()),
-            "--colors" => {
-                let pair = value.split_once(',');
-                let pair = pair.and_then(|(a, b)| color(a).zip(color(b)));
-                let Some((primary, secondary)) = pair else {
-                    return Err(format!("--colors: not two colors: {value}"));
-                };
-                options.wanted.kit = Some(Kit { primary, secondary });
-            }
-            "--codes" => options.codes = Some(value.into()),
+            "--size" => options.size = number(name, value)?,
             "--lighting" => options.lighting = value.parse()?,
             "--expression" => options.expression = Some(expression(value)?),
             "--gaze" => {
@@ -222,59 +275,99 @@ fn batch_options(arguments: &[String]) -> Result<batch::Options, String> {
             _ => return Err(format!("unknown option {name}")),
         }
     }
-    let wanted = &options.wanted;
-    if !wanted.town {
-        let players = MIN_AGE..=MAX_AGE;
-        if (wanted.ages).is_some_and(|(a, b)| !players.contains(&a) || !players.contains(&b)) {
-            return Err(format!(
-                "--age: players are from {MIN_AGE} to {MAX_AGE}; others need --town yes"
-            ));
-        }
-        if wanted.trade.is_some() {
-            return Err("--trade needs --town yes".into());
-        }
-    } else if options.team.is_some() {
-        return Err("--team is of players, not of a town".into());
-    } else if wanted.trade.is_some() && wanted.ages.is_some_and(|(_, oldest)| oldest < ADULT) {
-        return Err("--trade: nobody under 18 has one".into());
-    }
+    check(&options.people)?;
     if !(16..=4096).contains(&options.size) {
         return Err("--size must be between 16 and 4096".into());
     }
     Ok(options)
 }
 
+fn export_options(arguments: &[String]) -> Result<export::Options, String> {
+    let mut options = export::Options {
+        output: "models".into(),
+        people: people(1),
+        model: figure_export::Options::default(),
+        wear: Vec::new(),
+    };
+    for pair in arguments.chunks(2) {
+        let [name, value] = pair else {
+            return Err(format!("{} needs a value", pair[0]));
+        };
+        if who(&mut options.people, name, value)? {
+            continue;
+        }
+        let model = &mut options.model;
+        match name.as_str() {
+            "--quality" => {
+                let found = Quality::ALL.into_iter().find(|q| q.key() == value);
+                model.quality = found.ok_or(format!("unknown quality {value}"))?;
+            }
+            "--texture" => {
+                model.texture = number(name, value)?;
+                if !model.texture.is_power_of_two() || !(256..=4096).contains(&model.texture) {
+                    return Err("--texture must be 256, 512, 1024, 2048 or 4096".into());
+                }
+            }
+            "--motions" if value == "none" => model.motions.clear(),
+            "--motions" => {
+                let find = |name: &str| {
+                    let found = Motion::ALL.into_iter().find(|motion| motion.key() == name);
+                    found.ok_or(format!("unknown motion {name}"))
+                };
+                model.motions = value.split(',').map(find).collect::<Result<_, _>>()?;
+            }
+            "--clothes" => {
+                let found = Clothes::ALL.into_iter().find(|c| c.key() == value);
+                model.clothes = Some(found.ok_or(format!("unknown clothes {value}"))?);
+            }
+            "--wear" => options.wear = value.split(',').map(str::to_owned).collect(),
+            "--output" => options.output = value.into(),
+            _ => return Err(format!("unknown option {name}")),
+        }
+    }
+    check(&options.people)?;
+    Ok(options)
+}
+
+/// Read the options of a command and run it.
+fn command<T>(
+    options: Result<T, String>,
+    run: impl Fn(&T) -> Result<(), Box<dyn Error>>,
+) -> ExitCode {
+    let options = match options {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("{error}\n\n{HELP}");
+            return ExitCode::from(2);
+        }
+    };
+    match run(&options) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let help = |a: &String| a == "--help" || a == "-h";
     match arguments.first().map(String::as_str) {
         None => {
             editor::run();
             ExitCode::SUCCESS
         }
-        Some("batch") if arguments[1..].iter().any(|a| a == "--help" || a == "-h") => {
+        Some("help") => {
             println!("{HELP}");
             ExitCode::SUCCESS
         }
-        Some("batch") => {
-            let options = match batch_options(&arguments[1..]) {
-                Ok(options) => options,
-                Err(error) => {
-                    eprintln!("{error}\n\n{HELP}");
-                    return ExitCode::from(2);
-                }
-            };
-            match batch::run(&options) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    eprintln!("{error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Some("--help" | "-h" | "help") => {
+        Some(_) if arguments.iter().any(help) => {
             println!("{HELP}");
             ExitCode::SUCCESS
         }
+        Some("batch") => command(batch_options(&arguments[1..]), batch::run),
+        Some("export") => command(export_options(&arguments[1..]), export::run),
         Some(other) => {
             eprintln!("unknown command {other}\n\n{HELP}");
             ExitCode::from(2)
@@ -295,18 +388,18 @@ mod tests {
     fn filters_are_read() {
         let line = "--presentation feminine --age 18-35 --skin 1-4 --hair locs --colors 1d4ed8,#facc15 --team 25";
         let options = options(line).unwrap();
-        assert_eq!(options.team, Some(25));
-        assert_eq!(options.wanted.ages, Some((18, 35)));
-        assert_eq!(options.wanted.skin, Some((1, 4)));
-        let kit = options.wanted.kit.unwrap();
+        assert_eq!(options.people.team, Some(25));
+        assert_eq!(options.people.wanted.ages, Some((18, 35)));
+        assert_eq!(options.people.wanted.skin, Some((1, 4)));
+        let kit = options.people.wanted.kit.unwrap();
         assert_eq!((kit.primary, kit.secondary), (Rgb(0x1d4ed8), Rgb(0xfacc15)));
     }
 
     #[test]
     fn people_of_a_town_can_be_children() {
         let options = options("--town yes --age 6-15").unwrap();
-        assert!(options.wanted.town);
-        assert_eq!(options.wanted.ages, Some((6, 15)));
+        assert!(options.people.wanted.town);
+        assert_eq!(options.people.wanted.ages, Some((6, 15)));
         assert_eq!(options.clothes, None);
     }
 
@@ -323,6 +416,32 @@ mod tests {
             assert_eq!((options.trunk, options.turn), (Some(-12), Some(0.0)));
         }
         assert!(options("--body half").is_err());
+    }
+
+    #[test]
+    fn models_have_their_own_options() {
+        let read = |line: &str| {
+            let arguments: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            export_options(&arguments)
+        };
+        let own = read("--town yes --quality game --texture 1024 --motions idle,walk").unwrap();
+        assert!(own.people.wanted.town);
+        assert_eq!(own.people.count, 1);
+        assert_eq!(
+            (own.model.quality, own.model.texture),
+            (Quality::Game, 1024)
+        );
+        assert_eq!(own.model.motions, [Motion::Idle, Motion::Walk]);
+        assert!(read("--motions none").unwrap().model.motions.is_empty());
+        for line in [
+            "--quality best",
+            "--texture 1000",
+            "--motions fly",
+            "--size 512",
+            "--age 5",
+        ] {
+            assert!(read(line).is_err(), "{line}");
+        }
     }
 
     #[test]
