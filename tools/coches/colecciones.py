@@ -36,18 +36,42 @@ COCHE = ((2.3, 7.6), (1.1, 2.4), (0.9, 3.0))
 ENCOGE = 0.015
 # Triángulos de cerca: por fuera, lo que se ve por las lunas, los bajos y una rueda.
 PRESUPUESTO = dict(fuera=46000, dentro=17000, bajos=2000, rueda=4500)
-# De lejos, un camión con 4.200 triángulos como un coche se queda sin ruedas y con la caja a trozos.
-LEJOS_CAMION = (3500, 8500)
 PRESUPUESTO_PATINETE = dict(fuera=22000, dentro=500, bajos=1500, rueda=4500)
 # La rueda de la Órbita mide 2 m y es casi todo el vehículo: con 4.500 se le abren cortes.
 RUEDA_GRANDE = {"monorrueda_orbita": 20000}
 # Aligerar quita a todos los materiales por igual. En el Avia las botellas gastan el presupuesto y los
 # paneles de la caja, de pocos triángulos, se deshacían: se quedan enteros.
-ENTEROS = {"camion_avia_4000": ("Tinta",)}
+ENTEROS = {"camion_avia_4000": ("Tinta",), "camion_pegaso_cisterna": ("Deposito",)}
 # Del centro del asiento a la puerta (m).
 CODO = 0.385
 CALLE = ["blanco", "gris", "azul", "antracita"]
 EPOCA = ["crema", "gris"]
+
+
+def close_tank(part):
+    """A la cisterna de leche le falta el costado: sus caras unen los centros de los dos fondos, y no los bordes."""
+    import numpy as np
+
+    pos, nor, uv, mat = part
+    spike = (np.ptp(pos[..., 0], axis=1) > 5) & (np.ptp(pos[..., 1:], axis=1).max(axis=1) < 0.05) & (mat == "Satin")
+    pts = np.unique(np.round(pos[mat == "Satin"].reshape(-1, 3), 3), axis=0)
+    pts = pts[(pts[:, 0] > pos[spike][..., 0].min()) & (pts[:, 0] < pos[spike][..., 0].max())]
+    half, middle, tall = 1.167, 2.165, 0.858
+    rim = pts[np.abs((pts[:, 1] / half) ** 2 + ((pts[:, 2] - middle) / tall) ** 2 - 1) < 0.01]
+    ends = []
+    for x in (rim[:, 0].min(), rim[:, 0].max()):
+        end = rim[np.abs(rim[:, 0] - x) < 0.01]
+        ends.append(end[np.argsort(np.arctan2((end[:, 2] - middle) / tall, end[:, 1] / half))])
+    a, b = ends
+    assert spike.sum() == 72 and len(a) == len(b) == 36 and np.abs(a - b)[:, 1:].max() < 0.005, "la cisterna no es como era"
+    a2, b2 = np.roll(a, -1, axis=0), np.roll(b, -1, axis=0)
+    new = np.concatenate([np.stack([a, b, b2], 1), np.stack([a, b2, a2], 1)]).astype(pos.dtype)
+    out = np.stack([np.zeros_like(new[..., 0]), new[..., 1] / half**2, (new[..., 2] - middle) / tall**2], -1)
+    out /= np.linalg.norm(out, axis=-1, keepdims=True)
+    back = np.einsum("ij,ij->i", np.cross(new[:, 1] - new[:, 0], new[:, 2] - new[:, 0]), out[:, 0]) < 0
+    new[back], out[back] = new[back][:, ::-1], out[back][:, ::-1]
+    old = tuple(v[~spike] for v in part)
+    return tuple(np.concatenate(v) for v in zip(old, (new, out, np.zeros((72, 3, 2)), np.full(72, "Deposito"))))
 
 
 def moderno(nombre, clase, frecuencia, *etiquetas):
@@ -456,6 +480,9 @@ def one(folder, name, out, work):
         uv[mirrored, :, 0] = 1 - uv[mirrored, :, 0]
         soup.setdefault(wheel_of(ob) or "carroceria", []).append((pos, nor, uv, names[mats]))
     soup = {k: tuple(np.concatenate(a) for a in zip(*v)) for k, v in soup.items()}
+    if name == "camion_pegaso_cisterna":
+        looks["Deposito"] = looks["Satin"]
+        soup["carroceria"] = close_tank(soup["carroceria"])
     if wrapped:
         # La célula sanitaria va completa por dentro y sus lunas no dejan verla: son dos tercios del modelo.
         cell, pos = src["acceso"], soup["carroceria"][0]
@@ -667,7 +694,7 @@ def one(folder, name, out, work):
     def finish(seat):
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "ficha.toml").write_text(ficha(cfg, src, seat))
-        cv.convert(name, dict(own=True, scale=scale, wheels=len(wheels), paint="tal cual" if lettered else None, atlas=1024, lejos=LEJOS_CAMION if cfg["clase"] == "camion" else cv.LEJOS), blend, out)
+        cv.convert(name, dict(own=True, scale=scale, wheels=len(wheels), paint="tal cual" if lettered else None, atlas=1024), blend, out)
 
     if rides:
         seat = dict(cadera=game(nodes["IK_Pelvis"]), pies=[game(nodes["IK_Pie_I"]), game(nodes["IK_Pie_D"])], sentado=nodes["IK_Pelvis"][2] - nodes["IK_Pie_I"][2] < 0.85)

@@ -92,7 +92,7 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [x] **Camiones** (2026-12-28). 26, con su peso, su tamaño y su giro. Uno de cada diez vehículos de la calle es un camión.
 - [ ] **Calles estrechas.** El tráfico no mira el ancho de la calle al elegir por dónde va un camión.
 - [ ] **Remolques.** Cinco camiones van sin el suyo: `camion_iveco_turbostar`, `camion_pegaso_troner`, `camion_volvo_forestal`, `camion_daf_xf` y `camion_mercedes_actros`. El juego no sabe engancharlos.
-- [ ] **Cisterna de leche.** A `camion_pegaso_cisterna` le falta la chapa del depósito, y ya viene así en el original.
+- [x] **Cisterna de leche** (2026-12-28). El original no trae la chapa del depósito: la pone el guion, entre los bordes de los dos fondos.
 - [x] **Patinetes y monorruedas** (2026-12-28). 26. Se va encima, se inclinan en las curvas y un golpe fuerte tira a quien lo lleva.
 - [x] **Ambulancias y camionetas** (2026-12-28). 14 y 20.
 - [ ] **Ambulancias de servicio.** Hoy circulan como un coche más: falta que acudan a los heridos.

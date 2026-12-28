@@ -141,7 +141,8 @@ OC_KTX_BIN=<carpeta>/bin python3 tools/coches/colecciones.py <carpeta descomprim
 - **Los rotulados** (policía, carreteras) llevan sus letreros en una lámina aparte, `pintura`, y no se tiñen. Los demás dibujos pequeños caben en 15 casillas: si hay más, los menores se quedan en su color medio.
 - **Las ambulancias** traen varios rótulos cada una y se usa uno, el que dice `COCHES`. Al aligerar, el dibujo se vuelve a proyectar sobre cada cara, para que las letras no se deformen. Circulan como un coche más: no acuden a emergencias.
 - **Los camiones con remolque** (cinco) van sin él: el juego no sabe engancharlo.
-- **De lejos** (a más de 55 m) un coche se queda en 4.200 triángulos y un camión, en unos 12.000 (`LEJOS_CAMION`): con menos pierde las ruedas y los paneles de la caja.
+- **A media distancia** (de 18 a 55 m) y **de lejos** (a más de 55 m) el guion quita lo que no se ve, compara la silueta con la de cerca y sube el detalle donde más falta. Los topes son `MEDIA` y `LEJOS`, en `convierte.py`. De lejos, las lunas son opacas.
+- Para rehacer solo eso en los ya convertidos: `blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py -- --lejos assets/coches/seat_ibiza`. Se pueden poner varios.
 - Si a un vehículo le faltan paneles, su carga ha gastado el presupuesto de triángulos: pon el material del panel en `ENTEROS`. Si es la rueda la que sale con cortes, dale más en `RUEDA_GRANDE`.
 - A los que se pasan de tamaño menos de un 1,5 % se les encoge ese poco.
 - Son marcas reales y no se sabe de dónde salen: licencia `privado`, solo para tu ordenador.
