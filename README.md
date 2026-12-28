@@ -95,7 +95,10 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 - [Gobernanza y contribuciones](docs/05_GOBERNANZA_Y_CONTRIBUCIONES.md)
 - [Hoja de ruta](docs/06_HOJA_DE_RUTA.md) y [registro de decisiones](docs/DECISIONES_FASE1.md)
 - [Conducción](docs/CONDUCCION.md) y [aspecto visual](docs/ASPECTO.md)
-- [Cómo se hizo Palma y guía para rehacer otra ciudad](docs/aprendizaje/palma.md)
+
+### Aprendizaje
+
+[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. De momento está [Palma](docs/aprendizaje/palma.md), con los pasos para rehacer otra ciudad.
 
 ## Licencias
 
