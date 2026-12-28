@@ -34,19 +34,22 @@ pub enum Shop {
     Guns,
 }
 
-/// Quién se queda con la tecla E: la tienda en la que estás, el encargo que te ofrecen o un minijuego.
+/// Quién se queda con la tecla E: la tienda en la que estás, el encargo que te ofrecen, un minijuego
+/// o un quiosco.
 #[derive(Resource, Debug, Default)]
 pub struct Counter {
     pub shop: Option<Shop>,
     pub offer: bool,
     /// Un minijuego al que se puede entrar desde aquí (`crate::minigames`).
     pub game: bool,
+    /// Un quiosco con periódicos (`crate::press`).
+    pub press: bool,
     row: usize,
 }
 
 impl Counter {
     pub fn takes_e(&self) -> bool {
-        self.shop.is_some() || self.offer || self.game
+        self.shop.is_some() || self.offer || self.game || self.press
     }
 }
 

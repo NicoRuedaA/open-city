@@ -6,6 +6,7 @@ pub mod city;
 pub mod delta_io;
 pub mod district;
 pub mod manifest;
+pub mod press;
 pub mod save_io;
 pub mod songs;
 

@@ -75,7 +75,7 @@ const ON_FOOT: [(&str, &str); 13] = [
     ("Rueda", "Acercar o alejar"),
     ("Mayús", "Correr"),
     ("Espacio", "Saltar"),
-    ("E", "Abrir, comprar, aceptar"),
+    ("E", "Abrir, comprar, leer, aceptar"),
     ("F", "Subir a un vehículo"),
     ("Clic izquierdo", "Dar un puñetazo"),
     ("Clic derecho o R", "Apuntar (de cerca, atracar)"),
@@ -102,7 +102,7 @@ const STROLLING: [(&str, &str); 8] = [
     ("Rueda", "Acercar o alejar"),
     ("Mayús", "Correr"),
     ("Espacio", "Saltar"),
-    ("E", "Abrir puertas, entrar en el corro"),
+    ("E", "Abrir puertas, leer, entrar en el corro"),
     ("V", "Cámara libre, para volar"),
     ("Q / E volando", "Bajar / subir"),
 ];

@@ -1,7 +1,8 @@
 //! Robar. A quien se apunta de cerca levanta las manos, suelta lo que lleva y sale corriendo. Quien
 //! cae a golpes, o muere, también deja su dinero en el suelo; se recoge pasando por encima. Los
 //! puestos de la ciudad (`[[store]]` en `city.toml`) tienen dependiente: mientras se le apunta va
-//! vaciando la caja, y en cuanto puede llama a la policía.
+//! vaciando la caja, y en cuanto puede llama a la policía. Los que además son quioscos están en
+//! `crate::press`.
 
 use crate::aura::Fighter;
 use crate::driving::KnockedDown;
@@ -130,6 +131,7 @@ fn open_stores(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
     }
     let mut paint = |r, g, b| materials.add(StandardMaterial { base_color: Color::srgb(r, g, b), perceptual_roughness: 0.85, ..default() });
     let (wood, top, red, white, dark) = (paint(0.36, 0.23, 0.14), paint(0.62, 0.50, 0.36), paint(0.70, 0.12, 0.10), paint(0.90, 0.88, 0.82), paint(0.10, 0.11, 0.12));
+    let navy = paint(0.08, 0.13, 0.24);
     let goods = [paint(0.86, 0.55, 0.10), paint(0.16, 0.42, 0.66), paint(0.30, 0.56, 0.20), paint(0.80, 0.74, 0.20)];
     for (i, store) in stores.iter().enumerate() {
         let (at, to) = (crate::city::spot(store.at, 0.0), crate::city::spot(store.towards, 0.0));
@@ -142,39 +144,47 @@ fn open_stores(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
             (Vec3::new(1.16, 1.2, 0.0), Vec3::new(0.06, 2.4, 0.06), &dark),
         ];
         let solid = boxes.iter().map(|(center, size, _)| PropBox { center: *center, size: *size, rot: Quat::IDENTITY }).collect();
-        commands.spawn((Name::new(format!("puesto {}", store.name)), Breakable::new(PropKind::Shelter, 2.5, solid), place, Visibility::default())).with_children(|c| {
+        let mut stall = commands.spawn((Name::new(format!("puesto {}", store.name)), Breakable::new(PropKind::Shelter, 2.5, solid), place, Visibility::default()));
+        if store.press {
+            stall.insert(crate::press::stand::Newsstand);
+        }
+        stall.with_children(|c| {
             let mut put = |center: Vec3, size: Vec3, rot: Quat, look: &Handle<StandardMaterial>| {
                 c.spawn((Mesh3d(meshes.add(Cuboid::from_size(size))), MeshMaterial3d(look.clone()), Transform::from_translation(center).with_rotation(rot)));
             };
             for (center, size, look) in boxes {
                 put(center, size, Quat::IDENTITY, look);
             }
-            // La caja y el género.
+            // La caja y el género; el de los quioscos lo pone `crate::press::stand`.
             put(Vec3::new(0.62, 1.13, 0.05), Vec3::new(0.36, 0.22, 0.34), Quat::IDENTITY, &dark);
-            for k in 0..8 {
+            for k in 0..if store.press { 0 } else { 8 } {
                 put(Vec3::new(-0.98 + 0.17 * k as f32, 1.08, -0.12 + 0.16 * (k % 2) as f32), Vec3::new(0.13, 0.13, 0.13), Quat::from_rotation_y(k as f32 * 0.7), &goods[(k + i) % 4]);
             }
             // Toldo a rayas, inclinado hacia el cliente.
             for k in 0..9 {
-                put(Vec3::new((k as f32 - 4.0) * 0.29, 2.42, -0.12), Vec3::new(0.29, 0.03, 1.5), Quat::from_rotation_x(-0.2), if k % 2 == 0 { &red } else { &white });
+                put(Vec3::new((k as f32 - 4.0) * 0.29, 2.42, -0.12), Vec3::new(0.29, 0.03, 1.5), Quat::from_rotation_x(-0.2), if k % 2 == 1 { &white } else if store.press { &navy } else { &red });
             }
         });
         let home = at - out * 0.72;
         let mut ped = Pedestrian::new(9_000 + i as u64, Task::Wander, WALK_SPEED);
         (ped.placed, ped.pending) = (true, false);
         let who = 40 + i * 3;
-        commands.spawn((
+        let identity = if store.press { crate::press::mask::body() } else { civilian_identity(who) };
+        let mut clerk = commands.spawn((
             Name::new(format!("dependiente {}", store.name)),
             ped,
             Busy,
             Fearless,
             Clerk { name: store.name.clone(), home: home.with_y(HALF_HEIGHT), looking: out, till: till(home, 0), next_s: 0.0, taken: 0, refill_s: 0.0 },
-            RocketboxAvatar::new(civilian_identity(who), who as u64, -HALF_HEIGHT, std::f32::consts::PI),
+            RocketboxAvatar::new(identity, who as u64, -HALF_HEIGHT, std::f32::consts::PI),
             Transform::from_translation(home.with_y(HALF_HEIGHT)).looking_to(out, Vec3::Y),
             Visibility::default(),
         ));
+        if store.press {
+            clerk.insert(crate::press::mask::Masked::default());
+        }
         // Solo en el minimapa: el puesto ya se ve.
-        commands.spawn((Name::new("marca de puesto"), Blip { letter: '$', tint: STORE_TINT, guide: false }, Transform::from_translation(at), Visibility::default()));
+        commands.spawn((Name::new("marca de puesto"), Blip { letter: if store.press { 'P' } else { '$' }, tint: STORE_TINT, guide: false }, Transform::from_translation(at), Visibility::default()));
     }
 }
 
