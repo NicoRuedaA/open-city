@@ -83,13 +83,14 @@ pub fn parcel_stream_state_hysteresis(
 }
 
 /// Distancia de un punto (x, z) global a la caja envolvente horizontal de la parcela,
-/// con altura `height_m` sobre la cota base (Fases 1–2: cota 0).
+/// con altura `height_m` sobre su base ([`city_proto::city::City::parcel_base`]).
 pub fn distance_to_parcel(p: &ParcelPlacement, cam: [f64; 3], height_m: f64) -> f32 {
     let c = p.center_m();
     let h = p.size.meters() as f64 / 2.0;
     let dx = (cam[0] - c[0]).abs() - h;
     let dz = (cam[2] - c[1]).abs() - h;
-    let dy = if cam[1] < 0.0 { -cam[1] } else { cam[1] - height_m };
+    let up = cam[1] - city_proto::city::current().parcel_base(p) as f64;
+    let dy = if up < 0.0 { -up } else { up - height_m };
     let (dx, dy, dz) = (dx.max(0.0), dy.max(0.0), dz.max(0.0));
     (dx * dx + dy * dy + dz * dz).sqrt() as f32
 }

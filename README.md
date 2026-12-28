@@ -49,7 +49,7 @@ Siempre: **Esc** pausa, **F5** guarda, **F9** carga y **F11** pone la pantalla c
 | **Encargos** | Reparto, contrarreloj y aguantar a la policía. Faltan misiones con historia |
 | **Vehículos** | Coches, taxi y autobús, con radio. Faltan motos y camiones |
 | **Ciudad** | Tráfico con semáforos, gente que reacciona, día y noche, y lluvia |
-| **Interiores** | En los edificios hechos por parcelas. Los de relleno no tienen |
+| **Interiores** | En los edificios hechos por parcelas y en las casas de una ciudad preparadas para entrar (`rooms.toml`). Los de relleno no tienen |
 | **Destrucción** | Los edificios por parcelas pierden muros y se derrumban. En los de relleno solo se rompen las fachadas preparadas para ello |
 | **Minijuegos** | Uno, de ritmo: «Farmear aura» |
 | **Modo turista** | Recorrer la ciudad a pie o con cámara libre (V), sin policía, armas ni daño, y sin tocar la partida |
@@ -100,5 +100,5 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 ## Licencias
 
 - **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use.
-- **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`.
+- **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`. Las ciudades hechas con OpenStreetMap van con `ODbL-1.0`.
 - **Modelos, texturas y sonido incluidos:** cada conjunto tiene la suya, y no todos se pueden reutilizar libremente. Los de `assets/meshy`, por ejemplo, dependen de las condiciones de Meshy. Antes de usar algo fuera del juego, consulta [FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md), [CREDITS.md](CREDITS.md) y el archivo de créditos o licencia de su carpeta.

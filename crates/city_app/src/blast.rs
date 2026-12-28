@@ -439,7 +439,7 @@ fn break_landed_panels(
             // Su origen está en el pie: cuenta lo tumbado que va.
             (t.rotation * Vec3::Y).y < 0.3 || fall.0 > 3.0
         } else {
-            t.translation.y < 0.9 || (fall.0 > 0.6 && v.0.y > -1.0)
+            t.translation.y < crate::city::ground(t.translation) + 0.9 || (fall.0 > 0.6 && v.0.y > -1.0)
         };
         if landed || fall.0 > 4.0 {
             hits.write(city_stream::RubbleHit {
@@ -528,11 +528,12 @@ fn fall_in_water(
         let pieces = crate::city::current().zones.iter().flat_map(|z| z.pieces());
         pieces.filter_map(|p| if let city_proto::city::Piece::Monument { at, .. } = p { Some(Vec2::from(*at)) } else { None }).collect()
     });
+    let surface = |p: Vec3| crate::city::ground(p) + LEVEL_M;
     let inside = |p: Vec3| ponds.iter().any(|c| ((p.xz() - *c) / city_render::plaza::POND_HALF).length_squared() < 1.0);
     let dt = time.delta_secs();
     for (t, v, mass) in &bodies {
         let p = t.translation;
-        if v.0.y < -1.2 && p.y - 0.2 <= LEVEL_M && p.y - 0.2 - v.0.y * dt > LEVEL_M && inside(p) {
+        if v.0.y < -1.2 && inside(p) && p.y - 0.2 <= surface(p) && p.y - 0.2 - v.0.y * dt > surface(p) {
             let mass = mass.map_or(20.0, |m| m.0);
             splashes.write(Splash { pos: p, strength: (0.25 + (mass * -v.0.y / 2500.0).sqrt()).min(1.2) });
         }
@@ -540,7 +541,7 @@ fn fall_in_water(
     *step -= dt;
     if let Ok((t, v)) = player.single()
         && *step <= 0.0
-        && t.translation.y < 1.3
+        && t.translation.y < surface(t.translation) + 1.0
         && v.0.xz().length() > 0.6
         && inside(t.translation)
     {
@@ -864,7 +865,8 @@ fn burst_leaves(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3
         let bx = b.boxes[i as usize % b.boxes.len()];
         let r = |k: u32| noise(t.translation, i * 11 + k);
         let local = (Vec3::new(r(0), r(1), r(2)) - 0.5) * bx.size;
-        let pos = t.transform_point(bx.center + bx.rot * local).max(Vec3::new(f32::MIN, 0.1, f32::MIN));
+        let pos = t.transform_point(bx.center + bx.rot * local);
+        let pos = pos.with_y(pos.y.max(crate::city::ground(pos) + 0.1));
         let twig = i % 7 == 0;
         let out = (dir * 0.7 + (Vec3::new(r(3), r(4), r(5)) - 0.5) * 1.6 + Vec3::Y * 0.5) * (2.0 + speed.min(9.0)) * (0.4 + r(6));
         commands.spawn((

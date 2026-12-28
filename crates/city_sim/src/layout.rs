@@ -101,9 +101,22 @@ impl Layout {
         lane.kind == LaneKind::Road && (a.axis[0][0]..=a.axis[a.axis.len() - 1][0]).contains(&p[0]) && ((p[1] - self.axis(p[0])) * self.heading(p[0]).x).abs() < a.half_width
     }
 
-    /// Contorno de un tramo de mediana, con las puntas en semicírculo.
+    /// Contorno de un tramo de mediana, con las puntas en semicírculo. Se dobla donde lo hace el eje.
     pub fn island(&self, [x0, x1]: [f32; 2], half: f32) -> Vec<Vec2> {
         let median = self.avenue.as_ref().map_or(0.0, |a| a.half_median);
+        // Esquinas del eje dentro del tramo, con lo que hay que apartarse de ellas hacia el sur.
+        let bends: Vec<(Vec2, Vec2)> = self
+            .avenue
+            .iter()
+            .flat_map(|a| a.axis.windows(3))
+            .map(|w| [Vec2::from(w[0]), w[1].into(), w[2].into()])
+            .filter(|[_, p, _]| (x0 + median..x1 - median).contains(&p.x))
+            .map(|[a, p, b]| {
+                let (n, m) = ((p - a).normalize().perp(), (b - p).normalize().perp());
+                let mid = (n + m).normalize();
+                (p, mid * (half / mid.dot(n)))
+            })
+            .collect();
         let mut out = Vec::new();
         for (x, sign) in [(x1, 1.0f32), (x0, -1.0)] {
             let d = self.heading(x) * sign;
@@ -111,6 +124,11 @@ impl Layout {
             for k in 0..=8 {
                 let a = (k as f32 / 8.0 - 0.5) * std::f32::consts::PI;
                 out.push(c + d * half * a.cos() + d.perp() * half * a.sin());
+            }
+            if sign > 0.0 {
+                out.extend(bends.iter().rev().map(|(p, off)| p + off));
+            } else {
+                out.extend(bends.iter().map(|(p, off)| p - off));
             }
         }
         out
@@ -207,7 +225,8 @@ impl Layout {
         }
         let graph = LaneGraph::of(zone);
         let kerbs: Vec<Vec<Vec2>> = self.blocks.iter().cloned().chain(self.islands()).collect();
-        for lane in &graph.lanes {
+        // Los que van por debajo del suelo no tienen bordillos: los mira el revisor de ciudades.
+        for lane in graph.lanes.iter().filter(|l| !l.below) {
             // En los giros se deja que la rueda roce el bordillo.
             let need = if lane.kind == LaneKind::Road { 0.95 } else { 0.7 };
             let worst = (0..=(lane.length / 0.5) as usize)

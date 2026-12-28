@@ -203,7 +203,7 @@ pub fn rejoin_traffic(
             continue;
         }
         let Some(i) = sim.index_of(id) else { continue };
-        let (c, d) = sim.pose(&sim.vehicles[i]);
+        let ((c, d), lane) = (sim.pose(&sim.vehicles[i]), sim.graph.lane(sim.vehicles[i].lane));
         for (part, orig) in &dmg.parts {
             if let Ok(mut p) = parts.get_mut(*part) {
                 *p = orig.with_translation(orig.translation + Vec3::Y * stolen.0);
@@ -225,7 +225,7 @@ pub fn rejoin_traffic(
                 Collider::cuboid(k.size.x, k.size.y, k.size.z),
                 LinearVelocity::ZERO,
                 AngularVelocity::ZERO,
-                Transform::from_xyz(c[0], k.y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+                crate::traffic::ride(lane, c, d, k.y),
             ));
     }
 }

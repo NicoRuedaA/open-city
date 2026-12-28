@@ -27,3 +27,22 @@ pub fn tyre_smoke(time: Res<Time>, mut commands: Commands, mut wait: Local<f32>,
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// El humo se queda sobre el suelo que le dicen, sin preguntar a ninguna ciudad.
+    #[test]
+    fn smoke_stays_above_the_given_ground() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, PuffPlugin { ground: |_| 5.0 }))
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(16)))
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<Assets<city_render::destruction::PuffMaterial>>();
+        let puff = app.world_mut().spawn((Puff::new(Vec3::ZERO, 0.3, 1.0, 2.0, [1.0; 3], 0.3), Transform::default(), Visibility::default())).id();
+        (0..3).for_each(|_| app.update());
+        assert!(app.world().get::<Transform>(puff).unwrap().translation.y > 5.2);
+    }
+}

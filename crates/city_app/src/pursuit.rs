@@ -320,7 +320,7 @@ fn join_chase(
 pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u8, at: Transform, speed_ms: f32) {
     let seed = at.translation.x.to_bits() as usize;
     let spec = visual.fit(patrol_spec(level), &crate::police::patrol_groups(level), seed);
-    let mut car = PoliceCar::sent(u32::MAX, crate::city::zone(at.translation), xz(at.translation));
+    let mut car = PoliceCar::sent(u32::MAX, crate::city::net(at.translation), xz(at.translation));
     car.physical = true;
     commands
         .spawn((
@@ -331,7 +331,7 @@ pub(crate) fn spawn_patrol(commands: &mut Commands, visual: &CarVisual, level: u
             VehicleDamage::default(),
             StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
             LinearVelocity(at.rotation * Vec3::NEG_Z * speed_ms),
-            at.with_translation(at.translation.with_y(spec.rest_y_m)),
+            crate::city::parked(at.translation, at.rotation * Vec3::NEG_Z, spec.rest_y_m, crate::city::AXLE_M),
             Visibility::default(),
         ))
         .with_children(|p| visual.spawn(p, level, seed));
@@ -441,10 +441,10 @@ fn way_in(sim: &TrafficSim, cam: &Transform, prey: &Body, taken: &[Vec3]) -> Opt
     for l in sim.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 16.0) {
         for k in 1..(l.length / 14.0) as i32 {
             let (p, d) = l.pose_at(k as f32 * 14.0);
-            let (at, dir) = (Vec3::new(p[0], 0.0, p[1]), Vec3::new(d[0], 0.0, d[1]));
-            let to = flat(prey.at) - at;
+            let (at, dir) = (crate::city::on_lane(l, p), Vec3::new(d[0], 0.0, d[1]));
+            let to = flat(prey.at - at);
             let far = to.length();
-            if !(50.0..100.0).contains(&far) || !unseen(cam, at.with_y(1.0)) || taken.iter().any(|t| flat(*t).distance(at) < 12.0) {
+            if !(50.0..100.0).contains(&far) || !unseen(cam, crate::city::on_ground(at, 1.0)) || taken.iter().any(|t| flat(*t - at).length() < 12.0) {
                 continue;
             }
             // Que venga hacia ti, y mejor desde donde vas.
@@ -491,7 +491,7 @@ fn drive(
     let mates: Vec<(Entity, Vec3)> = cars.iter().map(|c| (c.0, c.3.translation)).collect();
     for (e, mut p, mut car, mut t, mut vel, mut spin, vehicle, mut intent, mut spec) in &mut cars {
         // Va donde está: al cruzar de barrio cambian la red de calles y la de aceras.
-        car.sim = crate::city::zone(t.translation);
+        car.sim = crate::city::net(t.translation);
         if level > 0 && p.level != level {
             p.level = level;
             let next = patrol_spec(level).sized(spec.size_m.x, spec.size_m.z);
@@ -537,10 +537,10 @@ fn drive(
         let behind = hunting && !leaving && (gap > LOST_M || p.stuck_s > 1.5) && cam.single().is_ok_and(|c| unseen(c, me.at));
         p.lost_s = if behind { p.lost_s + dt } else { 0.0 };
         if p.lost_s > LOST_S
-            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::zone(goal.at)], c, &goal, &taken))
+            && let Some((at, dir)) = cam.single().ok().and_then(|c| way_in(&traffic.0[crate::city::net(goal.at)], c, &goal, &taken))
         {
-            t.translation = at.with_y(spec.rest_y_m + 0.05);
-            t.rotation = Quat::from_rotation_y((-dir.x).atan2(-dir.z));
+            let place = crate::city::parked(at, dir, spec.rest_y_m + 0.05, crate::city::AXLE_M);
+            (t.translation, t.rotation) = (place.translation, place.rotation);
             // También en el motor físico: si no, la suspensión empuja durante un paso desde el
             // sitio antiguo y el coche sale volando.
             commands.entity(e).insert((Position(t.translation), Rotation(t.rotation)));
@@ -568,7 +568,7 @@ fn drive(
                 p.route_in_s = ROUTE_S;
                 // Quien corta el paso apunta a donde vas a estar.
                 let lead = if hunting && Role::pick(p.order) != Role::Ram { (gap / 30.0).min(2.5) } else { 0.6 };
-                p.route = sim.road_route(xz(me.at), xz(me.fwd), xz(goal.at + flat(goal.vel) * lead), ROUTE_AHEAD_M).unwrap_or_default();
+                p.route = sim.road_route_from((xz(me.at), crate::city::is_below(me.at)), xz(me.fwd), (xz(goal.at + flat(goal.vel) * lead), crate::city::is_below(goal.at)), ROUTE_AHEAD_M).unwrap_or_default();
             }
             // Los puntos ya pasados sobran.
             while p.route.len() > 1 {

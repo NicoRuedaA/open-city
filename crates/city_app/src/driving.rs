@@ -176,6 +176,11 @@ impl KnockedDown {
         self.floor_y - 0.15
     }
 
+    /// Lo que ha subido o bajado el suelo de la calle desde donde cayó.
+    pub fn climbed(&self, at: Vec3) -> f32 {
+        crate::city::ground(at) - crate::city::ground(self.start)
+    }
+
     /// Otro golpe estando ya caído: tarda más en levantarse y, si es fuerte
     /// (una explosión), vuelve a salir despedido.
     pub fn again(&mut self, vel: Vec3) {
@@ -273,9 +278,11 @@ pub fn steal_car(
     let pose = sim.pose(&sim.vehicles[i]);
     let d = pose.1;
     sim.remove(id as u32);
-    let nt = t.with_translation(t.translation.with_y(spec.rest_y_m));
+    // Lo que hay del suelo a su origen, medido como lo pone el tráfico ([`crate::traffic::ride`]).
+    let y = t.translation.y - crate::city::parked(t.translation, t.rotation * Vec3::NEG_Z, 0.0, crate::city::AXLE_M).translation.y;
+    let nt = t.with_translation(t.translation + Vec3::Y * (spec.rest_y_m - y));
     commands.entity(e).insert((
-        StolenCar(spec.rest_y_m - t.translation.y),
+        StolenCar(spec.rest_y_m - y),
         VehicleDamage::default(),
         spec.body(),
         LinearVelocity(Vec3::new(d[0], 0.0, d[1]) * v),
@@ -723,7 +730,7 @@ fn knocked_down(
             // Contra una pared se para: antes la atravesaba.
             let flat = kd.vel.with_y(0.0);
             if let (Some(spatial), Ok(dir)) = (&spatial, Dir3::new(flat)) {
-                let from = t.translation.with_y(kd.base_y.max(t.translation.y));
+                let from = t.translation.with_y((kd.base_y + kd.climbed(t.translation)).max(t.translation.y));
                 let solid = |e: Entity| walls.get(e).is_ok_and(|b| *b == RigidBody::Static);
                 if spatial.cast_ray_predicate(from, dir, flat.length() * dt + 0.35, true, &avian3d::prelude::SpatialQueryFilter::default(), &solid).is_some() {
                     kd.vel = Vec3::Y * kd.vel.y.min(0.0);
@@ -731,7 +738,7 @@ fn knocked_down(
             }
             t.translation += kd.vel * dt;
             t.rotation *= Quat::from_rotation_x(kd.spin * dt);
-            let floor = kd.floor_y;
+            let floor = kd.floor_y + kd.climbed(t.translation);
             if t.translation.y <= floor {
                 t.translation.y = floor;
                 kd.airborne = false;
@@ -754,7 +761,7 @@ fn knocked_down(
                     Name::new("sangre en el suelo"),
                     BloodStain,
                     city_render::destruction::Scorch { radius_m: 0.85, seed: (under.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
-                    Transform::from_xyz(under.x, kd.floor_y - 0.15 + 0.02, under.z).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                    Transform::from_xyz(under.x, kd.ground_y() + kd.climbed(under) + 0.02, under.z).with_rotation(crate::city::tilt(under) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                     Visibility::default(),
                 ));
             }
@@ -781,7 +788,7 @@ fn knocked_down(
             .map(|c| (t.translation - c).with_y(0.0).normalize_or_zero())
             .filter(|a| *a != Vec3::ZERO)
             .unwrap_or_else(|| (t.translation - kd.start).with_y(0.0).normalize_or_zero());
-        t.translation.y = kd.base_y;
+        t.translation.y = kd.base_y + kd.climbed(t.translation);
         t.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, away);
         commands.entity(e).remove::<KnockedDown>();
         commands.entity(e).insert(HitCooldown(3.0));
@@ -893,8 +900,8 @@ pub(crate) fn drive_demo(
     // pasar: el coche robado ya va en su carril).
     let mut steer = 0.0;
     if let Some(traffic) = traffic.as_deref() {
-        let sim = &traffic.0[crate::city::zone(ct.translation)];
-        if let Some((lane, s, _)) = sim.nearest_road_point([ct.translation.x, ct.translation.z]) {
+        let sim = &traffic.0[crate::city::net(ct.translation)];
+        if let Some((lane, s, _)) = sim.nearest_road_point_from([ct.translation.x, ct.translation.z], crate::city::is_below(ct.translation)) {
             let lane = sim.graph.lane(lane);
             let (p, d) = lane.pose_at((s + 16.0).min(lane.length));
             let target = Vec3::new(p[0], ct.translation.y, p[1]);

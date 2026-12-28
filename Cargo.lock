@@ -2577,6 +2577,7 @@ dependencies = [
  "rand_chacha",
  "rerecast",
  "thiserror 2.0.21",
+ "toml",
  "xxhash-rust",
 ]
 

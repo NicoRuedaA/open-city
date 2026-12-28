@@ -96,7 +96,7 @@ Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, gu
 - [ ] Probar con un mando de verdad
 - [ ] Oír el motor, las ruedas y los golpes, y decir si el volumen está bien (`efectos/src/sound.rs`)
 - [ ] Probar los botones «Abrir en Blender» y «Abrir carpeta»
-- [ ] Conductor visible, con un NPC propio por defecto para ver cómo queda dentro. Espera a que el movimiento de las personas esté en el generador de NPC ([tools/npcs](../tools/npcs/README.md), «Pendiente»). El generador no viene aquí: solo sus personas ya hechas
+- [ ] Conductor visible, con un NPC propio por defecto para ver cómo queda dentro. Espera a la carpeta `npcs/`, que tendrá el generador y todo el movimiento de las personas ([tools/npcs](../tools/npcs/README.md), «Pendiente»). Aquí solo se usan sus personas ya hechas
 
 El tráfico y la gente no van aquí: son otro módulo.
 

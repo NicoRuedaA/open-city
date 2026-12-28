@@ -1,0 +1,22 @@
+# Por dónde pasea la gente entre el muelle y el Paseo de Pereda. Cada paseo es cerrado: del último
+# punto se vuelve al primero.
+
+[[route]]
+name = "Muelle de la Grúa"
+walkers = 10
+points = [[548.0, 236.0], [574.0, 221.0], [592.0, 205.0], [610.0, 199.0], [590.0, 196.0], [604.0, 176.0], [650.0, 156.0], [596.0, 180.0], [566.0, 208.0]]
+
+[[route.pause]]
+point = 3
+seconds = 8.0
+facing_deg = 110.0
+
+[[route]]
+name = "Embarcadero"
+walkers = 8
+points = [[660.0, 144.0], [676.0, 128.0], [696.0, 126.0], [700.0, 112.0], [760.0, 108.0], [700.0, 110.5], [676.0, 126.0], [656.0, 142.0]]
+
+[[route]]
+name = "Paseo de Pereda"
+walkers = 10
+points = [[570.0, 84.5], [611.0, 76.0], [641.0, 76.0], [644.0, 74.0], [730.0, 65.0], [569.5, 83.5]]

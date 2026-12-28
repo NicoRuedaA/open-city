@@ -311,13 +311,17 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
          ## Índice\n1. Licencias\n2. Ciudades\n\n\
          ## 1. Licencias\n\
          - CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode\n\
-         - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))\n\n\
+         - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))\n\
+         - ODbL-1.0: https://opendatacommons.org/licenses/odbl/1-0/ (datos de OpenStreetMap: citar a sus colaboradores y compartir igual los datos derivados)\n\n\
          ## 2. Ciudades\n",
     );
     for (city, parcels) in &towns {
         let esc = |x: &str| x.replace('|', "\\|");
         let f = &city.file;
         s.push_str(&format!("\n### {} (`{}`)\n{}. Licencia {}. {}.\n\n", f.name, city.id, f.authors.join(", "), f.license, f.provenance.trim_end_matches('.')));
+        if parcels.is_empty() {
+            continue;
+        }
         s.push_str("| Parcela | Autores | Licencia | Procedencia |\n| :--- | :--- | :--- | :--- |\n");
         for (folder, m) in parcels {
             s.push_str(&format!("| `{folder}` | {} | {} | {} |\n", esc(&m.authors.join(", ")), m.license, esc(&m.provenance)));
@@ -329,7 +333,8 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. \
              Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; \
              detalle en `docs/FUENTES_Y_LICENCIAS.md`.\n\
-             - OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).\n",
+             - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia \
+             `ODbL-1.0`; las demás no llevan nada suyo.\n",
         );
     }
     if root.join("assets/meshy/manifiesto.json").exists() {

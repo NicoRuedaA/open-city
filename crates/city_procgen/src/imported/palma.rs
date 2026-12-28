@@ -1256,7 +1256,8 @@ mod tests {
         // Los límites del validador, en todas las parcelas de todas las ciudades instaladas.
         let mut over = Vec::new();
         let mut seen = 0;
-        let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).unwrap().flatten();
+        // Una ciudad puede no tener parcelas: solo modelos.
+        let parcels = |city: String| std::fs::read_dir(city_proto::city::cities_dir().join(city).join("parcels")).into_iter().flatten().flatten();
         for entry in city_proto::city::installed().into_iter().flat_map(parcels) {
             let name = entry.path().display().to_string();
             let text = std::fs::read_to_string(entry.path().join("manifest.toml")).unwrap();

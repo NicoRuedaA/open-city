@@ -112,7 +112,7 @@ La regla que más condiciona una ciudad es la licencia de sus datos: el proyecto
 
 **Qué no da el Catastro:** distribución interior, aspecto de fachada, carriles, arbolado ni mobiliario. En Palma, los interiores son inventados y lo demás se dibujó a mano.
 
-> ⚠️ Desde el 28/12 se admite OpenStreetMap en las ciudades que se publiquen enteras con licencia ODbL-1.0 y citen a sus colaboradores. Santander es la primera. El cambio está escrito en su copia de trabajo, todavía sin unir a la rama principal.
+> ⚠️ Desde el 28/12 se admite OpenStreetMap en las ciudades que se publiquen enteras con licencia ODbL-1.0 y citen a sus colaboradores. Santander, todavía en su copia de trabajo, es la primera. La norma está en [CIUDADES.md](../CIUDADES.md), apartado 11.
 
 ## 5. Proceso de generación
 
@@ -380,8 +380,7 @@ Palma se juega entera, pero no está cerrada: quedan defectos anotados y cinco d
 1. ¿Cuándo se comparte Palma y con qué contenido? Hoy está excluida de git de forma temporal, sin fecha.
 2. ¿Quién tendrá acceso al repositorio? El 27/12 seguía siendo privado.
 3. ¿Qué se hace con los coches y la música de origen comercial antes de publicar? No están en git, pero sí en el equipo de desarrollo.
-4. ¿Se une a la rama principal la norma que admite OpenStreetMap por ciudad? Hoy `docs/CIUDADES.md` todavía lo prohíbe.
-5. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
+4. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
 
 ## 11. Referencias
 

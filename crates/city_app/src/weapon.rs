@@ -1169,8 +1169,9 @@ fn step_projectiles(
             }
         }
         let next = from + step;
-        if hit.is_none() && next.y <= 0.16 {
-            hit = Some(next.with_y(0.16));
+        let floor = crate::city::ground(next) + 0.16;
+        if hit.is_none() && next.y <= floor {
+            hit = Some(next.with_y(floor));
         }
         if let Some(pos) = hit {
             commands.entity(e).despawn();
@@ -1213,10 +1214,10 @@ fn step_projectiles(
                         &SpatialQueryFilter::from_excluded_entities([e]),
                     )
                 })
-                .map_or(0.0, |h| pos.y + 6.0 - h.distance);
+                .map_or(crate::city::ground(scorch_xz), |h| pos.y + 6.0 - h.distance);
             // Solo si el rayo llega al suelo de verdad: sobre un balcón
             // o escombro quedaba una mancha flotando a media altura.
-            if ground_y < 0.6 {
+            if ground_y < crate::city::ground(scorch_xz) + 0.6 {
                 commands.spawn((
                     Name::new("quemado en el suelo"),
                     Scorch {
@@ -1227,7 +1228,7 @@ fn step_projectiles(
                         color: [0.035, 0.030, 0.026],
                     },
                     Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
-                        .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                        .with_rotation(crate::city::tilt(scorch_xz) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                     Visibility::default(),
                 ));
             }
@@ -1419,8 +1420,8 @@ pub(crate) fn spawn_blast_fx(
     for (delay, life, radius, alpha) in [(0.0, 0.9, 16.0, 0.72), (0.14, 1.05, 12.0, 0.5)] {
         commands.spawn((
             Shockwave::new(delay, life, radius, alpha, [0.60, 0.52, 0.42]),
-            Transform::from_xyz(pos.x, 0.14, pos.z)
-                .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            Transform::from_translation(crate::city::on_ground(pos, 0.14))
+                .with_rotation(crate::city::tilt(pos) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
             Visibility::default(),
         ));
     }
@@ -1429,7 +1430,7 @@ pub(crate) fn spawn_blast_fx(
         let a = i as f32 / 18.0 * std::f32::consts::TAU + rng.range(-0.14, 0.14);
         let dir = Vec3::new(a.cos(), 0.0, a.sin());
         let (mut puff, tf) = Puff::dust(
-            Vec3::new(pos.x, 0.5, pos.z) + dir * 0.9,
+            crate::city::on_ground(pos + dir * 0.9, 0.5),
             dir * rng.range(4.5, 7.5) + Vec3::Y * 0.35,
             rng.range(1.6, 2.4),
             [0.68, 0.59, 0.48],
@@ -1497,8 +1498,9 @@ fn step_fx(
         spark.vel.y -= 9.8 * dt;
         spark.vel *= (-0.9 * dt).exp();
         t.translation += spark.vel * dt;
-        if t.translation.y < 0.03 {
-            t.translation.y = 0.03;
+        let floor = crate::city::ground(t.translation) + 0.03;
+        if t.translation.y < floor {
+            t.translation.y = floor;
             spark.vel *= Vec3::new(0.6, -0.35, 0.6);
         }
         // Trazo a lo largo de la velocidad, más corto cuanto más despacio.

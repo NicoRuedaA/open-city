@@ -76,7 +76,8 @@ impl Plugin for EffectsPlugin {
             .insert_resource(Speakers(!script::active() || std::env::var("CE_SONIDO").is_ok_and(|v| v == "1")))
             .init_resource::<Heard>()
             .add_message::<Bump>()
-            .add_plugins((smoke::PuffPlugin, NitroPlugin))
+            // Aquí no hay ciudad: el suelo es la explanada.
+            .add_plugins((smoke::PuffPlugin { ground: |_| 0.0 }, NitroPlugin))
             .add_systems(Startup, setup)
             .add_systems(Update, (lead, smoke::tyre_smoke.run_if(|view: Res<View>| view.smoke), loops, bumps, quiet, remember));
     }

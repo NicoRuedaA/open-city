@@ -282,12 +282,12 @@ impl Me<'_, '_> {
             self.driving.0 = None;
             *vis = Visibility::Inherited;
             commands.entity(pe).remove::<(RigidBodyDisabled, ColliderDisabled)>();
-            pt.translation = Vec3::new(d.pos[0], d.pos[1] + 0.5, d.pos[2]);
+            pt.translation = above_ground(d.pos.into(), 0.0) + Vec3::Y * 0.5;
             pt.rotation = Quat::from_rotation_y(d.cam_yaw);
             if let Some(mut vel) = vel {
                 vel.0 = Vec3::ZERO;
             }
-            if d.pos[1] > UPSTAIRS_M {
+            if d.pos[1] > crate::city::ground(d.pos.into()) + UPSTAIRS_M {
                 commands.insert_resource(Landing { at: pt.translation, waited_s: 0.0 });
             }
         }
@@ -311,7 +311,7 @@ impl Me<'_, '_> {
             if let Some(old) = self.mine.0.filter(|e| self.cars.contains(*e)) {
                 commands.entity(old).despawn();
             }
-            let (e, stock) = park_car(commands, looks, materials, c.stock, c.look, c.real.as_deref(), Vec3::from(c.pos).max(Vec3::new(f32::MIN, 0.02, f32::MIN)), Vec3::new(c.dir[0], 0.0, c.dir[1]).normalize_or(Vec3::NEG_Z));
+            let (e, stock) = park_car(commands, looks, materials, c.stock, c.look, c.real.as_deref(), above_ground(c.pos.into(), 0.02), Vec3::new(c.dir[0], 0.0, c.dir[1]).normalize_or(Vec3::NEG_Z));
             let (mut spec, mut dmg) = (stock, VehicleDamage::at(c.health));
             fit(commands, e, Tuned { stock, parts: c.parts }, &mut spec, &mut dmg, c.flat);
             commands.entity(e).insert((spec, dmg));
@@ -320,6 +320,12 @@ impl Me<'_, '_> {
         self.alert.0.level = d.alert_level;
         self.alert.0.last_position = d.alert_pos;
     }
+}
+
+/// Una partida de antes de que la ciudad tuviera cuestas trae alturas de suelo llano: nada queda
+/// enterrado, como poco a `y` metros del suelo.
+fn above_ground(p: Vec3, y: f32) -> Vec3 {
+    p.with_y(p.y.max(crate::city::ground(p) + y))
 }
 
 /// Por encima de esta altura (m) hace falta el suelo de un edificio para no caerse.

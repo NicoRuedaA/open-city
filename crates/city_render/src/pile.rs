@@ -87,7 +87,7 @@ pub fn join_still_debris(
     for key in now {
         piles.grow.remove(&key);
         let Some(cell) = piles.cells.get_mut(&key) else { continue };
-        let origin = Vec3::new((key.0 as f32 + 0.5) * CELL_M, 0.0, (key.1 as f32 + 0.5) * CELL_M);
+        let origin = crate::destruction::on_ground((key.0 as f32 + 0.5) * CELL_M, (key.1 as f32 + 0.5) * CELL_M);
         let mut bufs = [MeshBuf::default(), MeshBuf::default()];
         for e in &cell.members {
             let Ok((t, d, shard, mut vis)) = debris.get_mut(*e) else { continue };

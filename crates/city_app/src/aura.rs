@@ -15,7 +15,7 @@
 //! `OC_AURA=impasible`, solo para rodar: hacen el «six seven» a la vez sin parar y no se
 //! asustan. A ellos y al corro no les pasa nada. Con `voladores`, a ellos sí: salen por los aires.
 
-use crate::city::{current, spot};
+use crate::city::{current, on_ground, spot};
 use crate::driving::KnockedDown;
 use crate::pedestrian::Panic;
 use crate::rocketbox::{Dance, RocketboxAvatar, RocketboxPed};
@@ -42,7 +42,7 @@ pub fn center() -> Vec3 {
 
 /// Hacia donde queda abierto el corro: por ahí llega el jugador.
 pub(crate) fn open() -> Vec3 {
-    current().file.show.as_ref().and_then(|s| spot(s.open, 0.0).try_normalize()).unwrap_or(Vec3::Z)
+    current().file.show.as_ref().and_then(|s| Vec3::new(s.open[0], 0.0, s.open[1]).try_normalize()).unwrap_or(Vec3::Z)
 }
 
 const BEAT_S: f32 = 0.5;
@@ -92,7 +92,7 @@ impl Fighter {
     pub fn place(self) -> Vec3 {
         // En la línea que ve de lado quien llega por el hueco del corro.
         let along = Vec3::new(open().z, 0.0, -open().x);
-        center() + along * [-APART_M, APART_M][self as usize]
+        on_ground(center() + along * [-APART_M, APART_M][self as usize], 0.01)
     }
     /// Cómo sale volando al rodar (`OC_AURA=voladores`): dando volteretas hacia quien disparó.
     pub fn flight(self) -> crate::pedestrian::Launched {
@@ -251,7 +251,7 @@ pub fn audience() -> Vec<Vec3> {
             let turn = back + (k as f32 / (AUDIENCE - 1) as f32 - 0.5) * 230f32.to_radians();
             // Nadie hace un círculo perfecto.
             let r = AUDIENCE_M + [0.0, 0.5, -0.2, 0.3][k % 4];
-            center() + Vec3::new(turn.sin(), 0.0, turn.cos()) * r
+            on_ground(center() + Vec3::new(turn.sin(), 0.0, turn.cos()) * r, 0.01)
         })
         .collect()
 }

@@ -246,7 +246,7 @@ fn grab_keys(
 
 /// Dónde baila quien juega: entre los dos, un paso por delante.
 fn stage_spot() -> Vec3 {
-    center() + open() * 0.55
+    crate::city::on_ground(center() + open() * 0.55, 0.01)
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]

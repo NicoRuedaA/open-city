@@ -3,7 +3,7 @@
 //! cercano para a los coches y a las personas.
 
 use super::Builder;
-use city_proto::city::{Rect, Skyline};
+use city_proto::city::{Rect, Sea, Skyline};
 use crate::shape::{chance, linear, Shape};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
@@ -146,13 +146,19 @@ fn house(walls: &mut Shape, plain: &mut Shape, tf: Transform, w: f32, d: f32, fl
     }
 }
 
-/// Suelo hasta el horizonte y, si la ciudad los pide, casas y montes.
-pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>) {
-    let mut ground = Shape::default();
-    let g = 2600.0;
-    ground.quad([Vec3::new(-g, -0.14, g), Vec3::new(g, -0.14, g), Vec3::new(g, -0.14, -g), Vec3::new(-g, -0.14, -g)], None, [1.0; 3]);
-    let tiles = b.pal.baldosa.clone();
-    b.backdrop(tiled(ground), &tiles);
+/// Suelo o mar hasta el horizonte y, si la ciudad los pide, casas y montes.
+pub(super) fn skyline(b: &mut Builder, view: Option<&Skyline>, sea: Option<&Sea>) {
+    if let Some(sea) = sea {
+        // El mar pasa por debajo de la ciudad: que no inunde los pasos inferiores.
+        let holes: Vec<_> = b.city.tunnels.iter().flat_map(|t| t.sections().map(|i| t.quad(i, 0.3))).collect();
+        b.commands.spawn((super::PlazaPiece, crate::scenic::sea(b.meshes, b.materials, b.assets, sea.level, &holes)));
+    } else {
+        let mut ground = Shape::default();
+        let g = 2600.0;
+        ground.quad([Vec3::new(-g, -0.14, g), Vec3::new(g, -0.14, g), Vec3::new(g, -0.14, -g), Vec3::new(-g, -0.14, -g)], None, [1.0; 3]);
+        let tiles = b.pal.baldosa.clone();
+        b.backdrop(tiled(ground), &tiles);
+    }
     let Some(view) = view else { return };
     let corners = |[x0, z0, x1, z1]: Rect| (Vec2::new(x0, z0), Vec2::new(x1, z1));
     let (built, reach) = (corners(view.built), corners(view.reach));

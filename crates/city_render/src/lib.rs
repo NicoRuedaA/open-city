@@ -8,6 +8,7 @@ pub mod car_models;
 pub mod batch;
 pub mod decal;
 pub mod destruction;
+pub mod drape;
 pub mod facade_materials;
 pub mod glass;
 pub mod interior;
@@ -21,6 +22,7 @@ pub mod polyhaven;
 pub mod district;
 pub mod roads;
 mod rooms;
+pub mod scenic;
 pub mod rubble;
 pub mod reflections;
 pub mod speed_blur;
@@ -37,11 +39,14 @@ use city_stream::{
 
 /// Las bocanadas de humo, polvo y fuego ([`destruction::Puff`]), sin nada más de la ciudad: también las
 /// usa car-editor.
-pub struct PuffPlugin;
+pub struct PuffPlugin {
+    /// Altura del suelo bajo un punto. Quien no tiene ciudad dice la suya: preguntar por la ciudad la abre.
+    pub ground: fn(Vec3) -> f32,
+}
 
 impl Plugin for PuffPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<destruction::FxAssets>();
+        app.init_resource::<destruction::FxAssets>().insert_resource(destruction::PuffGround(self.ground));
         // En los tests no hay gráfica: sin ella no se registra el material.
         if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
             bevy::asset::embedded_asset!(app, "puff.wesl");
@@ -60,7 +65,7 @@ pub struct CityRenderPlugin;
 impl Plugin for CityRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<destruction::FxLimits>();
-        app.add_plugins(PuffPlugin);
+        app.add_plugins(PuffPlugin { ground: destruction::ground });
         app.init_resource::<pile::Piles>().add_systems(
             Update,
             pile::join_still_debris.run_if(resource_exists::<Assets<Mesh>>.and_then(resource_exists::<Assets<StandardMaterial>>)),
@@ -107,6 +112,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::cleanup_damage_marks,
             ),
         );
+        app.add_systems(Update, (scenic::dress, scenic::light_rooms, scenic::roll.run_if(resource_exists::<Assets<StandardMaterial>>)));
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.
         app.init_resource::<glass::Panes>().init_resource::<facade_materials::FacadeMaterials>().add_systems(

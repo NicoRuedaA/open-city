@@ -142,8 +142,11 @@ personajes adultos**, y nada de marcas conocidas.
 
 ## Pendiente
 
-- [ ] **Todo el movimiento de las personas, aquí** (decidido el 2026-12-28; se empieza al acabar con los coches). Las
-  posturas y animaciones de conducir, llevar armas, dar puñetazos y demás se harán y se cambiarán desde el generador.
+- [ ] **Una carpeta `npcs/` con todo lo de las personas**, como `coches/` con los coches (decidido el 2026-12-28; se
+  empieza al acabar con los coches). Dentro irá el generador, que hoy está en su propio repositorio
+  (`face-generator-rust`), con lo que haga falta para fabricarlas.
+- [ ] **Todo el movimiento de las personas, también ahí.** Las posturas y animaciones de conducir, llevar armas, dar
+  puñetazos y demás se harán y se cambiarán desde el generador.
   Hoy están en el código del juego: `seat.rs` (al volante y encima de un patinete), `weapon.rs` (brazos y armas) y
   `fists.rs` (puñetazos), en `crates/city_app/src`. A tener en cuenta:
   - El volante y los pedales están en un sitio distinto en cada coche (`[conductor]` y `[montado]` de su ficha).

@@ -1,0 +1,27 @@
+# Por dónde pasea la gente entre la Porticada, los Jardines de Pereda y el Centro Botín. Cada paseo
+# es cerrado: del último punto se vuelve al primero. La avenida solo se cruza por los pasos.
+
+[[route]]
+name = "Plaza Porticada"
+walkers = 9
+points = [[322.0, 38.0], [360.0, 34.0], [364.0, 74.0], [326.0, 78.0]]
+
+[[route]]
+name = "De la Porticada a los jardines"
+walkers = 7
+points = [[344.0, 62.0], [336.5, 107.0], [330.5, 107.0], [330.5, 131.0], [345.5, 183.5], [345.0, 184.0], [333.0, 139.0], [329.5, 131.0], [329.5, 107.0], [340.5, 104.0]]
+
+[[route]]
+name = "Jardines de Pereda"
+walkers = 12
+points = [[354.0, 183.0], [356.0, 185.0], [417.5, 187.5], [462.0, 171.0], [487.0, 173.5], [494.0, 164.0], [499.0, 199.0], [500.0, 200.0], [486.0, 184.0], [486.0, 178.0], [353.5, 181.5]]
+
+[[route]]
+name = "Bajo el Centro Botín"
+walkers = 10
+points = [[470.0, 312.0], [482.0, 294.0], [476.0, 262.0], [482.0, 238.0], [506.0, 226.0], [508.0, 248.0], [494.0, 248.0], [474.0, 262.0]]
+
+[[route.pause]]
+point = 0
+seconds = 8.0
+facing_deg = 60.0

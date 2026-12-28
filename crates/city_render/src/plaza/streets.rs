@@ -7,7 +7,7 @@
 use super::*;
 use city_proto::city::{Avenue, Stain as Spot, StainKind, Wear};
 use city_sim::layout::{inside, Crossing, Layout, POND_HALF};
-use city_sim::traffic::{LaneGraph, LaneKind};
+use city_sim::traffic::{Lane, LaneGraph, LaneKind};
 
 type P = (f32, f32);
 
@@ -22,7 +22,7 @@ const RAMP_Y: f32 = -0.03;
 const ISLAND_KERB_Y: f32 = 0.12;
 
 /// Parte un polígono simple en triángulos (índices), con la cara hacia arriba.
-fn triangulate(pts: &[P]) -> Vec<[usize; 3]> {
+pub(super) fn triangulate(pts: &[P]) -> Vec<[usize; 3]> {
     let n = pts.len();
     let cross = |a: P, b: P, c: P| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
     let area: f32 = (0..n).map(|i| pts[i].0 * pts[(i + 1) % n].1 - pts[(i + 1) % n].0 * pts[i].1).sum();
@@ -195,8 +195,13 @@ fn kerb(l: &Layout, flat: &mut Flat, outline: &[P], top: impl Fn(P) -> f32) {
 pub(super) fn streets(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     let l = b.layout;
     let mut road = Flat::default();
-    let [x0, z0, x1, z1] = l.rect;
-    road.poly(&[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], ROAD_Y, 8.0);
+    if map.ground.is_empty() {
+        let [x0, z0, x1, z1] = l.rect;
+        road.poly(&[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], ROAD_Y, 8.0);
+    }
+    for outline in &map.ground {
+        road.poly(&outline.iter().map(|p| pair(*p)).collect::<Vec<_>>(), ROAD_Y, 8.0);
+    }
     road.spawn(b, &b.pal.asfalto.clone());
 
     let (mut walk, mut stone) = (Flat::default(), Flat::default());
@@ -225,12 +230,16 @@ pub(super) fn streets(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
 /// Setos bajos y bolas en la mediana, con huecos para cruzarla a pie.
 fn median_planting(b: &mut Builder, [x0, x1]: [f32; 2], median: f32) {
     let l = b.layout;
-    let d = l.heading(x0);
     let mid = (x0 + x1) / 2.0;
-    let len = (x1 - x0) / d.x;
-    let c = l.along(mid, 0.0);
-    let rot = Quat::from_rotation_y((-d.y).atan2(d.x));
-    b.collider_rot(Vec3::new(c.0, ISLAND_KERB_Y / 2.0, c.1), Vec3::new(len, ISLAND_KERB_Y, median * 2.0), rot);
+    // Un bloque por cada tramo recto del eje.
+    let bends = l.avenue.iter().flat_map(|a| &a.axis).map(|p| p[0]).filter(|x| (x0..x1).contains(x) && *x > x0);
+    let cuts: Vec<f32> = std::iter::once(x0).chain(bends).chain([x1]).collect();
+    for w in cuts.windows(2) {
+        let x = (w[0] + w[1]) / 2.0;
+        let (d, c) = (l.heading(x), l.along(x, 0.0));
+        let rot = Quat::from_rotation_y((-d.y).atan2(d.x));
+        b.collider_rot(Vec3::new(c.0, ISLAND_KERB_Y / 2.0, c.1), Vec3::new((w[1] - w[0]) / d.x, ISLAND_KERB_Y, median * 2.0), rot);
+    }
     // Módulo de 9 m: seto de 5 m, bola y paso libre.
     let n = ((x1 - x0 - 3.0) / 9.0).floor() as usize;
     let start = mid - n as f32 * 4.5;
@@ -248,7 +257,7 @@ fn median_planting(b: &mut Builder, [x0, x1]: [f32; 2], median: f32) {
 fn worn(graph: &LaneGraph) -> Wear {
     let mut w = Wear::default();
     let mut n = 0;
-    for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road) {
+    for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && !l.below) {
         let mut s = 5.0;
         while s < lane.length - 5.0 {
             n += 1;
@@ -512,8 +521,27 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
         }
     }
 
+    // Rayas entre carriles de las calles con varios por sentido que no son la avenida.
+    let main = l.avenue.as_ref().map(|a| a.street.as_str());
+    for s in map.streets.iter().filter(|s| s.lanes.len() > 1 && !s.below && Some(s.name.as_str()) != main) {
+        for (w, t) in s.through.windows(2).zip(s.stop_before.windows(2)) {
+            let (Some(a), Some(c)) = (map.node(&w[0]), map.node(&w[1])) else { continue };
+            let (a, c) = (Vec2::from(map.nodes[a].at), Vec2::from(map.nodes[c].at));
+            let d = (c - a).normalize();
+            for k in s.lanes.windows(2) {
+                for side in [-1.0f32, 1.0] {
+                    let off = d.perp() * side * (k[0] + k[1]) / 2.0;
+                    dashes(&mut white, a + d * t[0] + off, c - d * t[1] + off);
+                }
+            }
+        }
+    }
+
     // Lo que depende del tráfico: detención, flechas y paradas.
     for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road) {
+        if lane.gives_way.is_some() {
+            give_way(&mut white, lane);
+        }
         let avenue_lane = l.on_avenue(lane) && wide.len() > 1;
         let (p, d) = lane.pose_at(lane.length);
         let (p, d) = (Vec2::from(p), Vec2::from(d));
@@ -531,6 +559,11 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
                 .map(|l| d.perp_dot(Vec2::from(l.pose_at(l.length).1)))
                 .collect();
             arrow(&mut white, p - d * 5.5, d, &turns);
+        }
+    }
+    for node in &map.nodes {
+        if let Some(radius) = node.roundabout {
+            ring_edge(&mut white, node.at.into(), radius);
         }
     }
     for stop in &graph.bus_stops {
@@ -556,6 +589,27 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     white.spawn(b, &b.pal.pintura[0].clone());
     yellow.spawn(b, &b.pal.pintura[1].clone());
     bus.spawn(b, &b.pal.pintura_bus.clone());
+}
+
+/// Línea de ceda el paso (RD 1428/2003, anexo I, marca M-4.2: trazos de 0,8 m con huecos de 0,4) a lo
+/// ancho del carril.
+fn give_way(flat: &mut Flat, lane: &Lane) {
+    let (p, d) = lane.pose_at(lane.length);
+    let (p, d) = (Vec2::from(p) + Vec2::from(d) * 0.5, Vec2::from(d));
+    for off in [-1.2f32, 0.0, 1.2] {
+        let c = p + d.perp() * off;
+        flat.bar((c.x, c.y), d.perp(), 0.8, 0.4, PAINT_Y, 3.0);
+    }
+}
+
+/// Borde interior del anillo de una glorieta, en trazos cortos seguidos.
+fn ring_edge(flat: &mut Flat, center: Vec2, radius: f32) {
+    let inner = radius - 3.4;
+    for k in 0..96 {
+        let u = Vec2::from_angle(k as f32 / 96.0 * std::f32::consts::TAU);
+        let c = center + u * inner;
+        flat.bar((c.x, c.y), u.perp(), inner * std::f32::consts::TAU / 96.0, 0.15, PAINT_Y, 3.0);
+    }
 }
 
 /// Flecha de carril. `turns`: giros posibles (seno: 0 recto, > 0 derecha).
@@ -586,6 +640,24 @@ mod tests {
 
     fn layouts() -> Vec<Layout> {
         installed().iter().flat_map(|id| City::load(&cities_dir().join(id)).unwrap().zones).filter(|z| z.is_free()).map(|z| Layout::new(&z)).collect()
+    }
+
+    /// Un suelo con entrantes se rellena entero y sin salirse.
+    #[test]
+    fn a_floor_with_corners_inwards_keeps_its_shape() {
+        let l = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)];
+        let mesh = Builder::prism_mesh(&l, 0.1, 0.1);
+        let pos = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let idx: Vec<usize> = mesh.indices().unwrap().iter().collect();
+        let up: f32 = idx
+            .chunks(3)
+            .map(|t| {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(pos[i]));
+                (b - a).cross(c - a).y / 2.0
+            })
+            .filter(|a| *a > 0.0)
+            .sum();
+        assert!((up - 64.0).abs() < 1e-3, "mide {up} m² y son 64");
     }
 
     /// Las manchas de acera no asoman a la calzada ni flotan en el estanque.

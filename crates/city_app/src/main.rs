@@ -38,7 +38,7 @@ fn parse_start(spec: Option<&str>, bench: bool) -> Vec3 {
     if let Some(spec) = spec {
         let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         if v.len() == 2 {
-            return Vec3::new(v[0], 0.15, v[1]);
+            return spot([v[0], v[1]], 0.15);
         }
     }
     if bench { PILOT_START } else { city_start() }
@@ -201,8 +201,19 @@ fn setup(
     }
     raised.extend(city_render::plaza::spawn_scenery(&mut commands, &mut meshes, &mut materials, &assets, city));
     city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials, city);
-    // Suelo a cota 0 y aceras elevadas como cuerpos estáticos.
-    commands.spawn(city_physics::ground());
+    // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
+    if let Some(relief) = &city.relief {
+        commands.spawn(city_physics::hills(relief, &city.tunnels, &city.rooms));
+        commands.spawn(city_physics::bedrock(relief, &city.tunnels));
+        if let Some(rim) = city_physics::rim(relief, &city.tunnels, &city.rooms) {
+            commands.spawn(rim);
+        }
+        for tunnel in &city.tunnels {
+            commands.spawn(city_physics::underpass(relief, tunnel));
+        }
+    } else {
+        commands.spawn(city_physics::ground());
+    }
     for (c, size, rot) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
     }
@@ -232,8 +243,8 @@ fn setup(
             Camera3d::default(),
             bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
                 fov: 1.02,
-                // La sierra del horizonte está a 2,5 km.
-                far: 6000.0,
+                // La sierra del horizonte está a 2,5 km; con mar, los montes de verdad llegan a 12.
+                far: if city.file.sea.is_some() { 16_000.0 } else { 6000.0 },
                 ..default()
             }),
             Transform::default(),

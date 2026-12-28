@@ -562,7 +562,7 @@ fn start(
             below: SPINE.map(above),
             stiff: STIFF.map(|n| bones.get(n).and_then(|b| locals.get(*b).ok()).map_or(Quat::IDENTITY, |t| t.rotation)),
             bones,
-            ground: kd.ground_y(),
+            ground: kd.ground_y() + kd.climbed(Vec3::ZERO) - crate::city::ground(Vec3::ZERO),
             left_s: 0.0,
             moving_s: 0.0,
             pushes: kd.push().0,
@@ -572,11 +572,17 @@ fn start(
     }
 }
 
-/// Suelo bajo cada punto (calzada, bordillo, escalón); sin nada debajo, `ground`.
+/// Lo que está a `y` metros del suelo de la calle bajo `p`.
+fn street(p: Vec3, y: f32) -> f32 {
+    crate::city::ground(p) + y
+}
+
+/// Suelo bajo cada punto (calzada, bordillo, escalón); sin nada debajo, a `ground` metros del de la
+/// calle.
 fn floors(at: &[Vec3; N], ground: f32, spatial: &SpatialQuery, solid: &dyn Fn(Entity) -> bool) -> [f32; N] {
     at.map(|p| {
         let hit = spatial.cast_ray_predicate(p + Vec3::Y * 0.35, Dir3::NEG_Y, 1.6, false, &SpatialQueryFilter::default(), solid);
-        hit.filter(|h| h.distance > 0.01 && h.normal.y > 0.6).map_or(ground, |h| p.y + 0.35 - h.distance)
+        hit.filter(|h| h.distance > 0.01 && h.normal.y > 0.6).map_or_else(|| street(p, ground), |h| p.y + 0.35 - h.distance)
     })
 }
 
@@ -609,7 +615,7 @@ fn pose(
                 r.left_s = if r.moving_s < 6.0 { (r.left_s + dt).min(0.1) } else { 0.0 };
                 if r.left_s >= STEP_S {
                     let from = r.body.at;
-                    let floor = spatial.as_ref().map_or([r.ground; N], |s| floors(&from, r.ground, s, &solid));
+                    let floor = spatial.as_ref().map_or_else(|| from.map(|p| street(p, r.ground)), |s| floors(&from, r.ground, s, &solid));
                     while r.left_s >= STEP_S {
                         r.left_s -= STEP_S;
                         r.body.step(&floor);

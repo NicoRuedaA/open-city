@@ -86,6 +86,10 @@ impl Obstacles<'_, '_> {
         let free = self.under_awnings(target, back, free, filter);
         let d = state.get_or_insert(free);
         *d += (free - *d) * (1.0 - (-dt * if free < *d { CLOSE_IN } else { PULL_OUT }).exp());
+        // En una casa del decorado las paredes son finas: llegar poco a poco sería asomarse a la calle.
+        if crate::city::current().room_at(head.x, head.z).is_some() {
+            *d = d.min(free);
+        }
         // Suave, pero nunca dentro de nada: se le vería el interior en negro.
         while *d > free && self.inside(target + back * *d, filter) {
             *d = (*d - 0.08).max(free);
