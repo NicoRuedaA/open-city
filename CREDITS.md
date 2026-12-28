@@ -9,6 +9,7 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 ## 1. Licencias
 - CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))
+- ODbL-1.0: https://opendatacommons.org/licenses/odbl/1-0/ (datos de OpenStreetMap: citar a sus colaboradores y compartir igual los datos derivados)
 
 ## 2. Ciudades
 
@@ -137,10 +138,13 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 | `d1_0_m14_06` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 | `d1_0_m14_09` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 
+### Santander (`santander`)
+Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
+
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
-- OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).
+- OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico
 

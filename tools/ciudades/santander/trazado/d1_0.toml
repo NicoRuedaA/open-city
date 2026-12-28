@@ -1,0 +1,88 @@
+# Calles con tráfico del distrito (1, 0): de Correos a los Jardines de Pereda. Seguidas a mano sobre
+# los ejes de OpenStreetMap (data/roads.geojson). Las aceras (`block`) y la calzada (`ground`) las
+# añade genera.py. La avenida empieza un poco antes del distrito para que quepa el cruce. Por el sur,
+# la calle Antonio López desde la boca oeste del túnel, que viene del distrito (2, 0).
+
+taxi = [350.0, 124.0]
+
+[[node]]
+id = "sotelo"
+at = [234.0, 128.6]
+
+[[node]]
+id = "correos"
+at = [270.0, 125.1]
+lights = true
+
+[[node]]
+id = "porticada"
+at = [347.0, 118.0]
+
+[[node]]
+id = "jardines"
+at = [492.0, 102.3]
+
+[[node]]
+id = "correos-fin"
+at = [270.5, 178.0]
+
+[[node]]
+id = "muelle"
+at = [316.8, 315.6]
+
+[[node]]
+id = "muelle-fin"
+at = [285.0, 338.0]
+
+[[street]]
+name = "Paseo de Pereda oeste"
+through = ["sotelo", "correos", "porticada", "jardines"]
+stop_before = [1.0, 11.0, 2.0, 1.0]
+lanes = [3.15, 6.7]
+speed = 11.0
+room = [[0.9, 4.2], [4.4, 0.8]]
+
+[[street]]
+name = "Alfonso VIII"
+through = ["correos", "correos-fin"]
+stop_before = [17.0, 0.0]
+lanes = [1.75]
+speed = 6.0
+
+[[street]]
+name = "Antonio López"
+through = ["muelle", "muelle-fin"]
+stop_before = [0.0, 0.0]
+lanes = [2.45, 5.85]
+speed = 9.0
+
+[[bus_stop]]
+name = "Catedral"
+street = "Paseo de Pereda oeste"
+section = 0
+at = [250.0, 136.6]
+
+[[bus_stop]]
+name = "Correos"
+street = "Paseo de Pereda oeste"
+section = 1
+at = [311.0, 131.0]
+
+[[bus_stop]]
+name = "Correos oeste"
+street = "Paseo de Pereda oeste"
+section = 1
+backwards = true
+at = [292.0, 113.5]
+
+[avenue]
+street = "Paseo de Pereda oeste"
+axis = [[200.0, 132.1], [274.0, 124.7], [347.0, 118.0], [512.0, 100.0]]
+half_width = 8.5
+half_median = 1.15
+islands = [[294.0, 326.4], [333.6, 396.4], [403.6, 456.4], [463.6, 511.0]]
+crossings = [330.0, 400.0, 460.0]
+crossing_half = 2.6
+junctions = [[254.0, 286.0]]
+lines = [232.0, 512.0]
+edge_until = 512.0

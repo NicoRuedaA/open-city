@@ -1,13 +1,13 @@
-//! Tráfico en el juego (Fase 3): un [`TrafficSim`] por distrito de la ciudad
-//! en `FixedUpdate` (64 Hz), con vehículos IA como cuerpos cinemáticos (el
+//! Tráfico en el juego (Fase 3): un [`TrafficSim`] por red de calles (un
+//! distrito, o varios unidos por `link`) en `FixedUpdate` (64 Hz), con vehículos IA como cuerpos cinemáticos (el
 //! jugador choca con ellos) y semáforos visibles. El jugador, su vehículo y
 //! los peatones (los de la cuadrícula y la gente de paseo) son obstáculos:
 //! los coches ceden el paso en los pasos de peatones.
 //!
-//! En los distritos de calles a mano circulan además un taxi (`taxi`) y un bus
-//! articulado de 12,2 m, si hay paradas (`bus_stop`), dentro de la simulación
-//! (longitud y anchura propias en el IDM), que para unos segundos en cada
-//! una. El tren va aparte (`train.rs`). Taxi, bus y tren son modelos Meshy de Nico (plan
+//! En los distritos de calles a mano circulan además un taxi (`taxi`) y buses
+//! articulados de 12,2 m, si hay paradas (`bus_stop`), dentro de la simulación
+//! (longitud y anchura propias en el IDM), que paran unos segundos en cada una
+//! de las de su línea (`bus_line`). El tren va aparte (`train.rs`). Taxi, bus y tren son modelos Meshy de Nico (plan
 //! Pro con permiso comercial confirmado el 2026-12-19, `assets/meshy/`, no
 //! CC0); el resto de coches sigue procedural CC0 (ver CREDITS.md).
 
@@ -34,7 +34,7 @@ impl Default for TrafficConfig {
     }
 }
 
-/// Una simulación por distrito, en el orden de `city.toml` ([`crate::city::zone`]).
+/// Una simulación por red de calles ([`crate::city::net`]).
 #[derive(Resource)]
 pub struct Traffic(pub Vec<TrafficSim>);
 
@@ -61,7 +61,7 @@ struct SignalLamp {
 #[derive(Resource)]
 struct LampMaterials([Handle<StandardMaterial>; 4]); // verde, ámbar, rojo, apagada
 
-/// Un bus por distrito con paradas.
+/// Los buses de todas las líneas.
 #[derive(Resource, Default)]
 struct Buses(Vec<BusState>);
 
@@ -69,6 +69,9 @@ struct Buses(Vec<BusState>);
 struct BusState {
     sim: usize,
     id: u32,
+    /// Paradas de su línea, en orden: número en la red de carriles.
+    route: Vec<usize>,
+    /// Por cuál de ellas va.
     stop: usize,
     dwell: f32,
 }
@@ -130,10 +133,12 @@ fn add_taxi(sim: &mut TrafficSim, near: [f32; 2]) -> Option<u32> {
     Some(sim.add_vehicle(lane, s, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M, f32::INFINITY))
 }
 
-/// Saca el bus en la calle de su primera parada.
-fn add_bus(sim: &mut TrafficSim) -> Option<u32> {
-    let stop = *sim.graph.bus_stops.first()?;
-    let s = free_s(sim, stop.lane, &[55.0, 35.0, 75.0, 15.0]);
+/// Saca un bus en la calle de la parada `stop`.
+fn add_bus(sim: &mut TrafficSim, stop: usize) -> Option<u32> {
+    let stop = *sim.graph.bus_stops.get(stop)?;
+    let length = sim.graph.lane(stop.lane).length;
+    let fits: Vec<f32> = [55.0, 35.0, 75.0, 15.0].into_iter().filter(|s| *s < length - 1.0).collect();
+    let s = if fits.is_empty() { length.min(BUS_LENGTH + 0.5) } else { free_s(sim, stop.lane, &fits) };
     let id = sim.add_vehicle(stop.lane, s, BUS_LENGTH, BUS_WIDTH, 8.0);
     sim.set_destination_lane(id, stop.lane, stop.s);
     Some(id)
@@ -211,12 +216,26 @@ pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut A
             spec.body(),
             crate::driving::VehicleDamage::default(),
             crate::driving::StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
-            Transform::from_translation(at.with_y(at.y + spec.rest_y_m)).looking_to(dir, Vec3::Y),
+            at_rest(at, dir, spec.rest_y_m),
             Visibility::default(),
         ))
         .id();
     looks.dress(commands, materials, e, model, spec, look, known);
     e
+}
+
+/// Sitio de un coche del tráfico en `at` mirando a `dir`, con su origen a `y` del suelo y el morro
+/// siguiendo la cuesta. El autobús, que es el único alto, tiene los ejes más separados. `lane`: por
+/// dónde va, que en un paso inferior dice cuál de los dos suelos es el suyo.
+pub fn ride(lane: &Lane, at: [f32; 2], dir: [f32; 2], y: f32) -> Transform {
+    let half = if y > 1.5 { BUS_LENGTH * 0.3 } else { crate::city::AXLE_M };
+    crate::city::parked(crate::city::on_lane(lane, at), Vec3::new(dir[0], 0.0, dir[1]), y, half)
+}
+
+/// Coche parado en `at`, que ya trae su altura; en cuesta, inclinado como ella.
+fn at_rest(at: Vec3, dir: Vec3, rest_y_m: f32) -> Transform {
+    let lifted = at.y - crate::city::ground(at);
+    crate::city::parked(at, dir, rest_y_m + lifted, crate::city::AXLE_M)
 }
 
 /// Sorteo de modelos de este arranque. `OC_SORTEO=<número>` lo fija, para repetir una prueba.
@@ -233,13 +252,20 @@ fn spawn_traffic(
     root: Option<Res<AssetsRoot>>,
 ) {
     let (mut sims, mut buses, mut taxis) = (Vec::new(), Vec::new(), Vec::new());
-    for (i, zone) in crate::city::current().zones.iter().enumerate() {
-        let count = cfg.count.filter(|_| !zone.is_free()).unwrap_or(zone.cars);
-        let mut sim = TrafficSim::new(LaneGraph::of(zone), count, cfg.seed.wrapping_add(i as u64));
-        if let Some(near) = zone.streets.as_ref().and_then(|s| s.taxi) {
+    let city = crate::city::current();
+    for (i, network) in city.networks.iter().enumerate() {
+        let zones = || network.iter().map(|z| &city.zones[*z]);
+        let count = zones().map(|z| cfg.count.filter(|_| !z.is_free()).unwrap_or(z.cars)).sum();
+        let mut sim = TrafficSim::new(LaneGraph::network(city, i), count, cfg.seed.wrapping_add(i as u64));
+        for near in zones().filter_map(|z| z.streets.as_ref()?.taxi) {
             taxis.extend(add_taxi(&mut sim, near).map(|id| (i, id)));
         }
-        buses.extend(add_bus(&mut sim).map(|id| BusState { sim: i, id, stop: 0, dwell: 0.0 }));
+        for (n, route) in city.bus_routes(i) {
+            // Repartidos por la línea, para que no vayan en fila.
+            for stop in (0..n).map(|k| k * route.len() / n) {
+                buses.extend(add_bus(&mut sim, route[stop]).map(|id| BusState { sim: i, id, route: route.clone(), stop, dwell: 0.0 }));
+            }
+        }
         sims.push(sim);
     }
 
@@ -282,7 +308,7 @@ fn spawn_traffic(
                 AiCar { sim: sim_idx, id: v.id as usize, y, stealable: true },
                 RigidBody::Kinematic,
                 Collider::cuboid(size.x, size.y, size.z),
-                Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+                ride(sim.graph.lane(v.lane), c, d, y),
                 Visibility::default(),
             )).id();
             if is_taxi {
@@ -345,8 +371,8 @@ fn spawn_traffic(
                 let (p, d) = l.pose_at(l.length);
                 // Derecha del sentido de marcha: (−dz, dx).
                 let side = [-d[1], d[0]];
-                let off = lamp_offset(&sim.graph, l, crate::city::current().zones[sim_idx].is_free());
-                let base = Vec3::new(p[0] + side[0] * off, 0.0, p[1] + side[1] * off);
+                let off = lamp_offset(&sim.graph, l, crate::city::is_free(Vec3::new(p[0], 0.0, p[1])));
+                let base = crate::city::spot([p[0] + side[0] * off, p[1] + side[1] * off], 0.0);
                 commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5)));
                 commands.spawn((
                     Mesh3d(housing.clone()),
@@ -382,25 +408,40 @@ fn step_traffic(
     crowd: Query<&Transform, With<crate::rocketbox::RocketboxPed>>,
     mut cars: Query<(&AiCar, &mut Transform), (Without<crate::pedestrian::Pedestrian>, Without<crate::rocketbox::RocketboxPed>)>,
     mut obstacles: Local<Vec<Vec<Obstacle>>>,
+    mut areas: Local<Vec<[f32; 4]>>,
     mut swerve: Local<std::collections::HashMap<(usize, usize), (f32, f32)>>,
 ) {
-    // Obstáculos repartidos por distrito con margen de 35 m sobre su borde:
-    // cada simulación solo comprueba los suyos (antes, todas comprobaban
+    // Obstáculos repartidos por red de calles con margen de 35 m sobre su
+    // borde: cada simulación solo comprueba los suyos (antes, todas comprobaban
     // todos, a 64 Hz). El margen cubre el alcance de `obstacle_gap` (30 m).
-    let zones = &crate::city::current().zones;
-    obstacles.resize_with(zones.len(), Vec::new);
+    let city = crate::city::current();
+    if areas.len() != traffic.0.len() {
+        *areas = traffic.0.iter().map(|s| area(&s.graph)).collect();
+    }
+    obstacles.resize_with(traffic.0.len(), Vec::new);
     for v in obstacles.iter_mut() {
         v.clear();
     }
-    let mut push = |o: Obstacle| {
-        for (zone, list) in zones.iter().zip(obstacles.iter_mut()) {
-            if zone.gap(o.pos) < 35.0 {
-                list.push(o);
+    for sim in &mut traffic.0 {
+        sim.above.clear();
+        sim.under.clear();
+    }
+    // `y`: donde hay un paso inferior, dice si estorba arriba o abajo.
+    let mut push = |o: Obstacle, y: f32| {
+        let [x, z] = o.pos;
+        let ceiling = city.dip(x, z).and_then(|d| d.ceiling);
+        for (i, [x0, z0, x1, z1]) in areas.iter().enumerate() {
+            if (x0 - x).max(x - x1).max(0.0).hypot((z0 - z).max(z - z1).max(0.0)) < 35.0 {
+                match ceiling {
+                    None => obstacles[i].push(o),
+                    Some(c) if y < c => traffic.0[i].under.push(o),
+                    Some(_) => traffic.0[i].above.push(o),
+                }
             }
         }
     };
     for t in &player {
-        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4, fixed: false });
+        push(Obstacle { pos: [t.translation().x, t.translation().z], radius: 0.4, fixed: false }, t.translation().y);
     }
     // Los vehículos físicos ocupan lo que miden: una fila de círculos a lo largo.
     for (e, t, spec, vel) in &player_cars {
@@ -410,16 +451,16 @@ fn step_traffic(
         let n = ((half.z - half.x) / half.x).ceil().max(1.0) as i32;
         for i in -n..=n {
             let p = t.transform_point(Vec3::Z * (half.z - half.x) * i as f32 / n as f32);
-            push(Obstacle { pos: [p.x, p.z], radius: half.x, fixed });
+            push(Obstacle { pos: [p.x, p.z], radius: half.x, fixed }, p.y);
         }
     }
     for (t, p) in &peds {
-        if p.placed && t.translation.y < 2.0 {
-            push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false });
+        if p.placed && t.translation.y - crate::city::ground(t.translation) < 2.0 {
+            push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false }, t.translation.y);
         }
     }
     for t in &crowd {
-        push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false });
+        push(Obstacle { pos: [t.translation.x, t.translation.z], radius: 0.35, fixed: false }, t.translation.y);
     }
     let dt = time.delta_secs();
     for (sim, own) in traffic.0.iter_mut().zip(obstacles.iter()) {
@@ -432,13 +473,13 @@ fn step_traffic(
         if bus.dwell > 0.0 {
             bus.dwell -= dt;
             if bus.dwell <= 0.0 {
-                let stop = sim.graph.bus_stops[bus.stop];
+                let stop = sim.graph.bus_stops[bus.route[bus.stop]];
                 sim.set_destination_lane(bus.id, stop.lane, stop.s);
             }
         } else if sim.to_destination(bus.id).is_some_and(|d| d < 2.6)
             && sim.index_of(bus.id).is_some_and(|i| sim.vehicles[i].v < 0.05)
         {
-            bus.stop = (bus.stop + 1) % sim.graph.bus_stops.len();
+            bus.stop = (bus.stop + 1) % bus.route.len();
             bus.dwell = 7.0;
         }
     }
@@ -447,16 +488,20 @@ fn step_traffic(
         let Some(i) = sim.index_of(car.id as u32) else { continue };
         let v = &sim.vehicles[i];
         let (c, d) = sim.pose(v);
-        t.translation = Vec3::new(c[0], car.y, c[1]);
         // Al cambiar de lado gira el morro hacia donde va.
         let (lateral, yaw) = swerve.entry((car.sim, car.id)).or_insert((v.lateral, 0.0));
         let side = (v.lateral - *lateral) / dt.max(1e-4);
         *lateral = v.lateral;
         let want = if v.v > 0.2 && side.abs() < 10.0 { side.atan2(v.v.max(1.5)).clamp(-0.45, 0.45) } else { 0.0 };
         *yaw += (want - *yaw) * (dt * 5.0).min(1.0);
-        t.look_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y);
-        t.rotate_y(-*yaw);
+        *t = ride(sim.graph.lane(v.lane), c, d, car.y);
+        t.rotate_local_y(-*yaw);
     }
+}
+
+/// Rectángulo que ocupa una red de calles.
+fn area(graph: &LaneGraph) -> [f32; 4] {
+    graph.lanes.iter().flat_map(|l| &l.waypoints).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |[x0, z0, x1, z1], [x, z]| [x0.min(*x), z0.min(*z), x1.max(*x), z1.max(*z)])
 }
 
 /// Lejos y a la espalda de la cámara (o muy lejos): se puede quitar o mover

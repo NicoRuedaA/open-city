@@ -3,7 +3,7 @@
 Proyecto de simulación urbana en mundo abierto de estilo sandbox, **100 % open source**, con enfoque en **realismo**, **interiores visitables en todos los edificios**, **destrucción estructural modular de todos los edificios** y **colaboración comunitaria desacoplada**.
 
 ## Visión del Proyecto
-- **Licencia libre:** Código bajo `MIT OR Apache-2.0` (licencia dual, a elección de quien lo use) y assets bajo `CC0-1.0` / `CC-BY-4.0`. Prohibido cualquier asset, nombre o mapa derivado de propiedades intelectuales comerciales. Los créditos exigidos por `CC-BY-4.0` se generan automáticamente en cada build (documento 05).
+- **Licencia libre:** Código bajo `MIT OR Apache-2.0` (licencia dual, a elección de quien lo use) y assets bajo `CC0-1.0` / `CC-BY-4.0`. Las ciudades hechas con OpenStreetMap van con `ODbL-1.0`. Prohibido cualquier asset, nombre o mapa derivado de propiedades intelectuales comerciales. Los créditos exigidos por `CC-BY-4.0` se generan automáticamente en cada build (documento 05).
 - **Todos los edificios visitables y destruibles:** Generación procedural base y reemplazo manual por parcelas estándar. Ambos orígenes producen el mismo contrato de datos (nodos estructurales, portales, volúmenes de habitación y enlaces de navegación).
 - **Destrucción estructural modular:** Basada en un grafo dirigido acíclico (DAG) de apoyos, desactivación sincronizada de mallas/colisionadores y fractura modular por nodos con presupuesto por *tick*.
 - **Colaboración sin bloqueos:** Separación estricta entre el núcleo en Rust (`crates/`) y el contenido: cada ciudad es una carpeta de `ciudades/`, blindada por validación automática en CI.

@@ -177,7 +177,7 @@ impl Route {
         let l = self.seg_len(seg).max(1e-6);
         let t = (dist / l).clamp(0.0, 1.0);
         let yaw = (b.0 - a.0).atan2(b.1 - a.1);
-        (Vec3::new(a.0 + (b.0 - a.0) * t, GROUND_Y, a.1 + (b.1 - a.1) * t), yaw)
+        (crate::city::spot([a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t], GROUND_Y), yaw)
     }
 }
 
@@ -835,6 +835,7 @@ fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut R
                 }
             }
             tf.translation = pos + ped.flee;
+            tf.translation.y += crate::city::ground(tf.translation) - crate::city::ground(pos);
             continue;
         }
         if ped.pause_timer > 0.0 {
@@ -888,7 +889,8 @@ fn drive_animation(
     }
     let dt = time.delta_secs().clamp(0.0001, 0.05);
     for (gt, mut avatar, panic, owner) in &mut avatars {
-        let pos = gt.translation();
+        // La altura, contada desde el suelo de la calle: subir una cuesta no es saltar.
+        let pos = gt.translation() - Vec3::Y * crate::city::ground(gt.translation());
         let (mut speed, mut vy) = (0.0, 0.0);
         if let Some(prev) = avatar.prev_pos {
             let flat = Vec3::new(pos.x - prev.x, 0.0, pos.z - prev.z).length();

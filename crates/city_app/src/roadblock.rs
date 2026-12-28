@@ -129,7 +129,7 @@ pub fn sites_ahead(graph: &LaneGraph, from: Vec3, dir: Vec3) -> Vec<(f32, Site)>
         .lanes
         .iter()
         .map(|l| {
-            let (s, d) = l.nearest(p);
+            let (s, d) = l.nearest_from(p, crate::city::is_below(from));
             let along = l.pose_at(s).1;
             (d + (1.0 - (along[0] * dir.x + along[1] * dir.z)) * 8.0, l.id, s)
         })
@@ -144,7 +144,8 @@ pub fn sites_ahead(graph: &LaneGraph, from: Vec3, dir: Vec3) -> Vec<(f32, Site)>
             continue;
         }
         seen[id.0 as usize] = walked;
-        if l.kind == LaneKind::Road {
+        // En un paso inferior no se monta: los coches no tienen por dónde salir.
+        if l.kind == LaneKind::Road && !l.below {
             let mut s = CORNER_GAP_M;
             while s < l.length - CORNER_GAP_M {
                 let ahead = walked + s;
@@ -217,7 +218,7 @@ fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &Ca
                 spec.body(),
                 VehicleDamage::default(),
                 StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
-                Transform::from_translation((site.at + right * *x).with_y(spec.rest_y_m)).looking_to(nose, Vec3::Y),
+                crate::city::parked(site.at + right * *x, nose, spec.rest_y_m, crate::city::AXLE_M),
                 Visibility::default(),
             ))
             .with_children(|p| visual.spawn_roadblock(p, level, seed as usize + i));
@@ -229,7 +230,7 @@ fn build(commands: &mut Commands, site: &Site, seed: u32, level: u8, visual: &Ca
         SpikeStrip { half_m: half },
         Mesh3d(meshes.add(strip_mesh(half))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.10, 0.10, 0.11), metallic: 0.7, perceptual_roughness: 0.35, ..default() })),
-        Transform::from_translation((site.at + right * mid - site.dir * STRIP_BEFORE_M).with_y(-0.005)).looking_to(site.dir, Vec3::Y),
+        crate::city::parked(site.at + right * mid - site.dir * STRIP_BEFORE_M, site.dir, -0.005, STRIP_DEPTH_M / 2.0),
     ));
 }
 
@@ -254,7 +255,7 @@ fn set_up(
         let v: Vec<f32> = spot.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         if *built == 0 && time.elapsed_secs() > 2.0 && v.len() == 2 {
             *built = 1;
-            let sim = &traffic.0[crate::city::current().nearest_zone([v[0], v[1]])];
+            let sim = &traffic.0[crate::city::net(Vec3::new(v[0], 0.0, v[1]))];
             if let Some((lane, s, _)) = sim.nearest_road_point([v[0], v[1]]) {
                 let l = sim.graph.lane(lane);
                 let (c, d) = l.pose_at(s);
@@ -281,7 +282,7 @@ fn set_up(
     if next.wait_s > 0.0 || !standing.is_empty() || flat.length() < FLEEING_MS {
         return;
     }
-    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::zone(t.translation))) else { return };
+    let (Ok(cam), Some(sim)) = (cam.single(), traffic.0.get(crate::city::net(t.translation))) else { return };
     let sites = sites_ahead(&sim.graph, t.translation, flat.normalize());
     // Que no caiga encima de un coche ni se vea aparecer.
     let free = |s: &Site| cars.iter().all(|(c, _)| c.translation.with_y(0.0).distance(s.at) > 11.0) && sim.vehicles.iter().all(|v| {
@@ -290,8 +291,9 @@ fn set_up(
     });
     let sites: Vec<(f32, Site)> = sites.into_iter().filter(|(_, s)| free(s)).collect();
     let hidden = |s: &Site| {
-        let to = s.at.with_y(1.2) - cam.translation;
-        unseen(cam, s.at) || Dir3::new(to).is_ok_and(|d| spatial.cast_ray(cam.translation, d, to.length() - 4.0, true, &SpatialQueryFilter::default()).is_some_and(|h| h.distance > 8.0))
+        let at = crate::city::on_ground(s.at, 0.0);
+        let to = at + Vec3::Y * 1.2 - cam.translation;
+        unseen(cam, at) || Dir3::new(to).is_ok_and(|d| spatial.cast_ray(cam.translation, d, to.length() - 4.0, true, &SpatialQueryFilter::default()).is_some_and(|h| h.distance > 8.0))
     };
     let Some(site) = choose_site(&sites, hidden) else {
         next.wait_s = 2.0;

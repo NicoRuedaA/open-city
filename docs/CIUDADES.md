@@ -35,6 +35,8 @@ Lo más cómodo es ir de poco en poco: un cambio, una prueba.
 | `streets/d1_0.toml` | Calles, aceras y carriles | Solo en distritos `free` |
 | `scenery/d1_0.toml` | Árboles, bancos, farolas, edificios de relleno | No |
 | `crowd/d1_0.toml` | Paseos de la gente | No |
+| `relief.toml` | Cuestas: la altura del suelo (apartado 3) | No. Sin él, todo es llano |
+| `rooms.toml` | Casas de tus modelos en las que se entra (apartado 9) | No |
 | `districts/d1_0.toml` | Lista de las casas en las que se entra | Si hay `parcels/` |
 | `parcels/d1_0_m04_06/` | Una casa en la que se entra | No |
 | `models/*.glb` | Modelos 3D propios | No |
@@ -65,8 +67,25 @@ Todo va en **metros** y como `[x, z]`: `x` crece hacia el este y `z` crece hacia
 ```
 
 - Rectángulo: `[x0, z0, x1, z1]`, de la esquina noroeste a la sureste.
-- Alturas: el suelo de la calle está a 0 y la acera, a 0,15.
+- Alturas: se cuentan desde el suelo de cada sitio. En una ciudad llana la calle está a 0 y la acera, a 0,15.
 - Giros (`yaw_deg`): en grados, en sentido contrario a las agujas del reloj visto desde arriba.
+
+### Cuestas: `relief.toml`
+Es una cuadrícula con la altura del suelo, en metros, en cada esquina:
+```toml
+at = [-48.0, -48.0]     # esquina noroeste (x, z)
+cell = 2.0              # lado de cada cuadro
+heights = [             # una fila por cada z, de norte a sur; dentro, de oeste a este
+    [5.8, 5.7, 5.7],
+    [5.6, 5.5, 5.4],
+]
+```
+- Tiene que cubrir todos los distritos. Fuera de ella, el suelo sigue a la altura del borde.
+- Las calles, las aceras y la gente siguen el suelo solas. Bancos, árboles y edificios se quedan rectos, a la altura de su punto `at`; a los `building` se les pone un zócalo hasta el suelo más bajo.
+- **Por las calles, como mucho un 20 % de cuesta** (2 m de subida en 10 m). `validate` dice dónde te pasas.
+- Las casas en las que se entra (`parcels/`) se apoyan a la altura del suelo de su puerta. Son planas por debajo: bajo toda la parcela, el suelo puede variar 0,15 m como mucho. Si no, `validate` lo dice.
+
+Con números a mano solo salen cuestas sencillas. Para un sitio real, mejor un guion: el de Santander es `tools/ciudades/santander/relieve.py`.
 
 ## 4. `city.toml`: la ficha de la ciudad
 ```toml
@@ -74,7 +93,7 @@ format = 1                              # no se cambia
 name = "Mi ciudad"
 description = "Lo que se lee en el menú."
 authors = ["Tu nombre o apodo"]
-license = "CC0-1.0"                     # o "CC-BY-4.0" (apartado 11)
+license = "CC0-1.0"                     # o "CC-BY-4.0", o "ODbL-1.0" (apartado 11)
 provenance = "De dónde sale: inventada, fotos propias…"
 
 [start]                                 # dónde se aparece y hacia dónde se mira
@@ -101,7 +120,38 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[map]` | Dibujo propio del minimapa | `image`, `area`. Sin esto, el juego lo pinta solo |
 | `[[place]]` | Dibujo sobre el minimapa | `icon` (`monumento` o `estacion`, de `assets/ui/`), `at` |
 | `[train]` | Tren que va y viene en línea recta | `from`, `to`, `stops = [{ at_m = 40.0, wait_s = 10.0 }]` |
+| `[[link]]` | Une una calle con la de otro distrito (más abajo) | `from`, `to`: cada uno, `{ district = [0, 0], node = "…" }` |
+| `[[bus_line]]` | Línea de autobús, ida y vuelta | `name`, `buses` (cuántos van a la vez), `stops` (nombres de parada, en orden; de la última se vuelve a la primera) |
+| `[[underpass]]` | Paso inferior: una calle que va por debajo del suelo (más abajo) | `name`, `axis`, `half_width`, `covered`, `clearance` (`walkway`, `barrier`) |
+| `[sea]` | Mar alrededor, hasta el horizonte. No se pone con `[skyline]`: el fondo lo dibujas tú | `level`: altura del agua, bajo cero (`-3.6`) |
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
+
+### Calles que siguen en otro distrito: `[[link]]`
+Sin esto, los coches dan la vuelta al llegar al final de su distrito.
+```toml
+[[link]]
+from = { district = [0, 0], node = "mayor-este" }
+to = { district = [1, 0], node = "mayor-oeste" }
+```
+- Cada nudo tiene que ser el final de una sola calle. Las dos llevan los mismos `lanes`, y entre los nudos puede haber hasta 40 m: ese trozo lo recorren los coches solos.
+- La acera y el asfalto de ese trozo los pones tú, como en el resto.
+- Solo vale entre distritos `free`.
+
+### Pasos inferiores: `[[underpass]]`
+```toml
+[[underpass]]
+name = "Túnel de la Estación"
+axis = [[100.0, 80.0, 0.0], [160.0, 80.0, -6.4], [240.0, 80.0, -6.4], [300.0, 80.0, 0.0]]   # x, z y altura de la calzada
+covered = [1, 2]        # con techo del punto 1 al 2 (se cuenta desde 0); lo demás son rampas
+half_width = 6.0        # del centro a cada muro
+clearance = 5.0         # de la calzada al techo; como poco, 3,6
+walkway = 1.2           # acera al pie de cada muro
+barrier = true          # muro bajo entre los dos sentidos
+```
+- El juego hace la calzada, los muros, el techo y las luces, y abre el suelo en las rampas. Por encima se anda y se conduce como siempre.
+- Para que pasen coches, dibuja una calle en `streets/` con los mismos puntos y `below = true`.
+- La ciudad necesita `relief.toml`, aunque sea llana. Las rampas acaban a la altura del suelo y suben como mucho un 20 %.
+- Entre el techo y el suelo de encima tienen que quedar 0,3 m.
 
 ## 5. `streets/`: calles, aceras y carriles
 Se dibuja como un mapa de metro: primero los puntos y luego las líneas que los unen.
@@ -125,6 +175,20 @@ speed = 9.0                       # metros por segundo: 9 son unos 32 km/h
 ```
 Entre nudo y nudo tienen que quedar al menos 8 m de carril, descontando `stop_before`.
 
+En un cruce sin `lights` pasa primero quien está más cerca de su línea, y nadie entra si no cabe a la salida.
+
+Con varios carriles por sentido, a la izquierda gira el de dentro y a la derecha, el de fuera; los de en medio siguen recto. Donde la calle acaba, el de fuera también puede girar a la izquierda. Entre carril y carril se pinta una raya discontinua, menos en los pasos inferiores.
+
+Para casos menos corrientes:
+
+| Campo | Dónde | Qué hace |
+| :--- | :--- | :--- |
+| `roundabout = 16.0` | Nudo | Glorieta: el radio por el que se da la vuelta. Quien llega cede el paso. `stop_before` tiene que dejar los carriles fuera del anillo |
+| `arm_of = "glorieta"` | Nudo | Final de calle que entra en la glorieta de otro nudo sin apuntar a su centro |
+| `turn_back = true` | Nudo con semáforo al final de una avenida | Dan la vuelta todos los carriles, y no solo el de dentro. El de fuera, además, no gira a la izquierda |
+| `below = true` | Calle | Va por un `[[underpass]]` |
+| `room = [[0.8, 4.2]]` | Calle | Metros libres a la izquierda y a la derecha de cada carril, para rodear algo parado |
+
 **3. Manzanas.** Son las aceras: **lo que no es manzana es calzada**. Cada esquina es `[x, z, a, b]`; `a` y `b` son los metros que se redondean a cada lado (0, esquina en punta).
 ```toml
 [[block]]
@@ -136,8 +200,9 @@ corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.
 
 | Apartado | Qué pone |
 | :--- | :--- |
+| `ground` | Hasta dónde llega el asfalto: lista de contornos `[[x, z], …]`. Sin esto llena el distrito entero; hace falta si dentro hay mar |
 | `crossings` | Pasos de peatones: lista de rectángulos |
-| `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` |
+| `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` y `name`, para usarla en una `[[bus_line]]`. Ponla en el bordillo de su lado y algo antes del cruce. Sin ninguna `[[bus_line]]`, un autobús las recorre todas |
 | `taxi` | Cerca de dónde sale el taxi |
 | `center_lines` | Rayas del centro. Sin esto se pintan solas |
 | `[avenue]` | Avenida ancha con mediana, de oeste a este |
@@ -246,7 +311,7 @@ size = "32x32"
 status = "merged"
 holder = "Tu nombre"
 ```
-`heights` son las alturas del suelo. Déjalas a 0: de momento todas las ciudades son planas.
+`heights` se deja a 0. La altura de la casa sale de `relief.toml` (apartado 3).
 
 Las casas de un distrito `grid` usan `kind = "procedural"` y se colocan igual. También puedes modelar una casa entera en Blender: [04_PIPELINE_ARTE_Y_PARCELAS.md](04_PIPELINE_ARTE_Y_PARCELAS.md).
 
@@ -274,11 +339,34 @@ En vez de `points` puede ir un óvalo: `ring = { center = [350.0, 190.0], radii 
   ```toml
   { kind = "model", file = "arco.glb", at = [350.0, 190.0], yaw_deg = 90.0, solid = [{ center = [0.0, 2.6, 0.0], size = [1.0, 4.8, 1.0] }] }
   ```
-  `solid` son las cajas con las que se choca, medidas desde el pie. Sin ellas, coches y personas lo atraviesan.
+  `solid` son las cajas con las que se choca, medidas desde el pie. Sin ellas, coches y personas lo atraviesan. Cada caja admite `yaw_deg` para girarla y `tilt_deg` para inclinarla: lo que sube hacia su `x`. Una escalera es una sola caja inclinada.
+
+  Para lo que solo se ve de lejos hay dos ajustes más: `hide_beyond = 1500.0` esconde cada trozo del modelo a partir de esos metros, y `backdrop = true` dice que es fondo y no da sombra.
+
+  En una ciudad con cuestas, `y` cuenta desde el suelo de `at`. Con `absolute = true` cuenta desde la altura 0 de la ciudad: sirve para modelos grandes que ya traen sus cuestas.
 - **Rótulos**: `.png` en `signs/`, y su nombre en el campo `sign` de la pieza.
 - **Minimapa**: un `.png` con el norte arriba, en `[map]`.
 
 El arco de la ciudad de ejemplo sale de un guion de Blender, `tools/ciudades/arco.py`.
+
+### Casas de tus modelos en las que se entra: `rooms.toml`
+Si la casa y sus muebles son modelos tuyos, el juego necesita saber dónde está la planta y por dónde se pasa:
+```toml
+[[room]]
+name = "Librería"
+corners = [[300.0, 80.0], [310.0, 80.0], [310.0, 88.0], [300.0, 88.0]]   # la planta, en orden
+floors = [0.0, 4.1]                       # altura de cada piso
+door = [[307.0, 79.0], [307.0, 81.0]]     # un punto de la calle y otro de dentro
+stairs = { aisle = [301.0, 85.0], foot = [302.0, 87.4], top = [308.0, 87.4], landing = [309.0, 86.0], half_width = 0.5 }
+```
+- Bajo la planta el juego quita la acera y el terreno: el suelo, las paredes, la escalera y el techo los pone tu modelo, con sus cajas `solid`. Con caja en el techo, dentro no llueve.
+- `stairs` es opcional y une los dos primeros pisos. `aisle` y `landing` son por dónde se llega al pie y por dónde se sale arriba, a un lado de la escalera.
+- La policía usa estos puntos: entra por la puerta y sube. Desde la calle solo ve a quien está dentro si no hay pared en medio.
+- El juego pone una luz en cada piso, encendida cuando estás cerca.
+- La ciudad necesita `relief.toml`, aunque sea llana.
+- El comprobador recorre el camino de la calle al último piso y avisa si una caja no deja pasar.
+
+En la partida se comprueba con `OC_PRUEBA=interiores` ([ENTORNO_DESARROLLO.md](ENTORNO_DESARROLLO.md)). El ejemplo que funciona es `ciudades/santander`.
 
 ## 10. Probar y encontrar fallos
 | Quiero… | Orden |
@@ -299,15 +387,21 @@ Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra
 | «pasa por el nudo «x», que no existe» | El nombre de `through` no coincide con ningún `[[node]]` |
 | «lleva un número por nudo» | Faltan o sobran números en `stop_before` |
 | «la casa … se mete en …» | La planta pisa la calzada u otra cosa. Muévela o encógela |
+| «tiene una cuesta del…» | La calle sube más de un 20 %. Suaviza `relief.toml` en ese sitio |
+| «está en cuesta» | El suelo sube bajo una casa de `parcels/`. Aplana `relief.toml` en su parcela |
+| «un `link` no encaja» | Uno de sus nudos no existe, o no es el final de una sola calle |
+| «pasa por paradas que no existen o que no están unidas por calles» | Un nombre de `stops` no está en ningún `[[bus_stop]]`, o falta un `[[link]]` entre dos distritos |
+| «el techo asoma del suelo» | El paso inferior va poco hondo en ese punto. Baja `axis` o acorta `covered` |
+| «no se cabe en…» | En una casa de `rooms.toml`, una caja `solid` corta el paso entre la calle y el último piso. Muévela, o cambia `aisle` y `landing` |
 | «está dentro de un edificio» | El comienzo o una tienda ha quedado dentro de una pared |
 
 Cada ciudad tiene sus propias partidas guardadas: no se mezclan.
 
 ## 11. Qué se puede publicar
-- **Licencia**: `CC0-1.0` (que cualquiera lo use) o `CC-BY-4.0` (igual, pero citándote). No se admiten otras.
+- **Licencia**: `CC0-1.0` (que cualquiera lo use), `CC-BY-4.0` (igual, pero citándote) u `ODbL-1.0` (la de OpenStreetMap). No se admiten otras.
 - **Todo tiene que ser tuyo o poder compartirse.** En `provenance` se dice de dónde sale.
 - **Nada de otros juegos**, ni marcas o logotipos reales.
-- **Nada copiado de OpenStreetMap**: su licencia no encaja con las nuestras. En España sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
+- **OpenStreetMap se puede usar** si la ciudad entera va con `license = "ODbL-1.0"` y `provenance` dice «© colaboradores de OpenStreetMap (ODbL)». Quien cambie esos datos y los publique tiene que compartirlos igual. No se pueden pasar a `CC0-1.0` ni a `CC-BY-4.0`. Ejemplo: `ciudades/santander`. En España también sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
 - Fuentes de modelos y texturas que sí valen: [RECURSOS_REUTILIZABLES.md](RECURSOS_REUTILIZABLES.md).
 
 ## 12. Enviar tu ciudad
@@ -320,7 +414,9 @@ Cada ciudad tiene sus propias partidas guardadas: no se mezclan.
 Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos capturas. Firma los commits con `git commit -s`. Si necesitas algo que el juego no sabe hacer, abre un *issue* y cuéntalo antes: es un cambio del juego, no de tu ciudad.
 
 ## 13. Lo que todavía no se puede hacer
-- Cuestas: el suelo es plano.
+- Casas de `parcels/` puestas en una cuesta. Con modelos propios sí se puede (`rooms.toml`), si la acera es llana delante de la puerta.
+- Puentes por los que se conduce. Los túneles sí, con `[[underpass]]`.
+- Romper una casa de `rooms.toml`, o que la gente de la calle entre en ella.
 - Más de un distrito `grid` por ciudad.
 - Avenidas con mediana de norte a sur; solo de oeste a este.
 - Encargos inventados: se elige dónde están los tres que hay.

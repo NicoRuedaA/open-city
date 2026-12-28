@@ -69,6 +69,8 @@ pub mod prueba_menus;
 pub mod prueba_protagonista;
 pub mod prueba_camara;
 pub mod prueba_coches;
+pub mod prueba_cuestas;
+pub mod prueba_interiores;
 pub mod prueba_flotan;
 pub mod prueba_reglas;
 pub mod prueba_turista;

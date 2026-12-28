@@ -6,8 +6,11 @@ pub mod city;
 pub mod delta_io;
 pub mod district;
 pub mod manifest;
+pub mod relief;
+pub mod rooms;
 pub mod save_io;
 pub mod songs;
+pub mod underpass;
 
 pub use budgets::*;
 pub use delta_io::*;

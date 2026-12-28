@@ -8,6 +8,7 @@ pub mod car_models;
 pub mod batch;
 pub mod decal;
 pub mod destruction;
+pub mod drape;
 pub mod facade_materials;
 pub mod glass;
 pub mod interior;
@@ -21,6 +22,7 @@ pub mod polyhaven;
 pub mod district;
 pub mod roads;
 mod rooms;
+pub mod scenic;
 pub mod rubble;
 pub mod reflections;
 pub mod speed_blur;
@@ -90,6 +92,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::cleanup_damage_marks,
             ),
         );
+        app.add_systems(Update, (scenic::dress, scenic::light_rooms, scenic::roll.run_if(resource_exists::<Assets<StandardMaterial>>)));
         app.add_systems(
             Startup,
             (|mut images: ResMut<Assets<Image>>, mut fx: ResMut<destruction::FxAssets>| fx.prepare(&mut images))

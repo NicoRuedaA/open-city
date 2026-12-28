@@ -146,24 +146,24 @@ fn spawn_text(mut commands: Commands) {
 }
 
 fn sim_at(traffic: &Traffic, p: Vec3) -> &TrafficSim {
-    &traffic.0[city::zone(p)]
+    &traffic.0[city::net(p)]
 }
 
 /// Metros por la calle de `a` a `b`; si no hay camino, en línea recta y un poco más.
 fn road_m(sim: &TrafficSim, a: Vec3, b: Vec3) -> f32 {
     let straight = (b - a).with_y(0.0);
     let dir = straight.normalize_or(Vec3::X);
-    sim.road_route([a.x, a.z], [dir.x, dir.z], [b.x, b.z], 900.0).map_or(straight.length() * 1.4, |r| r.len() as f32 * city_sim::traffic::ROUTE_STEP_M)
+    sim.road_route_from(([a.x, a.z], city::is_below(a)), [dir.x, dir.z], ([b.x, b.z], city::is_below(b)), 900.0).map_or(straight.length() * 1.4, |r| r.len() as f32 * city_sim::traffic::ROUTE_STEP_M)
 }
 
 /// Junto al bordillo, fuera del carril: sitios donde aparcar, con el sentido de la marcha.
 fn kerbs(graph: &LaneGraph) -> Vec<(Vec3, Vec3)> {
     let mut out = Vec::new();
-    for l in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 24.0) {
+    for l in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 24.0 && !l.below) {
         for i in 1..(l.length / 12.0) as i32 {
             let (c, d) = l.pose_at(i as f32 * 12.0);
             let (dir, right) = (Vec3::new(d[0], 0.0, d[1]), Vec3::new(-d[1], 0.0, d[0]));
-            out.push((Vec3::new(c[0], 0.0, c[1]) + right * (l.room[1] + 2.3), dir));
+            out.push((city::on_ground(Vec3::new(c[0], 0.0, c[1]) + right * (l.room[1] + 2.3), 0.0), dir));
         }
     }
     out
@@ -229,20 +229,20 @@ fn offer(
             let seed = (time.elapsed_secs() * 1000.0) as u32;
             // Con sitio de sobra y sin nada en medio.
             let body = Collider::cuboid(VEHICLE_WIDTH_M + 0.5, 0.8, VEHICLE_LENGTH_M + 0.6);
-            let free = |p: Vec3, d: Vec3| spatial.shape_intersections(&body, p.with_y(1.0), Transform::default().looking_to(d, Vec3::Y).rotation, &SpatialQueryFilter::default()).is_empty();
+            let free = |p: Vec3, d: Vec3| spatial.shape_intersections(&body, p + city::up(p), city::parked(p, d, 0.0, city::AXLE_M).rotation, &SpatialQueryFilter::default()).is_empty();
             let Some((from, dir)) = pick(&spots, me, 70.0, 170.0, seed, free) else {
                 notice.write(Notice("Ahora mismo no hay ningún coche que llevar".into()));
                 return;
             };
             // Entrega en la misma red de calles, para que haya camino.
-            let near: Vec<_> = spots.iter().filter(|(p, _)| city::zone(*p) == city::zone(from)).copied().collect();
+            let near: Vec<_> = spots.iter().filter(|(p, _)| city::net(*p) == city::net(from)).copied().collect();
             let Some((to, _)) = pick(&near, from, 130.0, 260.0, seed / 7 + 3, |_, _| true) else { return };
-            let e = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SPORT, CarLook { color: if seed % 2 == 0 { 4 } else { 8 }, id: seed as usize % 100 }, None, from.with_y(0.15), dir);
+            let e = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SPORT, CarLook { color: if seed % 2 == 0 { 4 } else { 8 }, id: seed as usize % 100 }, None, from + Vec3::Y * 0.15, dir);
             run.car = Some(e);
             run.length_m = road_m(sim_at(&traffic, from), from, to);
             run.left_s = PICKUP_S;
-            run.todo = vec![to.with_y(0.02)];
-            run.goal = Some(spawn_marker(&mut commands, &mut meshes, &mut materials, from.with_y(0.02), 3.2, Blip { letter: 'C', tint: GOAL_TINT, guide: true }));
+            run.todo = vec![to + Vec3::Y * 0.02];
+            run.goal = Some(spawn_marker(&mut commands, &mut meshes, &mut materials, from + Vec3::Y * 0.02, 3.2, Blip { letter: 'C', tint: GOAL_TINT, guide: true }));
         }
         Job::Race => {
             let (Some((start, _)), Some(race)) = (job.place(), &city::current().file.jobs.race) else { return };
@@ -253,7 +253,7 @@ fn offer(
                 .filter_map(|p| {
                     let (lane, s, _) = sim.nearest_road_point(*p)?;
                     let c = sim.graph.lane(lane).pose_at(s).0;
-                    Some(Vec3::new(c[0], 0.02, c[1]))
+                    Some(city::spot(c, 0.02))
                 })
                 .collect();
             run.length_m = std::iter::once(&start).chain(&stops).zip(&stops).map(|(a, b)| road_m(sim, *a, *b)).sum();
@@ -453,7 +453,7 @@ mod tests {
 
     /// La ciudad entera sin coches.
     fn empty_streets() -> Traffic {
-        Traffic(city::current().zones.iter().map(|z| TrafficSim::new(LaneGraph::of(z), 0, 7)).collect())
+        Traffic((0..city::current().networks.len()).map(|n| TrafficSim::new(LaneGraph::network(city::current(), n), 0, 7)).collect())
     }
 
     fn at(job: Job) -> Vec3 {

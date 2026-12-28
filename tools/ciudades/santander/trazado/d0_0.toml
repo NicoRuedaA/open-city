@@ -1,0 +1,103 @@
+# Calles con tráfico del distrito (0, 0): del Ayuntamiento a Lealtad. Seguidas a mano sobre los ejes
+# de OpenStreetMap (data/roads.geojson). Las aceras (`block`) y la calzada (`ground`) las añade
+# genera.py; no se tocan en ciudades/santander/streets/.
+
+taxi = [120.0, 141.0]
+
+crossings = [
+    [65.5, 92.0, 74.0, 95.5],
+    [157.8, 92.0, 166.8, 95.5],
+    [80.5, 182.0, 92.0, 185.5],
+]
+
+[[node]]
+id = "monasterio"
+at = [14.0, 111.0]
+
+[[node]]
+id = "ayuntamiento"
+at = [69.5, 132.0]
+lights = true
+
+[[node]]
+id = "lealtad"
+at = [162.7, 136.0]
+lights = true
+
+[[node]]
+id = "calvo-sotelo"
+at = [226.0, 129.4]
+
+[[node]]
+id = "isabel-norte"
+at = [70.0, 62.0]
+
+[[node]]
+id = "isabel-norte-fin"
+at = [77.5, 14.0]
+
+[[node]]
+id = "isabel-sur"
+at = [81.5, 169.0]
+
+[[node]]
+id = "isabel-sur-fin"
+at = [104.0, 236.0]
+
+[[node]]
+id = "lealtad-fin"
+at = [161.8, 14.0]
+
+[[street]]
+name = "Calvo Sotelo"
+through = ["monasterio", "ayuntamiento", "lealtad", "calvo-sotelo"]
+stop_before = [9.0, 13.0, 11.0, 1.0]
+lanes = [3.15, 6.7]
+speed = 11.0
+room = [[0.9, 4.2], [4.4, 0.8]]
+
+[[street]]
+name = "Isabel II"
+through = ["isabel-norte-fin", "isabel-norte", "ayuntamiento", "isabel-sur", "isabel-sur-fin"]
+stop_before = [0.0, 2.0, 17.0, 3.0, 0.0]
+lanes = [1.75]
+speed = 7.5
+
+[[street]]
+name = "Lealtad"
+through = ["lealtad-fin", "lealtad"]
+stop_before = [0.0, 17.0]
+lanes = [1.75]
+speed = 7.5
+
+[[bus_stop]]
+name = "Ayuntamiento"
+street = "Calvo Sotelo"
+section = 0
+at = [29.0, 127.0]
+
+[[bus_stop]]
+name = "Calvo Sotelo"
+street = "Calvo Sotelo"
+section = 1
+backwards = true
+at = [93.0, 123.6]
+
+[[bus_stop]]
+name = "Plaza del Ayuntamiento"
+street = "Calvo Sotelo"
+section = 0
+backwards = true
+at = [34.0, 108.4]
+
+[avenue]
+street = "Calvo Sotelo"
+axis = [[-20.0, 97.9], [69.5, 132.0], [162.7, 136.0], [256.0, 126.3]]
+half_width = 8.5
+half_median = 1.15
+islands = [[30.0, 50.0], [91.0, 116.4], [123.6, 143.0], [182.0, 196.4], [203.6, 248.0]]
+crossings = [120.0, 200.0]
+crossing_half = 2.6
+junctions = [[53.0, 87.0], [147.0, 178.0]]
+lines = [22.0, 232.0]
+edge_until = 256.0

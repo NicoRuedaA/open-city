@@ -1,0 +1,125 @@
+# Santander: del Ayuntamiento a Pancho Cossío y del Mercado del Este al Centro Botín (distritos 0, 1
+# y 2). Lo demás de la ciudad y la bahía están de fondo. Cómo se escribe este fichero:
+# docs/CIUDADES.md. De dónde sale cada cosa: LEEME.md y tools/ciudades/santander/LEEME.md.
+
+format = 1
+name = "Santander"
+description = "Los Jardines de Pereda, el Centro Botín, la Catedral y el Paseo, con la bahía y toda la ciudad alrededor."
+authors = ["Proyecto Open City", "Vuela Santander (diegoctal)", "Colaboradores de OpenStreetMap"]
+license = "ODbL-1.0"
+provenance = "© colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios"
+
+# En el muelle, con la Grúa de Piedra y la bahía delante.
+[start]
+at = [572.0, 200.0]
+look_at = [600.0, 210.0]
+
+[car]
+at = [604.0, 98.0]
+towards = [620.0, 96.7]
+
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 10
+
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 9
+
+[[district]]
+at = [2, 0]
+kind = "free"
+cars = 14
+
+# Calles que siguen de un distrito a otro.
+[[link]]
+from = { district = [0, 0], node = "calvo-sotelo" }
+to = { district = [1, 0], node = "sotelo" }
+
+[[link]]
+from = { district = [1, 0], node = "jardines" }
+to = { district = [2, 0], node = "banco" }
+
+[[link]]
+from = { district = [2, 0], node = "rampa-oeste-fin" }
+to = { district = [1, 0], node = "muelle" }
+
+# Túnel de Antonio López, por debajo de los Jardines de Pereda. Medidas de las notas de la Fundación
+# Botín (21-06-2014) y del Puerto (23-06-2014): 219 m cubiertos, rampas de 87 y 66 m, 17,50 m entre
+# muros, aceras de 1,20 y 5,00 m de altura libre. La altura de las rampas y de las dos bocas (-5,7) está
+# comprobada en el visor de altitudes del Gobierno de Cantabria (vuelo de 2018-19). Entre las bocas no
+# hay dato: los -6,0 siguen la curva de las rampas.
+[[underpass]]
+name = "Túnel de Antonio López"
+half_width = 8.75
+walkway = 1.2
+barrier = true
+clearance = 5.0
+covered = [6, 12]
+axis = [
+    [642.5, 124.6, -0.1],
+    [632.9, 131.8, -1.05],
+    [623.3, 139.0, -1.9],
+    [613.7, 146.2, -3.0],
+    [599.3, 157.0, -4.45],
+    [590, 164, -5.3],
+    [583, 169.54, -5.7],
+    [566, 182.98, -6.0],
+    [473.8, 255.9, -6.0],
+    [456, 268.5, -6.0],
+    [430.5, 278.3, -6.0],
+    [401, 285.8, -5.8],
+    [398, 286.33, -5.7],
+    [389, 287.91, -5.35],
+    [380, 289.5, -4.75],
+    [360, 295, -3.15],
+    [340, 304, -1.65],
+    [320, 313.5, -0.1],
+]
+
+# Paradas de OpenStreetMap a lo largo del Paseo, ida y vuelta.
+[[bus_line]]
+name = "Paseo"
+buses = 2
+stops = ["Ayuntamiento", "Catedral", "Correos", "Jardines de Pereda", "Paseo de Pereda", "Correos oeste", "Calvo Sotelo", "Plaza del Ayuntamiento"]
+
+[shops]
+garage = [667.0, 123.0]
+guns = [646.0, 144.0]
+
+[[store]]
+name = "Quiosco del Muelle"
+at = [560.0, 215.0]
+towards = [554.0, 212.0]
+
+[jobs]
+delivery = [342.0, 55.0]
+survive = [515.0, 215.0]
+
+[jobs.race]
+# Ida y vuelta por el Paseo y por detrás, por Pancho Cossío y Ataúlfo Argenta.
+at = [697.0, 101.8]
+lap = [[738.0, 95.6], [750.5, 50.0], [700.0, 32.0], [600.0, 44.5], [540.0, 53.0], [600.0, 48.0], [700.0, 35.5], [749.0, 60.0], [700.0, 78.4], [600.0, 88.0], [530.0, 94.0], [600.0, 97.0], [697.0, 101.8]]
+
+[show]
+at = [480.0, 246.0]
+open = [0.0, -1.0]
+
+# Pintado por tools/ciudades/santander/genera.py.
+[map]
+image = "mapa.png"
+area = [-256.0, -256.0, 1024.0, 512.0]
+
+[[place]]
+icon = "monumento"
+at = [516.0, 272.0]
+
+[[place]]
+icon = "monumento"
+at = [255.0, 219.0]
+
+# La bahía, 3,6 m por debajo del muelle.
+[sea]
+level = -3.6

@@ -2,7 +2,7 @@
 //! INSPIRE BU (WFS, con caché local), elige una manzana/edificio y escribe una parcela
 //! `Imported` (solo `manifest.toml`; la geometría la genera `city_procgen`).
 //!
-//! Fuentes y licencias: docs/FUENTES_Y_LICENCIAS.md. No se usa OpenStreetMap (ODbL).
+//! Fuentes y licencias: docs/FUENTES_Y_LICENCIAS.md. Aquí no se usa OpenStreetMap (ODbL).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -431,8 +431,8 @@ pub(crate) fn direct(
         if let Some((place, yaw, ms)) = script.car.filter(|_| film.asked <= 1) {
             // Espera en su sitio y sale ya en marcha.
             let rot = Quat::from_rotation_y(yaw);
-            *at = Transform::from_translation(place + Vec3::Y * spec.rest_y_m).with_rotation(rot);
-            (speed.0, turn.0) = (if film.rolling { rot * Vec3::NEG_Z * ms } else { Vec3::ZERO }, Vec3::ZERO);
+            *at = crate::city::parked(place, rot * Vec3::NEG_Z, spec.rest_y_m, crate::city::AXLE_M);
+            (speed.0, turn.0) = (if film.rolling { at.rotation * Vec3::NEG_Z * ms } else { Vec3::ZERO }, Vec3::ZERO);
         }
         if let (true, Some((stars, cars)), Some(visual)) = (film.rolling, &script.police, &visual) {
             if !std::mem::replace(&mut *called, true) {
@@ -457,7 +457,7 @@ pub(crate) fn direct(
         }
     } else if let Ok((mut at, mut speed, mut intent)) = lead.single_mut() {
         if let Some(feet) = script.lead.filter(|_| !film.rolling) {
-            (at.translation, speed.0) = (feet + Vec3::Y * FLOAT_HEIGHT_M, Vec3::ZERO);
+            (at.translation, speed.0) = (feet + Vec3::Y * (crate::city::ground(feet) + FLOAT_HEIGHT_M), Vec3::ZERO);
         }
         if film.rolling && !script.walk.is_empty() {
             *intent = script.step_at(t, at.translation);

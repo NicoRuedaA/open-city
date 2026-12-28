@@ -92,7 +92,7 @@ pub fn splash(
             puff.rise = -7.5;
             puff.drag = 0.4;
             puff.seed = i * 97 + (r * 1000.0) as u32;
-            commands.spawn((puff, Transform::from_translation(s.pos.with_y(LEVEL_M + 0.05) + out * 0.2 * k), Visibility::default()));
+            commands.spawn((puff, Transform::from_translation(crate::destruction::on_ground(s.pos.x, s.pos.z) + Vec3::Y * (LEVEL_M + 0.05) + out * 0.2 * k), Visibility::default()));
         }
     }
 }
