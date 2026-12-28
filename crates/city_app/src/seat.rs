@@ -387,7 +387,7 @@ mod tests {
             let player = app.world_mut().spawn((PlayerCharacter, Transform::from_xyz(3.0, 1.0, 5.0), Visibility::Hidden)).id();
             app.world_mut().entity_mut(root).insert(ChildOf(player));
             let at = Transform::from_xyz(40.0, 0.75, -20.0).with_rotation(Quat::from_rotation_y(1.1));
-            let car = app.world_mut().spawn((RealCar(std::sync::Arc::new(city_proto::cars::Car { id: which.into(), file })), at)).id();
+            let car = app.world_mut().spawn((RealCar(std::sync::Arc::new(city_proto::cars::Car { id: which.into(), file, tuning: default() })), at)).id();
             app.world_mut().spawn((Leaning::default(), Transform::from_xyz(0.0, -LEAN_PIVOT_M, 0.0), ChildOf(car)));
             app.world_mut().resource_mut::<Driving>().0 = Some(car);
             app.update();
@@ -414,8 +414,8 @@ mod tests {
 
     #[test]
     fn the_driver_sits_with_hands_on_the_wheel_and_stands_up_again() {
-        // Las fichas de los coches que sabe convertir `tools/coches`.
-        let fichas = city_proto::cars::car_dirs(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/coches/fichas"));
+        // Las fichas de los coches que sabe convertir `coches/tools`.
+        let fichas = city_proto::cars::car_dirs(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches/tools/fichas"));
         assert!(fichas.len() >= 10);
         for dir in fichas {
             let kind = RealCar(std::sync::Arc::new(city_proto::cars::Car::read(&dir).unwrap()));

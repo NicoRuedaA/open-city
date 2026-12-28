@@ -2,8 +2,8 @@
 Ambulancias, Camiones y camionetas, y Patinetes y monorruedas).
 Guía: `docs/COCHES.md`.
 
-    OC_KTX_BIN=<KTX-Software>/bin python3 tools/coches/colecciones.py <carpeta descomprimida> \
-        [--salida assets/coches] [--solo seat_ibiza renault_clio] [--a-la-vez 4]
+    OC_KTX_BIN=<KTX-Software>/bin python3 coches/tools/colecciones.py <carpeta descomprimida> \
+        [--salida coches/listos] [--solo seat_ibiza renault_clio] [--a-la-vez 4]
 
 Cada modelo trae puertas, motor y maletero de verdad (medio millón de triángulos). De ahí a `convierte.py`:
 - se parte de su segundo nivel de detalle y se tira lo que no se ve desde fuera ni por las lunas;
@@ -343,7 +343,7 @@ def ficha(cfg, src, seat):
     f = {**f, "pintura": src["esmalte"] if src["sin_esmalte"] else f.get("pintura") or src["esmalte"]}
     punta = f"punta_kmh = {cfg['punta']}\n" if "punta" in cfg else ""
     colores = ["propio"] if cfg["colores"] is None else ["#" + f["pintura"], *cfg["colores"]]
-    return f"""# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+    return f"""# Hecha por coches/tools/colecciones.py. Guía: docs/COCHES.md
 nombre = {json.dumps(cfg["nombre"], ensure_ascii=False)}
 conduce_como = "{cfg["clase"]}"
 etiquetas = {json.dumps(list(cfg["etiquetas"]), ensure_ascii=False)}
@@ -804,7 +804,7 @@ def main():
 
     cli = argparse.ArgumentParser(prog="colecciones.py")
     cli.add_argument("coleccion", type=Path)
-    cli.add_argument("--salida", type=Path, default=Path("assets/coches"))
+    cli.add_argument("--salida", type=Path, default=Path("coches/listos"))
     cli.add_argument("--solo", nargs="*", default=[])
     cli.add_argument("--a-la-vez", type=int, default=4)
     cli.add_argument("--trabajo", type=Path, default=Path(".cache/coches-colecciones"))

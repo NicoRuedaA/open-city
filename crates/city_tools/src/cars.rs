@@ -1,15 +1,16 @@
-//! Comprobación 9: los coches de `assets/coches` (docs/COCHES.md). No van en git: se miran los que
+//! Comprobación 9: los coches de `coches/listos` (docs/COCHES.md). No van en git: se miran los que
 //! tenga cada uno, para saber por qué no sale uno o si se puede repartir.
 
 use crate::{glb, Report, Status};
 use city_proto::cars::{car_dirs, read_groups, Car, Drives, Garage, PRIVATE};
+use city_proto::tuning::Tuning;
 use std::path::Path;
 
 /// Mallas de `coche.glb`: siete piezas de cerca, siete a media distancia y dos de lejos. Dos más si lleva
 /// dos clases de rueda (`twin` en coche.json).
 const MESHES: usize = 16;
 
-/// Lo que puede medir cada clase, con retrovisores, y sus ruedas. Las mismas que en `tools/coches/colecciones.py`.
+/// Lo que puede medir cada clase, con retrovisores, y sus ruedas. Las mismas que en `coches/tools/colecciones.py`.
 struct Limits {
     width: [f32; 2],
     height: [f32; 2],
@@ -36,10 +37,10 @@ const MOST_TRIANGLES: u64 = 110_000;
 const MOST_BYTES: u64 = 40_000_000;
 
 pub fn check(root: &Path, r: &mut Report) {
-    let dir = root.join("assets/coches");
+    let dir = root.join("coches/listos");
     let groups = match read_groups(&dir.join("grupos.toml")) {
         Ok(Some(g)) => g,
-        Ok(None) => return r.add("coches", 9, Status::Error, "falta assets/coches/grupos.toml".into()),
+        Ok(None) => return r.add("coches", 9, Status::Error, "falta coches/listos/grupos.toml".into()),
         Err(e) => return r.add("coches", 9, Status::Error, e),
     };
     let mut garage = Garage { groups, ..Default::default() };
@@ -66,6 +67,7 @@ pub fn check(root: &Path, r: &mut Report) {
 
 fn problems(dir: &Path, car: &Car) -> Vec<String> {
     let mut out: Vec<String> = car.file.problems().into_iter().map(|p| format!("ficha.toml: {p}")).collect();
+    out.extend(Tuning::read(dir).1);
     let license = car.file.license.as_str();
     if !matches!(license, "CC0-1.0" | "CC-BY-4.0" | PRIVATE) {
         out.push(format!("ficha.toml: licencia «{license}» no admitida: CC0-1.0, CC-BY-4.0 o {PRIVATE} (solo para ti)"));
@@ -118,7 +120,7 @@ fn problems(dir: &Path, car: &Car) -> Vec<String> {
 fn shape(m: &[glb::MeshInfo], own: &Limits, wheels: &[([f32; 3], f32)], meshes: usize) -> Vec<String> {
     let mut out = Vec::new();
     if m.len() != meshes {
-        return vec![format!("coche.glb: tiene {} mallas y son {meshes}: hay que pasarlo por tools/coches/convierte.py", m.len())];
+        return vec![format!("coche.glb: tiene {} mallas y son {meshes}: hay que pasarlo por coches/tools/convierte.py", m.len())];
     }
     // La rueda, la última de las siete de cerca, va medida desde su propio centro.
     let (mut lo, mut hi) = m[..6].iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), x| (std::array::from_fn(|i| lo[i].min(x.min[i])), std::array::from_fn(|i| hi[i].max(x.max[i]))));
@@ -165,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_folder_with_only_its_file_says_all_that_is_missing() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/coches/fichas/patrulla");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches/tools/fichas/patrulla");
         let car = Car::read(&dir).unwrap();
         let p = problems(&dir, &car);
         for part in ["atlas", "arm", "coche.json", "coche.glb"] {

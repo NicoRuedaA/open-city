@@ -2,19 +2,19 @@
 
 Un modelo cualquiera (`.glb` o `.blend`), con las ruedas sueltas:
 
-    blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
-        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--ruedas 4] [--salida assets/coches]
+    blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py \
+        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--ruedas 4] [--salida coches/listos]
 
 Los remasterizados de `MW-Coches-Blender`:
 
-    blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
-        -- <carpeta Remasterizados> assets/coches [bmw skyline aspire pizza]
+    blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py \
+        -- <carpeta Remasterizados> coches/listos [bmw skyline aspire pizza]
 
 Para rehacer en los ya convertidos solo lo que se ve a media distancia y de lejos:
 
-    blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py -- --lejos assets/coches/seat_ibiza …
+    blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py -- --lejos coches/listos/seat_ibiza …
 
-Cada coche sale en `assets/coches/<nombre>/`:
+Cada coche sale en `coches/listos/<nombre>/`:
 - `coche.glb`: mallas en el orden de PIEZAS, en tres niveles de detalle, ya en
   los ejes del juego (frente a -Z, origen en el centro de la caja de choque).
 - `atlas` (color de todo lo que no es chapa), `arm` (rugosidad y metal) y, si
@@ -870,7 +870,7 @@ def main(args):
         cli.add_argument("--nombre", required=True)
         cli.add_argument("--escala", type=float, default=1.0)
         cli.add_argument("--ruedas", type=int, default=4)
-        cli.add_argument("--salida", type=Path, default=Path("assets/coches"))
+        cli.add_argument("--salida", type=Path, default=Path("coches/listos"))
         a = cli.parse_args(args)
         if a.nombre != Path(a.nombre).name or a.nombre.startswith("."):
             stop("el nombre es el de una carpeta, sin barras")

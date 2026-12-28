@@ -1,4 +1,4 @@
-//! `OC_PRUEBA=coches`: pasa revista a los coches de `assets/coches`. Aparca cada uno en la calle, lo
+//! `OC_PRUEBA=coches`: pasa revista a los coches de `coches/listos`. Aparca cada uno en la calle, lo
 //! fotografía, se sube con la tecla de siempre, lo conduce y se baja. Deja `logs/coche-<carpeta>-*.png` y
 //! `logs/coches.txt`, con las vueltas que dan las ruedas y lo que falle.
 //!

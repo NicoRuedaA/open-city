@@ -1,6 +1,8 @@
 # Añade coches al juego
 
-Cada coche es **una carpeta** dentro de `assets/coches/`. La pones ahí, abres el juego y ya circula. No hay que apuntarlo en ningún sitio ni programar.
+Cada coche es **una carpeta** dentro de `coches/listos/`. La pones ahí, abres el juego y ya circula. No hay que apuntarlo en ningún sitio ni programar.
+
+Para verlos, conducirlos y ajustarlos sin abrir el juego está **car-editor**: `coches/abrir.sh` ([cómo se usa](../coches/README.md)). Trabaja sobre esta misma carpeta, así que lo que guardas ahí es lo que sale en el juego.
 
 ## Índice
 1. Instalar un coche ya hecho
@@ -13,7 +15,7 @@ Cada coche es **una carpeta** dentro de `assets/coches/`. La pones ahí, abres e
 8. Pendiente
 
 ## 1. Instalar un coche ya hecho
-1. Descomprime el zip en `assets/coches/`. Tiene que quedar `assets/coches/furgo_vieja/ficha.toml`, sin otra carpeta en medio.
+1. Descomprime el zip en `coches/listos/`. Tiene que quedar `coches/listos/furgo_vieja/ficha.toml`, sin otra carpeta en medio.
 2. Abre el juego.
 
 Para quitarlo, borra su carpeta. Si no hay coches de alguna clase, salen los que trae el juego. Si una carpeta está mal, se salta y la consola dice por qué.
@@ -43,9 +45,11 @@ procedencia = "Hecha por mí en Blender"
 | `[conductor]` | Dónde va sentado quien conduce | No se ve a nadie dentro |
 | `[montado]` | En un `patinete`, dónde van la cadera, los pies y las manos de quien lo lleva | Obligatorio en un `patinete` |
 
+**Ajustes de conducción.** Si quieres que se conduzca distinto a los de su clase (más agarre, otra suspensión, más peso), cámbialo en car-editor, o a mano en `conduccion.toml`, en la misma carpeta. La lista está en [CONDUCCION.md](CONDUCCION.md#ajustes-de-cada-coche).
+
 Etiquetas que conviene compartir para que los grupos se entiendan: `viejo`, `lujo`, `trabajo`, `rapido`, `familiar`.
 
-**El conductor.** Medidas en metros desde el centro del coche, a 0,75 m del suelo: `x` a la derecha, `y` arriba y `z` negativa hacia el morro. Lo más fácil es copiar las de `tools/coches/fichas/` del coche que más se parezca y retocarlas.
+**El conductor.** Medidas en metros desde el centro del coche, a 0,75 m del suelo: `x` a la derecha, `y` arriba y `z` negativa hacia el morro. Lo más fácil es copiar las de `coches/tools/fichas/` del coche que más se parezca y retocarlas.
 
 **Camiones** (`camion`). Chocan con todo su largo y su alto, pesan una tonelada por metro y no llevan nitro. Si hay alguno, uno de cada diez vehículos de la calle es un camión.
 
@@ -65,7 +69,7 @@ sentado = false
 Si los pies van uno delante del otro y no hay manillar, va de lado, como en una tabla.
 
 ## 3. Los grupos: quién lleva cada coche
-`assets/coches/grupos.toml` es la lista. Un grupo se queda con los coches que llevan **todas** sus `etiquetas` y **ninguna** de `sin`:
+`coches/listos/grupos.toml` es la lista. Un grupo se queda con los coches que llevan **todas** sus `etiquetas` y **ninguna** de `sin`:
 
 ```toml
 [calle]                      # los que circulan
@@ -125,15 +129,15 @@ Hace falta Blender y un modelo `.blend` o `.glb`:
 
 Y se convierte:
 ```bash
-blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py \
+blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py \
     -- --modelo mi_furgo.glb --nombre furgo_vieja
 ```
-Crea `assets/coches/furgo_vieja/` con el modelo en tres niveles de detalle y una ficha para rellenar. Si algo falta, lo dice. Con `--escala 0.9` se ajusta el tamaño, y con `--ruedas 6` se dice cuántas lleva, si no son cuatro. Si tienes KTX-Software, pon delante `OC_KTX_BIN=<carpeta>/bin` y las texturas ocuparán menos en la gráfica.
+Crea `coches/listos/furgo_vieja/` con el modelo en tres niveles de detalle y una ficha para rellenar. Si algo falta, lo dice. Con `--escala 0.9` se ajusta el tamaño, y con `--ruedas 6` se dice cuántas lleva, si no son cuatro. Si tienes KTX-Software, pon delante `OC_KTX_BIN=<carpeta>/bin` y las texturas ocuparán menos en la gráfica.
 
 ### Las colecciones «Coches 3D»
 Son ocho paquetes, España 2000 (24 coches), España 2010-2020 (30), Históricos (22), Lujo (20), Servicios (20), Ambulancias (14), Camiones y camionetas (46) y Patinetes y monorruedas (26), que no vienen como pide el juego: miran a otro lado, los materiales tienen otros nombres y cada uno trae medio millón de triángulos. Un guion los pasa todos, con su ficha y su conductor sentado:
 ```bash
-OC_KTX_BIN=<carpeta>/bin python3 tools/coches/colecciones.py <carpeta descomprimida>
+OC_KTX_BIN=<carpeta>/bin python3 coches/tools/colecciones.py <carpeta descomprimida>
 ```
 - `--solo seat_ibiza renault_clio` hace solo esos. Los que ya están no se tocan, salvo con `--rehacer`, que también rehace su ficha.
 - Se quita lo que no se ve desde fuera ni por las lunas (motor, maletero). Quedan unos 70.000 triángulos de cerca y 9 o 10 MB por coche.
@@ -142,7 +146,7 @@ OC_KTX_BIN=<carpeta>/bin python3 tools/coches/colecciones.py <carpeta descomprim
 - **Las ambulancias** traen varios rótulos cada una y se usa uno, el que dice `COCHES`. Al aligerar, el dibujo se vuelve a proyectar sobre cada cara, para que las letras no se deformen. Circulan como un coche más: no acuden a emergencias.
 - **Los camiones con remolque** (cinco) van sin él: el juego no sabe engancharlo.
 - **A media distancia** (de 18 a 55 m) y **de lejos** (a más de 55 m) el guion quita lo que no se ve, compara la silueta con la de cerca y sube el detalle donde más falta. Los topes son `MEDIA` y `LEJOS`, en `convierte.py`. De lejos, las lunas son opacas.
-- Para rehacer solo eso en los ya convertidos: `blender -b --factory-startup --python-exit-code 1 --python tools/coches/convierte.py -- --lejos assets/coches/seat_ibiza`. Se pueden poner varios.
+- Para rehacer solo eso en los ya convertidos: `blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py -- --lejos coches/listos/seat_ibiza`. Se pueden poner varios.
 - Si a un vehículo le faltan paneles, su carga ha gastado el presupuesto de triángulos: pon el material del panel en `ENTEROS`. Si es la rueda la que sale con cortes, dale más en `RUEDA_GRANDE`.
 - A los que se pasan de tamaño menos de un 1,5 % se les encoge ese poco.
 - Son marcas reales y no se sabe de dónde salen: licencia `privado`, solo para tu ordenador.
@@ -155,7 +159,8 @@ Dice qué le falta a cada coche, si se puede repartir y qué coches tiene cada g
 
 | Quiero… | Orden |
 | :--- | :--- |
-| Verlo ya, conducido solo | `OC_DRIVE_DEMO=1 OC_DEMO_CAR=furgo_vieja cargo run --release -p city_app` (tiene que estar circulando) |
+| Verlo y conducirlo ya, sin el juego | `coches/abrir.sh` |
+| Verlo en el juego, conducido solo | `OC_DRIVE_DEMO=1 OC_DEMO_CAR=furgo_vieja cargo run --release -p city_app` (tiene que estar circulando) |
 | Fotos y prueba de cada coche | `OC_PRUEBA=coches`: aparca cada uno, lo fotografía, se sube, lo conduce y se baja. Deja `logs/coche-*.png` y `logs/coches.txt`. Con `OC_HORA=23`, fotos de noche. `OC_PRUEBA_CASOS=seat_ibiza,skyline` elige cuáles; si no, todos |
 | Repetir el mismo reparto | `OC_SORTEO=7`: sin esto, cada vez que se abre el juego salen modelos distintos |
 | Que toda la policía lleve el mío | `OC_POLICIA_MODELO=mi_patrulla` |
@@ -163,7 +168,7 @@ Dice qué le falta a cada coche, si se puede repartir y qué coches tiene cada g
 
 No hay tope de modelos. De los de calle solo se cargan los que salen a circular, que se sortean al abrir el juego según su `frecuencia`: como en Palma hay 64 coches, da igual tener cien carpetas que mil. Las patrullas se cargan todas al empezar.
 
-Cada coche choca como un rectángulo de su largo (menos 4 cm por punta) y del ancho de su chapa, sin retrovisores (`read_size`, en `car_models.rs`). Los camiones chocan con toda su altura. En los demás es la misma para todos: a un furgón, las balas altas lo atraviesan.
+Cada coche choca como un rectángulo de su largo (menos 4 cm por punta) y del ancho de su chapa, sin retrovisores (`box_size`, en `coches/ficha/src/model.rs`). Los camiones chocan con toda su altura. En los demás es la misma para todos: a un furgón, las balas altas lo atraviesan.
 
 ## 7. Repartir coches
 Los coches no se guardan en el repositorio: pesan mucho. Se reparten en un zip con la carpeta dentro.

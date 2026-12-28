@@ -14,6 +14,7 @@ name = "open-city"
 path = "src/main.rs"
 
 [dependencies]
+car_files.workspace = true
 city_types.workspace = true
 city_proto.workspace = true
 city_sim.workspace = true

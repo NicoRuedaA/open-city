@@ -4,7 +4,8 @@ pub mod character;
 pub mod debris;
 pub mod fracture;
 mod still;
-pub mod vehicle;
+
+pub use car_driving::{tuning, vehicle};
 
 use avian3d::prelude::*;
 use bevy::prelude::*;

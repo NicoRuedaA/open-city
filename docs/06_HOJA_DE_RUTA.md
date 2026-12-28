@@ -97,7 +97,7 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [x] **Ambulancias y camionetas** (2026-12-28). 14 y 20.
 - [ ] **Ambulancias de servicio.** Hoy circulan como un coche más: falta que acudan a los heridos.
 - [ ] **Motos.** Hay 94 modelos en el Drive del usuario, sin descargar. Con ellas irán el triciclo Bonet y el cuadriciclo Clément, de la colección de históricos, que llevan manillar. Conducción y equilibrio propios, caída del piloto, y personas montadas en vez de sentadas dentro.
-- [ ] **Grupos por tipo de persona.** Cuando existan tipos de personas, cada uno dirá qué grupo de coches lleva (`assets/coches/grupos.toml`).
+- [ ] **Grupos por tipo de persona.** Cuando existan tipos de personas, cada uno dirá qué grupo de coches lleva (`coches/listos/grupos.toml`).
 - [ ] **Policía Local.** Ya hay de Murcia, San Pedro del Pinatar, Castilleja de la Cuesta y Aldaia (2026-12-27). Falta la de Palma, y que cada ciudad saque solo la suya.
 - [x] **Guardia Civil** (2026-12-27). Cuatro coches: SEAT Ateca, Citroën C4, Alfa Romeo Stelvio y KGM Rexton.
 - [ ] **TIB.** Autobuses interurbanos de Mallorca, además del de la EMT que ya circula.
