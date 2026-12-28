@@ -1,0 +1,107 @@
+# Parcela importada por `city_tools import` (docs/PLAN_IMPORTAR_MAPA.md, fase 1).
+# Huella y plantas: Catastro INSPIRE BU, D. G. del Catastro (atribución, CC BY 4.0).
+# Geometría: city_procgen. Sin datos OpenStreetMap (docs/FUENTES_Y_LICENCIAS.md).
+# Recomposición 2026-12-19 (2ª iteración): planta norte-arriba según la aérea
+# cenital de Nico; parcela recolocada a su manzana del borde, huella y plantas
+# del Catastro sin cambios (colisión/portal/interior se regeneran igual).
+district = [1, 0]
+module = [12, 12]
+size = "64x64"
+facing = "South"
+authors = ["Proyecto Open City", "Dirección General del Catastro (datos de huella y plantas)"]
+license = "CC-BY-4.0"
+provenance = "Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap"
+
+[source]
+kind = "imported"
+seed = 2862
+generator_version = 18
+place = "Manzana sureste y Caputxins, Plaça d'Espanya, Palma"
+origin_lon_lat = [2.653511, 39.574979]
+rotation_deg = 0.00
+
+[[source.buildings]]
+reference = "0208602DD7800G_part2"
+floors = 4
+use = "4_2_retail"
+year = 1900
+polygon = [[-32.13, 2.79], [-29.03, 2.78], [-29.10, -4.62], [-32.13, -4.68]]
+facade = { style = "palma", tone = "ocre", edges = [0, 2, 3] }
+
+[[source.buildings]]
+reference = "0208602DD7800G_part3"
+floors = 5
+use = "4_2_retail"
+year = 1900
+polygon = [[-22.97, -5.71], [-29.01, -7.00], [-29.12, 5.51], [-32.10, 5.64], [-32.08, 8.49], [-22.97, 8.42]]
+facade = { style = "palma", tone = "ocre", edges = [0, 2, 4, 5] }
+
+[[source.buildings]]
+reference = "0208602DD7800G_part4"
+floors = 3
+use = "4_2_retail"
+year = 1900
+polygon = [[-12.90, -3.54], [-22.97, -5.71], [-22.99, -1.91], [-12.52, 0.37]]
+facade = { style = "palma", tone = "ocre", edges = [0, 2] }
+
+[[source.buildings]]
+reference = "0208602DD7800G_part6"
+floors = 1
+use = "4_2_retail"
+year = 1900
+polygon = [[-12.52, 0.37], [-22.99, -1.91], [-22.97, 8.42], [-11.81, 8.48]]
+facade = { style = "palma", tone = "ocre", edges = [] }
+
+[[source.buildings]]
+reference = "0208602DD7800G_part7"
+floors = 4
+use = "4_2_retail"
+year = 1900
+polygon = [[-7.06, 12.98], [-6.62, 12.47], [-6.92, 8.48], [-32.08, 8.49], [-32.06, 12.84]]
+facade = { style = "palma", tone = "ocre", edges = [1] }
+
+[[source.buildings]]
+reference = "0208602DD7800G_part8"
+floors = 4
+use = "4_2_retail"
+year = 1900
+polygon = [[-7.79, -2.46], [-6.62, 12.47], [-7.06, 12.98], [-32.08, 12.98], [-32.05, 17.66], [-3.79, 17.65], [-1.87, 15.48], [-3.08, -1.49]]
+facade = { style = "palma", tone = "ocre", edges = [0, 1, 2, 7] }
+
+[[source.buildings]]
+reference = "0208602DD7800G_part9"
+floors = 5
+use = "4_2_retail"
+year = 1900
+polygon = [[-7.79, -2.46], [-12.90, -3.54], [-11.81, 8.48], [-6.64, 8.47]]
+facade = { style = "palma", tone = "ocre", edges = [0, 1, 2, 3] }
+
+[[source.buildings]]
+reference = "0307501DD7800G_part1"
+floors = 1
+use = "4_3_publicServices"
+year = 1900
+polygon = [[31.38, -7.00], [-1.89, -7.00], [-1.83, 14.69], [19.79, 14.69], [19.81, 14.35], [30.95, 14.42], [30.98, 16.65], [39.84, 16.63], [39.89, -0.52], [31.56, -0.35]]
+
+[[source.buildings]]
+reference = "0307501DD7800G_part2"
+floors = 3
+use = "4_3_publicServices"
+year = 1900
+polygon = [[31.38, -7.00], [31.56, -0.35], [39.89, -0.52], [39.87, -6.96]]
+
+[[source.buildings]]
+reference = "0407605DD7800G_part1"
+floors = 6
+use = "1_residential"
+year = 1955
+polygon = [[50.40, 3.79], [58.06, 3.80], [58.09, -6.91], [53.55, -6.87], [53.44, -3.10], [48.02, -3.10], [47.91, 0.68], [50.48, 0.85]]
+facade = { style = "moderna", tone = "blanco", edges = [0, 1, 4, 5, 6, 7] }
+
+[[source.buildings]]
+reference = "0407605DD7800G_part2"
+floors = 7
+use = "1_residential"
+year = 1955
+polygon = [[47.92, -7.00], [48.02, -3.10], [53.44, -3.10], [53.55, -6.87]]
+facade = { style = "moderna", tone = "blanco", edges = [0, 1, 2, 3] }

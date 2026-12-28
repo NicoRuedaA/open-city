@@ -1,0 +1,14 @@
+# Parcela procedural (documento 03 §4): city_procgen genera los 5 .glb, los nodos y los portales.
+district = [0, 0]
+module = [1, 6]
+size = "32x32"
+facing = "West"
+authors = ["Proyecto Open City"]
+license = "CC0-1.0"
+provenance = "Generado por city_procgen (crates/city_procgen)"
+
+[source]
+kind = "procedural"
+archetype = "bloque_residencial"
+seed = 2097
+generator_version = 1

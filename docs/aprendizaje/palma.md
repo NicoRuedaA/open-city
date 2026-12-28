@@ -59,7 +59,7 @@ Palma es hoy una carpeta de datos, `ciudades/palma`, que el juego abre sin progr
 - El suelo es plano.
 - Los interiores son inventados y las fachadas sin foto libre llevan un estilo de Palma, no una copia.
 
-**Palma no se comparte por ahora.** Está excluida del repositorio en `.gitignore`. Quien descargue el proyecto verá `ciudades/ejemplo`, que es la plantilla para empezar.
+**Palma está en el repositorio desde el 28/12.** Para empezar otra ciudad, la plantilla es `ciudades/ejemplo`.
 
 ## 3. Cronología
 
@@ -373,14 +373,11 @@ Palma se juega entera, pero no está cerrada: quedan defectos anotados y cinco d
 - Las calles del barrio en cuadrícula tienen menos detalle que la plaza.
 - El guardado no conserva farolas y bancos rotos, tráfico ni encargo a medias.
 - Con calidad alta, el 1 % de fotogramas más lentos tarda 19,8 ms o más; el objetivo es 16,7 ms.
-- No consta una copia de Palma fuera del disco donde se trabaja.
 
 **Por confirmar**
 
-1. ¿Cuándo se comparte Palma y con qué contenido? Hoy está excluida de git de forma temporal, sin fecha.
-2. ¿Quién tendrá acceso al repositorio? El 27/12 seguía siendo privado.
-3. ¿Qué se hace con los coches y la música de origen comercial antes de publicar? No están en git, pero sí en el equipo de desarrollo.
-4. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
+1. ¿Qué se hace con los coches y la música de origen comercial antes de publicar? No están en git, pero sí en el equipo de desarrollo.
+2. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
 
 ## 11. Referencias
 

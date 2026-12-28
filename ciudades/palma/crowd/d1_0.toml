@@ -1,0 +1,102 @@
+# Por dónde pasea la gente en la Plaça d'Espanya (distrito 1, 0). Cada paseo es cerrado: del último
+# punto se vuelve al primero. Cómo se escribe: docs/CIUDADES.md.
+
+[[route]]
+name = "Aceras de les Avingudes"
+walkers = 8
+points = [[352.0, 163.4], [329.0, 160.6], [341.0, 163.0], [406.0, 169.6], [420.0, 171.4], [462.0, 176.3], [462.0, 203.5], [452.0, 200.9], [406.0, 196.8], [372.0, 191.3], [352.0, 190.6]]
+
+[[route.pause]]
+point = 1
+seconds = 6.0
+facing_deg = 0.0
+
+[[route.pause]]
+point = 2
+seconds = 7.0
+facing_deg = 0.0
+
+[[route.pause]]
+point = 4
+seconds = 7.0
+facing_deg = 0.0
+
+[[route.pause]]
+point = 7
+seconds = 7.0
+facing_deg = 180.0
+
+[[route.pause]]
+point = 9
+seconds = 7.0
+facing_deg = 180.0
+
+[[route]]
+name = "Paseo del parque, oeste"
+walkers = 4
+points = [[407.5, 98.0], [407.5, 14.0], [404.5, 14.0], [404.5, 30.0], [404.5, 50.8], [388.0, 50.8], [388.0, 53.2], [404.5, 53.2], [404.5, 98.0]]
+
+[[route.pause]]
+point = 3
+seconds = 6.0
+facing_deg = 90.0
+
+[[route]]
+name = "Paseo del parque, este"
+walkers = 4
+points = [[404.5, 98.0], [404.5, 14.0], [407.5, 14.0], [407.5, 53.2], [420.5, 53.2], [420.5, 50.8], [407.5, 50.8], [407.5, 98.0]]
+
+[[route]]
+name = "Pabellones e Intermodal"
+walkers = 6
+points = [[368.0, 158.5], [422.0, 158.5], [422.0, 161.5], [413.2, 161.5], [413.2, 116.0], [410.8, 116.0], [410.8, 161.5], [368.0, 161.5]]
+
+[[route.pause]]
+point = 4
+seconds = 6.0
+facing_deg = 180.0
+
+[[route]]
+name = "Estación de Sóller"
+walkers = 4
+points = [[341.0, 24.0], [341.0, 64.0], [341.0, 108.0], [337.0, 108.0], [337.0, 24.0]]
+
+[[route.pause]]
+point = 1
+seconds = 6.0
+facing_deg = 90.0
+
+[[route]]
+name = "Alrededor del monumento"
+ring = { center = [388.0, 212.0], radii = [23.9, 15.9] }
+
+[[route.walker]]
+at = 0.75
+who = "Vecino_01"
+
+[[route.walker]]
+at = 0.48
+police = true
+
+[[route.walker]]
+at = 0.515
+police = true
+
+[[route.walker]]
+at = 0.08
+
+[[route.walker]]
+at = 0.28
+
+[[route.walker]]
+at = 0.9
+
+[[route]]
+name = "Del monumento al Intermodal"
+walkers = 4
+points = [[388.0, 195.5], [404.0, 195.8], [404.0, 170.2], [410.8, 161.5], [410.8, 116.0], [413.2, 116.0], [413.2, 161.5], [406.5, 170.2], [406.5, 195.8]]
+
+[[route.pause]]
+point = 4
+seconds = 5.0
+facing_deg = 180.0

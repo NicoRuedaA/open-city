@@ -1,0 +1,116 @@
+# Palma: la Plaça d'Espanya y su entorno (distrito 1, 0), con un barrio en cuadrícula al oeste
+# (distrito 0, 0). Cómo se escribe este fichero: docs/CIUDADES.md.
+
+format = 1
+name = "Palma"
+description = "La Plaça d'Espanya, les Avingudes, el Parc de ses Estacions y la estación de Sóller."
+authors = ["Proyecto Open City"]
+license = "CC-BY-4.0"
+provenance = "Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md)"
+
+# Al sur del monumento a Jaume I, mirando al norte: la plaza, les Avingudes y los pabellones al fondo.
+[start]
+at = [376.0, 240.0]
+look_at = [388.0, 212.0]
+
+# En la calle norte del barrio, junto a la acera.
+[car]
+at = [26.0, 11.0]
+towards = [40.0, 11.0]
+
+[[district]]
+at = [0, 0]
+kind = "grid"
+cars = 30
+
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 34
+
+[shops]
+# Fondo de saco de la calle E-O, junto a la plaza.
+garage = [474.0, 121.0]
+# Acera sur de la plaza, cerca de donde se empieza.
+guns = [402.0, 238.0]
+
+# Puesto con dependiente: se puede atracar.
+[[store]]
+name = "Quiosco de la plaza"
+at = [413.0, 225.0]
+towards = [407.0, 220.0]
+
+[jobs]
+delivery = [358.0, 200.0]
+survive = [406.0, 78.0]
+
+[jobs.race]
+# En la calle oeste: hay que ir en coche.
+at = [268.3, 212.0]
+lap = [[330.0, 177.0], [427.5, 150.0], [427.5, 60.0], [360.0, 9.0], [268.0, 60.0], [268.3, 140.0], [268.3, 212.0]]
+
+# Pintado con tools/ui/mapa.py a partir de medidas del juego.
+[map]
+image = "mapa.png"
+area = [0.0, 0.0, 512.0, 320.0]
+
+[[place]]
+icon = "estacion"
+at = [354.0, 60.0]
+
+[[place]]
+icon = "monumento"
+at = [388.0, 212.0]
+
+# Tren de Sóller: andén, extremo sur, andén, extremo norte.
+[train]
+from = [370.0, -2.0]
+to = [368.0, 122.0]
+stops = [{ at_m = 66.0, wait_s = 9.0 }, { at_m = 90.0, wait_s = 6.0 }, { at_m = 66.0, wait_s = 9.0 }, { at_m = 42.0, wait_s = 6.0 }]
+
+# La explanada entre donde empieza el jugador y el monumento.
+[show]
+at = [384.0, 236.0]
+open = [-0.894, 0.447]
+
+[skyline]
+built = [-14.0, -16.0, 526.0, 288.0]
+reach = [-620.0, -640.0, 1140.0, 900.0]
+center = [256.0, 128.0]
+avenue = { from = [506.0, 195.27], direction = [0.99264, 0.12107] }
+
+# Bajos amueblados: habitación piloto y cuatro cocinas con baño.
+[[furnished]]
+parcel = "d1_0_m05_14"
+room = "living_room"
+center = [352.0, 240.0]
+yaw_deg = 180.0
+
+[[furnished]]
+parcel = "d1_0_m01_06"
+room = "kitchen_and_bath"
+center = [288.0, 112.0]
+yaw_deg = 90.0
+rect = [-6.5, 5.5, -1.2, 3.6]
+window = [3.1, 4.3]
+
+[[furnished]]
+parcel = "d1_0_m03_06"
+room = "kitchen_and_bath"
+center = [320.0, 112.0]
+yaw_deg = 180.0
+rect = [0.2, 6.3, -8.9, -1.0]
+
+[[furnished]]
+parcel = "d1_0_m09_14"
+room = "kitchen_and_bath"
+center = [416.0, 240.0]
+yaw_deg = 180.0
+rect = [0.0, 13.0, -12.4, -9.4]
+
+[[furnished]]
+parcel = "d1_0_m14_09"
+room = "kitchen_and_bath"
+center = [496.0, 160.0]
+yaw_deg = -90.0
+rect = [4.5, 9.8, -8.6, -5.9]

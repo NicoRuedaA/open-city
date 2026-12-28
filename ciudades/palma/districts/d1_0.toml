@@ -1,0 +1,112 @@
+# Registro del distrito (1, 0): Plaça d'Espanya de Palma importada (docs/PLAN_IMPORTAR_MAPA.md).
+# 2ª iteración: planta norte-arriba según la aérea cenital de Nico: Parc de ses
+# Estacions y abanico del Intermodal al norte, les Avingudes en diagonal, monumento
+# al sur; parcelas Catastro en las manzanas del borde.
+
+district = [1, 0]
+
+# Cotas (m) en las esquinas de los módulos, heights[mz][mx], 17 × 17. Terreno plano.
+heights = [
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+]
+
+
+[[parcel]]
+module = [1, 1]
+size = "64x64"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [12, 1]
+size = "64x64"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [1, 12]
+size = "64x64"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [12, 12]
+size = "64x64"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [3, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [1, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [11, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [14, 6]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [14, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [5, 14]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [3, 9]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)
+
+[[parcel]]
+module = [9, 14]
+size = "32x32"
+status = "merged"
+holder = "Proyecto Open City"  # importada del Catastro INSPIRE BU (city_tools import)

@@ -16,7 +16,7 @@ git lfs pull
 cargo run --release -p city_app
 ```
 
-La primera vez tarda, porque compila el juego entero. Se abre en `ciudades/ejemplo`, la ciudad que viene incluida.
+La primera vez tarda, porque compila el juego entero. Se abre en Palma. Para ir a Murcia, a Santander o a la ciudad de ejemplo: «Elegir localidad», en el menú de inicio.
 
 ## Controles
 

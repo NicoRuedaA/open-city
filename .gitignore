@@ -4,8 +4,6 @@ saves/
 bench/
 assets/generated/
 ciudades/*/generated/
-# De momento Palma no se comparte: solo está en el ordenador de quien la hace (docs/CIUDADES.md).
-ciudades/palma/
 .cache/
 tools/rocketbox/node_modules/
 logs/

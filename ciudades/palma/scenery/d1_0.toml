@@ -1,0 +1,401 @@
+# Lo que hay colocado en la Plaça d'Espanya (distrito 1, 0): suelos, edificios sin interior,
+# mobiliario y árboles. Coordenadas en metros: x hacia el este (256 a 512), z hacia el sur (0 a 256).
+# Qué piezas existen y qué admite cada una: docs/CIUDADES.md.
+
+# Charcos cuando llueve, además de los de la calzada.
+puddles = [[352.0, 206.0], [365.0, 238.0], [371.0, 231.5], [380.5, 241.5], [391.0, 236.0], [399.0, 240.5], [409.0, 232.0], [418.0, 224.0], [424.0, 214.0], [355.0, 221.0], [346.0, 214.0], [412.0, 241.0]]
+
+# Manchas de las aceras: cuántas y por qué zona.
+[grime]
+area = [272.0, 14.0, 492.0, 248.0]
+damp = 420
+gum = 700
+cracks = 170
+leaves = 130
+
+[[group]]
+name = "Parque: paseo central"
+pieces = [
+    { kind = "floor", area = [401.0, 12.3, 411.0, 102.0], finish = "pavement", thickness = 0.04, top = 0.01 },
+]
+
+[[group]]
+name = "Parque: hierba"
+pieces = [
+    { kind = "park", ground = [378.0, 12.6, 424.9, 100.0], bald = [[390.5, 81.0, 7.5, 9.0], [417.0, 26.0, 4.2, 9.0], [386.5, 58.5, 2.6, 3.4], [419.5, 63.0, 2.2, 3.0]], dry = [[390.0, 25.0, 10.0], [417.0, 74.0, 9.0], [396.0, 48.0, 6.0]], lawns = [[381.0, 14.0, 401.0, 96.0], [411.0, 14.0, 423.0, 96.0]], no_grass = [[410.6, 81.9, 430.0, 100.0]], path_width = 2.4, paths = [[[382.0, 92.0], [390.0, 78.0], [397.0, 68.0], [401.0, 58.0]], [[383.0, 34.0], [392.0, 44.0], [398.0, 56.0], [401.0, 66.0]], [[422.4, 84.0], [417.6, 72.0], [413.4, 64.0], [411.0, 56.0]], [[421.8, 30.0], [417.0, 42.0], [412.8, 52.0], [411.0, 62.0]], [[381.0, 50.0], [392.0, 52.5], [406.0, 51.0], [416.4, 53.5], [423.0, 51.0]], [[384.0, 14.0], [394.0, 24.0], [401.0, 34.0]], [[421.2, 14.0], [415.8, 25.0], [411.0, 36.0]]], promenade = [401.4, 410.6] },
+]
+
+[[group]]
+name = "Parque: zona infantil"
+pieces = [
+    { kind = "playground", at = [411.6, 82.0] },
+]
+
+[[group]]
+name = "Parque: setos del borde"
+pieces = [
+    { kind = "hedge", from = [380.2, 13.8], to = [380.2, 49.4], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [380.2, 54.6], to = [380.2, 97.0], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [401.8, 13.8], to = [401.8, 49.4], height = 0.72, species = "dark", width = 0.95 },
+    { kind = "hedge", from = [401.8, 54.6], to = [401.8, 97.0], height = 0.72, species = "dark", width = 0.95 },
+    { kind = "hedge", from = [410.2, 13.8], to = [410.2, 49.4], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [410.2, 54.6], to = [410.2, 97.0], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [423.4, 13.8], to = [423.4, 49.4], height = 0.72, species = "dark", width = 0.95 },
+    { kind = "hedge", from = [423.4, 54.6], to = [423.4, 97.0], height = 0.72, species = "dark", width = 0.95 },
+    { kind = "hedge", from = [380.8, 14.2], to = [401.2, 14.2], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [410.8, 14.2], to = [422.8, 14.2], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [380.8, 96.8], to = [401.2, 96.8], height = 0.72, species = "green", width = 0.95 },
+    { kind = "hedge", from = [410.8, 96.8], to = [422.8, 96.8], height = 0.72, species = "green", width = 0.95 },
+]
+
+[[group]]
+name = "Explanadas: hiladas, losas y franja roja"
+pieces = [
+    { kind = "paving", corners = [[341.0, 126.0], [425.0, 126.0], [425.0, 126.6], [341.0, 126.6]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[341.0, 152.0], [425.0, 152.0], [425.0, 152.6], [341.0, 152.6]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[272.0, 90.0], [341.0, 90.0], [341.0, 90.6], [272.0, 90.6]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[341.0, 62.0], [341.6, 62.0], [341.6, 160.0], [341.0, 160.0]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[366.0, 124.0], [366.6, 124.0], [366.6, 164.0], [366.0, 164.0]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[389.7, 124.0], [390.3, 124.0], [390.3, 166.0], [389.7, 166.0]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[409.0, 124.0], [409.6, 124.0], [409.6, 168.0], [409.0, 168.0]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[306.0, 62.0], [306.6, 62.0], [306.6, 98.0], [306.0, 98.0]], finish = "dark_tile", thickness = 0.03, top = 0.0 },
+    { kind = "paving", corners = [[295.6297, 182.63416], [428.54733, 197.91174], [447.54733, 200.22882], [448.0, 246.0], [336.0, 246.0], [300.0, 210.0]], finish = "slate", thickness = 0.04, top = 0.002 },
+    { kind = "strip", from = [338.0, 238.0], to = [438.0, 226.5], height = 0.03, finish = "red_tile", width = 0.75, y = -0.005 },
+    { kind = "strip", from = [342.0, 242.0], to = [434.0, 231.0], height = 0.03, finish = "red_tile", width = 0.55, y = -0.005 },
+    { kind = "strip", from = [338.60687, 187.77536], to = [426.60687, 197.8903], height = 0.03, finish = "red_tile", width = 0.6, y = -0.005 },
+]
+
+[[group]]
+name = "Monumento a Jaume I"
+pieces = [
+    { kind = "monument", at = [388.0, 212.0], garden = true, lettering = ["letras_sur", "letras_norte"] },
+]
+
+[[group]]
+name = "Edificios de relleno"
+pieces = [
+    { kind = "building", at = [306.0, 22.0], size = [62.0, 14.0], height = 15.0, style = "balcones", tone = "crema", tiled = true },
+    { kind = "building", at = [470.0, 26.0], size = [52.0, 18.0], height = 16.0, style = "palma", tone = "sillar", tiled = true, variant = 1 },
+    { kind = "building", at = [470.0, 82.0], size = [52.0, 16.0], height = 14.0, style = "balcones", tone = "rosa", detailed = ["south"], variant = 2 },
+    { kind = "building", at = [446.0, 56.0], size = [12.0, 44.0], height = 15.0, style = "palma", tone = "crema", detailed = ["west"], tiled = true, variant = 3 },
+    { kind = "building", at = [494.0, 56.0], size = [12.0, 44.0], height = 17.0, style = "moderna", tone = "blanco", variant = 4 },
+    { kind = "building", at = [482.0, 140.0], size = [30.0, 26.0], height = 15.0, style = "balcones", tone = "ocre", tiled = true, variant = 5 },
+    { kind = "building", at = [286.0, 140.0], size = [22.0, 18.0], height = 12.0, style = "balcones", tone = "crema", tiled = true, variant = 6 },
+    { kind = "building", at = [306.0, 246.0], size = [58.0, 14.0], height = 16.0, style = "moderna", tone = "crema", variant = 7 },
+    { kind = "building", at = [462.0, 244.0], size = [64.0, 16.0], height = 17.0, style = "palma", tone = "rosa", detailed = ["west"], tiled = true, variant = 8 },
+    { kind = "building", at = [382.5, 250.0], size = [37.0, 10.0], height = 19.0, style = "palma", tone = "ocre", party_walls = ["east", "west"], split = { side = "north", parts = [{ from = 364.0, to = 382.2, style = "palma", tone = "ocre" }, { from = 382.2, to = 401.0, style = "balcones", tone = "blanco" }] }, variant = 9 },
+]
+
+[[group]]
+name = "Hostal Términus: rótulo y terraza"
+pieces = [
+    { kind = "roof_sign", at = [292.75, 58.45], sign = "rotulo_terminus", width = 15.0, y = 9.35 },
+    { kind = "terrace", at = [284.0, 63.5], umbrella = true },
+    { kind = "terrace", at = [293.0, 63.5], umbrella = true },
+    { kind = "terrace", at = [302.0, 63.5], umbrella = true },
+]
+
+[[group]]
+name = "Estación Intermodal"
+pieces = [
+    { kind = "fan_canopy", at = [402.5, 104.0], sign = "rotulo_intermodal" },
+]
+
+[[group]]
+name = "Pabellones"
+pieces = [
+    { kind = "pavilion", at = [379.0, 149.5], shop = "bakery" },
+    { kind = "terrace", at = [376.8, 153.2], umbrella = true },
+    { kind = "terrace", at = [381.2, 153.2] },
+    { kind = "pavilion", at = [399.0, 149.5], shop = "bookshop" },
+    { kind = "terrace", at = [396.8, 153.2], umbrella = true },
+    { kind = "terrace", at = [401.2, 153.2] },
+    { kind = "pavilion", at = [419.0, 149.5], shop = "cafe" },
+    { kind = "terrace", at = [416.8, 153.2], umbrella = true },
+    { kind = "terrace", at = [421.2, 153.2] },
+]
+
+[[group]]
+name = "Estación de Sóller: nave, andén y vías"
+pieces = [
+    { kind = "station", at = [352.0, 64.0], sign = "rotulo_soller" },
+    { kind = "block", center = [364.0, 0.28, 64.0], size = [7.0, 0.56, 76.0], finish = "stone" },
+    { kind = "rail_track", from = [370.0, -2.0], to = [368.0, 122.0] },
+    { kind = "rail_track", from = [374.5, -2.0], to = [371.5, 122.0] },
+    { kind = "rail_track", from = [379.0, -2.0], to = [375.0, 122.0] },
+]
+
+[[group]]
+name = "Edificio curvo y torre"
+pieces = [
+    { kind = "curved_building", at = [316.0, 198.0] },
+    { kind = "glass_tower", at = [478.0, 214.0] },
+]
+
+[[group]]
+name = "Reloj, quiosco y marquesinas"
+pieces = [
+    { kind = "clock", at = [420.5, 165.2] },
+    { kind = "kiosk", at = [432.0, 206.0] },
+    { kind = "bus_shelter", at = [342.22183, 165.1401], yaw_deg = -6.589015 },
+    { kind = "bus_shelter", at = [417.72183, 173.81827], yaw_deg = -6.589015 },
+    { kind = "bus_shelter", at = [329.22183, 163.64586], yaw_deg = -6.589015 },
+    { kind = "bus_shelter", at = [370.77817, 189.96333], yaw_deg = -186.87549 },
+    { kind = "bus_shelter", at = [450.7047, 199.30423], yaw_deg = -186.87549 },
+]
+
+[[group]]
+name = "Terrazas del frente sur"
+pieces = [
+    { kind = "terrace", at = [373.6, 231.5], umbrella = true },
+    { kind = "terrace", at = [399.0, 231.5] },
+    { kind = "terrace", at = [402.8, 231.5], umbrella = true },
+    { kind = "terrace", at = [413.6, 231.5] },
+    { kind = "terrace", at = [418.4, 231.5], umbrella = true },
+    { kind = "terrace", at = [425.6, 222.9] },
+]
+
+[[group]]
+name = "Maceteros"
+pieces = [
+    { kind = "planter", at = [352.0, 228.3], flower = true },
+    { kind = "planter", at = [361.0, 228.3], yaw_deg = 40.107044 },
+    { kind = "planter", at = [370.0, 228.3], flower = true, yaw_deg = 80.21409 },
+    { kind = "planter", at = [406.0, 228.3], yaw_deg = 120.32114 },
+    { kind = "planter", at = [415.0, 228.3], flower = true, yaw_deg = 160.42818 },
+    { kind = "planter", at = [424.0, 228.3], yaw_deg = 200.53523 },
+    { kind = "planter", at = [430.0, 222.0], yaw_deg = 63.02536 },
+    { kind = "planter", at = [436.0, 213.0], flower = true, yaw_deg = 114.59156 },
+    { kind = "planter", at = [346.0, 220.0], yaw_deg = 166.15776 },
+    { kind = "planter", at = [342.0, 209.0], flower = true, yaw_deg = 217.72395 },
+]
+
+[[group]]
+name = "Farolas altas y caseta"
+pieces = [
+    { kind = "mast_lamp", at = [414.0, 200.0] },
+    { kind = "mast_lamp", at = [362.0, 202.0] },
+    { kind = "mast_lamp", at = [428.0, 230.0] },
+    { kind = "mast_lamp", at = [348.0, 232.0] },
+    { kind = "cabin", at = [358.0, 156.5], yaw_deg = 6.8754935 },
+]
+
+[[group]]
+name = "Bolardos de los pasos"
+pieces = [
+    { kind = "bollard", at = [349.262, 167.35854] },
+    { kind = "bollard", at = [347.13803, 185.83687] },
+    { kind = "bollard", at = [356.86197, 168.2321] },
+    { kind = "bollard", at = [354.738, 186.71043] },
+    { kind = "bollard", at = [403.262, 173.56543] },
+    { kind = "bollard", at = [401.13803, 192.04376] },
+    { kind = "bollard", at = [410.86197, 174.439] },
+    { kind = "bollard", at = [408.738, 192.91733] },
+    { kind = "bollard", at = [459.3258, 180.20741] },
+    { kind = "bollard", at = [457.07422, 198.67064] },
+    { kind = "bollard", at = [466.92578, 181.13423] },
+    { kind = "bollard", at = [464.6742, 199.59746] },
+]
+
+[[group]]
+name = "Papeleras"
+pieces = [
+    { kind = "bin", at = [343.0, 163.0] },
+    { kind = "bin", at = [413.5, 172.0] },
+    { kind = "bin", at = [377.0, 192.5] },
+    { kind = "bin", at = [447.0, 202.0] },
+    { kind = "bin", at = [334.0, 161.5] },
+    { kind = "bin", at = [423.4, 163.0] },
+    { kind = "bin", at = [428.0, 202.5] },
+    { kind = "bin", at = [402.5, 24.0] },
+    { kind = "bin", at = [409.5, 78.0] },
+    { kind = "bin", at = [370.0, 156.0] },
+    { kind = "bin", at = [423.8, 157.0] },
+    { kind = "bin", at = [362.0, 108.0] },
+]
+
+[[group]]
+name = "Bancos"
+pieces = [
+    { kind = "bench", at = [402.3, 30.0], yaw_deg = 90.0 },
+    { kind = "bench", at = [409.7, 70.0], yaw_deg = -90.0 },
+    { kind = "bench", at = [402.3, 84.0], yaw_deg = 90.0 },
+    { kind = "bench", at = [380.0, 166.65286] },
+    { kind = "bench", at = [392.0, 195.2322], yaw_deg = 180.0 },
+    { kind = "bench", at = [445.0, 174.22926] },
+    { kind = "bench", at = [386.0, 156.5], yaw_deg = 180.0 },
+    { kind = "bench", at = [420.0, 156.5], yaw_deg = 180.0 },
+    { kind = "bench", at = [362.0, 132.0], yaw_deg = 90.0 },
+    { kind = "bench", at = [368.0, 196.0] },
+    { kind = "bench", at = [408.0, 196.0] },
+    { kind = "bench", at = [368.0, 230.0], yaw_deg = 180.0 },
+    { kind = "bench", at = [408.0, 230.0], yaw_deg = 180.0 },
+    { kind = "bench", at = [406.0, 156.0], yaw_deg = 180.0 },
+    { kind = "bench", at = [406.0, 44.0], yaw_deg = 90.0 },
+]
+
+[[group]]
+name = "Farolas"
+pieces = [
+    { kind = "lamp", at = [402.5, 18.0] },
+    { kind = "lamp", at = [409.5, 48.0] },
+    { kind = "lamp", at = [402.5, 92.0] },
+    { kind = "lamp", at = [366.0, 164.64368] },
+    { kind = "lamp", at = [394.0, 195.86208] },
+    { kind = "lamp", at = [452.0, 174.68292] },
+    { kind = "lamp", at = [372.0, 150.0] },
+    { kind = "lamp", at = [424.4, 126.5] },
+    { kind = "lamp", at = [340.0, 120.0] },
+    { kind = "lamp", at = [352.0, 158.0] },
+    { kind = "lamp", at = [406.0, 164.0] },
+    { kind = "lamp", at = [448.0, 140.0] },
+    { kind = "lamp", at = [330.0, 196.0] },
+    { kind = "lamp", at = [444.0, 216.0] },
+    { kind = "lamp", at = [406.0, 96.0] },
+    { kind = "lamp", at = [368.0, 128.0] },
+]
+
+[[group]]
+name = "Árboles del parque"
+pieces = [
+    { kind = "ficus", at = [391.0, 20.0] },
+    { kind = "ficus", at = [421.0, 24.0], variant = 1 },
+    { kind = "ficus", at = [390.0, 44.0], variant = 2 },
+    { kind = "ficus", at = [422.0, 46.0], variant = 3 },
+    { kind = "ficus", at = [392.0, 70.0], variant = 4 },
+    { kind = "ficus", at = [420.0, 72.0], variant = 5 },
+    { kind = "ficus", at = [391.0, 90.0], variant = 6 },
+    { kind = "ficus", at = [412.0, 78.0], variant = 7 },
+    { kind = "ficus", at = [406.0, 34.0], variant = 8 },
+    { kind = "ficus", at = [406.0, 82.0], variant = 9 },
+    { kind = "ficus", at = [386.0, 24.0], variant = 10 },
+    { kind = "ficus", at = [397.0, 40.0], variant = 11 },
+    { kind = "ficus", at = [388.0, 64.0], variant = 12 },
+    { kind = "ficus", at = [396.0, 86.0], variant = 13 },
+    { kind = "ficus", at = [416.0, 38.0], variant = 14 },
+    { kind = "ficus", at = [421.0, 58.0], variant = 15 },
+    { kind = "ficus", at = [421.0, 34.0], variant = 16 },
+    { kind = "plane_tree", at = [384.0, 46.0], height = 8.5 },
+    { kind = "plane_tree", at = [399.0, 24.0], height = 9.3 },
+    { kind = "plane_tree", at = [390.0, 92.0], height = 10.1 },
+    { kind = "plane_tree", at = [413.0, 46.0], height = 8.5 },
+    { kind = "plane_tree", at = [423.0, 40.0], height = 9.3 },
+    { kind = "plane_tree", at = [415.0, 64.0], height = 10.1 },
+]
+
+[[group]]
+name = "Matas bajas del parque"
+pieces = [
+    { kind = "bush", at = [384.0, 14.0] },
+    { kind = "bush", at = [421.0, 67.0], variant = 1, yaw_deg = 47.555496 },
+    { kind = "bush", at = [413.0, 40.0], yaw_deg = 95.11099 },
+    { kind = "bush", at = [397.0, 66.0], yaw_deg = 190.22198 },
+    { kind = "bush", at = [389.0, 39.0], variant = 1, yaw_deg = 237.7775 },
+    { kind = "bush", at = [418.0, 65.0], variant = 1, yaw_deg = 332.8885 },
+    { kind = "bush", at = [394.0, 64.0], yaw_deg = 475.555 },
+    { kind = "bush", at = [386.0, 37.0], variant = 1, yaw_deg = 523.1105 },
+    { kind = "bush", at = [415.0, 63.0], variant = 1, yaw_deg = 618.22144 },
+    { kind = "bush", at = [399.0, 89.0], variant = 1, yaw_deg = 713.33246 },
+    { kind = "bush", at = [391.0, 62.0], yaw_deg = 760.88794 },
+    { kind = "bush", at = [412.0, 61.0], variant = 1, yaw_deg = 903.55444 },
+    { kind = "bush", at = [396.0, 87.0], variant = 1, yaw_deg = 998.66547 },
+]
+
+[[group]]
+name = "Ficus de la plaza"
+pieces = [
+    { kind = "ficus", at = [322.0, 140.0], variant = 17 },
+    { kind = "ficus", at = [356.0, 108.0], variant = 18 },
+    { kind = "ficus", at = [452.0, 112.0], variant = 19 },
+    { kind = "ficus", at = [452.0, 168.0], variant = 20 },
+    { kind = "ficus", at = [340.0, 224.0], variant = 21 },
+    { kind = "ficus", at = [440.0, 226.0], variant = 22 },
+    { kind = "ficus", at = [306.0, 158.5], variant = 23 },
+    { kind = "ficus", at = [458.0, 132.0], variant = 24 },
+]
+
+[[group]]
+name = "Arbolado al oeste del monumento"
+pieces = [
+    { kind = "ficus", at = [342.0, 206.0], scale = 0.74 },
+    { kind = "ficus", at = [356.0, 203.0], scale = 0.82, variant = 1 },
+    { kind = "ficus", at = [370.0, 201.0], scale = 0.88 },
+    { kind = "ficus", at = [386.0, 197.0], scale = 0.94, variant = 1 },
+    { kind = "ficus", at = [338.0, 231.0], scale = 0.9 },
+    { kind = "ficus", at = [376.0, 196.0], scale = 1.05, variant = 1 },
+    { kind = "ficus", at = [398.0, 197.5], scale = 0.95 },
+    { kind = "ficus", at = [348.0, 194.0], scale = 0.92, variant = 1 },
+    { kind = "ficus", at = [364.0, 192.0], scale = 0.92 },
+    { kind = "ficus", at = [380.0, 193.0], scale = 0.92, variant = 1 },
+]
+
+[[group]]
+name = "Palmeras"
+pieces = [
+    { kind = "palm", at = [358.0, 196.0], height = 16.5 },
+    { kind = "palm", at = [418.0, 199.5], height = 17.5 },
+    { kind = "palm", at = [356.0, 226.0], height = 15.5 },
+    { kind = "palm", at = [420.0, 226.0], height = 18.0 },
+    { kind = "palm", at = [340.0, 192.5], height = 17.0 },
+    { kind = "palm", at = [336.0, 214.0], height = 15.0 },
+    { kind = "palm", at = [382.0, 165.5], height = 17.0 },
+    { kind = "palm", at = [384.0, 16.0], height = 15.0 },
+    { kind = "palm", at = [417.0, 15.0], height = 16.0 },
+    { kind = "palm", at = [406.0, 58.0], height = 14.0 },
+    { kind = "palm", at = [316.0, 156.0], height = 14.0 },
+    { kind = "palm", at = [446.0, 203.5], height = 15.0 },
+    { kind = "palm", at = [300.0, 196.0], height = 13.0 },
+]
+
+[[group]]
+name = "Plátanos de les Avingudes"
+pieces = [
+    { kind = "plane_tree", at = [286.0, 154.64827], height = 9.5 },
+    { kind = "plane_tree", at = [293.0, 185.05287], height = 10.0 },
+    { kind = "plane_tree", at = [302.0, 156.48735], height = 9.5 },
+    { kind = "plane_tree", at = [309.0, 186.89195], height = 10.0 },
+    { kind = "plane_tree", at = [318.0, 158.32643], height = 9.5 },
+    { kind = "plane_tree", at = [325.0, 188.73103], height = 10.0 },
+    { kind = "plane_tree", at = [341.0, 190.57011], height = 10.0 },
+    { kind = "plane_tree", at = [437.0, 201.65366], height = 10.0 },
+    { kind = "plane_tree", at = [446.0, 173.15121], height = 9.5 },
+    { kind = "plane_tree", at = [453.0, 203.60487], height = 10.0 },
+    { kind = "plane_tree", at = [478.0, 177.05365], height = 9.5 },
+    { kind = "plane_tree", at = [485.0, 207.50732], height = 10.0 },
+]
+
+[[group]]
+name = "Ficus de sombra al sur"
+pieces = [
+    { kind = "ficus", at = [336.0, 205.0], variant = 30 },
+    { kind = "ficus", at = [440.0, 210.0], variant = 31 },
+    { kind = "ficus", at = [300.0, 214.0], variant = 32 },
+    { kind = "ficus", at = [472.0, 222.0], variant = 33 },
+    { kind = "ficus", at = [344.0, 190.5], variant = 34 },
+    { kind = "ficus", at = [328.0, 192.0], variant = 35 },
+]
+
+[[group]]
+name = "Setos junto a la acera del monumento"
+pieces = [
+    { kind = "hedge", from = [346.0, 197.5], to = [346.0, 202.5], height = 0.9, species = "silver", width = 1.9 },
+    { kind = "hedge", from = [346.0, 209.5], to = [346.0, 214.5], height = 0.9, species = "dark", width = 1.9 },
+    { kind = "hedge", from = [430.0, 197.5], to = [430.0, 202.5], height = 0.9, species = "silver", width = 1.9 },
+    { kind = "hedge", from = [430.0, 211.5], to = [430.0, 216.5], height = 0.9, species = "dark", width = 1.9 },
+    { kind = "hedge", from = [365.5, 232.0], to = [370.5, 232.0], height = 0.9, species = "silver", width = 1.9 },
+    { kind = "hedge", from = [405.5, 232.0], to = [410.5, 232.0], height = 0.9, species = "dark", width = 1.9 },
+]
+
+[[group]]
+name = "Pantalla de árboles tras el monumento"
+pieces = [
+    { kind = "ficus", at = [360.0, 193.0], scale = 1.08 },
+    { kind = "ficus", at = [412.0, 198.5], scale = 1.08, variant = 1 },
+    { kind = "ficus", at = [424.0, 200.5], scale = 1.08 },
+    { kind = "ficus", at = [440.0, 224.0], scale = 1.08, variant = 1 },
+    { kind = "ficus", at = [332.0, 200.0], scale = 1.08, variant = 1 },
+    { kind = "palm", at = [350.0, 202.0], height = 20.5 },
+    { kind = "palm", at = [364.0, 196.0], height = 21.5 },
+    { kind = "palm", at = [412.0, 169.5], height = 20.0 },
+    { kind = "palm", at = [432.0, 204.0], height = 19.0 },
+]
