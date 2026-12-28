@@ -9,6 +9,7 @@ use crate::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use crate::view::View;
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use car_effects::sound::Bump;
 
 /// Lo que se le puede pedir al programa, venga del panel, de una tecla o de un guion.
 #[derive(Message, Debug, Clone)]
@@ -316,8 +317,8 @@ fn lamps(view: Res<View>, current: Res<Current>, mut materials: ResMut<Assets<St
     }
 }
 
-/// Abolla la chapa por donde ha entrado el golpe, como en el juego.
-fn crash(time: Res<Time>, view: Res<View>, mut commands: Commands, mut hits: MessageReader<CollisionStart>, mut cars: Query<(Entity, &Transform, &VehicleSpec, &LinearVelocity, &mut Hits)>, mut dents: Query<&mut Dents>) {
+/// Avisa de los choques y abolla la chapa por donde ha entrado el golpe, como en el juego.
+fn crash(time: Res<Time>, view: Res<View>, mut commands: Commands, mut hits: MessageReader<CollisionStart>, mut bumps: MessageWriter<Bump>, mut cars: Query<(Entity, &Transform, &VehicleSpec, &LinearVelocity, &mut Hits)>, mut dents: Query<&mut Dents>) {
     for hit in hits.read() {
         for e in [hit.collider1, hit.collider2] {
             if let Ok((.., mut h)) = cars.get_mut(e) {
@@ -327,6 +328,9 @@ fn crash(time: Res<Time>, view: Res<View>, mut commands: Commands, mut hits: Mes
     }
     for (e, t, spec, vel, mut h) in &mut cars {
         let push = (h.before - vel.0).with_y(0.0);
+        if h.left_s > 0.0 {
+            bumps.write(Bump { car: e, at: t.translation, push_ms: push.length() });
+        }
         if view.dents && h.left_s > 0.0 && push.length() > DENT_MIN_MS && !spec.is_scooter() {
             let half = spec.size_m / 2.0;
             let side = (t.rotation.inverse() * push).with_y(0.0).normalize_or(Vec3::NEG_Z);

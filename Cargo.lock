@@ -2385,6 +2385,7 @@ dependencies = [
  "bevy",
  "bevy_egui",
  "car_driving",
+ "car_effects",
  "car_files",
  "libc",
  "serde",
@@ -2400,6 +2401,16 @@ dependencies = [
  "avian3d",
  "bevy",
  "car_files",
+]
+
+[[package]]
+name = "car_effects"
+version = "0.1.0"
+dependencies = [
+ "avian3d",
+ "bevy",
+ "car_driving",
+ "city_render",
 ]
 
 [[package]]
@@ -2489,6 +2500,7 @@ version = "0.1.0"
 dependencies = [
  "avian3d",
  "bevy",
+ "car_effects",
  "car_files",
  "city_physics",
  "city_procgen",

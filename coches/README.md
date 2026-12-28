@@ -24,7 +24,7 @@ La primera vez tarda varios minutos en prepararse. Después abre en segundos, co
 | Ficha | Nombre, clase, etiquetas, frecuencia, colores y postura del conductor |
 | Modelo | Los tres niveles de detalle, las piezas, las medidas y la vuelta por Blender |
 | Ensayos | El coche se conduce solo y mide 0 a 100, 400 metros, frenada y agarre. Compara con la vez anterior |
-| Ver | Cámaras, sitios de la explanada, cámara lenta y dibujos encima del coche (caja de choque, suspensión, fuerzas…) |
+| Ver | Cámaras, sitios de la explanada, sonido, humo, llamas del nitro, cámara lenta y dibujos encima del coche (caja de choque, suspensión, fuerzas…) |
 
 ## Teclas
 
@@ -40,6 +40,7 @@ La primera vez tarda varios minutos en prepararse. Después abre en segundos, co
 | Inicio | Volver al centro, sin golpes |
 | Re Pág y Av Pág | Coche anterior y siguiente |
 | P y punto | Pausa, y avanzar un paso |
+| M, + y − | Silencio y volumen. Se recuerda para la próxima vez |
 | Ctrl+S | Guardar |
 | F1 | Esconder los paneles |
 
@@ -85,26 +86,24 @@ Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, gu
 | `tools/` | Los conversores de Blender al juego | Sí, menos `ktx/` |
 | `ficha/` | Lee la ficha, los ajustes y las medidas de cada coche | Sí |
 | `conduccion/` | Cómo se conduce un coche, con sus ajustes ([CONDUCCION.md](../docs/CONDUCCION.md)) | Sí |
+| `efectos/` | Cómo suena un coche, el humo de las ruedas, y las llamas y estelas del nitro | Sí |
 | `src/`, `tests/` | Car-editor y sus pruebas | Sí |
 
 `modelos/*/1_original` comparte espacio en disco con la biblioteca `coches-open-city`: no ocupa el doble, y borrar una de las dos no afecta a la otra. **No los edites encima**: trabaja siempre sobre `2_aligerado`. Los originales de los diez coches que se citan más arriba son copias de los de `Downloads/MW-Coches-Blender`.
 
 ## Pendiente
 
-- [ ] Sonido del motor, de las ruedas y de los golpes
-- [ ] Llamas del nitro
-- [ ] Humo de las ruedas al derrapar
-- [ ] Conductor visible, con la postura de la ficha
-- [ ] Tráfico
-- [ ] Gente
-- [ ] Probar con un mando de verdad, y los botones «Abrir en Blender» y «Abrir carpeta»
+- [ ] Probar con un mando de verdad
+- [ ] Oír el motor, las ruedas y los golpes, y decir si el volumen está bien (`efectos/src/sound.rs`)
+- [ ] Probar los botones «Abrir en Blender» y «Abrir carpeta»
+- [ ] Conductor visible, con un NPC propio por defecto para ver cómo queda dentro. Espera a que el movimiento de las personas esté en el generador de NPC ([tools/npcs](../tools/npcs/README.md), «Pendiente»). El generador no viene aquí: solo sus personas ya hechas
 
-Los seis primeros ya están hechos en el juego (`crates/city_app`): se trata de traerlos.
+El tráfico y la gente no van aquí: son otro módulo.
 
 ## Para programar
 
-- `cargo test --release -p car-editor -p car_driving -p car_files` pasa las pruebas de esta carpeta. Las del coche completo están en `crates/city_app/tests/f1_vehicle.rs`.
-- `CE_GUION="coche seat_ibiza; tecla KeyW 3; foto /tmp/a.png"` lo maneja sin manos y sin abrir ventana. Las órdenes están en `src/script.rs`.
+- `cargo test --release -p car-editor -p car_driving -p car_effects -p car_files` pasa las pruebas de esta carpeta. Las del coche completo están en `crates/city_app/tests/f1_vehicle.rs`.
+- `CE_GUION="coche seat_ibiza; tecla KeyW 3; foto /tmp/a.png"` lo maneja sin manos y sin abrir ventana. Las órdenes están en `src/script.rs`. No suena por los altavoces, salvo con `CE_SONIDO=1`.
 - `CE_GUION=miniaturas` rehace las fotos de la lista.
 
 ## Licencias

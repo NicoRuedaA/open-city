@@ -19,172 +19,14 @@
 
 use crate::player::{Driving, Notice};
 use crate::weapon::{Explosion, ShotFired, WeaponKind};
-use bevy::audio::{
-    AddAudioSource, AudioPlayer, AudioSink, AudioSinkPlayback, ChannelCount, Decodable,
-    PlaybackSettings, SampleRate, Source, Volume,
-};
+use bevy::audio::{AddAudioSource, AudioPlayer, AudioSink, AudioSinkPlayback, PlaybackSettings, Volume};
 use bevy::prelude::*;
-use bevy::reflect::TypePath;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{Collapsing, RubbleHit};
-use std::sync::Arc;
-use std::time::Duration;
-
-pub(crate) const SAMPLE_RATE: u32 = 44_100;
-
-/// Clip PCM mono sintetizado, registrado como asset de audio de Bevy.
-#[derive(Asset, TypePath)]
-pub struct SynthClip {
-    samples: Arc<[f32]>,
-}
-
-pub struct SynthDecoder {
-    samples: Arc<[f32]>,
-    pos: usize,
-}
-
-impl Iterator for SynthDecoder {
-    type Item = f32;
-    fn next(&mut self) -> Option<f32> {
-        let s = self.samples.get(self.pos).copied()?;
-        self.pos += 1;
-        Some(s)
-    }
-}
-
-impl Source for SynthDecoder {
-    fn current_span_len(&self) -> Option<usize> {
-        Some(self.samples.len() - self.pos)
-    }
-    fn channels(&self) -> ChannelCount {
-        ChannelCount::new(1).expect("mono")
-    }
-    fn sample_rate(&self) -> SampleRate {
-        SampleRate::new(SAMPLE_RATE).expect("44,1 kHz")
-    }
-    fn total_duration(&self) -> Option<Duration> {
-        Some(Duration::from_secs_f32(
-            self.samples.len() as f32 / SAMPLE_RATE as f32,
-        ))
-    }
-}
-
-impl Decodable for SynthClip {
-    type Decoder = SynthDecoder;
-    fn decoder(&self) -> SynthDecoder {
-        SynthDecoder {
-            samples: self.samples.clone(),
-            pos: 0,
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Síntesis. Todo determinista: RNG xorshift con semilla fija por clip.
-// ---------------------------------------------------------------------------
-
-pub(crate) struct Rng(pub(crate) u32);
-impl Rng {
-    pub(crate) fn next(&mut self) -> f32 {
-        let mut x = if self.0 == 0 { 0x9e37_79b9 } else { self.0 };
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        self.0 = x;
-        // Blanco en [-1, 1).
-        (x >> 8) as f32 / (1 << 23) as f32 - 1.0
-    }
-}
-
-/// Filtro paso-bajo de un polo; el paso-alto/banda se hace por resta.
-pub(crate) struct OnePole {
-    y: f32,
-    a: f32,
-}
-impl OnePole {
-    pub(crate) fn new(cutoff_hz: f32) -> Self {
-        Self {
-            y: 0.0,
-            a: 1.0 - (-std::f32::consts::TAU * cutoff_hz / SAMPLE_RATE as f32).exp(),
-        }
-    }
-    fn set_cutoff(&mut self, cutoff_hz: f32) {
-        self.a = 1.0 - (-std::f32::consts::TAU * cutoff_hz / SAMPLE_RATE as f32).exp();
-    }
-    pub(crate) fn process(&mut self, x: f32) -> f32 {
-        self.y += self.a * (x - self.y);
-        self.y
-    }
-}
-
-pub(crate) fn secs(s: f32) -> usize {
-    (s * SAMPLE_RATE as f32) as usize
-}
-
-/// Normaliza al pico indicado: mezcla predecible y sin clipping por clip.
-pub(crate) fn normalize(buf: &mut [f32], peak: f32) {
-    let max = buf.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-    if max > 1e-6 {
-        let g = peak / max;
-        for s in buf.iter_mut() {
-            *s *= g;
-        }
-    }
-}
-
-/// Fundido de entrada/salida cortísimo para que los one-shots no hagan clic.
-fn fade_ends(buf: &mut [f32]) {
-    let fin = secs(0.002).min(buf.len() / 2);
-    let fout = secs(0.012).min(buf.len() / 2);
-    for (i, s) in buf.iter_mut().take(fin).enumerate() {
-        *s *= i as f32 / fin as f32;
-    }
-    for (i, s) in buf.iter_mut().rev().take(fout).enumerate() {
-        *s *= i as f32 / fout as f32;
-    }
-}
-
-/// Convierte un búfer generado con `fade` muestras de más en un bucle sin
-/// costura: la cola se funde sobre la cabeza y se descarta.
-fn make_loop(mut buf: Vec<f32>, fade: usize) -> Vec<f32> {
-    let n = buf.len() - fade;
-    for i in 0..fade {
-        let w = i as f32 / fade as f32;
-        buf[i] = buf[i] * w + buf[n + i] * (1.0 - w);
-    }
-    buf.truncate(n);
-    buf
-}
-
-/// Motor al ralentí (el tono lo da la velocidad de reproducción según rpm):
-/// armónicos de un fundamental de 70 Hz con modulación de encendido (2
-/// pulsos por vuelta) y un poco de ruido de admisión/escape filtrado.
-/// 2 s exactos = ciclos enteros de todos los armónicos: bucle limpio.
-fn synth_engine() -> Vec<f32> {
-    let fade = secs(0.15);
-    let n = secs(2.0) + fade;
-    let mut rng = Rng(0xE161_0E01);
-    let mut noise_lp = OnePole::new(420.0);
-    let f0 = 70.0f32;
-    let mut buf = Vec::with_capacity(n);
-    for i in 0..n {
-        let t = i as f32 / SAMPLE_RATE as f32;
-        let mut s = 0.55 * (std::f32::consts::TAU * (f0 * 0.5) * t).sin();
-        for k in 1..=12 {
-            let amp = 1.0 / (k as f32).powf(1.25);
-            s += amp * (std::f32::consts::TAU * f0 * k as f32 * t).sin();
-        }
-        // Pulso de encendido y una aspereza lenta, ambos de ciclos enteros.
-        let pulse = 0.78 + 0.22 * (std::f32::consts::TAU * 2.0 * f0 * t).sin();
-        let rough = 0.92 + 0.08 * (std::f32::consts::TAU * 13.0 * t).sin();
-        s = s * pulse * rough + 0.35 * noise_lp.process(rng.next());
-        buf.push(s);
-    }
-    let mut buf = make_loop(buf, fade);
-    normalize(&mut buf, 0.72);
-    buf
-}
+// Lo que suena de un coche y con qué se hacen los sonidos, compartido con car-editor.
+use car_effects::sound::{fade_ends, make_loop, synth_engine, synth_knock, synth_skid, synth_slam, Bump, CarVoice, Crashes};
+pub(crate) use car_effects::sound::{normalize, secs, OnePole, Rng, SynthClip, SAMPLE_RATE};
 
 /// Ambiente urbano de plaza: rumor grave de tráfico lejano, soplos de
 /// coches que pasan (ruido en banda con envolvente gaussiana) y un siseo
@@ -217,30 +59,6 @@ fn synth_ambience() -> Vec<f32> {
     }
     let mut buf = make_loop(buf, fade);
     normalize(&mut buf, 0.6);
-    buf
-}
-
-/// Derrape: chirrido de neumático (seno con vibrato ~1,15 kHz) sobre ruido
-/// en banda. El volumen lo manda el deslizamiento lateral real del coche.
-fn synth_skid() -> Vec<f32> {
-    let fade = secs(0.25);
-    let n = secs(1.5) + fade;
-    let mut rng = Rng(0x5C1D_0001);
-    let mut bp_hi = OnePole::new(2_800.0);
-    let mut bp_lo = OnePole::new(650.0);
-    let mut phase = 0.0f32;
-    let mut buf = Vec::with_capacity(n);
-    for i in 0..n {
-        let t = i as f32 / SAMPLE_RATE as f32;
-        let freq = 1_150.0 + 90.0 * (std::f32::consts::TAU * 9.0 * t).sin();
-        phase += std::f32::consts::TAU * freq / SAMPLE_RATE as f32;
-        let squeal = phase.sin() * (0.72 + 0.28 * (std::f32::consts::TAU * 23.0 * t).sin());
-        let white = rng.next();
-        let band = bp_hi.process(white) - bp_lo.process(white);
-        buf.push(0.55 * squeal + 1.5 * band);
-    }
-    let mut buf = make_loop(buf, fade);
-    normalize(&mut buf, 0.55);
     buf
 }
 
@@ -432,54 +250,6 @@ fn synth_rumble() -> Vec<f32> {
     }
     let mut buf = make_loop(buf, fade);
     normalize(&mut buf, 0.85);
-    buf
-}
-
-/// Golpe de una pieza grande contra el suelo: sordo, con cascajo detrás.
-fn synth_slam() -> Vec<f32> {
-    let n = secs(0.9);
-    let mut rng = Rng(0x51A0_0007);
-    let mut lp = OnePole::new(900.0);
-    let (mut phase, mut grit) = (0.0f32, 0.0f32);
-    let mut buf = Vec::with_capacity(n);
-    for i in 0..n {
-        let t = i as f32 / SAMPLE_RATE as f32;
-        let white = rng.next();
-        lp.set_cutoff(180.0 + 2_200.0 * (-t * 16.0).exp());
-        phase += std::f32::consts::TAU * (38.0 + 42.0 * (-t * 14.0).exp()) / SAMPLE_RATE as f32;
-        if t > 0.05 && rng.next() > 0.9975 {
-            grit = 1.0;
-        }
-        grit *= 0.985;
-        buf.push(
-            lp.process(white) * (-t * 9.0).exp() * 2.4 + phase.sin() * (-t * 7.5).exp() * 0.9
-                + white * grit * (-t * 5.0).exp() * 0.28,
-        );
-    }
-    fade_ends(&mut buf);
-    normalize(&mut buf, 0.9);
-    buf
-}
-
-/// Trozo suelto que golpea: seco y corto. Dos tonos para no repetirse.
-fn synth_knock(variant: u32) -> Vec<f32> {
-    let n = secs(0.22);
-    let mut rng = Rng(0x4C0C_0001 + variant * 7919);
-    let mut lp = OnePole::new(2_600.0);
-    let f = if variant == 0 { 310.0 } else { 235.0 };
-    let mut buf = Vec::with_capacity(n);
-    for i in 0..n {
-        let t = i as f32 / SAMPLE_RATE as f32;
-        let ring = (std::f32::consts::TAU * f * t).sin() * 0.5 + (std::f32::consts::TAU * f * 2.37 * t).sin() * 0.3;
-        // Dos rebotes pequeños tras el primer golpe.
-        let env: f32 = [(0.0, 1.0), (0.07, 0.45), (0.12, 0.25)]
-            .iter()
-            .map(|(at, k)| if t >= *at { k * (-(t - at) * 62.0).exp() } else { 0.0 })
-            .sum();
-        buf.push((ring + lp.process(rng.next()) * 1.5) * env);
-    }
-    fade_ends(&mut buf);
-    normalize(&mut buf, 0.8);
     buf
 }
 
@@ -1105,6 +875,7 @@ impl Plugin for SoundPlugin {
             })
             .init_resource::<RubbleAudio>()
             .add_message::<RubbleHit>()
+            .add_message::<Bump>()
             .add_systems(Startup, spawn_loops)
             .add_systems(
                 Update,
@@ -1114,6 +885,7 @@ impl Plugin for SoundPlugin {
                     outside_loops,
                     footsteps,
                     shots,
+                    crashes,
                     explosions.after(crate::weapon::ExplosionSet),
                     rubble_sounds,
                     expire_ttl,
@@ -1272,14 +1044,6 @@ fn controls(
     }
 }
 
-#[derive(Default)]
-struct LoopState {
-    rpm: f32,
-    engine_vol: f32,
-    skid_vol: f32,
-    ambience_vol: f32,
-}
-
 /// Motor y derrape siguen al coche conducido; el ambiente se agacha un
 /// poco al conducir para dejar sitio al motor.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -1296,7 +1060,7 @@ fn update_loops(
     >,
     mut engine: Query<&mut AudioSink, (With<EngineLoop>, Without<AmbienceLoop>, Without<SkidLoop>)>,
     mut skid: Query<&mut AudioSink, (With<SkidLoop>, Without<AmbienceLoop>, Without<EngineLoop>)>,
-    mut state: Local<LoopState>,
+    (mut voice, mut ambience_vol): (Local<CarVoice>, Local<f32>),
 ) {
     // En pausa los bucles se apagan (el reloj virtual va a 0: se usa un
     // dt fijo para que el suavizado llegue a silencio).
@@ -1305,53 +1069,18 @@ fn update_loops(
     let gain = if paused { 0.0 } else { bank.gain() };
     let car = driving.0.and_then(|e| vehicles.get(e).ok());
 
-    // El motorcillo de un patinete zumba más agudo y mucho más bajo; el de un camión, más grave.
-    let (loud, pitch) = match car {
-        Some((.., spec)) if spec.is_scooter() => (0.3f32, 1.7f32),
-        Some((.., spec)) if spec.is_truck() => (1.2, 0.72),
-        _ => (1.0, 1.0),
-    };
-    let (rpm_target, engine_target, skid_target) = match car {
-        Some((v, intent, _)) => {
-            // Vueltas reales del motor: se oye subir y caer en cada marcha.
-            let rpm = 0.08 + 0.78 * v.rpm + 0.1 * intent.throttle.max(0.0) + if v.nitro_on { 0.16 } else { 0.0 };
-            let engine_vol = (0.13 + 0.21 * rpm) * gain * loud;
-            let slip = v.slip_ms.abs();
-            let skid_vol = if v.skidding || (v.speed_ms.abs() > 4.0 && slip > 2.0) {
-                (0.12 + (slip - 2.0).max(0.0) / 6.0 * 0.38).min(0.5) * gain
-            } else {
-                0.0
-            };
-            (rpm, engine_vol, skid_vol)
-        }
-        None => (0.0, 0.0, 0.0),
-    };
-    let smooth =
-        |cur: f32, target: f32, rate: f32| cur + (target - cur) * (1.0 - (-dt * rate).exp());
-    state.rpm = smooth(state.rpm, rpm_target, 11.0);
-    state.engine_vol = smooth(state.engine_vol, engine_target, 5.0);
-    // Derrape: ataque rápido, caída algo más lenta.
-    let skid_rate = if skid_target > state.skid_vol {
-        14.0
-    } else {
-        6.0
-    };
-    state.skid_vol = smooth(state.skid_vol, skid_target, skid_rate);
+    let [engine_now, skid_now] = voice.follow(dt, gain, slow.as_ref().map_or(1.0, |s| s.rate), car);
     let ambience_target = 0.16 * gain * if car.is_some() { 0.55 } else { 1.0 };
-    state.ambience_vol = smooth(state.ambience_vol, ambience_target, 2.5);
+    *ambience_vol += (ambience_target - *ambience_vol) * (1.0 - (-dt * 2.5).exp());
 
     if let Ok(mut sink) = ambience.single_mut() {
-        sink.set_volume(Volume::Linear(state.ambience_vol));
+        sink.set_volume(Volume::Linear(*ambience_vol));
     }
     if let Ok(mut sink) = engine.single_mut() {
-        sink.set_volume(Volume::Linear(state.engine_vol));
-        // En cámara lenta todo suena más grave.
-        sink.set_speed(pitch * (0.72 + state.rpm * 1.55) * slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate));
+        engine_now.put(&mut sink);
     }
     if let Ok(mut sink) = skid.single_mut() {
-        sink.set_volume(Volume::Linear(state.skid_vol));
-        let slip = car.map_or(0.0, |(v, ..)| v.slip_ms.abs());
-        sink.set_speed(0.92 + slip * 0.025);
+        skid_now.put(&mut sink);
     }
 }
 
@@ -1427,6 +1156,35 @@ fn shots(
         };
         let near = shot.from.map_or(1.0, |p| 0.85 / (1.0 + (p.distance(ear) / 22.0).powi(2)));
         play_oneshot(&mut commands, &bank, clip, volume * near, jitter);
+    }
+}
+
+/// Volumen de un choque a `d` m.
+fn crash_level(d: f32) -> f32 {
+    1.0 / (1.0 + (d / 20.0).powi(2))
+}
+
+/// Los choques de los coches, con el mismo golpe que en car-editor. El propio se oye entero.
+fn crashes(
+    time: Res<Time<Real>>,
+    bank: Res<SoundBank>,
+    driving: Res<Driving>,
+    player: Query<&Transform, With<PlayerCharacter>>,
+    mut bumps: MessageReader<Bump>,
+    mut commands: Commands,
+    mut crashes: Local<Crashes>,
+) {
+    let ear = player.single().map_or(Vec3::ZERO, |t| t.translation);
+    for bump in crashes.hear(time.delta_secs(), bumps.read().copied()) {
+        let near = if driving.0 == Some(bump.car) { 1.0 } else { crash_level(bump.at.distance(ear)) };
+        let (dry, dull) = car_effects::sound::hit(bump.push_ms);
+        let which = if crashes.heard.is_multiple_of(2) { Clip::KnockA } else { Clip::KnockB };
+        for (clip, tone) in std::iter::once((which, dry)).chain(dull.map(|t| (Clip::Slam, t))) {
+            // De lejos no merece la pena.
+            if tone.volume * near > 0.012 {
+                play_oneshot(&mut commands, &bank, clip, tone.volume * near, tone.speed);
+            }
+        }
     }
 }
 
@@ -1760,6 +1518,35 @@ mod tests {
         let n = app.world_mut().query_filtered::<(), With<RubbleVoice>>().iter(app.world()).count();
         let max = app.world().resource::<RubbleAudio>().max_voices;
         assert!(n > 0 && n <= max, "{n} voces, tope {max}");
+    }
+
+    /// El choque propio suena una vez; el de otro coche, según lo lejos que esté.
+    #[test]
+    fn a_car_crash_sounds_once_and_fades_with_distance() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::audio::AudioPlugin::default()))
+            .add_plugins(SoundPlugin { enabled: true });
+        app.world_mut().resource_mut::<SoundBank>().set_volume(0.8, false);
+        app.update();
+        let (mine, other) = (app.world_mut().spawn_empty().id(), app.world_mut().spawn_empty().id());
+        app.world_mut().resource_mut::<Driving>().0 = Some(mine);
+        let mut crash = |car: Entity, x: f32| {
+            let old: Vec<Entity> = app.world_mut().query_filtered::<Entity, With<SoundTtl>>().iter(app.world()).collect();
+            for e in old {
+                app.world_mut().despawn(e);
+            }
+            for _ in 0..3 {
+                app.world_mut().write_message(Bump { car, at: Vec3::X * x, push_ms: 10.0 });
+                app.update();
+            }
+            let mut q = app.world_mut().query_filtered::<&PlaybackSettings, With<SoundTtl>>();
+            q.iter(app.world()).map(|p| p.volume.to_linear()).collect::<Vec<_>>()
+        };
+        let own = crash(mine, 500.0);
+        assert_eq!(own.len(), 2, "golpe seco y sordo, una vez: {own:?}");
+        let near = crash(other, 20.0);
+        assert!(near.len() == 2 && near[0] < own[0] * 0.6, "{near:?}");
+        assert!(crash(other, 900.0).is_empty(), "a 900 m no se oye");
     }
 
     #[test]

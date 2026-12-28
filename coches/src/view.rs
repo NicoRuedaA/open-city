@@ -21,6 +21,8 @@ pub struct View {
     pub signs: bool,
     pub lamps: bool,
     pub dents: bool,
+    pub smoke: bool,
+    pub flames: bool,
     /// Un nivel de detalle fijo; sin él, el que toque por distancia.
     pub detail: Option<u8>,
     /// Piezas escondidas, en el orden de `PIECES`.
@@ -29,13 +31,13 @@ pub struct View {
 
 impl Default for View {
     fn default() -> Self {
-        Self { collider: false, wheels: false, forces: false, mass: false, seat: false, trail: true, wire: false, signs: true, lamps: false, dents: true, detail: None, hidden: [false; 7] }
+        Self { collider: false, wheels: false, forces: false, mass: false, seat: false, trail: true, wire: false, signs: true, lamps: false, dents: true, smoke: true, flames: true, detail: None, hidden: [false; 7] }
     }
 }
 
 impl View {
     /// Las que se encienden y apagan, con su clave para los guiones.
-    pub fn switches(&mut self) -> [(&'static str, &'static str, &'static str, &mut bool); 10] {
+    pub fn switches(&mut self) -> [(&'static str, &'static str, &'static str, &mut bool); 12] {
         [
             ("caja", "Caja de choque", "Con lo que choca. No llega al suelo para poder subir bordillos.", &mut self.collider),
             ("ruedas", "Ruedas y suspensión", "Dónde nace cada rueda, hasta dónde llega y dónde toca. Verde, agarra; rojo, patina.", &mut self.wheels),
@@ -47,6 +49,8 @@ impl View {
             ("rotulos", "Rótulos del escenario", "Nombre de cada zona.", &mut self.signs),
             ("luces", "Faros encendidos", "Como de noche en el juego.", &mut self.lamps),
             ("golpes", "Abolladuras", "La chapa se hunde al chocar.", &mut self.dents),
+            ("humo", "Humo de las ruedas", "Al derrapar o quemar goma, como en el juego.", &mut self.smoke),
+            ("nitro", "Llamas del nitro", "Los chorros del escape y las estelas rojas, como en el juego.", &mut self.flames),
         ]
     }
 }

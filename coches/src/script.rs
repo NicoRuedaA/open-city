@@ -4,7 +4,7 @@
 //!
 //! Órdenes: `coche <carpeta>`, `espera <s>`, `foto <archivo>`, `manda <s> <gas> <giro> [mano] [nitro]`,
 //! `ir <sitio>`, `camara <modo>`, `mira <giro> <altura> <zoom>` (grados), `desde <x> <y> <z>`,
-//! `ver <cosa>`, `detalle <n|auto>`, `pestana <cual>`, `paneles`, `pon <ajuste> <valor>`, `estilo clasica`,
+//! `oye` (escribe lo que suena; con `CE_SONIDO=1` además se oye), `ver <cosa>`, `detalle <n|auto>`, `pestana <cual>`, `paneles`, `pon <ajuste> <valor>`, `estilo clasica`,
 //! `ficha <nombre|conduce_como|punta_kmh|color> <valor>`, `ensayo <recta|curva>`, `resultados <archivo>`, `guarda`, `rehaz`, `miniaturas [carpeta…]`.
 //! Como con las manos: `tecla <KeyW+ShiftLeft> <s>`, `escribe <texto>`, `clic <x> <y>`, `arrastra <x> <y> <x> <y>`, `cierra`.
 
@@ -13,6 +13,7 @@ use crate::camera::{Mode, Rig};
 use crate::cars::Drives;
 use crate::car::{Current, Order, TestCar};
 use crate::controls::Autopilot;
+use crate::effects::Heard;
 use crate::meter::{Kind, Trial};
 use crate::models::Garage;
 use crate::panel::{Screen, Tab};
@@ -86,6 +87,8 @@ struct Hands<'w, 's> {
     shop: ResMut<'w, Workshop>,
     auto: ResMut<'w, Autopilot>,
     style: ResMut<'w, HandlingStyle>,
+    heard: Res<'w, Heard>,
+    smoke: Query<'w, 's, (), With<car_effects::smoke::Puff>>,
     orders: MessageWriter<'w, Order>,
     exit: MessageWriter<'w, AppExit>,
     touch: Touch<'w, 's>,
@@ -106,9 +109,9 @@ struct Touch<'w, 's> {
 
 impl Touch<'_, '_> {
     fn key(&mut self, name: &str, down: bool) -> Option<()> {
-        const KEYS: [(&str, KeyCode); 16] = [
+        const KEYS: [(&str, KeyCode); 17] = [
             ("KeyW", KeyCode::KeyW), ("KeyA", KeyCode::KeyA), ("KeyS", KeyCode::KeyS), ("KeyD", KeyCode::KeyD), ("KeyC", KeyCode::KeyC), ("KeyV", KeyCode::KeyV),
-            ("KeyG", KeyCode::KeyG), ("KeyP", KeyCode::KeyP), ("KeyR", KeyCode::KeyR), ("Space", KeyCode::Space), ("ShiftLeft", KeyCode::ShiftLeft),
+            ("KeyG", KeyCode::KeyG), ("KeyP", KeyCode::KeyP), ("KeyR", KeyCode::KeyR), ("KeyM", KeyCode::KeyM), ("Space", KeyCode::Space), ("ShiftLeft", KeyCode::ShiftLeft),
             ("ControlLeft", KeyCode::ControlLeft), ("Home", KeyCode::Home), ("PageDown", KeyCode::PageDown), ("F1", KeyCode::F1), ("Escape", KeyCode::Escape),
         ];
         let window = self.window.single().ok()?;
@@ -252,6 +255,11 @@ fn run(time: Res<Time<Real>>, mut commands: Commands, mut s: ResMut<Script>, mut
             for (t, v, spec) in &h.cars {
                 println!("estado: {} en {:.2} a {:.1} km/h, ruedas {:?}, altura prevista {:.3}, derecho {:.3}", h.garage.cars[h.current.index].id, t.translation, v.speed_ms * 3.6, v.grounded, spec.rest_y_m, (t.rotation * Vec3::Y).y);
             }
+            Some(())
+        }
+        "oye" => {
+            let [engine, tyres] = h.heard.tones;
+            println!("oye: motor {:.3} a {:.2}, ruedas {:.3} a {:.2}, {} golpes, {} bocanadas", engine.volume, engine.speed, tyres.volume, tyres.speed, h.heard.hits, h.smoke.iter().count());
             Some(())
         }
         // Los que figuran con cambios sin guardar. Con `repasa` delante, tras abrir cada coche con el panel puesto.

@@ -956,7 +956,7 @@ fn fire(
                 );
             }
             // Llama del motor: un chorro de luz hacia atrás, parpadea en vuelo.
-            let flame = part(meshes.add(crate::boost::jet_mesh(exhaust, EXHAUST_SHELLS)), materials.add(crate::boost::jet_material()), Transform::from_xyz(0.0, 0.0, 0.27));
+            let flame = part(meshes.add(car_effects::nitro::jet_mesh(exhaust, EXHAUST_SHELLS)), materials.add(car_effects::nitro::jet_material()), Transform::from_xyz(0.0, 0.0, 0.27));
             commands.entity(flame).insert(bevy::light::NotShadowCaster);
             commands.entity(projectile).insert(Projectile {
                 kind,

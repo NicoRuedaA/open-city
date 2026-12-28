@@ -30,6 +30,7 @@ use crate::rocketbox::RocketboxPed;
 use crate::traffic::{AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use car_effects::sound::Bump;
 use city_physics::character::PlayerCharacter;
 use city_sim::traffic::VEHICLE_LENGTH_M;
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
@@ -215,9 +216,10 @@ pub struct DrivingPlugin;
 impl Plugin for DrivingPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Notice>()
+            .add_message::<Bump>()
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, tyre_smoke).chain().run_if(crate::hud::not_paused),
+                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, car_effects::smoke::tyre_smoke).chain().run_if(crate::hud::not_paused),
             )
             .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
     }
@@ -354,6 +356,7 @@ fn impact_damage(
     mut commands: Commands,
     mut cars: Query<(Entity, &Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity, &VehicleSpec)>,
     mut dents: Query<&mut Dents>,
+    mut bumps: MessageWriter<Bump>,
 ) {
     for hit in hits.read() {
         for (e, other) in [(hit.collider1, hit.collider2), (hit.collider2, hit.collider1)] {
@@ -369,6 +372,9 @@ fn impact_damage(
         // El contacto puede avisar un paso antes de frenar el coche: se mira
         // durante un momento cuánta velocidad quita de golpe.
         let impact = (dmg.prev_vel - vel.0).with_y(0.0).length();
+        if dmg.hit_s > 0.0 {
+            bumps.write(Bump { car: e, at: t.translation, push_ms: impact });
+        }
         if dmg.hit_s > 0.0 && impact > DAMAGE_MIN_MS {
             let before = dmg.stage;
             let left = (dmg.health - CRASH_FLOOR).max(0.0);
@@ -507,27 +513,6 @@ fn smoke(
             flame.drag = 0.3;
             flame.seed = puff.seed ^ 0x5eed;
             commands.spawn((flame, Transform::from_translation(hood), Visibility::default()));
-        }
-    }
-}
-
-/// Humo de las ruedas traseras al derrapar o quemar goma.
-fn tyre_smoke(time: Res<Time>, mut commands: Commands, mut wait: Local<f32>, cars: Query<(&Transform, &LinearVelocity, &Vehicle, &VehicleSpec)>) {
-    *wait -= time.delta_secs();
-    if *wait > 0.0 {
-        return;
-    }
-    *wait = 0.05;
-    for (t, vel, v, spec) in &cars {
-        if !v.skidding {
-            continue;
-        }
-        for (i, anchor) in spec.anchors.iter().enumerate().skip(2).filter(|(i, _)| v.grounded[*i]) {
-            let at = t.translation + t.rotation * (*anchor - Vec3::Y * (spec.rest_y_m + anchor.y - 0.12));
-            let mut puff = Puff::new(vel.0 * 0.18 + Vec3::Y * 0.5, 0.28, 1.7, 0.9, [0.95, 0.95, 0.96], 0.16 + 0.16 * v.drift);
-            puff.rise = 0.5;
-            puff.seed = (time.elapsed_secs() * 811.0) as u32 ^ (i as u32 * 7919);
-            commands.spawn((puff, Transform::from_translation(at), Visibility::default()));
         }
     }
 }

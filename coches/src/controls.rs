@@ -1,7 +1,8 @@
-//! Teclado y mando. Los mismos que en el juego: W/S, A/D, Espacio, Mayús, C y G.
+//! Teclado y mando. Los mismos que en el juego: W/S, A/D, Espacio, Mayús, C, G, M y +/−.
 
 use crate::camera::{Mode, Rig};
 use crate::car::{Current, Notice, Order, TestCar};
+use crate::effects::Loudness;
 use crate::meter::Trial;
 use crate::panel::Screen;
 use crate::vehicle::{handling::HandlingStyle, VehicleIntent};
@@ -50,6 +51,7 @@ fn shortcuts(
     mut clock: ResMut<Clock>,
     mut style: ResMut<HandlingStyle>,
     mut trial: ResMut<Trial>,
+    mut loudness: ResMut<Loudness>,
     mut orders: MessageWriter<Order>,
     mut notice: MessageWriter<Notice>,
 ) {
@@ -93,6 +95,16 @@ fn shortcuts(
     if keys.just_pressed(KeyCode::KeyG) {
         *style = if *style == HandlingStyle::City { HandlingStyle::Classic } else { HandlingStyle::City };
         notice.write(Notice(format!("Conducción: {}", style_name(*style))));
+    }
+    if keys.just_pressed(KeyCode::KeyM) {
+        loudness.muted = !loudness.muted;
+        notice.write(Notice(if loudness.muted { "Sonido: silenciado (M)" } else { "Sonido: activado (M)" }.into()));
+    }
+    for (pair, step) in [([KeyCode::Equal, KeyCode::NumpadAdd], 0.1), ([KeyCode::Minus, KeyCode::NumpadSubtract], -0.1)] {
+        if keys.any_just_pressed(pair) {
+            *loudness = Loudness { level: (loudness.level + step).clamp(0.0, 1.0), muted: false };
+            notice.write(Notice(format!("Volumen: {:.0} %", loudness.level * 100.0)));
+        }
     }
     if keys.just_pressed(KeyCode::KeyP) {
         clock.paused = !clock.paused;
