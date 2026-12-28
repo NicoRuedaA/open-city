@@ -1,0 +1,16 @@
+The pictures in this folder derive from photographs of Poly Haven
+(https://polyhaven.com), released under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/, https://polyhaven.com/license):
+
+- studio.png: Studio Small 03, Greg Zaal, https://polyhaven.com/a/studio_small_03
+- passport.png: Studio Small 09, Sergej Majboroda, https://polyhaven.com/a/studio_small_09
+- stadium.png: Stadium 01, Sergej Majboroda, https://polyhaven.com/a/stadium_01
+- daylight.png: Orlando Stadium, Greg Zaal, Dimitrios Savva, https://polyhaven.com/a/orlando_stadium
+- overcast.png: Suburban Football Field, Grzegorz Wronkowski, https://polyhaven.com/a/suburban_football_field
+- sunset.png: Belfast Sunset, Greg Zaal, Dimitrios Savva, https://polyhaven.com/a/belfast_sunset
+
+Changes: smaller, turned, with the sun and the lamps capped, in another file
+format. stadium.png was photographed by day: it is darkened to a night, and its
+floodlights, aisle lamps and boards are drawn. lamps.txt holds the direction,
+color, size and strength of the main light of each picture, measured in it; see
+tools/build_places.py.

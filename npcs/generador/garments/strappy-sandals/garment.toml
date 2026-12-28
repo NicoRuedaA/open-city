@@ -1,0 +1,18 @@
+name = "Strappy sandals"
+kind = "shoes"
+
+[wearer]
+sex = "feminine"
+ages = [20, 60]
+
+[model]
+file = "Meshy_AI_Strappy_Sandals_3D"
+depth = 0.26
+triangles = 4000
+texture = 512
+hidden = 0
+
+# Height of the heel, and how much longer than the foot they are.
+[fit]
+heel = 0.09
+room = 0.004

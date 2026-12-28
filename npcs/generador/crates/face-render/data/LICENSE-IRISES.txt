@@ -1,0 +1,26 @@
+irises.png derives from four photographs of Wikimedia Commons:
+
+- "Eye I" by Thomas Tolkien, CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Eye_I.jpg
+- "Структура на око" by Iskra22, CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Структура_на_око.jpg
+- "Green iris" by Lizapopova143, CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Green_iris.jpg
+- "Iris" by Cristian Ibarra Santillan, CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Iris_(49597764638).jpg
+
+irises-more.png derives from three more:
+
+- "Iris Macro, Eye close-up" by Matt Ming, CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Iris_Macro,_Eye_close-up_(11622304153).jpg
+- "Occhio nocciola" by BROlLy at Italian Wikipedia, public domain
+  https://commons.wikimedia.org/wiki/File:Occhio_nocciola.jpg
+- "A human male brown eye" by Bobbyphotographer, CC0 1.0
+  https://commons.wikimedia.org/wiki/File:A_human_male_brown_eye.jpg
+
+https://creativecommons.org/licenses/by/2.0/
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: the ring between pupil and white, unrolled, without its color, light
+and reflections, as a difference from its average; hidden parts are filled
+with other parts of the same iris; see tools/build_irises.py.

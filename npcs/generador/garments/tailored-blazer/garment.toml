@@ -1,0 +1,16 @@
+name = "Tailored blazer"
+kind = "jacket"
+
+[wearer]
+sex = "feminine"
+ages = [22, 70]
+
+# What it goes over; the first one takes the place of any other.
+[with]
+tops = ["shirt", "t-shirt"]
+
+[model]
+file = "Meshy_AI_Tailored_Blazer_3D"
+height = 0.72
+triangles = 6000
+texture = 1024

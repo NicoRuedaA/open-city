@@ -1,0 +1,12 @@
+name = "Leather handbag"
+kind = "hand"
+
+[wearer]
+sex = "feminine"
+ages = [25, 85]
+
+[model]
+file = "Meshy_AI_Leather_Handbag_3D"
+height = 0.36
+triangles = 2600
+texture = 512

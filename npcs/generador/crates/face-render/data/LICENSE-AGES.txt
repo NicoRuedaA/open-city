@@ -1,0 +1,10 @@
+skin-ages.png derives from 18 skins of the "MakeHuman system assets" pack:
+young, middleage and old; african, asian and caucasian; male and female.
+
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Released under CC0 1.0 in September 2020 by Data Collection AB, Joel Palmius
+and Jonas Hauquier: https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes: only the face, moved to the texture layout of the head model, as a
+difference from its average color; see tools/build_skin_ages.py.

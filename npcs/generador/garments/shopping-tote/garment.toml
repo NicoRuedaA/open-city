@@ -1,0 +1,14 @@
+name = "Shopping bag with groceries"
+kind = "hand"
+
+[wearer]
+ages = [25, 85]
+
+[model]
+file = "Meshy_AI_Shopping_Tote_Bag_3D"
+height = 0.54
+triangles = 3600
+texture = 1024
+# The groceries are thousands of loose leaves: first one skin over all of them.
+voxel = 0.003
+reach = 0.008

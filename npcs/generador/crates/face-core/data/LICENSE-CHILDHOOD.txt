@@ -1,0 +1,12 @@
+childhood.bin derives from the body shapes of MakeHuman / MPFB2 (the targets
+"macrodetails/<origin>-<sex>-young" and "-child" and the base mesh), taken from
+the copy in the folder src/anny/data/mpfb2 of
+
+https://github.com/naver/anny (commit 8f35dc2df1c4062fd2fae86734f9705de50c0c2b)
+
+whose LICENSE.md releases them under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes: only the difference between both ages, averaged over three origins and
+both sexes, in heads of the same width, carried over to the mesh of GNM Head;
+see tools/build_childhood.py. No code of that project is used.

@@ -1,0 +1,12 @@
+{
+  "standing": {"animation": "idle_respiracion_mirada", "loops": true},
+  "ready": {"animation": "idle_respiracion_mirada", "loops": true},
+  "waving": {"animation": "idle", "loops": true, "hold": 0.0, "seconds": 3.3, "frames": 64, "curl": 5, "added": {"wave": [17, 5]}},
+  "celebrating": {"animation": "manos_arriba", "loops": true, "hold": 0.12, "seconds": 1.1, "curl": 62, "fingers": [1.08, 1.12, 1.16, 1.2, 0.62], "added": {"pump": [16, 2], "bounce": [14, 2]}},
+  "talking": {"animation": "hablar_gesticulando", "loops": true},
+  "walking": {"animation": "caminar", "loops": true, "curl": 27, "fingers": [0.80, 0.95, 1.08, 1.18, 0.62], "gait": "walking"},
+  "running": {"animation": "correr", "loops": true, "curl": 70, "fingers": [1.08, 1.12, 1.16, 1.2, 0.62], "gait": "running", "flight": "steps", "seconds": 0.72, "lean": -6},
+  "sprinting": {"animation": "esprintar", "loops": true, "curl": 60, "fingers": [0.9, 1.0, 1.1, 1.15, 0.6], "gait": "sprinting", "flight": "steps", "seconds": 0.58, "lean": -10},
+  "jumping": {"animation": "saltar", "loops": false, "flight": "jump", "seconds": 1.5},
+  "guarding": {"animation": "strafe_lateral", "loops": true, "hold": 0.0, "seconds": 1.3, "added": {"bounce": [9, 2]}}
+}

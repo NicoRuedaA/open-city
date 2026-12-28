@@ -1,0 +1,4 @@
+# Los datos y las fotos del generador, también en Git LFS (los .png y .glb ya van por la norma general).
+*.bin filter=lfs diff=lfs merge=lfs -text
+*.f32 filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text

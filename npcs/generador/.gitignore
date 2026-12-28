@@ -1,0 +1,6 @@
+target/
+__pycache__/
+scans-raw/
+
+# Garments with real brands: only on this computer.
+garments-local/

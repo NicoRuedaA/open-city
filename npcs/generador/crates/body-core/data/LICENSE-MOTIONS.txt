@@ -1,0 +1,21 @@
+motions.bin holds the movements of the poses. The hips and legs of walking,
+running and sprinting derive from averages (tools/gait.json) of two public
+recordings:
+
+C. A. Fukuchi, R. K. Fukuchi and M. Duarte (2018), "A public dataset of
+overground and treadmill walking kinematics and kinetics in healthy individuals"
+https://doi.org/10.6084/m9.figshare.5722711
+
+R. K. Fukuchi, C. A. Fukuchi and M. Duarte (2017), "A public dataset of running
+biomechanics and the effects of running speed on lower extremity kinematics and
+kinetics"
+https://doi.org/10.6084/m9.figshare.4543435
+
+Both are registered with DataCite under CC BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+(The interface of figshare itself gives "None" as their license.)
+
+Changes: angles of the legs averaged over all people and steps, laid on the
+skeleton of GNM Body, and for sprinting taken beyond the measured speeds; see
+tools/read_gait.py and tools/build_motions.py. Arms, trunk and all the other
+movements are own work.

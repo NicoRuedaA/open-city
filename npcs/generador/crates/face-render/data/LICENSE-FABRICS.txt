@@ -1,0 +1,15 @@
+fabrics.png derives from materials of Poly Haven (https://polyhaven.com),
+released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/,
+https://polyhaven.com/license):
+
+- Waffle Pique Cotton, colormass and Rico Cilliers, https://polyhaven.com/a/waffle_pique_cotton
+- Jersey Melange, colormass and Rico Cilliers, https://polyhaven.com/a/jersey_melange
+- Denim Fabric 04, colormass and Rico Cilliers, https://polyhaven.com/a/denim_fabric_04
+- Jogging Melange, colormass and Rico Cilliers, https://polyhaven.com/a/jogging_melange
+- Leather White, Rob Tuytel, https://polyhaven.com/a/leather_white
+
+Changes: cropped, made to repeat, and stored as slope, tone and roughness
+relative to their mean; see tools/build_fabrics.py.
+
+wrinkles.png is not part of them: it is own work, drawn by
+tools/build_wrinkles.py without scans or photographs.

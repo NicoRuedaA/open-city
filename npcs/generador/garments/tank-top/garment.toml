@@ -1,0 +1,15 @@
+name = "Ribbed tank top"
+kind = "top"
+
+[wearer]
+sex = "feminine"
+ages = [18, 50]
+
+[with]
+bottoms = ["jeans", "slim-jeans", "shorts", "chinos", "joggers"]
+
+[model]
+file = "Meshy_AI_Tank_Top_3D"
+height = 0.62
+triangles = 4500
+texture = 1024

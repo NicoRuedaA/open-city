@@ -1,0 +1,11 @@
+name = "Patchwork trousers"
+kind = "bottom"
+
+[wearer]
+ages = [18, 50]
+
+[model]
+file = "Meshy_AI_PatchworkPants3D"
+height = 1.0
+triangles = 5000
+texture = 1024

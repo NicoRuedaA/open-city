@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/bevy_face", "crates/body-core", "crates/closet", "crates/face-app", "crates/face-core", "crates/face-render"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only"
+publish = false
+
+# The generators are number crunching: unoptimized builds are unusably slow.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.dev.package.face-core]
+opt-level = 3

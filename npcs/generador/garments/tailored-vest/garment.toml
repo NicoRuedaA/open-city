@@ -1,0 +1,15 @@
+name = "Tailored vest"
+kind = "jacket"
+
+[wearer]
+ages = [22, 75]
+
+# What it goes over; the first one takes the place of any other.
+[with]
+tops = ["shirt"]
+
+[model]
+file = "Meshy_AI_Tailored_Vest_3D"
+height = 0.62
+triangles = 4500
+texture = 1024

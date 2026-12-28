@@ -1,0 +1,17 @@
+name = "High heels"
+kind = "shoes"
+
+[wearer]
+sex = "feminine"
+ages = [20, 65]
+
+[model]
+file = "Meshy_AI_High_Heels_3D"
+depth = 0.24
+triangles = 2600
+texture = 512
+
+# Height of the heel, and how much longer than the foot they are.
+[fit]
+heel = 0.08
+room = 0.025

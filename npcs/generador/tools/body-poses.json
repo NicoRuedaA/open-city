@@ -1,0 +1,16 @@
+{
+  "standing": {"animation": "idle", "moment": 0.0, "curl": 16, "arms": {"left": [15, 30, 40], "right": [15, 30, 40]}, "hanging": {"left": [7, 3, 13], "right": [7, 3, 13]}},
+  "ready": {"animation": "idle_respiracion_mirada", "moment": 0.25, "curl": 20, "arms": {"left": [12, 30, 40], "right": [12, 30, 40]}, "hanging": {"left": [13, 5, 26], "right": [13, 5, 26]}},
+  "waving": {"animation": "idle", "moment": 0.0, "curl": 6, "left_arm_of": "celebrating", "arms": {"left": [0, 0, 0], "right": [15, 30, 40]}, "hanging": {"right": [7, 3, 13]}},
+  "celebrating": {"animation": "manos_arriba", "moment": 0.12, "curl": 7, "arms": {"left": [0, 0, 0], "right": [0, 0, 0]}},
+  "talking": {"animation": "hablar_gesticulando", "moment": 0.25, "curl": 12, "arms": {"left": [0, 0, 0], "right": [0, 0, 0]}},
+  "walking": {"animation": "caminar", "moment": 0.33, "curl": 16, "arms": {"left": [15, 30, 40], "right": [15, 30, 40]}},
+  "running": {"animation": "correr", "moment": 0.05, "curl": 28, "arms": {"left": [4, 20, 40], "right": [4, 20, 40]}},
+  "sprinting": {"animation": "esprintar", "moment": 0.4, "curl": 30, "arms": {"left": [4, 20, 40], "right": [4, 20, 40]}, "legs": {"right": [-6, -14, -6], "left": [16, -12, -2]}},
+  "jumping": {"animation": "saltar", "moment": 0.45, "curl": 8, "arms": {"left": [0, 0, 0], "right": [0, 0, 0]}, "legs": {"right": [6, -10, 0], "left": [30, -24, 0]}},
+  "guarding": {"animation": "strafe_lateral", "moment": 0.0, "curl": 8, "lean": 20, "arms": {"left": [0, 0, 0], "right": [0, 0, 0]}, "hanging": {"left": [30, -14, 52], "right": [30, -14, 52]}, "legs": {"right": [38, 2, 40], "left": [38, -21, 5]}},
+  "walking_2": {"animation": "caminar", "moment": 0.52, "curl": 16, "arms": {"left": [15, 30, 40], "right": [15, 30, 40]}},
+  "walking_3": {"animation": "caminar", "moment": 0.87, "curl": 16, "arms": {"left": [15, 30, 40], "right": [15, 30, 40]}},
+  "running_2": {"animation": "correr", "moment": 0.36, "curl": 28, "arms": {"left": [4, 20, 40], "right": [4, 20, 40]}},
+  "running_3": {"animation": "correr", "moment": 0.58, "curl": 28, "arms": {"left": [4, 20, 40], "right": [4, 20, 40]}}
+}

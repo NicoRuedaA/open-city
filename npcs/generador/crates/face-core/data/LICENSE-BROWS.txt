@@ -1,0 +1,9 @@
+brows.bin derives from the 14 eyebrows of the "Eyebrows 01" pack of
+MakeHuman, modelled hair by hair by Mindfront:
+
+https://static.makehumancommunity.org/assets/assetpacks/eyebrows01.html
+
+Released under CC0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes: the middle line of every hair, relative to the average eyebrow; see
+tools/build_brows.py.

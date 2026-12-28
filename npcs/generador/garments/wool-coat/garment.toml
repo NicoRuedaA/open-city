@@ -1,0 +1,29 @@
+name = "Oversized wool coat"
+kind = "jacket"
+
+[wearer]
+sex = "feminine"
+ages = [22, 80]
+
+# What it goes over; the first one takes the place of any other.
+[with]
+tops = ["shirt", "t-shirt", "sweatshirt"]
+
+# The sleeves are not what reaches furthest to the sides: middle of the left cuff.
+[fit]
+cuff = [0.25, 0.50]
+sleeve = 0.45
+
+[model]
+# The model is made of loose bits: one skin over all of them, or it tears.
+voxel = 0.004
+hidden = 0.02
+file = "Meshy_AI_Oversized_Wool_Coat_3D"
+height = 1.12
+triangles = 6500
+texture = 1024
+
+# Sleeves and trunk are one piece in the model: cut along this line.
+[[model.split]]
+from = [0.122, 0.86]
+to = [0.178, 0.48]

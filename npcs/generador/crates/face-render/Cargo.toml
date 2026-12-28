@@ -1,0 +1,18 @@
+[package]
+name = "face-render"
+description = "Studio portraits of generated faces, drawn with wgpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+face-core = { path = "../face-core" }
+glam = "0.33"
+png = "0.18"
+pollster = "0.4"
+wgpu = { version = "30", default-features = false, features = ["glsl", "std", "vulkan", "wgsl"] }
+
+[dev-dependencies]
+serde_json = "1"

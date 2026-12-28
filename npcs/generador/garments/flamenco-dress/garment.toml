@@ -1,0 +1,38 @@
+name = "Polka dot flamenco dress"
+kind = "dress"
+
+[wearer]
+sex = "feminine"
+ages = [20, 75]
+
+# Sleeves end below the elbow.
+[fit]
+sleeve = 0.39
+
+# The model is a whole woman: only what is red or white stays.
+[model]
+file = "Meshy_AI_Polka_Dot_Flamenco_Grace"
+height = 1.66
+triangles = 7000
+texture = 1024
+hidden = 0.02
+
+[[model.remove]]
+from = ["-", 1.37, "-"]
+
+[[model.remove]]
+not_color = ["#b81414", "#8a0c0c", "#ffffff", "#f0d8d8", "#d06060", "#e89090"]
+near = 0.3
+
+[[model.remove]]
+color = ["#404040", "#403a20", "#302820"]
+near = 0.2
+to = ["-", 0.08, "-"]
+
+# Hands under the frills.
+[[model.remove]]
+both_sides = true
+from = [0.2, "-", "-"]
+to = ["-", 0.97, "-"]
+not_color = ["#ffffff", "#c8c8c8", "#b81414", "#8a0c0c"]
+near = 0.25

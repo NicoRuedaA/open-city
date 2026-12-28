@@ -1,0 +1,15 @@
+name = "Open leather jacket"
+kind = "jacket"
+
+[wearer]
+ages = [18, 60]
+
+# What it goes over; the first one takes the place of any other.
+[with]
+tops = ["t-shirt", "shirt", "sweatshirt"]
+
+[model]
+file = "Meshy_AI_Open_Leather_Jacket_3D"
+height = 0.64
+triangles = 6500
+texture = 1024

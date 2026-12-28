@@ -1,0 +1,26 @@
+accessories.bin and ../../face-render/data/hats.png are made by
+tools/build_accessories.py from these models, changed in shape, detail and
+color to fit any head:
+
+Round glasses: "Round Spectacles" by Sean Buckley, Poly Haven, CC0 1.0
+  https://polyhaven.com/a/round_spectacles
+Aviator glasses: "Elvs Ladies Sunglass1" by Elvaerwyn, CC BY
+  https://static.makehumancommunity.org/assets/assetpacks/glasses02.html
+Rounded plastic glasses: "Glasses modern form" by punkduck, CC BY 3.0
+  https://static.makehumancommunity.org/assets/assetpacks/glasses02.html
+Square plastic glasses: "TBM Glasses Frames 01" by spamrakuen, CC0 1.0
+  https://static.makehumancommunity.org/assets/assetpacks/glasses01.html
+Half-rim glasses: "Sagerfrog's Glasses 03" by spamrakuen, CC0 1.0
+  https://static.makehumancommunity.org/assets/assetpacks/glasses01.html
+Cap: shape of a hat by Margaret Toigo, CC0 1.0, without its print
+  https://static.makehumancommunity.org/assets/assetpacks/hats01.html
+Knitted hat: "Knitted Hat 01" by Mindfront, CC BY 4.0
+  https://static.makehumancommunity.org/assets/assetpacks/hats03.html
+Bucket hat: "Fishermans Hat" by PierreB3D, Poly Haven, CC0 1.0
+  https://polyhaven.com/a/fishermans_hat
+Trilby: "Elvs Male Trilby Hat" by Elvaerwyn, CC BY
+  https://static.makehumancommunity.org/assets/assetpacks/hats03.html
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

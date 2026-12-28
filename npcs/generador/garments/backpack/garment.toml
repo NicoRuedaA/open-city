@@ -1,0 +1,20 @@
+name = "Backpack"
+kind = "back"
+
+[wearer]
+ages = [18, 45]
+
+[model]
+file = "Meshy_AI_Backpack_3D"
+turn = [0, 0, 180]
+height = 0.50
+triangles = 3600
+texture = 1024
+
+# The straps of the model hang in the air: they go, and new ones are made to the
+# measure of everybody with the cloth that is at this place.
+[[model.remove]]
+from = ["-", "-", 0.032]
+
+[fit]
+strap = [0.165, 0.10, -0.08]
