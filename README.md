@@ -99,7 +99,7 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 
 ### Aprendizaje
 
-[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. De momento está [Palma](docs/aprendizaje/palma.md), con los pasos para rehacer otra ciudad.
+[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. [Palma](docs/aprendizaje/palma.md) se hizo desde cero y trae los pasos para hacer otra; [Murcia](docs/aprendizaje/murcia.md) y [Santander](docs/aprendizaje/santander.md) explican cómo traer mapas de otras personas a nuestro motor.
 
 ## Licencias
 

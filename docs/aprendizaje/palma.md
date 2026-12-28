@@ -112,7 +112,7 @@ La regla que más condiciona una ciudad es la licencia de sus datos: el proyecto
 
 **Qué no da el Catastro:** distribución interior, aspecto de fachada, carriles, arbolado ni mobiliario. En Palma, los interiores son inventados y lo demás se dibujó a mano.
 
-> ⚠️ Desde el 28/12 se admite OpenStreetMap en las ciudades que se publiquen enteras con licencia ODbL-1.0 y citen a sus colaboradores. Santander, todavía en su copia de trabajo, es la primera. La norma está en [CIUDADES.md](../CIUDADES.md), apartado 11.
+> ⚠️ Desde el 28/12 se admite OpenStreetMap en las ciudades que se publiquen enteras con licencia ODbL-1.0 y citen a sus colaboradores. [Santander](santander.md) es la primera. La norma está en [CIUDADES.md](../CIUDADES.md), apartado 11.
 
 ## 5. Proceso de generación
 
@@ -306,7 +306,7 @@ Una ciudad nueva es una copia de `ciudades/ejemplo` que se cambia poco a poco: u
 | 32 × 32 m | 25.000 / 7.500 / 1.500 | 2.500 | 512 |
 | 64 × 64 m | 100.000 / 30.000 / 6.000 | 10.000 | 1.280 |
 
-**Lo que el juego aún no hace en la rama principal:** cuestas, más de un distrito en cuadrícula, avenidas con mediana de norte a sur, encargos nuevos, ni gente o ropa distinta por ciudad.
+**Lo que el juego aún no hace en la rama principal:** más de un distrito en cuadrícula, avenidas con mediana de norte a sur, encargos nuevos, ni gente o ropa distinta por ciudad.
 
 ### 9.3 Órdenes
 
@@ -326,14 +326,14 @@ OC_CIUDAD=mi_ciudad OC_HIDE_HUD=1 OC_CAM="x,y,z;tx,ty,tz" OC_SCREENSHOT=captura.
 
 ### 9.4 Tres ciudades, tres caminos
 
-Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a mano. Los datos son del 28/12, con las dos primeras aún en desarrollo.
+Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a mano. Cada una tiene su documento: [Murcia](murcia.md), traída de un juego ajeno, y [Santander](santander.md), hecha con los datos de un mapa. Los datos son del 28/12.
 
 | | Palma | Murcia | Santander |
 | --- | --- | --- | --- |
 | Origen | Catastro y trazado a mano | `murcia3d` y `murcia-3d`, con calles trazadas sobre la foto del PNOA | `vuela-santander-mapas`, con datos de OpenStreetMap |
 | Zona jugable | 2 cuadrados; uno es cuadrícula inventada | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
-| Casas en las que se entra | 62 | 9 | Ninguna |
-| Relieve | Plano | Plano, con el río más bajo | Cuestas reales |
+| Casas en las que se entra | 62 | 9 | 66 |
+| Relieve | Plano | Cuestas reales, casi llano, con el río más bajo | Cuestas reales y un túnel |
 | Cómo se rehace | Archivos editados a mano | Programas y retoques a mano | Un programa genera casi todo |
 | Licencia | CC-BY-4.0 | CC-BY-4.0 | ODbL-1.0 |
 
@@ -341,7 +341,7 @@ Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a
 
 - **Murcia:** agrupar materiales bajó la extracción de 64 s a 7 s (de 730 a 43 materiales). También añade puertas a salas interiores, ríos, banderas y luces de noche.
 - **Murcia:** un reinicio borró un programa guardado en la carpeta temporal. Los programas que generan la ciudad van en `tools/ciudades/<ciudad>/`.
-- **Santander:** la ciudad se regenera en medio minuto y sale siempre igual, así que nada generado se edita a mano.
+- **Santander:** la ciudad se regenera en alrededor de un minuto y sale siempre igual, así que nada generado se edita a mano.
 - **Santander:** las calles con tráfico se limitan al 14 % de pendiente para poder conducir.
 
 ### 9.5 Qué anotar para aprender unos de otros
