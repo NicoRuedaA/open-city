@@ -67,6 +67,7 @@ use crate::witness::{Alert, CooldownHold, WitnessConfig};
 use avian3d::prelude::{Collider, ColliderDisabled, LinearVelocity, RigidBody, RigidBodyDisabled};
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
+use city_physics::vehicle::VehicleSpec;
 use city_physics::vehicle::{Vehicle, CHASSIS_SIZE_M};
 use city_sim::traffic::{VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 use city_sim::witness::{EYE_HEIGHT_M, MAX_ALERT_LEVEL};
@@ -330,7 +331,7 @@ pub struct CarVisual {
 }
 
 /// Grupos de patrullas (docs/COCHES.md) para esas estrellas, por orden de preferencia.
-fn patrol_groups(level: u8) -> [String; 2] {
+pub(crate) fn patrol_groups(level: u8) -> [String; 2] {
     [format!("policia_{}", level.clamp(1, 5)), "policia".into()]
 }
 
@@ -360,7 +361,7 @@ impl CarVisual {
     fn spawn_from(&self, p: &mut ChildSpawnerCommands, groups: &[String], seed: usize) {
         if let (Some(real), Some(kind)) = (self.real.as_ref(), self.resolve(groups, seed)) {
             if let Some(paint) = self.real_paint.get(kind.name()) {
-                real.spawn(p, &kind, paint);
+                real.spawn(p, &kind, paint, 0.0);
                 let beacons = real.beacons(&kind);
                 if beacons.len() >= 2 {
                     for (first, at) in [(true, beacons[0]), (false, beacons[1])] {
@@ -388,9 +389,19 @@ impl CarVisual {
 
     /// Patrulla para un control de carretera: ligera a 3 estrellas, pesada a 4–5.
     pub fn spawn_roadblock(&self, p: &mut ChildSpawnerCommands, level: u8, seed: usize) {
-        let group = if level >= 4 { "policia_control_pesado" } else { "policia_control" };
-        self.spawn_from(p, &[group.into(), "policia".into()], seed);
+        self.spawn_from(p, &roadblock_groups(level), seed);
     }
+
+    /// `spec` con las medidas del modelo que saldrá con esos grupos y ese número.
+    pub fn fit(&self, spec: VehicleSpec, groups: &[String], seed: usize) -> VehicleSpec {
+        self.resolve(groups, seed).and_then(|kind| self.real.as_ref()?.size(&kind)).map_or(spec, |s| spec.sized(s.x, s.z))
+    }
+}
+
+/// Grupos de los que salen las patrullas de un control, por orden.
+pub fn roadblock_groups(level: u8) -> [String; 2] {
+    let group = if level >= 4 { "policia_control_pesado" } else { "policia_control" };
+    [group.into(), "policia".into()]
 }
 
 pub struct PolicePlugin;
@@ -532,10 +543,10 @@ fn dispatch(
             kit.note_lamps(&mut commands);
             let mut real_paint = HashMap::new();
             let real = assets.as_deref().map(|srv| {
-                let (loaded, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &city::current().root, true, srv, &mut materials);
+                let (mut loaded, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &city::current().root, true, srv, &mut materials);
                 notes.iter().for_each(|n| warn!("{n}"));
-                loaded.note_lamps(&mut commands);
-                for kind in loaded.all() {
+                for kind in loaded.all().collect::<Vec<_>>() {
+                    loaded.ready(&kind, &mut commands, &mut materials);
                     let paint = loaded.paint(&kind, kind.0.file.tint(0, [1.0; 3]), &mut materials);
                     real_paint.insert(kind.name().to_owned(), paint);
                 }
@@ -634,6 +645,9 @@ fn dispatch(
         for _ in active.len()..wanted {
             let Some(id) = traffic.0[sim_idx].spawn_emergency([center[0], center[2]], radius_m) else { break };
             traffic.0[sim_idx].set_destination(id, [center[0], center[2]]);
+            let size = visual.as_ref().map(|vis| vis.fit(VehicleSpec::CAR.sized(VEHICLE_WIDTH_M, VEHICLE_LENGTH_M), &patrol_groups(a.level), id as usize).size_m);
+            let size = size.unwrap_or(Vec3::new(VEHICLE_WIDTH_M, 0.0, VEHICLE_LENGTH_M));
+            traffic.0[sim_idx].resize(id, size.z, size.x);
             let v = traffic.0[sim_idx].vehicles[traffic.0[sim_idx].index_of(id).unwrap()];
             let (c, d) = traffic.0[sim_idx].pose(&v);
             let mut e = commands.spawn((
@@ -641,7 +655,7 @@ fn dispatch(
                 AiCar { sim: sim_idx, id: id as usize, y: CAR_HEIGHT / 2.0, stealable: false },
                 PoliceCar::sent(id, sim_idx, [center[0], center[2]]),
                 RigidBody::Kinematic,
-                Collider::cuboid(VEHICLE_WIDTH_M, CAR_HEIGHT, VEHICLE_LENGTH_M),
+                Collider::cuboid(size.x, CAR_HEIGHT, size.z),
                 Transform::from_xyz(c[0], CAR_HEIGHT / 2.0, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
                 Visibility::default(),
             ));

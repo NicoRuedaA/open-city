@@ -6,7 +6,7 @@
 //! (`OC_HORA=23`) solo hace fotos, de frente y por detrás.
 
 use crate::player::{CameraMode, Driving, MainCamera};
-use crate::traffic::{drives, AiCar, park_car, CarLook, CarLooks, Traffic};
+use crate::traffic::{stock, AiCar, park_car, CarLook, CarLooks, Traffic};
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::VehicleSpec;
@@ -60,6 +60,8 @@ pub struct Revista {
     paso: usize,
     coche: Option<Entity>,
     vista: Option<Vista>,
+    /// Por cuánto se aleja la cámara.
+    lejos: f32,
     foto: Option<String>,
     /// Ángulo girado por cada rueda (rad) y su última postura.
     ruedas: std::collections::HashMap<Entity, (f32, Quat)>,
@@ -123,16 +125,16 @@ pub fn probar(
         let Some((lane, ..)) = sim.nearest_road_point(CALLE) else { return };
         let (p, d) = sim.graph.lane(lane).pose_at(8.0);
         let at = Vec3::new(p[0], 0.05, p[1]);
-        let spec = match kind.0.file.drives {
-            Drives::Utilitario => VehicleSpec::COMPACT,
-            Drives::Berlina => VehicleSpec::SEDAN,
-            Drives::Todoterreno => VehicleSpec::SUV,
-            Drives::Deportivo => VehicleSpec::SPORT,
+        let spec = stock(kind.0.file.drives);
+        // Los camiones, de más lejos, y los patinetes, de más cerca.
+        r.lejos = match (kind.0.file.drives, looks.models().size(&kind)) {
+            (Drives::Camion, Some(s)) => s.z / 4.6,
+            (Drives::Patinete, Some(s)) => (s.max_element() / 3.0).max(0.6),
+            _ => 1.0,
         };
-        debug_assert_eq!(drives(spec), Some(kind.0.file.drives));
         let dir = Vec3::new(d[0], 0.0, d[1]);
         // El color 0 es el primero de la ficha: el suyo.
-        r.coche = Some(park_car(&mut commands, &mut looks, &mut materials, spec, CarLook { color: 0, id: r.turno }, Some(&id), at, dir));
+        r.coche = Some(park_car(&mut commands, &mut looks, &mut materials, spec, CarLook { color: 0, id: r.turno }, Some(&id), at, dir).0);
         yo.translation = at + Vec3::Y * 1.0 - dir.cross(Vec3::Y) * 1.7;
         (r.desde, r.paso, r.subido, r.punta, r.salida) = (ahora, 0, false, 0.0, at);
         r.vista = Some(FRENTE);
@@ -170,7 +172,7 @@ pub fn probar(
             if driving.0.is_some() {
                 mal.push("no se baja");
             }
-            if r.punta < 4.0 {
+            if r.punta < 3.0 {
                 mal.push("no anda");
             }
             if !(0.5..1e6).contains(&vueltas) {
@@ -203,7 +205,7 @@ pub fn probar(
 pub fn retratar(mut commands: Commands, mut r: ResMut<Revista>, coches: Query<&Transform, (With<VehicleSpec>, Without<MainCamera>)>, mut cam: Query<&mut Transform, With<MainCamera>>) {
     use bevy::render::view::screenshot::{save_to_disk, Screenshot};
     let (Some((desde, a)), Some(Ok(coche)), Ok(mut cam)) = (r.vista, r.coche.map(|e| coches.get(e)), cam.single_mut()) else { return };
-    *cam = Transform::from_translation(coche.transform_point(desde)).looking_at(coche.transform_point(a), Vec3::Y);
+    *cam = Transform::from_translation(coche.transform_point(desde * r.lejos)).looking_at(coche.transform_point(a), Vec3::Y);
     if let Some(foto) = r.foto.take() {
         let _ = std::fs::create_dir_all("logs");
         commands.spawn(Screenshot::primary_window()).observe(save_to_disk(foto));

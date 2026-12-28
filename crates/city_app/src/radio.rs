@@ -102,10 +102,11 @@ impl Radio {
 
 /// Emisora que trae puesta un coche, según su carácter.
 fn factory_station(spec: &VehicleSpec) -> &'static str {
-    match *spec {
-        VehicleSpec::SPORT => "nit",
-        VehicleSpec::SUV => "ferro",
-        VehicleSpec::COMPACT => "terrat",
+    // Por el nombre: las medidas son las de cada modelo.
+    match spec.name {
+        n if n == VehicleSpec::SPORT.name => "nit",
+        n if n == VehicleSpec::SUV.name || n == VehicleSpec::TRUCK.name => "ferro",
+        n if n == VehicleSpec::COMPACT.name => "terrat",
         _ => "passeig",
     }
 }

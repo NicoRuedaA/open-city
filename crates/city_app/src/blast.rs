@@ -10,7 +10,7 @@
 //! Las balas no explotan: [`BulletHit`] hace un daño pequeño y local.
 
 use crate::dents::{Dent, Dents, BLAST_RADIUS_M};
-use crate::driving::{spec_for, steal_car, KnockedDown, VehicleDamage};
+use crate::driving::{Character, spec_for, steal_car, KnockedDown, VehicleDamage};
 use crate::pedestrian::Pedestrian;
 use crate::police::{Police, PoliceCar};
 use crate::rocketbox::RocketboxPed;
@@ -987,13 +987,14 @@ fn hit_cars(
         &mut AngularVelocity,
         Has<TrainCar>,
         Option<&mut Dents>,
+        Option<&Character>,
     ), Or<(With<AiCar>, With<Vehicle>, With<Wreck>, With<TrainCar>)>>,
 ) {
     // (coche, parte de salud que pierde, dirección, empuje, punto alcanzado)
     let mut hits: Vec<(Entity, f32, Vec3, f32)> = Vec::new();
     let mut dents: std::collections::HashMap<Entity, Vec<Dent>> = default();
     for ex in explosions.read() {
-        for (e, t, col, ..) in &q {
+        for (e, t, col, .., who) in &q {
             if t.translation.distance(ex.pos) > ex.radius_m * PUSH_REACH + 8.0 {
                 continue;
             }
@@ -1003,24 +1004,24 @@ fn hit_cars(
                 continue;
             }
             let c = cover.factor(ex, e, at);
-            let loss = damage_at(ex.damage, d, ex.radius_m, c) / hp(col);
+            let loss = damage_at(ex.damage, d, ex.radius_m, c) / hp(&whole(who, col));
             if loss > 0.06 {
                 // Se hunde hacia el eje del vehículo, a la altura del golpe.
                 let local = t.rotation.inverse() * (at - t.translation);
                 let inward = t.rotation * Vec3::new(-local.x, -local.y * 0.4, if local.x.abs() < 0.8 { -local.z } else { 0.0 });
                 dents.entry(e).or_default().push(Dent { at, inward: inward.normalize_or(Vec3::NEG_Y), depth: (loss * 1.1).clamp(0.15, 0.55), radius: BLAST_RADIUS_M, folds: 0.22 });
             }
-            hits.push((e, loss, push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, spec_for(col).mass_kg, c, 9.0)));
+            hits.push((e, loss, push_dir(ex.pos, t.translation), push_speed(ex.force, d, ex.radius_m, whole(who, col).mass_kg, c, 9.0)));
         }
     }
     for hit in bullets.read() {
-        if let Some((e, _, col, ..)) = hit.target.and_then(|e| q.get(e).ok()) {
-            hits.push((e, hit.damage / hp(col), hit.dir, 0.0));
+        if let Some((e, _, col, .., who)) = hit.target.and_then(|e| q.get(e).ok()) {
+            hits.push((e, hit.damage / hp(&whole(who, col)), hit.dir, 0.0));
         }
     }
     let mut converted: Vec<Entity> = Vec::new();
     for (e, loss, dir, speed) in hits {
-        let Ok((_, t, col, ai, dmg, mut lv, mut av, train, own)) = q.get_mut(e) else { continue };
+        let Ok((_, t, col, ai, dmg, mut lv, mut av, train, own, who)) = q.get_mut(e) else { continue };
         let vel = dir * speed;
         let spin = Vec3::Y.cross(dir) * speed * 0.25;
         let new = if loss >= 0.12 || dmg.is_some() { dents.remove(&e) } else { None };
@@ -1050,7 +1051,7 @@ fn hit_cars(
         if loss < 0.12 || converted.contains(&e) {
             continue;
         }
-        let Some(v0) = steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, spec_for(col), f32::INFINITY) else { continue };
+        let Some(v0) = steal_car(&mut commands, &mut traffic, e, ai.sim, ai.id, t, whole(who, col), f32::INFINITY) else { continue };
         converted.push(e);
         let mut dmg = VehicleDamage::default();
         dmg.hurt(loss);
@@ -1063,8 +1064,13 @@ fn hit_cars(
     }
 }
 
-fn hp(col: &Collider) -> f32 {
-    if spec_for(col) == VehicleSpec::BUS { BUS_HP } else { CAR_HP }
+/// Qué vehículo es: lo dice él; al autobús y a las patrullas se les saca por el tamaño.
+fn whole(who: Option<&Character>, col: &Collider) -> VehicleSpec {
+    who.map_or_else(|| spec_for(col), |w| w.0)
+}
+
+fn hp(spec: &VehicleSpec) -> f32 {
+    if *spec == VehicleSpec::BUS || spec.is_truck() { BUS_HP } else { CAR_HP }
 }
 
 /// El coche en llamas pierde salud; a cero, explota y queda calcinado.

@@ -164,6 +164,42 @@ pub fn spin_wheels(mut wheels: Query<(&mut Wheel, &mut Transform, &ChildOf)>, ca
     }
 }
 
+/// De aquí cuelgan las piezas de un patinete. Está en el suelo, y se inclina hacia dentro en las curvas.
+#[derive(Component, Debug, Default)]
+pub struct Leaning {
+    before: Option<(Vec3, f32)>,
+    angle: f32,
+}
+
+/// Lo que queda [`Leaning`] por debajo del origen de las piezas (m).
+pub const LEAN_PIVOT_M: f32 = 0.75;
+
+/// Lo más que se inclina (rad).
+const MOST_LEAN: f32 = 0.42;
+
+pub fn lean(time: Res<Time>, mut tilted: Query<(&mut Leaning, &mut Transform, &ChildOf)>, cars: Query<&GlobalTransform>) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    for (mut l, mut t, parent) in &mut tilted {
+        let Ok(car) = cars.get(parent.parent()) else { continue };
+        let fwd = car.forward().as_vec3();
+        let (at, yaw) = (car.translation(), (-fwd.x).atan2(-fwd.z));
+        let mut want = 0.0;
+        if let Some((old, old_yaw)) = l.before {
+            let (speed, turn) = ((at - old).dot(fwd) / dt, ((yaw - old_yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI) / dt);
+            // Más es un salto de sitio.
+            if speed.abs() < 40.0 {
+                want = (speed * turn / 9.81).atan().clamp(-MOST_LEAN, MOST_LEAN);
+            }
+        }
+        l.before = Some((at, yaw));
+        l.angle += (want - l.angle) * (1.0 - (-6.0 * dt).exp());
+        t.rotation = Quat::from_rotation_z(l.angle);
+    }
+}
+
 /// Valor de una línea quebrada en `z`.
 fn at(line: &[(f32, f32)], z: f32) -> f32 {
     let i = line.partition_point(|p| p.0 <= z).clamp(1, line.len() - 1);
@@ -444,5 +480,34 @@ mod tests {
         assert!((WHEEL_AT.y - WHEEL_R + 0.75).abs() < 0.001);
         assert!(ARCH_R > WHEEL_R + 0.05);
         assert!(Hull::bottom(WHEEL_AT.z) > WHEEL_AT.y + WHEEL_R);
+    }
+}
+
+#[cfg(test)]
+mod lean_tests {
+    use super::*;
+
+    #[test]
+    fn a_scooter_leans_into_the_bend_and_straightens_up() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin)).add_systems(Update, lean);
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 60.0)));
+        let car = app.world_mut().spawn(Transform::default()).id();
+        let node = app.world_mut().spawn((Leaning::default(), Transform::from_xyz(0.0, -LEAN_PIVOT_M, 0.0), ChildOf(car))).id();
+        // Un segundo girando a la izquierda a 6 m/s, y otro recto.
+        for (turn, sign) in [(1.0f32, 1.0f32), (0.0, 0.0)] {
+            for _ in 0..90 {
+                let mut t = app.world_mut().get_mut::<Transform>(car).unwrap();
+                t.rotate_y(turn / 60.0);
+                let step = t.forward() * 0.1;
+                t.translation += step;
+                app.update();
+            }
+            let up = app.world().get::<GlobalTransform>(node).unwrap().up().as_vec3();
+            let left = app.world().get::<GlobalTransform>(car).unwrap().left().as_vec3();
+            let over = up.dot(left);
+            assert!(if sign > 0.0 { (0.3..0.65).contains(&over) } else { over.abs() < 0.02 }, "se inclina {over}");
+            assert_eq!(app.world().get::<Transform>(node).unwrap().translation, Vec3::NEG_Y * LEAN_PIVOT_M);
+        }
     }
 }

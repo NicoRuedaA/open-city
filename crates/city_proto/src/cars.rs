@@ -60,6 +60,10 @@ pub enum Drives {
     Berlina,
     Todoterreno,
     Deportivo,
+    /// Largo, alto y pesado. Pasa por la calle, no lo pide nadie más.
+    Camion,
+    /// Se va encima y no dentro: patinetes, monociclos y monorruedas ([`Rider`]).
+    Patinete,
 }
 
 fn usual() -> u32 {
@@ -82,6 +86,9 @@ pub struct CarFile {
     /// Vacío, cualquiera de la calle.
     #[serde(rename = "colores", default)]
     pub paints: Vec<String>,
+    /// Velocidad punta (km/h). Sin ella, la de los de su clase.
+    #[serde(rename = "punta_kmh", default)]
+    pub top_kmh: Option<u32>,
     #[serde(rename = "autor")]
     pub author: String,
     #[serde(rename = "licencia")]
@@ -91,6 +98,25 @@ pub struct CarFile {
     /// Puesto de conducción. Sin él no se ve a nadie al volante.
     #[serde(rename = "conductor", default)]
     pub seat: Option<Seat>,
+    /// En los que se va encima, cómo se va. Sin ello no se ve a nadie.
+    #[serde(rename = "montado", default)]
+    pub rider: Option<Rider>,
+}
+
+/// Quien va encima de un patinete, en los ejes de [`Seat`]. De pies y manos, primero los izquierdos.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rider {
+    #[serde(rename = "cadera")]
+    pub hip: [f32; 3],
+    /// Dónde pisa cada pie.
+    #[serde(rename = "pies")]
+    pub feet: [[f32; 3]; 2],
+    /// Puños del manillar. Sin manillar, los brazos van sueltos.
+    #[serde(rename = "manos", default)]
+    pub hands: Option<[[f32; 3]; 2]>,
+    #[serde(rename = "sentado", default)]
+    pub sits: bool,
 }
 
 /// En metros desde el origen del modelo: x a la derecha, y arriba, −z hacia el morro. El origen está
@@ -131,6 +157,12 @@ impl CarFile {
         }
         if self.frequency > MAX_FREQUENCY {
             out.push(format!("`frecuencia` va de 0 a {MAX_FREQUENCY}, y pone {}", self.frequency));
+        }
+        if self.top_kmh.is_some_and(|v| !(5..=350).contains(&v)) {
+            out.push("`punta_kmh` va de 5 a 350".into());
+        }
+        if self.drives == Drives::Patinete && self.rider.is_none() {
+            out.push("a un patinete hay que decirle dónde van los pies y la cadera (`[montado]`)".into());
         }
         for c in self.paints.iter().filter(|c| paint(c).is_none()) {
             let known: Vec<_> = PAINTS.iter().map(|p| p.0).collect();
@@ -270,7 +302,7 @@ mod tests {
     use super::*;
 
     fn car(id: &str, drives: Drives, tags: &[&str], frequency: u32) -> Arc<Car> {
-        let file = CarFile { name: id.into(), drives, tags: tags.iter().map(|t| t.to_string()).collect(), frequency, paints: vec![], author: "yo".into(), license: "CC0-1.0".into(), provenance: String::new(), seat: None };
+        let file = CarFile { name: id.into(), drives, tags: tags.iter().map(|t| t.to_string()).collect(), frequency, paints: vec![], author: "yo".into(), license: "CC0-1.0".into(), provenance: String::new(), top_kmh: None, seat: None, rider: None };
         Arc::new(Car { id: id.into(), file })
     }
 
@@ -287,6 +319,14 @@ mod tests {
         assert!(toml::from_str::<CarFile>(&format!("{short}frecuensia = 3\n")).unwrap_err().to_string().contains("frecuensia"));
         let f: CarFile = toml::from_str(&format!("{short}frecuencia = 40\ncolores = [\"fucsia\", \"#1e90ff\"]\n")).unwrap();
         assert_eq!(f.problems().len(), 2, "{:?}", f.problems());
+    }
+
+    #[test]
+    fn a_scooter_says_where_its_rider_stands() {
+        let short = "nombre = \"Patín\"\nconduce_como = \"patinete\"\npunta_kmh = 25\nautor = \"Ana\"\nlicencia = \"CC0-1.0\"\n";
+        assert!(toml::from_str::<CarFile>(short).unwrap().problems()[0].contains("montado"));
+        let f: CarFile = toml::from_str(&format!("{short}[montado]\ncadera = [0.0, 0.3, 0.1]\npies = [[-0.05, -0.6, 0.0], [0.05, -0.6, 0.1]]\n")).unwrap();
+        assert!(f.problems().is_empty() && f.rider.unwrap().hands.is_none());
     }
 
     #[test]

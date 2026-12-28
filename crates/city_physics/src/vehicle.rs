@@ -155,6 +155,85 @@ impl VehicleSpec {
         name: "autobús",
     };
 
+    /// Camión de tamaño corriente; cada modelo pone el suyo ([`Self::fitted`]).
+    pub const TRUCK: Self = Self {
+        size_m: Vec3::new(2.5, 2.9, 8.5),
+        mass_kg: 8500.0,
+        mass_y_m: -0.95,
+        max_speed_ms: 90.0 / 3.6,
+        drive_ms2: 3.2,
+        grip: 0.95,
+        name: "camión",
+        ..Self::BUS
+    };
+    /// Patinetes y monorruedas, con el peso de quien va encima. Para la física son una caja baja con
+    /// cuatro apoyos juntos, que no se cae sola; lo que se inclina en las curvas es solo el dibujo.
+    pub const SCOOTER: Self = Self {
+        size_m: Vec3::new(0.5, 1.0, 1.1),
+        mass_kg: 95.0,
+        anchors: [Vec3::new(-0.2, -0.4, -0.4), Vec3::new(0.2, -0.4, -0.4), Vec3::new(-0.2, -0.4, 0.4), Vec3::new(0.2, -0.4, 0.4)],
+        wheel_radius_m: 0.15,
+        mass_y_m: -0.6,
+        rest_y_m: 0.75,
+        max_speed_ms: 25.0 / 3.6,
+        drive_ms2: 3.5,
+        grip: 0.9,
+        rear_drive: 1.0,
+        turn_in: 0.45,
+        nitro: (1.0, 0.0),
+        name: "patinete",
+    };
+
+    /// Se va encima: un golpe tira a quien lo lleva.
+    pub fn is_scooter(&self) -> bool {
+        self.name == Self::SCOOTER.name
+    }
+
+    pub fn is_truck(&self) -> bool {
+        self.name == Self::TRUCK.name
+    }
+
+    /// El mismo vehículo con las medidas de su modelo: ancho, alto (desde el suelo) y largo (m).
+    pub fn fitted(self, size: Vec3) -> Self {
+        if self.is_truck() {
+            // Como el autobús: la caja empieza por encima de los bajos y el peso va abajo.
+            let floor = 0.42;
+            let tall = (size.y - floor).max(1.0);
+            let rest_y_m = floor + tall / 2.0;
+            let (side, axle) = (size.x / 2.0 - 0.2, size.z * 0.3);
+            let y = self.wheel_radius_m + SUSPENSION_REST_M - 0.1 - rest_y_m;
+            return Self {
+                size_m: Vec3::new(size.x, tall, size.z),
+                mass_kg: 1000.0 * size.z,
+                anchors: self.anchors.map(|a| Vec3::new(side * a.x.signum(), y, axle * a.z.signum())),
+                mass_y_m: 0.9 - rest_y_m,
+                rest_y_m,
+                ..self
+            };
+        }
+        if self.is_scooter() {
+            let (width, length) = (size.x.clamp(0.45, 1.6), size.z.clamp(0.7, 3.6));
+            let (side, axle) = ((width / 2.0 - 0.05).min(0.5), (length * 0.36).clamp(0.3, 0.8));
+            return Self {
+                size_m: Vec3::new(width, self.size_m.y, length),
+                anchors: self.anchors.map(|a| Vec3::new(side * a.x.signum(), a.y, axle * a.z.signum())),
+                ..self
+            };
+        }
+        self.sized(size.x, size.z)
+    }
+
+    /// El mismo coche con otro ancho y otro largo (m): la caja y las ruedas van con ellos.
+    pub fn sized(self, width: f32, length: f32) -> Self {
+        let axle = length * WHEEL_ANCHORS[2].z / CHASSIS_SIZE_M.z;
+        let side = (width / 2.0 - 0.1).min(WHEEL_ANCHORS[1].x);
+        Self {
+            size_m: Vec3::new(width, self.size_m.y, length),
+            anchors: self.anchors.map(|a| Vec3::new(side * a.x.signum(), a.y, axle * a.z.signum())),
+            ..self
+        }
+    }
+
     /// Cuerpo físico completo de un vehículo con estas medidas.
     pub fn body(self) -> impl Bundle {
         (

@@ -613,6 +613,8 @@ pub struct Vehicle {
     pub s: f32,
     pub v: f32,
     pub next: Option<LaneId>,
+    /// Los dos últimos carriles por los que ha pasado, el más reciente primero: por ahí sigue su trasera.
+    pub past: [Option<LaneId>; 2],
     /// Prioritario en servicio de urgencia (sirena).
     pub emergency: bool,
     /// Desplazamiento lateral respecto al eje del carril, positivo a la derecha (m).
@@ -737,7 +739,7 @@ impl TrafficSim {
                 continue;
             }
             let next = Self::pick(&graph, lane, &mut rng);
-            vehicles.push(Vehicle { id: vehicles.len() as u32, lane, s, v: 0.0, next, emergency: false, lateral: 0.0, length: VEHICLE_LENGTH_M, width: VEHICLE_WIDTH_M, v_max: f32::INFINITY });
+            vehicles.push(Vehicle { id: vehicles.len() as u32, lane, s, v: 0.0, next, past: [None; 2], emergency: false, lateral: 0.0, length: VEHICLE_LENGTH_M, width: VEHICLE_WIDTH_M, v_max: f32::INFINITY });
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
@@ -800,7 +802,7 @@ impl TrafficSim {
         let id = self.next_id;
         self.next_id += 1;
         let next = Self::pick(&self.graph, lane, &mut self.rng);
-        self.vehicles.push(Vehicle { id, lane, s: VEHICLE_LENGTH_M, v: 0.0, next, emergency: true, lateral: 0.0, length: VEHICLE_LENGTH_M, width: VEHICLE_WIDTH_M, v_max: f32::INFINITY });
+        self.vehicles.push(Vehicle { id, lane, s: VEHICLE_LENGTH_M, v: 0.0, next, past: [None; 2], emergency: true, lateral: 0.0, length: VEHICLE_LENGTH_M, width: VEHICLE_WIDTH_M, v_max: f32::INFINITY });
         Some(id)
     }
 
@@ -854,7 +856,7 @@ impl TrafficSim {
         let Some(lane) = best else { return false };
         let next = Self::pick(&self.graph, lane, &mut self.rng);
         let v = &mut self.vehicles[i];
-        (v.lane, v.s, v.v, v.next, v.lateral) = (lane, start, 0.0, next, 0.0);
+        (v.lane, v.s, v.v, v.next, v.past, v.lateral) = (lane, start, 0.0, next, [None; 2], 0.0);
         self.destinations.remove(&id);
         self.dodges.remove(&id);
         self.waiting.remove(&id);
@@ -1042,8 +1044,23 @@ impl TrafficSim {
         let id = self.next_id;
         self.next_id += 1;
         let next = Self::pick(&self.graph, lane, &mut self.rng);
-        self.vehicles.push(Vehicle { id, lane, s, v: 0.0, next, emergency: false, lateral: 0.0, length, width, v_max });
+        self.vehicles.push(Vehicle { id, lane, s, v: 0.0, next, past: [None; 2], emergency: false, lateral: 0.0, length, width, v_max });
         id
+    }
+
+    /// Da al vehículo `id` sus medidas. Recién puesto: si está al principio de un carril, avanza hasta caber.
+    pub fn resize(&mut self, id: u32, length: f32, width: f32) {
+        if let Some(i) = self.index_of(id) {
+            let v = &mut self.vehicles[i];
+            (v.length, v.width, v.s) = (length, width, v.s.max(length));
+        }
+    }
+
+    /// Velocidad máxima propia del vehículo `id` (m/s).
+    pub fn limit(&mut self, id: u32, v_max: f32) {
+        if let Some(i) = self.index_of(id) {
+            self.vehicles[i].v_max = v_max;
+        }
     }
 
     /// Como [`Self::set_destination`], pero a un punto exacto de un carril
@@ -1537,6 +1554,7 @@ impl TrafficSim {
                     break;
                 };
                 v.s -= graph.lane(v.lane).length;
+                v.past = [Some(v.lane), v.past[0]];
                 v.lane = n;
                 // Con destino, el siguiente carril de su ruta; si no, al azar.
                 let planned = match destinations.get_mut(&v.id) {
@@ -1555,14 +1573,21 @@ impl TrafficSim {
     }
 
     /// Posición (x, z) y dirección de un punto del vehículo a `back` metros detrás del frontal,
-    /// siguiendo el carril (y el anterior, no conocido: se acota al inicio del carril).
+    /// siguiendo el carril y los anteriores.
     pub fn point_behind(&self, v: &Vehicle, back: f32) -> ([f32; 2], [f32; 2]) {
-        let lane = self.graph.lane(v.lane);
-        let s = v.s - back;
+        let mut lane = self.graph.lane(v.lane);
+        let mut s = v.s - back;
+        for id in v.past.into_iter().flatten() {
+            if s >= 0.0 {
+                break;
+            }
+            lane = self.graph.lane(id);
+            s += lane.length;
+        }
         let (p, d) = if s >= 0.0 {
             lane.pose_at(s)
         } else {
-            // Parte trasera aún en el carril anterior: se extrapola en línea recta desde el inicio.
+            // No se sabe de dónde venía (recién puesto): en línea recta desde el inicio.
             let (p, d) = lane.pose_at(0.0);
             ([p[0] + d[0] * s, p[1] + d[1] * s], d)
         };
@@ -1875,6 +1900,80 @@ mod tests {
     /// Fila de círculos de un coche de 4,5 m atravesado en `p` con rumbo `yaw`.
     fn wreck(p: [f32; 2], yaw: f32) -> [Obstacle; 3] {
         [-1.35f32, 0.0, 1.35].map(|k| Obstacle { pos: [p[0] + yaw.cos() * k, p[1] + yaw.sin() * k], radius: 0.9, fixed: true })
+    }
+
+    /// La trasera de un coche largo sigue la curva: al salir de ella no da un salto.
+    #[test]
+    fn a_long_car_does_not_jump_out_of_a_bend() {
+        let mut sim = TrafficSim::new(example(), 1, 3);
+        sim.resize(0, 7.4, 2.05);
+        let mut last = sim.pose(&sim.vehicles[0]);
+        for t in 0..20_000 {
+            sim.step(1.0 / 64.0, &[]);
+            let now = sim.pose(&sim.vehicles[0]);
+            let moved = (now.0[0] - last.0[0]).hypot(now.0[1] - last.0[1]);
+            let turned = (now.1[0] * last.1[0] + now.1[1] * last.1[1]).clamp(-1.0, 1.0).acos();
+            assert!(moved < 0.6 && turned < 0.2, "tick {t}: salta {moved:.2} m y gira {turned:.2} rad");
+            last = now;
+        }
+    }
+
+    /// Con coches de todos los largos, del cuadriciclo al furgón de 7,5 m: ni se tocan ni se atascan.
+    #[test]
+    fn long_and_short_cars_share_the_street() {
+        let sizes = [(7.4, 2.05), (2.3, 1.1), (6.1, 2.0), (4.0, 1.7), (5.9, 2.05), (4.4, 1.85)];
+        let grid = [(LaneGraph::district(DistrictCoord::new(0, 0)), 36)];
+        for (graph, cars) in grid.into_iter().chain(drawn().into_iter().map(|(_, z)| (LaneGraph::of(&z), z.cars))) {
+            for seed in [1, 2, 3, 4, 6] {
+                let mut sim = TrafficSim::new(graph.clone(), cars, seed);
+                for id in 0..sim.vehicles.len() as u32 {
+                    let (length, width) = sizes[id as usize % sizes.len()];
+                    sim.resize(id, length, width);
+                }
+                let mut late = 0.0;
+                for t in 0..12_000 {
+                    sim.step(1.0 / 64.0, &[]);
+                    let hits = sim.collisions();
+                    assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?}");
+                    if t >= 6_000 {
+                        late += sim.vehicles.iter().map(|v| v.v).sum::<f32>() / 64.0 / cars as f32;
+                    }
+                }
+                // Con todos iguales, unos 250 m de media en minuto y medio.
+                assert!(late > 120.0, "semilla {seed}: atasco, {late:.0} m de media");
+            }
+        }
+    }
+
+    /// Camiones de hasta 11,2 m y patinetes a 22 km/h entre los coches, en la proporción del juego: nadie se
+    /// toca y la calle no se para.
+    #[test]
+    fn trucks_and_scooters_share_the_street() {
+        let trucks = [(11.2, 2.54), (6.3, 2.5), (9.2, 2.54), (5.2, 2.0)];
+        for (_, zone) in drawn() {
+            for seed in [1, 2, 3, 4, 6, 42] {
+                let mut sim = TrafficSim::new(LaneGraph::of(&zone), zone.cars, seed);
+                for id in 0..sim.vehicles.len() as u32 {
+                    let (size, top) = match id % 10 {
+                        3 => (trucks[(id / 10) as usize % trucks.len()], 12.0),
+                        7 => ((1.1, 0.5), 6.2),
+                        _ => ((4.3, 1.8), f32::INFINITY),
+                    };
+                    sim.resize(id, size.0, size.1);
+                    sim.limit(id, top);
+                }
+                let mut late = 0.0;
+                for t in 0..12_000 {
+                    sim.step(1.0 / 64.0, &[]);
+                    let hits = sim.collisions();
+                    assert!(hits.is_empty(), "semilla {seed}, tick {t}: colisiones {hits:?}");
+                    if t >= 6_000 {
+                        late += sim.vehicles.iter().map(|v| v.v).sum::<f32>() / 64.0 / zone.cars as f32;
+                    }
+                }
+                assert!(late > 100.0, "semilla {seed}: atasco, {late:.0} m de media");
+            }
+        }
     }
 
     /// Un coche quemado en un carril no corta la calle: el tráfico lo rodea,

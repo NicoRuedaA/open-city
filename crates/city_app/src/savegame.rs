@@ -116,7 +116,7 @@ impl SavedCar {
     fn from_json(v: &serde_json::Value) -> Option<Self> {
         let numbers = |k: &str, n: usize| v.get(k)?.as_array().filter(|a| a.len() == n)?.iter().map(|x| x.as_f64().map(|x| x as f32)).collect::<Option<Vec<f32>>>();
         let model = v.get("model")?.as_str()?;
-        let stock = [VehicleSpec::COMPACT, VehicleSpec::SEDAN, VehicleSpec::SUV, VehicleSpec::SPORT].into_iter().find(|s| s.name == model)?;
+        let stock = [VehicleSpec::COMPACT, VehicleSpec::SEDAN, VehicleSpec::SUV, VehicleSpec::SPORT, VehicleSpec::TRUCK, VehicleSpec::SCOOTER].into_iter().find(|s| s.name == model)?;
         let (parts, pos, dir) = (numbers("parts", 4)?, numbers("pos", 3)?, numbers("dir", 2)?);
         let level = |i: usize| (parts[i].max(0.0) as u8).min(MAX_PART);
         Some(Self {
@@ -311,9 +311,9 @@ impl Me<'_, '_> {
             if let Some(old) = self.mine.0.filter(|e| self.cars.contains(*e)) {
                 commands.entity(old).despawn();
             }
-            let e = park_car(commands, looks, materials, c.stock, c.look, c.real.as_deref(), Vec3::from(c.pos).max(Vec3::new(f32::MIN, 0.02, f32::MIN)), Vec3::new(c.dir[0], 0.0, c.dir[1]).normalize_or(Vec3::NEG_Z));
-            let (mut spec, mut dmg) = (c.stock, VehicleDamage::at(c.health));
-            fit(commands, e, Tuned { stock: c.stock, parts: c.parts }, &mut spec, &mut dmg, c.flat);
+            let (e, stock) = park_car(commands, looks, materials, c.stock, c.look, c.real.as_deref(), Vec3::from(c.pos).max(Vec3::new(f32::MIN, 0.02, f32::MIN)), Vec3::new(c.dir[0], 0.0, c.dir[1]).normalize_or(Vec3::NEG_Z));
+            let (mut spec, mut dmg) = (stock, VehicleDamage::at(c.health));
+            fit(commands, e, Tuned { stock, parts: c.parts }, &mut spec, &mut dmg, c.flat);
             commands.entity(e).insert((spec, dmg));
             self.mine.0 = Some(e);
         }

@@ -31,6 +31,7 @@ use crate::traffic::{AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
+use city_sim::traffic::VEHICLE_LENGTH_M;
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_render::breakable::Vida;
 use city_render::car_models::{Dentable, RealCar};
@@ -226,10 +227,17 @@ impl Plugin for DrivingPlugin {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Character(pub VehicleSpec);
 
+/// Medio largo (m) desde el que es un autobús o el tren; el furgón más largo mide 7,5 m.
+pub const BUS_HALF_M: f32 = 4.5;
+
 /// Medidas físicas de un vehículo del tráfico, por su caja de choque.
 pub fn spec_for(col: &Collider) -> VehicleSpec {
-    let long = col.shape_scaled().as_cuboid().is_some_and(|c| c.half_extents.z > 3.5);
-    if long { VehicleSpec::BUS } else { VehicleSpec::CAR }
+    match col.shape_scaled().as_cuboid().map(|c| c.half_extents) {
+        Some(h) if h.z > BUS_HALF_M => VehicleSpec::BUS,
+        // La caja de los coches sin modelo es algo más larga que ellos.
+        Some(h) if h.z * 2.0 != VEHICLE_LENGTH_M => VehicleSpec::CAR.sized(h.x * 2.0, h.z * 2.0),
+        _ => VehicleSpec::CAR,
+    }
 }
 
 /// Potencia del motor según la salud: los golpes apenas la bajan; destrozado, nada.
@@ -366,7 +374,8 @@ fn impact_damage(
             let left = (dmg.health - CRASH_FLOOR).max(0.0);
             let loss = ((impact - DAMAGE_MIN_MS) * DAMAGE_PER_MS).min(left);
             dmg.hurt(loss);
-            if loss > 0.01 {
+            // Un patinete no tiene chapa que hundir.
+            if loss > 0.01 && !spec.is_scooter() {
                 let new = crash_dent(t, spec, dmg.prev_vel - vel.0, loss);
                 match dents.get_mut(e) {
                     Ok(mut d) => d.0.push(new),
@@ -458,14 +467,14 @@ fn smoke(
         }
         dmg.smoke_in = if dmg.health < 0.3 { 0.05 } else { 0.11 };
         // En un autobús o el tren sale a lo largo, por ventanas y techo.
-        let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents)).filter(|h| h.z > 3.5);
+        let half = col.and_then(|c| c.shape_scaled().as_cuboid().map(|c| c.half_extents)).filter(|h| h.z > BUS_HALF_M);
         let hood = match half {
             Some(h) => {
                 let r = |k: f32| ((time.elapsed_secs() * 61.7 + t.translation.z * 3.1) * k).sin();
                 t.translation + t.rotation * Vec3::new(r(1.7) * h.x * 0.9, h.y * (0.55 + 0.4 * r(2.9)), r(1.0) * h.z * 0.8)
             }
             // Pegado a la chapa del capó, también en cuesta o volcado.
-            None => t.transform_point(Vec3::new(0.0, 0.10, -1.5)),
+            None => t.transform_point(Vec3::new(0.0, 0.10, -0.71 * col.and_then(|c| Some(c.shape_scaled().as_cuboid()?.half_extents.z)).unwrap_or(2.1))),
         };
         let big = if half.is_some() { 1.9 } else { 1.0 };
         let dark = 1.0 - dmg.health;

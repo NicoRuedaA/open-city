@@ -16,13 +16,16 @@ use crate::voices::{Line, Say};
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
-use city_physics::vehicle::Vehicle;
+use city_physics::vehicle::{Vehicle, VehicleSpec};
 use city_render::car_models::RealCar;
 use std::collections::HashMap;
 
 /// Conductores que se ven a la vez y desde qué distancia de la cámara (m).
 const MOST_SEEN: usize = 8;
 const SEEN_M: f32 = 34.0;
+/// A quien va encima de un patinete se le ve desde lejos: sin él parecería que rueda solo.
+const RIDER_SEEN_M: f32 = 90.0;
+const MOST_RIDERS: usize = 8;
 /// Quien sale de su coche desaparece pasado este tiempo (s), si no se le ve.
 const GONE_S: f32 = 25.0;
 /// Tras un choque, lo que tarda en bajarse (s).
@@ -62,7 +65,7 @@ impl Plugin for DriversPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Carjacked>()
             .add_message::<Say>()
-            .add_systems(Update, (man_cars, thrown_out, climb_out, seat_drivers, honk, walk_away).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
+            .add_systems(Update, (man_cars, thrown_out, fall_off, climb_out, seat_drivers, honk, walk_away).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
     }
 }
 
@@ -118,6 +121,21 @@ fn thrown_out(mut commands: Commands, spatial: SpatialQuery, mut jacked: Message
     }
 }
 
+/// A quien va en patinete, un golpe lo tira.
+#[allow(clippy::type_complexity)]
+fn fall_off(mut commands: Commands, cars: Query<(Entity, &Transform, &Manned, &LinearVelocity, &VehicleSpec, &Knocked), Added<Knocked>>) {
+    for (e, t, who, vel, spec, hit) in &cars {
+        if !spec.is_scooter() {
+            continue;
+        }
+        let at = t.translation.with_y(t.translation.y - spec.rest_y_m + HALF_HEIGHT + 0.1);
+        let push = vel.0 * 0.6 + hit.blow() * 0.6;
+        let faller = on_foot(&mut commands, *who, at, t.rotation * Vec3::NEG_Z, Grudge::new(temper(who.0), 0.5));
+        commands.entity(faller).insert(KnockedDown::thrown(&Transform::from_translation(at), push.with_y(0.0) + Vec3::Y * 2.4, false));
+        commands.entity(e).remove::<Manned>();
+    }
+}
+
 /// Con el coche parado tras un golpe, o ardiendo, se baja por su pie. En un coche calcinado ya no queda nadie.
 #[allow(clippy::type_complexity)]
 fn climb_out(
@@ -160,24 +178,29 @@ fn seat_drivers(
 ) {
     let Ok(cam) = cam.single() else { return };
     let far = |t: &Transform| t.translation.distance(cam.translation);
+    let rides = |real: &RealCar| real.0.file.rider.is_some();
+    let reach = |real: &RealCar| if rides(real) { RIDER_SEEN_M } else { SEEN_M };
     let mut now = HashMap::new();
     for (e, at) in &seated {
-        if cars.get(at.car).is_ok_and(|(_, t, ..)| far(t) < SEEN_M + 6.0) {
-            now.insert(at.car, e);
-        } else {
-            commands.entity(e).despawn();
+        match cars.get(at.car) {
+            Ok((_, t, _, real)) if far(t) < reach(real) + 6.0 => {
+                now.insert(at.car, (e, rides(real)));
+            }
+            _ => commands.entity(e).despawn(),
         }
     }
-    if now.len() >= MOST_SEEN {
-        return;
-    }
-    let mut near: Vec<_> = cars.iter().filter(|(e, t, _, real)| real.0.file.seat.is_some() && !now.contains_key(e) && far(t) < SEEN_M).collect();
-    near.sort_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+    // Los de los patinetes llevan su propia cuenta, para no dejar sin sitio a los de los coches.
+    let full = |rider: bool| now.values().filter(|n| n.1 == rider).count() >= if rider { MOST_RIDERS } else { MOST_SEEN };
+    let (cars_full, riders_full) = (full(false), full(true));
+    let near = cars
+        .iter()
+        .filter(|(e, t, _, real)| (real.0.file.seat.is_some() || rides(real)) && !now.contains_key(e) && far(t) < reach(real) && !if rides(real) { riders_full } else { cars_full })
+        .min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
     // De uno en uno: cada modelo nuevo cuesta un poco.
-    if let Some((car, t, who, _)) = near.first() {
+    if let Some((car, t, who, _)) = near {
         let mut avatar = RocketboxAvatar::new(who.identity(), who.0, 0.0, std::f32::consts::PI);
         avatar.seated = true;
-        commands.spawn((Name::new("conductor"), AtWheel { car: *car }, avatar, **t, Visibility::Hidden));
+        commands.spawn((Name::new("conductor"), AtWheel { car }, avatar, *t, Visibility::Hidden));
     }
 }
 
@@ -238,7 +261,7 @@ mod tests {
         app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()))
             .add_message::<Carjacked>()
             .add_message::<Say>()
-            .add_systems(Update, (man_cars, thrown_out).chain());
+            .add_systems(Update, (man_cars, thrown_out, fall_off).chain());
         app.finish();
         app
     }
@@ -258,5 +281,24 @@ mod tests {
         let (ped, avatar, t, _) = out.single(app.world()).expect("sale una persona");
         assert!(ped.placed && avatar.identity() == who.identity(), "la misma que conducía");
         assert!(t.translation.x < -1.2, "por la puerta izquierda: {}", t.translation);
+    }
+
+    /// Al de un patinete lo tira el golpe, hacia donde lo empujan; el de un coche se queda dentro.
+    #[test]
+    fn a_hit_throws_the_rider_off_a_scooter() {
+        let mut app = app();
+        let [scooter, car] = [(VehicleSpec::SCOOTER, 0.0), (VehicleSpec::SEDAN, 20.0)].map(|(spec, x)| {
+            app.world_mut().spawn((AiCar { sim: 0, id: 7, y: 0.75, stealable: true }, spec, RigidBody::Kinematic, Collider::cuboid(0.5, 1.0, 1.1), Transform::from_xyz(x, 0.75, 0.0))).id()
+        });
+        app.update();
+        let who = *app.world().get::<Manned>(scooter).unwrap();
+        for e in [scooter, car] {
+            app.world_mut().entity_mut(e).insert(Knocked::by(Vec3::X * 10.0));
+        }
+        app.update();
+        assert!(app.world().get::<Manned>(scooter).is_none() && app.world().get::<Manned>(car).is_some());
+        let mut out = app.world_mut().query::<(&RocketboxAvatar, &Transform, &KnockedDown)>();
+        let (avatar, t, _) = out.single(app.world()).expect("cae una persona");
+        assert!(avatar.identity() == who.identity() && t.translation.x < 5.0);
     }
 }

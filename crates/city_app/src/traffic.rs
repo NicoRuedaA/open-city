@@ -97,10 +97,38 @@ pub(crate) fn drives(spec: VehicleSpec) -> Option<Drives> {
         (VehicleSpec::COMPACT, Drives::Utilitario),
         (VehicleSpec::SEDAN, Drives::Berlina),
         (VehicleSpec::SUV, Drives::Todoterreno),
+        (VehicleSpec::TRUCK, Drives::Camion),
+        (VehicleSpec::SCOOTER, Drives::Patinete),
     ]
     .into_iter()
     .find_map(|(s, d)| (s.name == spec.name).then_some(d))
 }
+
+/// Lo contrario de [`drives`]: las medidas y el carácter de una clase.
+pub(crate) fn stock(drives: Drives) -> VehicleSpec {
+    match drives {
+        Drives::Utilitario => VehicleSpec::COMPACT,
+        Drives::Berlina => VehicleSpec::SEDAN,
+        Drives::Todoterreno => VehicleSpec::SUV,
+        Drives::Deportivo => VehicleSpec::SPORT,
+        Drives::Camion => VehicleSpec::TRUCK,
+        Drives::Patinete => VehicleSpec::SCOOTER,
+    }
+}
+
+/// Caja de un vehículo del tráfico, apoyada en el suelo: un camión choca con todo su alto.
+fn traffic_box(spec: &VehicleSpec) -> Vec3 {
+    let tall = if spec.is_truck() { spec.rest_y_m + spec.size_m.y / 2.0 } else { CAR_HEIGHT };
+    spec.size_m.with_y(tall)
+}
+
+/// Lo que corre como mucho en el tráfico (m/s): los coches, lo que deje la calle.
+pub(crate) fn cruise(spec: &VehicleSpec) -> f32 {
+    if spec.is_truck() || spec.is_scooter() { (spec.max_speed_ms * 0.9).min(12.0) } else { f32::INFINITY }
+}
+
+/// De cada diez coches de la calle, uno es un camión y otro, un patinete o una monorrueda.
+const EVERY: usize = 10;
 
 /// Hueco libre en un carril para colocar bus/taxi sin solapar el tráfico ya
 /// repartido al azar: primer candidato sin vehículos a 20 m en el carril.
@@ -180,25 +208,38 @@ impl CarLooks {
         &self.real
     }
 
+    /// ¿Hay algún modelo de esa clase para la calle?
+    fn has(&self, spec: VehicleSpec) -> bool {
+        !self.plain && self.real.pick(STREET, drives(spec), 0).is_some()
+    }
+
+    /// Le cuelga la carrocería; devuelve `spec` con las medidas del modelo que le ha tocado. `moving`: es
+    /// para el tráfico, donde el origen va en el centro de su caja ([`traffic_box`]).
     #[allow(clippy::too_many_arguments)]
-    fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook, known: Option<&str>) {
+    fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook, known: Option<&str>, moving: bool) -> VehicleSpec {
         let color = look.color % PAINTS.len();
         commands.entity(e).insert(CarLook { color, ..look });
         let kind = known.and_then(|id| self.real.named(id)).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id.wrapping_add(self.draw)));
         let Some(kind) = kind.filter(|_| !self.plain) else {
             commands.entity(e).with_children(|p| self.kit.spawn(p, model, &self.paints[color], false));
-            return;
+            return spec;
         };
+        self.real.ready(&kind, commands, materials);
         let tint = kind.0.file.tint(color, PAINTS[color].1);
         let paint = self.real_paint.entry((kind.name().to_owned(), color)).or_insert_with(|| self.real.paint(&kind, tint, materials)).clone();
-        commands.entity(e).with_children(|p| self.real.spawn(p, &kind, &paint)).insert(kind);
+        let spec = self.real.size(&kind).map_or(spec, |s| spec.fitted(s));
+        let spec = VehicleSpec { max_speed_ms: kind.0.file.top_kmh.map_or(spec.max_speed_ms, |v| v as f32 / 3.6), ..spec };
+        let up = if moving { (CAR_HEIGHT - traffic_box(&spec).y) / 2.0 } else { 0.0 };
+        commands.entity(e).with_children(|p| self.real.spawn(p, &kind, &paint, up));
+        commands.entity(e).insert(kind);
+        spec
     }
 }
 
 /// Coche vacío y aparcado, ya físico: los de los encargos y el de la partida guardada, que dice de qué
-/// modelo era (`known`).
+/// modelo era (`known`). Devuelve también sus medidas.
 #[allow(clippy::too_many_arguments)]
-pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut Assets<StandardMaterial>, spec: VehicleSpec, look: CarLook, known: Option<&str>, at: Vec3, dir: Vec3) -> Entity {
+pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut Assets<StandardMaterial>, spec: VehicleSpec, look: CarLook, known: Option<&str>, at: Vec3, dir: Vec3) -> (Entity, VehicleSpec) {
     use city_render::car::CarModel;
     let model = match spec.name {
         n if n == VehicleSpec::SUV.name => CarModel::Suv,
@@ -208,15 +249,17 @@ pub fn park_car(commands: &mut Commands, looks: &mut CarLooks, materials: &mut A
     let e = commands
         .spawn((
             Name::new("coche aparcado"),
-            spec.body(),
             crate::driving::VehicleDamage::default(),
-            crate::driving::StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
-            Transform::from_translation(at.with_y(at.y + spec.rest_y_m)).looking_to(dir, Vec3::Y),
             Visibility::default(),
         ))
         .id();
-    looks.dress(commands, materials, e, model, spec, look, known);
-    e
+    let spec = looks.dress(commands, materials, e, model, spec, look, known, false);
+    commands.entity(e).insert((
+        spec.body(),
+        crate::driving::StolenCar(spec.rest_y_m - CAR_HEIGHT / 2.0),
+        Transform::from_translation(at.with_y(at.y + spec.rest_y_m)).looking_to(dir, Vec3::Y),
+    ));
+    (e, spec)
 }
 
 /// Sorteo de modelos de este arranque. `OC_SORTEO=<número>` lo fija, para repetir una prueba.
@@ -254,9 +297,9 @@ fn spawn_traffic(
         draw: draw(),
     };
     looks.kit.note_lamps(&mut commands);
-    looks.real.note_lamps(&mut commands);
-    for (sim_idx, sim) in sims.iter().enumerate() {
-        for v in &sim.vehicles {
+    for (sim_idx, sim) in sims.iter_mut().enumerate() {
+        for v in sim.vehicles.clone() {
+            let v = &v;
             let (c, d) = sim.pose(v);
             let is_bus = buses.iter().any(|b| b.sim == sim_idx && b.id == v.id);
             let is_taxi = taxis.contains(&(sim_idx, v.id));
@@ -317,8 +360,24 @@ fn spawn_traffic(
                     CarModel::Sedan => VehicleSpec::SEDAN,
                     CarModel::Compact => VehicleSpec::COMPACT,
                 };
-                commands.entity(entity).insert(Character(spec));
-                looks.dress(&mut commands, &mut materials, entity, model, spec, CarLook { color, id: v.id as usize }, None);
+                let spec = match v.id as usize % EVERY {
+                    3 if looks.has(VehicleSpec::TRUCK) => VehicleSpec::TRUCK,
+                    7 if looks.has(VehicleSpec::SCOOTER) => VehicleSpec::SCOOTER,
+                    _ => spec,
+                };
+                let own = looks.dress(&mut commands, &mut materials, entity, model, spec, CarLook { color, id: v.id as usize }, None, true);
+                commands.entity(entity).insert(Character(own));
+                if own != spec {
+                    sim.resize(v.id, own.size_m.z, own.size_m.x);
+                    sim.limit(v.id, cruise(&own));
+                    let size = traffic_box(&own);
+                    let y = size.y / 2.0;
+                    commands.entity(entity).insert((
+                        AiCar { sim: sim_idx, id: v.id as usize, y, stealable: true },
+                        Collider::cuboid(size.x, size.y, size.z),
+                        Transform::from_xyz(c[0], y, c[1]).looking_to(Vec3::new(d[0], 0.0, d[1]), Vec3::Y),
+                    ));
+                }
             }
         }
     }
@@ -472,7 +531,7 @@ const STUCK_S: f32 = 50.0;
 
 /// Atasco sin salida: el coche que lleva mucho parado pasa a otra calle libre,
 /// cuando no se le ve. El autobús, que va por su ruta, se queda.
-fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic>, cam: Query<&Transform, With<crate::player::MainCamera>>, cars: Query<(&AiCar, &Transform), Without<crate::police::PoliceCar>>) {
+fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic>, cam: Query<&Transform, With<crate::player::MainCamera>>, cars: Query<(&AiCar, &Transform, Has<Character>), Without<crate::police::PoliceCar>>) {
     *wait -= time.delta_secs();
     let Ok(cam) = cam.single() else { return };
     if *wait > 0.0 {
@@ -480,10 +539,10 @@ fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic
     }
     *wait = 0.7;
     let at = [cam.translation.x, cam.translation.z];
-    for (car, t) in &cars {
+    for (car, t, own) in &cars {
         let sim = &mut traffic.0[car.sim];
         let id = car.id as u32;
-        if sim.waiting_s(id) > STUCK_S && unseen(cam, t.translation) && sim.index_of(id).is_some_and(|i| sim.vehicles[i].length < 6.0) && sim.relocate(id, at, 70.0) {
+        if sim.waiting_s(id) > STUCK_S && unseen(cam, t.translation) && (own || sim.index_of(id).is_some_and(|i| sim.vehicles[i].length < crate::driving::BUS_HALF_M * 2.0)) && sim.relocate(id, at, 70.0) {
             return;
         }
     }
@@ -501,5 +560,21 @@ fn update_lamps(traffic: Res<Traffic>, mats: Res<LampMaterials>, mut lamps: Quer
         if m.0 != *h {
             m.0 = h.clone();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_class_has_its_character_and_a_truck_stands_on_the_ground() {
+        for d in [Drives::Utilitario, Drives::Berlina, Drives::Todoterreno, Drives::Deportivo, Drives::Camion, Drives::Patinete] {
+            assert_eq!(drives(stock(d)), Some(d));
+        }
+        let truck = VehicleSpec::TRUCK.fitted(Vec3::new(2.5, 3.6, 9.0));
+        assert!((traffic_box(&truck).y - 3.6).abs() < 1e-4, "{}", traffic_box(&truck));
+        assert_eq!(traffic_box(&VehicleSpec::SCOOTER).y, CAR_HEIGHT);
+        assert!(cruise(&VehicleSpec::SCOOTER) < 7.0 && cruise(&truck) <= 12.0 && cruise(&VehicleSpec::SUV).is_infinite());
     }
 }

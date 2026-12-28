@@ -237,7 +237,7 @@ fn offer(
             // Entrega en la misma red de calles, para que haya camino.
             let near: Vec<_> = spots.iter().filter(|(p, _)| city::zone(*p) == city::zone(from)).copied().collect();
             let Some((to, _)) = pick(&near, from, 130.0, 260.0, seed / 7 + 3, |_, _| true) else { return };
-            let e = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SPORT, CarLook { color: if seed % 2 == 0 { 4 } else { 8 }, id: seed as usize % 100 }, None, from.with_y(0.15), dir);
+            let (e, _) = park_car(&mut commands, &mut looks, &mut materials, VehicleSpec::SPORT, CarLook { color: if seed % 2 == 0 { 4 } else { 8 }, id: seed as usize % 100 }, None, from.with_y(0.15), dir);
             run.car = Some(e);
             run.length_m = road_m(sim_at(&traffic, from), from, to);
             run.left_s = PICKUP_S;
