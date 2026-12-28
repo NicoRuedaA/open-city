@@ -16,7 +16,7 @@ Por tanto, de estos proyectos se cogen **ideas de producto, de streaming y de pr
 6. Detalles baratos de sensación GTA: radio, taxi, mapa/minimapa, misiones cortas.
 7. Publicar algo jugable pronto, aunque sea una manzana.
 
-Y se descartan: datos de OpenStreetMap como fuente de geometría (ODbL, incompatible con la regla de licencias del proyecto), copiar código de repos sin licencia, y bajar el listón técnico a «fachadas y conducción».
+Y se descartan: copiar código de repos sin licencia, y bajar el listón técnico a «fachadas y conducción».
 
 ## 1. Inventario de proyectos revisados
 
@@ -142,7 +142,7 @@ Prioridad: baja ahora; no tocar el orden de fases por esto.
 
 ### 3.1 Datos de OpenStreetMap, Catastro o Google Earth como fuente
 
-Sete Colinas, PortoSlop y Spain Videogame construyen la ciudad desde OSM/Catastro/IGN, y CrimeWorld sobre Google Earth. Es su atajo principal y está cerrado para Open City por decisión propia: la geometría derivada de OSM es ODbL y el proyecto solo admite assets CC0/CC-BY (decisión 7.4 de `docs/RECURSOS_REUTILIZABLES.md`). Usarlos como referencia visual para diseñar un distrito ficticio es legítimo; importar su geometría, no.
+Sete Colinas, PortoSlop y Spain Videogame construyen la ciudad desde OSM/Catastro/IGN, y CrimeWorld sobre Google Earth. Es su atajo principal. Open City también admite OpenStreetMap desde el 2026-12-28, en ciudades publicadas enteras como `ODbL-1.0`, y el Catastro, citándolo ([FUENTES_Y_LICENCIAS.md](FUENTES_Y_LICENCIAS.md)). La geometría de Google Earth no se importa.
 
 ### 3.2 Código de repos sin licencia
 

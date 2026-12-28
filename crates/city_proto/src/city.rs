@@ -34,6 +34,10 @@ pub type Point = [f32; 2];
 /// Rectángulo x0, z0, x1, z1.
 pub type Rect = [f32; 4];
 
+/// Licencias con las que se puede compartir una ciudad. `ODbL-1.0` es la de lo que sale de
+/// OpenStreetMap: obliga a compartir igual los datos de esa ciudad, no el juego.
+pub const LICENSES: [&str; 3] = ["CC0-1.0", "CC-BY-4.0", "ODbL-1.0"];
+
 fn yes() -> bool {
     true
 }
@@ -54,7 +58,7 @@ pub struct CityFile {
     #[serde(default)]
     pub description: String,
     pub authors: Vec<String>,
-    /// `CC0-1.0` o `CC-BY-4.0`, como los edificios.
+    /// Una de [`LICENSES`].
     pub license: String,
     pub provenance: String,
     pub start: Start,

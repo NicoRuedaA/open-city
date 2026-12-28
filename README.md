@@ -100,5 +100,5 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 ## Licencias
 
 - **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use.
-- **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`.
+- **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`. Las ciudades hechas con OpenStreetMap van con `ODbL-1.0`.
 - **Modelos, texturas y sonido incluidos:** cada conjunto tiene la suya, y no todos se pueden reutilizar libremente. Los de `assets/meshy`, por ejemplo, dependen de las condiciones de Meshy. Antes de usar algo fuera del juego, consulta [FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md), [CREDITS.md](CREDITS.md) y el archivo de créditos o licencia de su carpeta.

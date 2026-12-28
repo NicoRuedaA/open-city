@@ -43,7 +43,7 @@ La ortofoto muestra la plaza en obras: no sirve de guía para el suelo junto al 
 
 - **Google Maps y Street View.** Sus normas prohíben capturar Street View y crear datos a partir
   de sus imágenes.
-- **OpenStreetMap.** Excluido en [FUENTES_Y_LICENCIAS.md](FUENTES_Y_LICENCIAS.md).
+- **OpenStreetMap.** No se usa en Palma ([FUENTES_Y_LICENCIAS.md](FUENTES_Y_LICENCIAS.md)).
 
 ## 4. Reglas para todo lo nuevo
 

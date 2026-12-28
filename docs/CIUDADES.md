@@ -74,7 +74,7 @@ format = 1                              # no se cambia
 name = "Mi ciudad"
 description = "Lo que se lee en el menú."
 authors = ["Tu nombre o apodo"]
-license = "CC0-1.0"                     # o "CC-BY-4.0" (apartado 11)
+license = "CC0-1.0"                     # o "CC-BY-4.0", o "ODbL-1.0" (apartado 11)
 provenance = "De dónde sale: inventada, fotos propias…"
 
 [start]                                 # dónde se aparece y hacia dónde se mira
@@ -304,10 +304,10 @@ Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra
 Cada ciudad tiene sus propias partidas guardadas: no se mezclan.
 
 ## 11. Qué se puede publicar
-- **Licencia**: `CC0-1.0` (que cualquiera lo use) o `CC-BY-4.0` (igual, pero citándote). No se admiten otras.
+- **Licencia**: `CC0-1.0` (que cualquiera lo use), `CC-BY-4.0` (igual, pero citándote) u `ODbL-1.0` (la de OpenStreetMap). No se admiten otras.
 - **Todo tiene que ser tuyo o poder compartirse.** En `provenance` se dice de dónde sale.
 - **Nada de otros juegos**, ni marcas o logotipos reales.
-- **Nada copiado de OpenStreetMap**: su licencia no encaja con las nuestras. En España sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
+- **OpenStreetMap se puede usar** si la ciudad entera va con `license = "ODbL-1.0"` y `provenance` dice «© colaboradores de OpenStreetMap (ODbL)». Quien cambie esos datos y los publique tiene que compartirlos igual. No se pueden pasar a `CC0-1.0` ni a `CC-BY-4.0`. En España también sirve el Catastro, citándolo ([PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md)).
 - Fuentes de modelos y texturas que sí valen: [RECURSOS_REUTILIZABLES.md](RECURSOS_REUTILIZABLES.md).
 
 ## 12. Enviar tu ciudad

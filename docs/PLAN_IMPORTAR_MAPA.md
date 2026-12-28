@@ -50,7 +50,7 @@ El mapa real aporta *dónde* y *cuánto*; Open City aporta *cómo se juega*.
 | :--- | :--- | :--- | :--- |
 | Catastro INSPIRE (edificios BU) | Huella, plantas sobre rasante, uso, año | Datos no protegidos, reutilizables con atribución a la D. G. del Catastro; metadatos CC BY 4.0 | **Sí** |
 | Ortofoto IGN/PNOA | Solo referencia visual para el importador y, si acaso, textura de suelo lejana | CC BY 4.0 con atribución al IGN | Referencia; textura solo si se decide |
-| OpenStreetMap | Nada | ODbL share-alike: la base derivada distribuida quedaría bajo ODbL y rompería el esquema CC0/CC-BY de assets | **No** |
+| OpenStreetMap | Nada en Palma. Desde el 2026-12-28 se admite en ciudades publicadas enteras como `ODbL-1.0` | ODbL share-alike: los datos derivados se comparten igual | **Solo en esas ciudades** |
 | Modelos Meshy de Nico (bus, tren, taxi, marquesina, banco, farola, reloj, estatua) | Props y vehículos | Plan Pro con permiso comercial confirmado por Nico el 2026-12-19; no son CC0 | **Sí** (en `assets/meshy/`) |
 | Fachadas/interiores generados | Todo lo demás | CC0 (procgen propio) | Sí |
 
@@ -60,10 +60,10 @@ General del Catastro» y, si se usa ortofoto, «Ortofoto PNOA © IGN». Cada par
 importada declara en su `manifest.toml` la procedencia (`BuildingSource`) y la licencia,
 como ya exige el contrato de parcela (doc 04 §3).
 
-Lo que se pierde al excluir OSM: nombres de calles/comercios, carriles y sentidos de
+Palma se hizo sin OSM y así sigue. Lo que se pierde con ello: nombres de calles/comercios, carriles y sentidos de
 circulación, paradas, arbolado y mobiliario posicionado. Todo eso se **dibuja a mano una
-vez** sobre la planta catastral (ver fase 3) o se genera por reglas. Es trabajo, pero es
-la diferencia entre un mapa limpio y un mapa contaminado por ODbL.
+vez** sobre la planta catastral (ver fase 3) o se genera por reglas. Es trabajo, pero así
+Palma puede ir con CC-BY; una ciudad con datos de OSM tiene que ir con ODbL.
 
 ## 2. De huella irregular a edificio jugable
 

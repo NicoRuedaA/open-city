@@ -4,7 +4,7 @@
 
 use crate::parcel::Loaded;
 use crate::{Report, Status};
-use city_proto::city::{City, Piece};
+use city_proto::city::{City, Piece, LICENSES};
 use city_proto::ManifestSource;
 use city_sim::layout::{footprint, inside, Layout};
 use std::path::Path;
@@ -28,8 +28,8 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         return out;
     }
     let f = &city.file;
-    if !matches!(f.license.as_str(), "CC0-1.0" | "CC-BY-4.0") {
-        out.push(format!("city.toml: licencia «{}» no admitida (CC0-1.0 o CC-BY-4.0)", f.license));
+    if !LICENSES.contains(&f.license.as_str()) {
+        out.push(format!("city.toml: licencia «{}» no admitida ({})", f.license, LICENSES.join(", ")));
     }
     if f.authors.iter().all(|a| a.trim().is_empty()) || f.provenance.trim().is_empty() {
         out.push("city.toml: hay que decir quién la ha hecho (`authors`) y de dónde sale (`provenance`)".into());
@@ -116,6 +116,7 @@ mod tests {
             problems(&city, &[house]).join("\n")
         };
         assert!(spoil(&|c, _| c.file.license = "GPL".into()).contains("no admitida"));
+        assert!(spoil(&|c, _| c.file.license = "ODbL-1.0".into()).is_empty(), "la de OpenStreetMap vale");
         assert!(spoil(&|c, _| c.file.shops.guns = Some([280.0, 120.0])).contains("la armería está dentro de un edificio"));
         assert!(spoil(&|c, _| c.file.stores[0].at = [280.0, 120.0]).contains("el puesto «Frutería» está dentro de un edificio"));
         assert!(spoil(&|c, _| c.file.stores[0].towards = c.file.stores[0].at).contains("no mira a ningún lado"));

@@ -9,6 +9,7 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 ## 1. Licencias
 - CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 - CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode (atribución, sección 3(a))
+- ODbL-1.0: https://opendatacommons.org/licenses/odbl/1-0/ (datos de OpenStreetMap: citar a sus colaboradores y compartir igual los datos derivados)
 
 ## 2. Ciudades
 
@@ -140,7 +141,7 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
-- OpenStreetMap: no se usa (licencia ODbL incompatible con el esquema de assets).
+- OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico
 
