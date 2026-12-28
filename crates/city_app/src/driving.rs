@@ -870,7 +870,7 @@ pub(crate) fn drive_demo(
             return;
         };
         // Coche robable más cercano al jugador (la plaza al arrancar), del
-        // modelo que pida `OC_DEMO_CAR` (su carpeta de `assets/coches`).
+        // modelo que pida `OC_DEMO_CAR` (su carpeta de `coches/listos`).
         let wanted = std::env::var("OC_DEMO_CAR").ok();
         let nearest = ai_cars
             .iter()

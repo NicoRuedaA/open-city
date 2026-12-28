@@ -555,3 +555,35 @@ fn trucks_and_scooters_stay_upright() {
         assert!(v.length() < 0.3 && (t.rotation * Vec3::Y).y > 0.99, "{name}: frena, {v}");
     }
 }
+
+/// Los ajustes de `conduccion.toml` se notan al conducir: otra altura, más freno y más punta de aceleración.
+#[test]
+fn tuning_changes_how_a_car_drives() {
+    let tuning = |text: &str| {
+        let (t, notes) = city_proto::tuning::Tuning::parse(text);
+        assert!(notes.is_empty(), "{notes:?}");
+        city_physics::tuning::tuned(VehicleSpec::SEDAN, &t)
+    };
+    // Altura en reposo, velocidad tras 3 s de gas y metros de frenada.
+    let measure = |spec: VehicleSpec| {
+        let mut app = app();
+        app.update();
+        let w = app.world_mut();
+        let e = w.query_filtered::<Entity, With<Vehicle>>().single(w).unwrap();
+        w.entity_mut(e).insert((spec.body(), Transform::from_xyz(0.0, spec.rest_y_m + 0.1, 0.0)));
+        let (t, v, g) = drive(&mut app, VehicleIntent::default(), 4.0);
+        assert!(g == [true; 4] && v.length() < 0.05, "en reposo {v}, {g:?}");
+        assert!((t.translation.y - spec.rest_y_m).abs() < 0.08, "altura {} y es {}", t.translation.y, spec.rest_y_m);
+        let rest = t.translation.y;
+        let (from, v, _) = drive(&mut app, VehicleIntent { throttle: 1.0, ..default() }, 3.0);
+        let (to, _, _) = drive(&mut app, VehicleIntent { brake: true, ..default() }, 5.0);
+        // La frenada, como si las dos fueran desde 20 m/s.
+        (rest, v.length(), from.translation.distance(to.translation) * (20.0 / v.length()).powi(2))
+    };
+    let stock = measure(tuning(""));
+    let own = measure(tuning("suspension_largo = 0.5\nempuje = 14\nagarre = 2.6\nfreno = 22\nmasa_kg = 900\n"));
+    println!("berlina {stock:?}, ajustada {own:?}");
+    assert!((own.0 - stock.0 - 0.2).abs() < 0.04, "más alta: {own:?} y {stock:?}");
+    assert!(own.1 > stock.1 * 1.2, "acelera más: {own:?} y {stock:?}");
+    assert!(own.2 < stock.2 * 0.75, "frena antes: {own:?} y {stock:?}");
+}

@@ -1,0 +1,27 @@
+[package]
+name = "car-editor"
+description = "Banco de pruebas para ver, ajustar y conducir los coches del juego."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "car_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "car-editor"
+path = "src/main.rs"
+
+[dependencies]
+car_files.workspace = true
+car_driving.workspace = true
+bevy.workspace = true
+avian3d.workspace = true
+bevy_egui = "=0.43.2"
+serde.workspace = true
+serde_json = "1"
+toml.workspace = true
+toml_edit = "0.25"
+libc = "0.2"

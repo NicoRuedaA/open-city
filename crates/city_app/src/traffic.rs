@@ -16,6 +16,7 @@ use bevy::prelude::*;
 use crate::driving::Character;
 use crate::parcel::AssetsRoot;
 use city_physics::character::PlayerCharacter;
+use city_physics::tuning::{self, tuned};
 use city_physics::vehicle::VehicleSpec;
 use city_proto::cars::{Drives, PAINTS, STREET};
 use city_render::car_models::RealCars;
@@ -104,17 +105,8 @@ pub(crate) fn drives(spec: VehicleSpec) -> Option<Drives> {
     .find_map(|(s, d)| (s.name == spec.name).then_some(d))
 }
 
-/// Lo contrario de [`drives`]: las medidas y el carácter de una clase.
-pub(crate) fn stock(drives: Drives) -> VehicleSpec {
-    match drives {
-        Drives::Utilitario => VehicleSpec::COMPACT,
-        Drives::Berlina => VehicleSpec::SEDAN,
-        Drives::Todoterreno => VehicleSpec::SUV,
-        Drives::Deportivo => VehicleSpec::SPORT,
-        Drives::Camion => VehicleSpec::TRUCK,
-        Drives::Patinete => VehicleSpec::SCOOTER,
-    }
-}
+/// Lo contrario de [`drives`].
+pub(crate) use city_physics::tuning::class as stock;
 
 /// Caja de un vehículo del tráfico, apoyada en el suelo: un camión choca con todo su alto.
 fn traffic_box(spec: &VehicleSpec) -> Vec3 {
@@ -227,8 +219,8 @@ impl CarLooks {
         self.real.ready(&kind, commands, materials);
         let tint = kind.0.file.tint(color, PAINTS[color].1);
         let paint = self.real_paint.entry((kind.name().to_owned(), color)).or_insert_with(|| self.real.paint(&kind, tint, materials)).clone();
-        let spec = self.real.size(&kind).map_or(spec, |s| spec.fitted(s));
-        let spec = VehicleSpec { max_speed_ms: kind.0.file.top_kmh.map_or(spec.max_speed_ms, |v| v as f32 / 3.6), ..spec };
+        // Lo mismo que se conduce en car-editor.
+        let spec = self.real.size(&kind).map_or(spec, |s| tuned(tuning::stock(spec, &kind.0.file, s), &kind.0.tuning));
         let up = if moving { (CAR_HEIGHT - traffic_box(&spec).y) / 2.0 } else { 0.0 };
         commands.entity(e).with_children(|p| self.real.spawn(p, &kind, &paint, up));
         commands.entity(e).insert(kind);

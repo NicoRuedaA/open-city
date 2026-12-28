@@ -19,7 +19,7 @@
 6. **Parcelas procedurales:** ejecuta `city_procgen` con `(archetype, seed, generator_version, size)` y aplica las comprobaciones 4 y 5 a su salida.
 7. **Licencia:** `manifest.toml` declara una licencia SPDX admitida (`CC0-1.0` o `CC-BY-4.0`), autor y procedencia.
 8. **Ciudad:** `city.toml`, calles, piezas y paseos se pueden leer y encajan entre sí; existen los modelos, rótulos y minimapa que nombran; ninguna casa pisa la calzada (margen de 0,4 m), y el comienzo, las tiendas y los encargos no caen dentro de un edificio. Usa las mismas reglas que el juego al abrirla (`city_proto::city`).
-9. **Coches:** los de `assets/coches/` de cada uno ([COCHES.md](COCHES.md)): ficha, licencia, modelo, medidas, ruedas y luces. `validate coches` mira solo esto.
+9. **Coches:** los de `coches/listos/` de cada uno ([COCHES.md](COCHES.md)): ficha, licencia, modelo, medidas, ruedas y luces. `validate coches` mira solo esto.
 10. **Minijuegos:** las canciones de `minijuegos/aura/` ([guía](../minijuegos/LEEME.md)): licencia, acordes, notas y niveles. `validate minijuegos` mira solo esto.
 
 **Alcance de la verificación de licencias:** el CI valida únicamente los campos declarados. Que el contenido no deriva de propiedad intelectual comercial lo comprueba una **revisión humana** del PR, con lista de verificación en la plantilla de Pull Request.

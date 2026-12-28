@@ -11,9 +11,17 @@ tools/rocketbox/node_modules/
 logs/
 
 # Coches de cada uno (docs/COCHES.md). Los grupos sí se comparten.
-assets/coches/*
-!assets/coches/grupos.toml
-!assets/coches/LEEME.txt
+coches/listos/*
+!coches/listos/grupos.toml
+!coches/listos/LEEME.txt
+# Donde estaban antes: quien los tenga ahí no los sube sin querer.
+assets/coches/
+# Car-editor (coches/README.md): los modelos de Blender, sus fotos y lo que se sustituye al rehacerlos
+coches/modelos/
+coches/miniaturas/
+coches/copias/
+coches/tools/ktx/
+__pycache__/
 
 # Música propia de la radio del coche
 assets/radio/mia/*

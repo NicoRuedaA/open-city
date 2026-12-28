@@ -8,6 +8,8 @@
 //! Las reglas de conducción (derrape con nivel propio, dirección con ayudas y marchas) están en
 //! [`handling`]. Aquí se añaden las ayudas que tocan el cuerpo: aire, saltos y choques.
 //! Valores y procedencia en docs/CONDUCCION.md.
+//!
+//! Lo usan el juego y car-editor (coches/README.md).
 
 pub mod handling;
 
@@ -27,18 +29,10 @@ pub const WHEEL_ANCHORS: [Vec3; 4] = [
     Vec3::new(0.8, -0.3, 1.35),   // trasera derecha
 ];
 const G: f32 = 9.81;
-/// Muelle por kg de vehículo: compresión estática de 0,1 m con la carga de una rueda (m·g/4).
-const SPRING_PER_KG: f32 = G / 4.0 / 0.1;
-/// Amortiguador por kg: c = 2·ζ·√(k·m/4) con ζ = 0,5 (√(24,5 / 4) ≈ 2,476).
-const DAMPER_PER_KG: f32 = 2.0 * 0.5 * 2.476;
-/// Barra estabilizadora, como parte del muelle.
-const ANTI_ROLL: f32 = 0.5;
+/// Lo que se hunde la suspensión con el coche parado (m).
+pub const SAG_M: f32 = 0.1;
 /// Carga máxima de una rueda, en veces su peso en reposo: sin rebotes absurdos.
 const MAX_LOAD: f32 = 4.0;
-/// Frenada máxima (m/s²).
-const BRAKE_MS2: f32 = 12.0;
-/// Freno motor al soltar el gas (m/s²).
-const ENGINE_BRAKE_MS2: f32 = 0.9;
 /// Velocidad máxima (m/s): 200 km/h. Provisional arcade: el límite urbano de
 /// 50 km/h (RD 1428/2003, art. 50) queda para el tráfico IA.
 pub const MAX_SPEED_MS: f32 = 200.0 / 3.6;
@@ -55,8 +49,6 @@ const CAR_UPRIGHT: f32 = 25.0;
 const CAR_SPIN: f32 = 0.3;
 /// Parte del agarre que el gas puede gastar en recta y en curva sin derrapar.
 const TRACTION_SHARE: f32 = 0.8;
-/// Presión del aire contra el suelo (1/m): 0,3 g a 200 km/h.
-const DOWNFORCE_PER_M: f32 = 0.00095;
 /// En el aire: gravedad de más (parte de g) y altura desde la que se endereza (m).
 const AIR_GRAVITY: f32 = 0.3;
 const AIR_ALIGN_M: f32 = 15.0;
@@ -110,6 +102,18 @@ pub struct VehicleSpec {
     pub turn_in: f32,
     /// Nitro: por cuánto multiplica el empuje y cuánto dura (s). Sin nitro, 1 y 0.
     pub nitro: (f32, f32),
+    /// Largo de la suspensión suelta y lo que se hunde con el coche parado (m): cuanto menos, más dura.
+    pub travel_m: f32,
+    pub sag_m: f32,
+    /// Amortiguación (ζ): 1 no rebota nada.
+    pub damping: f32,
+    /// Barra estabilizadora, como parte del muelle.
+    pub anti_roll: f32,
+    /// Frenada máxima y freno motor al soltar el gas (m/s²).
+    pub brake_ms2: f32,
+    pub engine_brake_ms2: f32,
+    /// Presión del aire contra el suelo (1/m): 0,00095 son 0,3 g a 200 km/h.
+    pub downforce: f32,
     pub name: &'static str,
 }
 
@@ -128,6 +132,13 @@ impl VehicleSpec {
         rear_drive: 1.0,
         turn_in: 0.45,
         nitro: (1.83, 3.3),
+        travel_m: SUSPENSION_REST_M,
+        sag_m: SAG_M,
+        damping: 0.5,
+        anti_roll: 0.5,
+        brake_ms2: 12.0,
+        engine_brake_ms2: 0.9,
+        downforce: 0.00095,
         name: "coche",
     };
     /// Coches de la calle. Pesos, agarres y proporciones de fuerza, en el orden
@@ -153,6 +164,7 @@ impl VehicleSpec {
         turn_in: 0.45,
         nitro: (1.0, 0.0),
         name: "autobús",
+        ..Self::CAR
     };
 
     /// Camión de tamaño corriente; cada modelo pone el suyo ([`Self::fitted`]).
@@ -182,6 +194,7 @@ impl VehicleSpec {
         turn_in: 0.45,
         nitro: (1.0, 0.0),
         name: "patinete",
+        ..Self::CAR
     };
 
     /// Se va encima: un golpe tira a quien lo lleva.
@@ -232,6 +245,11 @@ impl VehicleSpec {
             anchors: self.anchors.map(|a| Vec3::new(side * a.x.signum(), a.y, axle * a.z.signum())),
             ..self
         }
+    }
+
+    /// Altura del origen en reposo que sale de la suspensión y las ruedas: hay que ponerla al día al cambiarlas.
+    pub fn settled(self) -> Self {
+        Self { rest_y_m: self.travel_m - self.sag_m + self.wheel_radius_m - self.anchors[0].y, ..self }
     }
 
     /// Cuerpo físico completo de un vehículo con estas medidas.
@@ -285,7 +303,23 @@ pub struct Vehicle {
     pub launch: f32,
     /// Derrape de exhibición [0, 1]: recarga la cámara lenta.
     pub show: f32,
+    /// Lo que hace cada rueda: delantera izquierda y derecha, trasera izquierda y derecha.
+    pub wheels: [WheelState; 4],
     state: DriveState,
+}
+
+/// Una rueda en el último paso, para dibujarla y medirla.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct WheelState {
+    /// Dónde toca el suelo.
+    pub contact: Vec3,
+    /// Largo de la suspensión (m): suelta, `travel_m`; en reposo, `travel_m − sag_m`.
+    pub length_m: f32,
+    /// Peso que aguanta (N) y fuerza con la que empuja, frena o gira (N).
+    pub load_n: f32,
+    pub force: Vec3,
+    /// Parte del agarre que está gastando: más de 1, patina.
+    pub used: f32,
 }
 
 /// Memoria de las ayudas entre pasos.
@@ -319,6 +353,7 @@ impl Default for Vehicle {
             revving: false,
             launch: 0.0,
             show: 0.0,
+            wheels: default(),
             state: DriveState::default(),
         }
     }
@@ -492,7 +527,7 @@ fn vehicle_forces(
 
         // Suspensión: primero las cuatro ruedas, luego la barra de cada eje.
         let Ok(down) = Dir3::new(-up) else { continue };
-        let reach = SUSPENSION_REST_M + spec.wheel_radius_m;
+        let reach = spec.travel_m + spec.wheel_radius_m;
         let mut contact = [Vec3::ZERO; 4];
         let mut compression = [0.0f32; 4];
         for (i, anchor) in spec.anchors.iter().enumerate() {
@@ -503,6 +538,7 @@ fn vehicle_forces(
                 contact[i] = origin + down.as_vec3() * hit.distance;
                 compression[i] = reach - hit.distance;
             }
+            vehicle.wheels[i] = WheelState { contact: contact[i], length_m: spec.travel_m - compression[i], ..default() };
         }
         let on_ground = vehicle.grounded.iter().filter(|g| **g).count();
 
@@ -514,6 +550,9 @@ fn vehicle_forces(
         // muelles más duros para que la suspensión no se hunda del todo.
         let (pressed, front_bite) = if classic { (2.0, 0.75) } else { (1.0, 0.4) };
         let stiff = if classic && intent.slow { 1.5 } else { 1.0 };
+        // Muelle y amortiguador por kg: el muelle, el que se hunde `sag_m` con la carga de una rueda (m·g/4).
+        let spring_per_kg = G / 4.0 / spec.sag_m.max(0.01);
+        let damper_per_kg = 2.0 * spec.damping * (spring_per_kg / 4.0).sqrt();
         let mut wheel_yaw = 0.0;
         let mut wheels = Vec3::ZERO;
         let mut skidding = st.launch.revving && st.gearbox.rpm > 0.5;
@@ -523,10 +562,11 @@ fn vehicle_forces(
             }
             let rear = i >= 2;
             let v = forces.velocity_at_point(contact[i]);
-            let spring = SPRING_PER_KG * mass * stiff;
-            let load = (spring * compression[i] + ANTI_ROLL * spring * (compression[i] - compression[i ^ 1]) - DAMPER_PER_KG * mass * v.dot(up))
+            let spring = spring_per_kg * mass * stiff;
+            let load = (spring * compression[i] + spec.anti_roll * spring * (compression[i] - compression[i ^ 1]) - damper_per_kg * mass * v.dot(up))
                 .clamp(0.0, MAX_LOAD * stiff * mass * G / 4.0);
             forces.apply_force_at_point(up * load, contact[i]);
+            vehicle.wheels[i].load_n = load;
 
             // Ejes de la rueda (las delanteras giran con la dirección).
             let wheel_fwd = if rear { fwd } else { Quat::from_axis_angle(up, steer) * fwd };
@@ -548,6 +588,7 @@ fn vehicle_forces(
                 forces.apply_force_at_point(f, contact[i]);
                 wheel_yaw += (contact[i] - pos).cross(f).dot(up);
                 wheels += f;
+                (vehicle.wheels[i].force, vehicle.wheels[i].used) = (f, if slide.length() > 0.5 { 1.0 } else { 0.0 });
                 skidding |= slide.length() > 3.0;
                 continue;
             }
@@ -566,10 +607,10 @@ fn vehicle_forces(
             if intent.brake || braking {
                 // Reparto con la carga: el eje que más pesa frena más.
                 // Girando frena menos: la velocidad se guarda para la salida.
-                brake += BRAKE_MS2 * load / G * (1.0 - 0.7 * motion.brake_turn());
+                brake += spec.brake_ms2 * load / G * (1.0 - 0.7 * motion.brake_turn());
             } else if coasting {
                 // Casi parado y sin gas se queda quieto, también cuesta abajo.
-                brake += if flat < 0.6 { 2.0 } else { ENGINE_BRAKE_MS2 } * mass / 4.0;
+                brake += if flat < 0.6 { 2.0 } else { spec.engine_brake_ms2 } * mass / 4.0;
             }
             f_long -= v_long.signum() * brake.min(stop(v_long));
 
@@ -584,6 +625,7 @@ fn vehicle_forces(
             forces.apply_force_at_point(f, contact[i]);
             wheel_yaw += (contact[i] - pos).cross(f).dot(up);
             wheels += f;
+            (vehicle.wheels[i].force, vehicle.wheels[i].used) = (f, over);
         }
         if classic && driven && !stuck {
             // Cruzado, las ruedas siguen doblando la marcha pero frenan menos.
@@ -597,7 +639,7 @@ fn vehicle_forces(
         let drag = ROLLING_PER_S * flat + air_drag(spec.max_speed_ms, spec.drive_ms2) * flat * flat * lift_off;
         forces.apply_force(-vel.with_y(0.0).normalize_or_zero() * drag * mass);
         if on_ground > 0 {
-            forces.apply_force(-up * DOWNFORCE_PER_M * flat * flat * motion.slip.cos().max(0.4) * mass);
+            forces.apply_force(-up * spec.downforce * flat * flat * motion.slip.cos().max(0.4) * mass);
         }
 
         if driven && on_ground >= 2 {

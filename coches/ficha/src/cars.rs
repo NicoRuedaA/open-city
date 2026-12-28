@@ -1,17 +1,19 @@
-//! Coches con modelo propio: `assets/coches/<carpeta>/` (docs/COCHES.md).
+//! Coches con modelo propio: `coches/listos/<carpeta>/` (docs/COCHES.md).
 //!
 //! ```text
-//! assets/coches/
+//! coches/listos/
 //!   grupos.toml            qué coches usa la calle, la policía…
 //!   furgo_vieja/
 //!     ficha.toml           cómo es: etiquetas, conducción, colores ([`CarFile`])
-//!     coche.glb, *.ktx2    el modelo (`tools/coches/convierte.py`)
+//!     conduccion.toml      ajustes de conducción, si los tiene ([`Tuning`])
+//!     coche.glb, *.ktx2    el modelo (`coches/tools/convierte.py`)
 //!     coche.json           sitio de las ruedas y de las luces de policía
 //! ```
 //!
 //! La ficha dice cómo es el coche, nunca quién lo lleva. Quién lleva qué lo dicen los grupos, que
 //! eligen por etiquetas, y cada ciudad puede cambiarlos con su `coches.toml`.
 
+use crate::tuning::Tuning;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -38,7 +40,7 @@ pub const PAINTS: [(&str, [f32; 3]); 9] = [
     ("naranja", [0.80, 0.52, 0.10]),
 ];
 /// La chapa como viene en el modelo, sin teñir.
-const OWN_PAINT: &str = "propio";
+pub const OWN_PAINT: &str = "propio";
 
 /// Color de una ficha: `propio`, uno de [`PAINTS`] o `#rrggbb`.
 pub fn paint(name: &str) -> Option<[f32; 3]> {
@@ -64,6 +66,33 @@ pub enum Drives {
     Camion,
     /// Se va encima y no dentro: patinetes, monociclos y monorruedas ([`Rider`]).
     Patinete,
+}
+
+impl Drives {
+    pub const ALL: [Self; 6] = [Self::Utilitario, Self::Berlina, Self::Todoterreno, Self::Deportivo, Self::Camion, Self::Patinete];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Utilitario => "Utilitario",
+            Self::Berlina => "Berlina",
+            Self::Todoterreno => "Todoterreno",
+            Self::Deportivo => "Deportivo",
+            Self::Camion => "Camión",
+            Self::Patinete => "Patinete",
+        }
+    }
+
+    /// Como se escribe en la ficha.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Utilitario => "utilitario",
+            Self::Berlina => "berlina",
+            Self::Todoterreno => "todoterreno",
+            Self::Deportivo => "deportivo",
+            Self::Camion => "camion",
+            Self::Patinete => "patinete",
+        }
+    }
 }
 
 fn usual() -> u32 {
@@ -210,6 +239,7 @@ pub struct Car {
     /// Nombre de su carpeta.
     pub id: String,
     pub file: CarFile,
+    pub tuning: Tuning,
 }
 
 impl Car {
@@ -220,7 +250,7 @@ impl Car {
             // Lo que pasa al descomprimir un zip que ya traía su carpeta.
             let deeper = std::fs::read_dir(dir).ok().and_then(|d| d.flatten().find(|e| e.path().join("ficha.toml").is_file()));
             return Err(match deeper {
-                Some(e) => format!("la ficha está una carpeta más adentro: saca «{}» y ponla directamente en assets/coches", e.file_name().to_string_lossy()),
+                Some(e) => format!("la ficha está una carpeta más adentro: saca «{}» y ponla directamente en coches/listos", e.file_name().to_string_lossy()),
                 None => "falta ficha.toml".into(),
             });
         }
@@ -229,7 +259,7 @@ impl Car {
         }
         let text = std::fs::read_to_string(&path).map_err(|e| format!("ficha.toml: {e}"))?;
         let file: CarFile = toml::from_str(&text).map_err(|e| format!("ficha.toml: {e}"))?;
-        Ok(Self { id, file })
+        Ok(Self { id, file, tuning: Tuning::read(dir).0 })
     }
 }
 
@@ -242,7 +272,7 @@ pub struct Garage {
 }
 
 impl Garage {
-    /// `dir`: `assets/coches`. `city`: la carpeta de la ciudad, que puede cambiar grupos. Lo que está
+    /// `dir`: `coches/listos`. `city`: la carpeta de la ciudad, que puede cambiar grupos. Lo que está
     /// mal se salta y se cuenta en los avisos.
     pub fn read(dir: &Path, city: Option<&Path>) -> (Self, Vec<String>) {
         let (mut out, mut notes) = (Self::default(), Vec::new());
@@ -255,7 +285,11 @@ impl Garage {
         for folder in car_dirs(dir) {
             let id = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
             match Car::read(&folder).and_then(|c| c.file.problems().into_iter().next().map_or(Ok(c), Err)) {
-                Ok(c) => out.cars.push(Arc::new(c)),
+                Ok(c) => {
+                    // Un ajuste mal escrito no deja al coche sin salir.
+                    notes.extend(Tuning::read(&folder).1.into_iter().map(|n| format!("coche «{id}»: {n}")));
+                    out.cars.push(Arc::new(c));
+                }
                 Err(e) => notes.push(format!("coche «{id}»: {e}")),
             }
         }
@@ -303,12 +337,12 @@ mod tests {
 
     fn car(id: &str, drives: Drives, tags: &[&str], frequency: u32) -> Arc<Car> {
         let file = CarFile { name: id.into(), drives, tags: tags.iter().map(|t| t.to_string()).collect(), frequency, paints: vec![], author: "yo".into(), license: "CC0-1.0".into(), provenance: String::new(), top_kmh: None, seat: None, rider: None };
-        Arc::new(Car { id: id.into(), file })
+        Arc::new(Car { id: id.into(), file, tuning: Default::default() })
     }
 
     /// Los grupos que vienen con el juego.
     fn garage(cars: Vec<Arc<Car>>) -> Garage {
-        Garage { cars, groups: toml::from_str(include_str!("../../../assets/coches/grupos.toml")).unwrap() }
+        Garage { cars, groups: toml::from_str(include_str!("../../listos/grupos.toml")).unwrap() }
     }
 
     #[test]
@@ -384,12 +418,13 @@ mod tests {
         let good = "nombre = \"Furgo\"\nconduce_como = \"todoterreno\"\netiquetas = [\"viejo\"]\nautor = \"Ana\"\nlicencia = \"CC0-1.0\"\n";
         put("coches/grupos.toml", "[calle]\n");
         put("coches/Mi furgo/ficha.toml", good);
+        put("coches/Mi furgo/conduccion.toml", "agarre = 1.2\nturbo = 3\n");
         put("coches/rota/ficha.toml", "nombre = ");
         put("coches/zip/dentro/ficha.toml", good);
         put("ciudad/coches.toml", "[calle]\nsin = [\"viejo\"]\n");
         let (g, notes) = Garage::read(&root.join("coches"), None);
-        assert!(g.get("Mi furgo").is_some() && g.cars.len() == 1);
-        assert!(notes.len() == 2 && notes.iter().any(|n| n.contains("más adentro") && n.contains("dentro")), "{notes:?}");
+        assert!(g.get("Mi furgo").is_some_and(|c| c.tuning.0["agarre"] == 1.2) && g.cars.len() == 1);
+        assert!(notes.len() == 3 && notes.iter().any(|n| n.contains("turbo")) && notes.iter().any(|n| n.contains("más adentro") && n.contains("dentro")), "{notes:?}");
         assert!(g.pick(STREET, None, 0, |_| true).is_some());
         let (g, _) = Garage::read(&root.join("coches"), Some(&root.join("ciudad")));
         assert!(g.pick(STREET, None, 0, |_| true).is_none(), "manda la ciudad");

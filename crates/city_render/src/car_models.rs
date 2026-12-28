@@ -1,5 +1,5 @@
-//! Coches con modelo propio (`tools/coches/convierte.py`): los que haya en
-//! `assets/coches/`, cada uno en su carpeta (docs/COCHES.md, [`city_proto::cars`]).
+//! Coches con modelo propio (`coches/tools/convierte.py`): los que haya en
+//! `coches/listos/`, cada uno en su carpeta (docs/COCHES.md, [`city_proto::cars`]).
 //! No van en git: donde falten salen los coches de [`crate::car`].
 //!
 //! Tres niveles de detalle por distancia. Todas las piezas, menos las ruedas,
@@ -10,6 +10,8 @@ use crate::facade_materials::repeated_texture;
 use bevy::camera::visibility::VisibilityRange;
 use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
+use car_files::model::PIECES;
+use car_files::{DIR, SOURCE};
 use city_proto::cars::{Car, Drives, Garage};
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,9 +20,6 @@ use std::sync::Arc;
 /// Hasta dónde se ve el detalle completo y el medio (m).
 const NEAR_M: f32 = 18.0;
 const MID_M: f32 = 55.0;
-
-/// Orden de las mallas en `coche.glb` (`PIEZAS` en el conversor).
-const PIECES: [&str; 7] = ["pintura", "resto", "calcas", "vidrio", "faros", "pilotos", "rueda"];
 
 /// Qué modelo lleva un coche, con su ficha.
 #[derive(Component, Debug, Clone, PartialEq)]
@@ -70,105 +69,33 @@ pub struct RealCars {
     assets: Option<AssetServer>,
 }
 
-/// Lo que la chapa sobresale por fuera del centro de la rueda (m). Los retrovisores no cuentan: si contaran,
-/// en una calle estrecha no pasaría nadie.
-const FENDER_M: f32 = 0.13;
-/// En un camión, la caja sobresale más.
-const TRUCK_FENDER_M: f32 = 0.24;
-/// Lo que se le quita a la caja por cada punta (m), para que los golpes entren un poco en la chapa.
-const BUMPER_M: f32 = 0.04;
-
-/// Ancho y largo de la caja de choque: los de la malla de cerca de `coche.glb`, de la que solo se lee el índice.
-fn read_size(path: &Path, wheels: &[Vec3], radius: f32, drives: Drives) -> Option<Vec3> {
-    use std::io::Read;
-    let mut file = std::fs::File::open(path).ok()?;
-    let mut head = [0; 20];
-    file.read_exact(&mut head).ok()?;
-    let mut text = vec![0; u32::from_le_bytes(head[12..16].try_into().ok()?) as usize];
-    file.read_exact(&mut text).ok()?;
-    box_size(&serde_json::from_slice(&text).ok()?, wheels, radius, drives)
-}
-
-fn box_size(gltf: &serde_json::Value, wheels: &[Vec3], radius: f32, drives: Drives) -> Option<Vec3> {
-    let (mut lo, mut hi) = (Vec3::MAX, Vec3::MIN);
-    // La rueda, la última de las de cerca, va medida desde su propio centro.
-    for mesh in gltf["meshes"].as_array()?.iter().take(PIECES.len() - 1) {
-        for part in mesh["primitives"].as_array()? {
-            let at = &gltf["accessors"][part["attributes"]["POSITION"].as_u64()? as usize];
-            let end = |k: &str| Some(Vec3::new(at[k][0].as_f64()? as f32, at[k][1].as_f64()? as f32, at[k][2].as_f64()? as f32));
-            (lo, hi) = (lo.min(end("min")?), hi.max(end("max")?));
-        }
-    }
-    let track = wheels.iter().map(|w| w.x.abs()).fold(0.0, f32::max);
-    // En una monorrueda, la rueda es lo que más ocupa.
-    for w in wheels {
-        let r = Vec3::new(0.0, radius, radius);
-        (lo, hi) = (lo.min(w - r), hi.max(w + r));
-    }
-    let widest = match drives {
-        Drives::Patinete => f32::MAX,
-        Drives::Camion => 2.0 * (track + TRUCK_FENDER_M),
-        _ => 2.0 * (track + FENDER_M),
-    };
-    let size = Vec3::new((hi.x - lo.x).min(widest), hi.y + 0.75, hi.z - lo.z - 2.0 * BUMPER_M);
-    (size.min_element() > 0.1).then_some(size)
-}
-
-/// Sitio de las ruedas, su radio y (si es patrulla) los focos del puente, de `coche.json`.
-type Meta = (Vec<Vec3>, f32, Vec<Vec3>, (Vec<usize>, f32));
-
-fn read_meta(text: &str) -> Option<Meta> {
-    let v: serde_json::Value = serde_json::from_str(text).ok()?;
-    let num = |v: &serde_json::Value| v.as_f64().map(|n| n as f32);
-    let vec3 = |w: &serde_json::Value| Some(Vec3::new(num(&w[0])?, num(&w[1])?, num(&w[2])?));
-    let wheels = v["wheels"].as_array()?.iter().map(vec3).collect::<Option<Vec<_>>>()?;
-    let beacons = v
-        .get("beacons")
-        .and_then(|b| b.as_array())
-        .and_then(|arr| arr.iter().map(vec3).collect::<Option<Vec<_>>>())
-        .unwrap_or_default();
-    let radius = num(&v["radius"])?;
-    let twin = v["twin"].as_array().map(|a| a.iter().filter_map(|i| Some(i.as_u64()? as usize)).collect()).unwrap_or_default();
-    Some((wheels, radius, beacons, (twin, num(&v["twin_radius"]).unwrap_or(radius))))
-}
-
-#[cfg(test)]
-fn read_wheels(text: &str) -> Option<(Vec<Vec3>, f32)> {
-    read_meta(text).map(|(w, r, ..)| (w, r))
-}
-
 impl RealCars {
-    /// `root`: carpeta de assets en disco. `city`: la de la ciudad, que puede cambiar los grupos.
+    /// `root`: carpeta de assets en disco; los coches están al lado, en [`DIR`]. `city`: la de la ciudad, que puede cambiar los grupos.
     /// Busca las patrullas o los demás; devuelve también lo que no se ha podido usar. No los carga
     /// todavía: eso, con [`RealCars::ready`], cuando sale cada uno.
     pub fn load(root: &Path, city: &Path, police: bool, assets: &AssetServer, materials: &mut Assets<StandardMaterial>) -> (Self, Vec<String>) {
-        let (garage, mut notes) = Garage::read(&root.join("coches"), Some(city));
+        let folder = root.join("..").join(DIR);
+        let (garage, mut notes) = Garage::read(&folder, Some(city));
         let mut models = HashMap::new();
         for car in garage.cars.iter().filter(|c| c.file.is_police() == police) {
-            let dir = root.join("coches").join(&car.id);
-            let Some((wheels, radius, beacons, twin)) = std::fs::read_to_string(dir.join("coche.json")).ok().and_then(|t| read_meta(&t)) else {
-                notes.push(format!("coche «{}»: falta coche.json o está mal", car.id));
-                continue;
+            let m = match car_files::model::Model::read(&folder.join(&car.id)) {
+                Ok(m) => m,
+                Err(e) => {
+                    notes.push(format!("coche «{}»: {e}", car.id));
+                    continue;
+                }
             };
-            if !dir.join("coche.glb").is_file() {
-                notes.push(format!("coche «{}»: falta coche.glb", car.id));
-                continue;
-            }
-            if police && beacons.len() < 2 {
+            if police && m.beacons.len() < 2 {
                 notes.push(format!("coche «{}»: es de policía y no tiene luces (`beacons` en coche.json)", car.id));
                 continue;
             }
-            let Some(size) = read_size(&dir.join("coche.glb"), &wheels, radius, car.file.drives) else {
+            let size = Vec3::from(m.size(car.file.drives));
+            if size.min_element() <= 0.1 {
                 notes.push(format!("coche «{}»: coche.glb está mal", car.id));
                 continue;
-            };
-            // Sin KTX-Software el conversor deja PNG.
-            let image = |name: &str| ["ktx2", "png"].map(|x| format!("{name}.{x}")).into_iter().find(|f| dir.join(f).exists());
-            let (Some(atlas), Some(arm)) = (image("atlas"), image("arm")) else {
-                notes.push(format!("coche «{}»: falta la textura `atlas` o `arm`", car.id));
-                continue;
-            };
-            models.insert(car.id.clone(), Model { wheels, radius, twin, beacons, size, images: (atlas, arm, image("pintura")), look: None });
+            }
+            let spots = |v: Vec<[f32; 3]>| v.into_iter().map(Vec3::from).collect();
+            models.insert(car.id.clone(), Model { wheels: spots(m.wheels), radius: m.radius, twin: m.twin, beacons: spots(m.beacons), size, images: m.images, look: None });
         }
         // El tono de cada luna va en el color de sus vértices; aclarado, que
         // ahora dentro hay quien conduce.
@@ -182,7 +109,7 @@ impl RealCars {
         if m.look.is_some() {
             return;
         }
-        let image = |file: &str, srgb: bool| repeated_texture(assets, format!("coches/{}/{file}", car.name()), srgb);
+        let image = |file: &str, srgb: bool| repeated_texture(assets, format!("{SOURCE}://{}/{file}", car.name()), srgb);
         let (atlas, arm) = (image(&m.images.0, true), image(&m.images.1, false));
         let solid = StandardMaterial {
             base_color_texture: Some(atlas.clone()),
@@ -196,7 +123,7 @@ impl RealCars {
         let grey = |k: f32| LinearRgba::rgb(k, k, k);
         crate::weather::note_bulb(commands, &head, grey(3.0), grey(2600.0));
         crate::weather::note_bulb(commands, &tail, grey(2.0), grey(260.0));
-        let mesh = |i: usize| assets.load(GltfAssetLabel::Primitive { mesh: i, primitive: 0 }.from_asset(format!("coches/{}/coche.glb", car.name())));
+        let mesh = |i: usize| assets.load(GltfAssetLabel::Primitive { mesh: i, primitive: 0 }.from_asset(format!("{SOURCE}://{}/coche.glb", car.name())));
         m.look = Some(Look {
             meshes: (0..PIECES.len() * 2 + if m.twin.0.is_empty() { 2 } else { 4 }).map(mesh).collect(),
             paint: m.images.2.as_deref().map(|f| image(f, true)),
@@ -296,37 +223,5 @@ impl RealCars {
                 Transform::from_translation(up),
             ));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_box_is_as_long_as_the_car_and_leaves_the_mirrors_out() {
-        let part = |lo: [f32; 3], hi: [f32; 3]| serde_json::json!({ "min": lo, "max": hi });
-        let gltf = serde_json::json!({
-            "accessors": [part([-1.05, -0.6, -3.0], [1.05, 0.7, 2.9]), part([-0.8, -0.6, -2.0], [0.8, 0.7, 3.0])],
-            "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }, { "primitives": [{ "attributes": { "POSITION": 1 } }] }],
-        });
-        let wheels = [Vec3::new(-0.8, -0.4, -1.5), Vec3::new(0.8, -0.4, 1.5)];
-        let size = box_size(&gltf, &wheels, 0.3, Drives::Berlina).unwrap();
-        assert!((size - Vec3::new(1.86, 1.45, 5.92)).abs().max_element() < 1e-3, "{size}");
-        assert!(box_size(&serde_json::json!({}), &[], 0.3, Drives::Berlina).is_none());
-        // Una monorrueda abulta lo que su rueda.
-        let size = box_size(&gltf, &[Vec3::new(0.0, 2.25, 0.0)], 3.5, Drives::Patinete).unwrap();
-        assert!((size - Vec3::new(2.1, 6.5, 6.92)).abs().max_element() < 1e-3, "{size}");
-    }
-
-    #[test]
-    fn wheel_file_is_read_and_bad_ones_are_ignored() {
-        let (w, r) = read_wheels(r#"{"wheels": [[-0.9, -0.4, -1.5], [0.9, -0.4, -1.5]], "radius": 0.33}"#).unwrap();
-        assert_eq!(w[1], Vec3::new(0.9, -0.4, -1.5));
-        assert!((r - 0.33).abs() < 1e-6);
-        let (.., twin) = read_meta(r#"{"wheels": [[0, 0, 0], [0, 0, 1]], "radius": 0.5, "twin": [1], "twin_radius": 0.4}"#).unwrap();
-        assert_eq!(twin, (vec![1], 0.4));
-        assert!(read_wheels("{}").is_none());
-        assert!(read_wheels("nada").is_none());
     }
 }

@@ -63,7 +63,7 @@ La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pe
 | Qué | Cómo | Comprobarlo |
 | :--- | :--- | :--- |
 | Una ciudad | Copiar `ciudades/ejemplo` y cambiarla: [CIUDADES.md](docs/CIUDADES.md) | `cargo run -p city_tools -- validate mi_ciudad` |
-| Un coche | Soltar su carpeta en `assets/coches`: [COCHES.md](docs/COCHES.md) | `cargo run -p city_tools -- validate coches --all` |
+| Un coche | Soltar su carpeta en `coches/listos`: [COCHES.md](docs/COCHES.md). Para verlo, conducirlo y ajustarlo, `coches/abrir.sh` | `cargo run -p city_tools -- validate coches --all` |
 | Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo run -p city_tools -- validate minijuegos --all` |
 
 ## Programar
@@ -74,13 +74,14 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | :--- | :--- |
 | `crates/city_app` | El juego: controles, menús, policía, encargos y sonido |
 | `crates/city_render` | Materiales, calles, decorado, tiempo y destrucción visible |
-| `crates/city_physics` | Personaje, vehículos y escombros |
+| `crates/city_physics` | Personaje y escombros |
 | `crates/city_sim` | Estructura de los edificios, daños, tráfico, rutas de la gente y testigos |
 | `crates/city_stream` | Carga y descarga de zonas y niveles de detalle |
 | `crates/city_procgen` | Generador de edificios |
-| `crates/city_proto` | Formatos de ciudades, parcelas, coches, canciones y partidas |
+| `crates/city_proto` | Formatos de ciudades, parcelas, canciones y partidas |
 | `crates/city_types` | Tipos básicos compartidos |
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
+| `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
 | `ciudades/`, `minijuegos/`, `assets/` | Contenido |
 | `tools/` | Programas para preparar modelos, texturas y personas |
 
