@@ -120,7 +120,7 @@ const ALWAYS: [(&str, &str); 7] = [
 
 fn item_label(menu: &Menu, screen: Screen, item: Item) -> String {
     let text = match item {
-        Item::Cities => "Cambiar de ciudad",
+        Item::Cities => "Elegir localidad",
         Item::City(i) => {
             let name = menu.cities.get(i).map_or("", |c| c.name.as_str());
             return if i == 0 { format!("{name}  (abierta)") } else { name.into() };
@@ -235,7 +235,7 @@ fn build_screen(mut commands: Commands, menu: Res<Menu>, mut shown: Local<Option
             }
             Screen::Cities => {
                 root.spawn(panel(620.0)).with_children(|p| {
-                    p.spawn(text_node("CIUDADES", 34.0, TITLE));
+                    p.spawn(text_node("ELEGIR LOCALIDAD", 34.0, TITLE));
                     list(p, &menu, screen, &items);
                 });
             }

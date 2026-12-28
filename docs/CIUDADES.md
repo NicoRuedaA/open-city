@@ -22,7 +22,7 @@ Antes hay que tener el proyecto funcionando: [ENTORNO_DESARROLLO.md](ENTORNO_DES
 
 1. Copia `ciudades/ejemplo` y ponle otro nombre a la carpeta: minúsculas, sin espacios ni acentos (`ciudades/mi_ciudad`).
 2. En `ciudades/mi_ciudad/city.toml` cambia `name`, `description`, `authors` y `provenance`.
-3. Ábrela: `OC_CIUDAD=mi_ciudad cargo run --release -p city_app`. También sale en el menú, en «Cambiar de ciudad».
+3. Ábrela: `OC_CIUDAD=mi_ciudad cargo run --release -p city_app`. También sale en el menú de inicio, en «Elegir localidad».
 4. Cambia algo (por ejemplo, mueve un banco en `scenery/d1_0.toml`), cierra el juego y vuelve a abrirlo.
 5. Pasa el comprobador: `cargo run -p city_tools -- validate mi_ciudad`. Dice qué está mal y en qué archivo.
 

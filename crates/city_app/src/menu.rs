@@ -354,7 +354,7 @@ fn input(
                 }
                 Err(e) => {
                     error!("no se pudo apuntar la ciudad elegida: {e}");
-                    menu.status = Some(("No se ha podido cambiar de ciudad".into(), false));
+                    menu.status = Some(("No se ha podido cambiar de localidad".into(), false));
                 }
             },
             Some(c) => menu.status = Some((c.about, false)),
