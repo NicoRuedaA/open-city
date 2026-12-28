@@ -140,6 +140,15 @@ vecinos. `fabrica.sh` lo respeta al rehacer a los demás.
 El FBX no está en el repositorio. Vale la misma regla que para el resto: **solo
 personajes adultos**, y nada de marcas conocidas.
 
+## Pendiente
+
+- [ ] **Todo el movimiento de las personas, aquí** (decidido el 2026-12-28; se empieza al acabar con los coches). Las
+  posturas y animaciones de conducir, llevar armas, dar puñetazos y demás se harán y se cambiarán desde el generador.
+  Hoy están en el código del juego: `seat.rs` (al volante y encima de un patinete), `weapon.rs` (brazos y armas) y
+  `fists.rs` (puñetazos), en `crates/city_app/src`. A tener en cuenta:
+  - El volante y los pedales están en un sitio distinto en cada coche (`[conductor]` y `[montado]` de su ficha).
+  - Al juego le han de llegar datos, como ahora las animaciones, y no código: esta herramienta es GPL-2.0.
+
 ## Versión del generador
 
 `generador.txt` es la versión exacta. Todo lo que el generador necesita está ya
