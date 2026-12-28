@@ -10,8 +10,8 @@ De la documentación de conducción de Nico (`nfsmw-research/documentacion-2026-
 el comportamiento de un juego comercial de 2005. Nico autorizó el 2026-12-23 usar ese material porque el proyecto no es
 comercial. El código es propio: no se ha copiado código ni la ficha de ningún coche concreto, y no hay nombres ni marcas.
 
-**Pendiente antes de publicar el repositorio:** el README prohíbe material derivado de propiedades intelectuales
-comerciales. Hay que decidir si se cambia esa regla o se sustituyen los valores marcados con «doc» en `handling.rs`.
+El 2026-12-28 Nico decidió conservar estos valores y quitar del README la norma que prohibía material derivado de
+propiedades intelectuales comerciales. Los valores tomados de ahí están marcados con «doc» en `handling.rs`.
 
 ## Qué hace
 
@@ -98,7 +98,7 @@ GTO y Corvette con puente azul / G.O.E.S. según las estrellas). Berlinas y todo
 hecho por código (`car.rs`). Desde el 2026-12-27 no están escritos en el juego: cada uno es una carpeta con su ficha, y
 cualquiera puede añadir más ([COCHES.md](COCHES.md)).
 
-- **No están en git** (`assets/coches/*`, ignorada; ficha con licencia `privado`): son material de un juego comercial, que el README no admite. Donde
+- **No están en git** (`assets/coches/*`, ignorada; ficha con licencia `privado`): son material de un juego comercial y no se reparten con el proyecto. Donde
   falten salen los coches de siempre. Para generarlos:
   `OC_KTX_BIN=<KTX-Software>/bin blender -b --factory-startup --python tools/coches/convierte.py -- <Remasterizados> assets/coches`
 - Tres niveles de detalle (hasta 18 m, hasta 55 m y más lejos) y las texturas de cada coche reunidas en una

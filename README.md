@@ -1,46 +1,103 @@
-# Open City — Proyecto Comunitario en Rust + Bevy
+# Open City
 
-Proyecto de simulación urbana en mundo abierto de estilo sandbox, **100 % open source**, con enfoque en **realismo**, **interiores visitables en todos los edificios**, **destrucción estructural modular de todos los edificios** y **colaboración comunitaria desacoplada**.
+Juego de ciudad en mundo abierto, de código abierto, hecho con Rust y Bevy. Se recorre a pie o en coche, con policía, encargos, edificios que se derrumban e interiores a los que se entra desde la calle sin pantalla de carga. Cualquiera puede añadir su ciudad, sus coches o sus canciones sin programar.
 
-## Visión del Proyecto
-- **Licencia libre:** Código bajo `MIT OR Apache-2.0` (licencia dual, a elección de quien lo use) y assets bajo `CC0-1.0` / `CC-BY-4.0`. Prohibido cualquier asset, nombre o mapa derivado de propiedades intelectuales comerciales. Los créditos exigidos por `CC-BY-4.0` se generan automáticamente en cada build (documento 05).
-- **Todos los edificios visitables y destruibles:** Generación procedural base y reemplazo manual por parcelas estándar. Ambos orígenes producen el mismo contrato de datos (nodos estructurales, portales, volúmenes de habitación y enlaces de navegación).
-- **Destrucción estructural modular:** Basada en un grafo dirigido acíclico (DAG) de apoyos, desactivación sincronizada de mallas/colisionadores y fractura modular por nodos con presupuesto por *tick*.
-- **Colaboración sin bloqueos:** Separación estricta entre el núcleo en Rust (`crates/`) y el contenido: cada ciudad es una carpeta de `ciudades/`, blindada por validación automática en CI.
+Está en desarrollo: [qué hay y qué falta](#qué-hay-hoy).
 
-## Haz tu propia ciudad
-Copia `ciudades/ejemplo`, cambia lo que quieras y ábrela desde el menú, sin programar: [docs/CIUDADES.md](docs/CIUDADES.md).
+## Jugar
 
-Los minijuegos tienen su carpeta y sus canciones se escriben en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md).
+Hacen falta [Rust](https://rustup.rs), Git con [Git LFS](https://git-lfs.com) (descarga los modelos, las texturas y el sonido: unos 620 MB) y una tarjeta gráfica con los controladores al día. Los paquetes de cada sistema están en [ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md); Blender, uv y Claude Code, que también salen ahí, no se necesitan para jugar.
 
-Los coches también se añaden soltando una carpeta: [docs/COCHES.md](docs/COCHES.md).
+```bash
+git clone https://github.com/NicoRuedaA/open-city.git
+cd open-city
+git lfs install --local
+git lfs pull
+cargo run --release -p city_app
+```
 
-## Solo pasear
-En la pantalla de inicio, **Modo turista** recorre la ciudad a pie o con la cámara libre, sin policía, armas ni daño, y no toca la partida guardada.
+La primera vez tarda, porque compila el juego entero. Se abre en `ciudades/ejemplo`, la ciudad que viene incluida.
 
-## Versiones de Referencia
-| Componente | Versión | Estado | Fuente de compatibilidad |
-| :--- | :--- | :--- | :--- |
-| Bevy | 0.20.1 | Fijada | — |
-| Avian3D (física) | 0.8.0 | Fijada | `avian3d` 0.8.0 → `bevy ^0.20` |
-| bevy-tnua + bevy-tnua-avian3d (controlador de personaje) | 0.33.2 + 0.13.2 | Fijada | `bevy-tnua-avian3d` 0.13.2 → `avian3d ^0.8`, `bevy ^0.20` |
-| lightyear + lightyear_avian3d (red, Fase 4) | 0.31.0 | Candidata; fijar al iniciar la Fase 4 | `lightyear_avian3d` 0.31.0 → `avian3d ^0.8`, `bevy_app ^0.20` |
-| bincode (serialización de deltas) | 2.0.1 | Fijada (la 3.0.0 solo contiene `compile_error!`) | — |
-| bevy_audio (audio) | La de Bevy 0.20 | Fijada (incluida en Bevy) | — |
-| *Backend* de *NavMesh* | `vleue_navigator` 0.17.0 / `bevy_rerecast` 0.6.1 / `bevy_landmass` 0.13.0 | Candidatas; selección por prueba comparativa en la Fase 1 (documento 02 §4) | Las tres → Bevy `^0.20` |
+## Controles
 
-Fuente de compatibilidad: crates.io, campo `dependencies` de la versión (consulta 2026-12-18). Migración de Bevy 0.19 a 0.20 aprobada el 2026-12-18, sin código previo que migrar (documento 02 §1).
+| A pie | |
+| :--- | :--- |
+| W A S D o flechas, ratón | Andar y mirar |
+| Mayús / Espacio | Correr / saltar |
+| E | Abrir, comprar, aceptar |
+| F | Subir a un vehículo o bajar |
+| Clic izquierdo | Puñetazo; apuntando, disparar |
+| Clic derecho o R | Apuntar; de cerca, atracar |
+| 1, 2, 3 / 4 / T | Cambiar de arma / manos vacías / recargar |
 
-## Índice de Documentación
-1. [01_VISION_Y_ALCANCE.md](01_VISION_Y_ALCANCE.md) — Pilares de diseño, alcance y límites técnicos.
-2. [02_ARQUITECTURA_RUST_BEVY.md](02_ARQUITECTURA_RUST_BEVY.md) — Workspace en Rust, versiones fijadas, capas de dependencia y tecnología por subsistema.
-3. [03_ESTRUCTURAS_DE_DATOS.md](03_ESTRUCTURAS_DE_DATOS.md) — Coordenadas, rejilla de módulos y viales, identificadores, parcelas, interiores procedurales, grafo DAG de destrucción, `ChunkDeltaLog` y navegación.
-4. [04_PIPELINE_ARTE_Y_PARCELAS.md](04_PIPELINE_ARTE_Y_PARCELAS.md) — Contrato de parcelas (`Plot Spec`), presupuestos, niveles `LOD0`/`LOD1`/`LOD2`, nomenclatura Blender/glTF y streaming.
-5. [05_GOBERNANZA_Y_CONTRIBUCIONES.md](05_GOBERNANZA_Y_CONTRIBUCIONES.md) — Perfiles, CI (`city_tools`), Git LFS, reserva de parcelas, créditos y gobernanza.
-6. [06_HOJA_DE_RUTA.md](06_HOJA_DE_RUTA.md) — Fases, criterios de aceptación y parámetros pendientes.
+| Al volante | |
+| :--- | :--- |
+| W / S, A / D | Acelerar y frenar, girar |
+| Espacio / Mayús / C | Freno de mano / nitro / cámara lenta |
+| G | Cambiar el tipo de conducción |
+| Q / X | Cambiar de emisora / siguiente canción |
 
-## Fuentes
-- crates.io, API de dependencias por versión: https://crates.io/api/v1/crates/<crate>/<versión>/dependencies
-- Avian: https://github.com/avianphysics/avian
-- lightyear: https://github.com/cBournhonesque/lightyear
-- bevy-tnua: https://github.com/idanarye/bevy-tnua
+Siempre: **Esc** pausa, **F5** guarda, **F9** carga y **F11** pone la pantalla completa. La lista entera está en el menú, en **Controles**. Las teclas no se pueden cambiar y no hay soporte para mando.
+
+## Qué hay hoy
+
+| | Estado |
+| :--- | :--- |
+| **Policía** | Cinco niveles de búsqueda, con testigos, persecuciones, detenciones y controles de carretera |
+| **Armas y dinero** | Puñetazos, pistola, rifle y lanzacohetes; tienda de armas y taller |
+| **Atracos** | A la gente y a los puestos de la calle. Falta atracar tiendas por dentro |
+| **Encargos** | Reparto, contrarreloj y aguantar a la policía. Faltan misiones con historia |
+| **Vehículos** | Coches, taxi y autobús, con radio. Faltan motos y camiones |
+| **Ciudad** | Tráfico con semáforos, gente que reacciona, día y noche, y lluvia |
+| **Interiores** | En los edificios hechos por parcelas. Los de relleno no tienen |
+| **Destrucción** | Los edificios por parcelas pierden muros y se derrumban. En los de relleno solo se rompen las fachadas preparadas para ello |
+| **Minijuegos** | Uno, de ritmo: «Farmear aura» |
+| **Modo turista** | Recorrer la ciudad a pie o con cámara libre (V), sin policía, armas ni daño, y sin tocar la partida |
+| **Partidas** | Se guardan por separado para cada ciudad |
+| **Multijugador** | Previsto, sin empezar |
+
+La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pendiente está en la [hoja de ruta](docs/06_HOJA_DE_RUTA.md).
+
+## Añadir contenido sin programar
+
+| Qué | Cómo | Comprobarlo |
+| :--- | :--- | :--- |
+| Una ciudad | Copiar `ciudades/ejemplo` y cambiarla: [CIUDADES.md](docs/CIUDADES.md) | `cargo run -p city_tools -- validate mi_ciudad` |
+| Un coche | Soltar su carpeta en `assets/coches`: [COCHES.md](docs/COCHES.md) | `cargo run -p city_tools -- validate coches --all` |
+| Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo run -p city_tools -- validate minijuegos --all` |
+
+## Programar
+
+Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, no con cada cambio.
+
+| Carpeta | Qué contiene |
+| :--- | :--- |
+| `crates/city_app` | El juego: controles, menús, policía, encargos y sonido |
+| `crates/city_render` | Materiales, calles, decorado, tiempo y destrucción visible |
+| `crates/city_physics` | Personaje, vehículos y escombros |
+| `crates/city_sim` | Estructura de los edificios, daños, tráfico, rutas de la gente y testigos |
+| `crates/city_stream` | Carga y descarga de zonas y niveles de detalle |
+| `crates/city_procgen` | Generador de edificios |
+| `crates/city_proto` | Formatos de ciudades, parcelas, coches, canciones y partidas |
+| `crates/city_types` | Tipos básicos compartidos |
+| `crates/city_tools` | Comprobador de contenido, créditos e importación |
+| `ciudades/`, `minijuegos/`, `assets/` | Contenido |
+| `tools/` | Programas para preparar modelos, texturas y personas |
+
+Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2 (personaje), y rerecast 0.5.1 con polyanya 0.18.0 (rutas de la gente). Las versiones están fijadas en [Cargo.toml](Cargo.toml), y la de Rust, en [rust-toolchain.toml](rust-toolchain.toml).
+
+## Documentación
+
+- [Visión y alcance](docs/01_VISION_Y_ALCANCE.md)
+- [Arquitectura](docs/02_ARQUITECTURA_RUST_BEVY.md) y [estructuras de datos](docs/03_ESTRUCTURAS_DE_DATOS.md)
+- [Arte y parcelas](docs/04_PIPELINE_ARTE_Y_PARCELAS.md)
+- [Gobernanza y contribuciones](docs/05_GOBERNANZA_Y_CONTRIBUCIONES.md)
+- [Hoja de ruta](docs/06_HOJA_DE_RUTA.md) y [registro de decisiones](docs/DECISIONES_FASE1.md)
+- [Conducción](docs/CONDUCCION.md) y [aspecto visual](docs/ASPECTO.md)
+- [Cómo se hizo Palma y guía para rehacer otra ciudad](docs/aprendizaje/palma.md)
+
+## Licencias
+
+- **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use.
+- **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`.
+- **Modelos, texturas y sonido incluidos:** cada conjunto tiene la suya, y no todos se pueden reutilizar libremente. Los de `assets/meshy`, por ejemplo, dependen de las condiciones de Meshy. Antes de usar algo fuera del juego, consulta [FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md), [CREDITS.md](CREDITS.md) y el archivo de créditos o licencia de su carpeta.
