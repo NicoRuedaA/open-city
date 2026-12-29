@@ -35,6 +35,7 @@ use bevy::prelude::*;
 use city_proto::city::WalkRoute;
 use crate::player::MainCamera;
 use city_physics::character::{on_ground, CharacterController};
+use city_stream::{Districts, OfDistrict};
 
 /// Alguien que puede salir en el juego.
 #[derive(Debug, PartialEq)]
@@ -183,6 +184,11 @@ impl Route {
 
 /// Puntos con los que se dibuja un paseo en óvalo.
 const RING_POINTS: usize = 24;
+
+/// Distrito de cada paseo, en el orden de [`walks`].
+fn walk_zones() -> Vec<usize> {
+    crate::city::current().zones.iter().enumerate().flat_map(|(i, z)| z.crowd.routes.iter().map(move |_| i)).collect()
+}
 
 /// Los paseos de todos los distritos, en orden.
 fn walks() -> impl Iterator<Item = &'static WalkRoute> {
@@ -479,6 +485,8 @@ struct RocketboxAssets {
     moves: Vec<Moves>,
     ready: bool,
     crowd_spawned: bool,
+    /// Distritos cuya gente ya está en la calle, si la ciudad se carga por partes.
+    peopled: std::collections::BTreeSet<usize>,
 }
 
 pub struct RocketboxPlugin;
@@ -587,13 +595,28 @@ fn build_assets(
     info!("rocketbox: {} identidades listas", cast().identities.len());
 }
 
-fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<CrowdRoutes>) {
-    if !state.ready || state.crowd_spawned || !crowd_enabled() {
+/// La gente de paseo, toda de una vez o, en una ciudad que se carga por partes, la de cada distrito
+/// según se monta. La que se duerme con el suyo vuelve a empezar su paseo al despertar.
+fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<CrowdRoutes>, districts: Option<Res<Districts>>) {
+    let bench = bench_count();
+    let parts = districts.filter(|d| !d.whole() && bench.is_none());
+    if !state.ready || !crowd_enabled() || (state.crowd_spawned && parts.is_none()) {
         return;
     }
-    state.crowd_spawned = true;
-    routes.0 = city_routes();
-    let bench = bench_count();
+    let mut new = std::collections::BTreeSet::new();
+    if let Some(d) = &parts {
+        state.peopled.retain(|z| d.is_awake(*z));
+        new.extend(d.awake().filter(|z| !state.peopled.contains(z)));
+        if new.is_empty() {
+            return;
+        }
+        state.peopled.extend(&new);
+    }
+    let first = !std::mem::replace(&mut state.crowd_spawned, true);
+    if first {
+        routes.0 = city_routes();
+    }
+    let zones = if parts.is_some() { walk_zones() } else { Vec::new() };
     // Identidades civiles reutilizadas con tinte por instancia.
     let crowd = if bench.is_none() { city_walkers() } else { Vec::new() };
     let count = bench.unwrap_or(crowd.len());
@@ -605,6 +628,9 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
                 (id.unwrap_or_else(|| civilian_identity(i)), r, f)
             }
         };
+        if parts.is_some() && !new.contains(&zones[route_idx]) {
+            continue;
+        }
         // El que combate en el centro no pasea además.
         if bench.is_none() && cast().identities[identity].id == crate::aura::FURRY {
             identity = civilian_identity(count + i);
@@ -634,7 +660,7 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
         if is_bench {
             avatar = avatar.with_forced_speed(clip_speed * scale.y * pace);
         }
-        commands.spawn((
+        let mut one = commands.spawn((
             Name::new(format!("rocketbox {} #{i}", cast().identities[identity].id)),
             Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
             Visibility::default(),
@@ -654,6 +680,12 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
             },
             avatar,
         ));
+        if parts.is_some() {
+            one.insert(OfDistrict(zones[route_idx]));
+        }
+    }
+    if !first {
+        return;
     }
     // Los dos del combate de aura y su corro: gente como la demás, que se queda en su sitio.
     if bench.is_none() && crate::aura::enabled() {

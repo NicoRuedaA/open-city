@@ -131,6 +131,8 @@ fn main() {
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
         .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin))
+        .insert_resource(city_app::districts::plan(player_start()))
+        .add_plugins(city_app::districts::DistrictsPlugin)
         .add_systems(Startup, setup)
         .insert_resource(AssetsRoot(assets_dir()))
         .insert_resource(CityRoot(city::current().root.clone()))
@@ -183,6 +185,7 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
     mut char_configs: ResMut<Assets<CharacterSchemeConfig>>,
+    districts: Res<city_stream::Districts>,
 ) {
     let budgets = Budgets::from_toml(include_str!("../../city_tools/budgets.toml")).expect("budgets.toml");
     commands.insert_resource(SimConfig {
@@ -194,19 +197,7 @@ fn setup(
         commands.insert_resource(city_app::witness::WitnessConfig(city_sim::witness::PerceptionRadii { sight_m, hearing_m }));
     }
     let city = city::current();
-    // Las calles de la cuadrícula las pone el juego; lo demás sale de los ficheros de la ciudad.
-    let mut raised = Vec::new();
-    for zone in city.zones.iter().filter(|z| !z.is_free()) {
-        raised.extend(city_render::roads::spawn_district_roads(&mut commands, &mut meshes, &mut materials, &assets, zone.coord));
-    }
-    raised.extend(city_render::plaza::spawn_scenery(&mut commands, &mut meshes, &mut materials, &assets, city));
-    city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials, city);
-    // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
-    let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
-    city_physics::spawn_ground(&mut commands, city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows);
-    for (c, size, rot) in raised {
-        commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
-    }
+    city_app::districts::lay_out(&mut commands, &mut meshes, &mut materials, &assets, &districts);
     if let Some(c) = &city.file.car {
         spawn_starter_car(&mut commands, &mut meshes, &mut materials, spot(c.at, 1.0), spot(c.towards, 1.0));
     }

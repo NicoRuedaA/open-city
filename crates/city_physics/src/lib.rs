@@ -69,7 +69,15 @@ pub fn apply_struct_collider_state(
 /// límites estropeaba el índice de colisionadores fijos y, en un derrumbe,
 /// buscar qué toca a qué costaba ocho veces más (1,1 ms por paso en vez de 0,14).
 pub fn ground() -> impl Bundle {
-    (Name::new("ground"), RigidBody::Static, Collider::cuboid(4000.0, 60.0, 4000.0), Transform::from_xyz(0.0, -30.0, 0.0))
+    slab("ground", PLAIN, 0.0)
+}
+
+/// Llanura de una ciudad pequeña: 2 km a cada lado del origen.
+const PLAIN: [f32; 4] = [-2000.0, -2000.0, 2000.0, 2000.0];
+
+/// Losa de 60 m de grueso con la cara de arriba a cota `top`.
+fn slab(name: &'static str, [x0, z0, x1, z1]: [f32; 4], top: f32) -> impl Bundle + use<> {
+    (Name::new(name), RigidBody::Static, Collider::cuboid(x1 - x0, 60.0, z1 - z0), Transform::from_xyz((x0 + x1) / 2.0, top - 30.0, (z0 + z1) / 2.0))
 }
 
 /// Fondo de la losa de [`ground`].
@@ -77,12 +85,13 @@ const GROUND_BOTTOM_M: f32 = -60.0;
 
 /// El suelo de una ciudad, con sus cuestas, si las tiene, sus pasos inferiores, sus casas en las que
 /// se entra y sus huecos (contorno y altura del fondo).
+/// `plain`: hasta dónde llega la llanura que la rodea ([`city_proto::city::City::plain`]).
 /// Sin cuestas: cuatro losas alrededor de los huecos y, en medio, un prisma por trozo.
-pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) {
+pub fn spawn_ground(commands: &mut Commands, plain: [f32; 4], relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) {
     use city_sim::hollow::{bounds, cut, frame, triangles};
     if let Some(relief) = relief {
         commands.spawn((hills(relief, tunnels, rooms, hollows), Pits(hollows.to_vec())));
-        commands.spawn(bedrock(relief, tunnels, hollows));
+        commands.spawn(bedrock(plain, relief, tunnels, hollows));
         for pit in pits(relief, hollows) {
             commands.spawn(pit);
         }
@@ -95,12 +104,12 @@ pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, tunnels: &
         return;
     }
     if hollows.is_empty() {
-        commands.spawn(ground());
+        commands.spawn(slab("ground", plain, 0.0));
         return;
     }
     let outlines: Vec<Vec<Vec2>> = hollows.iter().map(|h| h.0.clone()).collect();
     let (lo, hi) = bounds(&outlines);
-    for (a, c) in frame(lo, hi, 2000.0) {
+    for (a, c) in frame(lo, hi, plain) {
         let (size, mid) = (c - a, (a + c) / 2.0);
         commands.spawn((Name::new("ground"), RigidBody::Static, Collider::cuboid(size.x, -GROUND_BOTTOM_M, size.y), Transform::from_xyz(mid.x, GROUND_BOTTOM_M / 2.0, mid.y)));
     }
@@ -236,9 +245,9 @@ pub fn underpass(relief: &Relief, tunnel: &Tunnel) -> impl Bundle {
 }
 
 /// Losa bajo el relieve y alrededor: nada cae para siempre.
-pub fn bedrock(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]) -> impl Bundle {
+pub fn bedrock(plain: [f32; 4], relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]) -> impl Bundle {
     let lowest = tunnels.iter().map(Tunnel::lowest).chain(hollows.iter().map(|h| h.1)).fold(relief.range().0, f32::min);
-    (Name::new("fondo"), RigidBody::Static, Collider::cuboid(4000.0, 60.0, 4000.0), Transform::from_xyz(0.0, lowest - 32.0, 0.0))
+    slab("fondo", plain, lowest - 2.0)
 }
 
 /// Más hondo que esto (m) no se queda nada que se apoye en el suelo.
@@ -352,7 +361,7 @@ mod tests {
         let mut app = physics();
         app.add_systems(FixedUpdate, lift_sunk);
         app.world_mut().spawn(hills(&relief, &[], &[], &[]));
-        app.world_mut().spawn(bedrock(&relief, &[], &[]));
+        app.world_mut().spawn(bedrock(PLAIN, &relief, &[], &[]));
         let boxes: Vec<Entity> = (0..30)
             .map(|i| {
                 let (x, z) = (-20.0 + (i % 6) as f32 * 11.0, 20.0 + (i / 6) as f32 * 9.0);
@@ -467,7 +476,7 @@ mod tests {
         let mut app = physics();
         app.add_systems(FixedUpdate, lift_sunk);
         app.world_mut().spawn(hills(&relief, &tunnels, &[], &[]));
-        app.world_mut().spawn(bedrock(&relief, &tunnels, &[]));
+        app.world_mut().spawn(bedrock(PLAIN, &relief, &tunnels, &[]));
         app.world_mut().spawn(rim(&relief, &tunnels, &[], &[]).unwrap());
         app.world_mut().spawn(underpass(&relief, &tunnels[0]));
         let mut drop = |x: f32, y: f32, z: f32| app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(0.6, 0.3, 0.4), Friction::new(0.95), Transform::from_xyz(x, y, z))).id();
@@ -517,7 +526,7 @@ mod tests {
         let mut app = physics();
         app.add_systems(FixedUpdate, lift_sunk);
         app.world_mut().spawn((hills(&relief, &[], &[], &hollows), Pits(hollows.clone())));
-        app.world_mut().spawn(bedrock(&relief, &[], &hollows));
+        app.world_mut().spawn(bedrock(PLAIN, &relief, &[], &hollows));
         app.world_mut().spawn(rim(&relief, &[], &[], &hollows).unwrap());
         for p in pits(&relief, &hollows) {
             app.world_mut().spawn(p);

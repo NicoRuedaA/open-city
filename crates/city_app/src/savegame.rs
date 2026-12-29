@@ -257,7 +257,8 @@ impl Me<'_, '_> {
         });
         let (yaw, pitch) = self.cam.single().map_or((0.0, -0.2), |c| (c.yaw, c.pitch));
         Some(SaveData {
-            pos: [pos.x, pos.y.max(0.15), pos.z],
+            // Donde el suelo está por debajo de 0, también a ras de él.
+            pos: above_ground(pos, 0.15).to_array(),
             cam_yaw: yaw,
             cam_pitch: pitch,
             health: self.health.hp,

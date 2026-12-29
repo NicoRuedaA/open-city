@@ -31,10 +31,17 @@ fn user_folder(os: &str, env: impl Fn(&str) -> Option<OsString>) -> Option<PathB
     }
 }
 
+static FOLDER: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Lo mismo que `OC_SAVES`, para una prueba, que no debe tocar las partidas de nadie. Va antes de usar la
+/// carpeta; solo cuenta la primera.
+pub fn keep_in(dir: PathBuf) {
+    FOLDER.get_or_init(|| dir);
+}
+
 /// Carpeta de los ajustes y, dentro, de las partidas.
 pub fn folder() -> &'static Path {
-    static F: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    F.get_or_init(|| {
+    FOLDER.get_or_init(|| {
         if let Some(d) = std::env::var_os("OC_SAVES").filter(|v| !v.is_empty()) {
             PathBuf::from(d)
         } else if crate::modes::automatic() {

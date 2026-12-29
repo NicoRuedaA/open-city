@@ -156,6 +156,6 @@ Los fallos al unir esta rama con las demás están en [Murcia](murcia.md#6-error
 - Por la calle, la policía a pie atraviesa los edificios; dentro de las casas puede atravesar un mueble.
 - La profundidad del túnel entre las dos bocas, −6,0 m, es una estimación.
 - La mediana del Paseo de Pereda acaba 30 m antes que la real, y su franja de aparcamiento no tiene coches.
-- Ampliar la zona jugable exige antes que el juego cargue la ciudad por partes.
+- Ampliar la zona jugable. El juego ya carga por partes las ciudades grandes ([CIUDADES.md](../CIUDADES.md), apartado 9); falta partir los modelos de la ciudad por distritos.
 - **Cambiar las alturas que salen del visor de Cantabria** (plaza y escalinata de la Catedral, y rampas del túnel) por otras estimadas o de una fuente que se pueda usar. Están en `tools/ciudades/santander/catedral.py` y en el `[[underpass]]` de `ciudades/santander/city.toml`. A la vez hay que corregir los textos que dicen que de ese visor no se copió ningún dato: `catedral.py`, el `LEEME.md` de la herramienta y [FUENTES_Y_LICENCIAS.md](../FUENTES_Y_LICENCIAS.md).
 - **Por confirmar:** qué se hace con los rótulos de marcas reales de algunos monumentos, como el del Banco de Santander. La licencia de los modelos no cubre logotipos, y [CIUDADES.md](../CIUDADES.md) pide no usar marcas.

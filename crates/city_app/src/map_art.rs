@@ -12,6 +12,8 @@ use city_types::{district_street_cells, RoadKind, DISTRICT_SIZE_M, MODULE_SIZE_M
 
 /// Píxeles por metro.
 const SCALE: f32 = 3.0;
+/// Lado más largo del dibujo (píxeles): el de una ciudad grande lleva menos por metro.
+const MAX_SIDE: f32 = 4096.0;
 
 type Rgb = [u8; 3];
 const ROAD: Rgb = [12, 12, 12];
@@ -25,6 +27,7 @@ const WATER: Rgb = [74, 132, 168];
 const RAIL: Rgb = [104, 84, 66];
 
 struct Canvas {
+    scale: f32,
     area: Rect,
     size: [usize; 2],
     pixels: Vec<Rgb>,
@@ -32,18 +35,19 @@ struct Canvas {
 
 impl Canvas {
     fn new(area: Rect) -> Self {
-        let size = [((area[2] - area[0]) * SCALE) as usize, ((area[3] - area[1]) * SCALE) as usize];
-        Self { area, size, pixels: vec![WILD; size[0] * size[1]] }
+        let scale = SCALE.min(MAX_SIDE / (area[2] - area[0]).max(area[3] - area[1]));
+        let size = [((area[2] - area[0]) * scale) as usize, ((area[3] - area[1]) * scale) as usize];
+        Self { scale, area, size, pixels: vec![WILD; size[0] * size[1]] }
     }
 
     /// Pinta los puntos de `around` que cumplen `is_in`.
     fn fill(&mut self, around: Rect, color: Rgb, is_in: impl Fn(Vec2) -> bool) {
-        let cell = |v: f32, from: f32, n: usize| (((v - from) * SCALE).max(0.0) as usize).min(n);
+        let cell = |v: f32, from: f32, n: usize| (((v - from) * self.scale).max(0.0) as usize).min(n);
         let (x0, x1) = (cell(around[0], self.area[0], self.size[0]), cell(around[2], self.area[0], self.size[0]));
         let (z0, z1) = (cell(around[1], self.area[1], self.size[1]), cell(around[3], self.area[1], self.size[1]));
         for z in z0..z1 {
             for x in x0..x1 {
-                let p = Vec2::new(self.area[0] + (x as f32 + 0.5) / SCALE, self.area[1] + (z as f32 + 0.5) / SCALE);
+                let p = Vec2::new(self.area[0] + (x as f32 + 0.5) / self.scale, self.area[1] + (z as f32 + 0.5) / self.scale);
                 if is_in(p) {
                     self.pixels[z * self.size[0] + x] = color;
                 }

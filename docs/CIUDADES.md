@@ -53,7 +53,7 @@ El `d1_0` del nombre es el **distrito**, un cuadrado de 256 × 256 metros. Hay d
 | `grid` | Calles en cuadrícula, que pone el juego. Solo puede haber uno | Para tener barrio sin dibujar nada |
 | `free` | Calles que dibujas tú | Para que se parezca a un sitio |
 
-Una ciudad puede tener un solo distrito `free`, o varios.
+Una ciudad puede tener un solo distrito `free`, o varios. Si son pocos, el juego los monta todos al empezar. Si desde alguno queda otro a más de 384 m (cuatro en fila, por ejemplo), la carga **por partes**: solo están montados los de alrededor, y los demás se montan y se quitan mientras te mueves. No hay que pedirlo. Lo que conviene saber para una ciudad así está en el apartado 9, «Ciudades grandes».
 
 ## 3. Cómo se mide
 Todo va en **metros** y como `[x, z]`: `x` crece hacia el este y `z` crece hacia el **sur**. El distrito `[1, 0]` va de x 256 a 512 y de z 0 a 256.
@@ -364,6 +364,13 @@ En vez de `points` puede ir un óvalo: `ring = { center = [350.0, 190.0], radii 
 - **Minimapa**: un `.png` con el norte arriba, en `[map]`.
 
 El arco de la ciudad de ejemplo sale de un guion de Blender, `tools/ciudades/arco.py`.
+
+### Ciudades grandes
+- **Un modelo por distrito**, como poco. Cada pieza se monta y se quita con el distrito de su fichero de `scenery/`: un modelo con media ciudad se quedaría en memoria entero.
+- **Lo que se ve de lejos.** Un distrito sin montar se ve como suelo y volúmenes lisos, sacados de sus piezas y de las cajas de `solid` de más de 2,5 m. Si quieres algo mejor, pon en su `scenery/` un modelo sencillo del distrito entero con `stand_in = true`: solo se ve mientras el de verdad no está.
+- `backdrop = true` es fondo y está siempre: úsalo para montes y barrios a los que no se llega.
+- **La gente, los semáforos y el tráfico** van con lo montado. Las calles, las alturas y las rutas se conocen siempre, así que el GPS y los autobuses cruzan toda la ciudad.
+- **Para probarla:** `OC_DISTRITOS=100` monta solo lo que hay a 100 m, y los fallos del borde salen enseguida; `OC_DISTRITOS=0` la carga entera.
 
 ### Casas de tus modelos en las que se entra: `rooms.toml`
 Si la casa y sus muebles son modelos tuyos, el juego necesita saber dónde está la planta y por dónde se pasa:

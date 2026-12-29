@@ -372,13 +372,14 @@ pub(super) fn grime(b: &mut Builder, map: &StreetMap, graph: &LaneGraph, amount:
             }
         }
     }
-    let material = b.materials.add(StandardMaterial {
+    let make = || StandardMaterial {
         base_color_texture: Some(own_texture(b.assets, "suciedad_albedo", true)),
         metallic_roughness_texture: Some(own_texture(b.assets, "suciedad_arm", false)),
         perceptual_roughness: 1.0,
         alpha_mode: AlphaMode::Blend,
         ..default()
-    });
+    };
+    let material = b.grime.get_or_insert_with(|| b.materials.add(make())).clone();
     dirt.spawn(b, &material);
 }
 

@@ -828,6 +828,10 @@ pub enum Piece {
         /// Decorado de fondo: no da sombra.
         #[serde(default)]
         backdrop: bool,
+        /// En una ciudad que se carga por partes, versión sencilla de su distrito entero: solo se ve
+        /// mientras está dormido. En una pequeña no se pone.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        stand_in: bool,
         /// Cajas que chocan. Sin ellas se atraviesa.
         #[serde(default)]
         solid: Vec<SolidBox>,
@@ -1470,6 +1474,18 @@ impl City {
         })
     }
 
+    /// Llanura de alrededor: `reach` metros a cada lado del origen o, si la ciudad no cabe, a cada lado
+    /// de ella.
+    pub fn plain(&self, reach: f32) -> Rect {
+        const MARGIN_M: f32 = 500.0;
+        let all = self.zones.iter().map(Zone::rect).chain(self.relief.as_ref().map(|r| r.rect()));
+        let Some([x0, z0, x1, z1]) = all.reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]) else { return [-reach, -reach, reach, reach] };
+        if x0.min(z0) - MARGIN_M >= -reach && x1.max(z1) + MARGIN_M <= reach {
+            return [-reach, -reach, reach, reach];
+        }
+        [x0 - reach, z0 - reach, x1 + reach, z1 + reach]
+    }
+
     /// Distrito en el que cae un punto o, si está fuera de todos, el más cercano.
     pub fn nearest_zone(&self, p: Point) -> usize {
         self.zone_at(p).unwrap_or_else(|| (0..self.zones.len()).min_by(|a, b| self.zones[*a].gap(p).total_cmp(&self.zones[*b].gap(p))).unwrap_or(0))
@@ -1646,6 +1662,13 @@ pub fn open(wanted: &[String]) -> Vec<String> {
         panic!("no hay ninguna ciudad que abrir en {}: {}", cities_dir().display(), notes.join("; "));
     });
     notes
+}
+
+/// Pone en marcha la ciudad de una carpeta cualquiera, para las pruebas. Solo cuenta la primera.
+pub fn open_at(root: &Path) -> Result<(), String> {
+    let city = City::load(root)?;
+    CURRENT.get_or_init(|| city);
+    Ok(())
 }
 
 /// La ciudad en marcha. Si nadie ha abierto ninguna, `OC_CIUDAD` o la de siempre.

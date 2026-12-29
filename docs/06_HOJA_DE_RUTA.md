@@ -29,6 +29,7 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 
 ## 4. Fase 4: Expansión por Distritos y Multijugador
 **Objetivo:** escalar la ciudad con aportaciones masivas de la comunidad.
+- [x] Cargar por partes las ciudades grandes, distrito a distrito (`city_stream::districts`, decisión 2.50). Medido con `OC_PRUEBA=distritos` en una ciudad de prueba de 80 distritos (RX 7900 XTX, 1920 × 1080): a 100 km/h, 4,3 ms de media y ningún fotograma de más de 33 ms; entera, 25,8 ms. Pendiente: mirar en pantalla el borde de lo montado y medir en un equipo modesto.
 - [ ] Implementar la Etapa 2 de oclusión interior (recorte de *frustum* por portales).
 - [ ] Abrir el registro público del primer distrito completo (disposición de referencia: 32 parcelas de 32×32 m y 16 de 16×16 m en 4 manzanas; documento 03 §1.2).
 - [ ] Crear `city_net` con `lightyear` y sincronizar `ChunkDeltaLog` y entidades dinámicas sobre red cliente-servidor autoritativa.

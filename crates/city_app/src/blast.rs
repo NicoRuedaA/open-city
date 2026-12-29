@@ -23,6 +23,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FOLIAGE};
 use city_physics::vehicle::{Vehicle, VehicleSpec};
+use city_stream::{Districts, OfDistrict};
 use city_render::breakable::{unsupported, Breakable, FacadeSlot, Fallen, PropBox, PropKind, RestsOn, Vida};
 use city_render::destruction::Puff;
 use city_stream::{Debris, ShardKind, StructCollider};
@@ -337,6 +338,12 @@ fn hit_props(
     }
 }
 
+/// ¿Está entero su distrito? En uno que se está montando o quitando falta la mitad de las cosas sin que
+/// nadie las haya roto.
+fn in_place(districts: &Option<Res<Districts>>, own: Option<&OfDistrict>) -> bool {
+    own.is_none_or(|o| districts.as_ref().is_none_or(|d| d.is_awake(o.0)))
+}
+
 /// Lo que ha perdido el apoyo cae, y en los fotogramas siguientes lo que se
 /// apoyaba en ello. Solo trabaja cuando algo se ha roto o tumbado.
 #[allow(clippy::type_complexity)]
@@ -345,12 +352,13 @@ fn drop_unsupported(
     mut gone: RemovedComponents<Breakable>,
     tumbled: Query<(), Added<Fallen>>,
     standing: Query<(), (With<Breakable>, Without<Fallen>)>,
-    q: Query<(Entity, &RestsOn, &Breakable), Without<Fallen>>,
+    q: Query<(Entity, &RestsOn, &Breakable, Option<&OfDistrict>), Without<Fallen>>,
+    districts: Option<Res<Districts>>,
 ) {
     if gone.read().count() == 0 && tumbled.is_empty() {
         return;
     }
-    for (e, rests, b) in &q {
+    for (e, rests, b, _) in q.iter().filter(|p| in_place(&districts, p.3)) {
         if !rests.holds(|s| standing.contains(s)) {
             commands.entity(e).insert(Fallen);
             // Cada bloque se vence hacia un lado distinto.
@@ -378,13 +386,14 @@ fn loosen_facades(
     mut commands: Commands,
     mut gone: RemovedComponents<FacadeSlot>,
     tumbled: Query<&FacadeSlot, Added<Fallen>>,
-    slots: Query<(Entity, &FacadeSlot, Has<Loose>, Has<Fallen>)>,
+    slots: Query<(Entity, &FacadeSlot, Has<Loose>, Has<Fallen>, Option<&OfDistrict>)>,
+    districts: Option<Res<Districts>>,
 ) {
     if gone.read().count() == 0 && tumbled.is_empty() {
         return;
     }
     let mut fronts: std::collections::HashMap<u32, Vec<Vec<Option<(Entity, bool)>>>> = Default::default();
-    for (e, s, loose, fallen) in &slots {
+    for (e, s, loose, fallen, _) in slots.iter().filter(|s| in_place(&districts, s.4)) {
         let rows = fronts.entry(s.front).or_default();
         let (r, c) = (s.row as usize, s.col as usize);
         rows.resize(rows.len().max(r + 1), Vec::new());

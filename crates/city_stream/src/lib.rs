@@ -3,6 +3,7 @@
 //! y el colisionador `city_physics`, ambos a partir de [`StructActive`].
 
 pub mod contract;
+pub mod districts;
 pub mod lod;
 pub mod navsource;
 pub mod occlusion;
@@ -19,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use city_procgen::imported::{facade_module, pane_code, FacadeModule, FACADE_PARAPET_H, WINDOW_GLASS};
 pub use city_procgen::mesh::Mesh as FacadeMesh;
 pub use contract::*;
+pub use districts::*;
 pub use lod::*;
 pub use occlusion::*;
 pub use streaming::*;
@@ -272,6 +274,8 @@ impl Plugin for CityStreamPlugin {
             .init_resource::<ParcelCatalog>()
             .init_resource::<ParcelStateCache>()
             .init_resource::<DebrisCache>()
+            .add_message::<DistrictAwake>()
+            .add_message::<DistrictAsleep>()
             .add_message::<LoadParcel>()
             .add_message::<UnloadParcel>()
             .add_message::<RubbleHit>()

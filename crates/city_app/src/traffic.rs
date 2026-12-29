@@ -20,6 +20,7 @@ use city_physics::tuning::{self, tuned};
 use city_physics::vehicle::VehicleSpec;
 use city_proto::cars::{Drives, PAINTS, STREET};
 use city_render::car_models::RealCars;
+use city_stream::{DistrictAwake, Districts, OfDistrict};
 use city_sim::traffic::{Lane, LaneGraph, LaneKind, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 
 #[derive(Resource, Clone, Copy)]
@@ -62,6 +63,15 @@ struct SignalLamp {
 #[derive(Resource)]
 struct LampMaterials([Handle<StandardMaterial>; 4]); // verde, ámbar, rojo, apagada
 
+/// Piezas de un semáforo: báculo, luz y caja, y la pintura del báculo.
+#[derive(Resource)]
+struct LampKit {
+    pole: Handle<Mesh>,
+    lamp: Handle<Mesh>,
+    housing: Handle<Mesh>,
+    paint: Handle<StandardMaterial>,
+}
+
 /// Los buses de todas las líneas.
 #[derive(Resource, Default)]
 struct Buses(Vec<BusState>);
@@ -82,9 +92,10 @@ pub struct TrafficPlugin;
 impl Plugin for TrafficPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TrafficConfig>()
+            .add_message::<DistrictAwake>()
             .add_systems(Startup, spawn_traffic)
             .add_systems(FixedUpdate, step_traffic.run_if(crate::diag::ia_encendida))
-            .add_systems(Update, (update_lamps, clear_jams.run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
+            .add_systems(Update, ((stand_lamps, update_lamps).chain(), (circulate, clear_jams).chain().run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
     }
 }
 
@@ -285,13 +296,25 @@ fn spawn_traffic(
     mut materials: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
     root: Option<Res<AssetsRoot>>,
+    districts: Option<Res<Districts>>,
 ) {
+    let parts = districts.as_deref().filter(|d| !d.whole());
     let (mut sims, mut buses, mut taxis) = (Vec::new(), Vec::new(), Vec::new());
     let city = crate::city::current();
     for (i, network) in city.networks.iter().enumerate() {
         let zones = || network.iter().map(|z| &city.zones[*z]);
-        let count = zones().map(|z| cfg.count.filter(|_| !z.is_free()).unwrap_or(z.cars)).sum();
-        let mut sim = TrafficSim::new(LaneGraph::network(city, i), count, cfg.seed.wrapping_add(i as u64));
+        let cars = |z: usize| cfg.count.filter(|_| !city.zones[z].is_free()).unwrap_or(city.zones[z].cars);
+        // Por partes: los que hacen falta donde más coches se juntan. Van y vienen con quien juega
+        // ([`circulate`]).
+        let count = match parts {
+            None => network.iter().map(|z| cars(*z)).sum(),
+            Some(d) => {
+                let own: std::collections::HashSet<usize> = network.iter().copied().collect();
+                network.iter().map(|at| d.around(*at).filter(|z| own.contains(z)).map(cars).sum()).max().unwrap_or(0)
+            }
+        };
+        let near = |l: &Lane| parts.is_none_or(|d| d.is_near(zone_of(l)));
+        let mut sim = TrafficSim::among(LaneGraph::network(city, i), count, cfg.seed.wrapping_add(i as u64), near);
         for near in zones().filter_map(|z| z.streets.as_ref()?.taxi) {
             taxis.extend(add_taxi(&mut sim, near).map(|id| (i, id)));
         }
@@ -412,9 +435,34 @@ fn spawn_traffic(
     let pole_mat = materials.add(Color::srgb(0.25, 0.25, 0.27));
     let lamp = meshes.add(Sphere::new(0.11));
     let housing = meshes.add(Cuboid::new(0.34, 1.15, 0.3));
-    for (sim_idx, sim) in sims.iter().enumerate() {
+    commands.insert_resource(LampKit { pole, lamp, housing, paint: pole_mat });
+    commands.insert_resource(LampMaterials(lamp_mats));
+    commands.insert_resource(Buses(buses));
+    commands.insert_resource(Traffic(sims));
+}
+
+/// Distrito por el que va un carril.
+fn zone_of(l: &Lane) -> usize {
+    crate::city::current().nearest_zone(l.pose_at(l.length / 2.0).0)
+}
+
+/// Pone los semáforos: todos al empezar o, si la ciudad se carga por partes, los de cada distrito cuando
+/// se monta.
+fn stand_lamps(mut commands: Commands, traffic: Res<Traffic>, kit: Res<LampKit>, mats: Res<LampMaterials>, districts: Option<Res<Districts>>, mut awake: MessageReader<DistrictAwake>, mut done: Local<bool>) {
+    let parts = districts.is_some_and(|d| !d.whole());
+    let new: Vec<usize> = awake.read().map(|a| a.0).collect();
+    if if parts { new.is_empty() } else { std::mem::replace(&mut *done, true) } {
+        return;
+    }
+    let LampKit { pole, lamp, housing, paint: pole_mat } = &*kit;
+    let lamp_mats = &mats.0;
+    for (sim_idx, sim) in traffic.0.iter().enumerate() {
         for (ix, inter) in sim.graph.intersections.iter().enumerate() {
             if !inter.signalized {
+                continue;
+            }
+            let zone = inter.approaches.first().map(|l| sim.graph.lane(*l)).map_or(0, |l| crate::city::current().nearest_zone(l.pose_at(l.length).0));
+            if parts && !new.contains(&zone) {
                 continue;
             }
             for (ap, lane) in inter.approaches.iter().enumerate() {
@@ -424,27 +472,28 @@ fn spawn_traffic(
                 let side = [-d[1], d[0]];
                 let off = lamp_offset(&sim.graph, l, crate::city::is_free(Vec3::new(p[0], 0.0, p[1])));
                 let base = crate::city::spot([p[0] + side[0] * off, p[1] + side[1] * off], 0.0);
-                commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5)));
-                commands.spawn((
+                let mut own = Vec::new();
+                own.push(commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5))).id());
+                own.push(commands.spawn((
                     Mesh3d(housing.clone()),
                     MeshMaterial3d(pole_mat.clone()),
                     Transform::from_translation(base + Vec3::Y * 3.15)
                         .looking_to(Vec3::new(-d[0], 0.0, -d[1]), Vec3::Y),
-                ));
+                )).id());
                 for (color, y) in [(2u8, 3.48f32), (1, 3.15), (0, 2.82)] {
-                    commands.spawn((
+                    own.push(commands.spawn((
                         SignalLamp { sim: sim_idx, intersection: ix, approach: ap as u8, color },
                         Mesh3d(lamp.clone()),
                         MeshMaterial3d(lamp_mats[3].clone()),
                         Transform::from_translation(base + Vec3::Y * y + Vec3::new(-d[0], 0.0, -d[1]) * 0.18),
-                    ));
+                    )).id());
+                }
+                for e in own.into_iter().filter(|_| parts) {
+                    commands.entity(e).insert(OfDistrict(zone));
                 }
             }
         }
     }
-    commands.insert_resource(LampMaterials(lamp_mats));
-    commands.insert_resource(Buses(buses));
-    commands.insert_resource(Traffic(sims));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -581,6 +630,77 @@ fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic
         let id = car.id as u32;
         if sim.waiting_s(id) > STUCK_S && unseen(cam, t.translation) && (own || sim.index_of(id).is_some_and(|i| sim.vehicles[i].length < crate::driving::BUS_HALF_M * 2.0)) && sim.relocate(id, at, 70.0) {
             return;
+        }
+    }
+}
+
+/// Hondura (m) a la que esperan los coches apartados, cada uno en su plaza.
+const GARAGE_Y: f32 = -3000.0;
+/// Cada cuánto se reparte el tráfico (s) y cuántos coches se sacan cada vez.
+const CIRCULATE_S: f32 = 0.25;
+const OUT_AT_ONCE: usize = 3;
+
+/// En una ciudad que se carga por partes, el tráfico acompaña a quien juega: hay tantos coches como piden
+/// los distritos montados. El que entra en uno dormido vuelve a salir en otra calle, siempre donde no se
+/// le vea, y el que sobra se aparta. Los autobuses siguen con su línea por toda la ciudad.
+#[allow(clippy::type_complexity)]
+fn circulate(
+    time: Res<Time>,
+    mut wait: Local<f32>,
+    mut traffic: ResMut<Traffic>,
+    districts: Option<Res<Districts>>,
+    mut known: Local<Vec<usize>>,
+    mut zones: Local<Vec<Vec<usize>>>,
+    cam: Query<&Transform, (With<crate::player::MainCamera>, Without<AiCar>)>,
+    mut cars: Query<(&AiCar, &mut Transform, &mut Visibility), (With<Character>, Without<crate::police::PoliceCar>)>,
+) {
+    *wait -= time.delta_secs();
+    let (Some(districts), Ok(cam)) = (districts.filter(|d| !d.whole()), cam.single()) else { return };
+    if *wait > 0.0 {
+        return;
+    }
+    *wait = CIRCULATE_S;
+    let city = crate::city::current();
+    if zones.is_empty() {
+        *zones = traffic.0.iter().map(|s| s.graph.lanes.iter().map(zone_of).collect()).collect();
+    }
+    let now: Vec<usize> = districts.awake().collect();
+    if now != *known {
+        for (sim, zones) in traffic.0.iter_mut().zip(zones.iter()) {
+            sim.set_asleep(|l| !districts.is_awake(zones[l.id.0 as usize]));
+        }
+        *known = now;
+    }
+    // Tampoco al lado de quien juega, aunque mire a otra parte.
+    const APART_M: f32 = 70.0;
+    let hidden = |p: Vec3| unseen(cam, p) && districts.eyes.first().is_none_or(|me| Vec2::from(*me).distance(p.xz()) > APART_M);
+    let suits = |p: [f32; 2]| hidden(crate::city::spot(p, 0.0));
+    for (i, sim) in traffic.0.iter_mut().enumerate() {
+        let wanted: usize = city.networks[i].iter().filter(|z| districts.is_awake(**z)).map(|z| city.zones[*z].cars).sum();
+        let mut going = cars.iter().filter(|c| c.0.sim == i && sim.index_of(c.0.id as u32).is_some()).count();
+        let mut out = OUT_AT_ONCE;
+        for (car, mut t, mut vis) in cars.iter_mut().filter(|c| c.0.sim == i) {
+            let id = car.id as u32;
+            let on = sim.index_of(id).map(|k| sim.vehicles[k].lane);
+            let lost = on.is_some_and(|l| sim.is_asleep(l));
+            match on {
+                Some(_) if (lost || going > wanted) && hidden(t.translation) => {
+                    if going <= wanted && out > 0 && sim.bring_back(id, suits) {
+                        out -= 1;
+                        continue;
+                    }
+                    sim.rest(id);
+                    going -= 1;
+                    t.translation = Vec3::new(id as f32 * 14.0, GARAGE_Y, i as f32 * 14.0);
+                    vis.set_if_neq(Visibility::Hidden);
+                }
+                None if going < wanted && out > 0 && *vis == Visibility::Hidden && sim.bring_back(id, suits) => {
+                    out -= 1;
+                    going += 1;
+                    vis.set_if_neq(Visibility::Inherited);
+                }
+                _ => {}
+            }
         }
     }
 }

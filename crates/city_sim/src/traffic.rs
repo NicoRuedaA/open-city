@@ -159,7 +159,7 @@ pub struct BusStop {
 }
 
 /// Grafo de carriles del distrito.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct LaneGraph {
     pub lanes: Vec<Lane>,
     pub intersections: Vec<Intersection>,
@@ -1028,6 +1028,10 @@ pub struct TrafficSim {
     pub above: Vec<Obstacle>,
     /// Lo que hay dentro de un paso inferior: solo estorba a quien va por debajo.
     pub under: Vec<Obstacle>,
+    /// Carriles de distritos dormidos ([`Self::set_asleep`]). Vacío, ninguno.
+    asleep: Vec<bool>,
+    /// Vehículos apartados ([`Self::rest`]).
+    resting: Vec<Vehicle>,
 }
 
 fn idm(a: f32, v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
@@ -1042,11 +1046,16 @@ fn idm(a: f32, v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
 impl TrafficSim {
     /// `count` vehículos repartidos al azar por los carriles de tramo, separados al menos 15 m.
     pub fn new(graph: LaneGraph, count: usize, seed: u64) -> Self {
+        Self::among(graph, count, seed, |_| true)
+    }
+
+    /// Igual, solo por los carriles que diga `open`.
+    pub fn among(graph: LaneGraph, count: usize, seed: u64, open: impl Fn(&Lane) -> bool) -> Self {
         let mut rng = ChaCha8Rng::seed_from_u64(seed);
-        let road: Vec<LaneId> = graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 12.0).map(|l| l.id).collect();
+        let road: Vec<LaneId> = graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 12.0 && open(l)).map(|l| l.id).collect();
         let mut vehicles: Vec<Vehicle> = Vec::new();
         let mut tries = 0;
-        while vehicles.len() < count && tries < count * 50 {
+        while !road.is_empty() && vehicles.len() < count && tries < count * 50 {
             tries += 1;
             let lane = road[(rng.next_u32() as usize) % road.len()];
             let len = graph.lane(lane).length;
@@ -1059,7 +1068,7 @@ impl TrafficSim {
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
-        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), fixed: Vec::new(), above: Vec::new(), under: Vec::new() }
+        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), fixed: Vec::new(), above: Vec::new(), under: Vec::new(), asleep: Vec::new(), resting: Vec::new() }
     }
 
     /// Índice del vehículo `id` en [`Self::vehicles`].
@@ -1097,8 +1106,9 @@ impl TrafficSim {
         // planta: en la plaza el carril mas cercano puede obligar a dar la
         // vuelta entera al perimetro (visto en la persecucion del MVP GTA).
         let dest = self.nearest_road_point_from(near, under);
+        let ahead = dest.map(|(dl, ..)| self.lengths_to(dl));
         let mut best: Option<(LaneId, f32)> = None;
-        for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0) {
+        for l in self.graph.lanes.iter().filter(|l| self.is_open(l) && l.length > clear + 2.0) {
             let p = l.pose_at(VEHICLE_LENGTH_M).0;
             let d = ((p[0] - near[0]).powi(2) + (p[1] - near[1]).powi(2)).sqrt();
             // Sin vehículos al inicio del carril ni entrando en él desde un cruce.
@@ -1107,15 +1117,8 @@ impl TrafficSim {
             }
             let route = match dest {
                 Some((dl, ds, _)) if dl == l.id && ds >= VEHICLE_LENGTH_M => ds - VEHICLE_LENGTH_M,
-                Some((dl, ds, _)) => match self.shortest_path(l.id, VEHICLE_LENGTH_M, dl) {
-                    Some(path) => {
-                        (l.length - VEHICLE_LENGTH_M)
-                            + path[..path.len().saturating_sub(1)]
-                                .iter()
-                                .map(|id| self.graph.lane(*id).length)
-                                .sum::<f32>()
-                            + ds
-                    }
+                Some((_, ds, _)) => match ahead.as_ref().map(|a| a[l.id.0 as usize]).filter(|a| a.is_finite()) {
+                    Some(between) => (l.length - VEHICLE_LENGTH_M) + between + ds,
                     None => continue,
                 },
                 None => d,
@@ -1137,6 +1140,84 @@ impl TrafficSim {
         if let Some(i) = self.index_of(id) {
             self.vehicles[i].emergency = on;
         }
+    }
+
+    /// Metros de carril que hay entre el final de cada uno y la entrada de `to` por el camino más
+    /// corto (infinito si no se llega).
+    fn lengths_to(&self, to: LaneId) -> Vec<f32> {
+        use std::cmp::Reverse;
+        let lanes = &self.graph.lanes;
+        let mut before = vec![Vec::new(); lanes.len()];
+        for l in lanes {
+            l.next_lanes.iter().for_each(|n| before[n.0 as usize].push(l.id.0));
+        }
+        let mut out = vec![f32::INFINITY; lanes.len()];
+        let mut heap = std::collections::BinaryHeap::new();
+        // Distancias ≥ 0: el orden de los bits de un f32 positivo es el de su valor.
+        for p in &before[to.0 as usize] {
+            out[*p as usize] = 0.0;
+            heap.push(Reverse((0.0f32.to_bits(), *p)));
+        }
+        while let Some(Reverse((bits, u))) = heap.pop() {
+            let d = f32::from_bits(bits);
+            if d > out[u as usize] {
+                continue;
+            }
+            let du = d + lanes[u as usize].length;
+            for p in &before[u as usize] {
+                if du < out[*p as usize] {
+                    out[*p as usize] = du;
+                    heap.push(Reverse((du.to_bits(), *p)));
+                }
+            }
+        }
+        out
+    }
+
+    /// Dice qué carriles son de un distrito dormido. Por ellos se puede seguir pasando, pero no aparece
+    /// nadie ni se busca sitio en ellos.
+    pub fn set_asleep(&mut self, asleep: impl Fn(&Lane) -> bool) {
+        self.asleep = self.graph.lanes.iter().map(asleep).collect();
+    }
+
+    pub fn is_asleep(&self, lane: LaneId) -> bool {
+        self.asleep.get(lane.0 as usize) == Some(&true)
+    }
+
+    /// Carril de tramo de un distrito despierto.
+    fn is_open(&self, l: &Lane) -> bool {
+        l.kind == LaneKind::Road && !self.is_asleep(l.id)
+    }
+
+    /// Aparta el vehículo `id` de la calle hasta que lo saque [`Self::bring_back`].
+    pub fn rest(&mut self, id: u32) {
+        if let Some(i) = self.index_of(id) {
+            let v = self.vehicles[i];
+            self.remove(id);
+            self.resting.push(v);
+        }
+    }
+
+    /// Pone el vehículo `id`, apartado o en marcha, al principio de un carril libre y despierto,
+    /// sacado a suertes entre los que le parezcan bien a `suits` (x, z). `false` si no hay sitio.
+    pub fn bring_back(&mut self, id: u32, suits: impl Fn([f32; 2]) -> bool) -> bool {
+        let Some(v) = self.vehicles.iter().chain(&self.resting).find(|v| v.id == id).copied() else { return false };
+        let start = v.length.max(VEHICLE_LENGTH_M);
+        let clear = start + IDM_S0 + 6.0;
+        let free: Vec<LaneId> = self.graph.lanes.iter().filter(|l| self.is_open(l) && l.length > clear + 2.0 && suits(l.pose_at(start).0)).map(|l| l.id).collect();
+        // Con unos pocos intentos basta: si está todo lleno, ya habrá otra ocasión.
+        for _ in 0..free.len().min(8) {
+            let lane = free[self.rng.next_u32() as usize % free.len()];
+            if self.entry_room(lane, LaneId(u32::MAX)) < clear || self.start_blocked(self.graph.lane(lane)) {
+                continue;
+            }
+            let next = Self::pick(&self.graph, lane, &mut self.rng);
+            self.remove(id);
+            self.resting.retain(|o| o.id != id);
+            self.vehicles.push(Vehicle { lane, s: start, v: 0.0, next, lateral: 0.0, trail: [NOWHERE; 4], ..v });
+            return true;
+        }
+        false
     }
 
     /// Quita el vehículo `id` de la simulación.
@@ -1175,7 +1256,7 @@ impl TrafficSim {
             .graph
             .lanes
             .iter()
-            .filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0 && far(l) >= min_dist_m)
+            .filter(|l| self.is_open(l) && l.length > clear + 2.0 && far(l) >= min_dist_m)
             .filter(|l| self.entry_room(l.id, LaneId(u32::MAX)) >= clear && !self.start_blocked(l))
             .max_by(|a, b| far(a).total_cmp(&far(b)))
             .map(|l| l.id);
@@ -2676,6 +2757,46 @@ mod tests {
 
     /// Se puede acabar en el carril de al lado: nueve metros y el último paso.
     const GOAL_NEAR_M: f32 = 14.0;
+
+    /// La ruta por la que se elige de dónde sale una patrulla es la misma que recorrerá.
+    #[test]
+    fn lengths_to_a_lane_are_those_of_the_shortest_path() {
+        let sim = TrafficSim::new(example(), 0, 1);
+        let to = sim.graph.lanes.iter().find(|l| l.kind == LaneKind::Road).unwrap().id;
+        let all = sim.lengths_to(to);
+        for l in &sim.graph.lanes {
+            let path = sim.shortest_path(l.id, l.length, to).expect("todo está unido");
+            let long: f32 = path[..path.len() - 1].iter().map(|p| sim.graph.lane(*p).length).sum();
+            assert!((all[l.id.0 as usize] - long).abs() < 0.01, "{:?}: {} y {long}", l.id, all[l.id.0 as usize]);
+        }
+    }
+
+    /// Quien se aparta no estorba ni cuenta; al volver sale por un carril despierto.
+    #[test]
+    fn resting_vehicles_come_back_where_the_city_is_awake() {
+        let mut sim = TrafficSim::new(example(), 6, 3);
+        let west = |l: &Lane| l.pose_at(l.length / 2.0).0[0] < 330.0;
+        sim.set_asleep(west);
+        let ids: Vec<u32> = sim.vehicles.iter().map(|v| v.id).collect();
+        ids.iter().for_each(|id| sim.rest(*id));
+        assert!(sim.vehicles.is_empty());
+        for _ in 0..200 {
+            sim.step(1.0 / 64.0, &[]);
+        }
+        for id in &ids {
+            for _ in 0..4000 {
+                if sim.bring_back(*id, |_| true) {
+                    break;
+                }
+                sim.step(1.0 / 64.0, &[]);
+            }
+            let v = sim.vehicles[sim.index_of(*id).expect("ha vuelto")];
+            assert!(!west(sim.graph.lane(v.lane)));
+        }
+        assert_eq!(sim.vehicles.len(), ids.len());
+        assert!(sim.collisions().is_empty());
+        assert!(!sim.bring_back(999, |_| true) && !sim.bring_back(ids[0], |_| false));
+    }
 
     #[test]
     fn stuck_vehicles_can_be_moved_away() {

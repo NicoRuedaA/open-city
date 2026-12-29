@@ -96,13 +96,13 @@ pub fn bounds(hollows: &[Vec<Vec2>]) -> (Vec2, Vec2) {
     (all().reduce(Vec2::min).unwrap_or_default() - 1.0, all().reduce(Vec2::max).unwrap_or_default() + 1.0)
 }
 
-/// Los cuatro rectángulos que rodean la caja `lo`-`hi` hasta `half` metros del origen.
-pub fn frame(lo: Vec2, hi: Vec2, half: f32) -> [(Vec2, Vec2); 4] {
+/// Los cuatro rectángulos que rodean la caja `lo`-`hi` hasta llenar la de fuera, `[x0, z0, x1, z1]`.
+pub fn frame(lo: Vec2, hi: Vec2, [x0, z0, x1, z1]: [f32; 4]) -> [(Vec2, Vec2); 4] {
     [
-        (Vec2::splat(-half), Vec2::new(half, lo.y)),
-        (Vec2::new(-half, hi.y), Vec2::splat(half)),
-        (Vec2::new(-half, lo.y), Vec2::new(lo.x, hi.y)),
-        (Vec2::new(hi.x, lo.y), Vec2::new(half, hi.y)),
+        (Vec2::new(x0, z0), Vec2::new(x1, lo.y)),
+        (Vec2::new(x0, hi.y), Vec2::new(x1, z1)),
+        (Vec2::new(x0, lo.y), Vec2::new(lo.x, hi.y)),
+        (Vec2::new(hi.x, lo.y), Vec2::new(x1, hi.y)),
     ]
 }
 

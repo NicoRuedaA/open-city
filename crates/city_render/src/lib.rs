@@ -114,7 +114,7 @@ impl Plugin for CityRenderPlugin {
                 destruction::cleanup_damage_marks,
             ),
         );
-        app.add_systems(Update, (scenic::dress, scenic::light_rooms, scenic::roll.run_if(resource_exists::<Assets<StandardMaterial>>)));
+        app.add_systems(Update, (scenic::dress, scenic::light_rooms, plaza::show_stand_ins, scenic::roll.run_if(resource_exists::<Assets<StandardMaterial>>)));
         // Antes de unir piezas (PostUpdate, varios fotogramas después de
         // cargar): los grupos se hacen por material.
         app.init_resource::<glass::Panes>().init_resource::<facade_materials::FacadeMaterials>().add_systems(
