@@ -1,9 +1,6 @@
-//! Monta los distritos que se tienen cerca, en una ciudad demasiado grande para tenerla entera
-//! ([`city_stream::districts`] dice cuáles y los quita). Lo de cada uno queda apuntado con
-//! [`OfDistrict`]: calles, decorado, choques, charcos y luces.
-//!
-//! `OC_DISTRITOS=<metros>` cambia la distancia: con `0` se carga entera cualquier ciudad, y con poca
-//! también una pequeña va por partes.
+//! Monta los distritos hechos a mano que se tienen cerca, en cualquier ciudad ([`city_stream::districts`]
+//! dice cuáles y los quita). Lo de cada uno queda apuntado con [`OfDistrict`]: calles, decorado, choques,
+//! charcos y luces.
 
 use crate::city;
 use crate::player::Driving;
@@ -11,23 +8,14 @@ use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
 use avian3d::prelude::{Collider, RigidBody};
 use city_render::plaza::{Kit, Work};
-use city_stream::{on_budget, put_to_sleep, DistrictAwake, Districts, OfDistrict, DISTRICT_LOAD_M};
+use city_stream::{on_budget, put_to_sleep, DistrictAwake, Districts, OfDistrict};
 use std::time::Instant;
 
 /// Distritos de la ciudad abierta, vistos desde donde se empieza.
 pub fn plan(start: Vec3) -> Districts {
-    let load = std::env::var("OC_DISTRITOS").ok().and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(DISTRICT_LOAD_M);
-    let mut districts = split(city::current(), load);
+    let mut districts = Districts::new(city::current().zones.iter().map(|z| [z.rect()[0], z.rect()[1]]).collect());
     districts.eyes = vec![[start.x, start.z]];
     districts
-}
-
-/// Los distritos de una ciudad, que se montan a `load` metros (`0`, siempre). En un municipio con
-/// `territorio/` lo que va por partes es lo de alrededor ([`crate::territory`]): los hechos a mano se
-/// quedan, y el tráfico lo reparte solo uno de los dos sistemas.
-fn split(city: &city::City, load: f32) -> Districts {
-    let load = if load > 0.0 && city.extent.is_none() { load } else { f32::INFINITY };
-    Districts::new(city.zones.iter().map(|z| [z.rect()[0], z.rect()[1]]).collect(), load)
 }
 
 /// Se ponen después de lo que quita y pone edificios, al final del fotograma.
@@ -142,24 +130,11 @@ fn advance(world: &mut World, tools: &mut SystemState<Tools<'static, 'static>>, 
     }
 }
 
-/// Pone la ciudad abierta al empezar: entera o, si va por partes, lo que no es de ningún distrito y el
-/// [`Yard`] que monta los demás. Y el suelo, que está siempre entero.
-pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, assets: &AssetServer, districts: &Districts) {
+/// Pone lo que está siempre: lo que no es de ningún distrito, el [`Yard`] que monta los demás y el suelo.
+pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, assets: &AssetServer) {
     let city = city::current();
-    // Las calles de la cuadrícula las pone el juego; lo demás sale de los ficheros de la ciudad.
-    let mut raised = Vec::new();
-    if districts.whole() {
-        for zone in city.zones.iter().filter(|z| !z.is_free()) {
-            raised.extend(city_render::roads::spawn_district_roads(commands, meshes, materials, assets, zone.coord));
-        }
-        raised.extend(city_render::plaza::spawn_scenery(commands, meshes, materials, assets, city));
-        city_render::weather::spawn_street_puddles(commands, meshes, materials, city, &city.zones);
-    } else {
-        // Demasiado grande: cada distrito, cuando se tiene cerca.
-        let (kit, own) = city_render::plaza::Kit::new(commands, meshes, materials, assets, city, false);
-        raised.extend(own);
-        commands.insert_resource(Yard::new(kit));
-    }
+    let (kit, raised) = Kit::new(commands, meshes, materials, assets, city);
+    commands.insert_resource(Yard::new(kit));
     // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
     let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
     city_physics::spawn_ground_within(commands, city.plain(2000.0), city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows, city.territory.as_deref());
@@ -170,40 +145,5 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
 pub fn spawn_raised(commands: &mut Commands, raised: Vec<(Vec3, Vec3, Quat)>) {
     for (c, size, rot) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Las cuatro ciudades del proyecto caben enteras: para ellas no cambia nada.
-    #[test]
-    fn the_cities_of_the_project_are_loaded_whole() {
-        let mut seen = 0;
-        for id in ["ejemplo", "murcia", "palma", "santander"] {
-            let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades")).join(id);
-            if !root.join("city.toml").is_file() {
-                continue;
-            }
-            let city = city::City::load(&root).unwrap();
-            assert!(split(&city, DISTRICT_LOAD_M).whole(), "{id}");
-            seen += 1;
-        }
-        assert!(seen > 0);
-    }
-
-    /// Palma lleva su propia carga por teselas: por lejos que estén, no se le quitan los distritos hechos
-    /// a mano.
-    #[test]
-    fn a_municipality_keeps_its_own_districts() {
-        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/palma"));
-        let mut city = city::City::load(root).unwrap().whole().unwrap();
-        let mut far = city.zones[0].clone();
-        far.coord.x += 10;
-        city.zones.push(far);
-        assert!(city.extent.is_some() && split(&city, DISTRICT_LOAD_M).whole());
-        city.extent = None;
-        assert!(!split(&city, DISTRICT_LOAD_M).whole(), "sin municipio, sí va por partes");
     }
 }

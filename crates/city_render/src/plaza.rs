@@ -701,25 +701,6 @@ impl Builder<'_, '_, '_> {
     }
 }
 
-/// Monta todo lo que la ciudad tiene colocado, sus calles a mano y lo que se ve a lo lejos.
-/// Devuelve las cajas fijas (centro, tamaño, giro) para la física. Las calles de los distritos en
-/// cuadrícula van aparte ([`crate::roads`]). Para montarla por partes: [`Kit`] y [`Work`].
-pub fn spawn_scenery(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    assets: &AssetServer,
-    city: &City,
-) -> Vec<(Vec3, Vec3, Quat)> {
-    let (mut kit, mut raised) = Kit::new(commands, meshes, materials, assets, city, true);
-    for zone in 0..city.zones.len() {
-        let mut work = Work::new(city, zone);
-        while !work.step(&mut kit, commands, meshes, materials, assets, city, &mut raised) {}
-    }
-    crate::scenic::room_lights(commands, &city.rooms);
-    raised
-}
-
 impl Palette {
     fn new(materials: &mut Assets<StandardMaterial>, assets: &AssetServer) -> Self {
         Self {
@@ -1596,6 +1577,22 @@ mod obstacle_tests {
     use super::*;
     use city_proto::city::{cities_dir, installed};
     use city_sim::traffic::LaneKind;
+
+    /// La ciudad entera de una vez.
+    fn spawn_scenery(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+        assets: &AssetServer,
+        city: &City,
+    ) -> Vec<(Vec3, Vec3, Quat)> {
+        let (mut kit, mut raised) = Kit::new(commands, meshes, materials, assets, city);
+        for zone in 0..city.zones.len() {
+            let mut work = Work::new(city, zone);
+            while !work.step(&mut kit, commands, meshes, materials, assets, city, &mut raised) {}
+        }
+        raised
+    }
 
     #[derive(Resource)]
     struct Which(City);

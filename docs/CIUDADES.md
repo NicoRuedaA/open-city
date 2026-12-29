@@ -371,8 +371,9 @@ El arco de la ciudad de ejemplo sale de un guion de Blender, `tools/ciudades/arc
 - **Un modelo por distrito**, como poco. Cada pieza se monta y se quita con el distrito de su fichero de `scenery/`: un modelo con media ciudad se quedaría en memoria entero.
 - **Lo que se ve de lejos.** Un distrito sin montar se ve como suelo y volúmenes lisos, sacados de sus piezas y de las cajas de `solid` de más de 2,5 m. Si quieres algo mejor, pon en su `scenery/` un modelo sencillo del distrito entero con `stand_in = true`: solo se ve mientras el de verdad no está.
 - `backdrop = true` es fondo y está siempre: úsalo para montes y barrios a los que no se llega.
-- **La gente, los semáforos y el tráfico** van con lo montado. Las calles, las alturas y las rutas se conocen siempre, así que el GPS y los autobuses cruzan toda la ciudad.
-- **Para probarla:** `OC_DISTRITOS=100` monta solo lo que hay a 100 m, y los fallos del borde salen enseguida; `OC_DISTRITOS=0` la carga entera.
+- **La gente, los semáforos y el tráfico** van alrededor de quien juega. Las calles, las alturas y las rutas se conocen siempre, así que el GPS y los autobuses cruzan toda la ciudad.
+- **A qué distancia** se monta cada cosa lo decide el juego, no la ciudad: está en [`data/carga.toml`](../data/LEEME.md).
+- **Para probarla:** copia `data/`, baja las distancias de `carga.toml` en la copia y arranca con `OC_DATA=<la copia>`: los fallos del borde salen enseguida.
 
 ### Casas de tus modelos en las que se entra: `rooms.toml`
 Si la casa y sus muebles son modelos tuyos, el juego necesita saber dónde está la planta y por dónde se pasa:

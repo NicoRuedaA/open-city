@@ -605,11 +605,10 @@ fn build_assets(
     info!("rocketbox: {} identidades listas", cast().identities.len());
 }
 
-/// La gente de paseo, toda de una vez o, en una ciudad que se carga por partes, la de cada distrito
-/// según se monta. La que se duerme con el suyo vuelve a empezar su paseo al despertar.
+/// La gente de paseo de cada distrito hecho a mano, según se monta. La que se duerme con el suyo vuelve a empezar su paseo al despertar.
 fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut routes: ResMut<CrowdRoutes>, districts: Option<Res<Districts>>) {
     let bench = bench_count();
-    let parts = districts.filter(|d| !d.whole() && bench.is_none());
+    let parts = districts.filter(|_| bench.is_none());
     if !state.ready || !crowd_enabled() || (state.crowd_spawned && parts.is_none()) {
         return;
     }
@@ -617,7 +616,8 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
     if let Some(d) = &parts {
         state.peopled.retain(|z| d.is_awake(*z));
         new.extend(d.awake().filter(|z| !state.peopled.contains(z)));
-        if new.is_empty() {
+        // La primera vez hay más que hacer, aunque se empiece lejos de todos.
+        if new.is_empty() && state.crowd_spawned {
             return;
         }
         state.peopled.extend(&new);

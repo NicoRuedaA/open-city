@@ -3,6 +3,9 @@
 //! sigue las calles a [`SPEED`] m/s, como en coche, por el mismo camino cada vez. Deja
 //! `logs/municipio.txt` y dos fotos por sitio, `logs/municipio-<sitio>-*.png`.
 //!
+//! El sitio `vuelta` es otra cosa: llega a la plaza desde lejos, en línea recta y a [`BACK_SPEED`] m/s, para
+//! ver si montar un distrito hecho a mano da tirones.
+//!
 //! `OC_PRUEBA_CASOS=catedral,puerto` visita solo esos sitios. Con `OC_NO_VSYNC=1` mide lo que da de sí.
 
 use crate::city;
@@ -20,7 +23,7 @@ pub fn activa() -> bool {
     *A.get_or_init(|| std::env::var("OC_PRUEBA").is_ok_and(|v| v == "municipio"))
 }
 
-const PLACES: [(&str, [f32; 2]); 7] = [
+const PLACES: [(&str, [f32; 2]); 8] = [
     ("plaza", [384.0, 128.0]),
     ("catedral", [647.0, 1236.0]),
     ("bellver", [-955.0, 3174.0]),
@@ -28,7 +31,13 @@ const PLACES: [(&str, [f32; 2]); 7] = [
     ("platja", [10702.0, -301.0]),
     ("son-moix", [-2188.0, 387.0]),
     ("puerto", [201.0, 2719.0]),
+    (BACK, [1300.0, 128.0]),
 ];
+
+/// La vuelta a la plaza: hasta dónde llega (x) y a qué velocidad.
+const BACK: &str = "vuelta";
+const BACK_TO_X: f32 = 384.0;
+const BACK_SPEED: f32 = 27.8;
 
 /// Segundos que se espera como mucho a que esté todo, que dura la vuelta y que dura el recorrido.
 const LOAD_S: f32 = 25.0;
@@ -275,6 +284,17 @@ pub fn probar(
                 c.report(&format!("{name}, parado y mirando alrededor"));
                 c.note(true, &format!("{name}: {} entidades ({} mallas, {} de casas abiertas, {} cuerpos), {} coches con conductor", all.iter().len(), meshes.iter().len(), pieces.iter().len(), bodies.iter().len(), cars.iter().len()));
                 c.go(Step::Drive, now);
+            }
+        }
+        Step::Drive if name == BACK => {
+            let on = x - BACK_SPEED * took;
+            put(city::spot([on, z], 0.0));
+            cam.yaw = std::f32::consts::FRAC_PI_2;
+            if on < BACK_TO_X {
+                c.report(&format!("{name} a la plaza desde {:.0} m, a {BACK_SPEED:.0} m/s", x - BACK_TO_X));
+                photo(&mut commands, &format!("{name}-2"));
+                c.place += 1;
+                c.step = Step::Arrive;
             }
         }
         Step::Drive => {

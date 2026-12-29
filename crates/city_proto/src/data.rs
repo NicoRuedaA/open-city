@@ -49,8 +49,6 @@ trait Check {
 pub struct Loading {
     #[serde(rename = "cuadrados")]
     pub squares: Squares,
-    #[serde(rename = "barrios")]
-    pub districts: DistrictLoading,
     #[serde(rename = "coches")]
     pub cars: CarLoading,
     #[serde(rename = "gente")]
@@ -69,13 +67,6 @@ pub struct Squares {
     /// Hasta aquí los bultos llevan las copas de los árboles.
     #[serde(rename = "copas")]
     pub crowns: f32,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DistrictLoading {
-    #[serde(rename = "montar")]
-    pub built: Band,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -102,7 +93,7 @@ pub struct PeopleLoading {
 impl Check for Loading {
     fn check(&self) -> Result<(), String> {
         let s = &self.squares;
-        for (what, b) in [("cuadrados.completo", s.near), ("cuadrados.ligero", s.mid), ("cuadrados.bulto", s.far), ("barrios.montar", self.districts.built), ("coches.alrededor", self.cars.around), ("coches.aparcados", self.cars.parked)] {
+        for (what, b) in [("cuadrados.completo", s.near), ("cuadrados.ligero", s.mid), ("cuadrados.bulto", s.far), ("coches.alrededor", self.cars.around), ("coches.aparcados", self.cars.parked)] {
             b.check(what)?;
         }
         ordered("cuadrados", "completo", s.near.off, "ligero", s.mid.on)?;

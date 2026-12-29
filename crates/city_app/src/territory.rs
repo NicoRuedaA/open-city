@@ -28,7 +28,7 @@ use city_render::lawn::LawnMaterial;
 use city_render::territory::ground::{self, Slope};
 use city_render::territory::{props, shells, trees, Layer, Skin, Skins};
 use city_sim::ParcelSim;
-use city_stream::{CatalogEntry, LayerPart, LayerReady, LoadedParcels, ParcelCatalog, ParcelLayer, ParcelLayerRoot, ParcelStateCache, UnloadParcel, ViewerPos};
+use city_stream::{level_at, CatalogEntry, Districts, LayerPart, LayerReady, Level, LoadedParcels, ParcelCatalog, ParcelLayer, ParcelLayerRoot, ParcelStateCache, UnloadParcel, ViewerPos};
 use city_types::{ParcelId, ParcelPlacement};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
@@ -42,14 +42,6 @@ static FILES: LazyLock<Dir> = LazyLock::new(Dir::default);
 /// Fuente de ficheros [`HOUSES`]. Va antes que los complementos del motor.
 pub fn source() -> AssetSourceBuilder {
     AssetSourceBuilder::new(|| Box::new(MemoryAssetReader { root: FILES.clone() }) as Box<dyn ErasedAssetReader>)
-}
-
-/// Lo que se pone de una tesela.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-enum Level {
-    Far,
-    Mid,
-    Near,
 }
 
 /// De un fotograma a otro nadie anda ni conduce tanto (m).
@@ -320,7 +312,7 @@ pub struct Outskirts {
     far: HashMap<(i32, i32), (Option<Entity>, u16)>,
     /// Teselas que no son del territorio (los distritos a mano): el relieve lejano tampoco las tapa.
     by_hand: HashSet<TileId>,
-    looked_from: Option<Vec2>,
+    looked_from: Vec<[f32; 2]>,
 }
 
 impl Outskirts {
@@ -372,7 +364,7 @@ impl Plugin for TerritoryPlugin {
         let Some(territory) = crate::city::current().territory.clone() else { return };
         app.insert_resource(city_physics::Outskirts(territory.clone()));
         let by_hand = crate::city::current().zones.iter().map(|z| (z.coord.x, z.coord.z)).collect();
-        app.insert_resource(Outskirts { territory, slots: HashMap::new(), entering: VecDeque::new(), leaving: Vec::new(), lots: BTreeMap::new(), dropped: Vec::new(), far: HashMap::new(), by_hand, looked_from: None });
+        app.insert_resource(Outskirts { territory, slots: HashMap::new(), entering: VecDeque::new(), leaving: Vec::new(), lots: BTreeMap::new(), dropped: Vec::new(), far: HashMap::new(), by_hand, looked_from: Vec::new() });
         app.add_systems(Startup, prepare)
             .add_systems(PostStartup, (first_ground, bridges))
             .add_systems(Update, (choose, collect, enter, far_relief, rebuild_shells).chain())
@@ -437,32 +429,23 @@ fn first_ground(mut out: ResMut<Outskirts>, player: Query<&Transform, With<Playe
     }
 }
 
-/// Qué nivel le toca a una tesela a `d` metros, si ahora lleva `now`.
-fn wanted(d: f32, now: Option<Level>) -> Option<Level> {
-    let far = &loading().squares;
-    [(far.near, Level::Near), (far.mid, Level::Mid), (far.far, Level::Far)].into_iter().find(|(r, l)| r.holds(d, now >= Some(*l))).map(|(_, l)| l)
-}
-
 /// Encarga las teselas que hacen falta, las más cercanas primero, y quita las que sobran.
-fn choose(mut out: ResMut<Outskirts>, viewer: Res<ViewerPos>, player: Query<&Transform, With<PlayerCharacter>>) {
+fn choose(mut out: ResMut<Outskirts>, around: Res<Districts>) {
     let out = &mut *out;
-    let eye = Vec2::new(viewer.0[0] as f32, viewer.0[2] as f32);
     let busy = out.slots.values().filter(|s| s.making.is_some()).count();
     // Con la cámara quieta y todo puesto no hay nada que mirar.
-    if busy >= MAKING || (busy == 0 && out.entering.is_empty() && out.looked_from.is_some_and(|p| p.distance(eye) < 2.0)) {
+    let still = || out.looked_from.len() == around.eyes.len() && out.looked_from.iter().zip(&around.eyes).all(|(a, b)| Vec2::from(*a).distance(Vec2::from(*b)) < 2.0);
+    if around.eyes.is_empty() || busy >= MAKING || (busy == 0 && out.entering.is_empty() && still()) {
         return;
     }
-    let body = player.single().ok().map(|t| t.translation.xz());
-    // Lo que hay bajo los pies hace falta aunque la cámara esté en otra parte.
-    let far = |id: TileId| body.map_or(f32::MAX, |b| if gap(id, b) < 60.0 { 0.0 } else { f32::MAX }).min(gap(id, eye));
+    let far = |id: TileId| around.gap(corner(id).xz().into());
     let mut todo: Vec<(f32, TileId, Level)> = Vec::new();
     let mut gone = Vec::new();
     let reach = (loading().squares.far.off / TILE_M) as i32 + 1;
-    let (cx, cz) = tile_at(eye.x, eye.y);
-    let near_body = body.map(|b| tile_at(b.x, b.y));
-    let ids: HashSet<TileId> = (cx - reach..=cx + reach)
-        .flat_map(|x| (cz - reach..=cz + reach).map(move |z| (x, z)))
-        .chain(near_body.into_iter().flat_map(|(x, z)| (-1..=1).flat_map(move |a| (-1..=1).map(move |b| (x + a, z + b)))))
+    let from: HashSet<TileId> = around.eyes.iter().map(|p| tile_at(p[0], p[1])).collect();
+    let ids: HashSet<TileId> = from
+        .into_iter()
+        .flat_map(|(cx, cz)| (cx - reach..=cx + reach).flat_map(move |x| (cz - reach..=cz + reach).map(move |z| (x, z))))
         .filter(|id| out.territory.has(*id))
         .chain(out.slots.keys().copied())
         .collect();
@@ -470,7 +453,7 @@ fn choose(mut out: ResMut<Outskirts>, viewer: Res<ViewerPos>, player: Query<&Tra
         let d = far(id);
         let slot = out.slots.get(&id);
         let now = slot.and_then(|s| s.entering.or(s.making.as_ref().map(|m| m.0)).or(s.shown.as_ref().map(|s| s.level)));
-        match wanted(d, now) {
+        match level_at(d, now) {
             Some(l) if now != Some(l) => {
                 // Mientras una se hace o entra, se espera: luego se mira otra vez.
                 if slot.is_none_or(|s| s.making.is_none() && s.entering.is_none()) && !(l < Level::Near && holds_houses(&out.lots, id)) {
@@ -487,7 +470,7 @@ fn choose(mut out: ResMut<Outskirts>, viewer: Res<ViewerPos>, player: Query<&Tra
         }
     }
     if todo.is_empty() {
-        out.looked_from = Some(eye);
+        out.looked_from.clone_from(&around.eyes);
         return;
     }
     todo.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1068,16 +1051,6 @@ fn light_lamps(time: Res<Time>, mut wait: Local<f32>, out: Res<Outskirts>, viewe
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn levels_hold_on_a_little_before_changing() {
-        assert_eq!(wanted(0.0, None), Some(Level::Near));
-        assert_eq!(wanted(170.0, None), Some(Level::Mid));
-        assert_eq!(wanted(170.0, Some(Level::Near)), Some(Level::Near));
-        assert_eq!(wanted(500.0, Some(Level::Mid)), Some(Level::Mid));
-        assert_eq!(wanted(500.0, Some(Level::Far)), Some(Level::Far));
-        assert_eq!(wanted(9000.0, Some(Level::Far)), None);
-    }
 
     #[test]
     fn the_gap_to_a_tile_is_zero_inside() {

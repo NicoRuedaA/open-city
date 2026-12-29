@@ -1,12 +1,12 @@
 //! El decorado, distrito a distrito: lo que comparten todos ([`Kit`]), el montaje por pasos de uno
 //! ([`Work`]) y lo que se ve de los que están dormidos ([`StandIn`]).
 //!
-//! Una ciudad pequeña se monta entera de una vez ([`super::spawn_scenery`]). De una grande, el juego
-//! llama a [`Work::step`] mientras le queda tiempo en el fotograma (`city_stream::districts`).
+//! El juego llama a [`Work::step`] mientras le queda tiempo en el fotograma (`city_stream::districts`).
 
 use super::*;
 use crate::shape::{chance, linear, Shape};
 use bevy::light::NotShadowCaster;
+use city_stream::{level_at, Level};
 use bevy::tasks::{futures::check_ready, AsyncComputeTaskPool, Task};
 
 /// Lo que comparten los distritos: materiales, mallas repetidas y plantas. Se hace una vez y dura toda
@@ -21,10 +21,8 @@ pub struct Kit {
     grime: Option<Handle<StandardMaterial>>,
     openings: Vec<[Point; 4]>,
     layouts: Vec<Layout>,
-    /// Casas en las que se entra de cada distrito, si se cargan por partes.
+    /// Casas en las que se entra de cada distrito.
     rooms: Vec<Vec<usize>>,
-    /// La ciudad se monta entera: no hay distritos dormidos.
-    whole: bool,
 }
 
 /// Modelo de fondo: está siempre, se vea desde donde se vea.
@@ -38,12 +36,12 @@ fn stands_in(p: &Piece) -> bool {
 }
 
 impl Kit {
-    /// Lo que no es de ningún distrito: horizonte, huecos, pasos inferiores, muebles de encargo y, si se
-    /// carga por partes (`whole` a `false`), los modelos de fondo y los sustitutos. Devuelve también sus
+    /// Lo que no es de ningún distrito: horizonte, huecos, pasos inferiores, muebles de encargo, modelos de
+    /// fondo y sustitutos. Devuelve también sus
     /// cajas fijas.
-    pub fn new(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, assets: &AssetServer, city: &City, whole: bool) -> (Self, Vec<(Vec3, Vec3, Quat)>) {
+    pub fn new(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, assets: &AssetServer, city: &City) -> (Self, Vec<(Vec3, Vec3, Quat)>) {
         let mut rooms = vec![Vec::new(); city.zones.len()];
-        for (i, r) in city.rooms.iter().enumerate().filter(|_| !whole) {
+        for (i, r) in city.rooms.iter().enumerate() {
             let mid = [0, 1].map(|k| r.corners.iter().map(|c| c[k]).sum::<f32>() / 4.0);
             rooms[city.nearest_zone(mid)].push(i);
         }
@@ -57,7 +55,6 @@ impl Kit {
             openings: city.holes(),
             layouts: Layout::all(city),
             rooms,
-            whole,
         };
         let mut raised = Vec::new();
         let hollows = kit.layouts.first().map_or(Vec::new(), |l| l.hollows.clone());
@@ -74,7 +71,7 @@ impl Kit {
                 dig(b, h);
             }
             underpass::underpasses(b);
-            for p in city.zones.iter().flat_map(|z| z.pieces()).filter(|p| !whole && always(p)) {
+            for p in city.zones.iter().flat_map(|z| z.pieces()).filter(|p| always(p)) {
                 place(b, p);
             }
         });
@@ -84,9 +81,7 @@ impl Kit {
                 city::Room::KitchenAndBath => crate::interior::spawn_piso_hero(commands, meshes, materials, assets, f),
             }
         }
-        if !whole {
-            kit.stand_ins(commands, meshes, materials, assets, city);
-        }
+        kit.stand_ins(commands, meshes, materials, assets, city);
         (kit, raised)
     }
 
@@ -155,11 +150,14 @@ pub(super) fn model_place<'a>(city: &City, p: &'a Piece) -> Option<(&'a str, Tra
 #[derive(Component)]
 pub(crate) struct StandIn(usize);
 
-/// Se esconde lo de los distritos montados. Uno a medio montar o a medio quitar sigue teniendo el suyo.
+/// Se esconde lo de los distritos montados y lo que queda más lejos que ningún bulto. Uno a medio montar o a
+/// medio quitar sigue teniendo el suyo.
 pub(crate) fn show_stand_ins(districts: Option<Res<city_stream::Districts>>, mut all: Query<(&StandIn, &mut Visibility)>) {
     let Some(districts) = districts.filter(|d| d.is_changed()) else { return };
     for (s, mut vis) in &mut all {
-        vis.set_if_neq(if districts.is_awake(s.0) { Visibility::Hidden } else { Visibility::Inherited });
+        let now = (*vis != Visibility::Hidden).then_some(Level::Far);
+        let shown = !districts.is_awake(s.0) && level_at(districts.distance(s.0), now).is_some();
+        vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
@@ -246,7 +244,6 @@ impl Work {
     #[allow(clippy::too_many_arguments)]
     pub fn step(&mut self, kit: &mut Kit, commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, assets: &AssetServer, city: &City, raised: &mut Vec<(Vec3, Vec3, Quat)>) -> bool {
         let zone = &city.zones[self.zone];
-        let whole = kit.whole;
         let mut next = self.next;
         self.next += 1;
         // Un paso por lo de abajo; el primero que toque se da y se vuelve.
@@ -266,7 +263,7 @@ impl Work {
             return false;
         }
         if let Some(p) = zone.pieces().nth(next) {
-            let skip = stands_in(p) || (!whole && always(p));
+            let skip = stands_in(p) || always(p);
             // Lo que cae en la calzada no se pone; `city_tools validate` dice dónde está.
             if let Some((name, at, margin)) = p.rooted()
                 && let Some(road) = kit.layouts[self.zone].blocked(at.into(), margin)

@@ -186,7 +186,6 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
     mut char_configs: ResMut<Assets<CharacterSchemeConfig>>,
-    districts: Res<city_stream::Districts>,
 ) {
     let budgets = Budgets::from_toml(include_str!("../../city_tools/budgets.toml")).expect("budgets.toml");
     commands.insert_resource(SimConfig {
@@ -198,7 +197,7 @@ fn setup(
         commands.insert_resource(city_app::witness::WitnessConfig(city_sim::witness::PerceptionRadii { sight_m, hearing_m }));
     }
     let city = city::current();
-    city_app::districts::lay_out(&mut commands, &mut meshes, &mut materials, &assets, &districts);
+    city_app::districts::lay_out(&mut commands, &mut meshes, &mut materials, &assets);
     if let Some(c) = &city.file.car {
         spawn_starter_car(&mut commands, &mut meshes, &mut materials, spot(c.at, 1.0), spot(c.towards, 1.0));
     }

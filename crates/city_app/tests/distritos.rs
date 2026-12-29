@@ -165,8 +165,8 @@ fn game(at: Vec3) -> App {
         .add_plugins((city_app::missions::MissionsPlugin, city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, city_app::driving::DrivingPlugin, SavePlugin))
         .add_plugins((city_app::districts::DistrictsPlugin, city_app::traffic::TrafficPlugin, city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, city_app::blast::BlastPlugin))
         .add_systems(Last, city_app::parcel::despawn_retired)
-        .add_systems(Startup, move |mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, assets: Res<AssetServer>, mut cfg: ResMut<Assets<CharacterSchemeConfig>>, districts: Res<Districts>| {
-            city_app::districts::lay_out(&mut commands, &mut meshes, &mut materials, &assets, &districts);
+        .add_systems(Startup, move |mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, assets: Res<AssetServer>, mut cfg: ResMut<Assets<CharacterSchemeConfig>>| {
+            city_app::districts::lay_out(&mut commands, &mut meshes, &mut materials, &assets);
             spawn_player(&mut commands, &mut cfg, at);
             commands.spawn((MainCamera { yaw: 0.0, pitch: 0.0 }, Transform::from_translation(at + Vec3::new(-4.0, 2.0, 0.0)).looking_at(at, Vec3::Y)));
         });
@@ -237,8 +237,8 @@ fn going_back_and_forth_leaves_nothing_behind() {
     let _turn = my_turn();
     let [here, there] = ends();
     let mut app = game(here);
-    assert!(!app.world().resource::<Districts>().whole());
     settle(&mut app);
+    assert!(!is_awake(&app, city::zone(there)), "las dos puntas están demasiado cerca");
     if std::env::var_os("OC_CIUDAD").is_none() {
         let w = app.world_mut();
         assert!(w.query::<&bevy::gltf::GltfMaterialName>().iter(w).count() > 0, "los modelos propios no se cargan");
@@ -383,7 +383,6 @@ fn the_police_come_to_the_edge_and_leave_when_it_sleeps() {
     if std::env::var_os("OC_CIUDAD").is_some() {
         return;
     }
-    // A 60 m del final de lo montado si se está en el distrito 0.
     let here = city::spot([100.0, 137.0], 0.15);
     open();
     let mut app = game(here);
