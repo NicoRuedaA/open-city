@@ -1564,7 +1564,7 @@ fn wardrobe(list: &str) -> std::collections::BTreeMap<String, Vec<String>> {
     serde_json::from_str(list).expect("ropa.json")
 }
 
-/// Con qué generador se ha hecho: lo que git dice que hay en `npcs/generador`.
+/// Con qué generador se ha hecho: el último commit de `npcs`, sin contar esta fábrica.
 fn version(root: &Path) -> String {
     let git = |args: &[&str]| {
         let out = std::process::Command::new("git")
@@ -1577,15 +1577,17 @@ fn version(root: &Path) -> String {
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
     };
-    let Some(tree) = git(&["rev-parse", "HEAD:npcs/generador"]) else {
+    let own = ["--", "npcs", ":!npcs/fabrica"];
+    let last = git(&[&["log", "-1", "--format=%H"][..], &own].concat());
+    let Some(commit) = last.filter(|commit| !commit.is_empty()) else {
         return "sin git".into();
     };
-    let changed =
-        git(&["status", "--porcelain", "--", "npcs/generador"]).is_none_or(|list| !list.is_empty());
+    let changed = git(&[&["status", "--porcelain"][..], &own].concat())
+        .is_none_or(|list| !list.is_empty());
     if changed {
-        format!("{tree} con cambios sin guardar")
+        format!("{commit} con cambios sin guardar")
     } else {
-        tree
+        commit
     }
 }
 
@@ -1618,7 +1620,7 @@ fn main() {
     }
     // La que lleva marcas de verdad se queda en este ordenador: solo se puede
     // usar si lo que se fabrica no va a la carpeta del juego.
-    let closet = root.join("npcs/generador");
+    let closet = root.join("npcs");
     std::fs::create_dir_all(&out).unwrap();
     let game = root.join("assets").canonicalize().expect("assets");
     let mut folders = vec![closet.join("garments")];
@@ -1769,7 +1771,7 @@ mod tests {
     #[test]
     fn clothes_made_elsewhere_suit_their_neighbours() {
         let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let garments = here.join("../generador/garments");
+        let garments = here.join("../garments");
         let closet = Closet::in_folders(&[garments]).unwrap();
         let people = census(27, 4);
         let list = wardrobe(include_str!("../ropa.json"));

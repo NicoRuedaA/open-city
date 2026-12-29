@@ -1,7 +1,7 @@
 # Peatones Rocketbox (Microsoft, MIT)
 
 > Desde el 2026-12-24 la gente de la calle y la policía salen de
-> [`npcs/fabrica`](../../npcs/README.md). De aquí el juego carga solo al
+> [`npcs/fabrica`](../../npcs/fabrica/README.md). De aquí el juego carga solo al
 > jugador (`Male_Adult_04`, o el que diga `OC_PLAYER_IDENTITY`), y la fábrica de
 > personas toma el esqueleto y las animaciones de `Male_Adult_04` y
 > `Female_Adult_03`. Los demás se quedan como opciones para el jugador.
