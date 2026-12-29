@@ -1,4 +1,4 @@
-//! Ajustes de quien juega: calidad, pantalla completa, volumen, ratón, sacudida y cámara de acción.
+//! Ajustes de quien juega: calidad, pantalla completa, volumen, ratón, sacudida, cámara de acción y mira.
 //!
 //! Se guardan en `ajustes.json`, junto a las partidas (`crate::save_files::folder`), un momento
 //! después de cambiarlos. Lo que falte, esté mal escrito o se salga de lo permitido vuelve a su
@@ -15,6 +15,7 @@ use crate::shake::CameraShake;
 use crate::sound::SoundBank;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
+use city_crosshair::{ReticleBehaviour, ReticleColors};
 use city_feel::DriveCamIntensity;
 use serde_json::{json, Value};
 use std::ops::RangeInclusive;
@@ -37,11 +38,30 @@ pub struct Settings {
     pub action_camera: bool,
     /// Intensidad de la cámara de acción (suave / normal / marcada).
     pub action_camera_intensity: DriveCamIntensity,
+    /// Posición en la paleta de `ReticleColors` (tecla `O`).
+    pub crosshair_color: usize,
+    /// Borde oscuro alrededor de la mira.
+    pub crosshair_outline: bool,
+    /// Modo de apertura de la mira (tecla `N`).
+    pub crosshair_style: ReticleBehaviour,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { quality: Quality::High, fullscreen: false, volume: crate::sound::DEFAULT_VOLUME, muted: false, mouse: 1.0, invert_y: false, shake: true, action_camera: true, action_camera_intensity: DriveCamIntensity::Normal }
+        Self {
+            quality: Quality::High,
+            fullscreen: false,
+            volume: crate::sound::DEFAULT_VOLUME,
+            muted: false,
+            mouse: 1.0,
+            invert_y: false,
+            shake: true,
+            action_camera: true,
+            action_camera_intensity: DriveCamIntensity::Normal,
+            crosshair_color: ReticleColors::DEFAULT_INDEX,
+            crosshair_outline: true,
+            crosshair_style: ReticleBehaviour::Dynamic,
+        }
     }
 }
 
@@ -60,6 +80,9 @@ impl Settings {
             "sacudida": self.shake,
             "camara_accion": self.action_camera,
             "camara_accion_intensidad": self.action_camera_intensity.key(),
+            "crosshair_color": ReticleColors::key(self.crosshair_color),
+            "crosshair_outline": self.crosshair_outline,
+            "crosshair_style": self.crosshair_style.key(),
         })
     }
 
@@ -68,6 +91,11 @@ impl Settings {
         let d = Self::default();
         let flag = |k: &str, or: bool| v.get(k).and_then(Value::as_bool).unwrap_or(or);
         let number = |k: &str, range: RangeInclusive<f32>, or: f32| v.get(k).and_then(Value::as_f64).map(|x| x as f32).filter(|x| range.contains(x)).unwrap_or(or);
+        let crosshair_color = match v.get("crosshair_color") {
+            Some(Value::String(s)) => ReticleColors::index_from_key(s).unwrap_or(d.crosshair_color),
+            Some(Value::Number(n)) => n.as_u64().map_or(d.crosshair_color, |i| (i as usize).min(ReticleColors::COUNT - 1)),
+            _ => d.crosshair_color,
+        };
         Self {
             quality: v.get("calidad").and_then(Value::as_str).and_then(Quality::from_key).unwrap_or(d.quality),
             fullscreen: flag("pantalla_completa", d.fullscreen),
@@ -82,6 +110,9 @@ impl Settings {
                 .and_then(Value::as_str)
                 .and_then(DriveCamIntensity::from_key)
                 .unwrap_or(d.action_camera_intensity),
+            crosshair_color,
+            crosshair_outline: flag("crosshair_outline", d.crosshair_outline),
+            crosshair_style: v.get("crosshair_style").and_then(Value::as_str).and_then(ReticleBehaviour::from_key).unwrap_or(d.crosshair_style),
         }
     }
 
@@ -124,6 +155,9 @@ impl Settings {
             shake: pick(self.shake, start.shake, stored.shake),
             action_camera: pick(self.action_camera, start.action_camera, stored.action_camera),
             action_camera_intensity: pick(self.action_camera_intensity, start.action_camera_intensity, stored.action_camera_intensity),
+            crosshair_color: pick(self.crosshair_color, start.crosshair_color, stored.crosshair_color),
+            crosshair_outline: pick(self.crosshair_outline, start.crosshair_outline, stored.crosshair_outline),
+            crosshair_style: pick(self.crosshair_style, start.crosshair_style, stored.crosshair_style),
         }
     }
 
@@ -237,7 +271,20 @@ fn store(settings: Res<Settings>, mut files: ResMut<Files>, time: Res<Time<Real>
 mod tests {
     use super::*;
 
-    const ODD: Settings = Settings { quality: Quality::Low, fullscreen: true, volume: 0.35, muted: true, mouse: 1.7, invert_y: true, shake: false, action_camera: false, action_camera_intensity: DriveCamIntensity::Marked };
+    const ODD: Settings = Settings {
+        quality: Quality::Low,
+        fullscreen: true,
+        volume: 0.35,
+        muted: true,
+        mouse: 1.7,
+        invert_y: true,
+        shake: false,
+        action_camera: false,
+        action_camera_intensity: DriveCamIntensity::Marked,
+        crosshair_color: 3,
+        crosshair_outline: false,
+        crosshair_style: ReticleBehaviour::Hybrid,
+    };
 
     #[test]
     fn roundtrip() {
@@ -288,6 +335,38 @@ mod tests {
         let played = Settings { action_camera: true, ..start };
         assert!(played.to_store(start, stored).action_camera);
         assert_eq!(played.to_store(start, stored).action_camera_intensity, stored.action_camera_intensity);
+    }
+
+    #[test]
+    fn crosshair_options_roundtrip_and_old_files_get_defaults() {
+        assert_eq!(Settings::from_json(&ODD.to_json().to_string()), ODD);
+        // Un `ajustes.json` antiguo (sin claves de mira) arranca con los valores de fábrica.
+        let old = r#"{"calidad":"alta","volumen":0.7,"raton":1.0}"#;
+        let s = Settings::from_json(old);
+        assert_eq!(s.crosshair_color, ReticleColors::DEFAULT_INDEX);
+        assert!(s.crosshair_outline);
+        assert_eq!(s.crosshair_style, ReticleBehaviour::Dynamic);
+
+        let chosen = Settings::from_json(
+            r#"{"crosshair_color":"mint_green","crosshair_outline":false,"crosshair_style":"classic_static"}"#,
+        );
+        assert_eq!(chosen.crosshair_color, 2);
+        assert!(!chosen.crosshair_outline);
+        assert_eq!(chosen.crosshair_style, ReticleBehaviour::ClassicStatic);
+
+        let indexed = Settings::from_json(r#"{"crosshair_color":6,"crosshair_style":"dot_only"}"#);
+        assert_eq!(indexed.crosshair_color, 6);
+        assert_eq!(indexed.crosshair_style, ReticleBehaviour::DotOnly);
+
+        let bad = Settings::from_json(
+            r#"{"crosshair_color":"chartreuse","crosshair_outline":"sí","crosshair_style":"rara"}"#,
+        );
+        assert_eq!(bad.crosshair_color, ReticleColors::DEFAULT_INDEX);
+        assert!(bad.crosshair_outline);
+        assert_eq!(bad.crosshair_style, ReticleBehaviour::Dynamic);
+
+        let clamped = Settings::from_json(r#"{"crosshair_color":99}"#);
+        assert_eq!(clamped.crosshair_color, ReticleColors::COUNT - 1);
     }
 
     #[test]

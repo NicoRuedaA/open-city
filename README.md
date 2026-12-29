@@ -83,6 +83,7 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | `crates/city_proto` | Formatos de ciudades, parcelas, canciones, periódicos y partidas |
 | `crates/city_types` | Tipos básicos compartidos |
 | `crates/city_feel` | Game feel: trauma, hitstop, cámara lenta, curvas, feedbacks, haptics y ondas de choque (sin Bevy) |
+| `crates/city_crosshair` | Mira CS:GO: estilos, apertura, hitmarker y tick sintetizado (sin Bevy) |
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
 | `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
 | `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/fabrica/README.md)). Aparte del espacio de Cargo y con otra licencia |
@@ -100,6 +101,7 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 - [Hoja de ruta](docs/06_HOJA_DE_RUTA.md) y [registro de decisiones](docs/DECISIONES_FASE1.md)
 - [Conducción](docs/CONDUCCION.md) y [aspecto visual](docs/ASPECTO.md)
 - [Game feel (`city_feel`)](docs/FEEL.md): sacudida, hitstop, cámara lenta, post-FX, conmoción, haptics y ondas de choque
+- [Mira CS:GO](docs/MIRA.md): cruz nativa con shader WESL, apertura dinámica, hitmarker y ajustes
 
 ### Aprendizaje
 

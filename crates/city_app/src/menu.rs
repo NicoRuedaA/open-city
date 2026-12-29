@@ -25,6 +25,7 @@ use avian3d::prelude::{Physics, PhysicsTime};
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use city_crosshair::ReticleColors;
 use city_stream::{ActiveChunks, LayerTagged, LoadedParcels, ParcelCatalog, ParcelLayerRoot};
 use std::ops::RangeInclusive;
 
@@ -65,12 +66,28 @@ pub enum Item {
     Shake,
     ActionCamera,
     ActionCameraIntensity,
+    CrosshairColor,
+    CrosshairOutline,
+    CrosshairStyle,
 }
 
 impl Item {
     /// Las de los ajustes se cambian a izquierda y derecha.
     pub fn is_setting(self) -> bool {
-        matches!(self, Item::Quality | Item::Fullscreen | Item::Volume | Item::Mouse | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity)
+        matches!(
+            self,
+            Item::Quality
+                | Item::Fullscreen
+                | Item::Volume
+                | Item::Mouse
+                | Item::InvertY
+                | Item::Shake
+                | Item::ActionCamera
+                | Item::ActionCameraIntensity
+                | Item::CrosshairColor
+                | Item::CrosshairOutline
+                | Item::CrosshairStyle
+        )
     }
 }
 
@@ -115,7 +132,20 @@ impl Menu {
             Some(Screen::Pause) if self.tourist => vec![Resume, Controls, Settings, Quit],
             Some(Screen::Pause) => vec![Resume, Save, Load, Controls, Settings, Quit],
             Some(Screen::Controls) => vec![Back],
-            Some(Screen::Settings) => vec![Quality, Fullscreen, Volume, Mouse, InvertY, Shake, ActionCamera, ActionCameraIntensity, Back],
+            Some(Screen::Settings) => vec![
+                Quality,
+                Fullscreen,
+                Volume,
+                Mouse,
+                InvertY,
+                Shake,
+                ActionCamera,
+                ActionCameraIntensity,
+                CrosshairColor,
+                CrosshairOutline,
+                CrosshairStyle,
+                Back,
+            ],
             Some(Screen::Cities) => (0..self.cities.len()).map(City).chain([Back]).collect(),
         }
     }
@@ -304,6 +334,21 @@ fn input(
                     settings.action_camera_intensity.next()
                 };
             }
+            Item::CrosshairColor => {
+                settings.crosshair_color = if by < 0 {
+                    ReticleColors::previous_index(settings.crosshair_color)
+                } else {
+                    ReticleColors::next_index(settings.crosshair_color)
+                };
+            }
+            Item::CrosshairOutline => settings.crosshair_outline = !settings.crosshair_outline,
+            Item::CrosshairStyle => {
+                settings.crosshair_style = if by < 0 {
+                    settings.crosshair_style.previous()
+                } else {
+                    settings.crosshair_style.next()
+                };
+            }
             _ => {}
         }
     };
@@ -382,7 +427,9 @@ fn input(
             exit.write(AppExit::Success);
         }
         // Intro en el volumen o el ratón no hace nada: van con las flechas o la barra.
-        Some(item @ (Item::Quality | Item::Fullscreen | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity)) => change(&mut menu, item, Change::Step(1)),
+        Some(item @ (Item::Quality | Item::Fullscreen | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity | Item::CrosshairColor | Item::CrosshairOutline | Item::CrosshairStyle)) => {
+            change(&mut menu, item, Change::Step(1))
+        }
         Some(Item::Volume | Item::Mouse) | None => {}
     }
 }
@@ -411,7 +458,6 @@ fn freeze(
     mut was_open: Local<bool>,
     mut virtual_time: ResMut<Time<Virtual>>,
     mut physics_time: ResMut<Time<Physics>>,
-    mut crosshair: Query<&mut Visibility, With<crate::weapon::Crosshair>>,
     mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
     let stop = menu.is_open() && !menu.warming;
@@ -425,11 +471,6 @@ fn freeze(
             physics_time.unpause();
         }
         info!("{}", if stop { "menú abierto: juego parado" } else { "juego en marcha" });
-    }
-    if menu.is_open() {
-        for mut v in &mut crosshair {
-            v.set_if_neq(Visibility::Hidden);
-        }
     }
     if *was_open != menu.is_open() {
         *was_open = menu.is_open();
@@ -640,4 +681,47 @@ mod tests {
         assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Normal);
     }
 
+    #[test]
+    fn keyboard_changes_crosshair_settings() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<Menu>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<Settings>()
+            .add_message::<crate::menu_view::Clicked>()
+            .add_message::<SaveGameRequest>()
+            .add_message::<LoadGameRequest>()
+            .add_systems(Update, input);
+        fn tap(app: &mut App, k: KeyCode) {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(k);
+            app.update();
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset(k);
+        }
+        app.world_mut().resource_mut::<Menu>().open(Screen::Settings);
+        // Calidad, Pantalla, Volumen, Ratón, Invertir, Sacudida, Cámara, Intensidad → Color de la mira.
+        for _ in 0..8 {
+            tap(&mut app, KeyCode::ArrowDown);
+        }
+        assert_eq!(app.world().resource::<Menu>().selected(), Some(Item::CrosshairColor));
+        tap(&mut app, KeyCode::ArrowRight);
+        assert_eq!(app.world().resource::<Settings>().crosshair_color, 1);
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(app.world().resource::<Settings>().crosshair_color, 0);
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::Enter);
+        assert!(!app.world().resource::<Settings>().crosshair_outline);
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::ArrowRight);
+        assert_eq!(
+            app.world().resource::<Settings>().crosshair_style,
+            city_crosshair::ReticleBehaviour::ClassicStatic
+        );
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(
+            app.world().resource::<Settings>().crosshair_style,
+            city_crosshair::ReticleBehaviour::Dynamic
+        );
+    }
 }

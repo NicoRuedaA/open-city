@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/city_types",
     "crates/city_feel",
+    "crates/city_crosshair",
     "crates/city_proto",
     "crates/city_sim",
     "crates/city_stream",
@@ -27,6 +28,7 @@ publish = false
 [workspace.dependencies]
 city_types = { path = "crates/city_types" }
 city_feel = { path = "crates/city_feel" }
+city_crosshair = { path = "crates/city_crosshair" }
 city_proto = { path = "crates/city_proto" }
 city_sim = { path = "crates/city_sim" }
 city_stream = { path = "crates/city_stream" }

@@ -2502,6 +2502,7 @@ dependencies = [
  "bevy",
  "car_effects",
  "car_files",
+ "city_crosshair",
  "city_feel",
  "city_physics",
  "city_procgen",
@@ -2518,6 +2519,10 @@ dependencies = [
  "ureq",
  "webbrowser",
 ]
+
+[[package]]
+name = "city_crosshair"
+version = "0.1.0"
 
 [[package]]
 name = "city_feel"

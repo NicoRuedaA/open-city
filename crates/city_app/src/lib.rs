@@ -12,6 +12,7 @@ pub mod respawn;
 pub mod camera;
 pub mod config;
 pub mod crash;
+pub mod crosshair;
 pub mod diag;
 #[cfg(feature = "perfil")]
 pub mod perfil;
@@ -84,6 +85,7 @@ pub mod prueba_turista;
 pub mod prueba_feel;
 pub mod prueba_prensa;
 pub mod territory;
+pub mod prueba_crosshair;
 pub mod traffic;
 pub mod train;
 pub mod wall_marks;

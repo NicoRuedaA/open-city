@@ -396,9 +396,6 @@ pub struct BulletHit {
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ExplosionSet;
 
-#[derive(Component)]
-pub struct Crosshair;
-
 /// Armas que tienes y su munición: cargador y reserva por arma, y recarga en curso (arma,
 /// segundos que quedan). Se compran en la armería (`crate::shop`).
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -600,7 +597,6 @@ impl Plugin for WeaponPlugin {
             .add_message::<ShotFired>()
             .add_message::<PlayerHurt>()
             .init_resource::<PoliceFire>()
-            .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
                 (
@@ -627,32 +623,6 @@ impl Plugin for WeaponPlugin {
                     .before(TransformSystems::Propagate),
             );
     }
-}
-
-fn spawn_hud(mut commands: Commands) {
-    // Capturas limpias de comparación con foto: `OC_HIDE_HUD=1` (la mira
-    // sigue existiendo para quien la consulta, pero oculta y sin ayuda).
-    commands.spawn((
-        Crosshair,
-        Text::new("+"),
-        TextFont {
-            font_size: bevy::text::FontSize::Px(34.0),
-            ..default()
-        },
-        TextColor(Color::srgb(1.0, 0.85, 0.2)),
-        Node {
-            position_type: PositionType::Absolute,
-            left: Val::Percent(50.0),
-            top: Val::Percent(50.0),
-            margin: UiRect {
-                left: Val::Px(-10.0),
-                top: Val::Px(-22.0),
-                ..default()
-            },
-            ..default()
-        },
-        Visibility::Hidden,
-    ));
 }
 
 /// Armas de Quaternius (CC0, `assets/quaternius/`) colgando de la raíz
@@ -731,7 +701,6 @@ fn update_aiming(
     mut aiming: ResMut<Aiming>,
     mut grip: ResMut<GripState>,
     mut ammo: ResMut<Ammo>,
-    mut crosshair: Query<&mut Visibility, (With<Crosshair>, Without<WeaponGroup>)>,
     mut cam: Query<&mut MainCamera>,
     mut weapons: Query<(&WeaponGroup, &mut Visibility)>,
     player: Query<&Transform, (With<PlayerCharacter>, Without<WeaponGroup>)>,
@@ -778,13 +747,6 @@ fn update_aiming(
             && !grip.unarmed
             && driving.0.is_none()
             && (mouse.pressed(MouseButton::Right) || keys.pressed(KeyCode::KeyR)));
-    if let Ok(mut v) = crosshair.single_mut() {
-        *v = if aiming.0 {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-    }
     // Depuración/capturas: la demo apunta a la fachada objetivo, siempre igual.
     if let Some((target, ..)) = demo && let (Ok(mut c), Ok(pt)) = (cam.single_mut(), player.single()) {
         let dir = target - (pt.translation + Vec3::Y * 1.6);

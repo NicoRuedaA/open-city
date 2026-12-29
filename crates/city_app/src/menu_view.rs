@@ -69,7 +69,7 @@ const GOLD: Color = Color::srgb(1.0, 0.82, 0.2);
 const PANEL: Color = Color::srgba(0.05, 0.07, 0.10, 0.94);
 
 /// A pie, al volante y siempre. Salen de las teclas que lee cada sistema.
-const ON_FOOT: [(&str, &str); 13] = [
+const ON_FOOT: [(&str, &str); 14] = [
     ("W A S D o flechas", "Andar"),
     ("Ratón", "Mirar"),
     ("Rueda", "Acercar o alejar"),
@@ -80,6 +80,7 @@ const ON_FOOT: [(&str, &str); 13] = [
     ("Clic izquierdo", "Dar un puñetazo"),
     ("Clic derecho o R", "Apuntar (de cerca, atracar)"),
     ("Apuntando, clic izq.", "Disparar"),
+    ("O / N", "Color y modo de la mira"),
     ("1 / 2 / 3", "Cambiar de arma"),
     ("4", "Manos vacías"),
     ("T", "Recargar"),
@@ -144,6 +145,9 @@ fn item_label(menu: &Menu, screen: Screen, item: Item) -> String {
         Item::Shake => "Sacudida de cámara  (K)",
         Item::ActionCamera => "Cámara de acción al conducir",
         Item::ActionCameraIntensity => "Intensidad de la cámara",
+        Item::CrosshairColor => "Color de la mira  (O)",
+        Item::CrosshairOutline => "Borde oscuro de la mira",
+        Item::CrosshairStyle => "Comportamiento de la mira  (N)",
     };
     text.into()
 }
@@ -419,6 +423,9 @@ fn paint(
                     Item::Shake => yes(shake.as_ref().map_or(settings.shake, |s| s.enabled)),
                     Item::ActionCamera => yes(settings.action_camera),
                     Item::ActionCameraIntensity => settings.action_camera_intensity.label().into(),
+                    Item::CrosshairColor => city_crosshair::ReticleColors::label(settings.crosshair_color).into(),
+                    Item::CrosshairOutline => yes(settings.crosshair_outline),
+                    Item::CrosshairStyle => settings.crosshair_style.label().into(),
                     _ => String::new(),
                 },
                 TEXT,
@@ -451,6 +458,9 @@ fn help(item: Item, settings: &Settings) -> &'static str {
         Item::Shake => "La imagen tiembla con las explosiones.",
         Item::ActionCamera => "Cámara dinámica al conducir: FOV, frenada, derrape y cambios.",
         Item::ActionCameraIntensity => "Cuánto se mueve la cámara de acción: suave, normal o marcada.",
+        Item::CrosshairColor => "Color de la cruz al apuntar. O lo cambia.",
+        Item::CrosshairOutline => "Borde oscuro alrededor de la cruz para fondos claros.",
+        Item::CrosshairStyle => "Dinámica abre al disparar y moverse; fija no se mueve.",
         _ => "",
     }
 }

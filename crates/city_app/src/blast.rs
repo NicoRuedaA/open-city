@@ -933,7 +933,7 @@ fn shatter(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3, spe
                 color,
                 seed,
             },
-            Transform::from_translation(pos).with_rotation(t.rotation * Quat::from_rotation_y(r(4) * 6.28)),
+            Transform::from_translation(pos).with_rotation(t.rotation * Quat::from_rotation_y(r(4) * std::f32::consts::TAU)),
             Visibility::default(),
             RigidBody::Dynamic,
             Collider::cuboid(size.x * 0.92, size.y * 0.92, size.z * 0.92),
