@@ -10,6 +10,7 @@
 
 mod blast;
 mod curves;
+mod drive_cam;
 mod feedbacks;
 mod haptics;
 mod runtime;
@@ -20,6 +21,7 @@ pub use blast::{
     radius_falloff,
 };
 pub use curves::{BakedCurve, FeelCurveKind, eval_curve};
+pub use drive_cam::{DriveCamFrame, DriveCamInput, DriveCamIntensity, DriveCamera};
 pub use feedbacks::{FeelFeedback, FeelFeedbackKind, FeelPlayContext, FeelSequence, PRESET_NAMES};
 pub use haptics::{
     HapticCue, HapticCueSpec, HapticPrimitive, HapticStep, PadFamily, build_pad_pattern,

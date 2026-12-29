@@ -33,6 +33,12 @@ Game feel unificado en Rust + Bevy sobre el núcleo puro `city_feel`, con un sol
   (`warp_oneshot_pitch` con `AudioSink::set_speed`), así un sonido empezado durante un hitstop no se
   queda grave al acabar; el motor y el derrape también multiplican su tono por `audio_pitch_scale`,
   y el zumbido de oído usa el mismo mecanismo.
+- **Cámara de acción al conducir** (`city_feel::DriveCamera`): seguimiento con inercia, FOV que
+  sube con velocidad/aceleración/nitro y baja al frenar, acercamiento y rigidez al frenar («pegarse
+  detrás»), balanceo y desplazamiento lateral en curva/derrape, vibración breve al cambiar de marcha
+  y rumor de velocidad. Se ajusta en Ajustes (`Cámara de acción` Sí/No e `Intensidad` Suave/Normal/
+  Marcada) y se puede apagar con `OC_CAMARA_ACCION=0`; al apagarla vuelve la cámara de conducción
+  clásica. Los clics de mando del cambio de marcha siguen en `collect_driving_cues`.
 - **Haptics de mando**: tabla `HapticCue` con patrones por familia de mando (genérico, PlayStation,
   Switch), ritmo mínimo por cue y global (25 ms), atenuación por distancia y pulsos programados que
   toman precedencia sobre el zumbido continuo. Se envían a Bevy con `GamepadRumbleRequest`
@@ -59,6 +65,35 @@ acumulan deriva y funciona en tercera persona, apuntado, conducción y cámara l
 El reloj entra como factor multiplicativo (`relative_speed` y paso fijo) sin pisar la cámara lenta
 de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del menú.
 
+## Cámara de acción al conducir
+
+- **Núcleo puro** (`crates/city_feel/src/drive_cam.rs`): `DriveCamera::step(&DriveCamInput) ->
+  DriveCamFrame` con muelles `FloatSpring`; sin Bevy, determinista y reutilizable desde fuera.
+  Escala distancias/altura con el tamaño del vehículo y la velocidad con `max_speed_ms`.
+- **FOV**: parte de 58° en reposo; sube con la velocidad normalizada, el gas/aceleración y el nitro
+  (hasta ~75–88° según intensidad) y baja unos grados al frenar.
+- **Frenada**: con freno de servicio yendo hacia delante (no en marcha atrás ni con freno de mano)
+  la cámara se acerca hasta un 22 % (Normal), baja el foco, estrecha el FOV y endurece el
+  seguimiento del rumbo; al soltar vuelve con muelle. El freno de mano/derrape no activa el
+  acercamiento: abre la vista y acompaña el deslizamiento.
+- **Curvas y derrape**: yaw con retardo (inercia) y mirada sesgada hacia dirección/derrape, con
+  `roll` y desplazamiento lateral acotados.
+- **Cambio de marcha**: pulso de ~0,16–0,20 s con tirón de FOV/altura y vibración de pitch/roll
+  escalada por RPM y carga; al subir y al bajar cambia de signo/duración. En `feel.rs` el mismo
+  cambio dispara un pulso corto de haptics; a baja velocidad, marcha atrás o con `Sacudida`
+  apagada no se dispara. El FOV sostenido del nitro lo lleva la cámara (Feel mantiene trauma,
+  blur radial y haptics de entrada).
+- **Rumor de velocidad**: microvibración continua por encima de ~80 km/h, solo con `grounded` y
+  `Sacudida` activa.
+- **Integración** (`player.rs`): rama de conducción de `third_person_camera`; conserva órbita
+  manual con ratón (que vuelve sola tras ~0,85 s), zoom con rueda, colisión con `Obstacles::place`
+  y `see_through`. La cámara a pie/ADS no cambia. `dt` real acotado para no volverse gelatinosa
+  durante la cámara lenta `C`.
+- **Ajustes**: `camara_accion` (Sí/No, por defecto Sí) y `camara_accion_intensidad`
+  (`suave`/`normal`/`marcada`, por defecto `normal`) en `ajustes.json`; variables de arranque
+  `OC_CAMARA_ACCION=0` y `OC_CAMARA_INTENSIDAD=...`. Con `OC_FEEL=0` o la cámara apagada se usa la
+  cámara de conducción clásica.
+
 ## Controles y variables
 
 | Tecla o variable | Qué hace |
@@ -70,6 +105,8 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
 | `OC_FEEL_HAPTICS=0` | Apaga la vibración de mando |
 | `OC_REDUCE_FLASHES=1` | Reduce la intensidad de los destellos de pantalla (accesibilidad) |
 | `OC_FEEL_BLOOM=0` | Apaga la dispersión de tiro por ráfaga |
+| Ajustes → Cámara de acción / Intensidad | Enciende/apaga la cámara de acción y elige Suave/Normal/Marcada |
+| `OC_CAMARA_ACCION=0`, `OC_CAMARA_INTENSIDAD=suave\|normal\|marcada` | Fija la cámara de acción para ese arranque |
 | `OC_PRUEBA=feel OC_TITULO=0` | Ejecuta la prueba automática completa: deja `logs/feel.txt` y `logs/feel-*.png` y sale |
 
 Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, intensity }` y
@@ -108,7 +145,8 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
 ## Pruebas
 
 - `cargo test -p city_feel`: comprobaciones numéricas de referencia, curvas, muelles
-  independientes de FPS, prioridad de hitstop y tokens, cooldown, post-FX, haptics y ondas.
+  independientes de FPS, prioridad de hitstop y tokens, cooldown, post-FX, haptics, ondas y
+  cámara de acción de conducción (FOV, frenada, derrape, cambios de marcha, intensidad y FPS).
 - `cargo test -p city_app --lib feel`: restauración limpia de cámara, composición del reloj,
   inserción/eliminación del material post-FX y paso bajo de conmoción (bypass transparente y atenuación).
 - `OC_PRUEBA=feel OC_TITULO=0 ./target/release/open-city`: verificación en juego real con capturas.

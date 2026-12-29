@@ -730,7 +730,7 @@ fn collect_driving_cues(
     if let Some((v, vel)) = car {
         if shake_on {
             if v.nitro_on && !track.prev_nitro {
-                feel.runtime.add_fov_kick(4.2);
+                // El FOV sostenido del nitro lo lleva la cámara de acción; aquí queda el golpe de cámara.
                 feel.runtime.add_recoil_kick(-0.01, 0.0);
                 feel.runtime.add_trauma(0.12);
                 feel.runtime.trigger_haptic(0.2, 0.5, 0.14, 0.0);
@@ -745,9 +745,17 @@ fn collect_driving_cues(
                     &basis,
                 );
             }
-            if v.gear != track.prev_gear && v.speed_ms.abs() > 8.0 {
-                feel.runtime.add_recoil_kick(0.004, 0.0);
-                feel.runtime.add_trauma(0.025);
+            // Cambio de marcha: pulso de mando; la vibración de cámara la da `DriveCamera`.
+            if v.gear != track.prev_gear && track.prev_gear > 0 && v.gear > 0 && v.speed_ms.abs() > 6.0 {
+                let load = 0.55 + 0.45 * v.rpm.clamp(0.0, 1.0);
+                let up = v.gear > track.prev_gear;
+                let strength = load * if up { 0.72 } else { 0.95 };
+                feel.runtime.trigger_haptic(
+                    0.16 * strength,
+                    0.05 + 0.06 * strength,
+                    0.09 + 0.05 * strength,
+                    0.0,
+                );
             }
             // Vibración suave de neumáticos en derrape rápido (equilibrio bajo, no mareante).
             if v.speed_ms.abs() > 14.0 && v.drift > 0.25 {

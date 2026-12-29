@@ -1,9 +1,9 @@
-//! Ajustes de quien juega: calidad, pantalla completa, volumen, ratón y sacudida.
+//! Ajustes de quien juega: calidad, pantalla completa, volumen, ratón, sacudida y cámara de acción.
 //!
 //! Se guardan en `ajustes.json`, junto a las partidas (`crate::save_files::folder`), un momento
 //! después de cambiarlos. Lo que falte, esté mal escrito o se salga de lo permitido vuelve a su
 //! valor de fábrica sin tocar lo demás. Los modos automáticos (`crate::modes`) ni los leen ni los
-//! escriben, salvo que se les dé una carpeta con `OC_SAVES`. Lo que se fije con una variable (`OC_VOLUME`, `OC_MUTE`, `OC_SACUDIDA`, `OC_CALIDAD`)
+//! escriben, salvo que se les dé una carpeta con `OC_SAVES`. Lo que se fije con una variable (`OC_VOLUME`, `OC_MUTE`, `OC_SACUDIDA`, `OC_CALIDAD`, `OC_CAMARA_ACCION`, `OC_CAMARA_INTENSIDAD`)
 //! vale para esa vez y no se guarda, salvo que se cambie jugando.
 //!
 //! El volumen y la sacudida viven donde siempre ([`SoundBank`], [`CameraShake`]) porque también se
@@ -15,6 +15,7 @@ use crate::shake::CameraShake;
 use crate::sound::SoundBank;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
+use city_feel::DriveCamIntensity;
 use serde_json::{json, Value};
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
@@ -32,11 +33,15 @@ pub struct Settings {
     pub mouse: f32,
     pub invert_y: bool,
     pub shake: bool,
+    /// Cámara de acción al conducir (si no, la cámara de conducción clásica).
+    pub action_camera: bool,
+    /// Intensidad de la cámara de acción (suave / normal / marcada).
+    pub action_camera_intensity: DriveCamIntensity,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { quality: Quality::High, fullscreen: false, volume: crate::sound::DEFAULT_VOLUME, muted: false, mouse: 1.0, invert_y: false, shake: true }
+        Self { quality: Quality::High, fullscreen: false, volume: crate::sound::DEFAULT_VOLUME, muted: false, mouse: 1.0, invert_y: false, shake: true, action_camera: true, action_camera_intensity: DriveCamIntensity::Normal }
     }
 }
 
@@ -53,6 +58,8 @@ impl Settings {
             "raton": short(self.mouse),
             "invertir_vertical": self.invert_y,
             "sacudida": self.shake,
+            "camara_accion": self.action_camera,
+            "camara_accion_intensidad": self.action_camera_intensity.key(),
         })
     }
 
@@ -69,6 +76,12 @@ impl Settings {
             mouse: number("raton", MOUSE_RANGE, d.mouse),
             invert_y: flag("invertir_vertical", d.invert_y),
             shake: flag("sacudida", d.shake),
+            action_camera: flag("camara_accion", d.action_camera),
+            action_camera_intensity: v
+                .get("camara_accion_intensidad")
+                .and_then(Value::as_str)
+                .and_then(DriveCamIntensity::from_key)
+                .unwrap_or(d.action_camera_intensity),
         }
     }
 
@@ -87,6 +100,10 @@ impl Settings {
             volume: env("OC_VOLUME").and_then(|v| v.parse::<f32>().ok()).map_or(stored.volume, |v| v.clamp(0.0, 1.0)),
             muted: stored.muted || std::env::var_os("OC_MUTE").is_some(),
             shake: env("OC_SACUDIDA").map_or(stored.shake, |v| v != "0"),
+            action_camera: env("OC_CAMARA_ACCION").map_or(stored.action_camera, |v| v != "0"),
+            action_camera_intensity: env("OC_CAMARA_INTENSIDAD")
+                .and_then(|v| DriveCamIntensity::from_key(&v))
+                .unwrap_or(stored.action_camera_intensity),
             ..stored
         };
         Files { path, stored, start }
@@ -105,6 +122,8 @@ impl Settings {
             mouse: self.mouse,
             invert_y: self.invert_y,
             shake: pick(self.shake, start.shake, stored.shake),
+            action_camera: pick(self.action_camera, start.action_camera, stored.action_camera),
+            action_camera_intensity: pick(self.action_camera_intensity, start.action_camera_intensity, stored.action_camera_intensity),
         }
     }
 
@@ -218,7 +237,7 @@ fn store(settings: Res<Settings>, mut files: ResMut<Files>, time: Res<Time<Real>
 mod tests {
     use super::*;
 
-    const ODD: Settings = Settings { quality: Quality::Low, fullscreen: true, volume: 0.35, muted: true, mouse: 1.7, invert_y: true, shake: false };
+    const ODD: Settings = Settings { quality: Quality::Low, fullscreen: true, volume: 0.35, muted: true, mouse: 1.7, invert_y: true, shake: false, action_camera: false, action_camera_intensity: DriveCamIntensity::Marked };
 
     #[test]
     fn roundtrip() {
@@ -246,6 +265,29 @@ mod tests {
         assert_eq!(played.to_store(start, stored), Settings { volume: 0.9, mouse: 2.0, ..stored });
         let unmuted_and_back = Settings { muted: false, ..start };
         assert!(!unmuted_and_back.to_store(start, stored).muted);
+    }
+
+    #[test]
+    fn action_camera_options_roundtrip_and_old_files_get_defaults() {
+        let old = r#"{"calidad":"alta","volumen":0.7,"raton":1.0}"#;
+        let s = Settings::from_json(old);
+        assert!(s.action_camera);
+        assert_eq!(s.action_camera_intensity, DriveCamIntensity::Normal);
+
+        let chosen = Settings::from_json(r#"{"camara_accion":false,"camara_accion_intensidad":"marcada"}"#);
+        assert!(!chosen.action_camera);
+        assert_eq!(chosen.action_camera_intensity, DriveCamIntensity::Marked);
+
+        let bad = Settings::from_json(r#"{"camara_accion":"no","camara_accion_intensidad":"brutal"}"#);
+        assert!(bad.action_camera);
+        assert_eq!(bad.action_camera_intensity, DriveCamIntensity::Normal);
+
+        let stored = Settings { action_camera: false, ..default() };
+        let start = Settings { action_camera_intensity: DriveCamIntensity::Soft, ..stored };
+        assert_eq!(start.to_store(start, stored), stored);
+        let played = Settings { action_camera: true, ..start };
+        assert!(played.to_store(start, stored).action_camera);
+        assert_eq!(played.to_store(start, stored).action_camera_intensity, stored.action_camera_intensity);
     }
 
     #[test]

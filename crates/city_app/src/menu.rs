@@ -63,12 +63,14 @@ pub enum Item {
     Mouse,
     InvertY,
     Shake,
+    ActionCamera,
+    ActionCameraIntensity,
 }
 
 impl Item {
     /// Las de los ajustes se cambian a izquierda y derecha.
     pub fn is_setting(self) -> bool {
-        matches!(self, Item::Quality | Item::Fullscreen | Item::Volume | Item::Mouse | Item::InvertY | Item::Shake)
+        matches!(self, Item::Quality | Item::Fullscreen | Item::Volume | Item::Mouse | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity)
     }
 }
 
@@ -113,7 +115,7 @@ impl Menu {
             Some(Screen::Pause) if self.tourist => vec![Resume, Controls, Settings, Quit],
             Some(Screen::Pause) => vec![Resume, Save, Load, Controls, Settings, Quit],
             Some(Screen::Controls) => vec![Back],
-            Some(Screen::Settings) => vec![Quality, Fullscreen, Volume, Mouse, InvertY, Shake, Back],
+            Some(Screen::Settings) => vec![Quality, Fullscreen, Volume, Mouse, InvertY, Shake, ActionCamera, ActionCameraIntensity, Back],
             Some(Screen::Cities) => (0..self.cities.len()).map(City).chain([Back]).collect(),
         }
     }
@@ -294,6 +296,14 @@ fn input(
                     let _ = shake.toggle();
                 }
             }
+            Item::ActionCamera => settings.action_camera = !settings.action_camera,
+            Item::ActionCameraIntensity => {
+                settings.action_camera_intensity = if by < 0 {
+                    settings.action_camera_intensity.previous()
+                } else {
+                    settings.action_camera_intensity.next()
+                };
+            }
             _ => {}
         }
     };
@@ -372,7 +382,7 @@ fn input(
             exit.write(AppExit::Success);
         }
         // Intro en el volumen o el ratón no hace nada: van con las flechas o la barra.
-        Some(item @ (Item::Quality | Item::Fullscreen | Item::InvertY | Item::Shake)) => change(&mut menu, item, Change::Step(1)),
+        Some(item @ (Item::Quality | Item::Fullscreen | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity)) => change(&mut menu, item, Change::Step(1)),
         Some(Item::Volume | Item::Mouse) | None => {}
     }
 }
@@ -589,4 +599,45 @@ mod tests {
             app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset(KeyCode::F5);
         }
     }
+
+    #[test]
+    fn keyboard_changes_action_camera_settings() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<Menu>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<Settings>()
+            .add_message::<crate::menu_view::Clicked>()
+            .add_message::<SaveGameRequest>()
+            .add_message::<LoadGameRequest>()
+            .add_systems(Update, input);
+        fn tap(app: &mut App, k: KeyCode) {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(k);
+            app.update();
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset(k);
+        }
+        app.world_mut().resource_mut::<Menu>().open(Screen::Settings);
+        for _ in 0..6 {
+            tap(&mut app, KeyCode::ArrowDown);
+        }
+        assert_eq!(app.world().resource::<Menu>().selected(), Some(Item::ActionCamera));
+        assert!(app.world().resource::<Settings>().action_camera);
+        tap(&mut app, KeyCode::Enter);
+        assert!(!app.world().resource::<Settings>().action_camera);
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert!(app.world().resource::<Settings>().action_camera);
+        tap(&mut app, KeyCode::ArrowDown);
+        assert_eq!(app.world().resource::<Menu>().selected(), Some(Item::ActionCameraIntensity));
+        assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Normal);
+        tap(&mut app, KeyCode::ArrowRight);
+        assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Marked);
+        tap(&mut app, KeyCode::ArrowLeft);
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Soft);
+        tap(&mut app, KeyCode::Enter);
+        assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Normal);
+    }
+
 }

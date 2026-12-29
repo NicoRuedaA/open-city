@@ -14,7 +14,7 @@ use bevy::camera::primitives::Aabb;
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use city_feel::FloatSpring;
+use city_feel::{DriveCamInput, DriveCamera, FloatSpring};
 use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M, FOLIAGE};
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{PortalPart, PortalPartKind, ViewerPos};
@@ -289,8 +289,61 @@ fn show_notices(time: Res<Time>, mut reader: MessageReader<Notice>, mut q: Query
     }
 }
 
+/// Estado de la cámara mientras se conduce (un estado por jugador).
+pub struct DriveRig {
+    camera: DriveCamera,
+    was_driving: bool,
+    action_active: bool,
+    orbit_yaw: f32,
+    orbit_pitch: f32,
+    orbit_idle: f32,
+    reach: Option<f32>,
+    prev_speed_ms: f32,
+}
+
+impl Default for DriveRig {
+    fn default() -> Self {
+        Self {
+            camera: DriveCamera::new(),
+            was_driving: false,
+            action_active: false,
+            orbit_yaw: 0.0,
+            orbit_pitch: 0.0,
+            orbit_idle: 0.0,
+            reach: None,
+            prev_speed_ms: 0.0,
+        }
+    }
+}
+
+impl DriveRig {
+    fn reset(&mut self) {
+        self.camera.reset();
+        self.orbit_yaw = 0.0;
+        self.orbit_pitch = 0.0;
+        self.orbit_idle = 0.0;
+        self.reach = None;
+    }
+}
+
+/// Datos del coche y de Feel que necesita la cámara (agrupados para no pasar
+/// demasiados parámetros al sistema de Bevy).
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct DriveAux<'w, 's> {
+    vehicles: Query<'w, 's, (&'static Transform, &'static VehicleSpec, &'static Vehicle), Without<MainCamera>>,
+    intents: Query<'w, 's, &'static VehicleIntent, Without<MainCamera>>,
+    feel: Option<Res<'w, crate::feel::Feel>>,
+    real: Option<Res<'w, Time<Real>>>,
+}
+
 /// Órbita con el ratón alrededor del personaje. Si algo se
 /// interpone, decide `camera::Obstacles`.
+///
+/// Al conducir usa una cámara de acción (seguimiento con inercia, FOV por
+/// velocidad/aceleración/nitro, frenada que pega la cámara al coche, derrape y
+/// vibración al cambiar de marcha); se puede apagar en Ajustes y vuelve la
+/// cámara de conducción clásica.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn third_person_camera(
     (mode, settings): (Res<CameraMode>, Res<crate::settings::Settings>),
     motion: Res<AccumulatedMouseMotion>,
@@ -303,58 +356,167 @@ pub fn third_person_camera(
     aiming: Res<crate::weapon::Aiming>,
     grip: Res<crate::weapon::GripState>,
     player: Query<(Entity, &Transform), (With<PlayerCharacter>, Without<MainCamera>)>,
-    vehicles: Query<(&Transform, &VehicleSpec, &Vehicle), Without<MainCamera>>,
+    aux: DriveAux,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
     time: Res<Time>,
     mut springs: Local<AimCameraSprings>,
+    mut rig: Local<DriveRig>,
 ) {
     if *mode != CameraMode::ThirdPerson {
         return;
     }
     let Ok((pe, pt)) = player.single() else { return };
-    // Conduciendo: la cámara vuelve detrás del vehículo cuando no se mueve el ratón.
-    if let Some((vt, spec, v)) = driving.0.and_then(|v| vehicles.get(v).ok())
-        && motion.delta == Vec2::ZERO
-        && let Ok((mut c, _, _)) = cam.single_mut()
-    {
-        let f = vt.rotation * Vec3::NEG_Z;
-        // Derrapando mira a medio camino entre el morro y hacia donde va.
-        let slip = if v.speed_ms > 3.0 { v.slip_ms.atan2(v.speed_ms) } else { 0.0 };
-        let target = (-f.x).atan2(-f.z) - slip * 0.5 * v.drift;
-        let diff = (target - c.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-        c.yaw += diff * (1.0 - (-(CAM_FOLLOW_RATE + v.speed_ms.abs() * 0.08) * time.delta_secs()).exp());
-        // En marcha baja poco a poco hasta ir casi a ras del techo.
-        let low = CAM_PITCH_DRIVE - (spec.size_m.y - VehicleSpec::CAR.size_m.y).max(0.0) * 0.08;
-        let rate = ((v.speed_ms.abs() - 4.0) / 12.0).clamp(0.0, 1.0) * 1.6;
-        c.pitch += (low - c.pitch) * (1.0 - (-rate * time.delta_secs()).exp());
-    }
     if *zoom == 0.0 {
         *zoom = 1.0;
     }
     for ev in wheel.read() {
         *zoom = (*zoom * (1.0 - ev.y * 0.08)).clamp(0.45, 2.0);
     }
-    // Apuntando con el lanzamisiles la cámara se aleja y se abre: con
-    // la de rifle/pistola (2,2 m, FOV 0,80) el tubo tapaba la mira.
-    let launcher_aim = aiming.0
-        && driving.0.is_none()
-        && grip.kind == crate::weapon::WeaponKind::Launcher;
-    let (target_e, target_pos, distance) = match driving.0.and_then(|v| Some((v, vehicles.get(v).ok()?))) {
-        Some((v, (vt, spec, car))) => {
-            let extra = spec.size_m - VehicleSpec::CAR.size_m;
-            (v, vt.translation + Vec3::Y * extra.y * 0.5, (CAM_DISTANCE_VEHICLE_M + extra.z * 0.9 + if car.nitro_on { CAM_NITRO_M } else { 0.0 }) * *zoom)
+
+    if let Some(target_e) = driving.0 {
+        let Some((vt, spec, v)) = aux.vehicles.get(target_e).ok() else { return };
+        let Ok((mut c, mut t, mut proj)) = cam.single_mut() else { return };
+        let dt_real = aux.real.as_ref().map_or_else(|| time.delta_secs(), |r| r.delta_secs()).clamp(0.0, 0.05);
+        let use_action = settings.action_camera && aux.feel.as_ref().is_none_or(|f| f.enabled);
+        if !rig.was_driving || rig.action_active != use_action {
+            rig.was_driving = true;
+            rig.action_active = use_action;
+            rig.reset();
+            rig.prev_speed_ms = v.speed_ms;
+            springs.ready = false;
         }
-        None => (
-            pe,
-            pt.translation,
-            if launcher_aim {
-                3.05
-            } else if aiming.0 {
-                2.2
+
+        if use_action {
+            // Órbita manual: el ratón suma offset y, tras un instante quieto, vuelve solo detrás.
+            let grabbed = cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None);
+            if grabbed && motion.delta != Vec2::ZERO {
+                let turn = settings.look(motion.delta);
+                rig.orbit_yaw = (rig.orbit_yaw - turn.x).clamp(-2.6, 2.6);
+                rig.orbit_pitch = (rig.orbit_pitch - turn.y).clamp(-0.85, 0.65);
+                rig.orbit_idle = 0.0;
             } else {
-                CAM_DISTANCE_M * *zoom
-            },
-        ),
+                rig.orbit_idle += dt_real;
+                if rig.orbit_idle > 0.85 {
+                    let k = 1.0 - (-dt_real * 3.2).exp();
+                    rig.orbit_yaw += -rig.orbit_yaw * k;
+                    rig.orbit_pitch += -rig.orbit_pitch * k;
+                }
+            }
+            let f = vt.rotation * Vec3::NEG_Z;
+            let heading_yaw = (-f.x).atan2(-f.z);
+            let intent = aux.intents.get(target_e).ok();
+            let (throttle, steer) = intent.map_or((0.0, 0.0), |i| (i.throttle.clamp(-1.0, 1.0), i.steer.clamp(-1.0, 1.0)));
+            let handbrake = intent.is_some_and(|i| i.handbrake);
+            let brake_pressed = intent.is_some_and(|i| i.brake) || throttle < 0.0;
+            let brake = if v.speed_ms > 1.5 && !handbrake && brake_pressed {
+                if intent.is_some_and(|i| i.brake) { 1.0 } else { (-throttle).clamp(0.0, 1.0) }
+            } else {
+                0.0
+            };
+            let accel = ((v.speed_ms - rig.prev_speed_ms) / dt_real.max(0.001)).clamp(-15.0, 15.0);
+            rig.prev_speed_ms = v.speed_ms;
+            let slip = if v.speed_ms > 2.0 { v.slip_ms.atan2(v.speed_ms) } else { 0.0 };
+            let input = DriveCamInput {
+                heading_yaw,
+                speed_ms: v.speed_ms,
+                max_speed_ms: spec.max_speed_ms,
+                accel_ms2: accel,
+                throttle,
+                brake,
+                handbrake,
+                steer,
+                slip_angle_rad: slip,
+                drift: v.drift,
+                gear: v.gear,
+                rpm: v.rpm,
+                nitro: v.nitro_on,
+                grounded: v.grounded.iter().any(|&g| g),
+                size_m: spec.size_m,
+                orbit_yaw: rig.orbit_yaw,
+                orbit_pitch: rig.orbit_pitch,
+                zoom: *zoom,
+                intensity: settings.action_camera_intensity,
+                shake_enabled: settings.shake,
+                dt: dt_real,
+            };
+            let frame = rig.camera.step(&input);
+            c.yaw = frame.yaw;
+            c.pitch = frame.pitch;
+            let right = Vec3::new(heading_yaw.cos(), 0.0, -heading_yaw.sin());
+            let focus = vt.translation + Vec3::Y * frame.focus_height_m + right * frame.lateral_m;
+            let rot = Quat::from_euler(EulerRot::YXZ, frame.yaw, frame.pitch, frame.roll);
+            let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
+            let at = obstacles.place(focus, focus, rot, frame.distance_m, dt_real, &mut rig.reach, &filter);
+            *t = Transform::from_translation(at).with_rotation(rot);
+            if let Projection::Perspective(p) = &mut *proj {
+                p.fov = frame.fov_rad;
+            }
+            return;
+        }
+
+        // Cámara de conducción clásica (Ajustes: Cámara de acción = No, u OC_FEEL=0).
+        if motion.delta == Vec2::ZERO {
+            let f = vt.rotation * Vec3::NEG_Z;
+            // Derrapando mira a medio camino entre el morro y hacia donde va.
+            let slip = if v.speed_ms > 3.0 { v.slip_ms.atan2(v.speed_ms) } else { 0.0 };
+            let target = (-f.x).atan2(-f.z) - slip * 0.5 * v.drift;
+            let diff = (target - c.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            c.yaw += diff * (1.0 - (-(CAM_FOLLOW_RATE + v.speed_ms.abs() * 0.08) * time.delta_secs()).exp());
+            // En marcha baja poco a poco hasta ir casi a ras del techo.
+            let low = CAM_PITCH_DRIVE - (spec.size_m.y - VehicleSpec::CAR.size_m.y).max(0.0) * 0.08;
+            let rate = ((v.speed_ms.abs() - 4.0) / 12.0).clamp(0.0, 1.0) * 1.6;
+            c.pitch += (low - c.pitch) * (1.0 - (-rate * time.delta_secs()).exp());
+        }
+        if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
+            let turn = settings.look(motion.delta);
+            c.yaw -= turn.x;
+            c.pitch = (c.pitch - turn.y).clamp(-1.2, 0.9);
+        }
+        let extra = spec.size_m - VehicleSpec::CAR.size_m;
+        let target_pos = vt.translation + Vec3::Y * extra.y * 0.5;
+        let distance = (CAM_DISTANCE_VEHICLE_M + extra.z * 0.9 + if v.nitro_on { CAM_NITRO_M } else { 0.0 }) * *zoom;
+        let fast = (v.speed_ms.abs() - 14.0) / 36.0 + if v.nitro_on { 0.45 } else { 0.0 };
+        let want_fov = std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.3);
+        let cur_fov = if let Projection::Perspective(p) = &*proj { p.fov } else { 1.0 };
+        if !springs.ready {
+            springs.ready = true;
+            springs.fov.set(cur_fov);
+            springs.distance.set(distance);
+            springs.shoulder_x.set(0.0);
+            springs.shoulder_y.set(0.0);
+        }
+        let dt = time.delta_secs();
+        let (hz, damping) = (crate::weapon::AIM_SPRING_HZ, crate::weapon::AIM_SPRING_DAMPING);
+        let fov_now = springs.fov.step(want_fov, hz, damping, dt);
+        if let Projection::Perspective(p) = &mut *proj {
+            p.fov = fov_now;
+        }
+        let dist_now = springs.distance.step(distance, hz, damping, dt);
+        let _ = springs.shoulder_x.step(0.0, hz, damping, dt);
+        let _ = springs.shoulder_y.step(0.0, hz, damping, dt);
+        let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
+        let head = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M;
+        let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
+        let at = obstacles.place(head, head, rot, dist_now, dt, &mut rig.reach, &filter);
+        *t = Transform::from_translation(at).with_rotation(rot);
+        return;
+    } else if rig.was_driving {
+        rig.was_driving = false;
+        rig.action_active = false;
+        rig.reset();
+        springs.ready = false;
+    }
+
+    // A pie: apuntado con el lanzamisiles la cámara se aleja y se abre.
+    let launcher_aim = aiming.0 && grip.kind == crate::weapon::WeaponKind::Launcher;
+    let target_e = pe;
+    let target_pos = pt.translation;
+    let distance = if launcher_aim {
+        3.05
+    } else if aiming.0 {
+        2.2
+    } else {
+        CAM_DISTANCE_M * *zoom
     };
     let Ok((mut c, mut t, mut proj)) = cam.single_mut() else { return };
     if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
@@ -370,13 +532,11 @@ pub fn third_person_camera(
     } else if aiming.0 {
         0.80
     } else {
-        // Al volante se abre con la velocidad: se nota lo rápido que se va.
-        let fast = driving.0.and_then(|v| vehicles.get(v).ok()).map_or(0.0, |(_, _, v)| (v.speed_ms.abs() - 14.0) / 36.0 + if v.nitro_on { 0.45 } else { 0.0 });
-        std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.3)
+        std::f32::consts::FRAC_PI_3
     };
     let shoulder_want = if launcher_aim {
         Vec3::new(0.85, 0.12, 0.0)
-    } else if aiming.0 && driving.0.is_none() {
+    } else if aiming.0 {
         Vec3::new(0.75, 0.35, 0.0)
     } else {
         Vec3::ZERO

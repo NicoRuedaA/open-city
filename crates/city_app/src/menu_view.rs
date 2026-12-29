@@ -142,6 +142,8 @@ fn item_label(menu: &Menu, screen: Screen, item: Item) -> String {
         Item::Mouse => "Velocidad del ratón",
         Item::InvertY => "Invertir arriba y abajo",
         Item::Shake => "Sacudida de cámara  (K)",
+        Item::ActionCamera => "Cámara de acción al conducir",
+        Item::ActionCameraIntensity => "Intensidad de la cámara",
     };
     text.into()
 }
@@ -415,6 +417,8 @@ fn paint(
                     Item::Mouse => format!("× {:.1}", settings.mouse).replace('.', ","),
                     Item::InvertY => yes(settings.invert_y),
                     Item::Shake => yes(shake.as_ref().map_or(settings.shake, |s| s.enabled)),
+                    Item::ActionCamera => yes(settings.action_camera),
+                    Item::ActionCameraIntensity => settings.action_camera_intensity.label().into(),
                     _ => String::new(),
                 },
                 TEXT,
@@ -445,6 +449,8 @@ fn help(item: Item, settings: &Settings) -> &'static str {
         Item::Mouse => "A pie, apuntando y conduciendo.",
         Item::InvertY => "Mover el ratón hacia delante mira hacia abajo.",
         Item::Shake => "La imagen tiembla con las explosiones.",
+        Item::ActionCamera => "Cámara dinámica al conducir: FOV, frenada, derrape y cambios.",
+        Item::ActionCameraIntensity => "Cuánto se mueve la cámara de acción: suave, normal o marcada.",
         _ => "",
     }
 }
