@@ -35,6 +35,8 @@ const PLAYER_MAX_HIT: f32 = 45.0;
 pub struct PlayerHurt {
     pub damage: f32,
     pub cause: &'static str,
+    /// De dónde viene el golpe si se sabe (disparo, puñetazo, escombro): para orientar el arco de daño.
+    pub source: Option<Vec3>,
 }
 
 /// Pies y coronilla. `feet_origin`: el origen del modelo está en los pies
@@ -177,7 +179,7 @@ fn rubble_hits_people(
             let damage = (rubble_damage(mass_kg, approach) * PLAYER_SHARE).min(PLAYER_MAX_HIT);
             if damage >= 1.0 {
                 *player_wait = 0.6;
-                hurt.write(PlayerHurt { damage, cause: "escombros" });
+                hurt.write(PlayerHurt { damage, cause: "escombros", source: Some(from) });
             }
         }
     }

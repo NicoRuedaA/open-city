@@ -362,7 +362,7 @@ impl Plugin for FilmPlugin {
         app.insert_resource(Film { shot, out, asked: 0, got: 0, rolling: false, pipe: None, writer: None, beat_s: 0.0, events: Vec::new(), noted: 0, steps: default() })
             .add_systems(Startup, |mut mode: ResMut<CameraMode>| *mode = CameraMode::Fly)
             // El teclado borra cada fotograma la orden de andar: hay que girar el cuerpo después de darla.
-            .add_systems(PostUpdate, (clear_set, sweep, ram_before, note_sounds, direct.after(crate::driving::drive_demo), crate::player::smooth_player_facing, roll).chain().before(crate::shake::apply).before(TransformSystems::Propagate))
+            .add_systems(PostUpdate, (clear_set, sweep, ram_before, note_sounds, direct.after(crate::driving::drive_demo), crate::player::smooth_player_facing, roll).chain().before(crate::feel::apply_camera).before(TransformSystems::Propagate))
             .add_systems(PostUpdate, note_steps.after(TransformSystems::Propagate))
             .add_observer(keep);
     }

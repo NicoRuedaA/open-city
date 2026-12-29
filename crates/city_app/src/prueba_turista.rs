@@ -155,7 +155,7 @@ pub fn probar(
             r.anota(r.cuenta[0] == 0, "no pega puñetazos");
             r.anota(r.cuenta[2] == 0, "F5 y F9 no guardan ni cargan");
             r.desde = yo.translation;
-            golpes.write(PlayerHurt { damage: 500.0, cause: "prueba" });
+            golpes.write(PlayerHurt { damage: 500.0, cause: "prueba", source: None });
             for kind in [CrimeKind::RunOverPolice, CrimeKind::Robbery] {
                 delitos.write(Crime { kind, pos: yo.translation });
             }

@@ -176,7 +176,7 @@ pub fn probar(
                     let baila = avatares.single().is_ok_and(|a| a.dance.is_some());
                     r.anota(baila, "el protagonista baila".into());
                     if caso == "golpe" {
-                        golpes.write(PlayerHurt { damage: 6.0, cause: "prueba" });
+                        golpes.write(PlayerHurt { damage: 6.0, cause: "prueba", source: None });
                         (r.paso, r.t) = (20, ahora);
                     } else {
                         // A la mitad, pausa.

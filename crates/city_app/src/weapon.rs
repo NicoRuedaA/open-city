@@ -816,7 +816,7 @@ fn fire(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player: Query<(Entity, &Transform), With<PlayerCharacter>>,
     cam: Query<&Transform, With<MainCamera>>,
-    (grip, cue): (Res<GripState>, Option<Res<crate::film::FireCue>>),
+    (grip, cue, bloom): (Res<GripState>, Option<Res<crate::film::FireCue>>, Option<Res<crate::feel::FeelBloom>>),
     mut ammo: ResMut<Ammo>,
     (mut crimes, mut shots, mut notice): (MessageWriter<crate::wanted::Crime>, MessageWriter<ShotFired>, MessageWriter<Notice>),
     people: Query<(&Transform, Option<&Pedestrian>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
@@ -883,6 +883,10 @@ fn fire(
     let heading = Quat::from_rotation_y((-cam_fwd.x).atan2(-cam_fwd.z));
     let origin = pt.translation - Vec3::Y * FLOAT_HEIGHT_M + heading * grip.tip;
     let dir = (aim_point - origin).normalize_or_zero();
+    // Dispersión opcional de game feel: solo crece en ráfaga; OC_FEEL_BLOOM=0 la apaga.
+    let dir = bloom.as_ref().map_or(dir, |b| {
+        crate::feel::apply_bloom(dir, if b.enabled { b.deg } else { 0.0 }, time.elapsed().as_nanos() as u64)
+    });
     let kind = grip.kind;
     let projectile = commands
         .spawn((
@@ -1187,7 +1191,7 @@ fn step_projectiles(
                 }
                 if (on_player || on_ride) && !safe {
                     tally.hits += 1;
-                    hurt.write(PlayerHurt { damage: if on_ride { DAMAGE_IN_CAR } else { DAMAGE }, cause: "disparo" });
+                    hurt.write(PlayerHurt { damage: if on_ride { DAMAGE_IN_CAR } else { DAMAGE }, cause: "disparo", source: Some(pos - p.vel.normalize_or_zero() * 10.0) });
                 }
                 let on_person = on_player || target.is_some_and(|t| people.contains(t));
                 if on_person {
@@ -1712,6 +1716,8 @@ fn apply_grips(
     mut transforms: Query<&mut Transform, Without<PlayerVisualRoot>>,
     time: Res<Time>,
     mut debug_frame: Local<u32>,
+    mut shots: MessageReader<ShotFired>,
+    mut kick_springs: Local<(city_feel::FloatSpring, city_feel::FloatSpring)>,
 ) {
     *debug_frame += 1;
     if driving.0.is_some() || grip.grip_weight <= 0.01 {
@@ -1729,6 +1735,22 @@ fn apply_grips(
     let (kind, w) = (grip.kind, grip.aim_weight);
     let pos = carry_pos.lerp(kind.aimed(grip.paunch, grip.pitch) + grip.sway, w);
     let rot = carry_rot.slerp(Quat::from_rotation_x(grip.pitch), w);
+    // Muelles de game feel en el arma (y las manos por IK): empuje hacia atrás (+Z local) y subida de boca.
+    for s in shots.read() {
+        if s.from.is_some() {
+            continue;
+        }
+        let (dz, dp) = match s.kind {
+            WeaponKind::Pistol => (0.055, 0.075),
+            WeaponKind::Rifle => (0.03, 0.045),
+            WeaponKind::Launcher => (0.13, 0.15),
+        };
+        kick_springs.0.impulse(dz * std::f32::consts::TAU * 9.0);
+        kick_springs.1.impulse(dp * std::f32::consts::TAU * 9.0);
+    }
+    let dz = kick_springs.0.step(0.0, 9.0, 0.42, dt);
+    let dp = kick_springs.1.step(0.0, 9.0, 0.42, dt);
+    let (pos, rot) = (pos + rot * Vec3::Z * dz, rot * Quat::from_rotation_x(dp));
     grip.hold(pos, rot);
     for (e, group) in &weapons {
         if group.0 == kind
