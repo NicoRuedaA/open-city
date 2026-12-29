@@ -24,7 +24,7 @@ fn flat(a: [f32; 3], b: [f32; 3]) -> f32 {
 
 #[test]
 fn police_car_responds_deploys_and_withdraws() {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     let root = std::path::PathBuf::from(CITY);
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))

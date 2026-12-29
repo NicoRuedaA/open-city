@@ -332,7 +332,10 @@ mod tests {
     #[test]
     fn the_coarse_ground_is_much_lighter() {
         let relief = bumpy();
-        let count = |step| ground(&square(Surface::Road, 0.0, 256.0), Vec2::ZERO, &Slope::new(&relief, step), false)[0].mesh.indices().unwrap().len();
+        let mut tile = square(Surface::Road, 0.0, 256.0);
+        // Partido por la misma diagonal que los cuadros del relieve: no corta ninguno.
+        tile.patches[0].triangles = vec![0, 1, 3, 1, 2, 3];
+        let count = |step| ground(&tile, Vec2::ZERO, &Slope::new(&relief, step), false)[0].mesh.indices().unwrap().len();
         assert_eq!(count(1), 128 * 128 * 6);
         assert_eq!(count(COARSE_STEP), 32 * 32 * 6);
     }

@@ -15,7 +15,7 @@ use city_types::{StructuralNodeId, WorldDelta};
 const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo");
 
 fn app(radii: PerceptionRadii) -> (App, city_types::ParcelId) {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     let root = std::path::PathBuf::from(CITY);
     let catalog = build_catalog(&root);
     let pilot = load_parcel_sim(&root, "d0_0_m01_01").unwrap();

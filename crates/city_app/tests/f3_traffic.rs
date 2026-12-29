@@ -7,7 +7,7 @@ use city_physics::character::PlayerCharacter;
 
 #[test]
 fn ai_cars_move_without_collisions_and_stop_for_player() {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     let free = city_proto::city::current().zones[1].cars;
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))
