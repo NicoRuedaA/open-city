@@ -36,6 +36,13 @@ EMPALMES = [
 # En cuántos metros se reparte.
 EMPALME = 40.0
 
+# Cabrera está 45 km al sur. A esa distancia el juego perdería finura (sus cuentas llevan siete cifras) y en medio
+# solo hay mar, así que el archipiélago entero va corrido en línea recta hasta la boca de la bahía: ni se gira ni
+# se estira. Es de Cabrera lo que en la realidad queda al sur de SUR y en el juego, al sur de CORTE.
+SUR = 4350000.0
+CORTE = 6900.0
+CABRERA = np.array([-44800.0, -4864.0])
+
 _c, _s = np.cos(GIRO), np.sin(GIRO)
 
 
@@ -43,7 +50,8 @@ def recto(p):
     """Solo giro y traslado."""
     d = np.asarray(p, float) - REAL
     e, n = d[..., 0], d[..., 1]
-    return np.stack([e * _c - n * _s, -e * _s - n * _c], -1) + JUEGO
+    q = np.stack([e * _c - n * _s, -e * _s - n * _c], -1) + JUEGO
+    return q + CABRERA * (np.asarray(p, float)[..., 1:] < SUR)
 
 
 def _peso(q):
@@ -70,7 +78,7 @@ def al_real(q, vueltas=30):
     q = np.asarray(q, float)
 
     def gira(v):
-        d = v - JUEGO
+        d = v - CABRERA * (v[..., 1:] > CORTE) - JUEGO
         return np.stack([d[..., 0] * _c - d[..., 1] * _s, -d[..., 0] * _s - d[..., 1] * _c], -1) + REAL
 
     forma, q = q.shape, q.reshape(-1, 2)

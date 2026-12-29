@@ -18,7 +18,7 @@ import alturas  # noqa: E402
 CELDA = 2.0
 TESELA = 256.0
 # Teselas que cubre la rejilla: x0, z0, x1, z1 (sin incluir las últimas).
-TESELAS = (-38, -47, 58, 30)
+TESELAS = (-38, -47, 58, 70)
 X0, Z0 = TESELAS[0] * TESELA, TESELAS[1] * TESELA
 COLS = int((TESELAS[2] - TESELAS[0]) * TESELA / CELDA) + 1
 FILAS = int((TESELAS[3] - TESELAS[1]) * TESELA / CELDA) + 1

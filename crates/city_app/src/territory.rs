@@ -51,6 +51,8 @@ enum Level {
     Near,
 }
 
+/// De un fotograma a otro nadie anda ni conduce tanto (m).
+const JUMP_M: f32 = 60.0;
 /// Metros hasta la tesela a los que se pone cada nivel, y a los que se quita.
 const NEAR_M: [f32; 2] = [150.0, 190.0];
 const MID_M: [f32; 2] = [470.0, 540.0];
@@ -387,7 +389,7 @@ impl Plugin for TerritoryPlugin {
             .add_systems(Update, (choose, collect, enter, far_relief, rebuild_shells).chain())
             .init_resource::<Atlas>()
             .add_systems(Update, (houses, light_lamps, map).after(rebuild_shells))
-            .add_systems(PostUpdate, forget)
+            .add_systems(PostUpdate, (forget, landed))
             .add_systems(Last, (wake_cars, sweep));
     }
 }
@@ -421,11 +423,19 @@ fn bridges(out: Res<Outskirts>, mut commands: Commands, mut meshes: ResMut<Asset
     }
 }
 
+/// Quien aparece lejos de donde estaba (un barco, el hospital) también encuentra suelo en el acto.
+fn landed(out: ResMut<Outskirts>, player: Query<&Transform, With<PlayerCharacter>>, commands: Commands, meshes: ResMut<Assets<Mesh>>, (skins, models): (Res<Skins>, Res<Models>), mut last: Local<Option<Vec2>>) {
+    let Ok(p) = player.single().map(|t| t.translation.xz()) else { return };
+    if last.replace(p).is_some_and(|l| l.distance(p) > JUMP_M) {
+        first_ground(out, player, commands, meshes, skins, models);
+    }
+}
+
 /// El suelo de donde se empieza se pone de una vez, antes del primer fotograma.
 fn first_ground(mut out: ResMut<Outskirts>, player: Query<&Transform, With<PlayerCharacter>>, mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, skins: Res<Skins>, models: Res<Models>) {
     let Ok(at) = player.single() else { return };
     let p = at.translation.xz();
-    let around: Vec<TileId> = (-1..=1).flat_map(|x| (-1..=1).map(move |z| (x, z))).map(|(x, z)| (tile_at(p.x, p.y).0 + x, tile_at(p.x, p.y).1 + z)).filter(|id| out.territory.has(*id) && gap(*id, p) < 30.0).collect();
+    let around: Vec<TileId> = (-1..=1).flat_map(|x| (-1..=1).map(move |z| (x, z))).map(|(x, z)| (tile_at(p.x, p.y).0 + x, tile_at(p.x, p.y).1 + z)).filter(|id| out.territory.has(*id) && gap(*id, p) < 30.0 && !out.slots.get(id).and_then(|s| s.shown.as_ref()).is_some_and(|s| s.level == Level::Near)).collect();
     for id in around {
         match make(&out.territory, id, Level::Near, true) {
             Ok(made) => {

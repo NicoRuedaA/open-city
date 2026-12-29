@@ -93,3 +93,10 @@ references = ["9100164DD6890A", "9100102DD6890A", "9100101DD6890A.3"]
 style = "shed"
 storey = 4.5
 least = 8.0
+
+# El barco a Cabrera, del Moll Vell al muelle de la isla. El archipiélago está 45 km al sur; en el juego se ha
+# traído hasta la boca de la bahía (`CABRERA`, en tools/ciudades/palma/marco.py).
+[[boat]]
+name = "Cabrera"
+outside = { at = [401.2, 0.0, 1497.1], towards = [420.0, 1470.0] }
+inside = { at = [4824.0, 0.0, 14839.0], towards = [4809.0, 14822.0] }

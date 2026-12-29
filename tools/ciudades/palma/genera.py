@@ -86,7 +86,8 @@ def patio(ref, g, suyas):
 
 def prepara(datos, ign_dir, trabajo):
     t = time.time()
-    zona = max(shapely.get_parts(datos["ign"]["termino"]), key=lambda g: g.area)
+    # La isla de Mallorca y las de Cabrera.
+    zona = datos["ign"]["termino"]
     casco = shapely.Polygon(marco.al_juego(np.array(CASCO, float)))
     # El relieve con los puentes abiertos: el del IGN los tapa.
     suelo = np.load(trabajo / "suelo.npy")
@@ -198,7 +199,8 @@ def uno(q):
         return q, real.astype(np.float32)
     centro = np.array(q) * T + T / 2
     obras = [p for p in E["puentes"] if np.abs(p - centro).max() < T / 2 + 100]
-    return q, relieve.allana(real, *q, cs, bs, obras).astype(np.float32)
+    bocas = [b for b in E["bocas"] if np.abs(b[0] - centro).max() < T / 2 + 40]
+    return q, relieve.allana(real, *q, cs, bs, obras, bocas).astype(np.float32)
 
 
 def alturas_en(p):
@@ -403,6 +405,7 @@ def main():
         lista = [q for q in lista if solo[0] <= q[0] < solo[2] and solo[1] <= q[1] < solo[3]]
     E["plaza"] = plaza(ciudad)
     E["suelo"] = np.load(trabajo / "abierto.npy", mmap_mode="r")
+    E["bocas"] = puentes.bocas(E["obra"])
     E["vegetacion"] = np.load(trabajo / "vegetacion.npy", mmap_mode="r")
     varios = get_context("fork")
     t = time.time()
@@ -417,6 +420,7 @@ def main():
             i, j = int((q[1] * T - mosaico.Z0) / 2), int((q[0] * T - mosaico.X0) / 2)
             h[i : i + 129, j : j + 129] = np.round(relieve.mezcla(trozos, *q), 2)
         del trozos
+        puentes.asienta(E["obra"], h)
         if not solo:
             np.save(relieve_hecho, h)
     E["jugable"] = h

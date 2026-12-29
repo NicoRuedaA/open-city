@@ -10,13 +10,14 @@ import marco
 
 GEO = Transformer.from_crs(25831, 4326, always_xy=True)
 HUSO30 = Transformer.from_crs(4326, 25830, always_xy=True)
-LON0, LAT0, PASO = 2.50, 39.44, 0.02
-FILAS, COLUMNAS = 13, 20
+PASO = 0.02
+# De cada zona de descarga.py: esquina (longitud y latitud) y cuántos cuadros hay hacia el este y hacia el norte.
+ZONAS = {"palma": (2.50, 39.44, 20, 13), "cabrera": (2.89, 39.10, 6, 7)}
 
 
 @lru_cache(maxsize=24)
-def trozo(carpeta, clase, i, j):
-    f = Path(carpeta) / f"{clase}_palma_{i:02}_{j:02}.tif"
+def trozo(carpeta, clase, zona, i, j):
+    f = Path(carpeta) / f"{clase}_{zona}_{i:02}_{j:02}.tif"
     if not f.exists():
         return None
     with tifffile.TiffFile(f) as t:
@@ -33,23 +34,24 @@ def trozo(carpeta, clase, i, j):
 def _mira(carpeta, clase, xy, lonlat, fuera, cercano):
     """xy: coordenadas en el sistema de la imagen. Entre píxeles, a partes."""
     v = np.full(len(xy), np.nan, np.float32)
-    ci = np.floor((lonlat[:, 0] - LON0) / PASO).astype(int)
-    cj = np.floor((lonlat[:, 1] - LAT0) / PASO).astype(int)
-    for i, j in {*zip(ci.tolist(), cj.tolist())}:
-        k = np.nonzero((ci == i) & (cj == j))[0]
-        t = trozo(carpeta, clase, i, j) if 0 <= i < COLUMNAS and 0 <= j < FILAS else None
-        if t is None:
-            continue
-        a, x0, y0, ex, ey = t
-        u = (xy[k, 0] - x0) / ex - 0.5
-        w = (y0 - xy[k, 1]) / ey - 0.5
-        h, l = a.shape
-        if cercano:
-            v[k] = a[np.clip(np.round(w).astype(int), 0, h - 1), np.clip(np.round(u).astype(int), 0, l - 1)]
-            continue
-        c, r = np.clip(np.floor(u).astype(int), 0, l - 2), np.clip(np.floor(w).astype(int), 0, h - 2)
-        fu, fw = np.clip(u - c, 0, 1), np.clip(w - r, 0, 1)
-        v[k] = (a[r, c] * (1 - fu) + a[r, c + 1] * fu) * (1 - fw) + (a[r + 1, c] * (1 - fu) + a[r + 1, c + 1] * fu) * fw
+    for zona, (lon, lat, columnas, filas) in ZONAS.items():
+        ci = np.floor((lonlat[:, 0] - lon) / PASO).astype(int)
+        cj = np.floor((lonlat[:, 1] - lat) / PASO).astype(int)
+        for i, j in {*zip(ci.tolist(), cj.tolist())}:
+            t = trozo(carpeta, clase, zona, i, j) if 0 <= i < columnas and 0 <= j < filas else None
+            if t is None:
+                continue
+            k = np.nonzero((ci == i) & (cj == j))[0]
+            a, x0, y0, ex, ey = t
+            u = (xy[k, 0] - x0) / ex - 0.5
+            w = (y0 - xy[k, 1]) / ey - 0.5
+            h, l = a.shape
+            if cercano:
+                v[k] = a[np.clip(np.round(w).astype(int), 0, h - 1), np.clip(np.round(u).astype(int), 0, l - 1)]
+                continue
+            c, r = np.clip(np.floor(u).astype(int), 0, l - 2), np.clip(np.floor(w).astype(int), 0, h - 2)
+            fu, fw = np.clip(u - c, 0, 1), np.clip(w - r, 0, 1)
+            v[k] = (a[r, c] * (1 - fu) + a[r, c + 1] * fu) * (1 - fw) + (a[r + 1, c] * (1 - fu) + a[r + 1, c + 1] * fu) * fw
     return np.where(np.isnan(v), fuera, v)
 
 

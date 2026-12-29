@@ -118,12 +118,18 @@ def geometria(g):
 
 def ign(datos):
     salida = {}
-    for f in sorted(datos.glob("*_palma.geojson")):
-        lista = []
+    for f in sorted([*datos.glob("*_palma.geojson"), *datos.glob("*_cabrera.geojson")]):
+        clase, zona = f.stem.rsplit("_", 1)
+        lista = salida.setdefault(clase, [])
         for o in json.loads(f.read_text())["features"]:
-            if o.get("geometry"):
-                lista.append((o["id"], o["properties"], geometria(o["geometry"])))
-        salida[f.stem.removesuffix("_palma")] = lista
+            if not o.get("geometry"):
+                continue
+            g = geometria(o["geometry"])
+            # El sur de Mallorca (Llucmajor) caería encima de Cabrera, que va corrida hasta allí.
+            if zona == "palma" and not g.is_empty and g.bounds[3] > marco.CORTE:
+                g = shapely.clip_by_rect(g if g.is_valid else shapely.make_valid(g), -1e6, -1e6, 1e6, marco.CORTE)
+            if not g.is_empty:
+                lista.append((o["id"], o["properties"], g))
     t = json.loads((datos / "termino.geojson").read_text())["features"][0]
     salida["termino"] = geometria(t["geometry"])
     return salida

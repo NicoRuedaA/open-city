@@ -69,6 +69,7 @@ pub mod prueba_gestos;
 pub mod prueba_guardado;
 pub mod prueba_menus;
 pub mod prueba_casas;
+pub mod prueba_barco;
 pub mod prueba_municipio;
 pub mod prueba_protagonista;
 pub mod prueba_camara;

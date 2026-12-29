@@ -314,6 +314,10 @@ pub struct Extent {
     /// Edificios con fachada propia.
     #[serde(default, rename = "landmark")]
     pub landmarks: Vec<LandmarkFile>,
+    /// Barcos entre dos muelles: como una puerta, con `outside` en la ciudad e `inside` en la isla, que le
+    /// da el nombre.
+    #[serde(default, rename = "boat")]
+    pub boats: Vec<Door>,
 }
 
 /// Edificio que se reconoce: en vez de la fachada del generador lleva una de su estilo.

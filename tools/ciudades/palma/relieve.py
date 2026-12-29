@@ -23,9 +23,10 @@ def recorte(suelo, tx, tz, margen=M):
     return np.asarray(suelo[np.ix_(i, j)], float)
 
 
-def allana(want, tx, tz, calles, bases, puentes=None):
+def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
     """calles: [(línea, media anchura, con coches)]; bases: superficies que van a una sola cota;
-    puentes: sitios cerca de los que el terreno puede dar un escalón, porque ahí lo tapa un tablero."""
+    puentes: sitios cerca de los que el terreno puede dar un escalón, porque ahí lo tapa un tablero;
+    bocas: por dónde se entra a los tableros (`puentes.bocas`): el suelo llega a su altura."""
     n = want.shape[0]
     x0, z0 = tx * 256 - M * CELDA, tz * 256 - M * CELDA
     xs = x0 + np.arange(n) * CELDA
@@ -55,6 +56,11 @@ def allana(want, tx, tz, calles, bases, puentes=None):
         h = want.ravel()
         quiebro = obra.ravel()[b] & (np.abs(h[a] - 2 * h[b] + h[c]) > 0.7)
         pon([a, b, c], [1.0, -2.0, 1.0], 0.0, np.where(quiebro, 0.15, 5.0))
+    for q, d, media, y, sube in bocas:
+        s, r = (gx - q[0]) * d[0] + (gz - q[1]) * d[1], (gz - q[1]) * d[0] - (gx - q[0]) * d[1]
+        m = (s > -1.5) & (s < 4) & (np.abs(r) < media + 1.5)
+        if m.any():
+            pon([idx[m]], [1.0], y + sube * s[m], 80.0)
     limita = []
     if calles:
         medio = shapely.points((gx[:-1, :-1] + CELDA / 2).ravel(), (gz[:-1, :-1] + CELDA / 2).ravel())

@@ -24,6 +24,8 @@ import mosaico
 
 # Alto libre bajo el tablero, grueso del tablero y diferencia mínima para que sean dos alturas (m).
 GALIBO = 4.4
+# Metros en los que el tablero se amolda al suelo de la boca.
+REPARTO = 10.0
 CANTO = 0.7
 SALTO = 3.0
 # Más hondo que esto, túnel.
@@ -138,6 +140,11 @@ def escondido(a, b, q, nudo):
     (p, k), v = pistas[int(salto[1] > salto[0])], (a, b)[int(salto[1] > salto[0])]
     if min(salto) > 1.3 or max(salto) < 1.8 or max(salto) == 9.0 or v.c.forma not in ("freeway", "dualCarriageway") and "freeway" not in (a.c.forma, b.c.forma):
         return False
+    return baja(p, k)
+
+
+def baja(p, k):
+    """Quita a una calle de abajo la joroba que tiene en el metro `k` de su pista `p`."""
     # A cada lado, lo más bajo: ya fuera del tablero y sin llegar al siguiente.
     h = np.array([v.mdt[i] for v, i in p])
     if k < 12 or k + 12 >= len(h):
@@ -149,6 +156,22 @@ def escondido(a, b, q, nudo):
     for (o, m), y in zip(p[i : j + 1], base):
         o.z[m] = min(o.z[m], y)
     return True
+
+
+def pegadas(casi, salida, vias, nudo):
+    """Los carriles de salida pegados a una autovía que ya pasa por debajo de un puente, y que el dato da a la
+    altura del puente: pasan por debajo también."""
+    for i, j, q in casi:
+        for r, arriba, abajo in salida[:]:
+            if arriba not in (i, j) or q.distance(r) > 25:
+                continue
+            k = j if arriba == i else i
+            if k == abajo or "tren" in (vias[k].c.forma, vias[abajo].c.forma):
+                continue
+            rumbo = [normales(v.l, np.array([v.l.project(p)]))[0] for v, p in ((vias[k], q), (vias[abajo], r))]
+            if abs(rumbo[0] @ rumbo[1]) > 0.9 and escalon(vias[k], q) > 1.8 and baja(*pista(vias[k], q, nudo)):
+                salida.append((q, arriba, k))
+                break
 
 
 def pista(v, q, nudo, largo=75):
@@ -205,7 +228,7 @@ def cruces(vias):
     l = np.array([v.l for v in vias])
     a, b = shapely.STRtree(l).query(l, predicate="intersects")
     a, b = a[a < b], b[a < b]
-    salida, raros, nudo = [], [], {}
+    salida, raros, casi, nudo = [], [], [], {}
     for v in vias:
         for s in (0, len(v.p) - 1):
             nudo.setdefault(tuple(np.round(v.p[s]).astype(int)), []).append((v, s))
@@ -217,6 +240,7 @@ def cruces(vias):
             zi, zj = vias[i].en(q), vias[j].en(q)
             if abs(zi - zj) < SALTO:
                 if not escondido(vias[i], vias[j], q, nudo):
+                    casi.append((i, j, q))
                     continue
                 zi, zj = vias[i].en(q), vias[j].en(q)
             h = float(np.interp(l[i].project(q), vias[i].s, vias[i].mdt))
@@ -227,6 +251,7 @@ def cruces(vias):
             if vias[abajo].c.forma == "tren" and escalon(vias[abajo], q) < 1.3:
                 continue  # el metro: va bajo tierra y no se ve
             salida.append((q, arriba, abajo))
+    pegadas(casi, salida, vias, nudo)
     return salida, raros
 
 
@@ -412,6 +437,45 @@ def abre(vias, x, suelo, obra):
     return aire
 
 
+def bocas(obra):
+    """Por dónde se entra a cada puente desde el suelo: punto, dirección hacia fuera, media anchura, altura
+    del tablero ahí y lo que sube por metro hacia fuera."""
+    puntas = {}
+    for c in obra.altas:
+        for k in (0, -1):
+            puntas.setdefault(tuple(np.round(c.linea.coords[k], 1)), []).append(c)
+    salida = []
+    for c in obra.altas:
+        for k, s, dentro in ((0, 0.0, 3.0), (-1, c.linea.length, c.linea.length - 3.0)):
+            q = np.array(c.linea.coords[k])
+            if c.linea.length < 4 or len(puntas[tuple(np.round(q, 1))]) > 1:
+                continue
+            fuera = q - shapely.get_coordinates(c.linea.interpolate(dentro))[0]
+            s0 = c.via.l.project(shapely.Point(c.linea.coords[0]))
+            y, y_dentro = np.interp([s0 + s, s0 + dentro], c.via.s, c.via.z)
+            salida.append((q, fuera / max(np.hypot(*fuera), 1e-9), max(c.izq, c.der), float(y), float(np.clip((y - y_dentro) / 3, -0.12, 0.12))))
+    return salida
+
+
+def asienta(obra, h):
+    """Baja el suelo que asoma por encima de un tablero. En las bocas no: ahí van a la misma altura."""
+    entradas = bocas(obra)
+    juntas = shapely.STRtree(np.array([shapely.LineString([q - (-d[1] * a, d[0] * a), q + (-d[1] * a, d[0] * a)]) for q, d, a, _, _ in entradas]))
+    for c in obra.altas:
+        x0, z0, x1, z1 = c.placa.bounds
+        i0, i1, j0, j1 = int((z0 - mosaico.Z0) / 2), int((z1 - mosaico.Z0) / 2) + 2, int((x0 - mosaico.X0) / 2), int((x1 - mosaico.X0) / 2) + 2
+        gx, gz = np.meshgrid(mosaico.X0 + np.arange(j0, j1) * 2.0, mosaico.Z0 + np.arange(i0, i1) * 2.0)
+        p = shapely.points(gx.ravel(), gz.ravel())
+        dentro = shapely.dwithin(p, c.placa, 0.6)
+        lejos = np.full(len(p), np.inf)
+        (k, _), d = juntas.query_nearest(p, return_distance=True, all_matches=False)
+        lejos[k] = d
+        s = shapely.line_locate_point(c.linea, p) + c.via.l.project(shapely.Point(c.linea.coords[0]))
+        techo = np.interp(s, c.via.s, c.via.z) - np.clip(lejos * 0.12, 0.02, 0.45)
+        trozo = h[i0:i1, j0:j1]
+        h[i0:i1, j0:j1] = np.where(dentro.reshape(trozo.shape), np.minimum(trozo, techo.reshape(trozo.shape)), trozo)
+
+
 def rachas(m):
     b = np.r_[False, m, False]
     return list(zip(np.flatnonzero(b[1:] & ~b[:-1]), np.flatnonzero(~b[1:] & b[:-1]) - 1))
@@ -571,16 +635,16 @@ def plano(p, y, q):
 
 
 def malla(g, y_de):
-    """Triángulos de una superficie, con su altura."""
-    import mapbox_earcut
-
+    """Triángulos de una superficie, con su altura. Lo menos alargados que se pueda: uno que fuera de punta
+    a punta del puente cortaría la curva del tablero."""
     puntos, orden, n = [], [], 0
     for p in shapely.get_parts(g):
         if p.geom_type != "Polygon" or p.area < 0.02:
             continue
         a = [np.asarray(r.coords)[:-1] for r in (p.exterior, *p.interiors)]
         v = np.concatenate(a)
-        t = mapbox_earcut.triangulate_float64(v, np.cumsum([len(k) for k in a]).astype(np.uint32)).reshape(-1, 3)
+        cual = {tuple(q): i for i, q in enumerate(v)}
+        t = np.array([[cual[tuple(q)] for q in np.asarray(k.exterior.coords)[:3]] for k in shapely.get_parts(shapely.constrained_delaunay_triangles(p))])
         e, f, h = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
         s = (f[:, 0] - e[:, 0]) * (h[:, 1] - e[:, 1]) - (f[:, 1] - e[:, 1]) * (h[:, 0] - e[:, 0])
         t = np.where((s > 0)[:, None], t[:, [0, 2, 1]], t)[np.abs(s) > 1e-6]
@@ -628,9 +692,10 @@ def tableros(obra, calles, suelo):
             h = plano(p, y, v)
             if boca.is_empty:
                 return h
-            d = shapely.distance(shapely.points(v), boca)
-            w = suave(1 - d / 6.0)
-            return h + w * (altura(suelo, v) + 0.015 - h)
+            # Lo que le falta al tablero en el punto de la boca que le queda más cerca, repartido hacia dentro.
+            q = shapely.points(v)
+            borde = shapely.get_coordinates(shapely.line_interpolate_point(shapely.shortest_line(q, boca), 1.0, normalized=True))
+            return h + suave(1 - shapely.distance(q, boca) / REPARTO) * (altura(suelo, borde) + 0.015 - plano(p, y, borde))
 
         firme_, placa_ = shapely.segmentize(firme, 3.0), shapely.segmentize(placa, 3.0)
         borde = placa_.difference(firme_)

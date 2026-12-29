@@ -451,6 +451,7 @@ Los distritos se dibujan uno a uno. Para un término municipal completo hay otro
 | `a_*.zst`, `relief.toml` | El programa | Alturas del suelo; las de los distritos a mano, en `relief.toml` |
 | `lejos.zst` | El programa | El relieve visto de lejos |
 | `viario.zst` | El programa | Calles y cruces para el tráfico |
+| `puentes.zst`, `tuneles.toml` | El programa | Puentes y túneles; pueden faltar |
 | `municipio.toml` | Tú | Lo que cambia al jugar con todo el municipio |
 
 ```toml
@@ -472,6 +473,17 @@ node = "avenida-oeste"
 [[place]]               # un sitio en el minimapa
 icon = "monumento"
 at = [647.0, 1236.0]
+
+[[landmark]]            # un edificio con dibujo propio, por su referencia catastral
+name = "Catedral"       # los estilos, en `LandmarkStyle` (crates/city_proto/src/city.rs)
+references = ["9800511DD6890B"]
+style = "gothic"
+storey = 4.3            # metros por planta, si no son los de siempre
+
+[[boat]]                # un barco entre dos muelles: se coge con la E
+name = "Cabrera"
+outside = { at = [401.2, 0.0, 1497.1], towards = [420.0, 1470.0] }
+inside = { at = [4824.0, 0.0, 14839.0], towards = [4809.0, 14822.0] }
 ```
 
 - **Los distritos a mano mandan.** En su cuadrado no hay tesela, y sus calles se unen a las de fuera por los nudos de `[[exit]]`.
