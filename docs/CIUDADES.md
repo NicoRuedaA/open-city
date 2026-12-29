@@ -136,8 +136,9 @@ Sin esto, los coches dan la vuelta al llegar al final de su distrito.
 from = { district = [0, 0], node = "mayor-este" }
 to = { district = [1, 0], node = "mayor-oeste" }
 ```
-- Cada nudo tiene que ser el final de una sola calle. Las dos llevan los mismos `lanes`, y entre los nudos puede haber hasta 40 m: ese trozo lo recorren los coches solos.
+- Cada nudo tiene que ser el final de una sola calle. Las dos llevan los mismos carriles, y entre los nudos puede haber hasta 40 m: ese trozo lo recorren los coches solos.
 - La acera y el asfalto de ese trozo los pones tú, como en el resto.
+- Entre calles de un sentido, una tiene que llegar al enlace y la otra, salir de él.
 - Solo vale entre distritos `free`.
 
 ### Pasos inferiores: `[[underpass]]`
@@ -167,7 +168,7 @@ at = [400.0, 136.0]
 lights = true
 ```
 
-**2. Calles.** Pasan por varios nudos y son de dos sentidos. Los carriles y los coches salen de aquí.
+**2. Calles.** Pasan por varios nudos y son de dos sentidos, si no dicen otra cosa. Los carriles y los coches salen de aquí.
 ```toml
 [[street]]
 name = "Mayor"
@@ -184,6 +185,36 @@ En un cruce sin `lights` pasa primero quien está más cerca de su línea, y nad
 
 Con varios carriles por sentido, a la izquierda gira el de dentro y a la derecha, el de fuera; los de en medio siguen recto. Donde la calle acaba, el de fuera también puede girar a la izquierda. Entre carril y carril se pinta una raya discontinua, menos en los pasos inferiores.
 
+**Calles de un sentido.** Con `one_way = true` los coches solo van en el orden de `through`:
+```toml
+[[street]]
+name = "Bajada"
+through = ["plaza", "mercado", "puente"]
+stop_before = [9.0, 9.0, 9.0]
+one_way = true
+lanes = [-1.7, 1.7]     # de izquierda a derecha: 0 es el centro de la calle, y lo negativo queda a su izquierda
+speed = 9.0
+```
+- Con un solo carril, `lanes = [0.0]`. Entre carril y carril, 2,6 m como poco; mejor 3,3, para que una patrulla pueda adelantar a quien se aparta.
+- Donde acaba tiene que seguir otra calle: de una de un sentido no se da la vuelta. Un fondo de saco tiene que ser de dos sentidos.
+- **Ojo con las esquinas del barrio:** si en un cruce solo empiezan calles, a ellas no llega nadie; si solo acaban, nadie sale. Alternando los sentidos, el borde tiene que quedar en redondo.
+- También sirve para una avenida de dos calzadas en cualquier dirección: dos calles de un sentido, con una manzana estrecha entre ellas como mediana. En una glorieta, cada calzada entra con su nudo `arm_of`.
+
+**Distintos carriles en cada sentido.** `lanes` son los que van en el orden de `through` y `lanes_back`, los contrarios, contados hacia su propia derecha:
+```toml
+lanes = [0.2, 3.6]      # dos hacia delante
+lanes_back = [3.6]      # y uno de vuelta
+```
+El primer número de `lanes` y el de `lanes_back` tienen que sumar 2,6 o más, para que no choquen de frente.
+
+En los cruces en los que hay alguna de estas calles:
+- A la izquierda gira el carril de la izquierda y a la derecha, el de la derecha, y entran en cualquier carril de la otra calle. Si no se puede seguir de frente, giran todos los que quepan.
+- Si la calle pasa de tener más carriles a menos, los que sobran se juntan. Si es al revés, se abren.
+- Los carriles de en medio pueden cambiar al de al lado al cruzar. En un nudo por el que solo pasa esa calle pueden cambiar todos. Hacen falta 12 m de cruce: `stop_before = 6.0` a cada lado.
+- Sin `lights` pasa primero quien llegó antes a la línea.
+
+El juego pinta las rayas y las flechas: al principio de cada tramo, hacia dónde se va, y al final, los giros que se pueden hacer. Entre los dos sentidos la raya es continua si en alguno hay más de un carril.
+
 Para casos menos corrientes:
 
 | Campo | Dónde | Qué hace |
@@ -192,7 +223,8 @@ Para casos menos corrientes:
 | `arm_of = "glorieta"` | Nudo | Final de calle que entra en la glorieta de otro nudo sin apuntar a su centro |
 | `turn_back = true` | Nudo con semáforo al final de una avenida | Dan la vuelta todos los carriles, y no solo el de dentro. El de fuera, además, no gira a la izquierda |
 | `below = true` | Calle | Va por un `[[underpass]]` |
-| `room = [[0.8, 4.2]]` | Calle | Metros libres a la izquierda y a la derecha de cada carril, para rodear algo parado |
+| `room = [[0.8, 4.2]]` | Calle | Metros libres a la izquierda y a la derecha de cada carril, para rodear algo parado. En una calle de un sentido con un carril hay 0,8 m por lado, y un coche atravesado la corta: si es más ancha, ponlo |
+| `room_back` | Calle | Lo mismo para los carriles de `lanes_back` |
 
 **3. Manzanas.** Son las aceras: **lo que no es manzana es calzada**. Cada esquina es `[x, z, a, b]`; `a` y `b` son los metros que se redondean a cada lado (0, esquina en punta).
 ```toml
@@ -417,6 +449,10 @@ Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra
 | «tiene una cuesta del…» | La calle sube más de un 20 %. Suaviza `relief.toml` en ese sitio |
 | «está en cuesta» | El suelo sube bajo una casa de `parcels/`. Aplana `relief.toml` en su parcela |
 | «un `link` no encaja» | Uno de sus nudos no existe, o no es el final de una sola calle |
+| «no se puede volver al resto de la ciudad» | De esas calles no se sale, casi siempre porque una de un sentido acaba en nada. Dale la vuelta a alguna o hazla de dos |
+| «ahí no se puede llegar desde el resto de la ciudad» | Lo contrario: de ese nudo solo salen calles |
+| «sus sentidos van uno contra otro» | Un `link` une dos calles de un sentido que llegan las dos a él, o que salen las dos |
+| «los dos sentidos se pisan» | `lanes` y `lanes_back` empiezan demasiado cerca del centro |
 | «pasa por paradas que no existen o que no están unidas por calles» | Un nombre de `stops` no está en ningún `[[bus_stop]]`, o falta un `[[link]]` entre dos distritos |
 | «el techo asoma del suelo» | El paso inferior va poco hondo en ese punto. Baja `axis` o acorta `covered` |
 | «no se cabe en…» | En una casa de `rooms.toml`, una caja `solid` corta el paso entre la calle y el último piso. Muévela, o cambia `aisle` y `landing` |
@@ -445,7 +481,8 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 - Puentes por los que se conduce. Los túneles sí, con `[[underpass]]`.
 - Romper una casa de `rooms.toml`, o que la gente de la calle entre en ella.
 - Más de un distrito `grid` por ciudad.
-- Avenidas con mediana de norte a sur; solo de oeste a este.
+- Avenidas con `[avenue]` (setos, pasos y rayado) de norte a sur; solo de oeste a este. Sin adornos, valen dos calles de un sentido (apartado 5).
+- Señales de dirección prohibida. En una calle de un sentido solo hay flechas en el suelo.
 - Encargos inventados: se elige dónde están los tres que hay.
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 

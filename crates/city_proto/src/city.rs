@@ -398,7 +398,7 @@ pub struct Node {
     pub turn_back: bool,
 }
 
-/// Calle de dos sentidos que pasa por varios nudos.
+/// Calle que pasa por varios nudos, de dos sentidos si no dice otra cosa.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Street {
@@ -409,11 +409,22 @@ pub struct Street {
     pub stop_before: Vec<f32>,
     /// Distancia de cada carril al centro de la calle, del de dentro al de fuera.
     pub lanes: Vec<f32>,
+    /// Un solo sentido, el de `through`. `lanes` va entonces de izquierda a derecha: 0 es el centro de la
+    /// calle y lo negativo queda a su izquierda.
+    #[serde(default)]
+    pub one_way: bool,
+    /// Carriles del sentido contrario al de `through`, contados hacia su propia derecha, cuando no son
+    /// los mismos que los de `lanes`.
+    #[serde(default)]
+    pub lanes_back: Vec<f32>,
     /// Velocidad (m/s).
     pub speed: f32,
     /// Sitio libre a izquierda y derecha de cada carril para rodear algo parado (m).
     #[serde(default)]
     pub room: Vec<[f32; 2]>,
+    /// Lo mismo para los carriles de `lanes_back`.
+    #[serde(default)]
+    pub room_back: Vec<[f32; 2]>,
     /// Va por un paso inferior: donde lo hay, sus coches circulan por debajo.
     #[serde(default)]
     pub below: bool,
@@ -1372,8 +1383,16 @@ impl City {
             };
             match (end(&l.from), end(&l.to)) {
                 (Ok((a, s)), Ok((b, t))) => {
-                    if s.lanes != t.lanes {
-                        out.push(format!("city.toml: «{}» y «{}» se unen (`link`) con distintos carriles", s.name, t.name));
+                    // Lo que llega por cada lado tiene que salir por el otro. En su último nudo acaba el sentido de `through`.
+                    let ends = |s: &Street, node: &String| s.through.last() == Some(node);
+                    let (s_last, t_last) = (ends(s, &l.from.node), ends(t, &l.to.node));
+                    if s.lanes_of(!s_last) != t.lanes_of(t_last) || s.lanes_of(s_last) != t.lanes_of(!t_last) {
+                        let clash = s.one_way && t.one_way && s_last == t_last;
+                        out.push(if clash {
+                            format!("city.toml: «{}» y «{}» se unen (`link`), pero sus sentidos van uno contra otro", s.name, t.name)
+                        } else {
+                            format!("city.toml: «{}» y «{}» se unen (`link`) con distintos carriles", s.name, t.name)
+                        });
                     }
                     let gap = (a[0] - b[0]).hypot(a[1] - b[1]);
                     if gap > 40.0 {
@@ -1526,6 +1545,55 @@ impl Zone {
     }
 }
 
+impl Street {
+    /// Lo que tiene que haber entre los ejes de dos carriles vecinos (m).
+    const LANE_GAP_M: f32 = 2.6;
+
+    /// Carriles de un sentido (`back`: el contrario al de `through`), del de dentro al de fuera.
+    pub fn lanes_of(&self, back: bool) -> &[f32] {
+        match back {
+            true if self.one_way => &[],
+            true if !self.lanes_back.is_empty() => &self.lanes_back,
+            _ => &self.lanes,
+        }
+    }
+
+    /// De dos sentidos con los mismos carriles en los dos.
+    pub fn is_even(&self) -> bool {
+        !self.one_way && self.lanes_back.is_empty()
+    }
+
+    /// Fallos de los carriles.
+    fn lane_problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let unordered = |lanes: &[f32]| lanes.windows(2).any(|w| w[1] <= w[0]);
+        if self.is_even() {
+            if self.lanes.is_empty() || self.lanes.iter().any(|l| *l <= 0.0) || unordered(&self.lanes) {
+                out.push("`lanes` va del carril de dentro al de fuera, en metros desde el centro".into());
+            }
+        } else {
+            let tight = |lanes: &[f32]| lanes.windows(2).any(|w| w[1] - w[0] < Self::LANE_GAP_M);
+            if self.lanes.is_empty() || tight(&self.lanes) || tight(&self.lanes_back) {
+                out.push(format!("los carriles de un mismo sentido van de izquierda a derecha, a {} m o más uno de otro", Self::LANE_GAP_M));
+            }
+            if self.one_way && !self.lanes_back.is_empty() {
+                out.push("es de un sentido (`one_way`): no lleva `lanes_back`".into());
+            } else if let ([a, ..], [b, ..]) = (&self.lanes[..], &self.lanes_back[..])
+                && a + b < Self::LANE_GAP_M
+            {
+                out.push(format!("los dos sentidos se pisan: el primer número de `lanes` y el de `lanes_back` suman {:.1}, y hacen falta {}", a + b, Self::LANE_GAP_M));
+            }
+        }
+        if !self.room.is_empty() && self.room.len() != self.lanes.len() {
+            out.push("`room` lleva un par por carril".into());
+        }
+        if !self.room_back.is_empty() && self.room_back.len() != self.lanes_back.len() {
+            out.push("`room_back` lleva un par por carril de `lanes_back`".into());
+        }
+        out
+    }
+}
+
 impl StreetMap {
     pub fn node(&self, id: &str) -> Option<usize> {
         self.nodes.iter().position(|n| n.id == id)
@@ -1567,12 +1635,7 @@ impl StreetMap {
             if s.stop_before.len() != s.through.len() {
                 out.push(format!("{who}: `stop_before` lleva un número por nudo ({} y {})", s.stop_before.len(), s.through.len()));
             }
-            if s.lanes.is_empty() || s.lanes.iter().any(|l| *l <= 0.0) || s.lanes.windows(2).any(|w| w[1] <= w[0]) {
-                out.push(format!("{who}: `lanes` va del carril de dentro al de fuera, en metros desde el centro"));
-            }
-            if !s.room.is_empty() && s.room.len() != s.lanes.len() {
-                out.push(format!("{who}: `room` lleva un par por carril"));
-            }
+            out.extend(s.lane_problems().into_iter().map(|p| format!("{who}: {p}")));
             if s.speed <= 0.0 {
                 out.push(format!("{who}: la velocidad tiene que ser mayor que cero"));
             }
@@ -1590,6 +1653,7 @@ impl StreetMap {
             match self.street(&b.street) {
                 None => out.push(format!("hay una parada de bus en la calle «{}», que no existe", b.street)),
                 Some(i) if b.section + 1 >= self.streets[i].through.len() => out.push(format!("la calle «{}» no tiene tramo {}", b.street, b.section)),
+                Some(i) if b.backwards && self.streets[i].one_way => out.push(format!("hay una parada de bus en sentido contrario (`backwards`) en la calle «{}», que es de un sentido", b.street)),
                 _ => {}
             }
         }
@@ -1600,8 +1664,10 @@ impl StreetMap {
             out.push(format!("la manzana «{}» necesita al menos tres esquinas", b.name));
         }
         if let Some(a) = &self.avenue {
-            if self.street(&a.street).is_none() {
-                out.push(format!("la avenida va por la calle «{}», que no existe", a.street));
+            match self.street(&a.street) {
+                None => out.push(format!("la avenida va por la calle «{}», que no existe", a.street)),
+                Some(i) if !self.streets[i].is_even() => out.push(format!("la avenida va por la calle «{}», que no lleva los mismos carriles en los dos sentidos", a.street)),
+                _ => {}
             }
             if a.axis.len() < 2 || a.axis.windows(2).any(|w| w[1][0] <= w[0][0]) {
                 out.push("el eje de la avenida (`axis`) va de oeste a este, con dos puntos o más".into());
@@ -1848,6 +1914,26 @@ mod tests {
         assert!(p.contains("«c», que no existe") && p.contains("`lanes`"), "{p}");
         let short = good.replace("stop_before = [0.0, 0.0]", "stop_before = [40.0, 39.0]");
         assert!(streets(&short)[0].contains("solo quedan 1 m"), "{:?}", streets(&short));
+    }
+
+    /// Un solo sentido y carriles distintos en cada uno.
+    #[test]
+    fn mistakes_in_one_way_streets_are_explained() {
+        let with = |rest: &str| streets(&format!("{TWO}\n[[street]]\nname = \"Mayor\"\nthrough = [\"a\", \"b\"]\nstop_before = [0.0, 0.0]\nspeed = 8.0\n{rest}"));
+        for good in ["one_way = true\nlanes = [0.0]", "one_way = true\nlanes = [-1.6, 1.6]", "lanes = [0.0, 3.3]\nlanes_back = [3.3]\nroom_back = [[1.0, 0.8]]"] {
+            assert_eq!(with(good), Vec::<String>::new(), "{good}");
+        }
+        for (bad, why) in [
+            ("lanes = [0.0]", "desde el centro"),
+            ("one_way = true\nlanes = [1.6, -1.6]", "de izquierda a derecha"),
+            ("one_way = true\nlanes = [0.0]\nlanes_back = [3.0]", "no lleva `lanes_back`"),
+            ("lanes = [0.0, 3.3]\nlanes_back = [1.0]", "se pisan"),
+            ("lanes = [2.0]\nroom_back = [[1.0, 0.8]]", "`room_back`"),
+            ("one_way = true\nlanes = [0.0]\n[[bus_stop]]\nstreet = \"Mayor\"\nsection = 0\nbackwards = true\nat = [40.0, 6.0]", "que es de un sentido"),
+        ] {
+            let p = with(bad).join("\n");
+            assert!(p.contains(why), "{bad}: {p}");
+        }
     }
 
     /// Todas las ciudades instaladas se abren, y la de ejemplo está siempre.

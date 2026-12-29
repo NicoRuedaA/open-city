@@ -5,7 +5,7 @@
 //! gira de verdad.
 
 use super::*;
-use city_proto::city::{Avenue, Stain as Spot, StainKind, Wear};
+use city_proto::city::{Avenue, Stain as Spot, StainKind, Street, Wear};
 use city_sim::hollow::{cut, triangulate};
 use city_sim::layout::{inside, Crossing, Layout, POND_HALF};
 use city_sim::traffic::{Lane, LaneGraph, LaneKind};
@@ -496,7 +496,7 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
         dashes(&mut white, Vec2::new(x0, z0), Vec2::new(x1, z1));
     }
     if map.center_lines.is_empty() {
-        for s in map.streets.iter().filter(|s| s.lanes.len() == 1) {
+        for s in map.streets.iter().filter(|s| s.is_even() && s.lanes.len() == 1) {
             for (w, t) in s.through.windows(2).zip(s.stop_before.windows(2)) {
                 if let (Some(a), Some(c)) = (map.node(&w[0]), map.node(&w[1])) {
                     let (a, c) = (Vec2::from(map.nodes[a].at), Vec2::from(map.nodes[c].at));
@@ -509,7 +509,7 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
 
     // Rayas entre carriles de las calles con varios por sentido que no son la avenida.
     let main = l.avenue.as_ref().map(|a| a.street.as_str());
-    for s in map.streets.iter().filter(|s| s.lanes.len() > 1 && !s.below && Some(s.name.as_str()) != main) {
+    for s in map.streets.iter().filter(|s| s.is_even() && s.lanes.len() > 1 && !s.below && Some(s.name.as_str()) != main) {
         for (w, t) in s.through.windows(2).zip(s.stop_before.windows(2)) {
             let (Some(a), Some(c)) = (map.node(&w[0]), map.node(&w[1])) else { continue };
             let (a, c) = (Vec2::from(map.nodes[a].at), Vec2::from(map.nodes[c].at));
@@ -518,6 +518,24 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
                 for side in [-1.0f32, 1.0] {
                     let off = d.perp() * side * (k[0] + k[1]) / 2.0;
                     dashes(&mut white, a + d * t[0] + off, c - d * t[1] + off);
+                }
+            }
+        }
+    }
+
+    // Las de un sentido o con carriles distintos en cada uno.
+    for s in map.streets.iter().filter(|s| !s.is_even() && !s.below) {
+        for (w, t) in s.through.windows(2).zip(s.stop_before.windows(2)) {
+            let (Some(a), Some(c)) = (map.node(&w[0]), map.node(&w[1])) else { continue };
+            let (a, c) = (Vec2::from(map.nodes[a].at), Vec2::from(map.nodes[c].at));
+            let d = (c - a).normalize();
+            for (off, solid) in lane_lines(s).into_iter().filter(|(_, solid)| *solid || s.one_way || s.lanes.len() > 1 || map.center_lines.is_empty()) {
+                let (a, c) = (a + d * t[0] + d.perp() * off, c - d * t[1] + d.perp() * off);
+                if solid {
+                    let mid = (a + c) / 2.0;
+                    white.bar((mid.x, mid.y), d, a.distance(c), 0.12, PAINT_Y, 3.0);
+                } else {
+                    dashes(&mut white, a, c);
                 }
             }
         }
@@ -545,6 +563,11 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
                 .map(|l| d.perp_dot(Vec2::from(l.pose_at(l.length).1)))
                 .collect();
             arrow(&mut white, p - d * 5.5, d, &turns);
+        }
+        if lane.arrows && !lane.below {
+            for (at, d, turns) in lane_arrows(l, graph, lane) {
+                arrow(&mut white, at, d, &turns);
+            }
         }
     }
     for node in &map.nodes {
@@ -575,6 +598,55 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     white.spawn(b, &b.pal.pintura[0].clone());
     yellow.spawn(b, &b.pal.pintura[1].clone());
     bus.spawn(b, &b.pal.pintura_bus.clone());
+}
+
+/// Rayas a lo largo de una calle de un sentido o con carriles distintos en cada uno: metros a la derecha
+/// del centro, mirando hacia donde va `through`, y si es continua. La que separa los dos sentidos lo es
+/// si en alguno hay más de un carril.
+pub(super) fn lane_lines(s: &Street) -> Vec<(f32, bool)> {
+    let (go, back) = (s.lanes_of(false), s.lanes_of(true));
+    let between = |lanes: &[f32], sign: f32| lanes.windows(2).map(|w| (sign * (w[0] + w[1]) / 2.0, false)).collect::<Vec<_>>();
+    let mut out = between(go, 1.0);
+    out.extend(between(back, -1.0));
+    if let ([a, ..], [b, ..]) = (go, back) {
+        out.push(((a - b) / 2.0, go.len() + back.len() > 2));
+    }
+    out
+}
+
+/// Flechas de un carril: los giros que tiene al final, si no es solo seguir de frente, y en las calles
+/// de un sentido, hacia dónde van, al principio. Nunca encima de un paso de peatones.
+fn lane_arrows(l: &Layout, graph: &LaneGraph, lane: &Lane) -> Vec<(Vec2, Vec2, Vec<f32>)> {
+    /// Lo que ocupa la flecha, y el tramo más corto en el que caben las dos (m).
+    const LONG_M: f32 = 5.0;
+    const BOTH_M: f32 = 30.0;
+    let mut out = Vec::new();
+    let mut add = |s: f32, turns: Vec<f32>| {
+        let (at, d) = lane.pose_at(s);
+        let at = Vec2::from(at);
+        let over = l.crossings.iter().any(|c| {
+            let [x0, z0, x1, z1] = c.rect;
+            (x0 - LONG_M / 2.0..x1 + LONG_M / 2.0).contains(&at.x) && (z0 - LONG_M / 2.0..z1 + LONG_M / 2.0).contains(&at.y)
+        });
+        if !over {
+            out.push((at, Vec2::from(d), turns));
+        }
+    };
+    let d = Vec2::from(lane.pose_at(lane.length).1);
+    let turns: Vec<f32> = lane
+        .next_lanes
+        .iter()
+        .map(|id| graph.lane(*id))
+        .filter(|n| matches!(n.kind, LaneKind::Connector { .. }))
+        .map(|n| d.perp_dot(Vec2::from(n.pose_at(n.length).1)))
+        .collect();
+    if lane.length > 14.0 && lane.gives_way.is_none() && turns.iter().any(|t| t.abs() > 0.3) {
+        add(lane.length - 5.5, turns);
+    }
+    if lane.one_way && lane.length > BOTH_M {
+        add(8.0, vec![0.0]);
+    }
+    out
 }
 
 /// Línea de ceda el paso (RD 1428/2003, anexo I, marca M-4.2: trazos de 0,8 m con huecos de 0,4) a lo
@@ -644,6 +716,46 @@ mod tests {
             .filter(|a| *a > 0.0)
             .sum();
         assert!((up - 64.0).abs() < 1e-3, "mide {up} m² y son 64");
+    }
+
+    /// Cada calle lleva las rayas de los carriles que tiene, y las flechas, las de los giros que se pueden hacer.
+    #[test]
+    fn uneven_streets_get_their_own_paint() {
+        let street = |name: &str, through: [&str; 2], lanes: &[f32], back: &[f32], one_way: bool| Street {
+            name: name.into(),
+            through: through.map(String::from).to_vec(),
+            stop_before: through.map(|n| if n == "b" { 8.0 } else { 0.0 }).to_vec(),
+            lanes: lanes.to_vec(),
+            one_way,
+            lanes_back: back.to_vec(),
+            speed: 9.0,
+            room: Vec::new(),
+            room_back: Vec::new(),
+            below: false,
+        };
+        let near = |lanes: &[f32], back: &[f32], one_way: bool, want: &[(f32, bool)]| {
+            let got = lane_lines(&street("x", ["a", "b"], lanes, back, one_way));
+            assert!(got.len() == want.len() && got.iter().zip(want).all(|(a, b)| (a.0 - b.0).abs() < 1e-3 && a.1 == b.1), "{lanes:?} {back:?}: {got:?}");
+        };
+        near(&[0.0], &[], true, &[]);
+        near(&[-3.2, 0.0, 3.2], &[], true, &[(-1.6, false), (1.6, false)]);
+        near(&[0.0, 3.2], &[3.2], false, &[(1.6, false), (-1.6, true)]);
+        near(&[1.0], &[3.0], false, &[(-1.0, false)]);
+        let node = |id: &str, at| city_proto::city::Node { id: id.into(), at, lights: false, roundabout: None, arm_of: None, turn_back: false };
+        let map = StreetMap {
+            nodes: vec![node("a", [0.0, 0.0]), node("b", [80.0, 0.0]), node("s", [80.0, 60.0])],
+            streets: vec![street("Un sentido", ["a", "b"], &[-1.7, 1.7], &[], true), street("Sur", ["b", "s"], &[2.0], &[], false)],
+            ..Default::default()
+        };
+        let graph = LaneGraph::from_streets(&map);
+        let arrows: Vec<_> = graph.lanes.iter().filter(|l| l.arrows).flat_map(|l| lane_arrows(&Layout::default(), &graph, l)).collect();
+        assert_eq!(arrows.len(), 4, "dos por carril");
+        for (at, d, turns) in &arrows {
+            assert_eq!(*d, Vec2::X);
+            assert!(if at.x > 40.0 { turns.iter().all(|t| *t > 0.9) } else { turns == &[0.0] }, "{at}: {turns:?}");
+        }
+        let crossing = Layout { crossings: vec![Crossing { rect: [5.0, -4.0, 9.0, 4.0], along_x: true }], ..Default::default() };
+        assert_eq!(graph.lanes.iter().filter(|l| l.arrows).flat_map(|l| lane_arrows(&crossing, &graph, l)).count(), 2, "encima del paso, no");
     }
 
     /// Las manchas de acera no asoman a la calzada ni flotan en el estanque.

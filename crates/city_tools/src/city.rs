@@ -7,8 +7,8 @@ use crate::{Report, Status};
 use city_proto::city::{City, Piece, LICENSES};
 use city_proto::relief::{Relief, MAX_STREET_SLOPE};
 use city_proto::ManifestSource;
-use city_sim::layout::{footprint, inside, Layout};
-use city_sim::traffic::LaneGraph;
+use city_sim::layout::{footprint, inside, to_segment, Layout};
+use city_sim::traffic::{LaneGraph, LaneId};
 use city_types::DISTRICT_SIZE_M;
 use std::path::Path;
 
@@ -91,6 +91,7 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
             }
         }
     }
+    out.extend(dead_ends(city));
     if let Some(relief) = &city.relief {
         out.extend(slopes(city, relief));
     }
@@ -119,6 +120,58 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         }
     }
     out
+}
+
+/// Calles de las que no se sale, o a las que no se llega: por cada grupo, una queja.
+fn dead_ends(city: &City) -> Vec<String> {
+    let mut out = Vec::new();
+    for network in 0..city.networks.len() {
+        let graph = LaneGraph::network(city, network);
+        let mut left = graph.cut_off();
+        while let Some(first) = left.first().copied() {
+            // Los carriles a los que les pasa lo mismo y que están seguidos.
+            let (_, reached, returns) = first;
+            let mut group = vec![first.0];
+            left.remove(0);
+            let mut i = 0;
+            while i < group.len() {
+                let near = |a: LaneId, b: LaneId| graph.lane(a).next_lanes.iter().any(|c| graph.lane(*c).next_lanes.contains(&b));
+                let (more, rest) = left.iter().partition(|(l, r, s)| (*r, *s) == (reached, returns) && (near(group[i], *l) || near(*l, group[i])));
+                let more: Vec<(LaneId, bool, bool)> = more;
+                group.extend(more.iter().map(|m| m.0));
+                left = rest;
+                i += 1;
+            }
+            let mut names: Vec<String> = Vec::new();
+            for lane in &group {
+                let l = graph.lane(*lane);
+                let name = street_at(city, l.pose_at(l.length / 2.0).0);
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            let more = if names.len() > 4 { format!(" y {} más", names.len() - 4) } else { String::new() };
+            names.truncate(4);
+            let (p, _) = graph.lane(group[0]).pose_at(graph.lane(group[0]).length / 2.0);
+            let what = match (reached, returns) {
+                (true, false) => "se entra, pero de ahí no se puede volver al resto de la ciudad",
+                (false, true) => "se sale, pero ahí no se puede llegar desde el resto de la ciudad",
+                _ => "ni se llega desde el resto de la ciudad ni se vuelve a él",
+            };
+            let lanes = if group.len() == 1 { "un carril".to_string() } else { format!("{} carriles", group.len()) };
+            out.push(format!("streets: {}{more}, cerca de ({:.1}, {:.1}): {what} ({lanes})", names.join(", "), p[0], p[1]));
+        }
+    }
+    out
+}
+
+/// Nombre de la calle que pasa por `p`.
+fn street_at(city: &City, p: [f32; 2]) -> String {
+    let legs = city.zones.iter().filter_map(|z| z.streets.as_ref()).flat_map(|m| {
+        m.streets.iter().flat_map(move |s| s.through.windows(2).filter_map(move |w| Some((s, m.nodes[m.node(&w[0])?].at, m.nodes[m.node(&w[1])?].at))))
+    });
+    let near = legs.map(|(s, a, b)| (to_segment(p.into(), a.into(), b.into()), s)).min_by(|a, b| a.0.total_cmp(&b.0));
+    near.map_or("la cuadrícula".into(), |(_, s)| format!("«{}»", s.name))
 }
 
 /// Las cuestas: que haya suelo en toda la ciudad, que por las calles se pueda conducir y que nadie
@@ -200,6 +253,38 @@ mod tests {
         let steep = with(50.0, 0.3)[1].clone();
         assert!(steep.contains("tiene una cuesta del 30 %") || steep.contains("tiene una cuesta del 4"), "{steep}");
         assert!(with(5.0, 0.0)[1].contains("no llega a cubrir el distrito"));
+    }
+
+    /// Un barrio del que no se puede salir, o al que no se llega, se dice con el nombre de sus calles.
+    #[test]
+    fn one_way_streets_must_lead_somewhere() {
+        let with = |change: &dyn Fn(&mut city_proto::city::StreetMap)| {
+            let mut city = example();
+            change(city.zones[1].streets.as_mut().unwrap());
+            problems(&city, &[house()]).join("\n")
+        };
+        let one_way = |m: &mut city_proto::city::StreetMap, name: &str, back: bool| {
+            let i = m.street(name).unwrap();
+            m.streets[i].one_way = true;
+            if back {
+                m.streets[i].through.reverse();
+                m.streets[i].stop_before.reverse();
+            }
+            let name = name.to_string();
+            m.bus_stops.retain(|b| b.street != name);
+        };
+        let trap = with(&|m| one_way(m, "Mayor", false));
+        assert!(trap.contains("«Mayor»") && trap.contains("no se puede volver"), "{trap}");
+        let source = with(&|m| one_way(m, "Mayor", true));
+        assert!(source.contains("«Mayor»") && source.contains("no se puede llegar"), "{source}");
+        // Sin el trozo que acaba en fondo de saco, la vuelta a la manzana en un sentido vale.
+        let round = with(&|m| {
+            one_way(m, "Mayor", false);
+            let s = m.street("Mayor").unwrap();
+            m.streets[s].through.pop();
+            m.streets[s].stop_before.pop();
+        });
+        assert_eq!(round, "");
     }
 
     /// Los descuidos de siempre, cada uno con su explicación.

@@ -100,7 +100,15 @@ pub(super) fn underpasses(b: &mut Builder) {
         // Los carriles que pasan por él, para pintar la raya entre ellos.
         let below = city.zones.iter().filter_map(|z| z.streets.as_ref()).flat_map(|m| &m.streets).find(|s| s.below);
         let lanes: &[f32] = below.map_or(&[], |s| &s.lanes);
-        paint(tunnel, lanes).spawn(b, "rayas del paso inferior", b.pal.pintura[0].clone());
+        // De un sentido o con carriles distintos en cada uno: sus rayas, vistas desde el eje del paso.
+        let own = below.filter(|s| !s.is_even()).map(|s| {
+            let ends = city.zones.iter().filter_map(|z| z.streets.as_ref()).find(|m| m.streets.contains(s)).and_then(|m| Some([m.nodes[m.node(s.through.first()?)?].at, m.nodes[m.node(s.through.last()?)?].at]));
+            let axis = &tunnel.plan.axis;
+            let (from, to) = (axis[0], axis[axis.len() - 1]);
+            let with = ends.is_none_or(|[a, b]| (b[0] - a[0]) * (to[0] - from[0]) + (b[1] - a[1]) * (to[1] - from[1]) >= 0.0);
+            super::streets::lane_lines(s).into_iter().map(|(off, solid)| (if with { off } else { -off }, solid)).collect::<Vec<_>>()
+        });
+        paint(tunnel, lanes, own.as_deref()).spawn(b, "rayas del paso inferior", b.pal.pintura[0].clone());
         let concrete = tex_mat(b.materials, b.assets, "acera_gris", Vec2::splat(0.5), Color::srgb(0.80, 0.79, 0.77));
         let ceiling = mat(b.materials, 0.72, 0.72, 0.70, 0.9);
         let dry_road = ktx_mat(b.materials, b.assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89));
@@ -131,12 +139,24 @@ fn strip(sheet: &mut Sheet, t: &Tunnel, i: usize, [a, b]: [f32; 2], [from, to]: 
 }
 
 /// Bordes de la calzada, línea junto a la barrera y raya discontinua entre los dos carriles.
-fn paint(t: &Tunnel, lanes: &[f32]) -> Sheet {
+/// `own`: rayas de una calle con carriles distintos en cada sentido, en vez de las de siempre.
+fn paint(t: &Tunnel, lanes: &[f32], own: Option<&[(f32, bool)]>) -> Sheet {
     let mut out = Sheet::default();
     let edge = t.plan.half_width - t.plan.walkway - 0.25;
     for i in t.sections() {
         let ([x0, z0, _], [x1, z1, _]) = (t.plan.axis[i], t.plan.axis[i + 1]);
         let len = (x1 - x0).hypot(z1 - z0);
+        if let Some(own) = own {
+            for (off, solid) in own.iter().copied().chain([(-edge, true), (edge, true)]) {
+                let (step, long) = if solid { (len, len) } else { (5.5, 2.0) };
+                let mut s = if solid { 0.0 } else { 1.0 };
+                while s + long <= len {
+                    strip(&mut out, t, i, [off - 0.06, off + 0.06], [s / len, (s + long) / len]);
+                    s += step;
+                }
+            }
+            continue;
+        }
         for side in [-1.0f32, 1.0] {
             for off in [edge, 0.75] {
                 strip(&mut out, t, i, [side * off - 0.06, side * off + 0.06], [0.0, 1.0]);

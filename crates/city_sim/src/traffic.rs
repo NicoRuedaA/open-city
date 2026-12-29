@@ -4,6 +4,8 @@
 //! - **Carriles:** uno por sentido en cada tramo de vial, a 2,5 m del eje, conducción por la
 //!   derecha; conectores en los cruces (recto, giro a derecha e izquierda) y de cambio de sentido
 //!   en los fondos de saco del borde del distrito.
+//! - **Un solo sentido y carriles distintos por sentido:** donde se cruzan esas calles, los giros los
+//!   reparte [`turns`]; los demás cruces siguen como siempre.
 //! - **Conducción:** *Intelligent Driver Model* (Treiber, Hennecke y Helbing, 2000, «Congested
 //!   traffic states in empirical observations and microscopic simulations», Phys. Rev. E 62).
 //! - **Semáforos:** fase protegida por acceso (un solo acceso en verde por cruce), ámbar y todo
@@ -75,6 +77,14 @@ pub struct Lane {
     pub gives_way: Option<LaneId>,
     /// Llega a un cruce sin semáforo en el que hay trayectos que se cortan.
     unmarked: bool,
+    /// De una calle de un solo sentido.
+    pub one_way: bool,
+    /// De una calle de un solo sentido o con otros carriles en el contrario: lleva flechas en el suelo.
+    pub arrows: bool,
+    /// Por un cruce de [`turns`]: se aparta también de quien solo le roza.
+    wary: bool,
+    /// Tiene sitio para que un prioritario adelante a quien se aparta sin rozar el carril de al lado.
+    passable: bool,
 }
 
 impl Lane {
@@ -85,7 +95,7 @@ impl Lane {
             cum.push(cum.last().unwrap() + d);
         }
         let length = *cum.last().unwrap();
-        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, prev: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] }, below: false, roof: None, ring: None, gives_way: None, unmarked: false }
+        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, prev: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] }, below: false, roof: None, ring: None, gives_way: None, unmarked: false, one_way: false, arrows: false, wary: false, passable: true }
     }
 
     /// Como [`Self::nearest`], para algo que está bajo el suelo (`under`) o encima de él: lo que queda
@@ -190,6 +200,21 @@ struct OpenEnd {
     intersection: u16,
     incoming: Ends,
     outgoing: Ends,
+}
+
+/// Punta de un carril en un nudo.
+#[derive(Clone, Copy)]
+struct End {
+    lane: usize,
+    street: usize,
+    /// 0 = sentido de la lista de nodos, 1 = contrario.
+    dir: usize,
+    /// Índice de carril: 0 interior, último exterior (bordillo).
+    k: usize,
+    /// Dirección de marcha al llegar (entrante) o salir (saliente).
+    heading: [f32; 2],
+    /// El nodo es extremo de la calle (fondo de saco o fin de avenida).
+    terminal: bool,
 }
 
 impl LaneGraph {
@@ -445,8 +470,11 @@ impl LaneGraph {
         // distancias de los carriles al eje por sentido y límite (m/s).
         struct Street<'a> {
             nodes: Vec<(usize, f32)>,
-            offsets: &'a [f32],
-            room: &'a [[f32; 2]],
+            /// En el sentido de la lista de nodos y en el contrario.
+            offsets: [&'a [f32]; 2],
+            room: [&'a [[f32; 2]]; 2],
+            even: bool,
+            one_way: bool,
             speed: f32,
             below: bool,
             /// Pasos de la avenida, si va por esta calle: x del centro y media anchura.
@@ -457,26 +485,15 @@ impl LaneGraph {
             .iter()
             .map(|s| Street {
                 nodes: s.through.iter().zip(&s.stop_before).filter_map(|(id, trim)| Some((map.node(id)?, *trim))).collect(),
-                offsets: &s.lanes,
-                room: &s.room,
+                offsets: [s.lanes_of(false), s.lanes_of(true)],
+                room: [&s.room, if s.lanes_back.is_empty() { &s.room } else { &s.room_back }],
+                even: s.is_even(),
+                one_way: s.one_way,
                 speed: s.speed,
                 below: s.below,
                 crossings: map.avenue.as_ref().filter(|a| a.street == s.name).map(|a| (a.crossings.as_slice(), a.crossing_half)),
             })
             .collect();
-        #[derive(Clone, Copy)]
-        struct End {
-            lane: usize,
-            street: usize,
-            /// 0 = sentido de la lista de nodos, 1 = contrario.
-            dir: usize,
-            /// Índice de carril: 0 interior, último exterior (bordillo).
-            k: usize,
-            /// Dirección de marcha al llegar (entrante) o salir (saliente).
-            heading: [f32; 2],
-            /// El nodo es extremo de la calle (fondo de saco o fin de avenida).
-            terminal: bool,
-        }
         let mut lanes: Vec<Lane> = Vec::new();
         let mut incoming: Vec<Vec<End>> = vec![Vec::new(); nodes.len()];
         let mut outgoing: Vec<Vec<End>> = vec![Vec::new(); nodes.len()];
@@ -499,13 +516,27 @@ impl LaneGraph {
                     };
                     let (pf, pt) = (nodes[from].0, nodes[to].0);
                     let right = [-h[1], h[0]];
-                    for (k, &off) in st.offsets.iter().enumerate() {
+                    for (k, &off) in st.offsets[dir].iter().enumerate() {
                         let p0 = [pf[0] + h[0] * trim_from + right[0] * off, pf[1] + h[1] * trim_from + right[1] * off];
                         let p1 = [pt[0] - h[0] * trim_to + right[0] * off, pt[1] - h[1] * trim_to + right[1] * off];
                         let id = lanes.len();
                         let mut lane = Lane::new(id as u32, LaneKind::Road, vec![p0, p1], st.speed);
                         // Con un carril por sentido se puede invadir el contrario para rodear algo.
-                        lane.room = st.room.get(k).copied().unwrap_or([off + 2.9, 0.8]);
+                        // En una calle de un sentido, hasta los otros carriles; si son distintos en cada
+                        // uno, como mucho hasta el último de los contrarios.
+                        let left = match (st.offsets[dir].first(), st.offsets[1 - dir].last()) {
+                            _ if st.even => off + 2.9,
+                            (_, Some(far)) => off + far.min(2.1) + 0.8,
+                            (first, None) => off - first.unwrap_or(&off) + 0.8,
+                        };
+                        let right = if st.one_way { st.offsets[dir].last().unwrap_or(&off) - off + 0.8 } else { 0.8 };
+                        lane.room = st.room[dir].get(k).copied().unwrap_or([left, right]);
+                        (lane.one_way, lane.arrows) = (st.one_way, !st.even);
+                        if !st.even {
+                            // Solo el de fuera, si a su izquierda queda bastante hasta el siguiente.
+                            let beside = if k > 0 { off - st.offsets[dir][k - 1] } else { st.offsets[1 - dir].first().map_or(f32::INFINITY, |o| off + o) };
+                            lane.passable = k + 1 == st.offsets[dir].len() && beside >= PASS_ROOM_M;
+                        }
                         lane.below = st.below;
                         if let Some((crossings, half)) = st.crossings {
                             for x in crossings {
@@ -527,7 +558,8 @@ impl LaneGraph {
         let mut intersections: Vec<Intersection> = Vec::new();
         let mut ends = Vec::new();
         for (node, &(pos, signalized)) in nodes.iter().enumerate() {
-            if incoming[node].is_empty() {
+            // De un nudo de enlace puede salir una calle de un sentido sin que llegue ninguna.
+            if incoming[node].is_empty() && (outgoing[node].is_empty() || !open.contains(&node)) {
                 continue;
             }
             let ix = intersections.len() as u16;
@@ -550,7 +582,9 @@ impl LaneGraph {
                     incoming[n].iter().for_each(|e| arms.entry((e.street, e.dir)).or_default().0.push(e.lane));
                     outgoing[n].iter().for_each(|e| arms.entry((e.street, 1 - e.dir)).or_default().1.push(e.lane));
                 }
+                let (first, mixed) = (lanes.len(), arms.keys().any(|(street, _)| !streets[*street].even));
                 add_ring(&mut lanes, ix, pos, radius, arms.into_values().collect());
+                lanes[first..].iter_mut().for_each(|l| l.wary = mixed);
                 continue;
             }
             let mut inter = Intersection { center: pos, approaches: Vec::new(), signalized };
@@ -571,17 +605,22 @@ impl LaneGraph {
                 }
             }
             intersections.push(inter);
+            // Con alguna calle de un sentido o de carriles distintos, los giros los reparte `turns`.
+            let mixed = incoming[node].iter().chain(&outgoing[node]).any(|e| !streets[e.street].even);
+            let chosen = if mixed { turns(&incoming[node], &outgoing[node], signalized, map.nodes[node].turn_back, &lanes) } else { Vec::new() };
             // Conectores del nodo.
             for e_in in &incoming[node] {
-                let multi = streets[e_in.street].offsets.len() > 1;
-                let curb_in = e_in.k + 1 == streets[e_in.street].offsets.len();
+                let multi = streets[e_in.street].offsets[e_in.dir].len() > 1;
+                let curb_in = e_in.k + 1 == streets[e_in.street].offsets[e_in.dir].len();
                 for e_out in &outgoing[node] {
                     let same_street = e_in.street == e_out.street;
                     let straight = same_street && e_in.dir == e_out.dir;
-                    let uturn = same_street && e_in.dir != e_out.dir;
+                    let uturn = if same_street { e_in.dir != e_out.dir } else { mixed && backwards(e_in, e_out) };
                     // Cruz 2D: >0 giro a la derecha (x este, z sur), <0 a la izquierda.
                     let cross = e_in.heading[0] * e_out.heading[1] - e_in.heading[1] * e_out.heading[0];
-                    let allowed = if straight {
+                    let allowed = if mixed {
+                        chosen.contains(&(e_in.lane, e_out.lane))
+                    } else if straight {
                         e_in.k == e_out.k
                     } else if uturn {
                         // Solo en extremos y por el carril interior (radio corto);
@@ -597,13 +636,13 @@ impl LaneGraph {
                         // Exterior: derecha (al carril exterior saliente) o, en
                         // extremo de avenida, izquierda (al interior saliente),
                         // si no puede dar la vuelta por el suyo.
-                        (cross > 0.1 && e_out.k + 1 == streets[e_out.street].offsets.len())
+                        (cross > 0.1 && e_out.k + 1 == streets[e_out.street].offsets[e_out.dir].len())
                             || (cross < -0.1 && e_in.terminal && !map.nodes[node].turn_back && e_out.k == 0)
                     } else if multi {
                         // Interior: izquierda al interior saliente. Los de en medio, solo recto.
                         cross < -0.1 && e_in.k == 0 && e_out.k == 0
                     } else if cross > 0.1 {
-                        e_out.k + 1 == streets[e_out.street].offsets.len()
+                        e_out.k + 1 == streets[e_out.street].offsets[e_out.dir].len()
                     } else {
                         e_out.k == 0
                     };
@@ -614,6 +653,10 @@ impl LaneGraph {
                     let p1 = lanes[e_out.lane].waypoints[0];
                     let (kind, speed, pts) = if uturn {
                         (LaneKind::UTurn, 5.0, uturn_arc(p0, p1, e_in.heading))
+                    } else if mixed && !(straight && e_in.k == e_out.k) {
+                        let (p, q) = ((p0, e_in.heading), (p1, e_out.heading));
+                        let ahead = e_in.heading[0] * e_out.heading[0] + e_in.heading[1] * e_out.heading[1] > AHEAD;
+                        (LaneKind::Connector { intersection: ix }, if ahead { 10.0 } else { TURN_LIMIT_MS }, corner(p, q))
                     } else if straight && cross.abs() < BEND {
                         (LaneKind::Connector { intersection: ix }, 10.0, vec![p0, p1])
                     } else {
@@ -636,6 +679,7 @@ impl LaneGraph {
                     lane.below = lanes[e_in.lane].below && lanes[e_out.lane].below;
                     lane.next_lanes = vec![LaneId(e_out.lane as u32)];
                     lane.from = Some(LaneId(e_in.lane as u32));
+                    lane.wary = mixed;
                     lanes.push(lane);
                     lanes[e_in.lane].next_lanes.push(LaneId(id as u32));
                 }
@@ -649,7 +693,7 @@ impl LaneGraph {
             .iter()
             .filter_map(|stop| {
                 let street = map.street(&stop.street)?;
-                let lane = *seg_lane.get(&(street, stop.section, usize::from(stop.backwards), streets[street].offsets.len() - 1))?;
+                let lane = *seg_lane.get(&(street, stop.section, usize::from(stop.backwards), streets[street].offsets[usize::from(stop.backwards)].len().checked_sub(1)?))?;
                 let l = &lanes[lane];
                 let (a, b) = (l.waypoints[0], l.waypoints[1]);
                 let ab = [b[0] - a[0], b[1] - a[1]];
@@ -665,8 +709,174 @@ impl LaneGraph {
     pub fn lane(&self, id: LaneId) -> &Lane {
         &self.lanes[id.0 as usize]
     }
+
+    /// Carriles de tramo que no están unidos con los demás en los dos sentidos, con lo que les falla: si
+    /// se llega a ellos desde el resto y si de ellos se vuelve. Vacío si desde cada carril se va a todos.
+    pub fn cut_off(&self) -> Vec<(LaneId, bool, bool)> {
+        let n = self.lanes.len();
+        let mut back: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for l in &self.lanes {
+            l.next_lanes.iter().for_each(|m| back[m.0 as usize].push(l.id.0 as usize));
+        }
+        let ahead = |k: usize| self.lanes[k].next_lanes.iter().map(|m| m.0 as usize).collect::<Vec<_>>();
+        // Grupos de carriles que se alcanzan unos a otros (Kosaraju): el orden en que se acaban de
+        // recorrer hacia delante, y con él, hacia atrás.
+        let (mut seen, mut order) = (vec![false; n], Vec::with_capacity(n));
+        for start in 0..n {
+            let mut stack = if std::mem::replace(&mut seen[start], true) { Vec::new() } else { vec![(start, ahead(start))] };
+            while let Some((k, left)) = stack.last_mut() {
+                match left.pop() {
+                    Some(m) if !std::mem::replace(&mut seen[m], true) => stack.push((m, ahead(m))),
+                    Some(_) => {}
+                    None => {
+                        order.push(*k);
+                        stack.pop();
+                    }
+                }
+            }
+        }
+        let mut group = vec![usize::MAX; n];
+        let mut metres: Vec<f32> = Vec::new();
+        for start in order.into_iter().rev().filter(|k| self.lanes[*k].kind == LaneKind::Road) {
+            if group[start] != usize::MAX {
+                continue;
+            }
+            let g = metres.len();
+            metres.push(0.0);
+            let mut stack = vec![start];
+            while let Some(k) = stack.pop() {
+                if group[k] == usize::MAX {
+                    group[k] = g;
+                    metres[g] += if self.lanes[k].kind == LaneKind::Road { self.lanes[k].length } else { 0.0 };
+                    stack.extend(&back[k]);
+                }
+            }
+        }
+        // El resto se compara con el grupo más grande.
+        let Some(main) = (0..metres.len()).max_by(|a, b| metres[*a].total_cmp(&metres[*b])) else { return Vec::new() };
+        let reach = |next: &dyn Fn(usize) -> Vec<usize>| {
+            let mut seen = vec![false; n];
+            let mut stack: Vec<usize> = (0..n).filter(|k| group[*k] == main).collect();
+            while let Some(k) = stack.pop() {
+                if !std::mem::replace(&mut seen[k], true) {
+                    stack.extend(next(k));
+                }
+            }
+            seen
+        };
+        let (reached, returns) = (reach(&ahead), reach(&|k| back[k].clone()));
+        self.lanes.iter().filter(|l| l.kind == LaneKind::Road).map(|l| (l.id, reached[l.id.0 as usize], returns[l.id.0 as usize])).filter(|(_, a, b)| !(*a && *b)).collect()
+    }
 }
 
+/// Coseno por encima del cual dos calles siguen una a la otra de frente (unos 30°).
+const AHEAD: f32 = 0.866;
+
+/// Sale por donde ha venido, aunque sea por otra calle.
+fn backwards(a: &End, b: &End) -> bool {
+    a.heading[0] * b.heading[0] + a.heading[1] * b.heading[1] < -0.98
+}
+
+/// Qué carril de salida puede tomar cada carril de llegada en un nudo con calles de un sentido o de
+/// carriles distintos, como parejas de carriles. De cada salida se usan todos sus carriles:
+/// - De frente, cada uno al suyo; si a la salida hay más, se abren desde el último, y si hay menos, se
+///   juntan en él. Si hay sitio, se puede cambiar al carril de al lado donde solo pasa esa calle y, en
+///   los demás cruces, desde los de en medio, que si no nunca podrían girar.
+/// - Si se puede seguir de frente, a la izquierda gira el de dentro y a la derecha el de fuera, a
+///   cualquier carril. Si no, giran todos los que quepan, cada uno al suyo.
+/// - Se da la vuelta en los fondos de saco, y donde no quede otra salida.
+fn turns(incoming: &[End], outgoing: &[End], signalized: bool, turn_back: bool, lanes: &[Lane]) -> Vec<(usize, usize)> {
+    /// Metros de cruce que hacen falta para cambiar de carril.
+    const SHIFT_M: f32 = 12.0;
+    // Un grupo por calle y sentido: sus carriles van seguidos, del 0 en adelante.
+    let groups = |ends: &[End]| -> Vec<Vec<End>> {
+        let mut out: Vec<Vec<End>> = Vec::new();
+        for e in ends {
+            match out.last_mut() {
+                Some(g) if e.k > 0 => g.push(*e),
+                _ => out.push(vec![*e]),
+            }
+        }
+        out
+    };
+    // Lo que se gira, de -2 a 2 y en orden de izquierda a derecha.
+    let bend = |a: &End, b: &End| {
+        let (cross, dot) = (a.heading[0] * b.heading[1] - a.heading[1] * b.heading[0], a.heading[0] * b.heading[0] + a.heading[1] * b.heading[1]);
+        if cross < 0.0 { dot - 1.0 } else { 1.0 - dot }
+    };
+    // Cada carril al que le toca contando desde la izquierda; el último se abre a los que sobren.
+    let fan = |out: &mut Vec<(usize, usize)>, from: &[End], to: &[End]| {
+        let (n, m) = (from.len(), to.len());
+        out.extend(from.iter().map(|e| (e.lane, to[e.k.min(m - 1)].lane)));
+        out.extend(to.iter().skip(n).map(|e| (from[n - 1].lane, e.lane)));
+    };
+    let mut out = Vec::new();
+    let exits = groups(outgoing);
+    for from in groups(incoming) {
+        let (me, n) = (from[0], from.len());
+        let own = |g: &&Vec<End>| g[0].street == me.street && g[0].dir == me.dir;
+        let (behind, forth): (Vec<&Vec<End>>, Vec<&Vec<End>>) = exits.iter().partition(|g| if g[0].street == me.street { g[0].dir != me.dir } else { backwards(&me, &g[0]) });
+        let straight = forth.iter().copied().find(own).or_else(|| {
+            let ahead = |g: &Vec<End>| me.heading[0] * g[0].heading[0] + me.heading[1] * g[0].heading[1];
+            forth.iter().copied().filter(|g| ahead(g) > AHEAD).max_by(|a, b| ahead(a).total_cmp(&ahead(b)))
+        });
+        let middle = straight.map_or(0.0, |g| bend(&me, &g[0]));
+        let aside = |g: &&&Vec<End>| straight.is_none_or(|s| s[0].lane != g[0].lane);
+        let (lefts, rights): (Vec<&Vec<End>>, Vec<&Vec<End>>) = forth.iter().filter(aside).partition(|g| bend(&me, &g[0]) < middle);
+        if let Some(to) = straight {
+            let m = to.len();
+            // Al que se queda sin carril de frente y puede girar a la derecha le basta con eso.
+            let only_turns = m < n && !rights.is_empty();
+            fan(&mut out, if only_turns { &from[..n - 1] } else { &from }, to);
+            let alone = incoming.iter().chain(outgoing).all(|e| e.street == me.street) && own(&to);
+            let (p, q) = (lanes[me.lane].pose_at(f32::INFINITY).0, lanes[to[0].lane].pose_at(0.0).0);
+            if (p[0] - q[0]).hypot(p[1] - q[1]) >= SHIFT_M {
+                out.extend(from.iter().filter(|e| alone || (e.k > 0 && e.k + 1 < n)).flat_map(|e| to.iter().filter(|o| o.k.abs_diff(e.k) == 1).map(|o| (e.lane, o.lane))));
+            }
+        }
+        for to in &lefts {
+            fan(&mut out, if straight.is_some() { &from[..1] } else { &from }, to);
+        }
+        for to in &rights {
+            if straight.is_some() || !lefts.is_empty() {
+                out.extend(to.iter().map(|o| (from[n - 1].lane, o.lane)));
+                continue;
+            }
+            // Lo mismo que `fan`, contando desde la derecha.
+            let m = to.len();
+            out.extend(from.iter().rev().zip(0..).map(|(e, j)| (e.lane, to[(m - 1).saturating_sub(j)].lane)));
+            out.extend(to.iter().rev().skip(n).map(|o| (me.lane, o.lane)));
+        }
+        // Dar la vuelta, con las mismas reglas que en los demás nudos.
+        let home: Vec<&Vec<End>> = behind.iter().copied().filter(|g| g[0].street == me.street).collect();
+        let stuck = forth.is_empty();
+        let only = me.terminal && incoming.iter().all(|e| e.street == me.street);
+        for to in &home {
+            if stuck || only || (me.terminal && signalized && turn_back) {
+                fan(&mut out, &from, to);
+            } else if me.terminal && signalized {
+                out.push((me.lane, to[0].lane));
+            }
+        }
+        if stuck && home.is_empty() {
+            behind.iter().for_each(|to| fan(&mut out, &from, to));
+        }
+    }
+    out
+}
+
+/// Curva de un cruce entre dos carriles: por el corte de sus rectas o, si ese punto no queda entre los dos
+/// (casi de frente, con un desplazamiento de lado), la más suave.
+fn corner((p, d): ([f32; 2], [f32; 2]), (q, e): ([f32; 2], [f32; 2])) -> Vec<[f32; 2]> {
+    let den = d[0] * e[1] - d[1] * e[0];
+    let gap = [q[0] - p[0], q[1] - p[1]];
+    let (t, u) = ((gap[0] * e[1] - gap[1] * e[0]) / den, (d[0] * gap[1] - d[1] * gap[0]) / den);
+    if den.abs() > 0.1 && t > 0.5 && u > 0.5 {
+        bezier(p, [p[0] + d[0] * t, p[1] + d[1] * t], q, 12)
+    } else {
+        sweep((p, d), (q, e))
+    }
+}
 
 /// Velocidad por una glorieta (m/s).
 pub const RING_LIMIT_MS: f32 = 6.5;
@@ -748,6 +958,18 @@ fn add_ring(lanes: &mut Vec<Lane>, ix: u16, center: [f32; 2], radius: f32, arms:
         })
         .collect();
     arms.sort_by_key(|a| a.faces);
+    // Una avenida en dos calles de un sentido: la que sale y, justo detrás, la que llega son un solo brazo.
+    const TWIN: usize = 8;
+    let mut i = 0;
+    while arms.len() > 1 && i < arms.len() {
+        let next = (i + 1) % arms.len();
+        let near = (arms[next].faces + RING_POINTS - arms[i].faces) % RING_POINTS <= TWIN;
+        if near && arms[i].ins.is_empty() && arms[next].outs.is_empty() {
+            arms[i].ins = std::mem::take(&mut arms[next].ins);
+            arms.remove(next);
+        }
+        i += 1;
+    }
     // Se entra un poco después de pasar por delante del brazo y se sale un poco antes de llegar al
     // siguiente. Los dos puntos se eligen a la vez, para que quepan sin cerrar ninguna curva.
     let (n, lap) = (arms.len() * 2, RING_POINTS as i32);
@@ -835,6 +1057,13 @@ const BRUSH_M: f32 = 2.2;
 /// Pares de conectores del mismo cruce cuyos recorridos se cruzan (corte propio
 /// de segmentos, lejos de los extremos compartidos o divergentes).
 fn compute_conflicts(lanes: &mut [Lane]) -> Vec<Vec<LaneId>> {
+    /// Entre los ejes de dos que pasan a la vez por un cruce de [`turns`], como poco (m).
+    const WARY_M: f32 = 2.4;
+    let brush = |a: &Lane, b: &Lane| {
+        let track = |l: &Lane| (0..=l.length.ceil() as i32).map(|s| l.pose_at(s as f32).0).collect::<Vec<_>>();
+        let (p, q) = (track(a), track(b));
+        (p[0][0] - q[0][0]).hypot(p[0][1] - q[0][1]) < 90.0 && p.iter().any(|p| q.iter().any(|q| (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) < WARY_M * WARY_M))
+    };
     fn seg_hit(a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2]) -> Option<[f32; 2]> {
         let (r, s) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]]);
         let den = r[0] * s[1] - r[1] * s[0];
@@ -866,7 +1095,7 @@ fn compute_conflicts(lanes: &mut [Lane]) -> Vec<Vec<LaneId>> {
             // trazados no lleguen a cruzarse.
             let near = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) < 0.01;
             let merge = near(ends[1], ends[3]);
-            let hit = merge || a.waypoints.windows(2).any(|wa| {
+            let hit = merge || (a.wary && b.wary && brush(a, b)) || a.waypoints.windows(2).any(|wa| {
                 b.waypoints.windows(2).any(|wb| match seg_hit(wa[0], wa[1], wb[0], wb[1]) {
                     Some(p) => ends.iter().all(|e| (p[0] - e[0]).powi(2) + (p[1] - e[1]).powi(2) > 6.25),
                     None => false,
@@ -955,6 +1184,8 @@ pub const PULL_OVER_OFFSET_M: f32 = 1.4;
 /// eje de la calzada; 0,6 m libres con el vehículo apartado (de 3,0 a 4,8 m) y sin invadir el
 /// carril contrario (de −3,4 a −1,6 m).
 pub const PASS_OFFSET_M: f32 = 1.0;
+/// Entre los ejes de dos carriles para que el prioritario adelante así con un camión al lado (m).
+const PASS_ROOM_M: f32 = 3.3;
 /// Velocidad del desplazamiento lateral (m/s). Detalle técnico.
 pub const LATERAL_SPEED_MS: f32 = 1.0;
 /// Distancia por detrás a la que un prioritario hace apartarse a un vehículo de su carril (m).
@@ -1034,6 +1265,8 @@ pub struct TrafficSim {
     dodges: std::collections::BTreeMap<u32, f32>,
     /// Tiempo que lleva parado cada vehículo (s).
     waiting: std::collections::BTreeMap<u32, f32>,
+    /// Desde qué paso está cada uno en la línea de un cruce de [`turns`]: pasa antes el que llegó antes.
+    arrived: std::collections::BTreeMap<u32, u64>,
     /// Aparcados en su carril ([`Self::park`]): los demás los rodean.
     parked: std::collections::BTreeSet<u32>,
     /// Obstáculos fijos del último paso.
@@ -1083,7 +1316,7 @@ impl TrafficSim {
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
-        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), fixed: Vec::new(), above: Vec::new(), under: Vec::new(), asleep: Vec::new(), resting: Vec::new() }
+        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), arrived: Default::default(), fixed: Vec::new(), above: Vec::new(), under: Vec::new(), asleep: Vec::new(), resting: Vec::new() }
     }
 
     /// Índice del vehículo `id` en [`Self::vehicles`].
@@ -1241,6 +1474,7 @@ impl TrafficSim {
         self.destinations.remove(&id);
         self.dodges.remove(&id);
         self.waiting.remove(&id);
+        self.arrived.remove(&id);
         self.parked.remove(&id);
     }
 
@@ -1282,6 +1516,7 @@ impl TrafficSim {
         self.destinations.remove(&id);
         self.dodges.remove(&id);
         self.waiting.remove(&id);
+        self.arrived.remove(&id);
         true
     }
 
@@ -1589,7 +1824,7 @@ impl TrafficSim {
     /// `me` debe apartarse: un prioritario en marcha le sigue a [`YIELD_AHEAD_M`] o menos en su
     /// carril de tramo (o sale de un cruce hacia él).
     fn should_pull_over(&self, me: &Vehicle) -> bool {
-        if me.emergency || self.graph.lane(me.lane).kind != LaneKind::Road {
+        if me.emergency || self.graph.lane(me.lane).kind != LaneKind::Road || !self.graph.lane(me.lane).passable {
             return false;
         }
         self.vehicles.iter().any(|o| {
@@ -1655,12 +1890,45 @@ impl TrafficSim {
             if conflicts.contains(&o.lane) {
                 return true;
             }
+            // En los cruces de `turns`, también si la trasera sigue en medio.
+            if self.graph.lane(next).wary && conflicts.iter().any(|c| self.past(o, *c).is_some_and(|front| front - o.length < self.graph.lane(*c).length)) {
+                return true;
+            }
             let ol = self.graph.lane(o.lane);
+            if self.graph.lane(next).wary {
+                return ol.signal.is_some_and(|(i, ap)| i == ix && self.signals[ix as usize].light_for(ap) != Light::Red)
+                    && o.next.is_some_and(|n| conflicts.contains(&n))
+                    && self.goes_first(o, me);
+            }
             o.id < me.id
                 && ol.signal.is_some_and(|(i, ap)| i == ix && self.signals[ix as usize].light_for(ap) != Light::Red)
                 && o.next.is_some_and(|n| conflicts.contains(&n))
                 && ol.length - o.s < 4.0
         })
+    }
+
+    /// Orden de llegada a la línea; quien aún no está en ella va detrás, por cercanía. En milímetros.
+    fn turn_of(&self, v: &Vehicle) -> (u64, u32, u32) {
+        let to_line = (self.graph.lane(v.lane).length - v.s).max(0.0) * 1000.0;
+        (self.arrived.get(&v.id).copied().unwrap_or(u64::MAX), to_line as u32, v.id)
+    }
+
+    /// Parado a la derecha para un prioritario, en una calle de un sentido o de carriles distintos, o
+    /// ante un cruce con alguna.
+    fn stands_aside(&self, o: &Vehicle) -> bool {
+        aside(o) && o.v < 0.1 && (self.graph.lane(o.lane).arrows || o.next.is_some_and(|n| self.graph.lane(n).wary))
+    }
+
+    /// En los cruces de [`turns`], a quién le toca de dos que se cortan el paso: al que ya no puede frenar
+    /// y, si no, al que llegó antes a la línea. Así nadie espera siempre.
+    fn goes_first(&self, o: &Vehicle, me: &Vehicle) -> bool {
+        let to_line = |v: &Vehicle| self.graph.lane(v.lane).length - v.s;
+        let committed = |v: &Vehicle| !can_stop(v.v, to_line(v));
+        match (committed(o), committed(me)) {
+            (true, false) => true,
+            (false, true) => false,
+            _ => self.turn_of(o) < self.turn_of(me),
+        }
     }
 
     fn pick(graph: &LaneGraph, lane: LaneId, rng: &mut ChaCha8Rng) -> Option<LaneId> {
@@ -1783,7 +2051,7 @@ impl TrafficSim {
         while at < AHEAD_M {
             let l = self.graph.lane(here);
             let join = next.filter(|n| self.graph.lane(*n).ring.is_some());
-            for o in self.vehicles.iter().filter(|o| o.id != me.id) {
+            for o in self.vehicles.iter().filter(|o| o.id != me.id && !(passing(me) && self.stands_aside(o))) {
                 if let Some(front) = self.past(o, here).filter(|f| at + f > 0.0 && f - o.length < l.length) {
                     consider(at + front - o.length, o.v);
                 }
@@ -1817,7 +2085,7 @@ impl TrafficSim {
             if ol.ring.is_none() {
                 // Por el otro carril del mismo brazo: entran de uno en uno.
                 let entering = ol.next_lanes == [after] && Some(o.lane) != me.next;
-                let first = ol.gives_way == Some(after) && o.lane != me.lane && o.id < me.id && ol.length - o.s < 4.0;
+                let first = ol.gives_way == Some(after) && o.lane != me.lane && o.id < me.id && ol.length - o.s < 4.0 && !self.stands_aside(o);
                 return entering || first;
             }
             // Por el anillo, si no va a salir antes de llegar aquí.
@@ -1851,8 +2119,15 @@ impl TrafficSim {
             }
             let Some(n) = o.next.filter(|n| conflicts.contains(n)) else { return false };
             let (mine, theirs) = (to_line(me), to_line(o));
+            // Quien se ha apartado para un prioritario no va a pasar: esperarle sería esperarse en corro.
+            if self.stands_aside(o) {
+                return false;
+            }
             if self.graph.lane(o.lane).kind != LaneKind::Road || theirs > YIELD_RANGE_M || self.parked.contains(&o.id) {
                 return false;
+            }
+            if self.graph.lane(next).wary {
+                return !can_stop(o.v, theirs) || (self.turn_of(o) < self.turn_of(me) && !full(o, n));
             }
             !can_stop(o.v, theirs) || ((theirs, o.id) < (mine, me.id) && !full(o, n))
         })
@@ -2005,7 +2280,9 @@ impl TrafficSim {
                 let c = self.pose(me).0;
                 let beside = self.vehicles.iter().any(|o| {
                     let oc = self.pose(o).0;
-                    o.id != me.id && o.lateral * me.lateral < 0.0 && (oc[0] - c[0]).powi(2) + (oc[1] - c[1]).powi(2) < (me.length + 1.0).powi(2)
+                    // En las calles de `turns`, contando también con lo largo que es el otro.
+                    let reach = if self.graph.lane(me.lane).arrows { me.length.max((me.length + o.length) / 2.0) } else { me.length };
+                    o.id != me.id && o.lateral * me.lateral < 0.0 && (oc[0] - c[0]).powi(2) + (oc[1] - c[1]).powi(2) < (reach + 1.0).powi(2)
                 });
                 if beside {
                     lateral[i] = me.lateral;
@@ -2111,6 +2388,14 @@ impl TrafficSim {
                     _ => None,
                 };
                 v.next = planned.or_else(|| Self::pick(graph, n, rng));
+            }
+        }
+        for v in &self.vehicles {
+            let l = self.graph.lane(v.lane);
+            if l.kind == LaneKind::Road && l.length - v.s < 4.0 && v.next.is_some_and(|n| self.graph.lane(n).wary) {
+                self.arrived.entry(v.id).or_insert(self.tick);
+            } else {
+                self.arrived.remove(&v.id);
             }
         }
         self.scratch_acc = acc;
@@ -2711,6 +2996,45 @@ mod tests {
         }
     }
 
+    /// Una vuelta a la manzana de un solo sentido que sale de una calle normal: por ella nadie va al
+    /// revés, a todo se llega y nadie choca.
+    #[test]
+    fn one_way_streets_are_driven_one_way() {
+        let map: StreetMap = toml::from_str(
+            r#"
+            block = []
+            node = [
+                { id = "o", at = [0.0, 0.0] }, { id = "a", at = [60.0, 0.0] }, { id = "b", at = [140.0, 0.0] }, { id = "e", at = [200.0, 0.0] },
+                { id = "c", at = [140.0, 80.0] }, { id = "d", at = [60.0, 80.0] },
+            ]
+            street = [
+                { name = "Mayor", through = ["o", "a", "b", "e"], stop_before = [0.0, 9.0, 9.0, 0.0], lanes = [1.8], speed = 9.0 },
+                { name = "Vuelta", through = ["b", "c", "d", "a"], stop_before = [8.0, 8.0, 8.0, 8.0], lanes = [0.0], speed = 7.0, one_way = true },
+            ]
+            "#,
+        )
+        .unwrap();
+        let g = LaneGraph::from_streets(&map);
+        assert_eq!(g.lanes.iter().filter(|l| l.kind == LaneKind::Road).count(), 3 * 2 + 3);
+        assert!(g.lanes.iter().all(|l| !l.next_lanes.is_empty()));
+        // Los tres tramos de la vuelta: hacia el sur, hacia el oeste y hacia el norte.
+        let round: Vec<[f32; 2]> = g.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.waypoints.iter().any(|p| p[1] > 40.0)).map(|l| l.pose_at(1.0).1).collect();
+        assert_eq!(round, [[0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]]);
+        let sim = TrafficSim::new(g.clone(), 0, 1);
+        let roads: Vec<&Lane> = g.lanes.iter().filter(|l| l.kind == LaneKind::Road).collect();
+        assert!(roads.iter().all(|a| roads.iter().all(|b| sim.shortest_path(a.id, 0.0, b.id).is_some())), "a todo se llega");
+        for seed in [1, 2, 3] {
+            let mut sim = TrafficSim::new(g.clone(), 7, seed);
+            let mut gone = 0.0;
+            for t in 0..12_000 {
+                sim.step(1.0 / 64.0, &[]);
+                assert!(sim.collisions().is_empty(), "semilla {seed}, tick {t}");
+                gone += sim.vehicles.iter().map(|v| v.v).sum::<f32>() / 64.0 / 7.0;
+            }
+            assert!(gone > 250.0, "semilla {seed}: atasco, {gone:.0} m de media");
+        }
+    }
+
     /// Con la glorieta llena nadie choca, pasan coches por todos los brazos y el autobús también.
     #[test]
     fn a_busy_roundabout_flows_without_collisions() {
@@ -2743,6 +3067,273 @@ mod tests {
             }
         }
         (through, late)
+    }
+
+    /// Damero de calles de un sentido, alternas, con calles de dos sentidos sin salida alrededor.
+    /// `lanes`: los de cada calle, que se van turnando. `lights`: qué cruces llevan semáforo.
+    fn checkerboard(lanes: &[&str], lights: impl Fn(usize, usize) -> bool) -> StreetMap {
+        const N: usize = 4;
+        const SIDE: f32 = 60.0;
+        let id = |r: usize, c: usize| format!("n{r}{c}");
+        let mut text = String::from("block = []\n");
+        for r in 0..N {
+            for c in 0..N {
+                text += &format!("[[node]]\nid = \"{}\"\nat = [{}.0, {}.0]\nlights = {}\n", id(r, c), c as f32 * SIDE, r as f32 * SIDE, lights(r, c));
+            }
+        }
+        for (k, at) in [(0, [-50.0, 60.0]), (1, [230.0, 60.0]), (2, [120.0, 230.0])] {
+            text += &format!("[[node]]\nid = \"fondo{k}\"\nat = [{:.1}, {:.1}]\n", at[0], at[1]);
+        }
+        let mut street = |name: String, through: Vec<String>, end: &str, rest: &str| {
+            let stops: Vec<&str> = (0..through.len()).map(|i| if i + 1 == through.len() { end } else { "9.0" }).collect();
+            text += &format!("[[street]]\nname = \"{name}\"\nthrough = {through:?}\nstop_before = [{}]\nspeed = 10.0\n{rest}\n", stops.join(", "));
+        };
+        for i in 0..N {
+            let along = |back: bool, at: &dyn Fn(usize) -> String| (0..N).map(|k| at(if back { N - 1 - k } else { k })).collect::<Vec<_>>();
+            street(format!("fila {i}"), along(i % 2 == 1, &|k| id(i, k)), "9.0", &format!("one_way = true\nlanes = {}", lanes[i % lanes.len()]));
+            street(format!("columna {i}"), along(i % 2 == 0, &|k| id(k, i)), "9.0", &format!("one_way = true\nlanes = {}", lanes[(i + 1) % lanes.len()]));
+        }
+        for (k, from) in [(0, id(1, 0)), (1, id(1, 3)), (2, id(3, 2))] {
+            street(format!("sin salida {k}"), vec![from, format!("fondo{k}")], "0.0", "lanes = [2.5]");
+        }
+        toml::from_str(&text).unwrap()
+    }
+
+    /// Coches de todos los largos, un autobús y dos patrullas que van de un sitio a otro. Devuelve los
+    /// metros que hace cada coche de media en la segunda mitad y por cuántos carriles ha pasado alguien.
+    fn mixed_run(graph: &LaneGraph, cars: usize, seed: u64) -> (f32, usize, f32) {
+        let sizes = [(4.5, 1.8), (7.4, 2.05), (2.3, 1.1), (4.5, 1.8), (9.2, 2.54), (4.0, 1.7)];
+        let mut sim = TrafficSim::new(graph.clone(), cars, seed);
+        for id in 0..sim.vehicles.len() as u32 {
+            let (length, width) = sizes[id as usize % sizes.len()];
+            sim.resize(id, length, width);
+        }
+        let roads: Vec<LaneId> = graph.lanes.iter().filter(|l| l.kind == LaneKind::Road).map(|l| l.id).collect();
+        let patrols: Vec<u32> = [[0.0, 0.0], [180.0, 180.0]].into_iter().filter_map(|p| sim.spawn_emergency(p, 30.0)).collect();
+        let (mut goal, mut arrivals) = (seed as usize, 0);
+        let mut used = std::collections::BTreeSet::new();
+        let (mut late, mut worst) = (0.0f32, 0.0f32);
+        for t in 0..16_000 {
+            for id in &patrols {
+                // Con holgura: delante puede haber alguien apartado por la otra patrulla.
+                let there = sim.to_destination(*id).is_none_or(|d| d < 8.0);
+                if there {
+                    goal += 7;
+                    arrivals += 1;
+                    let lane = roads[goal * 13 % roads.len()];
+                    assert!(sim.set_destination_lane(*id, lane, graph.lane(lane).length * 0.6), "hay camino a {lane:?}");
+                }
+            }
+            sim.step(1.0 / 64.0, &[]);
+            let hits = sim.collisions();
+            assert!(hits.is_empty(), "semilla {seed}, paso {t}: chocan {:?}", hits.iter().map(|(a, b)| [*a, *b].map(|id| sim.vehicles[sim.index_of(id).unwrap()])).collect::<Vec<_>>());
+            used.extend(sim.vehicles.iter().map(|v| v.lane).filter(|l| graph.lane(*l).kind == LaneKind::Road));
+            worst = sim.vehicles.iter().map(|v| sim.waiting_s(v.id)).fold(worst, f32::max);
+            if t >= 8_000 {
+                late += sim.vehicles.iter().map(|v| v.v).sum::<f32>() / 64.0 / sim.vehicles.len() as f32;
+            }
+        }
+        println!("semilla {seed}: {late:.0} m de media, {} de {} carriles, {arrivals} avisos atendidos, parada más larga {worst:.0} s", used.len(), roads.len());
+        (late, used.len(), worst)
+    }
+
+    /// Todos los carriles tienen salida y se va de cualquiera a cualquiera.
+    fn joined(g: &LaneGraph, what: &str) {
+        for l in &g.lanes {
+            assert!(!l.next_lanes.is_empty(), "{what}: sin salida en {:?}", l.waypoints);
+            let end = *l.waypoints.last().unwrap();
+            for n in &l.next_lanes {
+                let s = g.lane(*n).waypoints[0];
+                assert!((end[0] - s[0]).hypot(end[1] - s[1]) < 1e-3, "{what}: salto de {end:?} a {s:?}");
+            }
+        }
+        let cut: Vec<_> = g.cut_off().into_iter().map(|(l, a, b)| (g.lane(l).waypoints.clone(), a, b)).collect();
+        assert!(cut.is_empty(), "{what}: {cut:?}");
+    }
+
+    /// Un barrio entero de calles de un sentido, con uno, dos y tres carriles y con y sin semáforos: se
+    /// llega a todo, nadie va al revés, nadie choca y nadie se queda atascado.
+    #[test]
+    fn a_one_way_checkerboard_flows() {
+        let (one, two, three) = ("[0.0]", "[-1.7, 1.7]", "[-3.3, 0.0, 3.3]");
+        type Lights = fn(usize, usize) -> bool;
+        let cases: [(&str, &[&str], Lights, usize); 6] = [
+            ("un carril, sin semáforos", &[one], |_, _| false, 16),
+            ("un carril, con semáforos", &[one], |_, _| true, 16),
+            ("dos carriles, sin semáforos", &[two], |_, _| false, 30),
+            ("dos carriles, con semáforos", &[two], |_, _| true, 30),
+            ("de uno a tres, unos sí y otros no", &[one, two, three], |r, c| (r + c) % 2 == 0, 26),
+            ("tres carriles, con semáforos", &[three], |r, c| r > 0 && c > 0, 40),
+        ];
+        let runs: Vec<_> = cases
+            .into_iter()
+            .flat_map(|(what, lanes, lights, cars)| {
+                let map = checkerboard(lanes, lights);
+                let g = LaneGraph::from_streets(&map);
+                joined(&g, what);
+                // Por las calles de un sentido, solo hacia donde van.
+                for l in g.lanes.iter().filter(|l| l.one_way) {
+                    let (p, d) = l.pose_at(l.length / 2.0);
+                    let (row, column) = ((p[1] / 60.0).round() as i32, (p[0] / 60.0).round() as i32);
+                    let want = if d[0].abs() > 0.5 { [if row % 2 == 0 { 1.0 } else { -1.0 }, 0.0] } else { [0.0, if column % 2 == 1 { 1.0 } else { -1.0 }] };
+                    assert_eq!(d, want, "{what}: al revés en {p:?}");
+                }
+                [1, 2, 3, 4].map(|seed| (what, g.clone(), cars, seed))
+            })
+            .map(|(what, g, cars, seed)| std::thread::spawn(move || (what, seed, mixed_run(&g, cars, seed))))
+            .collect();
+        for r in runs {
+            let (what, seed, (late, _, worst)) = r.join().unwrap();
+            println!("{what}, semilla {seed}: {late:.0} m, {worst:.0} s");
+            assert!(late > 120.0 && worst < 100.0, "{what}, semilla {seed}: atasco, {late:.0} m de media y {worst:.0} s parado");
+        }
+    }
+
+    /// Dos sentidos con distinto número de carriles, cambio de carril en un nudo y calles que se
+    /// estrechan y se abren: a todo se llega, y nadie choca.
+    #[test]
+    fn uneven_streets_flow_and_change_lanes() {
+        let map = |lights: bool| -> StreetMap {
+            toml::from_str(&format!(
+                r#"
+                block = []
+                node = [
+                    {{ id = "o", at = [0.0, 0.0] }}, {{ id = "m", at = [60.0, 0.0] }}, {{ id = "a", at = [120.0, 0.0], lights = {lights} }}, {{ id = "e", at = [200.0, 0.0] }},
+                    {{ id = "s", at = [120.0, 90.0] }}, {{ id = "p", at = [60.0, 90.0] }}, {{ id = "q", at = [0.0, 90.0] }},
+                ]
+                street = [
+                    {{ name = "Mayor", through = ["o", "m", "a", "e"], stop_before = [12.0, 8.0, 14.0, 0.0], lanes = [0.2, 3.6], lanes_back = [3.6], speed = 10.0 }},
+                    {{ name = "Baja", through = ["a", "s"], stop_before = [14.0, 10.0], lanes = [0.0], one_way = true, speed = 9.0 }},
+                    {{ name = "Ancha", through = ["s", "p", "q"], stop_before = [10.0, 8.0, 10.0], lanes = [-3.4, 0.0, 3.4], one_way = true, speed = 9.0 }},
+                    {{ name = "Sube", through = ["q", "o"], stop_before = [10.0, 12.0], lanes = [-1.7, 1.7], one_way = true, speed = 9.0 }},
+                ]
+                "#
+            ))
+            .unwrap()
+        };
+        for lights in [false, true] {
+            let g = LaneGraph::from_streets(&map(lights));
+            joined(&g, "carriles distintos");
+            let roads = |east: f32, z: f32| g.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.waypoints[0][0] < 60.0 && (l.pose_at(1.0).0[1] - z).abs() < 5.0 && l.pose_at(1.0).1[0] == east).count();
+            assert_eq!((roads(1.0, 0.0), roads(-1.0, 0.0)), (2, 1), "dos hacia el este y uno de vuelta");
+            // En los nudos de en medio, los de fuera pasan al de al lado y el de en medio, a los dos.
+            let middle: Vec<usize> = g.lanes.iter().filter(|l| l.waypoints[1] == [68.0, 90.0 - 3.4] || l.waypoints[1] == [68.0, 90.0]).map(|l| l.next_lanes.len()).collect();
+            assert_eq!(middle, [3, 2], "cambios de carril");
+            for seed in 1..5 {
+                let (late, _, worst) = mixed_run(&g, 9, seed);
+                assert!(late > 150.0 && worst < 60.0, "semáforo {lights}, semilla {seed}: {late:.0} m, {worst:.0} s");
+            }
+        }
+    }
+
+    /// Una avenida en dos calles de un sentido que entra en una glorieta es un solo brazo.
+    #[test]
+    fn a_split_avenue_enters_the_roundabout_as_one_arm() {
+        let map: StreetMap = toml::from_str(
+            r#"
+            block = []
+            node = [
+                { id = "g", at = [0.0, 0.0], roundabout = 16.0 },
+                { id = "llega", at = [6.0, 27.0], arm_of = "g" }, { id = "sale", at = [-6.0, 27.0], arm_of = "g" },
+                { id = "sur-llega", at = [6.0, 110.0] }, { id = "sur-sale", at = [-6.0, 110.0] },
+                { id = "norte", at = [0.0, -110.0] }, { id = "este", at = [110.0, 0.0] },
+            ]
+            street = [
+                { name = "Sur sube", through = ["sur-llega", "llega"], stop_before = [12.0, 0.0], lanes = [-1.7, 1.7], one_way = true, speed = 11.0 },
+                { name = "Sur baja", through = ["sale", "sur-sale"], stop_before = [0.0, 12.0], lanes = [-1.7, 1.7], one_way = true, speed = 11.0 },
+                { name = "Vuelta", through = ["sur-sale", "sur-llega"], stop_before = [2.0, 2.0], lanes = [0.0], one_way = true, speed = 6.0 },
+                { name = "Norte", through = ["norte", "g"], stop_before = [0.0, 28.0], lanes = [2.5], speed = 11.0 },
+                { name = "Este", through = ["g", "este"], stop_before = [28.0, 0.0], lanes = [2.5], speed = 11.0 },
+            ]
+            "#,
+        )
+        .unwrap();
+        let g = LaneGraph::from_streets(&map);
+        joined(&g, "glorieta");
+        assert_eq!(g.lanes.iter().filter(|l| l.ring.is_some()).count(), 6, "tres brazos");
+        for seed in 1..5 {
+            let (late, _, worst) = mixed_run(&g, 11, seed);
+            assert!(late > 150.0 && worst < 90.0, "semilla {seed}: {late:.0} m, {worst:.0} s");
+        }
+    }
+
+    /// Calles de un sentido que siguen en otro distrito, y un autobús que da la vuelta por ellas.
+    #[test]
+    fn one_way_streets_go_on_in_the_next_district() {
+        use city_proto::city::{BusLine, Link, LinkEnd};
+        let half = |x: f32, far: f32, side: &str| -> StreetMap {
+            // Al oeste se da la vuelta hacia el sur; al este, hacia el norte.
+            let (go, back) = if side == "o" { (["fin-s", "fin-n", "n"], ["s", "fin-s"]) } else { (["n", "fin-n", "fin-s"], ["fin-s", "s"]) };
+            let (go, back) = if side == "o" { (go.to_vec(), back.to_vec()) } else { (go.to_vec(), back.to_vec()) };
+            toml::from_str(&format!(
+                r#"
+                block = []
+                node = [{{ id = "n", at = [{x:.1}, 40.0] }}, {{ id = "s", at = [{x:.1}, 120.0] }}, {{ id = "fin-n", at = [{far:.1}, 40.0] }}, {{ id = "fin-s", at = [{far:.1}, 120.0] }}]
+                street = [
+                    {{ name = "Norte", through = {go:?}, stop_before = [9.0, 9.0, 1.0], lanes = [-1.7, 1.7], one_way = true, speed = 10.0 }},
+                    {{ name = "Sur", through = {back:?}, stop_before = [{}], lanes = [-1.7, 1.7], one_way = true, speed = 10.0 }},
+                ]
+                bus_stop = [{{ name = "{side}", street = "Sur", section = 0, at = [{:.1}, 114.0] }}]
+                "#,
+                if side == "o" { "1.0, 9.0" } else { "9.0, 1.0" },
+                if side == "o" { 205.0 } else { 370.0 },
+            ))
+            .unwrap()
+        };
+        let mut west = half(250.0, 100.0, "o");
+        let mut east = half(262.0, 420.0, "e");
+        // Junto al enlace no hace falta frenar; en la otra punta, sí.
+        east.streets[0].stop_before = vec![1.0, 9.0, 9.0];
+        // Un nudo en cada mitad para cambiar de carril.
+        for (map, x) in [(&mut west, 175.0), (&mut east, 341.0)] {
+            map.nodes.push(city_proto::city::Node { id: "medio".into(), at: [x, 120.0], ..map.nodes[0].clone() });
+            map.streets[1].through.insert(1, "medio".into());
+            map.streets[1].stop_before.insert(1, 8.0);
+        }
+        let (mut city, _) = drawn().into_iter().find(|d| d.0.id == "ejemplo").unwrap();
+        let mut zones = vec![city.zones[1].clone(), city.zones[1].clone()];
+        zones[0].coord = DistrictCoord::new(0, 0);
+        (zones[0].streets, zones[1].streets) = (Some(west), Some(east));
+        let end = |x: i32, node: &str| LinkEnd { district: [x, 0], node: node.into() };
+        city.zones = zones;
+        city.networks = vec![vec![0, 1]];
+        city.file.links = vec![Link { from: end(0, "n"), to: end(1, "n") }, Link { from: end(0, "s"), to: end(1, "s") }];
+        city.file.bus_lines = vec![BusLine { name: "circular".into(), buses: 1, stops: vec!["o".into(), "e".into()] }];
+        let bad: Vec<String> = city.problems().into_iter().filter(|p| p.contains("link") || p.contains("línea") || p.contains("calle")).collect();
+        assert_eq!(bad, Vec::<String>::new());
+        let g = LaneGraph::network(&city, 0);
+        joined(&g, "dos distritos");
+        assert!(g.lanes.iter().filter(|l| l.kind == LaneKind::Road).all(|l| l.one_way));
+        for (_, route) in city.bus_routes(0) {
+            for seed in [0, 1, 7] {
+                bus_run(g.clone(), &route, 10, seed);
+            }
+        }
+        // Al revés no encaja.
+        let streets = &mut city.zones[1].streets.as_mut().unwrap().streets[0];
+        streets.through.reverse();
+        streets.stop_before.reverse();
+        assert!(city.problems().join("\n").contains("uno contra otro"), "{:?}", city.problems());
+    }
+
+    /// Un coche quemado en una calle de un sentido con dos carriles: se le rodea por el otro.
+    #[test]
+    fn traffic_goes_around_a_wreck_on_a_one_way_street() {
+        let g = LaneGraph::from_streets(&checkerboard(&["[-1.7, 1.7]"], |_, _| false));
+        for (n, seed) in [(0usize, 1u64), (1, 2), (9, 3)] {
+            let lane = g.lanes.iter().filter(|l| l.one_way && l.kind == LaneKind::Road).nth(n).unwrap().id;
+            let mut sim = TrafficSim::new(g.clone(), 18, seed);
+            let (at, (p, d)) = (21.0, g.lane(lane).pose_at(21.0));
+            sim.vehicles.retain(|v| v.lane != lane || (v.s - at).abs() > 12.0);
+            let obs = wreck(p, d[1].atan2(d[0]) + 0.25);
+            let mut passed = std::collections::BTreeSet::new();
+            for t in 0..16_000 {
+                sim.step(1.0 / 64.0, &obs);
+                assert!(sim.collisions().is_empty(), "carril {lane:?}, paso {t}");
+                passed.extend(sim.vehicles.iter().filter(|v| v.lane == lane && v.s - v.length > at + 3.0).map(|v| (v.id, v.trail[0], t / 640)));
+            }
+            assert!(passed.len() >= 3, "carril {lane:?}: solo pasan {passed:?}");
+        }
     }
 
     /// Lo que está encima del techo no para a quien va por debajo, ni al revés.
