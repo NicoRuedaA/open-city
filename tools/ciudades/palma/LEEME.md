@@ -22,7 +22,7 @@ Consultadas el 28 y el 29-12-2026. No se usa OpenStreetMap ni ninguna foto.
 | Ejes de las calles y carreteras, vías de tren, aeropuerto, puerto, costa y agua | IGN, `api-features.idee.es` | CC BY 4.0 scne.es |
 | Ocupación del suelo (SIOSE de Alta Resolución) | IGN, la misma API, `landcoverunit` | CC BY 4.0 scne.es |
 | Altura del suelo, un punto cada 2 m | IGN, WCS `wcs-inspire/mdt`, `Elevacion4258_2` | CC BY 4.0 scne.es |
-| Altura de la vegetación, cada 2,5 m | IGN, WCS `mds`, `mdsn_v025` | CC BY 4.0 scne.es |
+| Altura de la vegetación y de los edificios, cada 2,5 m | IGN, WCS `mds`, `mdsn_v025` y `mdsn_e025` | CC BY 4.0 scne.es |
 | Límite del término | IGN, `api-features.ign.es` | CC BY 4.0 scne.es |
 
 Texto que hay que citar: «Datos de edificios: Dirección General del Catastro» y «Obra derivada de MDT02, MDSnV2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es».
@@ -39,6 +39,7 @@ cargo run -p city_tools -- validate palma
 
 - Los datos ocupan 2,7 GB. `descarga.py` no vuelve a bajar lo que ya está.
 - `genera.py` tarda unos 10 minutos en un M1 Pro y llega a ocupar 15 GB de memoria. Con los mismos datos sale siempre lo mismo.
+- `--hilos 4` usa menos memoria a cambio de tardar más. `--repite` aprovecha la preparación y el relieve de la vez anterior.
 - `--solo x0,z0,x1,z1` rehace unas pocas teselas. `mira.py` las dibuja desde arriba sin abrir el juego.
 
 | Archivo | Qué hace |
@@ -80,7 +81,9 @@ El IGN publica los ejes, no el ancho ni el sentido.
 
 ## 6. Edificios
 - 56.412 edificios, con sus cuerpos, plantas, uso y año del Catastro.
-- Los que caben en su parcela del juego y miden menos de 60 m de lado se convierten, al acercarse, en casas en las que se entra y que se rompen. Las hace el mismo generador que las de `parcels/`, con su interior inventado.
+- En 44.850 se puede entrar: todos menos las naves, las ruinas y los de más de 60 m de lado. Al acercarse, se convierten en casas que se recorren y se rompen. Las hace el mismo generador que las de `parcels/`, con su interior inventado.
+- El Catastro da plantas, no metros. Comprobado el 29-12-2026 con las alturas medidas por el IGN: en los cuerpos de 1 a 13 plantas, la mediana medida va de 2,7 a 4 m por planta.
+- 336 edificios grandes miden bastante más de lo que dicen sus plantas: la Catedral consta con una y su nave pasa de 40 m. Esos toman la altura medida, repartida por cuerpos (`a_su_alto`, en `casas.py`).
 - El estilo y el color de cada fachada salen del año, las plantas y el uso. No son los reales.
 
 ## 7. Suelo, árboles y mobiliario
@@ -101,7 +104,7 @@ El IGN publica los ejes, no el ancho ni el sentido.
 El formato lo lee [`crates/city_proto/src/territory.rs`](../../../crates/city_proto/src/territory.rs).
 
 ## 9. Lo que no está en los datos
-- Aspecto de las fachadas, interiores, cubiertas y altura exacta de cada edificio: el Catastro da plantas, no metros.
+- Aspecto de las fachadas, interiores y forma de las cubiertas.
 - Pasos elevados y túneles: el cruce se resuelve a nivel.
 - Sentidos únicos, semáforos, señales y mobiliario.
 - El archipiélago de Cabrera, que pertenece al municipio, no está incluido.

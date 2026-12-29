@@ -60,8 +60,8 @@ def suelo_entero(carpeta, q):
     return _mira(str(carpeta), "mdt", ll, ll, 0.0, True)
 
 
-def vegetacion(carpeta, q):
-    """Alto de las plantas en esos puntos (0 donde no hay)."""
+def alto(carpeta, clase, q):
+    """Alto sobre el suelo de las plantas ("veg") o de los edificios ("edi") en esos puntos (0 donde no hay)."""
     e = marco.al_real(q)
     ll = np.c_[GEO.transform(e[:, 0], e[:, 1])]
-    return _mira(str(carpeta), "veg", np.c_[HUSO30.transform(ll[:, 0], ll[:, 1])], ll, 0.0, True)
+    return _mira(str(carpeta), clase, np.c_[HUSO30.transform(ll[:, 0], ll[:, 1])], ll, 0.0, True)

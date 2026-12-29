@@ -1,6 +1,6 @@
 """Escribe el municipio de Palma para el juego (`ciudades/palma/territorio/` y `relief.toml`).
 
-    python -I genera.py CARPETA_DATOS CARPETA_TRABAJO CIUDAD [--repite] [--solo x0,z0,x1,z1]
+    python -I genera.py CARPETA_DATOS CARPETA_TRABAJO CIUDAD [--repite] [--hilos N] [--solo x0,z0,x1,z1]
 
 Antes: descarga.py, lee.py y mosaico.py. Mismos datos, mismo resultado. Cómo funciona: LEEME.md.
 """
@@ -25,6 +25,7 @@ import shapely  # noqa: E402
 import zstandard  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
+import alturas  # noqa: E402
 import calles as vias  # noqa: E402
 import casas as edif  # noqa: E402
 import marco  # noqa: E402
@@ -39,7 +40,7 @@ LA_PLAZA = (1, 0)
 REGION = 8
 # Paso del relieve lejano (m).
 LEJOS = 32
-HILOS = max(1, (os.cpu_count() or 4) - 2)
+HILOS = int(sys.argv[sys.argv.index("--hilos") + 1]) if "--hilos" in sys.argv else max(1, (os.cpu_count() or 4) - 2)
 
 # El casco antiguo, dentro de les Avingudes (E, N).
 CASCO = [(469560, 4381010), (470010, 4380960), (470330, 4380690), (470760, 4380250), (470960, 4379900), (470860, 4379560), (470200, 4379540),
@@ -89,7 +90,8 @@ def prepara(datos):
     t = dice(f"calles: {len(c)}", t)
     k = edif.todas(datos, zona, casco)
     modulos = edif.parcelas(k)
-    t = dice(f"edificios: {len(k)}, parcelas: {len(modulos)}", t)
+    altos = edif.a_su_alto(k, lambda q: alturas.alto(E["raster"], "edi", q))
+    t = dice(f"edificios: {len(k)}, parcelas: {len(modulos)}, con la altura medida: {altos}", t)
     g = sup.globales(c, dentro, k)
     marcas = sup.marcas(c, sitios)
     vueltas = sup.paseos(g)
@@ -320,7 +322,7 @@ def main():
     destino = ciudad / "territorio"
     destino.mkdir(exist_ok=True)
     t = time.time()
-    # Con --repite se aprovecha la preparación de la vez anterior (para probar cambios de dibujo).
+    # Con --repite se aprovechan la preparación y el relieve de la vez anterior (para probar cambios de dibujo).
     guardado = trabajo / "preparado.pickle"
     if repite and guardado.exists():
         with guardado.open("rb") as f:
@@ -329,6 +331,7 @@ def main():
     else:
         with (trabajo / "datos.pickle").open("rb") as f:
             datos = pickle.load(f)
+        E["raster"] = datos_dir / "raster"
         lista = prepara(datos)
         del datos
         with guardado.open("wb") as f:
@@ -340,13 +343,19 @@ def main():
     E["vegetacion"] = np.load(trabajo / "vegetacion.npy", mmap_mode="r")
     varios = get_context("fork")
     t = time.time()
-    with ProcessPoolExecutor(HILOS, mp_context=varios) as p:
-        trozos = dict(p.map(uno, lista, chunksize=8))
-    h = np.array(E["suelo"], np.float32)
-    for q in lista:
-        i, j = int((q[1] * T - mosaico.Z0) / 2), int((q[0] * T - mosaico.X0) / 2)
-        h[i : i + 129, j : j + 129] = np.round(relieve.mezcla(trozos, *q), 2)
-    del trozos
+    relieve_hecho = trabajo / "jugable.npy"
+    if repite and relieve_hecho.exists():
+        h = np.load(relieve_hecho)
+    else:
+        with ProcessPoolExecutor(HILOS, mp_context=varios) as p:
+            trozos = dict(p.map(uno, lista, chunksize=8))
+        h = np.array(E["suelo"], np.float32)
+        for q in lista:
+            i, j = int((q[1] * T - mosaico.Z0) / 2), int((q[0] * T - mosaico.X0) / 2)
+            h[i : i + 129, j : j + 129] = np.round(relieve.mezcla(trozos, *q), 2)
+        del trozos
+        if not solo:
+            np.save(relieve_hecho, h)
     E["jugable"] = h
     t = dice(f"relieve de {len(lista)} teselas", t)
     with ProcessPoolExecutor(HILOS, mp_context=varios) as p:

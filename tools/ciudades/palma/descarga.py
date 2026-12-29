@@ -108,18 +108,20 @@ def limite(dest):
 
 
 def raster(carpeta, zona, i, j, c):
-    """Un trozo de alturas (MDT de 2 m) y otro de altura de vegetación (2,5 m), con los bordes pisándose."""
+    """Un trozo de alturas (MDT de 2 m) y otros dos de altura de vegetación y de edificios (2,5 m), con los
+    bordes pisándose."""
     m = 0.0002
     a, b, a1, b1 = c[0] - m, c[1] - m, c[2] + m, c[3] + m
     f = carpeta / f"mdt_{zona}_{i:02}_{j:02}.tif"
     if not f.exists():
         q = f"&subset=Lat({b:.4f},{b1:.4f})&subset=Long({a:.4f},{a1:.4f})"
         guarda(f, f"https://servicios.idee.es/wcs-inspire/mdt?{WCS}&coverageId=Elevacion4258_2{q}")
-    f = carpeta / f"veg_{zona}_{i:02}_{j:02}.tif"
-    if not f.exists():
-        xs, ys = HUSO30.transform([a, a1, a, a1], [b, b, b1, b1])
-        q = f"&subset=x({min(xs):.1f},{max(xs):.1f})&subset=y({min(ys):.1f},{max(ys):.1f})"
-        guarda(f, f"https://wcs-mds.idee.es/mds?{WCS}&coverageId=mdsn_v025{q}")
+    for clase, capa_ in (("veg", "mdsn_v025"), ("edi", "mdsn_e025")):
+        f = carpeta / f"{clase}_{zona}_{i:02}_{j:02}.tif"
+        if not f.exists():
+            xs, ys = HUSO30.transform([a, a1, a, a1], [b, b, b1, b1])
+            q = f"&subset=x({min(xs):.1f},{max(xs):.1f})&subset=y({min(ys):.1f},{max(ys):.1f})"
+            guarda(f, f"https://wcs-mds.idee.es/mds?{WCS}&coverageId={capa_}{q}")
 
 
 def guarda(fichero, url):
@@ -137,7 +139,7 @@ def rasters(dest, hilos):
     carpeta.mkdir(exist_ok=True)
     trabajos = [(carpeta, zona, i, j, c) for zona, caja in CAJAS.items() for i, j, c in cuadros(caja, 0.02)]
     list(hilos.map(lambda t: raster(*t), trabajos))
-    print("alturas y vegetación:", len(list(carpeta.glob("*.tif"))), "de", 2 * len(trabajos), flush=True)
+    print("alturas, vegetación y edificios:", len(list(carpeta.glob("*.tif"))), "de", 3 * len(trabajos), flush=True)
 
 
 def main():
