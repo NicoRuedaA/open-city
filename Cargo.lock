@@ -2505,6 +2505,7 @@ dependencies = [
  "city_physics",
  "city_procgen",
  "city_proto",
+ "city_pucela",
  "city_render",
  "city_sim",
  "city_stream",
@@ -2550,6 +2551,16 @@ dependencies = [
  "city_types",
  "serde",
  "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "city_pucela"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "city_render",
+ "serde",
  "toml",
 ]
 

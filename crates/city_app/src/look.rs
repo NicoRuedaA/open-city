@@ -22,7 +22,7 @@ use bevy::prelude::*;
 use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 
 /// Hacia el sol. Lo mismo que `SUN` en `import_polyhaven.py`.
-pub(crate) const TO_SUN: Vec3 = Vec3::new(-250.0, 145.0, 215.0);
+pub const TO_SUN: Vec3 = Vec3::new(-250.0, 145.0, 215.0);
 
 /// Brillo medio del cielo (cd/m²), acorde con el sol: la sombra se lee, pero
 /// queda claramente más oscura que lo que está al sol.

@@ -58,8 +58,9 @@ open-city/
 | 12 | `car_driving` | `car_files` | `bevy`, `avian3d` |
 | 13 | `car_effects` | `car_driving`, `city_render` (solo las bocanadas de humo) | `bevy`, `avian3d` |
 | 14 | `car-editor` | `car_files`, `car_driving`, `car_effects` | `bevy`, `avian3d`, `bevy_egui` |
+| 15 | `city_pucela` | `city_render` | `bevy`; materiales de las ciudades traídas de Pucela |
 
-Los cuatro últimos están en `coches/`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
+Del 11 al 14 están en `coches/`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
 
 `city_procgen` no depende de Bevy. Así `city_tools` puede ejecutar el generador en CI (documento 05) y `city_stream` puede usarlo en tiempo de carga sin romper las reglas 3, 5 y 9.
 

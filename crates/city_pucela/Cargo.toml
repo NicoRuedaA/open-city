@@ -1,0 +1,13 @@
+[package]
+name = "city_pucela"
+description = "Materiales de las ciudades traídas de Pucela: sus sombreadores traducidos, con los datos en models/pucela."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy.workspace = true
+serde = { workspace = true }
+toml.workspace = true
+city_render.workspace = true

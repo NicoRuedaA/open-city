@@ -19,6 +19,7 @@ pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
         "city_render" => &["city_types", "city_proto", "city_sim", "city_stream", "car_files"],
         "city_net" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics"],
         "city_tools" => &["city_types", "city_proto", "city_procgen", "city_sim"],
+        "city_pucela" => &["city_render"],
         "city_app" => return Some(None),
         _ => return None,
     }))

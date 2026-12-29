@@ -7,6 +7,7 @@ members = [
     "crates/city_stream",
     "crates/city_physics",
     "crates/city_render",
+    "crates/city_pucela",
     "crates/city_app",
     "crates/city_tools",
     "crates/city_procgen",
@@ -30,6 +31,7 @@ city_sim = { path = "crates/city_sim" }
 city_stream = { path = "crates/city_stream" }
 city_physics = { path = "crates/city_physics" }
 city_render = { path = "crates/city_render" }
+city_pucela = { path = "crates/city_pucela" }
 city_procgen = { path = "crates/city_procgen" }
 # Los coches y cómo se conducen: los comparten el juego y car-editor (coches/README.md).
 car_files = { path = "coches/ficha" }
