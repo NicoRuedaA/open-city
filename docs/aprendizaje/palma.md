@@ -41,7 +41,7 @@ Este documento recoge cómo se generó Palma en Open City entre el 18 y el 29 de
 
 Palma es una carpeta de datos, `ciudades/palma`, con dos partes: lo dibujado a mano y el municipio, que escribe un programa con datos oficiales.
 
-> ⚠️ **El municipio está sin probar.** Los datos están generados y revisados en planta. El código del juego que los lee está escrito, pero no se ha compilado ni medido: el equipo donde se compila dejó de responder la noche del 28 al 29/12. El detalle está en el [apartado 10](#10-pendientes-y-puntos-por-confirmar).
+> ⚠️ **El municipio está sin jugar.** Compila, y pasan las pruebas de las partes sin gráficos y de las herramientas. Faltan las pruebas del dibujo, la física y el juego, verlo en marcha y medir la fluidez. El detalle está en el [apartado 10](#10-pendientes-y-puntos-por-confirmar).
 
 ### 2.1 El municipio
 
@@ -418,11 +418,11 @@ Se propone que cada ciudad tenga un documento con este mismo índice y, como mí
 
 ## 10. Pendientes y puntos por confirmar
 
-La plaza se juega entera; el municipio está sin compilar. Quedan defectos anotados y decisiones que corresponden a quien dirige el proyecto.
+La plaza se juega entera; el municipio compila, pero nadie lo ha jugado todavía. Quedan defectos anotados y decisiones que corresponden a quien dirige el proyecto.
 
 **Pendiente en el municipio**
 
-- Compilar, pasar las pruebas, jugarlo y medir la fluidez. Mínimo: 60 fps en el segundo más lento y ningún fotograma de más de 33 ms.
+- Pasar las pruebas de `city_render`, `city_physics` y `city_app`, jugarlo y medir la fluidez. Mínimo: 60 fps en el segundo más lento y ningún fotograma de más de 33 ms.
 - Comparar con la foto los lugares reconocibles: Catedral, Bellver, la Llotja, el puerto y el aeropuerto. Llevan su planta y su altura, no su fachada.
 - Puentes y túneles.
 - El archipiélago de Cabrera.

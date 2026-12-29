@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, HashMap};
 
 /// Hasta dónde se busca con qué seguir en un final de calle de un distrito (m).
 const EXIT_REACH_M: f32 = 40.0;
+/// Hasta dónde se busca el sentido contrario para dar la vuelta donde acaba una calle de sentido único (m).
+const RETURN_M: f32 = 30.0;
 
 fn sub(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
     [a[0] - b[0], a[1] - b[1]]
@@ -171,29 +173,87 @@ fn ways(i: &Tip, outs: &[Tip]) -> Vec<LaneId> {
     go
 }
 
+/// Un sentido de un tramo, antes de tener carriles en la red.
+struct Run {
+    edge: usize,
+    back: bool,
+    from: usize,
+    to: usize,
+    /// Carril, de dentro afuera, y por dónde va.
+    lanes: Vec<(usize, Vec<[f32; 2]>)>,
+    /// Hacia dónde sale y con qué dirección llega.
+    heading: [[f32; 2]; 2],
+}
+
+/// Si desde `a` (sitio y marcha) se puede dar la vuelta para seguir por `b`.
+fn returns(a: ([f32; 2], [f32; 2]), b: ([f32; 2], [f32; 2])) -> bool {
+    let gap = sub(b.0, a.0);
+    dot(gap, gap) < RETURN_M * RETURN_M && dot(a.1, b.1) < -0.3
+}
+
+/// Quita los sentidos únicos que no llevan a ninguna parte: el IGN no dice el sentido de todas las calles, y
+/// en unas pocas el supuesto acaba en un sitio del que no se sale. Sin ellos puede quedarse sin salida lo que
+/// llegaba, así que se repite. `open`: nudos que siguen en un distrito dibujado a mano.
+fn drop_dead_ends(runs: &mut Vec<Run>, roads: &Roads, open: &[bool]) {
+    let at = |n: usize| roads.nodes[n].at;
+    let cell = |p: [f32; 2]| ((p[0] / RETURN_M).floor() as i32, (p[1] / RETURN_M).floor() as i32);
+    loop {
+        // Nudos de los que se sale, por cuadros.
+        let mut leaving: HashMap<(i32, i32), Vec<(usize, usize, [f32; 2])>> = HashMap::new();
+        for r in runs.iter() {
+            leaving.entry(cell(at(r.from))).or_default().push((r.from, r.edge, r.heading[0]));
+        }
+        let before = runs.len();
+        runs.retain(|r| {
+            let (x, z) = cell(at(r.to));
+            open[r.to]
+                || (x - 1..=x + 1).flat_map(|x| (z - 1..=z + 1).map(move |z| (x, z))).filter_map(|c| leaving.get(&c)).flatten().any(|(node, edge, heading)| {
+                    let here = *node == r.to;
+                    (here && (*edge == r.edge || dot(r.heading[1], *heading) > -0.95)) || returns((at(r.to), r.heading[1]), (at(*node), *heading))
+                })
+        });
+        if runs.len() == before {
+            return;
+        }
+    }
+}
+
 /// Añade a `out` las calles del municipio y las une a los finales de calle `exits`.
 pub(super) fn join(out: &mut LaneGraph, roads: &Roads, exits: Vec<OpenEnd>) {
     let n = roads.nodes.len();
     let (mut ins, mut outs): (Vec<Vec<Tip>>, Vec<Vec<Tip>>) = (vec![Vec::new(); n], vec![Vec::new(); n]);
+    let mut runs = Vec::new();
     for (i, e) in roads.edges.iter().enumerate() {
         let reversed: Vec<[f32; 2]> = e.line.iter().rev().copied().collect();
         for (back, offs) in [(false, &e.forth), (true, &e.back)] {
             let (line, trim, from, to) = if back { (&reversed, [e.stop[1], e.stop[0]], e.to, e.from) } else { (&e.line, e.stop, e.from, e.to) };
-            for (k, off) in offs.iter().enumerate() {
-                let pts = beside(line, *off, trim);
-                if pts.len() < 2 {
-                    continue;
-                }
-                let mut lane = Lane::new(out.lanes.len() as u32, LaneKind::Road, pts, e.speed);
-                lane.room = room(e, *off, back);
-                let tip = |s: f32| {
-                    let (at, heading) = lane.pose_at(s);
-                    Tip { lane: lane.id, edge: i, back, k, of: offs.len(), at, heading }
-                };
-                outs[from as usize].push(tip(0.0));
-                ins[to as usize].push(tip(lane.length));
-                out.lanes.push(lane);
-            }
+            let lanes: Vec<_> = offs.iter().map(|off| beside(line, *off, trim)).enumerate().filter(|(_, pts)| pts.len() >= 2).collect();
+            let Some((_, pts)) = lanes.first() else { continue };
+            let heading = [unit(sub(pts[1], pts[0])), unit(sub(pts[pts.len() - 1], pts[pts.len() - 2]))];
+            runs.push(Run { edge: i, back, from: from as usize, to: to as usize, lanes, heading });
+        }
+    }
+    let near_exit = |p: [f32; 2]| {
+        exits.iter().any(|e| {
+            let gap = sub(p, out.intersections[e.intersection as usize].center);
+            dot(gap, gap) < EXIT_REACH_M * EXIT_REACH_M
+        })
+    };
+    let open: Vec<bool> = roads.nodes.iter().map(|n| near_exit(n.at)).collect();
+    drop_dead_ends(&mut runs, roads, &open);
+    for r in runs {
+        let e = &roads.edges[r.edge];
+        let offs = if r.back { &e.back } else { &e.forth };
+        for (k, pts) in r.lanes {
+            let mut lane = Lane::new(out.lanes.len() as u32, LaneKind::Road, pts, e.speed);
+            lane.room = room(e, offs[k], r.back);
+            let tip = |s: f32| {
+                let (at, heading) = lane.pose_at(s);
+                Tip { lane: lane.id, edge: r.edge, back: r.back, k, of: offs.len(), at, heading }
+            };
+            outs[r.from].push(tip(0.0));
+            ins[r.to].push(tip(lane.length));
+            out.lanes.push(lane);
         }
     }
     let mut taken = vec![false; n];
@@ -263,8 +323,14 @@ pub(super) fn join(out: &mut LaneGraph, roads: &Roads, exits: Vec<OpenEnd>) {
             }
             let go = ways(t, &outs[node]);
             if go.is_empty() {
-                // Fondo de saco.
-                if let Some(o) = outs[node].iter().filter(|o| o.edge == t.edge).min_by_key(|o| o.k.abs_diff(t.k)) {
+                // Fondo de saco: vuelve por la misma calle o, si es de sentido único, por la que tenga al lado.
+                let own = outs[node].iter().filter(|o| o.edge == t.edge).min_by_key(|o| o.k.abs_diff(t.k));
+                let beside = || {
+                    let far = |p: [f32; 2]| dot(sub(p, t.at), sub(p, t.at));
+                    let near = outs.iter().zip(&roads.nodes).flat_map(|(l, n)| l.iter().filter(|o| returns((place.at, t.heading), (n.at, o.heading))));
+                    near.min_by(|a, b| far(a.at).total_cmp(&far(b.at)))
+                };
+                if let Some(o) = own.or_else(beside) {
                     turn_back(&mut out.lanes, t.lane, o.lane);
                 }
             }
@@ -361,6 +427,25 @@ mod tests {
             }
         }
         assert_eq!(g.intersections.iter().filter(|i| i.signalized).map(|i| i.approaches.len()).collect::<Vec<_>>(), [4]);
+    }
+
+    /// Una autovía que acaba da la vuelta por la otra calzada; un sentido único que no lleva a nada no se usa.
+    #[test]
+    fn one_way_streets_never_leave_a_car_stuck() {
+        let mut roads = crossing(false);
+        let node = |at| RoadNode { at, lights: false };
+        // Del extremo este salen y llegan dos calzadas separadas 12 m, y del oeste un callejón de sentido único.
+        roads.nodes.extend([node([300.0, -6.0]), node([300.0, 6.0]), node([-200.0, 0.0]), node([-260.0, 0.0])]);
+        roads.edges.extend([
+            edge(2, 6, vec![[80.0, 0.0], [120.0, 6.0], [300.0, 6.0]], vec![0.0], vec![]),
+            edge(5, 2, vec![[300.0, -6.0], [120.0, -6.0], [80.0, 0.0]], vec![0.0], vec![]),
+            edge(1, 7, vec![[-80.0, 0.0], [-200.0, 0.0]], vec![0.0], vec![]),
+            edge(7, 8, vec![[-200.0, 0.0], [-260.0, 0.0]], vec![0.0], vec![]),
+        ]);
+        let g = graph(&roads);
+        assert_eq!(g.lanes.iter().filter(|l| l.kind == LaneKind::Road).count(), 10);
+        assert!(g.lanes.iter().all(|l| !l.next_lanes.is_empty()));
+        assert!(g.lanes.iter().any(|l| l.kind == LaneKind::UTurn && l.waypoints[0][0] > 290.0));
     }
 
     #[test]

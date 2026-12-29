@@ -1158,7 +1158,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(50)))
-            .insert_resource(CrowdRoutes(routes))
+            .insert_resource(CrowdRoutes { by_hand: routes.len(), routes })
             .add_message::<crate::wanted::Crime>()
             .add_message::<crate::weapon::Explosion>()
             .add_message::<crate::weapon::ShotFired>();

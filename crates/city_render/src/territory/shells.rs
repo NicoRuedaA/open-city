@@ -1,10 +1,9 @@
-//! Las casas del territorio por fuera, juntas por material ([`city_procgen::imported::shell`]).
+//! Las casas del territorio por fuera, juntas por material ([`city_stream::shell`]).
 
 use super::{chance, linear, Buffer, Layer, Layers, Skin, FACADES};
 use bevy::prelude::*;
-use city_procgen::imported::{shell, ShellDetail};
-use city_procgen::mesh::Mesh as Raw;
 use city_proto::territory::{Faces, House, Planted, Tree, Wall, WallKind};
+use city_stream::{shell, FacadeMesh as Raw, ShellDetail};
 
 /// Acabado compartido de un material del generador: el tono ya va en los vértices.
 fn skin(raw: &Raw) -> Skin {

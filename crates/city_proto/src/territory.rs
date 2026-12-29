@@ -697,7 +697,7 @@ mod tests {
     fn houses_become_parcels_that_face_their_street() {
         for (street, facing) in [Facing::North, Facing::East, Facing::South, Facing::West].into_iter().enumerate() {
             // Antihoraria en (x, z), empezando por el lado norte.
-            let outline = vec![[40.0, 66.0], [52.0, 66.0], [52.0, 78.0], [40.0, 78.0]];
+            let outline = vec![[34.0, 66.0], [46.0, 66.0], [46.0, 78.0], [34.0, 78.0]];
             let side = street;
             let faces = (0..4).map(|i| if i == side { Faces::Street } else { Faces::Open }).collect();
             let h = House { reference: "X".into(), use_: 0, year: 1960, style: Some(FacadeStyle::Balcones), tone: FacadeTone::Crema, open: true, ruin: false, module: [2, 4], twin: 0, base: 3.0, volumes: vec![Volume { floors: 3, outline: outline.clone(), faces }] };
