@@ -620,8 +620,11 @@ impl LaneGraph {
                         // Bézier con control en el corte de las rectas de entrada/salida.
                         let (d, e) = (e_in.heading, e_out.heading);
                         let den = d[0] * e[1] - d[1] * e[0];
-                        let c = if den.abs() > 1e-4 {
-                            let t = ((p1[0] - p0[0]) * e[1] - (p1[1] - p0[1]) * e[0]) / den;
+                        let (dx, dz) = (p1[0] - p0[0], p1[1] - p0[1]);
+                        // Metros hasta el corte desde cada punta. Si cae detrás de una de las dos (casi
+                        // rectas que se desplazan de lado), la curva se iría lejos: por en medio.
+                        let (t, u) = ((dx * e[1] - dz * e[0]) / den, (d[0] * dz - d[1] * dx) / den);
+                        let c = if den.abs() > 1e-4 && t > 0.0 && u > 0.0 {
                             [p0[0] + d[0] * t, p0[1] + d[1] * t]
                         } else {
                             [(p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0]
@@ -826,6 +829,9 @@ fn uturn_arc(p0: [f32; 2], p1: [f32; 2], dir: [f32; 2]) -> Vec<[f32; 2]> {
     (0..13).map(|k| [c[0] + r[0] * COS[k] + dir[0] * radius * SIN[k], c[1] + r[1] * COS[k] + dir[1] * radius * SIN[k]]).collect()
 }
 
+/// Entre los ejes de dos coches que se cruzan de frente dentro de un cruce, como poco (m).
+const BRUSH_M: f32 = 2.2;
+
 /// Pares de conectores del mismo cruce cuyos recorridos se cruzan (corte propio
 /// de segmentos, lejos de los extremos compartidos o divergentes).
 fn compute_conflicts(lanes: &mut [Lane]) -> Vec<Vec<LaneId>> {
@@ -837,7 +843,7 @@ fn compute_conflicts(lanes: &mut [Lane]) -> Vec<Vec<LaneId>> {
         }
         let t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den;
         let u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
-        if (0.02..0.98).contains(&t) && (0.02..0.98).contains(&u) {
+        if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
             Some([a[0] + r[0] * t, a[1] + r[1] * t])
         } else {
             None
@@ -866,7 +872,16 @@ fn compute_conflicts(lanes: &mut [Lane]) -> Vec<Vec<LaneId>> {
                     None => false,
                 })
             });
-            if hit {
+            // Dos que van en contra y se rozan sin llegar a cruzarse: los giros a la izquierda de frente.
+            let brush = !hit && a.kind != LaneKind::UTurn && b.kind != LaneKind::UTurn && (1..a.length as i32).any(|s| {
+                let (p, d) = a.pose_at(s as f32);
+                ends.iter().all(|e| (p[0] - e[0]).hypot(p[1] - e[1]) > 2.5)
+                    && (1..b.length as i32).any(|k| {
+                        let (q, e) = b.pose_at(k as f32);
+                        d[0] * e[0] + d[1] * e[1] < 0.0 && (p[0] - q[0]).hypot(p[1] - q[1]) < BRUSH_M
+                    })
+            });
+            if hit || brush {
                 out[a.id.0 as usize].push(b.id);
                 out[b.id.0 as usize].push(a.id);
             }
