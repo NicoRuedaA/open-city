@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Vespa 150 VL2T con sidecar Piaggio Lusso"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "sidecar", "viejo", "historico"]
+frecuencia = 1
+colores = ["#b0b5af"]
+punta_kmh = 85
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Vespa 150 VL2T con sidecar Piaggio Lusso"
+
+[montado]
+cadera = [0.298, 0.082, 0.197]
+pies = [[0.162, -0.554, -0.189], [0.434, -0.554, -0.189]]
+sentado = true
+manos = [[0.033, 0.253, -0.368], [0.563, 0.253, -0.368]]

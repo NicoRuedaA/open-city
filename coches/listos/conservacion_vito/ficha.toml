@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mercedes Vito de carreteras"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo"]
+frecuencia = 2
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz Vito Tourer, 2024"
+
+[conductor]
+cadera = [-0.45, 0.044, -0.502]
+espalda = 0.22
+techo = 1.087
+volante = [-0.45, 0.333, -1.031]
+radio_volante = 0.186
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.29, -1.243]

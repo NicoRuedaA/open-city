@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Tesla Model 3"
+conduce_como = "berlina"
+etiquetas = []
+frecuencia = 5
+colores = ["#1f262e", "blanco", "gris", "azul", "antracita"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, VTC eléctrico · Tesla Model 3 Autonomía Estándar Plus"
+
+[conductor]
+cadera = [-0.46, -0.236, -0.168]
+espalda = 0.22
+techo = 0.949
+volante = [-0.463, 0.062, -0.587]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.516, -0.788]

@@ -1,0 +1,15 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Hoverboard Pulso"
+conduce_como = "patinete"
+etiquetas = ["monorrueda"]
+frecuencia = 4
+colores = ["#1b55a5", "rojo", "negro"]
+punta_kmh = 14
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Pulso · Hoverboard, Contemporáneo"
+
+[montado]
+cadera = [0.0, 0.305, 0.0]
+pies = [[-0.144, -0.617, 0.0], [0.144, -0.617, 0.0]]
+sentado = false

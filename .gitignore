@@ -8,15 +8,10 @@ ciudades/*/generated/
 tools/rocketbox/node_modules/
 logs/
 
-# Coches de cada uno (docs/COCHES.md). Los grupos sí se comparten.
-coches/listos/*
-!coches/listos/grupos.toml
-!coches/listos/LEEME.txt
 # Donde estaban antes: quien los tenga ahí no los sube sin querer.
 assets/coches/
-# Car-editor (coches/README.md): los modelos de Blender, sus fotos y lo que se sustituye al rehacerlos
+# Car-editor (coches/README.md): los modelos de Blender y lo que se sustituye al rehacerlos
 coches/modelos/
-coches/miniaturas/
 coches/copias/
 coches/tools/ktx/
 __pycache__/

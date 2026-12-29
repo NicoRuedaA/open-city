@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Fiat Punto"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 7
+colores = ["#f3bb18", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Fiat Punto II 1.2, 2000"
+
+[conductor]
+cadera = [-0.362, -0.159, -0.001]
+espalda = 0.22
+techo = 0.685
+volante = [-0.38, 0.097, -0.51]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.706]

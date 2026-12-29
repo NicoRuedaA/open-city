@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "MAXUS T90 EV"
+conduce_como = "todoterreno"
+etiquetas = ["camioneta"]
+frecuencia = 2
+colores = ["#f3f1ea", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», MAXUS T90 EV 89 kWh, 2023"
+
+[conductor]
+cadera = [-0.406, 0.049, -0.412]
+espalda = 0.22
+techo = 0.947
+volante = [-0.485, 0.386, -0.703]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -0.968]

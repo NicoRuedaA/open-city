@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Criba móvil"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina", "orugas"]
+frecuencia = 0
+colores = ["#43647a"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Criba móvil de dos pisos · Kleemann MOBISCREEN MSS 802 EVO"
+
+[conductor]
+cadera = [-1.816, 0.261, 2.919]
+espalda = 0.22
+techo = 1.446
+volante = [-1.816, 0.461, 2.499]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [-0.75, 2.919]

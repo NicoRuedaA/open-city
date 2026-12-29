@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Grúa Toyota Hilux remolcando un coche"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "grua", "remolque"]
+frecuencia = 0
+colores = ["#efcb1e"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Toyota Hilux 4×4 · FOIMA FPZ15"
+
+[conductor]
+cadera = [-0.383, 0.083, -0.335]
+espalda = 0.22
+techo = 0.953
+volante = [-0.473, 0.38, -0.626]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -0.891]

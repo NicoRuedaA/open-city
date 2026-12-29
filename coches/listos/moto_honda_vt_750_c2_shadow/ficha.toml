@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda VT 750 C2 Shadow"
+conduce_como = "patinete"
+etiquetas = ["moto", "custom"]
+frecuencia = 3
+colores = ["#701a28"]
+punta_kmh = 170
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda VT 750 C2 Shadow American Classic Edition"
+
+[montado]
+cadera = [0.0, 0.042, 0.118]
+pies = [[-0.226, -0.452, -0.299], [0.226, -0.452, -0.299]]
+sentado = true
+manos = [[-0.355, 0.337, -0.29], [0.355, 0.337, -0.29]]

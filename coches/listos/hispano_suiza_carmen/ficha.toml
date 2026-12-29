@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Hispano Suiza Carmen"
+conduce_como = "deportivo"
+etiquetas = ["rapido", "lujo"]
+frecuencia = 1
+colores = ["#8394a2"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Hispano Suiza Carmen · 2019"
+
+[conductor]
+cadera = [-0.384, -0.258, 0.289]
+espalda = 0.22
+techo = 0.442
+volante = [-0.462, 0.011, -0.232]
+radio_volante = 0.186
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.437, -0.445]

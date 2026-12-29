@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Gas Gas Enducross EC 250"
+conduce_como = "patinete"
+etiquetas = ["moto", "enduro"]
+frecuencia = 3
+colores = ["#cc151f"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Gas Gas Enducross EC 250"
+
+[montado]
+cadera = [0.0, 0.249, 0.125]
+pies = [[-0.192, -0.291, 0.038], [0.192, -0.291, 0.038]]
+sentado = true
+manos = [[-0.356, 0.402, -0.308], [0.356, 0.402, -0.308]]

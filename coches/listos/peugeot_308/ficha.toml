@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Peugeot 308"
+conduce_como = "berlina"
+etiquetas = []
+frecuencia = 7
+colores = ["#abaeba", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Peugeot 308 II, 2014"
+
+[conductor]
+cadera = [-0.324, -0.155, 0.046]
+espalda = 0.22
+techo = 0.662
+volante = [-0.409, 0.053, -0.475]
+radio_volante = 0.168
+subida_volante = [0.0, 0.154, -0.067]
+pedales = [-0.387, -0.688]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio NRG MC2 DD 50"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#f26d16"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio NRG MC2 DD 50"
+
+[montado]
+cadera = [0.0, 0.119, 0.084]
+pies = [[-0.138, -0.51, -0.146], [0.138, -0.51, -0.146]]
+sentado = true
+manos = [[-0.283, 0.268, -0.366], [0.283, 0.268, -0.366]]

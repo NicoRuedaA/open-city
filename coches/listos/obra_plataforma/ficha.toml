@@ -1,0 +1,10 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Plataforma elevadora Haulotte"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#fbc714"]
+punta_kmh = 7
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Haulotte HA16 RTJ PRO"

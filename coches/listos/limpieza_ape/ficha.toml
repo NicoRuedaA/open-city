@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Ape de limpieza"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "limpieza", "triciclo"]
+frecuencia = 0
+colores = ["#eae0c4"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Ape 50 · Longo"
+
+[conductor]
+cadera = [0.0, 0.067, -0.514]
+espalda = 0.22
+techo = 0.535
+volante = [0.0, 0.267, -0.934]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [-0.192, -0.914]

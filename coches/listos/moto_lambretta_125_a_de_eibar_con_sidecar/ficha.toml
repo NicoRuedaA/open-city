@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Lambretta 125 A de Eibar con sidecar"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "sidecar", "viejo", "historico"]
+frecuencia = 1
+colores = ["#c8cbc1"]
+punta_kmh = 75
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Lambretta 125 A de Eibar con sidecar"
+
+[montado]
+cadera = [-0.321, 0.082, 0.162]
+pies = [[-0.444, -0.547, -0.159], [-0.198, -0.547, -0.159]]
+sentado = true
+manos = [[-0.595, 0.243, -0.363], [-0.047, 0.243, -0.363]]

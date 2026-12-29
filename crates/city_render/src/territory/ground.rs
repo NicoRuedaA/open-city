@@ -1,0 +1,495 @@
+//! El suelo de una tesela, tendido sobre su relieve, y el relieve lejano.
+//!
+//! Se corta por los mismos triángulos que pisa la física ([`city_proto::relief`]), así que lo que se ve
+//! está donde se pisa. De lejos se usa el mismo relieve con cuadros más grandes.
+
+use super::{chance, linear, Buffer, Layer, Layers, Skin};
+use bevy::math::Vec2;
+use city_proto::relief::Relief;
+use city_proto::territory::{Far, Surface, Tile, CELL_M, KERB_M, TILE_M};
+use std::collections::HashMap;
+
+/// El relieve de una tesela, en metros desde su esquina.
+pub struct Slope {
+    cell: f32,
+    n: usize,
+    h: Vec<f32>,
+}
+
+impl Slope {
+    /// Uno de cada `step` puntos de `relief`.
+    pub fn new(relief: &Relief, step: usize) -> Self {
+        let h: Vec<f32> = relief.heights.iter().step_by(step).flat_map(|r| r.iter().step_by(step).copied()).collect();
+        let n = relief.heights.len().div_ceil(step);
+        Self { cell: relief.cell * step as f32, n, h }
+    }
+
+    fn at(&self, i: usize, j: usize) -> f32 {
+        self.h[i * self.n + j]
+    }
+
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        let split = |v: f32| {
+            let v = (v / self.cell).clamp(0.0, (self.n - 1) as f32);
+            let i = (v as usize).min(self.n - 2);
+            (i, v - i as f32)
+        };
+        let ((j, u), (i, v)) = (split(x), split(z));
+        let (nw, ne, sw, se) = (self.at(i, j), self.at(i, j + 1), self.at(i + 1, j), self.at(i + 1, j + 1));
+        if u + v <= 1.0 { nw + (ne - nw) * u + (sw - nw) * v } else { se + (sw - se) * (1.0 - u) + (ne - se) * (1.0 - v) }
+    }
+
+    fn normal(&self, x: f32, z: f32) -> [f32; 3] {
+        let e = self.cell;
+        let side = |a: [f32; 2], b: [f32; 2], d: f32| (self.height(b[0], b[1]) - self.height(a[0], a[1])) / d;
+        let (w, r) = ((x - e).max(0.0), (x + e).min(TILE_M));
+        let (n, s) = ((z - e).max(0.0), (z + e).min(TILE_M));
+        let v = bevy::math::Vec3::new(-side([w, z], [r, z], r - w), 1.0, -side([x, n], [x, s], s - n)).normalize();
+        v.to_array()
+    }
+}
+
+/// Se queda con la parte del polígono donde `side` no es negativo.
+fn clip(poly: &[Vec2], side: impl Fn(Vec2) -> f32, out: &mut Vec<Vec2>) {
+    out.clear();
+    for (i, a) in poly.iter().enumerate() {
+        let b = poly[(i + 1) % poly.len()];
+        let (da, db) = (side(*a), side(b));
+        if da >= 0.0 {
+            out.push(*a);
+        }
+        if (da > 0.0 && db < 0.0) || (da < 0.0 && db > 0.0) {
+            out.push(a.lerp(b, da / (da - db)));
+        }
+    }
+}
+
+/// Tiende triángulos sobre el relieve, a `lift` del suelo. `visit` recibe cada vértice nuevo y dice su
+/// número, y los triángulos salen mirando hacia arriba.
+pub fn lay(points: &[[f32; 2]], triangles: &[u32], slope: &Slope, mut visit: impl FnMut(Vec2) -> u32, idx: &mut Vec<u32>) {
+    let c = slope.cell;
+    let mut seen: HashMap<(i32, i32), u32> = HashMap::new();
+    let mut at = |p: Vec2| *seen.entry(((p.x * 500.0).round() as i32, (p.y * 500.0).round() as i32)).or_insert_with(|| visit(p));
+    let (mut row, mut cell, mut half, mut rest) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let last = slope.n as i32 - 2;
+    for t in triangles.chunks_exact(3) {
+        let mut tri = [t[0], t[1], t[2]].map(|i| Vec2::from(points[i as usize]));
+        let area = (tri[1] - tri[0]).perp_dot(tri[2] - tri[0]);
+        if area.abs() < 1e-5 {
+            continue;
+        }
+        // En (x, z), con la z hacia el sur, mira arriba el que da la vuelta al revés.
+        if area > 0.0 {
+            tri.swap(1, 2);
+        }
+        let cells = |k: usize| {
+            let (lo, hi) = tri.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[k]), hi.max(p[k])));
+            ((lo / c).floor() as i32).clamp(0, last)..=(((hi / c).ceil() as i32) - 1).clamp(0, last)
+        };
+        for i in cells(1) {
+            let (z0, z1) = (i as f32 * c, (i + 1) as f32 * c);
+            clip(&tri, |p| p.y - z0, &mut rest);
+            clip(&rest, |p| z1 - p.y, &mut row);
+            if row.len() < 3 {
+                continue;
+            }
+            let (lo, hi) = row.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.x), hi.max(p.x)));
+            for j in ((lo / c).floor() as i32).clamp(0, last)..=(((hi / c).ceil() as i32) - 1).clamp(0, last) {
+                let (x0, x1) = (j as f32 * c, (j + 1) as f32 * c);
+                clip(&row, |p| p.x - x0, &mut rest);
+                clip(&rest, |p| x1 - p.x, &mut cell);
+                if cell.len() < 3 {
+                    continue;
+                }
+                // La diagonal va del suroeste al noreste.
+                let diagonal = |p: Vec2| (p.x - x0) + (p.y - z0) - c;
+                for side in [-1.0f32, 1.0] {
+                    clip(&cell, |p| side * diagonal(p), &mut half);
+                    if half.len() < 3 {
+                        continue;
+                    }
+                    let first = at(half[0]);
+                    let mut before = at(half[1]);
+                    for p in &half[2..] {
+                        let next = at(*p);
+                        if first != before && before != next && next != first {
+                            idx.extend([first, before, next]);
+                        }
+                        before = next;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Material de cada suelo y cómo se tiñe.
+fn look(s: Surface) -> Option<(Skin, [f32; 4])> {
+    const NONE: [f32; 4] = [1.0; 4];
+    Some(match s {
+        Surface::Road => (Skin::Road, NONE),
+        Surface::Runway => (Skin::Road, [1.12, 1.12, 1.10, 1.0]),
+        Surface::Sidewalk => (Skin::Walk, NONE),
+        Surface::Flagstone => (Skin::Flags, NONE),
+        Surface::Kerb => (Skin::Kerb, NONE),
+        Surface::Yard => (Skin::Yard, NONE),
+        // Cuánta tierra asoma, lo seca que está; el azar lo pone cada vértice.
+        Surface::Garden => (Skin::Lawn, [0.06, 0.16, 0.5, 1.0]),
+        Surface::Grass => (Skin::Lawn, [0.24, 0.62, 0.5, 1.0]),
+        Surface::Scrub => (Skin::Lawn, [0.44, 0.70, 0.5, 1.0]),
+        Surface::Forest => (Skin::Lawn, [0.58, 0.55, 0.5, 1.0]),
+        Surface::Field => (Skin::Lawn, [0.74, 0.60, 0.5, 1.0]),
+        Surface::Lot => (Skin::Earth, linear(0.98, 0.94, 0.86)),
+        Surface::Gravel => (Skin::Earth, [1.55, 1.45, 1.28, 1.0]),
+        Surface::Sand => (Skin::Earth, [2.6, 2.25, 1.70, 1.0]),
+        Surface::Rock => (Skin::Rock, NONE),
+        Surface::Rail => (Skin::Ballast, NONE),
+        Surface::Paint => (Skin::Paint, NONE),
+        Surface::YellowPaint => (Skin::YellowPaint, NONE),
+        Surface::Pool => (Skin::Pool, NONE),
+        Surface::Sea => return None,
+    })
+}
+
+/// Colores planos del suelo, para verlo de muy lejos.
+fn flat_color(s: Surface) -> [f32; 4] {
+    let (r, g, b) = match s {
+        Surface::Road | Surface::Runway => (0.36, 0.36, 0.37),
+        Surface::Sidewalk | Surface::Kerb | Surface::Paint | Surface::YellowPaint => (0.58, 0.56, 0.52),
+        Surface::Flagstone | Surface::Yard | Surface::Lot => (0.62, 0.57, 0.48),
+        Surface::Gravel | Surface::Rail => (0.58, 0.52, 0.42),
+        Surface::Garden => (0.28, 0.36, 0.18),
+        Surface::Field => (0.52, 0.45, 0.30),
+        Surface::Grass => (0.42, 0.42, 0.24),
+        Surface::Scrub => (0.32, 0.34, 0.20),
+        Surface::Forest => (0.18, 0.25, 0.13),
+        Surface::Sand => (0.80, 0.72, 0.55),
+        Surface::Rock => (0.56, 0.53, 0.48),
+        Surface::Pool => (0.16, 0.50, 0.58),
+        Surface::Sea => (0.10, 0.20, 0.24),
+    };
+    linear(r, g, b)
+}
+
+/// El suelo de una tesela. `origin` es su esquina, para que el dibujo case con el de al lado; `close`,
+/// con los bordillos y su canto.
+pub fn ground(tile: &Tile, origin: Vec2, slope: &Slope, close: bool) -> Vec<Layer> {
+    let mut out = Layers::default();
+    for patch in &tile.patches {
+        let Some((skin, tint)) = look(patch.surface) else { continue };
+        // De lejos la pintura se pega al asfalto: un poco más alta no parpadea.
+        let lift = patch.surface.lift() + if !close && matches!(skin, Skin::Paint | Skin::YellowPaint) { 0.05 } else { 0.0 };
+        let b = out.of(skin);
+        let mut idx = Vec::new();
+        lay(
+            &patch.points,
+            &patch.triangles,
+            slope,
+            |p| {
+                let (w, n) = (origin + p, slope.normal(p.x, p.y));
+                let mut col = tint;
+                if skin == Skin::Lawn {
+                    // Manchas de varios metros, las mismas a los dos lados del borde.
+                    let spot = |s: f32, k: u64| {
+                        let q = (w / s).floor();
+                        chance((q.x as i64 as u64).wrapping_mul(0x1_0001_4b5d) ^ (q.y as i64 as u64), k)
+                    };
+                    col[0] = (col[0] + (spot(7.0, 1) - 0.5) * 0.22 + (spot(2.5, 2) - 0.5) * 0.10).clamp(0.0, 1.0);
+                    col[1] = (col[1] + (spot(11.0, 3) - 0.5) * 0.25).clamp(0.0, 1.0);
+                    col[2] = spot(3.0, 4);
+                }
+                let along = bevy::math::Vec3::new(n[1], -n[0], 0.0).normalize_or(bevy::math::Vec3::X);
+                b.vertex([p.x, slope.height(p.x, p.y) + lift, p.y], n, [w.x, w.y], [along.x, along.y, along.z, 1.0], col)
+            },
+            &mut idx,
+        );
+        b.idx.extend(idx);
+    }
+    for wall in quay_walls(tile, slope) {
+        out.of(Skin::Rock).face(&wall, [0.86, 0.84, 0.80, 1.0]);
+    }
+    if close {
+        // El canto del bordillo, del suelo de la calzada a la acera.
+        let b = out.of(Skin::Kerb);
+        for [p, q] in &tile.kerbs {
+            let up = |p: &[f32; 2], y: f32| bevy::math::Vec3::new(p[0], slope.height(p[0], p[1]) + y, p[1]);
+            b.face(&[up(p, -0.05), up(q, -0.05), up(q, KERB_M), up(p, KERB_M)], [0.92, 0.92, 0.90, 1.0]);
+        }
+    }
+    out.finish()
+}
+
+/// Los lados de una tesela sin otra al lado, como `[dx, dz]`.
+pub const SIDES: [[i32; 2]; 4] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+/// El corte del terreno donde acaba el mapa: baja lo bastante para tapar el hueco con el relieve lejano,
+/// que lleva cuadros más grandes.
+pub fn edges(slope: &Slope, sides: &[[i32; 2]]) -> Option<Layer> {
+    const DOWN_M: f32 = 14.0;
+    let (mut b, side) = (Buffer::default(), (slope.n - 1) as f32 * slope.cell);
+    for [dx, dz] in sides {
+        // Con el terreno a la izquierda, la cara mira hacia fuera.
+        let at = |k: usize| {
+            let s = k as f32 * slope.cell;
+            match (dx, dz) {
+                (-1, _) => (0.0, s),
+                (1, _) => (side, side - s),
+                (_, -1) => (side - s, 0.0),
+                _ => (s, side),
+            }
+        };
+        for k in 0..slope.n - 1 {
+            let p = |k: usize, down: f32| { let (x, z) = at(k); bevy::math::Vec3::new(x, slope.height(x, z) - down, z) };
+            b.face(&[p(k, DOWN_M), p(k + 1, DOWN_M), p(k + 1, 0.0), p(k, 0.0)], [0.60, 0.52, 0.40, 1.0]);
+        }
+    }
+    (!b.is_empty()).then(|| Layer { skin: Skin::Rock, mesh: b.mesh() })
+}
+
+/// Hasta dónde baja la pared de un muelle o de un acantilado: más hondo que el agua que se ve (m).
+const QUAY_FOOT_M: f32 = -2.8;
+/// Hondura del agua junto a un muelle.
+const SEABED_M: f32 = -2.2;
+
+/// Las paredes de los muelles, en trozos que siguen el borde del suelo.
+fn quay_walls<'a>(tile: &'a Tile, slope: &'a Slope) -> impl Iterator<Item = [bevy::math::Vec3; 4]> + 'a {
+    tile.quays.iter().flat_map(move |[a, b]| {
+        let (a, b) = (Vec2::from(*a), Vec2::from(*b));
+        let n = (a.distance(b) / slope.cell).ceil().max(1.0) as usize;
+        let at = move |i: usize, foot: bool| {
+            let p = a.lerp(b, i as f32 / n as f32);
+            bevy::math::Vec3::new(p.x, if foot { QUAY_FOOT_M } else { slope.height(p.x, p.y) }, p.y)
+        };
+        (0..n).map(move |i| [at(i, true), at(i + 1, true), at(i + 1, false), at(i, false)])
+    })
+}
+
+/// El relieve que pisa la física junto a un muelle. El que se dibuja sigue a su altura un par de metros
+/// dentro del agua, para que el borde no se hunda; aquí ahí hay fondo, y no un suelo que no se ve. Dice
+/// también qué puntos ha bajado. `None` si la tesela no tiene muelles.
+pub fn seabed(tile: &Tile, relief: &Relief) -> Option<(Relief, Vec<bool>)> {
+    if tile.quays.is_empty() {
+        return None;
+    }
+    let (n, c) = (relief.heights.len(), relief.cell);
+    let mut land = vec![false; n * n];
+    for patch in tile.patches.iter().filter(|p| !matches!(p.surface, Surface::Paint | Surface::YellowPaint)) {
+        for t in patch.triangles.chunks_exact(3) {
+            let [p, q, r] = [t[0], t[1], t[2]].map(|i| Vec2::from(patch.points[i as usize]) / c);
+            let area = (q - p).perp_dot(r - p);
+            if area.abs() < 1e-6 {
+                continue;
+            }
+            let (lo, hi) = (p.min(q).min(r), p.max(q).max(r));
+            for i in (lo.y - 0.01).ceil().max(0.0) as usize..=((hi.y + 0.01).floor().max(0.0) as usize).min(n - 1) {
+                for j in (lo.x - 0.01).ceil().max(0.0) as usize..=((hi.x + 0.01).floor().max(0.0) as usize).min(n - 1) {
+                    let at = Vec2::new(j as f32, i as f32);
+                    let side = |a: Vec2, b: Vec2| (b - a).perp_dot(at - a) * area.signum() >= -0.01 * a.distance(b);
+                    land[i * n + j] |= side(p, q) && side(q, r) && side(r, p);
+                }
+            }
+        }
+    }
+    let mut deep = relief.clone();
+    let mut sunk = vec![false; n * n];
+    for (k, land) in land.into_iter().enumerate() {
+        let h = &mut deep.heights[k / n][k % n];
+        if !land && *h > -0.3 {
+            (*h, sunk[k]) = (SEABED_M, true);
+        }
+    }
+    Some((deep, sunk))
+}
+
+/// Lo que sobresale del relieve y se pisa: aceras, patios y jardines, con sus cantos. Y, junto a un muelle,
+/// sus paredes y la calle de los cuadros en los que la física tiene un punto hundido (`sunk`).
+pub fn raised(tile: &Tile, slope: &Slope, sunk: Option<&[bool]>) -> (Vec<bevy::math::Vec3>, Vec<[u32; 3]>) {
+    let (mut points, mut idx) = (Vec::new(), Vec::new());
+    if let Some(sunk) = sunk {
+        for patch in tile.patches.iter().filter(|p| p.surface.lift() == 0.0) {
+            let mut flat = Vec::new();
+            lay(
+                &patch.points,
+                &patch.triangles,
+                slope,
+                |p| {
+                    points.push(bevy::math::Vec3::new(p.x, slope.height(p.x, p.y), p.y));
+                    points.len() as u32 - 1
+                },
+                &mut flat,
+            );
+            idx.extend(flat.chunks_exact(3).filter(|t| {
+                let mid = t.iter().map(|i| points[*i as usize]).sum::<bevy::math::Vec3>() / 3.0 / slope.cell;
+                let (i, j) = ((mid.z as usize).min(slope.n - 2), (mid.x as usize).min(slope.n - 2));
+                [i * slope.n + j, i * slope.n + j + 1, (i + 1) * slope.n + j, (i + 1) * slope.n + j + 1].into_iter().any(|k| sunk[k])
+            }).flatten().copied());
+        }
+    }
+    for patch in tile.patches.iter().filter(|p| p.surface.lift() >= KERB_M && p.surface != Surface::Pool) {
+        lay(
+            &patch.points,
+            &patch.triangles,
+            slope,
+            |p| {
+                points.push(bevy::math::Vec3::new(p.x, slope.height(p.x, p.y) + KERB_M, p.y));
+                points.len() as u32 - 1
+            },
+            &mut idx,
+        );
+    }
+    let mut faces: Vec<[u32; 3]> = idx.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect();
+    for [p, q] in &tile.kerbs {
+        let first = points.len() as u32;
+        for (e, y) in [(p, -0.05), (q, -0.05), (q, KERB_M), (p, KERB_M)] {
+            points.push(bevy::math::Vec3::new(e[0], slope.height(e[0], e[1]) + y, e[1]));
+        }
+        faces.extend([[first, first + 1, first + 2], [first, first + 2, first + 3]]);
+    }
+    for wall in quay_walls(tile, slope) {
+        let first = points.len() as u32;
+        points.extend(wall);
+        faces.extend([[first, first + 1, first + 2], [first, first + 2, first + 3]]);
+    }
+    (points, faces)
+}
+
+/// Lado de un trozo del relieve lejano, en teselas.
+pub const CHUNK_TILES: i32 = 4;
+
+/// Un trozo del relieve lejano, sin lo que cae en las teselas para las que `skip` es cierto. Un poco
+/// hundido: donde se junta con el suelo de verdad, gana este.
+pub fn far(far: &Far, chunk: (i32, i32), skip: impl Fn((i32, i32)) -> bool) -> Option<Layer> {
+    const SINK_M: f32 = 0.6;
+    let per_tile = (TILE_M / far.cell).round() as i32;
+    let mut b = Buffer::default();
+    // Punto de la rejilla lejana en el que empieza el territorio.
+    let start = |t: i32, k: usize| ((t as f32 * TILE_M - far.at[k]) / far.cell).round() as i32;
+    let get = |i: i32, j: i32| {
+        let inside = i >= 0 && j >= 0 && (i as usize) < far.size.1 && (j as usize) < far.size.0;
+        inside.then(|| i as usize * far.size.0 + j as usize)
+    };
+    let mut at: HashMap<(i32, i32), u32> = HashMap::new();
+    for tz in 0..CHUNK_TILES {
+        for tx in 0..CHUNK_TILES {
+            let tile = (chunk.0 * CHUNK_TILES + tx, chunk.1 * CHUNK_TILES + tz);
+            if skip(tile) {
+                continue;
+            }
+            let (j0, i0) = (start(tile.0, 0), start(tile.1, 1));
+            for i in i0..i0 + per_tile {
+                for j in j0..j0 + per_tile {
+                    let corners = [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)];
+                    let Some(ks) = corners.iter().map(|c| get(c.0, c.1)).collect::<Option<Vec<_>>>() else { continue };
+                    // En alta mar no hace falta fondo.
+                    if ks.iter().all(|k| far.surface[*k] == Surface::Sea && far.heights[*k] < -0.4) {
+                        continue;
+                    }
+                    let v = corners.map(|(i, j)| {
+                        *at.entry((i, j)).or_insert_with(|| {
+                            let k = get(i, j).expect("dentro");
+                            let near = |di: i32, dj: i32| get(i + di, j + dj).map_or(far.heights[k], |k| far.heights[k]);
+                            let n = bevy::math::Vec3::new(near(0, -1) - near(0, 1), 2.0 * far.cell, near(-1, 0) - near(1, 0)).normalize();
+                            let p = [far.at[0] + j as f32 * far.cell - chunk.0 as f32 * CHUNK_TILES as f32 * TILE_M, far.heights[k] - SINK_M, far.at[1] + i as f32 * far.cell - chunk.1 as f32 * CHUNK_TILES as f32 * TILE_M];
+                            let mut col = flat_color(far.surface[k]);
+                            let shade = 0.88 + 0.24 * chance(k as u64, 9);
+                            col[..3].iter_mut().for_each(|c| *c *= shade);
+                            b.vertex(p, n.to_array(), [0.0; 2], [1.0, 0.0, 0.0, 1.0], col)
+                        })
+                    });
+                    b.idx.extend([v[0], v[1], v[2], v[2], v[1], v[3]]);
+                }
+            }
+        }
+    }
+    (!b.is_empty()).then(|| Layer { skin: Skin::Plain, mesh: b.mesh() })
+}
+
+/// El suelo de cerca lleva cuadros de 2 m, y el de más allá, de 8.
+pub const COARSE_STEP: usize = (8.0 / CELL_M) as usize;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use city_proto::territory::Patch;
+
+    fn bumpy() -> Relief {
+        Relief { at: [0.0, 0.0], cell: 2.0, heights: (0..129).map(|i| (0..129).map(|j| ((i * 7 + j * 3) as f32 * 0.11).sin() * 0.4 + j as f32 * 0.05).collect()).collect() }
+    }
+
+    fn square(surface: Surface, a: f32, b: f32) -> Tile {
+        let points = vec![[a, a], [b, a], [b, b], [a, b]];
+        Tile { patches: vec![Patch { surface, points, triangles: vec![0, 1, 2, 0, 2, 3] }], ..Default::default() }
+    }
+
+    /// Junto a un muelle el borde no se hunde, fuera hay fondo y en medio, una pared.
+    #[test]
+    fn a_quay_is_solid_to_its_edge_and_drops_straight() {
+        let relief = Relief { at: [0.0, 0.0], cell: 2.0, heights: vec![vec![1.4; 129]; 129] };
+        let mut tile = square(Surface::Road, 0.0, 101.0);
+        tile.sea = true;
+        tile.quays = vec![[[101.0, 0.0], [101.0, 101.0]]];
+        let (deep, sunk) = seabed(&tile, &relief).unwrap();
+        assert_eq!((deep.heights[10][50], deep.heights[10][51]), (1.4, SEABED_M));
+        let slope = Slope::new(&relief, 1);
+        let (points, faces) = raised(&tile, &slope, Some(&sunk));
+        // La calle del cuadro que se hunde, hasta el canto justo.
+        let flat: f32 = faces.iter().map(|f| f.map(|i| points[i as usize])).map(|[a, b, c]| (b - a).cross(c - a).y.abs() / 2.0).sum();
+        assert!((flat - (101.0 + 100.0)).abs() < 2.0, "{flat}");
+        assert!(points.iter().all(|p| p.x <= 101.01) && points.iter().any(|p| p.y < -1.0));
+        let walls = ground(&tile, Vec2::ZERO, &slope, true);
+        assert!(walls.iter().any(|l| l.skin == Skin::Rock));
+        assert!(seabed(&square(Surface::Road, 0.0, 101.0), &relief).is_none());
+    }
+
+    /// Tendido, el suelo cubre lo mismo, mira hacia arriba y está a la altura que se pisa.
+    #[test]
+    fn laid_ground_covers_the_same_and_follows_the_slope() {
+        let relief = bumpy();
+        let slope = Slope::new(&relief, 1);
+        let tile = square(Surface::Sidewalk, 3.3, 91.7);
+        let (points, faces) = raised(&tile, &slope, None);
+        let mut area = 0.0;
+        for f in &faces {
+            let [a, b, c] = f.map(|i| points[i as usize]);
+            let up = (b - a).cross(c - a).y;
+            assert!(up > -1e-4, "boca abajo");
+            area += up / 2.0;
+            let mid = (a + b + c) / 3.0;
+            assert!((mid.y - KERB_M - relief.height(mid.x, mid.z)).abs() < 2e-3, "{mid:?}");
+        }
+        assert!((area - 88.4 * 88.4).abs() < 1.0, "{area}");
+    }
+
+    #[test]
+    fn the_coarse_ground_is_much_lighter() {
+        let relief = bumpy();
+        let mut tile = square(Surface::Road, 0.0, 256.0);
+        // Partido por la misma diagonal que los cuadros del relieve: no corta ninguno.
+        tile.patches[0].triangles = vec![0, 1, 3, 1, 2, 3];
+        let count = |step| ground(&tile, Vec2::ZERO, &Slope::new(&relief, step), false)[0].mesh.indices().unwrap().len();
+        assert_eq!(count(1), 128 * 128 * 6);
+        assert_eq!(count(COARSE_STEP), 32 * 32 * 6);
+    }
+
+    /// El relieve lejano deja sitio a las teselas cargadas.
+    #[test]
+    fn far_ground_opens_where_tiles_are_loaded() {
+        let n = 65;
+        let far_map = Far { at: [-1024.0, -1024.0], cell: 32.0, size: (n, n), heights: vec![10.0; n * n], surface: vec![Surface::Field; n * n] };
+        let count = |skip: &dyn Fn((i32, i32)) -> bool| far(&far_map, (0, 0), skip).map_or(0, |l| l.mesh.indices().unwrap().len() / 6);
+        assert_eq!(count(&|_| false), 32 * 32);
+        assert_eq!(count(&|t| t == (1, 2)), 32 * 32 - 64);
+        assert_eq!(count(&|_| true), 0);
+    }
+
+    #[test]
+    fn the_cut_at_the_end_of_the_map_faces_out() {
+        let slope = Slope::new(&bumpy(), 1);
+        for side in SIDES {
+            let l = edges(&slope, &[side]).unwrap();
+            let normals = l.mesh.attribute(bevy::mesh::Mesh::ATTRIBUTE_NORMAL).unwrap().as_float3().unwrap();
+            assert!(normals.iter().all(|n| n[0] * side[0] as f32 + n[2] * side[1] as f32 > 0.99), "{side:?}: {:?}", normals[0]);
+        }
+        assert!(edges(&slope, &[]).is_none());
+    }
+}

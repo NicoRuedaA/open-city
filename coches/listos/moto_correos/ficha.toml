@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Moto eléctrica de Correos"
+conduce_como = "patinete"
+etiquetas = ["moto", "trabajo", "correos"]
+frecuencia = 3
+colores = ["#fbc903"]
+punta_kmh = 80
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Moto eléctrica de Correos · Rieju NUUK CargoPro"
+
+[montado]
+cadera = [0.0, 0.086, 0.033]
+pies = [[-0.14, -0.364, -0.387], [0.14, -0.364, -0.387]]
+sentado = true
+manos = [[-0.27, 0.216, -0.514], [0.27, 0.216, -0.514]]

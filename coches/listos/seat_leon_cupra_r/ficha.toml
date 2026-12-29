@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "SEAT León Cupra R"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 4
+colores = ["#f1c126", "rojo", "negro"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, SEAT León Cupra R 1.8 20VT · 2002"
+
+[conductor]
+cadera = [-0.377, -0.194, -0.012]
+espalda = 0.22
+techo = 0.629
+volante = [-0.395, -0.004, -0.533]
+radio_volante = 0.167
+subida_volante = [0.0, 0.153, -0.067]
+pedales = [-0.415, -0.667]

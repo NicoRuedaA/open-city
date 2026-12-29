@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Grúa Opel Movano con coche"
+conduce_como = "camion"
+etiquetas = ["trabajo", "grua"]
+frecuencia = 2
+colores = ["#e4e5e9"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Opel Movano · FOIMA FPA2"
+
+[conductor]
+cadera = [-0.395, 0.083, -2.236]
+espalda = 0.22
+techo = 1.482
+volante = [-0.515, 0.607, -2.527]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -2.792]

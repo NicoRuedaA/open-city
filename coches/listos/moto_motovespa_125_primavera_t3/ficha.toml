@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa 125 Primavera T3"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "viejo", "historico"]
+frecuencia = 1
+colores = ["#d7391f"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa 125 Primavera T3"
+
+[montado]
+cadera = [0.0, 0.082, 0.222]
+pies = [[-0.136, -0.554, -0.162], [0.136, -0.554, -0.162]]
+sentado = true
+manos = [[-0.254, 0.227, -0.322], [0.254, 0.227, -0.322]]

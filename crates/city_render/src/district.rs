@@ -8,7 +8,7 @@
 use crate::shape::{chance, linear, metres, Shape};
 use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
-use city_stream::{LayerTagged, ParcelLayer, ParcelLayerRoot, StructMesh};
+use city_stream::{LayerTagged, LoadedParcels, ParcelLayer, ParcelLayerRoot, StructMesh};
 use city_types::{DistrictCoord, ModuleCoord, ParcelId};
 use std::collections::HashMap;
 
@@ -33,6 +33,7 @@ pub fn dress_district(
     roots: Query<(Entity, &ParcelLayerRoot), Added<LayerTagged>>,
     kids: Query<&Children>,
     nodes: Query<&StructMesh>,
+    parcels: Res<LoadedParcels>,
     mut prims: Query<(&Mesh3d, &mut MeshMaterial3d<StandardMaterial>)>,
 ) {
     if roots.is_empty() {
@@ -57,7 +58,9 @@ pub fn dress_district(
         match layer.layer {
             ParcelLayer::Lod0 | ParcelLayer::Lod1 => {
                 let list: Vec<(Entity, u32)> = kids.iter_descendants(root).filter_map(|e| nodes.get(e).ok().map(|n| (e, n.node.0))).collect();
-                let roof = list.iter().map(|x| x.1).filter(|id| id % 1000 == 0).max().unwrap_or(0);
+                // La capa entra a trozos: el último forjado se mira en el edificio.
+                let ids = parcels.0.get(&layer.parcel).into_iter().flat_map(|p| p.graph.nodes()).map(|n| n.id.0);
+                let roof = ids.chain(list.iter().map(|x| x.1)).filter(|id| id % 1000 == 0).max().unwrap_or(0);
                 for (e, id) in list {
                     for c in kids.get(e).into_iter().flatten() {
                         let Ok((mesh, mut mat)) = prims.get_mut(*c) else { continue };

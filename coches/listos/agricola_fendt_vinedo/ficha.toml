@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Tractor Fendt de viñedo"
+conduce_como = "camion"
+etiquetas = ["trabajo", "agricola"]
+frecuencia = 0
+colores = ["#50703b"]
+punta_kmh = 40
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Fendt e107 V Vario + CLEMENS RADIUS SL"
+
+[conductor]
+cadera = [0.0, 0.885, 0.133]
+espalda = 0.22
+techo = 1.709
+volante = [0.0, 1.016, -0.319]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [0.605, -0.487]

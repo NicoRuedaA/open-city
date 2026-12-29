@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen T3 Westfalia Joker"
+conduce_como = "todoterreno"
+etiquetas = ["camper", "viejo"]
+frecuencia = 1
+colores = ["#33678f"]
+punta_kmh = 115
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen T3 Westfalia Joker 1"
+
+[conductor]
+cadera = [-0.428, 0.163, -1.134]
+espalda = 0.22
+techo = 1.199
+volante = [-0.504, 0.374, -1.52]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.096, -1.534]

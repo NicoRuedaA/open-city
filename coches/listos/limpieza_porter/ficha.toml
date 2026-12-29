@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Porter de limpieza"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "limpieza"]
+frecuencia = 2
+colores = ["#ebebe8"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Porter NP6"
+
+[conductor]
+cadera = [-0.447, 0.186, -1.131]
+espalda = 0.22
+techo = 0.993
+volante = [-0.447, 0.397, -1.517]
+radio_volante = 0.142
+subida_volante = [0.0, 0.11, -0.09]
+pedales = [-0.073, -1.531]

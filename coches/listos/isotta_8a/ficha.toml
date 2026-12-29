@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Isotta Fraschini 8A"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#5498b4"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Isotta Fraschini Tipo 8A Open Touring, 1925"
+
+[conductor]
+cadera = [0.239, -0.002, -0.253]
+espalda = 0.22
+techo = 1.151
+volante = [0.359, 0.274, -0.506]
+radio_volante = 0.222
+subida_volante = [0.0, 0.165, -0.148]
+pedales = [-0.262, -0.933]

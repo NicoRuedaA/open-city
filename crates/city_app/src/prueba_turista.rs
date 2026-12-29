@@ -135,7 +135,7 @@ pub fn probar(
         // Pegado a un coche, F.
         3 => match coches.iter().min_by(|a, b| a.translation.distance(yo.translation).total_cmp(&b.translation.distance(yo.translation))) {
             Some(c) => {
-                yo.translation = (c.translation + c.rotation * Vec3::X * 1.5).with_y(1.05);
+                yo.translation = crate::city::on_ground(c.translation + c.rotation * Vec3::X * 1.5, 1.05);
                 toca(r, KeyCode::KeyF);
             }
             None => r.anota(false, "no hay ningún coche con el que probar"),

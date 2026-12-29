@@ -161,7 +161,7 @@ pub fn probar(
         r.anota(linea);
     }
 
-    let suelo = |p: Vec3| p.with_y(FLOAT_HEIGHT_M + 0.05);
+    let suelo = |p: Vec3| crate::city::on_ground(p, FLOAT_HEIGHT_M + 0.05);
     let misil = |pos: Vec3| Explosion { pos, dir: Vec3::ZERO, radius_m: cfg.blast_radius_m, damage: cfg.blast_damage, force: cfg.blast_force };
     match r.paso {
         // Subir al autobús por el morro y a un coche por el lado.
@@ -180,7 +180,7 @@ pub fn probar(
                 r.n += 1;
                 let Some((_, t, ..)) = ai
                     .iter()
-                    .filter(|(_, _, c, n, p)| (n.as_str() == "bus EMT") == quiere_bus && c.stealable && !*p)
+                    .filter(|(_, _, c, n, p)| (n.as_str() == "bus") == quiere_bus && c.stealable && !*p)
                     .min_by(|a, b| a.1.translation.distance(CALLE).total_cmp(&b.1.translation.distance(CALLE)))
                 else {
                     r.anota("sin vehiculo para la prueba".into());
@@ -285,9 +285,9 @@ pub fn probar(
                     let linea = format!("seto de {:.2} m en ({:.0}, {:.0})", b.height_m, t.translation.x, t.translation.z);
                     r.anota(linea);
                 }
-                1 => yo.translation = LLANO.with_y(FLOAT_HEIGHT_M + 0.8),
-                2 => yo.translation = LLANO.with_y(FLOAT_HEIGHT_M + 3.0),
-                3 => yo.translation = LLANO.with_y(FLOAT_HEIGHT_M + 9.0),
+                1 => yo.translation = crate::city::on_ground(LLANO, FLOAT_HEIGHT_M + 0.8),
+                2 => yo.translation = crate::city::on_ground(LLANO, FLOAT_HEIGHT_M + 3.0),
+                3 => yo.translation = crate::city::on_ground(LLANO, FLOAT_HEIGHT_M + 9.0),
                 _ => {
                     r.sigue(ahora);
                     return;
@@ -324,21 +324,21 @@ pub fn probar(
             }
             if r.n < 18 && ahora > r.otra {
                 r.otra = ahora + 0.2;
-                explosiones.write(misil(Vec3::new(338.0 + (r.n % 6) as f32 * 2.8, 2.0 + (r.n / 6) as f32 * 3.2, 253.5)));
+                explosiones.write(misil(crate::city::on_ground(Vec3::new(338.0 + (r.n % 6) as f32 * 2.8, 0.0, 253.5), 2.0 + (r.n / 6) as f32 * 3.2)));
                 r.n += 1;
             }
             if pasa > 16.0 {
                 // El trozo con más trozos cerca, para ponerse encima.
-                let todos: Vec<Vec3> = escombros.iter().map(|t| t.translation).filter(|p| p.y < 4.0).collect();
+                let todos: Vec<Vec3> = escombros.iter().map(|t| t.translation).filter(|p| p.y < crate::city::ground(*p) + 4.0).collect();
                 let Some(p) = todos.iter().step_by(4).max_by_key(|p| todos.iter().filter(|q| q.distance(**p) < 2.0).count()) else {
                     r.anota("escombros: NO HAY".into());
                     return r.sigue(ahora);
                 };
-                let alto = todos.iter().filter(|q| q.with_y(0.0).distance(p.with_y(0.0)) < 0.8).map(|q| q.y).fold(0.0, f32::max);
+                let alto = todos.iter().filter(|q| q.with_y(0.0).distance(p.with_y(0.0)) < 0.8).map(|q| q.y).fold(f32::MIN, f32::max) - crate::city::ground(*p);
                 r.donde = p.with_y(0.0);
                 let linea = format!("escombros: {} trozos; jugador encima de la pila, a {alto:.1} m de alto", todos.len());
                 r.anota(linea);
-                yo.translation = p.with_y(alto + FLOAT_HEIGHT_M + 0.4);
+                yo.translation = crate::city::on_ground(*p, alto + FLOAT_HEIGHT_M + 0.4);
                 vel.0 = Vec3::ZERO;
                 salud.hp = 100.0;
                 r.vida_min = 100.0;
@@ -456,11 +456,11 @@ pub fn probar(
             if ahora > r.otra + 1.0 {
                 r.otra = ahora;
                 let gente: Vec<Vec3> = agentes.iter().filter(|(_, p, _)| p.placed).map(|(t, ..)| t.translation).collect();
-                let pecho = yo.translation.with_y(0.75);
+                let pecho = crate::city::on_ground(yo.translation, 0.75);
                 let tapados = gente
                     .iter()
                     .filter(|a| {
-                        let d = a.with_y(0.75) - pecho;
+                        let d = crate::city::on_ground(**a, 0.75) - pecho;
                         Dir3::new(d).is_ok_and(|dir| spatial.cast_ray_predicate(pecho, dir, d.length(), true, &SpatialQueryFilter::default(), &|e| tapan.contains(e)).is_some())
                     })
                     .count();

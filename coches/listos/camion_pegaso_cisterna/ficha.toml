@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Pegaso 1086 cisterna de leche"
+conduce_como = "camion"
+etiquetas = ["trabajo", "viejo", "historico"]
+frecuencia = 1
+colores = ["#f3f0e2"]
+punta_kmh = 80
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Pegaso 1086/52 de cabina cuadrada, 1974"
+
+[conductor]
+cadera = [-0.623, 0.772, -4.129]
+espalda = 0.22
+techo = 2.096
+volante = [-0.623, 1.204, -4.508]
+radio_volante = 0.212
+subida_volante = [0.0, 0.117, -0.177]
+pedales = [0.522, -4.773]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault Clio IV"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 9
+colores = ["#c91229", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Clio IV, 2013"
+
+[conductor]
+cadera = [-0.365, -0.155, 0.167]
+espalda = 0.22
+techo = 0.652
+volante = [-0.392, 0.132, -0.354]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.387, -0.567]

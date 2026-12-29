@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha YP 250 D Majesty DX"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#ccb477"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha YP 250 D Majesty DX"
+
+[montado]
+cadera = [0.0, 0.019, 0.109]
+pies = [[-0.163, -0.494, -0.172], [0.163, -0.494, -0.172]]
+sentado = true
+manos = [[-0.321, 0.244, -0.369], [0.321, 0.244, -0.369]]

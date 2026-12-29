@@ -5,6 +5,7 @@
 //! 0,75 m del suelo; el morro mira a −Z.
 
 use crate::cars::{car_dirs, Car, CarFile, Drives, WriteOver};
+use crate::convoy::Convoy;
 use crate::tuning::{class, stock, tuned, write, Tuning};
 use crate::vehicle::VehicleSpec;
 use bevy::camera::visibility::VisibilityRange;
@@ -98,6 +99,16 @@ impl Model {
         self.wheels.iter().fold(self.bounds, |(lo, hi), w| (lo.min(w - r), hi.max(w + r)))
     }
 
+    /// Esquinas de todo lo que no son ruedas.
+    pub fn bounds(&self) -> (Vec3, Vec3) {
+        self.bounds
+    }
+
+    /// Lo más lejos del centro que lleva una rueda (m): si es casi nada, se inclina en las curvas.
+    pub fn half_track(&self) -> f32 {
+        self.wheels.iter().map(|w| w.x.abs()).fold(0.0, f32::max)
+    }
+
     /// Triángulos que se dibujan a cada nivel de detalle, con todas las ruedas.
     pub fn drawn(&self) -> [usize; 3] {
         let n = PIECES.len();
@@ -126,19 +137,42 @@ pub struct Entry {
     pub tuning: Tuning,
     pub saved_tuning: Tuning,
     pub model: Model,
+    /// Lo que lleva enganchado, sus orugas y las medidas que no da su clase.
+    pub convoy: Convoy,
+    /// Los modelos de lo enganchado, en el orden de `convoy.links`.
+    pub parts: Vec<Model>,
 }
 
 impl Entry {
     fn read(dir: &Path) -> Result<(Self, Vec<String>), String> {
         let car = Car::read(dir)?;
         let model = Model::read(dir)?;
+        let (convoy, parts) = Convoy::read(dir)?;
         let notes = Tuning::read(dir).1;
-        Ok((Self { id: car.id, saved_file: car.file.clone(), file: car.file, saved_tuning: car.tuning.clone(), tuning: car.tuning, model }, notes))
+        Ok((Self { id: car.id, saved_file: car.file.clone(), file: car.file, saved_tuning: car.tuning.clone(), tuning: car.tuning, model, convoy, parts }, notes))
     }
 
     /// Como sale sin ajustes.
     pub fn stock(&self) -> VehicleSpec {
-        stock(class(self.file.drives), &self.file, self.model.size(self.file.drives))
+        let spec = stock(class(self.file.drives), &self.file, self.model.size(self.file.drives));
+        if self.file.drives == Drives::Camion { self.convoy.fit(spec) } else { spec }
+    }
+
+    /// Esquinas de todo el dibujo, con lo que arrastra puesto en línea.
+    pub fn frame(&self) -> (Vec3, Vec3) {
+        let mut at = vec![Vec3::ZERO];
+        self.convoy.links.iter().zip(&self.parts).fold(self.model.frame(), |(lo, hi), (l, m)| {
+            let here = at[l.to] + l.hitch - l.here;
+            at.push(here);
+            let (a, b) = m.frame();
+            (lo.min(a + here), hi.max(b + here))
+        })
+    }
+
+    /// Cuánto más lejos cambia el detalle: lo que mide 40 m se ve entero desde lejos.
+    pub fn sight(&self) -> f32 {
+        let (lo, hi) = self.frame();
+        if self.convoy.is_plain() { 1.0 } else { ((hi - lo).max_element() / 7.0).max(1.0) }
     }
 
     pub fn spec(&self) -> VehicleSpec {
@@ -158,7 +192,7 @@ impl Entry {
     }
 }
 
-/// Todos los coches de `coches/listos`.
+/// Todos los coches de `listos`.
 #[derive(Resource, Default)]
 pub struct Garage {
     pub dir: PathBuf,
@@ -212,7 +246,10 @@ impl Garage {
 
     /// Vuelve a leer el modelo del disco, tras rehacerlo.
     pub fn refresh(&mut self, i: usize) -> Result<(), String> {
-        self.cars[i].model = Model::read(&self.dir.join(&self.cars[i].id))?;
+        let dir = self.dir.join(&self.cars[i].id);
+        let (model, (convoy, parts)) = (Model::read(&dir)?, Convoy::read(&dir)?);
+        let car = &mut self.cars[i];
+        (car.model, car.convoy, car.parts) = (model, convoy, parts);
         Ok(())
     }
 }
@@ -327,15 +364,15 @@ pub fn mirrored(x: f32) -> Quat {
     if x < -0.01 { Quat::from_rotation_y(std::f32::consts::PI) } else { Quat::IDENTITY }
 }
 
-/// A qué distancia se ve cada nivel; con `only`, uno solo a cualquier distancia.
-pub fn range_of(level: Detail, only: Option<u8>) -> (VisibilityRange, bool) {
+/// A qué distancia se ve cada nivel, `far` veces la normal; con `only`, uno solo a cualquier distancia.
+pub fn range_of(level: Detail, only: Option<u8>, far: f32) -> (VisibilityRange, bool) {
     if let Some(k) = only {
         return (VisibilityRange::abrupt(0.0, f32::MAX), k == level.0);
     }
     let range = match level.0 {
-        0 => VisibilityRange::abrupt(0.0, NEAR_M),
-        1 => VisibilityRange::abrupt(NEAR_M, MID_M),
-        _ => VisibilityRange::abrupt(MID_M, f32::MAX),
+        0 => VisibilityRange::abrupt(0.0, NEAR_M * far),
+        1 => VisibilityRange::abrupt(NEAR_M * far, MID_M * far),
+        _ => VisibilityRange::abrupt(MID_M * far, f32::MAX),
     };
     (range, true)
 }

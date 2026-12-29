@@ -41,7 +41,7 @@ procedencia = "Hecha por mí en Blender"
 | `frecuencia` | De 0 (no sale) a 10 (muy visto), comparado con los demás de su clase | 5 |
 | `colores` | `blanco`, `azul`, `gris`, `negro`, `rojo`, `crema`, `antracita`, `verde`, `naranja`, uno propio como `"#1e90ff"`, o `propio` (la pintura del modelo, sin teñir) | Cualquiera de la calle |
 | `punta_kmh` | Velocidad máxima, de 5 a 350 | La de su clase: 90 un camión, 25 un patinete |
-| `licencia` | `CC0-1.0`, `CC-BY-4.0` o `privado` (solo para tu ordenador) | Obligatorio |
+| `licencia` | `CC0-1.0`, `CC-BY-4.0` o `privado` (hace falta permiso de su autor) | Obligatorio |
 | `[conductor]` | Dónde va sentado quien conduce | No se ve a nadie dentro |
 | `[montado]` | En un `patinete`, dónde van la cadera, los pies y las manos de quien lo lleva | Obligatorio en un `patinete` |
 
@@ -112,6 +112,8 @@ Hace falta Blender y un modelo `.blend` o `.glb`:
 | `camion` | 4,5 a 12 | 1,8 a 3,3 | 1,8 a 4,2 | 4 a 12 |
 | `patinete` | 0,2 a 3,7 | 0,2 a 1,7 | 0,2 a 2,2 | 1 a 4 |
 
+Los que llevan `frecuencia = 0` no salen a la calle y pueden medir lo que sea.
+
 - [ ] Mira hacia **−Y** (se le ve la cara en la vista frontal de Blender, tecla 1 del teclado numérico).
 - [ ] Cada **rueda** es un objeto suelto, y su nombre empieza por `rueda` o `wheel`. Si las hay de dos modelos (las gemelas de un camión, la de atrás de un patinete), las otras empiezan por `rueda2`.
 - [ ] El nombre de cada material dice qué es:
@@ -149,7 +151,8 @@ OC_KTX_BIN=<carpeta>/bin python3 coches/tools/colecciones.py <carpeta descomprim
 - Para rehacer solo eso en los ya convertidos: `blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py -- --lejos coches/listos/seat_ibiza`. Se pueden poner varios.
 - Si a un vehículo le faltan paneles, su carga ha gastado el presupuesto de triángulos: pon el material del panel en `ENTEROS`. Si es la rueda la que sale con cortes, dale más en `RUEDA_GRANDE`.
 - A los que se pasan de tamaño menos de un 1,5 % se les encoge ese poco.
-- Son marcas reales y no se sabe de dónde salen: licencia `privado`, solo para tu ordenador.
+- Son de [@NecesitaTu](https://x.com/NecesitaTu) y se publican con su permiso. Su licencia es `privado`: para usarlos en otro sitio hay que pedírselo.
+- El mismo guion convierte los 417 de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), de Cdevida (CC BY 4.0). Están en la tabla `ESPANA` y en `coches/tools/espana.csv` y `espana_grandes.csv`. Las motos, las bicicletas y los quads se conducen como los patinetes, con sus ajustes en `conduccion.toml`.
 
 ## 6. Comprobarlo
 ```bash

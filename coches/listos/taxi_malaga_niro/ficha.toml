@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Taxi de Málaga"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "taxi", "malaga"]
+frecuencia = 1
+colores = ["#f6f6f3"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Taxi de Málaga · Kia Niro 1.6 HEV Emotion"
+
+[conductor]
+cadera = [-0.458, -0.086, -0.238]
+espalda = 0.22
+techo = 0.731
+volante = [-0.463, 0.142, -0.657]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.366, -0.858]

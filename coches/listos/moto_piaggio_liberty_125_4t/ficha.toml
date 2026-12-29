@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Liberty 125 4T"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#142850"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Liberty 125 4T"
+
+[montado]
+cadera = [0.0, 0.104, 0.124]
+pies = [[-0.084, -0.51, -0.103], [0.084, -0.51, -0.103]]
+sentado = true
+manos = [[-0.284, 0.296, -0.309], [0.284, 0.296, -0.309]]

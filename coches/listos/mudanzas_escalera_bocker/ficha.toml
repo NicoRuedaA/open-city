@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Furgoneta con escalera de mudanzas Böcker"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "mudanzas", "remolque"]
+frecuencia = 0
+colores = ["#efe5cd"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Böcker Junior 21"
+
+[conductor]
+cadera = [-0.451, 0.149, -0.771]
+espalda = 0.22
+techo = 1.128
+volante = [-0.509, 0.432, -1.062]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -1.327]

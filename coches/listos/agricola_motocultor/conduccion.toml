@@ -1,0 +1,5 @@
+# Hecho por tools/colecciones.py. Solo lo que cambia respecto a su clase.
+empuje = 2.5
+freno = 6.0
+agarre = 0.9
+masa_kg = 220.0

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mercedes-Benz 540 K"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#f3e7cb"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz 540 K Cabriolet B, 1936"
+
+[conductor]
+cadera = [-0.285, -0.128, 0.154]
+espalda = 0.22
+techo = 0.804
+volante = [-0.357, 0.174, -0.17]
+radio_volante = 0.22
+subida_volante = [0.0, 0.197, -0.096]
+pedales = [-0.331, -0.593]

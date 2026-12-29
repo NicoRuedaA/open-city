@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda CB 600 F Hornet"
+conduce_como = "patinete"
+etiquetas = ["moto", "carretera", "rapido"]
+frecuencia = 3
+colores = ["#173178"]
+punta_kmh = 220
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda CB 600 F Hornet"
+
+[montado]
+cadera = [0.0, 0.099, 0.091]
+pies = [[-0.213, -0.424, -0.017], [0.213, -0.424, -0.017]]
+sentado = true
+manos = [[-0.289, 0.191, -0.372], [0.289, 0.191, -0.372]]

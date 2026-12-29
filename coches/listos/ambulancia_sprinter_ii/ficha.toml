@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ambulancia Mercedes Sprinter II"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "ambulancia", "rioja"]
+frecuencia = 1
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz Sprinter II, 2017"
+
+[conductor]
+cadera = [-0.5, 0.182, -0.724]
+espalda = 0.22
+techo = 1.904
+volante = [-0.518, 0.473, -1.257]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.141, -1.47]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën C5 Aircross zeta"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "nacional", "normal"]
+frecuencia = 6
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën C5 Aircross, 2020"
+
+[conductor]
+cadera = [-0.421, -0.071, 0.073]
+espalda = 0.22
+techo = 0.859
+volante = [-0.421, 0.23, -0.448]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.317, -0.661]

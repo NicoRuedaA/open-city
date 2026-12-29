@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Reparto a domicilio de Mercadona"
+conduce_como = "camion"
+etiquetas = ["trabajo", "supermercado"]
+frecuencia = 4
+colores = ["#f3f4f1"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, IVECO Daily 35C15"
+
+[conductor]
+cadera = [-0.461, 0.049, -1.397]
+espalda = 0.22
+techo = 1.318
+volante = [-0.515, 0.507, -1.688]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -1.953]

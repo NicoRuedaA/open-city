@@ -7,7 +7,7 @@ use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use city_app::city::CityFilesPlugin;
 use city_app::config::{DestructionConfig, SimConfig};
-use city_app::parcel::{apply_streaming, build_catalog, despawn_retired, load_parcel_sim, on_world_instance_ready, CityRoot, ParcelRoots};
+use city_app::parcel::{apply_streaming, build_catalog, despawn_retired, load_parcel_sim, CityRoot, ParcelRoots};
 use city_app::save_city::{capture, rebuild, City};
 use city_app::save_files;
 use city_proto::{encode_chunk_save, ChunkSave};
@@ -128,7 +128,7 @@ fn city_app(viewer: [f64; 3]) -> App {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(CityRoot(CITY.into()))
     .insert_resource({
         let mut cat = build_catalog(Path::new(CITY));
@@ -158,7 +158,7 @@ fn settle(app: &mut App, ids: &[ParcelId]) {
     for _ in 0..4000 {
         app.update();
         let w = app.world_mut();
-        let tagged = w.query_filtered::<&ParcelLayerRoot, With<LayerTagged>>().iter(w).filter(|r| ids.contains(&r.parcel)).count();
+        let tagged = w.query_filtered::<&ParcelLayerRoot, (With<LayerTagged>, Without<LayerPart>)>().iter(w).filter(|r| ids.contains(&r.parcel)).count();
         if tagged == ids.len() * ParcelLayer::ALL.len() && w.query::<&StructCollider>().iter(w).count() > 0 {
             (0..5).for_each(|_| app.update());
             return;

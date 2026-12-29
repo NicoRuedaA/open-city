@@ -16,6 +16,7 @@ El juego y las ciudades van por separado, como una consola y sus cartuchos. El j
 11. Qué se puede publicar
 12. Enviar tu ciudad
 13. Lo que todavía no se puede hacer
+14. `territorio/`: un municipio entero
 
 ## 1. En cinco pasos
 Antes hay que tener el proyecto funcionando: [ENTORNO_DESARROLLO.md](ENTORNO_DESARROLLO.md).
@@ -41,6 +42,7 @@ Lo más cómodo es ir de poco en poco: un cambio, una prueba.
 | `parcels/d1_0_m04_06/` | Una casa en la que se entra | No |
 | `models/*.glb` | Modelos 3D propios | No |
 | `signs/*.png` | Dibujos de los rótulos | No |
+| `territorio/` | Un municipio entero alrededor de los distritos (apartado 14) | No |
 | `coches.toml` | Qué coches circulan y cuáles usa la policía ([COCHES.md](COCHES.md)) | No |
 | `generated/` | La crea el juego. No se toca ni se envía | — |
 
@@ -112,7 +114,7 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | :--- | :--- | :--- |
 | `[car]` | Coche aparcado para empezar | `at`, `towards` (hacia dónde apunta el morro) |
 | `[shops]` | Taller (se entra en coche) y armería (a pie) | `garage`, `guns` |
-| `[[store]]` | Puesto con dependiente, que se puede atracar | `name`, `at` (el mostrador), `towards` (hacia dónde mira el dependiente). Deja 2 m libres delante y uno detrás |
+| `[[store]]` | Puesto con dependiente, que se puede atracar | `name`, `at` (el mostrador), `towards` (hacia dónde mira el dependiente). Deja 2 m libres delante y uno detrás. Con `press = true` es un quiosco, donde se leen los periódicos de `prensa/` ([guía](../prensa/LEEME.md)) |
 | `[jobs]` | Encargos de reparto y de aguantar a la policía | `delivery`, `survive` |
 | `[jobs.race]` | Contrarreloj | `at`, `lap` (aros en orden, en el mismo distrito que la salida) |
 | `[show]` | Combate de baile con público | `at`, `open` (dirección por la que se llega) |
@@ -438,7 +440,7 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 
 ## 13. Lo que todavía no se puede hacer
 - Casas de `parcels/` puestas en una cuesta. Con modelos propios sí se puede (`rooms.toml`), si la acera es llana delante de la puerta.
-- Puentes por los que se conduce. Los túneles sí, con `[[underpass]]`.
+- Puentes por los que se conduce. Los túneles sí, con `[[underpass]]`, pero solo en los distritos dibujados a mano.
 - Romper una casa de `rooms.toml`, o que la gente de la calle entre en ella.
 - Más de un distrito `grid` por ciudad.
 - Avenidas con mediana de norte a sur; solo de oeste a este.
@@ -446,3 +448,53 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 
 **El proyecto trae cuatro ciudades:** `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
+
+## 14. `territorio/`: un municipio entero
+Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Palma es el ejemplo, y su programa está explicado en [`tools/ciudades/palma/LEEME.md`](../tools/ciudades/palma/LEEME.md).
+
+| Fichero | Quién lo escribe | Qué lleva |
+| :--- | :--- | :--- |
+| `r_*.pal` | El programa | Suelo, casas, árboles, mobiliario, tapias y paseos |
+| `a_*.zst`, `relief.toml` | El programa | Alturas del suelo; las de los distritos a mano, en `relief.toml` |
+| `lejos.zst` | El programa | El relieve visto de lejos |
+| `viario.zst` | El programa | Calles y cruces para el tráfico |
+| `puentes.zst`, `tuneles.toml` | El programa | Puentes y túneles; pueden faltar |
+| `municipio.toml` | Tú | Lo que cambia al jugar con todo el municipio |
+
+```toml
+without = [[0, 0]]      # distritos que se quitan: su sitio lo ocupa lo de verdad
+cars = 45               # coches alrededor de quien juega
+people = 26             # y gente que pasea
+
+[sea]                   # altura del agua, en metros
+level = -0.2
+
+[car]                   # dónde está el coche del principio
+at = [258.0, 228.0]
+towards = [258.0, 238.0]
+
+[[exit]]                # una calle de un distrito que sigue en el territorio
+district = [1, 0]
+node = "avenida-oeste"
+
+[[place]]               # un sitio en el minimapa
+icon = "monumento"
+at = [647.0, 1236.0]
+
+[[landmark]]            # un edificio con dibujo propio, por su referencia catastral
+name = "Catedral"       # los estilos, en `LandmarkStyle` (crates/city_proto/src/city.rs)
+references = ["9800511DD6890B"]
+style = "gothic"
+storey = 4.3            # metros por planta, si no son los de siempre
+
+[[boat]]                # un barco entre dos muelles: se coge con la E
+name = "Cabrera"
+outside = { at = [401.2, 0.0, 1497.1], towards = [420.0, 1470.0] }
+inside = { at = [4824.0, 0.0, 14839.0], towards = [4809.0, 14822.0] }
+```
+
+- **Los distritos a mano mandan.** En su cuadrado no hay tesela, y sus calles se unen a las de fuera por los nudos de `[[exit]]`.
+- **Se entra en las casas** que quedan cerca: el juego las construye al acercarse con el mismo generador que las de `parcels/`. Las que se rompen siguen rotas al volver y en la partida guardada. En las naves, las ruinas y las de más de 60 m de lado no se entra.
+- **Sin municipio:** `OC_SIN_MUNICIPIO=1` abre solo los distritos a mano. Las mediciones (`OC_BENCH=1`) van siempre así.
+- `validate` lee todas las teselas y dice cuáles están mal, si dos casas comparten sitio y si alguna calle de `[[exit]]` no sigue.
+- Las teselas van en Git LFS.

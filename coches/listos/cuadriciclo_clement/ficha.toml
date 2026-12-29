@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Cuadriciclo Clément de 1900"
+conduce_como = "patinete"
+etiquetas = ["historico", "viejo"]
+frecuencia = 1
+colores = ["#233c33"]
+punta_kmh = 35
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Cuadriciclo Clément · Palma"
+
+[montado]
+cadera = [0.0, 0.439, 0.529]
+pies = [[-0.14, -0.011, 0.109], [0.14, -0.011, 0.109]]
+sentado = true
+manos = [[-0.27, 0.559, -0.021], [0.27, 0.559, -0.021]]

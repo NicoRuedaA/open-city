@@ -56,6 +56,7 @@ guns = [331.0, 100.6]
 name = "Quiosco de la Glorieta"
 at = [346.0, 184.0]
 towards = [340.0, 184.0]
+press = true
 
 # Se entra y se sale con la E. Las salas las coloca tools/ciudades/murcia/piezas.py.
 [[door]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Triciclo de paseo Van Raam"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 0
+colores = ["#e18031"]
+punta_kmh = 15
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Triciclo turístico a pedales · Van Raam Chat"
+
+[montado]
+cadera = [0.0, 0.301, 0.556]
+pies = [[-0.153, -0.458, 0.19], [0.153, -0.458, 0.53]]
+sentado = true
+manos = [[-0.301, 0.37, 0.019], [0.301, 0.37, 0.019]]

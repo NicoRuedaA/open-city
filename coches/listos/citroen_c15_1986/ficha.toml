@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën C15 de 1986"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "viejo"]
+frecuencia = 4
+colores = ["#d7bf99", "blanco"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën C15 D de primera serie, 1986"
+
+[conductor]
+cadera = [-0.326, -0.005, 0.01]
+espalda = 0.22
+techo = 0.997
+volante = [-0.375, 0.221, -0.499]
+radio_volante = 0.185
+subida_volante = [0.0, 0.169, -0.075]
+pedales = [-0.241, -0.695]

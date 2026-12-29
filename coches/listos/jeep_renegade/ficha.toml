@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Jeep Renegade Trailhawk"
+conduce_como = "todoterreno"
+etiquetas = []
+frecuencia = 4
+colores = ["#6d7868", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Jeep Renegade Trailhawk 2.0 MultiJet"
+
+[conductor]
+cadera = [-0.416, 0.04, -0.175]
+espalda = 0.22
+techo = 0.892
+volante = [-0.504, 0.251, -0.561]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.219, -0.575]

@@ -86,7 +86,7 @@ Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Direcc
 | `d1_0_m01_03` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
 
 ### Palma (`palma`)
-Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md).
+Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; edificios del Catastro; relieve, calles y suelo del municipio, del IGN (CC-BY 4.0 scne.es) (CREDITS.md).
 
 | Parcela | Autores | Licencia | Procedencia |
 | :--- | :--- | :--- | :--- |
@@ -156,9 +156,11 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 ### Santander (`santander`)
 Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
 
+
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
+- Término municipal de Palma (`ciudades/palma/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.
 - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico
@@ -168,6 +170,10 @@ Las marquesinas de setas, los bancos, las farolas, el reloj-barómetro, la estat
 ## Props y vehículos procedurales
 
 El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quiosco y edificios de la plaza) y los coches del tráfico salvo el taxi son modelos procedurales propios del proyecto, generados por código (`city_render::plaza`, `city_app::traffic`), licencia CC0-1.0.
+
+## Coches con modelo propio
+
+200 son de @NecesitaTu (https://x.com/NecesitaTu), de su colección «Coches 3D», y se publican con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo. Los otros 417 salen de «Vehículos 3D de España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción. El autor y la licencia de cada uno están en `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
@@ -200,3 +206,9 @@ El sofá, las mesas, el mueble de TV, la TV, la estantería, las sillas, la cama
 ## Vegetación CC0 de la Plaça d'Espanya
 
 Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://polyhaven.com/a/island_tree_01, https://polyhaven.com/a/island_tree_02, https://polyhaven.com/a/island_tree_03), licencia CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/): troncos y ramas diezmados, con hojas de «Periwinkle Plant», también de Poly Haven. Las palmeras datileras son «Date Palm Tree» de Mint (https://mint.gg/free-3d-models/date-palm-tree), licencia CC0-1.0, con tronco adelgazado y corteza hecha a partir de «Palm Bark» de Poly Haven. Setos, flores, plátanos y tierra usan otras texturas CC0 de Poly Haven (`assets/vegetation/manifiesto-hojas.json`). Procedencia, presupuestos y manifiesto con hashes en `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.
+
+## Prensa
+
+Periódicos de los quioscos (`prensa/`). Las noticias se descargan al leerlos y son de quien las publica. El logotipo y la careta son de quien hace el periódico, que los cede para usarlos y distribuirlos con el juego. Letras: Besley y Sofia Sans Extra Condensed, SIL OFL 1.1 (`assets/fonts/OFL-Besley.txt` y `assets/fonts/OFL-SofiaSans.txt`).
+
+- «Daily Changelog», de MrHydeDev: `daily-changelog.webp` y `mrhydedev.webp`.

@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Pala eléctrica gigante de cables"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina", "orugas", "gigante"]
+frecuencia = 0
+colores = ["#d9aa35"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Pala eléctrica de cables y cremallera · Komatsu P&H 4100XPC"
+
+[conductor]
+cadera = [-4.623, 7.17, 0.509]
+espalda = 0.22
+techo = 8.934
+volante = [-4.623, 7.37, 0.089]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [6.89, -0.111]

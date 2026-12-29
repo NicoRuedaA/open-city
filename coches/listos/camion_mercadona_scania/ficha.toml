@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Scania eléctrico de Mercadona"
+conduce_como = "camion"
+etiquetas = ["trabajo", "supermercado"]
+frecuencia = 3
+colores = ["#f3f4f1"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Scania 25 P"
+
+[conductor]
+cadera = [-0.627, 0.846, -4.303]
+espalda = 0.22
+techo = 1.946
+volante = [-0.627, 1.141, -4.682]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.462, -4.947]

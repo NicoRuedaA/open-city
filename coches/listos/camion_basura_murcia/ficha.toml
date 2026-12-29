@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Camión de la basura de Murcia"
+conduce_como = "camion"
+etiquetas = ["trabajo", "basura", "murcia"]
+frecuencia = 2
+colores = ["#9bced1"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Iveco GNC AMS CL1N Murcia, 2021"
+
+[conductor]
+cadera = [-0.627, 0.86, -3.764]
+espalda = 0.22
+techo = 2.086
+volante = [-0.627, 1.194, -4.143]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.524, -4.408]

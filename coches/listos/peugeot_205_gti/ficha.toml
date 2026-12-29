@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Peugeot 205 GTI"
+conduce_como = "deportivo"
+etiquetas = ["rapido", "viejo"]
+frecuencia = 3
+colores = ["#c22731", "blanco", "negro"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Peugeot 205 GTI 1.9 · 1988"
+
+[conductor]
+cadera = [-0.286, -0.194, 0.128]
+espalda = 0.22
+techo = 0.581
+volante = [-0.356, 0.075, -0.393]
+radio_volante = 0.175
+subida_volante = [0.0, 0.161, -0.07]
+pedales = [-0.415, -0.606]

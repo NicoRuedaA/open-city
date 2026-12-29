@@ -142,7 +142,8 @@ pub fn dress_rooms(
                     }
                     Some(Finish::Glass) => {
                         mat.0 = pane.get_or_insert_with(|| materials.add(window_glass())).clone();
-                        commands.entity(*part).insert(bevy::light::NotShadowCaster);
+                        // `try_`: al cargar una partida, un mueble con el suelo caído se quita en este mismo fotograma.
+                        commands.entity(*part).try_insert(bevy::light::NotShadowCaster);
                         continue;
                     }
                     _ => continue,
@@ -191,6 +192,26 @@ mod tests {
         assert_eq!(name([0.93, 0.92, 0.89], Vec3::ONE, true), "liso");
         assert_eq!(name([0.14, 0.14, 0.15], Vec3::ONE, false), "liso");
         assert_eq!(name([0.47, 0.54, 0.52], wall, false), "liso");
+    }
+
+    /// Al cargar una partida, el mueble cuyo suelo ya no está se quita mientras se le pone el cristal.
+    #[test]
+    fn furniture_removed_while_it_is_dressed_does_not_stop_the_game() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::image::ImagePlugin::default()))
+            .init_asset::<Mesh>()
+            .init_asset::<StandardMaterial>()
+            .add_systems(Update, (|mut c: Commands, q: Query<Entity, With<PropPart>>| q.iter().for_each(|e| c.entity(e).despawn()), dress_rooms).chain_ignore_deferred());
+        let mesh = app.world_mut().resource_mut::<Assets<Mesh>>().add(Cuboid::new(0.2, 1.5, 1.0));
+        let c = city_stream::WINDOW_GLASS;
+        let mat = app.world_mut().resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial::from(Color::srgb(c[0], c[1], c[2])));
+        let parcel = city_types::ParcelId(1);
+        let w = app.world_mut();
+        let root = w.spawn((ParcelLayerRoot { parcel, layer: ParcelLayer::Interior }, LayerTagged)).id();
+        let prop = w.spawn((PropPart { parcel, uid: 1, col: false }, Transform::default(), ChildOf(root))).id();
+        w.spawn((Mesh3d(mesh), MeshMaterial3d(mat), ChildOf(prop)));
+        app.update();
+        assert!(app.world().get_entity(prop).is_err());
     }
 
     #[test]

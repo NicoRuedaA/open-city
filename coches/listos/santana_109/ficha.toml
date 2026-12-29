@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Land Rover Santana 109"
+conduce_como = "todoterreno"
+etiquetas = ["viejo", "historico", "trabajo", "camioneta"]
+frecuencia = 2
+colores = ["#616d45", "crema"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Land Rover Santana 109 Serie III diésel, 1980"
+
+[conductor]
+cadera = [-0.269, 0.1, -0.314]
+espalda = 0.22
+techo = 1.138
+volante = [-0.389, 0.512, -0.52]
+radio_volante = 0.186
+subida_volante = [0.0, 0.163, -0.089]
+pedales = [-0.15, -0.732]

@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Cinta de equipajes"
+conduce_como = "camion"
+etiquetas = ["trabajo", "aeropuerto"]
+frecuencia = 0
+colores = ["#f0ebde"]
+punta_kmh = 30
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, TLD-NBL"
+
+[conductor]
+cadera = [-0.538, 0.237, -2.051]
+espalda = 0.22
+techo = 1.196
+volante = [-0.538, 0.41, -2.456]
+radio_volante = 0.174
+subida_volante = [0.0, 0.118, -0.128]
+pedales = [-0.128, -2.391]

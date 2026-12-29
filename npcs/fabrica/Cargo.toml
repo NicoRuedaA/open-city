@@ -12,10 +12,10 @@ publish = false
 [workspace]
 
 [dependencies]
-body-core = { path = "../generador/crates/body-core" }
-closet = { path = "../generador/crates/closet" }
-face-core = { path = "../generador/crates/face-core" }
-face-render = { path = "../generador/crates/face-render" }
+body-core = { path = "../crates/body-core" }
+closet = { path = "../crates/closet" }
+face-core = { path = "../crates/face-core" }
+face-render = { path = "../crates/face-render" }
 glam = "0.33"
 meshopt = "0.7"
 png = "0.18"

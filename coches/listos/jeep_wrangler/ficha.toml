@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Jeep Wrangler Rubicon"
+conduce_como = "todoterreno"
+etiquetas = []
+frecuencia = 3
+colores = ["#b92627", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Jeep Wrangler Rubicon JL 2.0T de tres puertas"
+
+[conductor]
+cadera = [-0.426, 0.2, -0.055]
+espalda = 0.22
+techo = 1.075
+volante = [-0.504, 0.411, -0.441]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.059, -0.455]

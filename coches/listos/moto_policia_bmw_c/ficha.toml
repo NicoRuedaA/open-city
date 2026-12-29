@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW C evolution de Guàrdia Urbana de Barcelona"
+conduce_como = "patinete"
+etiquetas = ["moto"]
+frecuencia = 1
+colores = ["#eff1f1"]
+punta_kmh = 120
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW C evolution · C evolution · entrega municipal de 2015"
+
+[montado]
+cadera = [0.0, 0.058, 0.129]
+pies = [[-0.168, -0.494, -0.153], [0.168, -0.494, -0.153]]
+sentado = true
+manos = [[-0.33, 0.316, -0.353], [0.33, 0.316, -0.353]]

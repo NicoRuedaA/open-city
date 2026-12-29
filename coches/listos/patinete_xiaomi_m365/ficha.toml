@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Xiaomi M365"
+conduce_como = "patinete"
+etiquetas = []
+frecuencia = 10
+colores = ["#43464a"]
+punta_kmh = 25
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Xiaomi Mi Electric Scooter M365, 2018"
+
+[montado]
+cadera = [0.0, 0.313, 0.086]
+pies = [[-0.028, -0.607, -0.058], [0.028, -0.607, 0.109]]
+sentado = false
+manos = [[-0.156, 0.351, -0.24], [0.156, 0.351, -0.24]]

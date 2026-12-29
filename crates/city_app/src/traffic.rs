@@ -12,6 +12,7 @@
 //! CC0); el resto de coches sigue procedural CC0 (ver CREDITS.md).
 
 use avian3d::prelude::*;
+use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
 use crate::driving::Character;
 use crate::parcel::AssetsRoot;
@@ -95,7 +96,8 @@ impl Plugin for TrafficPlugin {
             .add_message::<DistrictAwake>()
             .add_systems(Startup, spawn_traffic)
             .add_systems(FixedUpdate, step_traffic.run_if(crate::diag::ia_encendida))
-            .add_systems(Update, ((stand_lamps, update_lamps).chain(), (circulate, clear_jams).chain().run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
+            // Sin orden entre los dos primeros: pedirlo costaría una pausa en cada fotograma para vaciar órdenes.
+            .add_systems(Update, (stand_lamps, update_lamps, ((circulate, clear_jams).chain(), keep_around).run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
     }
 }
 
@@ -216,6 +218,11 @@ impl CarLooks {
         &self.real
     }
 
+    /// Un modelo de esa clase de los que ya hay por la calle.
+    pub fn at_hand(&self, spec: VehicleSpec, seed: usize) -> Option<String> {
+        self.real.pick_loaded(STREET, Some(drives(spec)?), seed).map(|c| c.name().to_owned())
+    }
+
     /// ¿Hay algún modelo de esa clase para la calle?
     fn has(&self, spec: VehicleSpec) -> bool {
         !self.plain && self.real.pick(STREET, drives(spec), 0).is_some()
@@ -313,8 +320,15 @@ fn spawn_traffic(
                 network.iter().map(|at| d.around(*at).filter(|z| own.contains(z)).map(cars).sum()).max().unwrap_or(0)
             }
         };
-        let near = |l: &Lane| parts.is_none_or(|d| d.is_near(zone_of(l)));
-        let mut sim = TrafficSim::among(LaneGraph::network(city, i), count, cfg.seed.wrapping_add(i as u64), near);
+        let (graph, seed) = (LaneGraph::network(city, i), cfg.seed.wrapping_add(i as u64));
+        let mut sim = match city.extent.as_ref().filter(|_| i == 0) {
+            // En un municipio entero los coches van alrededor de quien juega ([`keep_around`]).
+            Some(e) => {
+                let start = Vec2::from(city.file.start.at);
+                TrafficSim::among(graph, e.cars, seed, |l| Vec2::from(l.waypoints[0]).distance(start) < AROUND_M)
+            }
+            None => TrafficSim::among(graph, count, seed, |l| parts.is_none_or(|d| d.is_near(zone_of(l)))),
+        };
         for near in zones().filter_map(|z| z.streets.as_ref()?.taxi) {
             taxis.extend(add_taxi(&mut sim, near).map(|id| (i, id)));
         }
@@ -461,7 +475,7 @@ fn stand_lamps(mut commands: Commands, traffic: Res<Traffic>, kit: Res<LampKit>,
             if !inter.signalized {
                 continue;
             }
-            let zone = inter.approaches.first().map(|l| sim.graph.lane(*l)).map_or(0, |l| crate::city::current().nearest_zone(l.pose_at(l.length).0));
+            let zone = inter.approaches.first().filter(|_| parts).map(|l| sim.graph.lane(*l)).map_or(0, |l| crate::city::current().nearest_zone(l.pose_at(l.length).0));
             if parts && !new.contains(&zone) {
                 continue;
             }
@@ -472,9 +486,12 @@ fn stand_lamps(mut commands: Commands, traffic: Res<Traffic>, kit: Res<LampKit>,
                 let side = [-d[1], d[0]];
                 let off = lamp_offset(&sim.graph, l, crate::city::is_free(Vec3::new(p[0], 0.0, p[1])));
                 let base = crate::city::spot([p[0] + side[0] * off, p[1] + side[1] * off], 0.0);
+                // En un municipio hay cientos: de lejos no se ven.
+                let seen = VisibilityRange::abrupt(0.0, 260.0);
                 let mut own = Vec::new();
-                own.push(commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5))).id());
+                own.push(commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5), seen.clone())).id());
                 own.push(commands.spawn((
+                    seen.clone(),
                     Mesh3d(housing.clone()),
                     MeshMaterial3d(pole_mat.clone()),
                     Transform::from_translation(base + Vec3::Y * 3.15)
@@ -482,6 +499,7 @@ fn stand_lamps(mut commands: Commands, traffic: Res<Traffic>, kit: Res<LampKit>,
                 )).id());
                 for (color, y) in [(2u8, 3.48f32), (1, 3.15), (0, 2.82)] {
                     own.push(commands.spawn((
+                        seen.clone(),
                         SignalLamp { sim: sim_idx, intersection: ix, approach: ap as u8, color },
                         Mesh3d(lamp.clone()),
                         MeshMaterial3d(lamp_mats[3].clone()),
@@ -702,6 +720,31 @@ fn circulate(
                 _ => {}
             }
         }
+    }
+}
+
+/// Radio en que se reparten los coches de un municipio (m), y a partir de cuál se traen de vuelta.
+const AROUND_M: f32 = 260.0;
+const ASTRAY_M: f32 = 330.0;
+
+/// En un municipio, el coche que se queda lejos vuelve a salir en otra calle cerca de quien juega, donde
+/// no se le ve aparecer.
+fn keep_around(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic>, buses: Res<Buses>, player: Query<&Transform, With<PlayerCharacter>>, cars: Query<(&AiCar, &Transform), (Without<crate::police::PoliceCar>, Without<PlayerCharacter>)>) {
+    *wait -= time.delta_secs();
+    let Ok(player) = player.single() else { return };
+    if *wait > 0.0 || crate::city::current().extent.is_none() {
+        return;
+    }
+    *wait = 0.2;
+    let at = player.translation;
+    let mut astray: Vec<_> = cars
+        .iter()
+        .filter(|(c, t)| t.translation.xz().distance(at.xz()) > ASTRAY_M && !buses.0.iter().any(|b| b.sim == c.sim && b.id == c.id as u32))
+        .map(|(c, t)| (t.translation.distance_squared(at), c.sim, c.id as u32))
+        .collect();
+    astray.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (_, sim, id) in astray.into_iter().take(3) {
+        traffic.0[sim].relocate(id, [at.x, at.z], 140.0);
     }
 }
 

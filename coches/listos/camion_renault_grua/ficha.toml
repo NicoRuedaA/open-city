@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault D Wide de obras"
+conduce_como = "camion"
+etiquetas = ["trabajo"]
+frecuencia = 4
+colores = ["#efefe9"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Trucks E-Tech D Wide con grúa, 2024"
+
+[conductor]
+cadera = [-0.627, 0.836, -3.561]
+espalda = 0.22
+techo = 2.036
+volante = [-0.627, 1.144, -3.94]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.5, -4.205]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SEAT León"
+conduce_como = "berlina"
+etiquetas = []
+frecuencia = 7
+colores = ["#d11d22", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SEAT León I 1.9 TDI, 2000"
+
+[conductor]
+cadera = [-0.399, -0.159, 0.032]
+espalda = 0.22
+techo = 0.644
+volante = [-0.399, 0.104, -0.477]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.673]

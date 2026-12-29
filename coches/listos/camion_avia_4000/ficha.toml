@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Avia 4000 de bebidas"
+conduce_como = "camion"
+etiquetas = ["trabajo", "viejo", "historico"]
+frecuencia = 1
+colores = ["#eedca8"]
+punta_kmh = 80
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Avia 4000 de segunda generación, 1968"
+
+[conductor]
+cadera = [-0.497, 0.554, -1.729]
+espalda = 0.22
+techo = 1.461
+volante = [-0.497, 0.75, -2.108]
+radio_volante = 0.212
+subida_volante = [0.0, 0.117, -0.177]
+pedales = [0.304, -2.373]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha XVS 650 A Drag Star Classic"
+conduce_como = "patinete"
+etiquetas = ["moto", "custom"]
+frecuencia = 3
+colores = ["#101119"]
+punta_kmh = 155
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha XVS 650 A Drag Star Classic"
+
+[montado]
+cadera = [0.0, -0.008, 0.122]
+pies = [[-0.226, -0.452, -0.295], [0.226, -0.452, -0.295]]
+sentado = true
+manos = [[-0.388, 0.282, -0.242], [0.388, 0.282, -0.242]]

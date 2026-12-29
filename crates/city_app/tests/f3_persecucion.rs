@@ -30,7 +30,7 @@ struct Run {
 
 /// Jugador en la avenida con `patrols` coches de policía en camino, a unos 60 m por detrás.
 fn chase(level: u8, patrols: usize) -> Run {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin))
         .add_plugins((PhysicsPlugins::default(), VehiclePlugin))

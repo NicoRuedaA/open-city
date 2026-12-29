@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta de montaña Orbea Alma"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 2
+colores = ["#b44834"]
+punta_kmh = 30
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta de montaña · Orbea Alma H30"
+
+[montado]
+cadera = [0.0, 0.263, 0.278]
+pies = [[-0.153, -0.421, -0.063], [0.153, -0.421, 0.277]]
+sentado = true
+manos = [[-0.306, 0.235, -0.371], [0.306, 0.235, -0.371]]

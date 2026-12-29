@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Fratasadora de hormigón Husqvarna"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#e96819"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Husqvarna CRT 48"
+
+[conductor]
+cadera = [0.0, 0.092, -0.019]
+espalda = 0.22
+techo = 1.277
+volante = [0.0, 0.292, -0.439]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [-0.188, -0.639]

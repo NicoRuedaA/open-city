@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën 2 CV"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 2
+colores = ["#8198a6", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën 2 CV AZL · Vigo, 1960"
+
+[conductor]
+cadera = [-0.18, -0.178, -0.176]
+espalda = 0.22
+techo = 0.808
+volante = [-0.261, 0.178, -0.446]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.315, -0.633]

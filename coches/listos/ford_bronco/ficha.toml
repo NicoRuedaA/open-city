@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Ford Bronco Badlands"
+conduce_como = "todoterreno"
+etiquetas = []
+frecuencia = 1
+colores = ["#34698e", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Ford Bronco Badlands 2.7 V6 EcoBoost"
+
+[conductor]
+cadera = [-0.447, 0.223, -0.267]
+espalda = 0.22
+techo = 1.157
+volante = [-0.504, 0.434, -0.653]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.036, -0.667]

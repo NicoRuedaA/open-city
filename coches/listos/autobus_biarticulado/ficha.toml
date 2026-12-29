@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Autobús biarticulado HESS"
+conduce_como = "camion"
+etiquetas = ["trabajo", "autobus", "articulado"]
+frecuencia = 0
+colores = ["#e7ebe6"]
+punta_kmh = 70
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, HESS lighTram 25 DC"
+
+[conductor]
+cadera = [-0.806, 0.228, -4.052]
+espalda = 0.22
+techo = 2.114
+volante = [-0.806, 0.439, -4.438]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.031, -4.451]

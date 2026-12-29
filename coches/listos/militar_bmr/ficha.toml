@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMR 6×6"
+conduce_como = "camion"
+etiquetas = ["militar"]
+frecuencia = 0
+colores = ["#58634c"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMR 6×6"
+
+[conductor]
+cadera = [-0.495, 0.372, -1.388]
+espalda = 0.22
+techo = 1.278
+volante = [-0.495, 0.583, -1.741]
+radio_volante = 0.186
+subida_volante = [0.0, 0.144, -0.118]
+pedales = [0.113, -1.788]

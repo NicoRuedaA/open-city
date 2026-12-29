@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Mercedes-Benz EQV camper"
+conduce_como = "todoterreno"
+etiquetas = ["camper"]
+frecuencia = 1
+colores = ["#93979a", "blanco", "gris"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mercedes-Benz EQV Largo Tourer Roof Camp"
+
+[conductor]
+cadera = [-0.504, 0.154, -0.737]
+espalda = 0.22
+techo = 1.156
+volante = [-0.504, 0.365, -1.123]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.105, -1.137]

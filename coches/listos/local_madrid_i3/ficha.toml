@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW i3 de la Policía Municipal de Madrid"
+conduce_como = "utilitario"
+etiquetas = ["policia", "local", "madrid", "normal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW i3 · 120 Ah · 2022"
+
+[conductor]
+cadera = [-0.388, -0.134, 0.046]
+espalda = 0.22
+techo = 0.783
+volante = [-0.402, 0.153, -0.475]
+radio_volante = 0.187
+subida_volante = [0.0, 0.171, -0.075]
+pedales = [-0.366, -0.688]

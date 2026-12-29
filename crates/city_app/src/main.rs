@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
 use city_app::config::SimConfig;
 use city_app::city::{self, assets_dir, spot, CityFilesPlugin};
-use city_app::parcel::{apply_streaming, build_catalog, on_world_instance_ready, AssetsRoot, CityRoot, ParcelRoots};
+use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, CityRoot, ParcelRoots};
 use city_app::settings::{Settings, SettingsPlugin};
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
@@ -125,12 +125,12 @@ fn main() {
                 .set(AssetPlugin { file_path: assets_dir().to_string_lossy().into_owned(), ..default() }),
             city_app::hud::spanish_font,
         ))
-        .add_observer(on_world_instance_ready)
+        .add_plugins(city_app::layers::LayersPlugin)
         .add_systems(Update, (report_contract, auto_screenshot))
-        .add_plugins(PhysicsPlugins::default())
+        .add_plugins(city_physics::physics_plugins())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
-        .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin))
+        .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin, city_app::territory::TerritoryPlugin))
         .insert_resource(city_app::districts::plan(player_start()))
         .add_plugins(city_app::districts::DistrictsPlugin)
         .add_systems(Startup, setup)
@@ -158,7 +158,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin), (city_app::shake::ShakePlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin, city_app::press::PressPlugin), (city_app::shake::ShakePlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
     }
     app.add_systems(Startup, move || {
         info!("ciudad: {} ({})", city::current().file.name, city::current().root.display());

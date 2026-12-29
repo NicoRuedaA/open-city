@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen Caddy California"
+conduce_como = "todoterreno"
+etiquetas = ["camper"]
+frecuencia = 2
+colores = ["#75a9c1", "blanco", "gris"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Caddy California"
+
+[conductor]
+cadera = [-0.468, 0.065, -0.493]
+espalda = 0.22
+techo = 0.987
+volante = [-0.504, 0.276, -0.879]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.194, -0.893]

@@ -1,6 +1,6 @@
 //! Coches con modelo propio (`coches/tools/convierte.py`): los que haya en
 //! `coches/listos/`, cada uno en su carpeta (docs/COCHES.md, [`city_proto::cars`]).
-//! No van en git: donde falten salen los coches de [`crate::car`].
+//! Donde falten salen los coches de [`crate::car`].
 //!
 //! Tres niveles de detalle por distancia. Todas las piezas, menos las ruedas,
 //! comparten origen: así se abollan juntas (`city_app::dents`).
@@ -137,6 +137,11 @@ impl RealCars {
     /// Un coche de ese grupo ([`Garage::pick`]) que se pueda dibujar.
     pub fn pick(&self, group: &str, drives: Option<Drives>, seed: usize) -> Option<RealCar> {
         self.garage.pick(group, drives, seed, |c| self.models.contains_key(&c.id)).cloned().map(RealCar)
+    }
+
+    /// Como [`RealCars::pick`], entre los que ya están cargados: cargar otro en marcha da un tirón.
+    pub fn pick_loaded(&self, group: &str, drives: Option<Drives>, seed: usize) -> Option<RealCar> {
+        self.garage.pick(group, drives, seed, |c| self.models.get(&c.id).is_some_and(|m| m.look.is_some())).cloned().map(RealCar)
     }
 
     /// Los que se pueden dibujar.

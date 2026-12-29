@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Nissan Qashqai"
+conduce_como = "todoterreno"
+etiquetas = ["familiar"]
+frecuencia = 9
+colores = ["#718797", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Nissan Qashqai J10, 2012"
+
+[conductor]
+cadera = [-0.311, -0.067, 0.102]
+espalda = 0.22
+techo = 0.793
+volante = [-0.403, 0.22, -0.419]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.299, -0.632]

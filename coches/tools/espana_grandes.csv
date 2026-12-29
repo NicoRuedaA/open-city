@@ -1,0 +1,118 @@
+codigo,carpeta,nombre,clase,punta_kmh,kg,etiquetas,colores,partes
+AG01,agricola_motocultor,Motocultor BCS,patinete,6,220,trabajo agricola empujado,,
+AG03,agricola_fendt_vinedo,Tractor Fendt de viñedo,camion,40,3800,trabajo agricola,,
+AG04,agricola_fendt_arado,Tractor Fendt con arado,camion,45,9000,trabajo agricola,,
+AG05,agricola_fendt_orugas,Tractor Fendt de orugas con cultivador,camion,40,26000,trabajo agricola remolque orugas,,Articulacion_lanza:tira:60
+AG06,agricola_fendt_sembradora,Tractor Fendt con sembradora,camion,45,20000,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG07,agricola_fendt_monograno,Tractor Fendt con sembradora monograno,camion,45,9500,trabajo agricola,,
+AG08,agricola_fendt_binadora,Tractor Fendt con binadora,camion,45,9500,trabajo agricola,,
+AG09,agricola_fendt_abonadora,Tractor Fendt con abonadora,camion,45,9500,trabajo agricola,,
+AG10,agricola_pulverizador,Pulverizador Fendt Rogator,camion,50,12000,trabajo agricola,,
+AG11,agricola_vervaet,Triciclo de purín Vervaet,camion,40,18000,trabajo agricola,,
+AG12,agricola_cosechadora,Cosechadora CLAAS Lexion,camion,30,22000,trabajo agricola,,
+AG13,agricola_patatas,Cosechadora de patatas Grimme,camion,25,22000,trabajo agricola,,
+AG14,agricola_remolacha,Cosechadora de remolacha ROPA Tiger,camion,30,32000,trabajo agricola,,Articulacion_central:gira:30
+AG15,agricola_remolacha_maus,Limpiadora de remolacha ROPA Maus,camion,30,28000,trabajo agricola,,
+AG16,agricola_vendimiadora,Vendimiadora Pellenc,camion,25,11000,trabajo agricola,,
+AG17,agricola_fendt_alpacas,Tractor Fendt con recogedor de alpacas,camion,45,11000,trabajo agricola,,
+AG18,agricola_segadora,Segadora Krone BiG M,camion,40,16000,trabajo agricola,,
+AG19,agricola_fendt_henificador,Tractor Fendt con henificador,camion,45,9000,trabajo agricola,,
+AG20,agricola_fendt_rastrillo,Tractor Fendt con rastrillo,camion,45,10500,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG21,agricola_picadora,Picadora de forraje CLAAS Jaguar,camion,40,16000,trabajo agricola,,
+AG22,agricola_fendt_empacadora,Tractor Fendt con empacadora gigante,camion,45,21000,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG23,agricola_fendt_rotoempacadora,Tractor Fendt con rotoempacadora,camion,45,13000,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG24,agricola_fendt_encintadora,Tractor Fendt con encintadora,camion,45,9500,trabajo agricola,,
+AG25,agricola_fendt_autostack,Tractor Fendt con apilador de alpacas,camion,45,20000,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG26,agricola_fendt_remolque,Tractor Fendt con remolque de forraje,camion,45,24000,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG27,agricola_fendt_tolva,Tractor Fendt con tolva de grano,camion,45,24000,trabajo agricola remolque,,Articulacion_lanza:tira:60
+AG29,agricola_mezcladora,Mezcladora de pienso KUHN,camion,40,14000,trabajo agricola,,
+AP03,aeropuerto_equipajes,Tren de equipajes,todoterreno,25,,trabajo aeropuerto remolque,,Articulacion_1:tira:60 Articulacion_2:tira:60 Articulacion_3:tira:60
+AP05,aeropuerto_cargadora,Cargadora de aviones JBT,camion,15,30000,trabajo aeropuerto,,
+AP09,aeropuerto_bomberos,Camión de bomberos de aeropuerto Panther,camion,120,38000,trabajo aeropuerto bomberos,,
+BU09,autobus_castrosua_magnus,Autobús urbano Castrosua Magnus,camion,70,13000,trabajo autobus,,
+BU10,autobus_aeropuerto,Autobús de pista Cobus,camion,50,16000,trabajo autobus aeropuerto,,
+BU11,autocar_irizar,Autocar Irizar i8,camion,100,18000,trabajo autobus,,
+BU12,autocar_unvi_dos_pisos,Autobús de dos pisos UNVI,camion,80,19000,trabajo autobus,,
+BU13,autobus_articulado,Autobús articulado Karsan,camion,70,20000,trabajo autobus articulado,,Articulación_1:tira:48:+
+BU14,autobus_con_remolque,Autobús HESS con remolque,camion,70,24000,trabajo autobus remolque,,Articulación_1:tira:60:+
+BU15,autobus_biarticulado,Autobús biarticulado HESS,camion,70,28000,trabajo autobus articulado,,Articulación_1:tira:48:+ Articulación_2:tira:48:+
+GH01,seat_leon_remolque,SEAT León con remolque,berlina,,,remolque,,Remolque:tira:70
+GH02,ford_focus_remolque,Ford Focus con remolque portamotos,berlina,,,remolque,,Remolque:tira:70
+GH03,seat_ateca_caravana,SEAT Ateca con minicaravana,todoterreno,,,remolque,,Remolque:tira:70
+GH04,dacia_duster_remolque,Dacia Duster con remolque basculante,todoterreno,,,remolque,,Remolque:tira:70
+GH05,volkswagen_passat_remolque,Volkswagen Passat con remolque,berlina,,,remolque,,Remolque:tira:70
+GH06,skoda_octavia_piraguas,Škoda Octavia con remolque de piraguas,berlina,,,remolque,,Remolque:tira:70
+GH07,volkswagen_golf_moto,Volkswagen Golf con remolque y moto,berlina,,,remolque,,Remolque:tira:70
+GH08,renault_megane_remolque,Renault Mégane con remolque,berlina,,,remolque,,Remolque:tira:70
+GH09,toyota_hilux_remolque,Toyota Hilux con remolque de obra,todoterreno,,,trabajo remolque,,Remolque:tira:70
+GH10,ford_ranger_portacoches,Ford Ranger con remolque portacoches,todoterreno,,,remolque,,Remolque:tira:70
+GR01,grua_iveco_arrastre,Grúa Iveco remolcando un coche,camion,100,4500,trabajo grua remolque,,Brazo_Z:tira:50
+GR02,grua_hilux,Grúa Toyota Hilux remolcando un coche,todoterreno,110,,trabajo grua remolque,,Brazo_Z:tira:50
+GR03,grua_dmax,Grúa Isuzu D-MAX remolcando un coche,todoterreno,110,,trabajo grua remolque,,Brazo_Z:tira:50
+GR06,grua_renault_remolque,Grúa Renault con remolque,camion,90,14000,trabajo grua remolque,,Remolque:tira:65
+GR07,grua_dos_pisos,Grúa DAF de dos pisos con dos coches,camion,90,19000,trabajo grua,,
+GR09,grua_pesada_volvo,Grúa Volvo remolcando un camión,camion,90,36000,trabajo grua remolque,,Brazo_Z:tira:45
+GR10,grua_barreiros,Grúa Barreiros remolcando un 600,camion,70,9000,trabajo grua remolque viejo historico,,Brazo_Z:tira:50
+LV02,limpieza_ape,Piaggio Ape de limpieza,utilitario,45,,trabajo limpieza triciclo,,
+LV11,limpieza_carro,Carro de barrendero,patinete,6,130,trabajo limpieza empujado,,
+LV12,limpieza_carro_electrico,Aspirador de calle Tenax,patinete,6,260,trabajo limpieza empujado,,
+ME01,camion_mercadona_trailer_volvo,Tráiler Volvo de Mercadona,camion,90,8500,trabajo supermercado remolque trailer,,Semirremolque:tira:80
+ME02,camion_mercadona_trailer_iveco,Tráiler Iveco de Mercadona,camion,90,8500,trabajo supermercado remolque trailer,,Semirremolque:tira:80
+ME03,camion_mercadona_trailer_scania,Tráiler Scania de Mercadona,camion,90,8500,trabajo supermercado remolque trailer,,Semirremolque:tira:80
+ME04,camion_mercadona_trailer_electrico,Tráiler eléctrico Volvo de Mercadona,camion,90,10500,trabajo supermercado remolque trailer,,Semirremolque:tira:80
+MI01,mina_perforadora,Perforadora de mina Sandvik,camion,6,18000,trabajo mina orugas,,
+MI02,mina_minadora_superficie,Minadora de superficie Wirtgen,camion,8,200000,trabajo mina orugas gigante,,
+MI03,mina_pala_cat,Pala hidráulica gigante Cat 6060,camion,6,570000,trabajo mina orugas gigante,,
+MI04,mina_pala_cables,Pala eléctrica gigante de cables,camion,5,1400000,trabajo mina orugas gigante,,
+MI05,mina_dragalina,Dragalina caminante gigante,camion,5,5000000,trabajo mina gigante,,
+MI06,mina_dumper_gigante,Dúmper gigante Cat 796,camion,60,250000,trabajo mina gigante,,
+MI07,mina_pala_ruedas,Pala cargadora gigante Komatsu,camion,20,260000,trabajo mina gigante,,articular:gira:38
+MI08,mina_machacadora,Machacadora móvil,camion,5,45000,trabajo mina orugas,,
+MI09,mina_criba,Criba móvil,camion,5,35000,trabajo mina orugas,,
+MI10,mina_cinta,Cinta apiladora móvil,camion,5,18000,trabajo mina orugas,,
+MI11,mina_jumbo,Jumbo perforador de galería,camion,15,28000,trabajo mina,,articular:gira:38
+MI12,mina_saneadora,Saneadora de galería,camion,15,22000,trabajo mina,,articular:gira:38
+MI13,mina_empernador,Empernador de galería,camion,15,26000,trabajo mina,,articular:gira:38
+MI14,mina_cargadora_electrica,Cargadora eléctrica de galería,camion,25,50000,trabajo mina,,articular:gira:38
+MI15,mina_camion_articulado,Camión articulado de galería,camion,30,45000,trabajo mina,,articular:gira:38
+MI16,mina_rozadora,Rozadora de galería,camion,5,35000,trabajo mina orugas,,
+MI17,mina_minador_continuo,Minador continuo,camion,5,60000,trabajo mina orugas,,
+MI18,mina_lanzadera,Lanzadera de galería,camion,12,22000,trabajo mina,,
+MI20,mina_grua_ferroviaria,Grúa ferroviaria de mina,camion,8,16000,trabajo mina,,
+MI22,mina_robot_hormigon,Robot de hormigón de galería,camion,20,16000,trabajo mina,,articular:gira:38
+MT08,militar_dragon,VCR Dragón 8×8,camion,100,34000,militar,,
+MT10,militar_pizarro,Blindado Pizarro,camion,70,28000,militar orugas,,
+MT11,militar_leopardo,Carro de combate Leopardo 2E,camion,68,63000,militar orugas,,
+MT12,militar_m109,Obús autopropulsado M-109,camion,56,27500,militar orugas,,
+MT14,militar_alacran,Carro de recuperación Alacrán,camion,60,48000,militar orugas,,
+MT15,militar_vlpd,Lanzapuentes militar VLPD,camion,55,50000,militar orugas,,
+MT16,militar_aavp7,Vehículo anfibio AAVP-7,camion,70,24000,militar orugas,,
+MU01,mudanzas_escalera_bocker,Furgoneta con escalera de mudanzas Böcker,todoterreno,110,,trabajo mudanzas remolque,,Remolque:tira:65
+MU02,mudanzas_escalera_klaas,Furgoneta con escalera de mudanzas Klaas,todoterreno,110,,trabajo mudanzas remolque,,Remolque:tira:65
+MU03,mudanzas_escalera_paus,Furgón con escalera de mudanzas Paus,camion,100,3500,trabajo mudanzas remolque,,Remolque:tira:65
+MU04,mudanzas_grua_klaas,Furgón con grúa de mudanzas Klaas,camion,100,3500,trabajo mudanzas remolque,,Remolque:tira:65
+MU05,mudanzas_grua_paus,Furgón con grúa de mudanzas Paus,camion,100,3500,trabajo mudanzas remolque,,Remolque:tira:65
+MU09,mudanzas_daily,Iveco Daily con escalera de mudanzas,camion,100,5200,trabajo mudanzas remolque,,Remolque:tira:65
+MU10,mudanzas_canter,Fuso Canter con grúa y escalera de mudanzas,camion,100,7000,trabajo mudanzas remolque,,Remolque:tira:65
+OC02,obra_excavadora_orugas,Excavadora de orugas Volvo,camion,6,30000,trabajo obra orugas,,
+OC03,obra_dumper_articulado,Dúmper articulado Volvo,camion,55,30000,trabajo obra,,Quiebro:gira:38:<
+OC04,obra_bulldozer,Bulldozer Cat D8,camion,11,39000,trabajo obra orugas,,
+OC05,obra_pala_cargadora,Pala cargadora Volvo,camion,45,20000,trabajo obra,,Articulacion:gira:38
+OC07,obra_motoniveladora,Motoniveladora John Deere,camion,45,19000,trabajo obra,,Articular:gira:22
+OC09,obra_rodillo,Rodillo compactador HAMM,camion,12,12000,trabajo obra,,
+OC10,obra_recicladora,Recicladora de asfalto Wirtgen,camion,12,30000,trabajo obra,,
+OC11,obra_fresadora,Fresadora de asfalto Wirtgen,camion,7,29000,trabajo obra orugas,,
+OC13,obra_alimentador,Alimentador de asfalto Vögele,camion,5,20000,trabajo obra orugas,,
+OC14,obra_extendedora,Extendedora de asfalto Vögele,camion,5,19000,trabajo obra orugas,,
+OC15,obra_rodillo_tandem,Rodillo tándem HAMM,camion,12,9500,trabajo obra,,
+OC16,obra_compactador_neumaticos,Compactador de neumáticos HAMM,camion,18,10000,trabajo obra,,
+OC17,obra_encofradora,Encofradora de bordillos Wirtgen,camion,5,13000,trabajo obra orugas,,
+OV01,obra_retroexcavadora,Retroexcavadora JCB 3CX,camion,40,8000,trabajo obra,,
+OV02,obra_miniexcavadora,Miniexcavadora Bobcat,camion,5,1200,trabajo obra orugas,,
+OV07,obra_pilotadora,Perforadora de pilotes Liebherr,camion,5,80000,trabajo obra orugas,,
+OV12,obra_grua_torre_movil,Grúa torre móvil Liebherr,camion,80,48000,trabajo obra,,
+OV17,obra_tijera,Plataforma de tijera Genie,camion,5,2800,trabajo obra,,
+OV18,obra_minigrua,Minigrúa de orugas Maeda,camion,5,5600,trabajo obra orugas,,
+OV19,obra_fratasadora,Fratasadora de hormigón Husqvarna,camion,5,900,trabajo obra,,
+OV20,camion_gondola_excavadora,Góndola Renault con excavadora,camion,85,10500,trabajo obra remolque trailer,,Quinta_rueda:tira:80
+TX16,helados_ape,Piaggio Ape de helados,utilitario,60,,trabajo helados triciclo,,

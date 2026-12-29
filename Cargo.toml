@@ -49,10 +49,16 @@ toml = "1"
 # bincode 3.0.0 solo contiene compile_error!: se fija 2.0.1.
 bincode = { version = "=2.0.1", features = ["serde"] }
 thiserror = "2"
+# Descomprime el territorio de las ciudades grandes (`city_proto::territory`); Bevy ya la trae.
+ruzstd = "=0.9.1"
 # NavMesh (docs/PRUEBA_NAVMESH.md §6): generación Recast + rutas Polyanya; sin Bevy.
 rerecast = "=0.5.1"
 polyanya = { version = "=0.18.0", default-features = false, features = ["recast"] }
 glam = "0.33"
+# Prensa (prensa/LEEME.md): descargar el periódico, leer sus fotos y abrir el enlace en el navegador.
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "gzip"] }
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+webbrowser = "=1.2.9"
 
 [profile.dev]
 opt-level = 1

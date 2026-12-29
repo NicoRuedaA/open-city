@@ -269,7 +269,7 @@ fn list(ui: &mut Ui, contexts: &mut EguiContexts, w: &mut World, mem: &mut Memor
             if car.changed() {
                 painter.circle_filled(pos2(rect.right() - 9.0, rect.center().y), 4.0, EDITED);
             }
-            if response.on_hover_text(format!("{}\ncoches/listos/{}", car.file.name, car.id)).clicked() && i != w.current.index {
+            if response.on_hover_text(format!("{}\nlistos/{}", car.file.name, car.id)).clicked() && i != w.current.index {
                 w.orders.write(Order::Pick(i));
                 mem.listed = Some(i);
             }
@@ -617,6 +617,10 @@ fn model(ui: &mut Ui, w: &mut World, view: &mut View) {
             ui.end_row();
         };
         line("Chapa", format!("{:.2} m de largo, {:.2} de ancho, {:.2} de alto", out.z, out.x, out.y));
+        if !car.convoy.links.is_empty() {
+            let (lo, hi) = car.frame();
+            line("Con lo que lleva", format!("{:.2} m de largo, en {} partes", hi.z - lo.z, car.parts.len() + 1));
+        }
         line("Caja de choque", format!("{:.2} × {:.2} × {:.2} m", spec.size_m.z, spec.size_m.x, spec.size_m.y));
         line("Ruedas", format!("{}, de {:.0} cm de radio", m.wheels.len(), m.radius * 100.0));
         line("Triángulos de cerca", thousands(drawn[0]));

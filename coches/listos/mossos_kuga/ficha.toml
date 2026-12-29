@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Ford Kuga de los Mossos"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "mossos", "normal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Ford Kuga · 2.5 Duratec FHEV · transformación Bergadana"
+
+[conductor]
+cadera = [-0.426, -0.067, 0.025]
+espalda = 0.22
+techo = 0.839
+volante = [-0.426, 0.22, -0.496]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.299, -0.709]

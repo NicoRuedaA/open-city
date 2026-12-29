@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Rolls-Royce Phantom IV"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#b88257"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Rolls-Royce Phantom IV H. J. Mulliner, 1956"
+
+[conductor]
+cadera = [0.308, -0.13, -0.463]
+espalda = 0.22
+techo = 1.016
+volante = [0.404, 0.253, -0.694]
+radio_volante = 0.222
+subida_volante = [0.0, 0.199, -0.097]
+pedales = [-0.335, -1.121]

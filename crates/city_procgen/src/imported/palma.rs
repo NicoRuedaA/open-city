@@ -665,6 +665,19 @@ pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
     }
 }
 
+/// Un paño sin nada detrás: como el LOD1 (`close`) o con lo mínimo.
+pub(super) fn outside(e: &Edge, s: &Panel, parts: &mut Parts, close: bool) {
+    let behind = if s.kind() == Kind::Shop { shop_name(s) as u32 + 1 } else { 0 };
+    let p = &mut Pen { e, parts, skin: skin(s.tone), behind };
+    if s.near && close { far(p, s, false) } else { plain(p, s) }
+}
+
+/// Un trozo de muro liso.
+pub(super) fn sheet(e: &Edge, parts: &mut Parts, tone: FacadeTone, t: (f32, f32), y: (f32, f32)) {
+    let p = &mut Pen { e, parts, skin: skin(tone), behind: 0 };
+    p.quad(p.skin.wall, Plane::Front(FACE), rect(t.0, t.1, y.0, y.1), 0.0);
+}
+
 /// Lo mínimo para paredes secundarias vistas de lejos: muro y huecos planos.
 fn plain(p: &mut Pen, s: &Panel) {
     let wall = Plane::Front(FACE);

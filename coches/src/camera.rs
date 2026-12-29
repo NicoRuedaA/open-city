@@ -161,7 +161,7 @@ fn place(
     let mut fov = 0.9;
     let turn = Quat::from_euler(EulerRot::YXZ, rig.yaw, rig.pitch, 0.0);
     // El centro y el tamaño de lo que se ve, no de la caja de choque: un patinete es casi todo manillar.
-    let (lo, hi) = garage.cars.get(current.index).map_or((-spec.size_m / 2.0, spec.size_m / 2.0), |c| c.model.frame());
+    let (lo, hi) = garage.cars.get(current.index).map_or((-spec.size_m / 2.0, spec.size_m / 2.0), |c| c.frame());
     let middle = car.translation + car.rotation * ((lo + hi) / 2.0 + Vec3::Y * (ORIGIN_M - spec.rest_y_m));
     // Si entre el coche y la cámara hay un muro o una rampa, la cámara se queda delante.
     let filter = SpatialQueryFilter::from_excluded_entities(current.entity);
@@ -173,7 +173,7 @@ fn place(
     match rig.mode {
         Mode::Orbit => {
             // Lo que haga falta para que quepa entero.
-            let want = ((hi - lo).length() * 1.2 + 0.35) * rig.zoom;
+            let want = ((hi - lo).length() * 1.2 + 0.35).max((hi.y - lo.y) * 1.45) * rig.zoom;
             rig.distance = if rig.distance == 0.0 { want } else { rig.distance + (want - rig.distance) * (1.0 - (-dt * 12.0).exp()) };
             t.rotation = turn;
             t.translation = clear(middle, (middle + turn * Vec3::Z * rig.distance).with_y_min(0.12));
@@ -192,7 +192,9 @@ fn place(
                 rig.pitch += (low - rig.pitch) * (1.0 - (-rate * dt).exp());
             }
             let extra = spec.size_m - VehicleSpec::CAR.size_m;
-            let want = (CHASE_M + extra.z * 0.9 + if v.nitro_on { NITRO_M } else { 0.0 }) * rig.zoom;
+            // Lo que arrastra también ha de verse.
+            let tail = garage.cars.get(current.index).filter(|c| !c.convoy.is_plain()).map_or(0.0, |c| c.frame().1.z - c.model.frame().1.z);
+            let want = (CHASE_M + extra.z * 0.9 + tail + if v.nitro_on { NITRO_M } else { 0.0 }) * rig.zoom;
             rig.distance = if rig.distance == 0.0 { want } else { rig.distance + (want - rig.distance) * (1.0 - (-dt * 3.0).exp()) };
             let turn = Quat::from_euler(EulerRot::YXZ, rig.yaw, rig.pitch, 0.0);
             t.rotation = turn;

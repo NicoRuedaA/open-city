@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Peugeot Traveller camper"
+conduce_como = "todoterreno"
+etiquetas = ["camper"]
+frecuencia = 1
+colores = ["#223b5e", "blanco", "gris"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Peugeot Traveller M Happy con techo"
+
+[conductor]
+cadera = [-0.465, 0.134, -0.727]
+espalda = 0.22
+techo = 1.126
+volante = [-0.504, 0.345, -1.113]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.125, -1.127]

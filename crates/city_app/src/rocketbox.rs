@@ -143,12 +143,16 @@ pub fn player_identity() -> usize {
     cast().player
 }
 
+mod passers;
+
 /// Paseo cerrado de la ciudad (`crowd/`): puntos (x, z) y pausas opcionales por
 /// punto (índice, segundos, yaw al parar). Los coches ceden el paso a estos
 /// peatones como obstáculos (ver `traffic`).
 struct Route {
     pts: Vec<(f32, f32)>,
     pauses: Vec<(usize, f32, f32)>,
+    /// Lo que se anda por encima del suelo de la ciudad: en el territorio, la altura de la acera.
+    lift: f32,
 }
 
 impl Route {
@@ -178,7 +182,7 @@ impl Route {
         let l = self.seg_len(seg).max(1e-6);
         let t = (dist / l).clamp(0.0, 1.0);
         let yaw = (b.0 - a.0).atan2(b.1 - a.1);
-        (crate::city::spot([a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t], GROUND_Y), yaw)
+        (crate::city::spot([a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t], GROUND_Y + self.lift), yaw)
     }
 }
 
@@ -209,6 +213,7 @@ fn city_routes() -> Vec<Route> {
                 None => w.points.iter().map(|p| (p[0], p[1])).collect(),
             },
             pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(),
+            lift: 0.0,
         })
         .collect()
 }
@@ -240,7 +245,11 @@ fn city_walkers() -> Vec<(usize, f32, Option<usize>)> {
 }
 
 #[derive(Resource, Default)]
-struct CrowdRoutes(Vec<Route>);
+struct CrowdRoutes {
+    routes: Vec<Route>,
+    /// Cuántos son de la ciudad a mano: esos no cambian.
+    by_hand: usize,
+}
 
 const GROUND_Y: f32 = 0.01;
 const LOD_DIST: [f32; 2] = [18.0, 45.0];
@@ -500,7 +509,9 @@ impl Plugin for RocketboxPlugin {
             .add_systems(
                 Update,
                 (build_assets, spawn_crowd, ensure_scenes, configure_players, crate::pedestrian::steer_crowd, walk_crowd, drive_animation, lod_swap, bench_drive).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida),
-            );
+            )
+            // Al final, para no quitar a alguien mientras otro sistema aún le pone algo.
+            .add_systems(Last, passers::pass_by.run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
     }
 }
 
@@ -614,7 +625,8 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
     }
     let first = !std::mem::replace(&mut state.crowd_spawned, true);
     if first {
-        routes.0 = city_routes();
+        routes.routes = city_routes();
+        routes.by_hand = routes.routes.len();
     }
     let zones = if parts.is_some() { walk_zones() } else { Vec::new() };
     // Identidades civiles reutilizadas con tinte por instancia.
@@ -650,7 +662,7 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
                 (Vec3::new(x, GROUND_Y, z), 0.0, true, 0, 0.0)
             }
             None => {
-                let route = &routes.0[route_idx];
+                let route = &routes.routes[route_idx];
                 let (seg, dist) = route.at(frac);
                 let (pos, yaw) = route.pos(seg, dist);
                 (pos, yaw, false, seg, dist)
@@ -691,8 +703,9 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
     if bench.is_none() && crate::aura::enabled() {
         let places = crate::aura::audience();
         let fighters = crate::aura::Fighter::BOTH;
-        routes.0.push(Route { pts: places.iter().copied().chain(fighters.map(|who| who.place())).map(|at| (at.x, at.z)).collect(), pauses: vec![] });
-        let route = routes.0.len() - 1;
+        routes.routes.push(Route { pts: places.iter().copied().chain(fighters.map(|who| who.place())).map(|at| (at.x, at.z)).collect(), pauses: vec![], lift: 0.0 });
+        routes.by_hand += 1;
+        let route = routes.by_hand - 1;
         for (k, who) in fighters.into_iter().enumerate() {
             let Some(identity) = identity_of(who.id()) else { continue };
             commands.spawn((
@@ -849,7 +862,7 @@ fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut R
         if ped.bench {
             continue;
         }
-        let Some(route) = routes.0.get(ped.route) else { continue };
+        let Some(route) = routes.routes.get(ped.route) else { continue };
         // Con miedo no sigue su ruta (lo llevaría otra vez hacia el peligro);
         // al calmarse vuelve andando por donde se fue.
         if panicked || ped.flee != Vec3::ZERO {
@@ -1177,7 +1190,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(50)))
-            .insert_resource(CrowdRoutes(routes))
+            .insert_resource(CrowdRoutes { by_hand: routes.len(), routes })
             .add_message::<crate::wanted::Crime>()
             .add_message::<crate::weapon::Explosion>()
             .add_message::<crate::weapon::ShotFired>();

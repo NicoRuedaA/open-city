@@ -17,11 +17,17 @@ use std::time::Instant;
 /// Distritos de la ciudad abierta, vistos desde donde se empieza.
 pub fn plan(start: Vec3) -> Districts {
     let load = std::env::var("OC_DISTRITOS").ok().and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(DISTRICT_LOAD_M);
-    let load = if load > 0.0 { load } else { f32::INFINITY };
-    let corners = city::current().zones.iter().map(|z| [z.rect()[0], z.rect()[1]]).collect();
-    let mut districts = Districts::new(corners, load);
+    let mut districts = split(city::current(), load);
     districts.eyes = vec![[start.x, start.z]];
     districts
+}
+
+/// Los distritos de una ciudad, que se montan a `load` metros (`0`, siempre). En un municipio con
+/// `territorio/` lo que va por partes es lo de alrededor ([`crate::territory`]): los hechos a mano se
+/// quedan, y el tráfico lo reparte solo uno de los dos sistemas.
+fn split(city: &city::City, load: f32) -> Districts {
+    let load = if load > 0.0 && city.extent.is_none() { load } else { f32::INFINITY };
+    Districts::new(city.zones.iter().map(|z| [z.rect()[0], z.rect()[1]]).collect(), load)
 }
 
 /// Se ponen después de lo que quita y pone edificios, al final del fotograma.
@@ -156,7 +162,7 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
     }
     // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
     let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
-    city_physics::spawn_ground(commands, city.plain(2000.0), city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows);
+    city_physics::spawn_ground_within(commands, city.plain(2000.0), city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows, city.territory.as_deref());
     spawn_raised(commands, raised);
 }
 
@@ -181,9 +187,23 @@ mod tests {
                 continue;
             }
             let city = city::City::load(&root).unwrap();
-            assert!(Districts::new(city.zones.iter().map(|z| [z.rect()[0], z.rect()[1]]).collect(), DISTRICT_LOAD_M).whole(), "{id}");
+            assert!(split(&city, DISTRICT_LOAD_M).whole(), "{id}");
             seen += 1;
         }
         assert!(seen > 0);
+    }
+
+    /// Palma lleva su propia carga por teselas: por lejos que estén, no se le quitan los distritos hechos
+    /// a mano.
+    #[test]
+    fn a_municipality_keeps_its_own_districts() {
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/palma"));
+        let mut city = city::City::load(root).unwrap().whole().unwrap();
+        let mut far = city.zones[0].clone();
+        far.coord.x += 10;
+        city.zones.push(far);
+        assert!(city.extent.is_some() && split(&city, DISTRICT_LOAD_M).whole());
+        city.extent = None;
+        assert!(!split(&city, DISTRICT_LOAD_M).whole(), "sin municipio, sí va por partes");
     }
 }

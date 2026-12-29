@@ -152,7 +152,7 @@ pub fn probar(
                 let cerca = coches.iter().filter(|(_, _, ai, real, manned)| ai.stealable && *real && *manned).min_by(|a, b| a.1.translation.distance(yo_t.translation).total_cmp(&b.1.translation.distance(yo_t.translation)));
                 let Some((e, t, ..)) = cerca else { return };
                 (r.coche, r.t) = (Some(e), ahora);
-                yo_t.translation = (t.translation + t.forward() * 9.0).with_y(1.05);
+                yo_t.translation = crate::city::on_ground(t.translation + t.forward() * 9.0, 1.05);
             }
             let Some((_, t, ..)) = real(r.coche.unwrap()) else { return };
             mirar(&mut mc, t.translation + Vec3::Y * 0.3);
@@ -161,7 +161,7 @@ pub fn probar(
                 foto(&mut commands, "1-pita");
             }
             if ahora - r.t > 4.3 && r.n < 3 {
-                yo_t.translation = (t.translation - t.right() * 1.9 + t.forward() * 0.3).with_y(1.05);
+                yo_t.translation = crate::city::on_ground(t.translation - t.right() * 1.9 + t.forward() * 0.3, 1.05);
             }
             if r.toca(ahora, 1, 5.2) {
                 foto(&mut commands, "2-puerta");
@@ -215,7 +215,7 @@ pub fn probar(
             if r.quien.is_none() {
                 let Some((e, at, dir)) = alguien(1.0) else { return };
                 (r.quien, r.t) = (Some(e), ahora);
-                yo_t.translation = (at + dir * 1.1).with_y(1.05);
+                yo_t.translation = crate::city::on_ground(at + dir * 1.1, 1.05);
                 return;
             }
             let Some((_, t, vida, _, _, (tumbado, ..))) = quien else { return r.sigue(ahora) };
@@ -225,7 +225,7 @@ pub fn probar(
                 if r.toca(ahora, i, s) {
                     if !tumbado {
                         let lado = (yo_t.translation - t.translation).with_y(0.0).normalize_or(Vec3::X);
-                        yo_t.translation = (t.translation + lado).with_y(1.05);
+                        yo_t.translation = crate::city::on_ground(t.translation + lado, 1.05);
                     }
                     mouse.press(MouseButton::Left);
                 }
@@ -246,7 +246,7 @@ pub fn probar(
             if r.quien.is_none() {
                 let Some((e, at, dir)) = alguien(3.5) else { return };
                 (r.quien, r.t, r.dinero) = (Some(e), ahora, wallet.0);
-                yo_t.translation = (at + dir * 3.5).with_y(1.05);
+                yo_t.translation = crate::city::on_ground(at + dir * 3.5, 1.05);
                 return;
             }
             let Some((_, t, _, p, _, (_, manos, ..))) = quien else { return r.sigue(ahora) };
@@ -266,7 +266,7 @@ pub fn probar(
                 let cerca = billetes.iter().min_by(|a, b| a.1.translation.distance(yo_t.translation).total_cmp(&b.1.translation.distance(yo_t.translation)));
                 if let Some((c, t)) = cerca {
                     r.anota(format!("en el suelo ${}", c.amount));
-                    yo_t.translation = t.translation.with_y(1.05);
+                    yo_t.translation = crate::city::on_ground(t.translation, 1.05);
                 }
             }
             if r.toca(ahora, 3, 4.6) {
@@ -284,7 +284,7 @@ pub fn probar(
             };
             if r.n == 0 {
                 (r.dinero, r.n, r.t) = (wallet.0, 1, ahora);
-                yo_t.translation = (t.translation + t.forward() * 3.4 + t.right() * 0.6).with_y(1.05);
+                yo_t.translation = crate::city::on_ground(t.translation + t.forward() * 3.4 + t.right() * 0.6, 1.05);
             }
             mirar(&mut mc, t.translation + Vec3::Y * 0.4);
             if ahora - r.t > 1.2 && r.n < 5 {
@@ -313,7 +313,7 @@ pub fn probar(
             if r.quien.is_none() {
                 let Some((e, at, dir)) = alguien(2.5) else { return };
                 (r.quien, r.t, r.vida) = (Some(e), ahora, salud.hp + salud.armor);
-                yo_t.translation = (at + dir * 2.5).with_y(1.05);
+                yo_t.translation = crate::city::on_ground(at + dir * 2.5, 1.05);
                 commands.entity(e).insert((Busy, Grudge::new(Temper::Fights, 0.0)));
                 return;
             }

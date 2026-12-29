@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Camión de reciclaje con grúa"
+conduce_como = "camion"
+etiquetas = ["trabajo", "basura"]
+frecuencia = 3
+colores = ["#ebf2e9"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Volvo FE 320 con grúa de reciclaje, 2025"
+
+[conductor]
+cadera = [-0.627, 0.868, -3.644]
+espalda = 0.22
+techo = 2.156
+volante = [-0.627, 1.264, -4.023]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.532, -4.288]

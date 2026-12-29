@@ -53,6 +53,16 @@ impl Mesh {
         self.indices.len() / 3
     }
 
+    /// Añade las caras de otra malla del mismo acabado.
+    pub fn append(&mut self, other: &Mesh) {
+        let base = self.positions.len() as u32;
+        self.positions.extend_from_slice(&other.positions);
+        self.normals.extend_from_slice(&other.normals);
+        self.uvs.extend_from_slice(&other.uvs);
+        self.tangents.extend_from_slice(&other.tangents);
+        self.indices.extend(other.indices.iter().map(|i| i + base));
+    }
+
     /// Añade una cara plana convexa (vértices en orden antihorario vistos desde fuera).
     fn face(&mut self, verts: &[[f32; 3]], n: [f32; 3]) {
         let base = self.positions.len() as u32;

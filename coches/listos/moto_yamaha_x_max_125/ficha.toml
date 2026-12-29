@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha X-Max 125"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#666c74"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha X-Max 125"
+
+[montado]
+cadera = [0.0, 0.084, 0.094]
+pies = [[-0.155, -0.494, -0.178], [0.155, -0.494, -0.178]]
+sentado = true
+manos = [[-0.311, 0.311, -0.366], [0.311, 0.311, -0.366]]

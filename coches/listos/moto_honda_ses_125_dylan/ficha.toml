@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda SES 125 Dylan"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#5c748a"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda SES 125 Dylan"
+
+[montado]
+cadera = [0.0, 0.104, 0.117]
+pies = [[-0.134, -0.51, -0.12], [0.134, -0.51, -0.12]]
+sentado = true
+manos = [[-0.29, 0.269, -0.332], [0.29, 0.269, -0.332]]

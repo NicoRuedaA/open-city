@@ -284,8 +284,10 @@ fn run(time: Res<Time<Real>>, mut commands: Commands, mut s: ResMut<Script>, mut
                 s.steps.push_front(vec!["miniatura".into(), id.clone()]);
                 // Lo que es más alto que largo, de más lejos: la foto es apaisada.
                 let far = h.garage.cars.iter().find(|c| c.id == *id).map_or(0.86, |c| {
-                    let (lo, hi) = c.model.frame();
-                    (0.62 + 0.55 * (hi.y - lo.y) / (hi - lo).length().max(0.1)).clamp(0.86, 1.2)
+                    let (lo, hi) = c.frame();
+                    let (tall, long) = (hi.y - lo.y, (hi - lo).length().max(0.1));
+                    // La foto se queda con tres cuartos de la altura de la pantalla: una torre ha de caber en ellos.
+                    (0.62 + 0.55 * tall / long).clamp(0.86, 1.2).max(tall * 1.95 / (long * 1.2 + 0.35).max(tall * 1.45))
                 });
                 s.steps.push_front(vec!["mira".into(), "-142".into(), "-9".into(), far.to_string()]);
                 s.steps.push_front(vec!["coche".into(), id.clone()]);

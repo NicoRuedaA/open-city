@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Cosechadora CLAAS Lexion"
+conduce_como = "camion"
+etiquetas = ["trabajo", "agricola"]
+frecuencia = 0
+colores = ["#98b348"]
+punta_kmh = 30
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, CLAAS LEXION 8900 + VARIO 1230"
+
+[conductor]
+cadera = [0.0, 2.185, -2.172]
+espalda = 0.22
+techo = 3.21
+volante = [0.0, 2.316, -2.624]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [1.905, -2.792]

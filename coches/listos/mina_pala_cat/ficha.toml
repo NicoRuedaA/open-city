@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Pala hidráulica gigante Cat 6060"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina", "orugas", "gigante"]
+frecuencia = 0
+colores = ["#e0a337"]
+punta_kmh = 6
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Pala hidráulica frontal de minería · Cat 6060 FS"
+
+[conductor]
+cadera = [-4.211, 6.57, 2.503]
+espalda = 0.22
+techo = 8.334
+volante = [-4.211, 6.77, 2.083]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [6.29, 1.883]

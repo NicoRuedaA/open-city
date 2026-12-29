@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Jawa 350 tipo 638 con Velorex 562"
+conduce_como = "patinete"
+etiquetas = ["moto", "carretera", "sidecar"]
+frecuencia = 1
+colores = ["#5f1f33"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Jawa 350 tipo 638 con Velorex 562"
+
+[montado]
+cadera = [-0.333, 0.129, 0.152]
+pies = [[-0.532, -0.433, -0.037], [-0.134, -0.433, -0.037]]
+sentado = true
+manos = [[-0.656, 0.286, -0.394], [-0.01, 0.286, -0.394]]

@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Buggy Polaris RZR"
+conduce_como = "todoterreno"
+etiquetas = ["buggy"]
+frecuencia = 0
+colores = ["#eae8e2"]
+punta_kmh = 125
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Buggy biplaza · Polaris RZR XP 1000 Sport"
+
+[conductor]
+cadera = [-0.273, 0.083, 0.24]
+espalda = 0.22
+techo = 1.268
+volante = [-0.343, 0.268, -0.218]
+radio_volante = 0.171
+subida_volante = [0.0, 0.152, -0.078]
+pedales = [-0.416, -0.272]

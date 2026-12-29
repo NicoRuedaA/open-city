@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Ford Aspire"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 3
+colores = ["#2d7975", "blanco", "rojo"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Ford Aspire · 3 puertas · 1996"
+
+[conductor]
+cadera = [-0.332, -0.216, 0.174]
+espalda = 0.22
+techo = 0.609
+volante = [-0.378, 0.053, -0.347]
+radio_volante = 0.175
+subida_volante = [0.0, 0.161, -0.07]
+pedales = [-0.437, -0.56]

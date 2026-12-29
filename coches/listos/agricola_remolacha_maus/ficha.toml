@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Limpiadora de remolacha ROPA Maus"
+conduce_como = "camion"
+etiquetas = ["trabajo", "agricola"]
+frecuencia = 0
+colores = ["#e4b92a"]
+punta_kmh = 30
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, ROPA Maus 6"
+
+[conductor]
+cadera = [0.0, 1.905, -3.08]
+espalda = 0.22
+techo = 2.93
+volante = [0.0, 2.036, -3.532]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [1.625, -3.7]

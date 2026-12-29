@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ford Ranger"
+conduce_como = "todoterreno"
+etiquetas = ["camioneta"]
+frecuencia = 5
+colores = ["#e66c13", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Ford Ranger Wildtrak 2.0 biturbo, 2019"
+
+[conductor]
+cadera = [-0.389, 0.049, -0.467]
+espalda = 0.22
+techo = 0.928
+volante = [-0.477, 0.412, -0.758]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -1.023]

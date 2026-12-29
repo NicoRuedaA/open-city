@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Vespa PX 200 E Iris"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#103b32"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Vespa PX 200 E Iris"
+
+[montado]
+cadera = [0.0, 0.114, 0.217]
+pies = [[-0.136, -0.554, -0.159], [0.136, -0.554, -0.159]]
+sentado = true
+manos = [[-0.269, 0.252, -0.341], [0.269, 0.252, -0.341]]

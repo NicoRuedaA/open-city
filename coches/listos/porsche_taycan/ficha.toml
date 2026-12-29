@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Porsche Taycan Turbo S"
+conduce_como = "deportivo"
+etiquetas = ["rapido", "lujo"]
+frecuencia = 2
+colores = ["#23463f", "blanco", "negro"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Porsche Taycan Turbo S · 2020"
+
+[conductor]
+cadera = [-0.443, -0.216, -0.042]
+espalda = 0.22
+techo = 0.552
+volante = [-0.445, 0.053, -0.563]
+radio_volante = 0.184
+subida_volante = [0.0, 0.169, -0.074]
+pedales = [-0.437, -0.713]

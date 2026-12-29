@@ -1,6 +1,6 @@
 //! `city_tools`: validación de parcelas (documento 05 §2) y generación de créditos (§3).
 //!
-//! `cargo run -p city_tools -- validate [--root <dir>] [coches, minijuegos, ciudades o carpetas de parcela…]`
+//! `cargo run -p city_tools -- validate [--root <dir>] [coches, minijuegos, prensa, ciudades o carpetas de parcela…]`
 //! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
 
 mod cars;
@@ -12,6 +12,7 @@ mod layers;
 mod meshy;
 mod parcel;
 mod polyhaven;
+mod press;
 mod quaternius;
 mod rocketbox;
 mod songs;
@@ -33,9 +34,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Comprobaciones 1–9 del documento 05 §2. Se le dice una ciudad (`ejemplo`), carpetas de
-    /// parcela sueltas, `coches` o `minijuegos`; sin nada, todas las ciudades, los coches, las
-    /// canciones y los modelos del juego.
+    /// Comprobaciones 1–11 del documento 05 §2. Se le dice una ciudad (`ejemplo`), carpetas de
+    /// parcela sueltas, `coches`, `minijuegos` o `prensa`; sin nada, todas las ciudades, los coches,
+    /// las canciones, los periódicos y los modelos del juego.
     Validate {
         what: Vec<PathBuf>,
         /// Enseña también lo que está bien.
@@ -192,8 +193,8 @@ fn targets(root: &Path, what: &[PathBuf]) -> Result<Vec<(PathBuf, Vec<PathBuf>, 
 
 fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     let mut r = Report::default();
-    // `coches` y `minijuegos` no son ninguna ciudad.
-    let (extras, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| w.as_os_str() == "coches" || w.as_os_str() == "minijuegos");
+    // `coches`, `minijuegos` y `prensa` no son ninguna ciudad.
+    let (extras, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| ["coches", "minijuegos", "prensa"].iter().any(|name| w.as_os_str() == *name));
     let asked = |name: &str| what.is_empty() || extras.iter().any(|w| w.as_os_str() == name);
     let targets = match targets(root, &towns) {
         Ok(_) if !extras.is_empty() && towns.is_empty() => Vec::new(),
@@ -234,6 +235,9 @@ fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     }
     if asked("minijuegos") {
         songs::check(root, &mut r);
+    }
+    if asked("prensa") {
+        press::check(root, &mut r);
     }
     if what.is_empty() {
         rocketbox::validate(root, &mut r);
@@ -333,6 +337,9 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. \
              Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; \
              detalle en `docs/FUENTES_Y_LICENCIAS.md`.\n\
+             - Término municipal de Palma (`ciudades/palma/territorio`): edificios y parcelas, Dirección General \
+             del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, \
+             MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.\n\
              - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia \
              `ODbL-1.0`; las demás no llevan nada suyo.\n",
         );
@@ -358,6 +365,19 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
          propios del proyecto, generados por código (`city_render::plaza`, \
          `city_app::traffic`), licencia CC0-1.0.\n",
     );
+    if root.join("coches/tools/espana.csv").exists() {
+        s.push_str(
+            "\n## Coches con modelo propio\n\n\
+             200 son de @NecesitaTu (https://x.com/NecesitaTu), de su colección \
+             «Coches 3D», y se publican con su permiso. No llevan licencia libre: \
+             para usarlos en otro sitio hay que pedírselo. Los otros 417 salen de \
+             «Vehículos 3D de España», por Cdevida \
+             (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y se han \
+             modificado: aligerados, con tres niveles de detalle y con su ficha de \
+             conducción. El autor y la licencia de cada uno están en \
+             `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.\n",
+        );
+    }
     if root.join("assets/materials/hero/manifiesto.json").exists() {
         s.push_str(
             "\n## Materiales héroe de la Plaça d'Espanya (CC0)\n\n\
@@ -490,6 +510,7 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.\n",
         );
     }
+    s.push_str(&press::credits(root));
     match std::fs::write(root.join(out), s) {
         Ok(()) => {
             println!("{}: {} parcelas", root.join(out).display(), entries.len());

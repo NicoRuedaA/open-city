@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mercedes Sprinter de carreteras"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo"]
+frecuencia = 1
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz Sprinter 315, 2025"
+
+[conductor]
+cadera = [-0.514, 0.244, -0.817]
+espalda = 0.22
+techo = 1.544
+volante = [-0.525, 0.535, -1.35]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.14, -1.563]

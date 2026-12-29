@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Go-Ped Bigfoot"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#676f38"]
+punta_kmh = 32
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Go-Ped Bigfoot, 1999"
+
+[montado]
+cadera = [0.0, 0.324, 0.051]
+pies = [[-0.041, -0.596, -0.093], [0.041, -0.596, 0.074]]
+sentado = false
+manos = [[-0.119, 0.321, -0.327], [0.119, 0.321, -0.327]]

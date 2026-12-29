@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Hispano-Suiza H6 Duvivier"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#153c31"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Hispano-Suiza H6 Torpédo Duvivier, 1919"
+
+[conductor]
+cadera = [0.227, 0.001, -0.366]
+espalda = 0.22
+techo = 1.113
+volante = [0.347, 0.291, -0.646]
+radio_volante = 0.222
+subida_volante = [0.0, 0.165, -0.148]
+pedales = [-0.259, -1.073]

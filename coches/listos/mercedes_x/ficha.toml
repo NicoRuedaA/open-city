@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mercedes-Benz Clase X"
+conduce_como = "todoterreno"
+etiquetas = ["camioneta"]
+frecuencia = 2
+colores = ["#234466", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz X 350 d 4MATIC Power, 2018"
+
+[conductor]
+cadera = [-0.416, 0.049, -0.429]
+espalda = 0.22
+techo = 0.957
+volante = [-0.491, 0.393, -0.72]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -0.985]

@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen Golf GTI"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 4
+colores = ["#deded9", "blanco", "negro"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Golf VIII GTI DSG · 2020"
+
+[conductor]
+cadera = [-0.395, -0.194, -0.014]
+espalda = 0.22
+techo = 0.655
+volante = [-0.405, 0.075, -0.535]
+radio_volante = 0.186
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.415, -0.718]

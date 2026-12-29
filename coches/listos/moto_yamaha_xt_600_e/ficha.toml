@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha XT 600 E"
+conduce_como = "patinete"
+etiquetas = ["moto", "trail"]
+frecuencia = 3
+colores = ["#54308d"]
+punta_kmh = 155
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha XT 600 E"
+
+[montado]
+cadera = [0.0, 0.164, 0.103]
+pies = [[-0.192, -0.388, 0.016], [0.192, -0.388, 0.016]]
+sentado = true
+manos = [[-0.354, 0.332, -0.336], [0.354, 0.332, -0.336]]

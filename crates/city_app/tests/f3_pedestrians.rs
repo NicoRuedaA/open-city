@@ -10,7 +10,7 @@ const CITY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ciudades/ejemplo"
 
 #[test]
 fn pedestrians_appear_walk_and_reroute_on_collapse() {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     let root = std::path::PathBuf::from(CITY);
     let catalog = build_catalog(&root);
     let pilot_entry = catalog.0.values().find(|e| e.folder == "d0_0_m01_01").unwrap().clone();

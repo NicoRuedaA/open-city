@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Tractor Fendt con encintadora"
+conduce_como = "camion"
+etiquetas = ["trabajo", "agricola"]
+frecuencia = 0
+colores = ["#557646"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Fendt 616 Vario + KRONE EasyWrap 150"
+
+[conductor]
+cadera = [0.0, 1.24, -0.589]
+espalda = 0.22
+techo = 2.258
+volante = [0.0, 1.371, -1.041]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [0.96, -1.209]

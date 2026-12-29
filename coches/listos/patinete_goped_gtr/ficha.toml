@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Go-Ped GTR Trail Ripper"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#202125"]
+punta_kmh = 48
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Go-Ped GTR Trail Ripper 46, 2007"
+
+[montado]
+cadera = [0.0, 0.393, 0.09]
+pies = [[-0.044, -0.527, -0.054], [0.044, -0.527, 0.113]]
+sentado = false
+manos = [[-0.234, 0.389, -0.226], [0.234, 0.389, -0.226]]

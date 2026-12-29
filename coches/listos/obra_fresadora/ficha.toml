@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Fresadora de asfalto Wirtgen"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra", "orugas"]
+frecuencia = 0
+colores = ["#ebebe4"]
+punta_kmh = 7
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Wirtgen W 210 XF"
+
+[conductor]
+cadera = [0.0, 1.662, 4.401]
+espalda = 0.22
+techo = 2.8
+volante = [0.0, 1.793, 3.949]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [1.382, 3.781]

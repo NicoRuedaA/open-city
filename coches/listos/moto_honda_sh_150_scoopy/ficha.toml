@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda SH 150 Scoopy"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#bca47e"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda SH 150 Scoopy"
+
+[montado]
+cadera = [0.0, 0.089, 0.098]
+pies = [[-0.084, -0.51, -0.13], [0.084, -0.51, -0.13]]
+sentado = true
+manos = [[-0.277, 0.283, -0.339], [0.277, 0.283, -0.339]]

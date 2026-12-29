@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Land Rover Defender 90 V8"
+conduce_como = "todoterreno"
+etiquetas = ["lujo"]
+frecuencia = 2
+colores = ["#202426", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Land Rover Defender 90 V8 P525"
+
+[conductor]
+cadera = [-0.473, 0.201, 0.0]
+espalda = 0.22
+techo = 1.157
+volante = [-0.503, 0.411, -0.385]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.058, -0.399]

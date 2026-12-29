@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Toyota Yaris Hybrid"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 8
+colores = ["#4c5055", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Toyota Yaris III Hybrid, 2017"
+
+[conductor]
+cadera = [-0.364, -0.155, 0.135]
+espalda = 0.22
+techo = 0.714
+volante = [-0.384, 0.132, -0.386]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.387, -0.599]

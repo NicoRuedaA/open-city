@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa P 200 E DS"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "viejo", "historico"]
+frecuencia = 1
+colores = ["#702339"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa P 200 E DS"
+
+[montado]
+cadera = [0.0, 0.109, 0.213]
+pies = [[-0.136, -0.554, -0.171], [0.136, -0.554, -0.171]]
+sentado = true
+manos = [[-0.273, 0.259, -0.352], [0.273, 0.259, -0.352]]

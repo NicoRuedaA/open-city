@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mazda BT-50"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "camioneta"]
+frecuencia = 4
+colores = ["#416583", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mazda BT-50 Active 2.5 TD DC, 2007"
+
+[conductor]
+cadera = [-0.358, 0.049, -0.357]
+espalda = 0.22
+techo = 0.893
+volante = [-0.46, 0.347, -0.648]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -0.914]

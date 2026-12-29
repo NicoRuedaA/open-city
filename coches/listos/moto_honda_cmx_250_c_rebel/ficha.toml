@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda CMX 250 C Rebel"
+conduce_como = "patinete"
+etiquetas = ["moto", "custom"]
+frecuencia = 3
+colores = ["#bd1c20"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda CMX 250 C Rebel"
+
+[montado]
+cadera = [0.0, 0.017, 0.108]
+pies = [[-0.226, -0.452, -0.217], [0.226, -0.452, -0.217]]
+sentado = true
+manos = [[-0.326, 0.275, -0.274], [0.326, 0.275, -0.274]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Bravo PV 50"
+conduce_como = "patinete"
+etiquetas = ["moto", "ciclomotor"]
+frecuencia = 3
+colores = ["#253d97"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Bravo PV 50"
+
+[montado]
+cadera = [0.0, 0.159, 0.214]
+pies = [[-0.228, -0.48, -0.187], [0.228, -0.444, 0.085]]
+sentado = true
+manos = [[-0.251, 0.339, -0.328], [0.251, 0.339, -0.328]]

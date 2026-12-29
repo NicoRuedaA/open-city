@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Dúmper gigante Cat 796"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina", "gigante"]
+frecuencia = 0
+colores = ["#dfa139"]
+punta_kmh = 60
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Dúmper rígido de gran tonelaje · Cat 796 AC"
+
+[conductor]
+cadera = [-2.685, 4.365, -5.38]
+espalda = 0.22
+techo = 5.829
+volante = [-2.685, 4.496, -5.832]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [4.085, -6.0]

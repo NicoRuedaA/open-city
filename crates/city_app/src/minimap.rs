@@ -38,6 +38,13 @@ pub struct MapMaterial {
     area: Vec4,
 }
 
+impl MapMaterial {
+    /// Cambia el dibujo por otro, y lo que cubre.
+    pub fn show(&mut self, city: Handle<Image>, area: [f32; 4]) {
+        (self.city, self.area) = (city, area.into());
+    }
+}
+
 impl UiMaterial for MapMaterial {
     fn fragment_shader() -> ShaderRef {
         "ui/minimapa.wesl".into()
@@ -107,7 +114,8 @@ pub fn spawn_minimap(parent: &mut ChildSpawnerCommands, assets: &AssetServer, ma
             let node = Node { border: UiRect::all(Val::Px(2.5)), border_radius: BorderRadius::MAX, ..centred(15.0) };
             map.spawn((Mark::Police(i), node, BackgroundColor(Color::WHITE), BorderColor::all(Color::BLACK), UiTransform::default(), Visibility::Hidden));
         }
-        for place in &crate::city::current().file.places {
+        let city = crate::city::current();
+        for place in city.file.places.iter().chain(city.extent.iter().flat_map(|e| &e.places)) {
             map.spawn((Mark::Place(place.at.into()), centred(34.0), ImageNode::new(assets.load(format!("ui/{}.png", place.icon))), UiTransform::default()));
         }
         for i in 0..MAX_BLIPS {

@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Go-Ped ESR750 EX"
+conduce_como = "patinete"
+etiquetas = []
+frecuencia = 2
+colores = ["#bf1823"]
+punta_kmh = 32
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Go-Ped ESR750 EX, 2008"
+
+[montado]
+cadera = [0.0, 0.361, -0.002]
+pies = [[-0.043, -0.559, -0.146], [0.043, -0.559, 0.021]]
+sentado = false
+manos = [[-0.157, 0.357, -0.308], [0.157, 0.357, -0.308]]

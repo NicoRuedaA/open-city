@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Grúa Luna de la UME"
+conduce_como = "camion"
+etiquetas = ["trabajo", "ume"]
+frecuencia = 1
+colores = ["#b6201f"]
+punta_kmh = 75
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Grúa todoterreno de recuperación · Luna AT 35/32"
+
+[conductor]
+cadera = [-0.644, 0.477, -2.451]
+espalda = 0.22
+techo = 1.549
+volante = [-0.644, 0.688, -2.837]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [0.218, -2.851]

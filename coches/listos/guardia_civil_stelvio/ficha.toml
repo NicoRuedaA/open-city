@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Alfa Romeo Stelvio de Tráfico"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "guardia_civil", "potente"]
+frecuencia = 4
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Alfa Romeo Stelvio Q4, 2022"
+
+[conductor]
+cadera = [-0.431, -0.067, -0.034]
+espalda = 0.22
+techo = 0.837
+volante = [-0.431, 0.22, -0.555]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.299, -0.768]

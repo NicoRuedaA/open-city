@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "SEAT Ateca con minicaravana"
+conduce_como = "todoterreno"
+etiquetas = ["remolque"]
+frecuencia = 0
+colores = ["#be6021"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, SEAT Ateca · Caretta Mini"
+
+[conductor]
+cadera = [-0.417, -0.067, -0.033]
+espalda = 0.22
+techo = 0.776
+volante = [-0.417, 0.22, -0.554]
+radio_volante = 0.187
+subida_volante = [0.0, 0.167, -0.085]
+pedales = [-0.299, -0.767]

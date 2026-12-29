@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Grúa Volvo remolcando un camión"
+conduce_como = "camion"
+etiquetas = ["trabajo", "grua", "remolque"]
+frecuencia = 0
+colores = ["#902728"]
+punta_kmh = 90
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volvo FH16 660 8×4 · Century y Fassi"
+
+[conductor]
+cadera = [-0.627, 0.946, -3.739]
+espalda = 0.22
+techo = 2.226
+volante = [-0.627, 1.334, -4.118]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.576, -4.383]

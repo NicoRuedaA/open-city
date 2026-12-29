@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Dacia Duster de vigilancia forestal"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "forestal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Vigilancia preventiva · Dacia Duster Prestige"
+
+[conductor]
+cadera = [-0.384, 0.098, -0.12]
+espalda = 0.22
+techo = 0.845
+volante = [-0.428, 0.309, -0.506]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.267, -0.46]

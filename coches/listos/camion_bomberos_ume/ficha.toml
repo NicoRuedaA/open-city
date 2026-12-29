@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Autobomba de la UME"
+conduce_como = "camion"
+etiquetas = ["trabajo", "bomberos", "ume"]
+frecuencia = 1
+colores = ["#b6221f"]
+punta_kmh = 90
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Autobomba forestal pesada · Iveco Eurocargo ML140E28W"
+
+[conductor]
+cadera = [-0.555, 0.988, -2.633]
+espalda = 0.22
+techo = 2.251
+volante = [-0.555, 1.199, -3.019]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [0.729, -3.033]

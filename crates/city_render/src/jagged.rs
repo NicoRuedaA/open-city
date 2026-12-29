@@ -7,7 +7,7 @@ use crate::rubble::Surface;
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use city_sim::PieceBox;
-use city_stream::{is_concrete, thin_axis, DamageMark, LoadedParcels, ParcelLayer, ParcelLayerRoot, Shard, ShardKind, BRICK, CONCRETE};
+use city_stream::{is_concrete, thin_axis, DamageMark, LayerPart, LoadedParcels, ParcelLayer, ParcelLayerRoot, Shard, ShardKind, BRICK, CONCRETE};
 use city_types::{NodeState, StructuralNodeId};
 use std::collections::{BTreeSet, HashMap};
 
@@ -189,7 +189,7 @@ pub fn add_torn_edges(
     time: Res<Time>,
     mut commands: Commands,
     parcels: Res<LoadedParcels>,
-    roots: Query<(Entity, &ParcelLayerRoot)>,
+    roots: Query<(Entity, &ParcelLayerRoot), Without<LayerPart>>,
     mut seen: Local<HashMap<Entity, Seen>>,
     mut wait: Local<f32>,
     fx: Res<FxAssets>,

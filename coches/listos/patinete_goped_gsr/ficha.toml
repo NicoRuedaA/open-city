@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Go-Ped GSR"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#155398"]
+punta_kmh = 40
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Go-Ped GSR Cruiser, Años 2010"
+
+[montado]
+cadera = [0.0, 0.329, 0.047]
+pies = [[-0.043, -0.591, -0.097], [0.043, -0.591, 0.07]]
+sentado = false
+manos = [[-0.164, 0.345, -0.302], [0.164, 0.345, -0.302]]

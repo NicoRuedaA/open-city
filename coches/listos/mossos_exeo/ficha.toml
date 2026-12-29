@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "SEAT Exeo de los Mossos"
+conduce_como = "berlina"
+etiquetas = ["policia", "mossos", "normal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, SEAT Exeo ST · ST 2.0 TDI CR Reference · 2010"
+
+[conductor]
+cadera = [-0.312, -0.155, -0.038]
+espalda = 0.22
+techo = 0.621
+volante = [-0.401, 0.132, -0.559]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.387, -0.772]

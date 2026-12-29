@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Camión de deshielo de aviones"
+conduce_como = "camion"
+etiquetas = ["trabajo", "aeropuerto"]
+frecuencia = 0
+colores = ["#e5e9e3"]
+punta_kmh = 60
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Vestergaard-Elephant-Beta"
+
+[conductor]
+cadera = [0.0, 0.781, -1.975]
+espalda = 0.22
+techo = 2.118
+volante = [0.0, 0.954, -2.38]
+radio_volante = 0.174
+subida_volante = [0.0, 0.118, -0.128]
+pedales = [0.416, -2.315]

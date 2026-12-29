@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ford T"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 1
+colores = ["#141618"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Ford T Touring · Cádiz, 1920"
+
+[conductor]
+cadera = [-0.131, 0.083, 0.037]
+espalda = 0.22
+techo = 1.176
+volante = [-0.253, 0.369, -0.238]
+radio_volante = 0.207
+subida_volante = [0.0, 0.133, -0.159]
+pedales = [-0.197, -0.583]

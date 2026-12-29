@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault 4 TL"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 3
+colores = ["#5c9e74", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault 4 TL · Cuatro Latas, 1979"
+
+[conductor]
+cadera = [-0.254, -0.204, -0.113]
+espalda = 0.22
+techo = 0.765
+volante = [-0.312, 0.103, -0.392]
+radio_volante = 0.195
+subida_volante = [0.0, 0.154, -0.119]
+pedales = [-0.341, -0.57]

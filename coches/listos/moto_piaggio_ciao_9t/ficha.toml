@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Ciao 9T"
+conduce_como = "patinete"
+etiquetas = ["moto", "ciclomotor", "viejo", "historico"]
+frecuencia = 1
+colores = ["#184e54"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Ciao 9T"
+
+[montado]
+cadera = [0.0, 0.092, 0.226]
+pies = [[-0.228, -0.48, -0.175], [0.228, -0.444, 0.097]]
+sentado = true
+manos = [[-0.227, 0.269, -0.341], [0.227, 0.269, -0.341]]

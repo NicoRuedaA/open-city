@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ambulancia MAN TGE"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "ambulancia", "baleares"]
+frecuencia = 2
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», MAN TGE, 2024"
+
+[conductor]
+cadera = [-0.524, 0.175, -0.789]
+espalda = 0.22
+techo = 1.973
+volante = [-0.53, 0.466, -1.322]
+radio_volante = 0.187
+subida_volante = [0.0, 0.171, -0.075]
+pedales = [-0.148, -1.535]

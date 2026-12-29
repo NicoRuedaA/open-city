@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Cisterna de combustible de avión"
+conduce_como = "camion"
+etiquetas = ["trabajo", "aeropuerto"]
+frecuencia = 0
+colores = ["#f0f0eb"]
+punta_kmh = 60
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Titan-Aviation-RR18"
+
+[conductor]
+cadera = [-0.558, 0.527, -3.859]
+espalda = 0.22
+techo = 1.551
+volante = [-0.558, 0.7, -4.264]
+radio_volante = 0.174
+subida_volante = [0.0, 0.118, -0.128]
+pedales = [0.162, -4.199]

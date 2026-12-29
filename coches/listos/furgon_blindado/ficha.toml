@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Furgón blindado"
+conduce_como = "camion"
+etiquetas = ["trabajo", "blindado"]
+frecuencia = 1
+colores = ["#dadedd"]
+punta_kmh = 120
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Furgón blindado de transporte de fondos · IVECO eDaily 42 · Fontauto"
+
+[conductor]
+cadera = [-0.463, 0.301, -0.881]
+espalda = 0.22
+techo = 1.79
+volante = [-0.463, 0.529, -1.3]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [0.021, -1.501]

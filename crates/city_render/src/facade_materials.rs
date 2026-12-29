@@ -125,7 +125,7 @@ pub fn dress_facades(
             continue;
         }
         if !casts_shadow(&name.0) {
-            commands.entity(e).insert(NotShadowCaster);
+            commands.entity(e).try_insert(NotShadowCaster);
         }
         if let Some(h) = shared.0.get(&name.0) {
             mat.0 = h.clone();

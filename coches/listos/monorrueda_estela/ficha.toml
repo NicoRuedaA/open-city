@@ -1,0 +1,15 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Tabla de una rueda Estela"
+conduce_como = "patinete"
+etiquetas = ["monorrueda"]
+frecuencia = 4
+colores = ["#d56626", "negro", "azul"]
+punta_kmh = 28
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Estela · Tabla monorrueda, Contemporáneo"
+
+[montado]
+cadera = [0.0, 0.311, 0.0]
+pies = [[0.0, -0.58, -0.292], [0.0, -0.58, 0.292]]
+sentado = false

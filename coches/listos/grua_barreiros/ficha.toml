@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Grúa Barreiros remolcando un 600"
+conduce_como = "camion"
+etiquetas = ["trabajo", "grua", "remolque", "viejo", "historico"]
+frecuencia = 0
+colores = ["#772026"]
+punta_kmh = 70
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Barreiros Super Azor · Luna · CM02"
+
+[conductor]
+cadera = [-0.604, 0.758, -2.089]
+espalda = 0.22
+techo = 1.751
+volante = [-0.604, 1.04, -2.468]
+radio_volante = 0.212
+subida_volante = [0.0, 0.117, -0.177]
+pedales = [0.474, -2.733]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Rolls-Royce Camargue"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#eee1a7"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Rolls-Royce Camargue Pininfarina, 1975"
+
+[conductor]
+cadera = [-0.448, -0.179, -0.131]
+espalda = 0.22
+techo = 0.659
+volante = [-0.448, 0.039, -0.586]
+radio_volante = 0.193
+subida_volante = [0.0, 0.184, -0.06]
+pedales = [-0.383, -1.01]

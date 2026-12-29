@@ -1,20 +1,20 @@
-"""Prepara coches para el juego. Cómo tiene que ser el modelo: `docs/COCHES.md`.
+"""Prepara coches para el juego. Cómo tiene que ser el modelo: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md.
 
 Un modelo cualquiera (`.glb` o `.blend`), con las ruedas sueltas:
 
-    blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py \
-        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--ruedas 4] [--salida coches/listos]
+    blender -b --factory-startup --python-exit-code 1 --python tools/convierte.py \
+        -- --modelo mi_furgo.glb --nombre furgo_vieja [--escala 1.0] [--ruedas 4] [--salida listos]
 
 Los remasterizados de `MW-Coches-Blender`:
 
-    blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py \
-        -- <carpeta Remasterizados> coches/listos [bmw skyline aspire pizza]
+    blender -b --factory-startup --python-exit-code 1 --python tools/convierte.py \
+        -- <carpeta Remasterizados> listos [bmw skyline aspire pizza]
 
 Para rehacer en los ya convertidos solo lo que se ve a media distancia y de lejos:
 
-    blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py -- --lejos coches/listos/seat_ibiza …
+    blender -b --factory-startup --python-exit-code 1 --python tools/convierte.py -- --lejos listos/seat_ibiza …
 
-Cada coche sale en `coches/listos/<nombre>/`:
+Cada coche sale en `listos/<nombre>/`:
 - `coche.glb`: mallas en el orden de PIEZAS, en tres niveles de detalle, ya en
   los ejes del juego (frente a -Z, origen en el centro de la caja de choque).
 - `atlas` (color de todo lo que no es chapa), `arm` (rugosidad y metal) y, si
@@ -23,7 +23,7 @@ Cada coche sale en `coches/listos/<nombre>/`:
 Si las ruedas de atrás son otras (se llaman `rueda2…`), van en dos mallas más, la de cerca y la de media distancia.
 - `ficha.toml`: cómo es el coche. Si ya la hay, no se toca.
 
-Los modelos no se guardan en git (ver `docs/CONDUCCION.md`). Usa KTX-Software
+Los modelos no se guardan en git (ver https://github.com/NicoRuedaA/open-city/blob/main/docs/CONDUCCION.md). Usa KTX-Software
 si está en OC_KTX_BIN; si no, deja las texturas en PNG.
 """
 import json
@@ -647,7 +647,8 @@ def convert(name, cfg, src, out):
     xs = [p.x for p in body]
     # A lo ancho, por las ruedas: un retrovisor a un solo lado descentra la caja.
     mid_y = float(np.mean([(facing @ center(o)).y for o in own_wheels])) if own else 0.0
-    floor = min((ref_wheel.matrix_world @ v.co).z for v in ref_wheel.data.vertices)
+    # Los rodillos de una oruga no llegan al suelo: `floor` dice dónde está.
+    floor = cfg["floor"] if "floor" in cfg else min((ref_wheel.matrix_world @ v.co).z for v in ref_wheel.data.vertices)
     turn = Matrix(((0, -1, 0, 0), (0, 0, 1, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))
     to_game = Matrix.Translation((0, GROUND_Y, 0)) @ Matrix.Scale(k, 4) @ turn @ Matrix.Translation((-(min(xs) + max(xs)) / 2, -mid_y, -floor)) @ facing
 
@@ -846,7 +847,7 @@ def again_from_afar(folder):
     (folder / "coche.glb.tmp").replace(folder / "coche.glb")
 
 
-FICHA = """# Cómo es este coche. Guía: docs/COCHES.md
+FICHA = """# Cómo es este coche. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
 nombre = "{name}"
 conduce_como = "berlina"        # utilitario, berlina, todoterreno o deportivo
 etiquetas = [{police}]
@@ -870,7 +871,7 @@ def main(args):
         cli.add_argument("--nombre", required=True)
         cli.add_argument("--escala", type=float, default=1.0)
         cli.add_argument("--ruedas", type=int, default=4)
-        cli.add_argument("--salida", type=Path, default=Path("coches/listos"))
+        cli.add_argument("--salida", type=Path, default=Path(__file__).resolve().parent.parent / "listos")
         a = cli.parse_args(args)
         if a.nombre != Path(a.nombre).name or a.nombre.startswith("."):
             stop("el nombre es el de una carpeta, sin barras")

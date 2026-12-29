@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Xiaomi Pro"
+conduce_como = "patinete"
+etiquetas = []
+frecuencia = 9
+colores = ["#35373a"]
+punta_kmh = 25
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Xiaomi Mi Electric Scooter Pro, 2019"
+
+[montado]
+cadera = [0.0, 0.329, 0.086]
+pies = [[-0.03, -0.591, -0.058], [0.03, -0.591, 0.109]]
+sentado = false
+manos = [[-0.156, 0.391, -0.257], [0.156, 0.391, -0.257]]

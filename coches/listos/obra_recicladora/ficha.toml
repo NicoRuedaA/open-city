@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Recicladora de asfalto Wirtgen"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#e2e6db"]
+punta_kmh = 12
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Wirtgen WR 240 X"
+
+[conductor]
+cadera = [-0.24, 1.841, -2.288]
+espalda = 0.22
+techo = 2.777
+volante = [-0.24, 1.972, -2.74]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [1.561, -2.908]

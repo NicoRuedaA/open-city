@@ -1,6 +1,6 @@
 # Fuentes de datos externos y licencias (fase 0 del plan de importación)
 
-Estado a 2026-12-28. Este documento fija qué datos externos pueden entrar en Open City y con
+Estado a 2026-12-29. Este documento fija qué datos externos pueden entrar en Open City y con
 qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md).
 
 ## Qué entra y qué no
@@ -11,6 +11,9 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Ortofoto IGN/PNOA | Solo referencia visual: importador y trazado de calles de la plaza (isletas, pasos y marcas; ver [PLAZA_FASE1.md](PLAZA_FASE1.md)) y de las calles, suelos, río y árboles de Murcia | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
 | murcia3d, de mazarzycki (NubeCode) | Edificios, Catedral por fuera y por dentro, casa, fuentes de la Glorieta, embarcadero y barcas de `ciudades/murcia`, sacados con `tools/ciudades/murcia`. Plantas del Catastro; nada de sus calles, comercios, árboles ni arriates, que salen de OpenStreetMap | Permiso de su autor para usarlo en Open City, confirmado por Nico el 2026-12-27; el 2026-12-28 confirma que ya lo tiene. El repositorio no trae licencia | **Sí** |
 | murcia-3d, de Fedeparg | Iglesias de San Bartolomé y San Lorenzo de `ciudades/murcia`, exportadas a `.glb` por su autor y entregadas el 2026-12-28. Nada de su carpeta `app/data`, que lleva OpenStreetMap y alturas de uso no comercial | Unlicense (código y modelos propios) | **Sí**, sin `app/data` |
+| Catastro INSPIRE BU, CP y AD, municipio 07040 (D. G. del Catastro) | Edificios, parcelas y direcciones de todo el término de Palma (`ciudades/palma/territorio`), bajados el 2026-12-28 | Datos no protegidos reutilizables con atribución a la Dirección General del Catastro | **Sí** |
+| IGR de transportes, SIOSE de Alta Resolución, hidrografía y costa (IGN) | Calles, vías de tren, aeropuerto, puerto, ocupación del suelo y línea de costa de Palma, de `api-features.idee.es` | CC BY 4.0: «Obra derivada de IGR-RT y SIOSE AR CC-BY 4.0 scne.es» | **Sí** |
+| MDT02 y MDSnV2,5 (IGN) | Altura del suelo y de la vegetación de Palma, de los servicios WCS del IGN | CC BY 4.0: «Obra derivada de MDT02 y MDSnV2,5 CC-BY 4.0 scne.es» | **Sí** |
 | CartoCiudad (IGN) | Nombres de las calles de Murcia | CC BY 4.0 con atribución al IGN | **Sí** |
 | murcia-calle-a-calle, de antroc | Nada hasta que comparta su material | Pendiente | **No** |
 | OpenStreetMap | Mapas de las ciudades que lo digan en su `city.toml` | ODbL 1.0: hay que citar a sus colaboradores y compartir igual los datos derivados. La ciudad que lo usa se publica entera como `ODbL-1.0`, aparte del código y de las demás ciudades | **Sí**, desde el 2026-12-28 (decisión de Nico) |
@@ -22,12 +25,15 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Aqua Paws, personaje de Nico hecho con Meshy | Un vecino más y uno de los dos del combate de aura (`assets/npcs/Aqua_Paws/`), convertido con `npcs/fabrica/mixamo.py` | Mismo plan Pro que los modelos Meshy de arriba; no es CC0. Esqueleto y animaciones de Microsoft Rocketbox (MIT) | **Sí** |
 | Ropa y complementos de Nico hechos con Meshy | Los llevan algunos vecinos (`npcs/fabrica/ropa.json`), dentro de sus modelos de `assets/npcs/` | Mismo plan Pro que los modelos Meshy de arriba; no son CC0. Los que llevan marcas de verdad no están en el repositorio | **Sí** |
 | Personas de npc-generator, el generador de Nico | Vecinos y policías (`assets/npcs/`), fabricados con `npcs/fabrica`; el generador y la fábrica (GPL-2.0) están en `npcs/` y el juego no los enlaza | Contienen material CC BY 2.0/3.0/4.0, Apache-2.0 y CC0: atribución obligatoria, en `assets/npcs/CREDITS.md` | **Sí** |
-| Material del generador de personas (`npcs/generador/`) | Modelos de cabeza y cuerpo, piel, iris, gafas, sombreros, telas, lugares y prendas con los que inventa a la gente | CC BY 2.0/3.0/4.0, Apache-2.0 y CC0, y modelos de Nico hechos con Meshy: atribución obligatoria, en los créditos de `npcs/generador/README.md` y en los archivos `LICENSE-*` de sus datos | **Sí** |
+| Material del generador de personas (`npcs/`) | Modelos de cabeza y cuerpo, piel, iris, gafas, sombreros, telas, lugares y prendas con los que inventa a la gente | CC BY 2.0/3.0/4.0, Apache-2.0 y CC0, y modelos de Nico hechos con Meshy: atribución obligatoria, en los créditos de `npcs/README.md` y en los archivos `LICENSE-*` de sus datos | **Sí** |
 | Texturas y cielo de Poly Haven | Piedra, losas, revoco, asfalto, acera y cielo de la Plaça d'Espanya (`assets/materials/polyhaven/`; lista, autores y huellas SHA-256 en su `manifiesto.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
 | Cálculo de reflejos de Bevy | `crates/city_render/src/reflections.wesl`, versión modificada de `ssr.wesl` de bevy_pbr 0.20.1 | MIT o Apache-2.0 | **Sí** |
 | Hojas, flores y cortezas de Poly Haven | Setos, ficus, plátanos, palmeras y tierra del jardín de la Plaça d'Espanya (`assets/vegetation/tex/`; lista, autores y huellas SHA-256 en `assets/vegetation/manifiesto-hojas.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
 | Wikimedia Commons (fotos de la plaza) | Solo se miran para comparar forma, proporciones y color; no se copia ni se distribuye ninguna. Lista en [PLAZA_FASE0.md](PLAZA_FASE0.md) | CC0, CC BY y CC BY-SA, según la foto | Referencia; no se distribuye |
 | Tipos de letra Noto Serif y Noto Sans | Dibujan las letras de metal del monumento (`letras_*.ktx2`) el «BUS» de la calzada (`bus_albedo.ktx2`) y los rótulos de tiendas y estaciones (`rotulo_*.ktx2`, nombres genéricos sin marcas) y los planos, horarios y carteles inventados de la parada; el archivo de la fuente no se distribuye | SIL OFL 1.1 | **Sí** |
+| Tipos de letra Besley y Sofia Sans Extra Condensed | Textos y titulares de los periódicos (`assets/fonts/`), recortados al alfabeto latino; licencias en `OFL-Besley.txt` y `OFL-SofiaSans.txt` | SIL OFL 1.1 | **Sí** |
+| Noticias y fotos de los periódicos de `prensa/` | Se descargan al leerlos y no se guardan | De quien las publica | No se distribuyen |
+| Logotipos y caretas de los periódicos de `prensa/` | La cabecera del periódico y el quiosco | De quien hace cada uno, que los cede para usarlos y distribuirlos con el juego; no son CC0. Lista en [CREDITS.md](../CREDITS.md) | **Sí** |
 | Fachadas, interiores y geometría generados | Todo lo demás | CC0 (procgen propio, `city_procgen`) | Sí |
 
 ## Atribución

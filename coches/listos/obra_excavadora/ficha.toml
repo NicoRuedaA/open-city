@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Excavadora de ruedas Volvo"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#e6a71f"]
+punta_kmh = 35
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volvo EWR130E"
+
+[conductor]
+cadera = [-0.67, 1.228, 0.877]
+espalda = 0.22
+techo = 2.413
+volante = [-0.67, 1.357, 0.425]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [0.948, 0.257]

@@ -30,7 +30,7 @@ const RESPAWN: Vec3 = Vec3::new(120.0, 0.15, 14.5);
 const DT: f32 = 0.1;
 
 fn app() -> App {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     let root = std::path::PathBuf::from(CITY);
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin))

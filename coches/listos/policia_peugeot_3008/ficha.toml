@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Peugeot 3008 zeta"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "nacional", "normal"]
+frecuencia = 6
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Peugeot 3008, 2021"
+
+[conductor]
+cadera = [-0.34, -0.067, 0.106]
+espalda = 0.22
+techo = 0.803
+volante = [-0.417, 0.141, -0.415]
+radio_volante = 0.168
+subida_volante = [0.0, 0.15, -0.077]
+pedales = [-0.299, -0.628]

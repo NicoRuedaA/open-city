@@ -450,9 +450,9 @@ fn hud_update(
     // En cámara lenta la pantalla se queda limpia: solo su barra bajo el coche.
     let clean = driving.0.is_some() && slow.is_some_and(|s| s.active);
     let speed = if clean { String::new() } else { speed };
-    // En un minijuego dice las teclas él.
+    // En un minijuego y en el periódico las teclas las dicen ellos.
     let mode = mode.map(|m| *m);
-    let hints = if clean || mode == Some(crate::player::CameraMode::Minigame) {
+    let hints = if clean || matches!(mode, Some(crate::player::CameraMode::Minigame | crate::player::CameraMode::Reading)) {
         ""
     } else if tourist.is_some() && mode == Some(crate::player::CameraMode::Fly) {
         "W A S D: volar - E/Q: subir y bajar - Mayús: deprisa - V: volver a pie - Esc: pausa"

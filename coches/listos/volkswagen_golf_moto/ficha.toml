@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen Golf con remolque y moto"
+conduce_como = "berlina"
+etiquetas = ["remolque"]
+frecuencia = 0
+colores = ["#abafb1"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Golf VII · ESVA MT 1 CR"
+
+[conductor]
+cadera = [-0.4, -0.155, -0.047]
+espalda = 0.22
+techo = 0.651
+volante = [-0.407, 0.132, -0.568]
+radio_volante = 0.187
+subida_volante = [0.0, 0.171, -0.075]
+pedales = [-0.387, -0.781]

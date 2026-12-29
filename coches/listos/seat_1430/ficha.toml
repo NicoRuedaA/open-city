@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SEAT 1430"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "familiar"]
+frecuencia = 2
+colores = ["#1e3453", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SEAT 1430 · primera serie, 1969"
+
+[conductor]
+cadera = [-0.351, -0.229, -0.257]
+espalda = 0.22
+techo = 0.639
+volante = [-0.351, 0.078, -0.536]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.366, -0.714]

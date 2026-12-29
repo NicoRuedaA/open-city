@@ -55,7 +55,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         textureSample(relief_map, map_sampler, uv, EARTH).xyz,
         bare,
     ) * 2.0 - 1.0;
-    pbr.N = normalize(vec3(relief.x, max(relief.z, 0.05), -relief.y));
+    // En cuesta, el relieve menudo va sobre la inclinación del suelo.
+    pbr.N = normalize(normalize(in.world_normal) * max(relief.z, 0.05) + vec3(relief.x, 0.0, -relief.y));
     pbr.material.base_color = vec4(mix(grass, earth, bare), 1.0);
     pbr.material.perceptual_roughness = clamp(arm.g, 0.3, 1.0);
     pbr.diffuse_occlusion = min(pbr.diffuse_occlusion, vec3(arm.r));

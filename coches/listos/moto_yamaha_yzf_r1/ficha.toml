@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha YZF-R1"
+conduce_como = "patinete"
+etiquetas = ["moto", "deportiva", "rapido"]
+frecuencia = 3
+colores = ["#14358c"]
+punta_kmh = 255
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha YZF-R1"
+
+[montado]
+cadera = [0.0, 0.124, 0.122]
+pies = [[-0.208, -0.349, 0.114], [0.208, -0.349, 0.114]]
+sentado = true
+manos = [[-0.271, 0.111, -0.473], [0.271, 0.111, -0.473]]

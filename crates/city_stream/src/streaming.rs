@@ -83,7 +83,8 @@ pub fn update_streaming(
     let moved = last_viewer.is_none_or(|p| {
         (viewer.0[0] - p[0]).powi(2) + (viewer.0[2] - p[2]).powi(2) >= 1.0
     });
-    if moved {
+    // También si hay casas nuevas: las de un territorio entran y salen del catálogo.
+    if moved || catalog.is_changed() {
         *last_viewer = Some(viewer.0);
         chunks.clear();
         chunks.extend(catalog.0.values().map(|e| e.placement.owner_chunk()));

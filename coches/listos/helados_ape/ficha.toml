@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Ape de helados"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "helados", "triciclo"]
+frecuencia = 0
+colores = ["#e4ecd4"]
+punta_kmh = 60
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Camioneta de helados · Piaggio Ape TM · Henales"
+
+[conductor]
+cadera = [-0.258, 0.015, -0.457]
+espalda = 0.22
+techo = 0.747
+volante = [-0.279, 0.243, -0.876]
+radio_volante = 0.156
+subida_volante = [0.0, 0.139, -0.071]
+pedales = [-0.265, -1.077]

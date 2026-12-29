@@ -1501,10 +1501,17 @@ pub fn spawn_saved_debris(commands: &mut Commands, r: &city_types::DebrisRecord)
 pub struct SleepOnRestore;
 
 /// Duerme los fragmentos recreados en cuanto Avian les ha asignado isla.
+///
+/// Dormir un cuerpo puede partir su isla. Si justo antes se ha quitado una pieza que la tocaba, ese contacto
+/// ya no está en el grafo pero sigue apuntado en la isla hasta el paso siguiente, y Avian 0.8 deja su lista
+/// rota: el juego se cerraba más tarde con «Next contact has no island». Por eso antes se ponen al día.
 pub fn sleep_restored_debris(
     mut commands: Commands,
     q: Query<Entity, (With<SleepOnRestore>, With<avian3d::dynamics::solver::islands::BodyIslandNode>)>,
 ) {
+    if !q.is_empty() {
+        commands.queue(avian3d::dynamics::solver::FlushContactStatusChangeQueue);
+    }
     for e in &q {
         commands.queue_silenced(avian3d::dynamics::solver::islands::SleepBody(e));
         commands.entity(e).remove::<SleepOnRestore>();
@@ -1544,5 +1551,30 @@ mod trim_tests {
         }
         let w = app.world_mut();
         assert_eq!(w.query::<&Shrinking>().iter(w).count(), 0);
+    }
+
+    /// Un trozo recolocado se duerme justo cuando desaparece otro que lo tocaba: al volver a una casa rota.
+    #[test]
+    fn restoring_debris_while_its_neighbours_vanish_does_not_break_the_islands() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin, avian3d::prelude::PhysicsPlugins::default()))
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 64.0)));
+        app.finish();
+        app.world_mut().spawn(crate::ground());
+        let row: Vec<Entity> = (0..9).map(|i| app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(1.0, 1.0, 1.0), Transform::from_xyz(i as f32 * 0.995, 0.5, 0.0))).id()).collect();
+        for _ in 0..12 {
+            app.update();
+        }
+        // Uno se ha ido hace un paso, y la isla está por partir; el otro se va ahora mismo.
+        app.world_mut().entity_mut(row[8]).despawn();
+        app.update();
+        app.world_mut().entity_mut(row[3]).despawn();
+        app.world_mut().entity_mut(row[0]).insert(SleepOnRestore);
+        app.world_mut().run_system_cached(sleep_restored_debris).unwrap();
+        app.world_mut().flush();
+        for e in [2, 4, 1, 0, 5, 6, 7] {
+            app.world_mut().entity_mut(row[e]).despawn();
+            app.update();
+        }
     }
 }

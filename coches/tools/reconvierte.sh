@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehace los archivos del juego de un coche a partir de su .blend, con la misma escala y los mismos
 # rótulos con los que se hizo (reconvertir.json). La ficha y los ajustes no se tocan.
-#   coches/tools/reconvierte.sh <carpeta>
+#   tools/reconvierte.sh <carpeta>
 # Lo que había queda en copias/<carpeta>/<fecha>. Si algo falla, el coche sigue como estaba.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

@@ -1,6 +1,6 @@
 Mete aquí tus coches: una carpeta por coche, con su ficha.toml dentro.
-Si los has bajado en un zip, descomprímelo aquí y abre el juego: ya circulan.
-Para saber por qué no sale uno:  cargo run -p city_tools -- validate coches --all
-Para verlos, conducirlos y ajustarlos:  coches/abrir.sh
-Cómo hacer uno, qué es la ficha y quién lleva cada coche:  docs/COCHES.md
-Nada de lo que pongas en esta carpeta se guarda en git, salvo este archivo y grupos.toml.
+Si alguno no sale en la lista, car-editor dice por qué al abrirse.
+Cómo hacer uno y qué es la ficha:  https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+De los que ya vienen, 200 son de @NecesitaTu, publicados con su permiso, y 417 de Cdevida (CC BY 4.0,
+https://github.com/Cdevida/vehiculos-3D-espa-a). En open-city, los que añadas tú también
+se guardan en git: no metas ninguno que no se pueda publicar.

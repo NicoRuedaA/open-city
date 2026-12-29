@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "DAF XF"
+conduce_como = "camion"
+etiquetas = ["trabajo"]
+frecuencia = 3
+colores = ["#b8bec5", "blanco", "azul"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», DAF XF105.510 FAN Super Space Cab, 2012"
+
+[conductor]
+cadera = [-0.627, 0.774, -4.106]
+espalda = 0.22
+techo = 2.175
+volante = [-0.627, 1.283, -4.485]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.438, -4.75]

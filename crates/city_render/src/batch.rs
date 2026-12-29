@@ -10,8 +10,9 @@ use bevy::asset::RenderAssetUsages;
 use bevy::math::{Affine3A, Vec3A};
 use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
-use city_stream::{Collapsing, LayerTagged, ParcelLayer, ParcelLayerRoot, StructActive, StructMesh};
+use city_stream::{Collapsing, LayerTagged, Pace, ParcelLayer, ParcelLayerRoot, StructActive, StructMesh};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::Instant;
 
 /// Piezas por grupo: pocas mallas que dibujar, pero baratas de rehacer.
 const NODES_PER_GROUP: usize = 32;
@@ -142,6 +143,24 @@ fn merge(nodes: &[Entity], root: &GlobalTransform, kids: &Query<&Children>, prim
     Some(out)
 }
 
+/// Manda una malla a la gráfica, si no lo estaba ya.
+pub fn to_gpu(meshes: &mut Assets<Mesh>, mesh: &Mesh3d) {
+    if meshes.get(&mesh.0).is_some_and(|m| !m.asset_usage.contains(RenderAssetUsages::RENDER_WORLD))
+        && let Some(mut m) = meshes.get_mut(&mesh.0)
+    {
+        m.asset_usage |= RenderAssetUsages::RENDER_WORLD;
+    }
+}
+
+/// Las piezas que se dibujan sueltas necesitan su malla en la gráfica.
+fn draw_alone(node: Entity, kids: &Query<&Children>, prims: &Prims, meshes: &mut Assets<Mesh>) {
+    for c in kids.get(node).into_iter().flatten() {
+        if let Ok((mesh, ..)) = prims.get(*c) {
+            to_gpu(meshes, mesh);
+        }
+    }
+}
+
 /// Enseña o esconde las mallas propias de una pieza.
 fn show(node: Entity, visible: bool, kids: &Query<&Children>, shown: &mut Query<&mut Visibility, With<Mesh3d>>) {
     let want = if visible { Visibility::Inherited } else { Visibility::Hidden };
@@ -158,31 +177,33 @@ pub fn build_batches(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut waiting: Local<HashMap<Entity, u8>>,
+    pace: Option<Res<Pace>>,
     roots: Query<(Entity, &ParcelLayerRoot, &GlobalTransform), (With<LayerTagged>, Without<Batches>)>,
     kids: Query<&Children>,
     nodes: Query<(&StructMesh, &StructActive, Has<Collapsing>), Without<InBatch>>,
     prims: Prims,
     mut shown: Query<&mut Visibility, With<Mesh3d>>,
 ) {
-    if std::env::var_os("OC_SIN_UNIR").is_some() {
-        return;
-    }
+    let apart = std::env::var_os("OC_SIN_UNIR").is_some();
     waiting.retain(|e, _| roots.contains(*e));
-    let mut done = false;
+    let (start, mut done) = (Instant::now(), false);
+    let time = pace.map_or_else(Pace::default, |p| *p).join;
     for (root, layer, gt) in &roots {
         if !matches!(layer.layer, ParcelLayer::Lod0 | ParcelLayer::Lod1) {
             continue;
         }
         let n = waiting.entry(root).or_insert(0);
         *n = n.saturating_add(1);
-        // Un edificio por fotograma, para no notar la carga.
-        if *n < SETTLE_FRAMES || done {
+        // Unos pocos por fotograma, para no notar la carga.
+        if *n < SETTLE_FRAMES || (done && start.elapsed() > time) {
             continue;
         }
         done = true;
+        let all: Vec<Entity> = kids.iter_descendants(root).filter(|e| nodes.contains(*e)).collect();
+        let mut alone: BTreeSet<Entity> = all.iter().copied().collect();
         let mut list: Vec<(u32, Entity)> = kids
             .iter_descendants(root)
-            .filter_map(|e| nodes.get(e).ok().filter(|(_, a, falling)| a.0 && !falling).map(|(s, ..)| (s.node.0, e)))
+            .filter_map(|e| nodes.get(e).ok().filter(|(_, a, falling)| !apart && a.0 && !falling).map(|(s, ..)| (s.node.0, e)))
             .collect();
         list.sort_unstable();
         let mut batches = Batches::default();
@@ -197,10 +218,14 @@ pub fn build_batches(
                 group.parts.insert(id, (part, mesh));
             }
             for e in &group.nodes {
+                alone.remove(e);
                 show(*e, false, &kids, &mut shown);
                 commands.entity(*e).insert(InBatch { root, group: batches.0.len() });
             }
             batches.0.push(group);
+        }
+        for e in alone {
+            draw_alone(e, &kids, &prims, &mut meshes);
         }
         commands.entity(root).insert(batches);
     }
@@ -222,6 +247,7 @@ pub fn split_batches(
         if active.0 && !falling {
             continue;
         }
+        draw_alone(e, &kids, &prims, &mut meshes);
         show(e, true, &kids, &mut shown);
         commands.entity(e).remove::<InBatch>();
         if let Ok((mut batches, _)) = roots.get_mut(b.root) {

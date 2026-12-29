@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Renault Midlum de bomberos forestales"
+conduce_como = "camion"
+etiquetas = ["trabajo", "bomberos"]
+frecuencia = 1
+colores = ["#c52d23"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Autobomba forestal de doble cabina · Renault Midlum 270.14 4×4 Camiva"
+
+[conductor]
+cadera = [-0.555, 0.938, -2.548]
+espalda = 0.22
+techo = 2.165
+volante = [-0.555, 1.149, -2.934]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [0.573, -2.888]

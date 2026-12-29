@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Dacia Duster"
+conduce_como = "todoterreno"
+etiquetas = []
+frecuencia = 7
+colores = ["#d56821", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Dacia Duster II 4×4, 2020"
+
+[conductor]
+cadera = [-0.409, -0.046, 0.07]
+espalda = 0.22
+techo = 0.833
+volante = [-0.409, 0.241, -0.451]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.278, -0.664]

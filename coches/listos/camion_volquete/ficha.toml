@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Iveco T-Way volquete"
+conduce_como = "camion"
+etiquetas = ["trabajo"]
+frecuencia = 4
+colores = ["#626870"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Iveco T-Way AD 8×4, 2022"
+
+[conductor]
+cadera = [-0.627, 0.946, -3.456]
+espalda = 0.22
+techo = 2.336
+volante = [-0.627, 1.444, -3.835]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.61, -4.1]

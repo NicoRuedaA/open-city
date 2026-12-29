@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Suzuki AN 400 Burgman"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#bfc3c6"]
+punta_kmh = 155
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Suzuki AN 400 Burgman"
+
+[montado]
+cadera = [0.0, 0.004, 0.088]
+pies = [[-0.173, -0.494, -0.201], [0.173, -0.494, -0.201]]
+sentado = true
+manos = [[-0.328, 0.241, -0.343], [0.328, 0.241, -0.343]]

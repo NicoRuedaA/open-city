@@ -75,13 +75,19 @@ En `aspire`, `bmw`, `skyline`, `pizza` y las seis `patrulla`, no cambies el nomb
 
 Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, guarda además su `.blend` en `modelos/<coche>/2_aligerado/<coche>.blend`.
 
+## Remolques, orugas y gigantes
+
+117 vehículos llevan remolque, se doblan, van sobre orugas o son enormes (`conjunto.json` y `remolque1/`… en su carpeta). **Solo se ven enteros en car-editor.** El juego aún no lee ese archivo, así que llevan `frecuencia = 0` y no salen por sus calles ([pendientes](docs/pendientes.md)).
+
 ## Carpetas
 
 | Carpeta | Qué hay | ¿En git? |
 | :--- | :--- | :--- |
-| `listos/` | Los coches, listos para el juego y para car-editor | Solo `grupos.toml` y `LEEME.txt` |
+| `listos/` | Los 617 coches, listos para el juego y para car-editor | Sí |
 | `modelos/` | Los `.blend`: `1_original` (como venían) y `2_aligerado` (los que se editan) | No |
-| `miniaturas/` | Las fotos de la lista | No |
+| `miniaturas/` | Las fotos de la lista | Sí |
+| `fotos/` | Las de la guía de car-editor | Sí |
+| `docs/` | Lo que falta por hacer y por traer | Sí |
 | `copias/` | Lo que se sustituye al rehacer un modelo | No |
 | `tools/` | Los conversores de Blender al juego | Sí, menos `ktx/` |
 | `ficha/` | Lee la ficha, los ajustes y las medidas de cada coche | Sí |
@@ -96,9 +102,13 @@ Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, gu
 - [ ] Probar con un mando de verdad
 - [ ] Oír el motor, las ruedas y los golpes, y decir si el volumen está bien (`efectos/src/sound.rs`)
 - [ ] Probar los botones «Abrir en Blender» y «Abrir carpeta»
-- [ ] Conductor visible, con un NPC propio por defecto para ver cómo queda dentro. Espera a que el movimiento de las personas esté en `npcs/` ([README](../npcs/README.md), «Pendiente»). Aquí solo se usan sus personas ya hechas
+- [ ] Conductor visible, con un NPC propio por defecto para ver cómo queda dentro. Espera a que el movimiento de las personas esté en `npcs/` ([README](../npcs/fabrica/README.md), «Pendiente»). Aquí solo se usan sus personas ya hechas
 
 El tráfico y la gente no van aquí: son otro módulo.
+
+## El repositorio car-editor
+
+[car-editor](https://github.com/NicoRuedaA/car-editor) es una copia de esta carpeta para usarla sin el juego. Da igual dónde se haga un cambio: `tools/sincronizar.sh` lo lleva al otro, si no se ha tocado en los dos a la vez. Solo son suyos su `Cargo.toml`, su guía, sus licencias y el cielo.
 
 ## Para programar
 
@@ -108,4 +118,8 @@ El tráfico y la gente no van aquí: son otro módulo.
 
 ## Licencias
 
-Los coches con licencia `privado` son marcas reales: **no se publican ni se suben a ningún repositorio**. El `.gitignore` ya los deja fuera. `tools/ktx` es KTX-Software, de Khronos (Apache 2.0).
+- **200 coches y sus fotos** son de [@NecesitaTu](https://x.com/NecesitaTu), de su colección «Coches 3D», y se publican con su permiso. **No llevan licencia libre** (`privado` en su ficha): para usarlos en otro sitio hay que pedírselo.
+- **Los otros 417 y sus fotos** salen de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), por Cdevida, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción.
+- **Las marcas** son de sus dueños, que no tienen relación con este proyecto.
+
+Todo lo que se pone en `listos/` va a git, y el repositorio es público: no metas un coche que no se pueda publicar. `tools/ktx` es KTX-Software, de Khronos (Apache 2.0).

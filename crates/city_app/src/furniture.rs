@@ -7,6 +7,7 @@
 
 use avian3d::prelude::*;
 use bevy::camera::primitives::Aabb;
+use bevy::ecs::entity::EntityHashSet;
 use bevy::prelude::*;
 use city_render::breakable::{Breakable, PropBox, PropKind, Upstairs};
 use city_sim::PieceBox;
@@ -110,18 +111,28 @@ fn settle_upstairs(
     parcels: Res<LoadedParcels>,
     waiting: Query<(Entity, &Transform, &Breakable), (With<Upstairs>, Without<Loose>)>,
     layers: Query<(Entity, &ParcelLayerRoot, &GlobalTransform), With<LayerShown>>,
+    // Muebles y capas ya comparados entre sí: ninguno de los dos se mueve.
+    mut seen: Local<[EntityHashSet; 2]>,
 ) {
-    if waiting.is_empty() {
-        return;
-    }
+    let [seen_props, seen_layers] = &mut *seen;
+    seen_props.retain(|e| waiting.contains(*e));
+    seen_layers.retain(|e| layers.contains(*e));
+    let all_seen = waiting.iter().all(|w| seen_props.contains(&w.0));
     for (layer, root, gt) in &layers {
         // Recién creada, la capa aún no está en su sitio.
         if root.layer != ParcelLayer::Interior || *gt == GlobalTransform::IDENTITY {
             continue;
         }
         let Some(p) = parcels.0.get(&root.parcel) else { continue };
+        let new_layer = seen_layers.insert(layer);
+        if !new_layer && all_seen {
+            continue;
+        }
         let (g, inv) = (&p.graph, gt.affine().inverse());
         for (e, t, b) in &waiting {
+            if !new_layer && seen_props.contains(&e) {
+                continue;
+            }
             // Una lámpara cuelga del forjado que tiene encima.
             let feet = inv.transform_point3(t.translation + Vec3::Y * if hangs(b) { 0.3 } else { 0.02 });
             let Some(floor) = floor_under(feet, g.nodes().iter().map(|n| (n.id, g.boxes(n.id)))) else { continue };
@@ -132,6 +143,7 @@ fn settle_upstairs(
             }
         }
     }
+    seen_props.extend(waiting.iter().map(|w| w.0));
 }
 
 /// Está sujeto por arriba, no apoyado.

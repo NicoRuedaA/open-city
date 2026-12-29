@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW R 60/2 con Steib S500"
+conduce_como = "patinete"
+etiquetas = ["moto", "carretera", "sidecar", "viejo", "historico"]
+frecuencia = 1
+colores = ["#111821"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW R 60/2 con Steib S500"
+
+[montado]
+cadera = [-0.361, 0.091, 0.174]
+pies = [[-0.56, -0.433, 0.035], [-0.162, -0.433, 0.035]]
+sentado = true
+manos = [[-0.653, 0.248, -0.373], [-0.069, 0.248, -0.373]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta BH Bolero"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 2
+colores = ["#719288"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta de paseo clásica española · BH Bolero B6563"
+
+[montado]
+cadera = [0.0, 0.248, 0.293]
+pies = [[-0.153, -0.465, -0.077], [0.153, -0.465, 0.263]]
+sentado = true
+manos = [[-0.237, 0.348, -0.251], [0.237, 0.348, -0.251]]

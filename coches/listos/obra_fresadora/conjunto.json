@@ -1,0 +1,16 @@
+{
+ "masa_kg": 29000.0,
+ "apoyos": {
+  "via": 1.926,
+  "delante": 0.8978,
+  "detras": 6.0978,
+  "radio": 0.25
+ },
+ "caja": {
+  "ancho": 2.571,
+  "alto": 4.22,
+  "delante": -7.1138,
+  "detras": 7.1138,
+  "suelo": 0.42
+ }
+}

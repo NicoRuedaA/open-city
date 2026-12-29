@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Tráiler Volvo de Mercadona"
+conduce_como = "camion"
+etiquetas = ["trabajo", "supermercado", "remolque", "trailer"]
+frecuencia = 0
+colores = ["#f3f4f1"]
+punta_kmh = 90
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volvo FH 460 I-Save"
+
+[conductor]
+cadera = [-0.627, 0.898, -1.868]
+espalda = 0.22
+techo = 2.258
+volante = [-0.627, 1.366, -2.247]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.514, -2.512]

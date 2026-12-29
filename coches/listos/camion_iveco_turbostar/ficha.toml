@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Iveco TurboStar"
+conduce_como = "camion"
+etiquetas = ["trabajo", "viejo", "tractora"]
+frecuencia = 2
+colores = ["#1449a7", "blanco", "rojo"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Iveco 190.42 TurboStar, 1986"
+
+[conductor]
+cadera = [-0.627, 0.88, -1.901]
+espalda = 0.22
+techo = 2.149
+volante = [-0.627, 1.257, -2.28]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.544, -2.546]

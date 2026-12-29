@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Dacia Duster «Sígame» de aeropuerto"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "aeropuerto"]
+frecuencia = 0
+colores = ["#f2d424"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Dacia-Duster-Prestige-4x4"
+
+[conductor]
+cadera = [-0.413, -0.062, -0.212]
+espalda = 0.22
+techo = 0.83
+volante = [-0.413, 0.111, -0.617]
+radio_volante = 0.174
+subida_volante = [0.0, 0.118, -0.128]
+pedales = [-0.427, -0.552]

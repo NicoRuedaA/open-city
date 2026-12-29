@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Mercedes-AMG G 63"
+conduce_como = "todoterreno"
+etiquetas = ["rapido", "lujo"]
+frecuencia = 2
+colores = ["#e5e5e1", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mercedes-AMG G 63"
+
+[conductor]
+cadera = [-0.471, 0.205, -0.281]
+espalda = 0.22
+techo = 1.162
+volante = [-0.504, 0.416, -0.667]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.054, -0.681]

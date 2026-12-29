@@ -6,7 +6,7 @@ use bevy::asset::AssetPlugin;
 use bevy::camera::visibility::InheritedVisibility;
 use bevy::prelude::*;
 use city_app::city::CityFilesPlugin;
-use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
+use city_app::parcel::{spawn_parcel, PILOT_HEIGHT_M};
 use city_proto::ParcelManifest;
 use city_sim::ParcelSim;
 use city_stream::*;
@@ -28,7 +28,7 @@ fn app_at(viewer: [f64; 3]) -> App {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(ViewerPos(viewer));
     let m = std::fs::read_to_string(format!("{CITY}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
     let sim = ParcelSim::from_manifest(&ParcelManifest::from_toml(&m).unwrap(), "d0_0_m01_01").unwrap();
@@ -45,7 +45,7 @@ fn run_until_tagged(app: &mut App) {
     for _ in 0..2000 {
         app.update();
         let w = app.world_mut();
-        let n = w.query_filtered::<(), With<LayerTagged>>().iter(w).count();
+        let n = w.query_filtered::<(), (With<LayerTagged>, Without<LayerPart>)>().iter(w).count();
         let c = w.query_filtered::<(), (With<StructCollider>, With<Collider>)>().iter(w).count();
         if n == ParcelLayer::ALL.len() && c > 0 {
             app.update();
@@ -151,7 +151,7 @@ fn procedural_parcel_loads_tags_and_collapses() {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(ViewerPos([c[0], 1.7, c[1] - 20.0]));
     let s2 = sim.clone();
     let (dir, h) = (entry.asset_dir.clone(), entry.height_m);
@@ -220,7 +220,7 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(CityRoot(CITY.into()))
     .insert_resource({
         // Este test usa solo el piloto.
@@ -248,7 +248,7 @@ fn chunk_streaming_unloads_far_and_restores_state_on_return() {
     for _ in 0..2000 {
         app.update();
         let w = app.world_mut();
-        if w.query_filtered::<(), With<LayerTagged>>().iter(w).count() == ParcelLayer::ALL.len()
+        if w.query_filtered::<(), (With<LayerTagged>, Without<LayerPart>)>().iter(w).count() == ParcelLayer::ALL.len()
             && w.query_filtered::<(), (With<StructMesh>, With<StructActive>)>().iter(w).count() > 0
         {
             break;
@@ -330,7 +330,7 @@ fn reload_with_saved_collapses_spawns_no_debris() {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(CityRoot(CITY.into()))
     .init_resource::<ParcelRoots>()
     .add_systems(Update, despawn_retired)
@@ -352,7 +352,7 @@ fn reload_with_saved_collapses_spawns_no_debris() {
         app.update();
         let w = app.world_mut();
         if w.query_filtered::<(), (With<StructMesh>, With<StructActive>)>().iter(w).count() > 0
-            && w.query_filtered::<(), With<LayerTagged>>().iter(w).count() == ParcelLayer::ALL.len()
+            && w.query_filtered::<(), (With<LayerTagged>, Without<LayerPart>)>().iter(w).count() == ParcelLayer::ALL.len()
         {
             break;
         }
@@ -417,7 +417,7 @@ fn full_district_loads_through_streaming() {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(CityRoot(CITY.into()))
     .insert_resource(cat)
     .init_resource::<ParcelRoots>()
@@ -431,7 +431,7 @@ fn full_district_loads_through_streaming() {
     for _ in 0..20_000 {
         app.update();
         let w = app.world_mut();
-        tagged = w.query_filtered::<(), With<LayerTagged>>().iter(w).count();
+        tagged = w.query_filtered::<(), (With<LayerTagged>, Without<LayerPart>)>().iter(w).count();
         if tagged == expected {
             break;
         }

@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Furgoneta de la Ertzaintza"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "ertzaintza", "pesado"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Transporter T5 · Kombi corta de techo normal 1.9 TDI · 2009"
+
+[conductor]
+cadera = [-0.447, 0.055, -0.542]
+espalda = 0.22
+techo = 1.184
+volante = [-0.447, 0.346, -1.075]
+radio_volante = 0.187
+subida_volante = [0.0, 0.171, -0.075]
+pedales = [-0.281, -1.288]

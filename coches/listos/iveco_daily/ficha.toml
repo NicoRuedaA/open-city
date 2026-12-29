@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Iveco Daily"
+conduce_como = "camion"
+etiquetas = ["trabajo", "furgoneta"]
+frecuencia = 5
+colores = ["#eeece4", "blanco"]
+punta_kmh = 130
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Iveco Daily III 35S9"
+
+[conductor]
+cadera = [-0.503, 0.111, -0.884]
+espalda = 0.22
+techo = 1.855
+volante = [-0.503, 0.456, -1.393]
+radio_volante = 0.19
+subida_volante = [0.0, 0.162, -0.1]
+pedales = [-0.149, -1.589]

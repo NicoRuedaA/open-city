@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "E-TWOW Booster"
+conduce_como = "patinete"
+etiquetas = []
+frecuencia = 5
+colores = ["#e7e6df", "negro"]
+punta_kmh = 25
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», E-TWOW Booster S V2, 2020"
+
+[montado]
+cadera = [0.0, 0.312, 0.051]
+pies = [[-0.027, -0.608, -0.093], [0.027, -0.608, 0.074]]
+sentado = false
+manos = [[-0.169, 0.361, -0.249], [0.169, 0.361, -0.249]]

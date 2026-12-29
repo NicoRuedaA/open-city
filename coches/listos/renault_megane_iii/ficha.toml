@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault Mégane III Sport Tourer"
+conduce_como = "berlina"
+etiquetas = ["familiar"]
+frecuencia = 7
+colores = ["#778692", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Mégane III Sport Tourer, 2011"
+
+[conductor]
+cadera = [-0.407, -0.155, -0.109]
+espalda = 0.22
+techo = 0.632
+volante = [-0.409, 0.132, -0.63]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.387, -0.843]

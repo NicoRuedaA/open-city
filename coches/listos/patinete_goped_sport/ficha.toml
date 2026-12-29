@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Go-Ped Sport"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#bd1920"]
+punta_kmh = 32
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», California Go-Ped Sport, 1999"
+
+[montado]
+cadera = [0.0, 0.278, 0.057]
+pies = [[-0.038, -0.642, -0.087], [0.038, -0.642, 0.08]]
+sentado = false
+manos = [[-0.119, 0.296, -0.256], [0.119, 0.296, -0.256]]

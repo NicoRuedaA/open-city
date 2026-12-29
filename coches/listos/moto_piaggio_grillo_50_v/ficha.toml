@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Grillo 50 V"
+conduce_como = "patinete"
+etiquetas = ["moto", "ciclomotor"]
+frecuencia = 3
+colores = ["#e6e6df"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Grillo 50 V"
+
+[montado]
+cadera = [0.0, 0.108, 0.221]
+pies = [[-0.228, -0.507, -0.172], [0.228, -0.471, 0.084]]
+sentado = true
+manos = [[-0.251, 0.301, -0.27], [0.251, 0.301, -0.27]]

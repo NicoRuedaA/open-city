@@ -2,6 +2,7 @@
 
 use crate::car::{Current, TestCar};
 use crate::cars::{Rider, Seat};
+use crate::convoy::Boxes;
 use crate::models::{Garage, ORIGIN_M};
 use crate::vehicle::{Vehicle, VehicleSpec};
 use avian3d::prelude::*;
@@ -103,15 +104,18 @@ const YELLOW: Color = Color::srgb(1.0, 0.82, 0.1);
 const BLUE: Color = Color::srgb(0.25, 0.65, 1.0);
 const PINK: Color = Color::srgb(1.0, 0.4, 0.85);
 
-fn outline(view: Res<View>, garage: Res<Garage>, current: Res<Current>, mut lines: Gizmos<Over>, cars: Query<(&GlobalTransform, &Vehicle, &VehicleSpec, &LinearVelocity), With<TestCar>>) {
-    let Some((gt, v, spec, vel)) = current.entity.and_then(|e| cars.get(e).ok()) else { return };
+fn outline(view: Res<View>, garage: Res<Garage>, current: Res<Current>, mut lines: Gizmos<Over>, cars: Query<(&GlobalTransform, &Vehicle, &VehicleSpec, &LinearVelocity, &CenterOfMass, Option<&Boxes>), With<TestCar>>) {
+    let Some((gt, v, spec, vel, center, boxes)) = current.entity.and_then(|e| cars.get(e).ok()) else { return };
     let car = gt.compute_transform();
     let up = car.rotation * Vec3::Y;
     if view.collider {
-        lines.cube(car.with_scale(spec.size_m), GREEN);
+        match boxes {
+            Some(b) => b.0.iter().for_each(|(at, turn, size)| lines.cube(car * Transform::from_translation(*at).with_rotation(*turn).with_scale(*size), GREEN)),
+            None => lines.cube(car.with_scale(spec.size_m), GREEN),
+        }
     }
     if view.mass {
-        let at = car.transform_point(Vec3::Y * spec.mass_y_m);
+        let at = car.transform_point(center.0);
         lines.sphere(at, 0.09, PINK);
         lines.axes(car.with_translation(at), 0.45);
     }

@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Pegaso Comet"
+conduce_como = "camion"
+etiquetas = ["trabajo", "viejo", "historico"]
+frecuencia = 1
+colores = ["#a62c22"]
+punta_kmh = 75
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Pegaso Comet 1090, 1964"
+
+[conductor]
+cadera = [-0.591, 0.682, -2.471]
+espalda = 0.22
+techo = 1.651
+volante = [-0.591, 0.94, -2.85]
+radio_volante = 0.212
+subida_volante = [0.0, 0.117, -0.177]
+pedales = [0.432, -3.115]

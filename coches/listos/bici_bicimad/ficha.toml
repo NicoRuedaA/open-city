@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta de BiciMAD"
+conduce_como = "patinete"
+etiquetas = ["bicicleta", "madrid"]
+frecuencia = 2
+colores = ["#1379be"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta pública de Madrid · EMT Madrid · BiciMAD 2023"
+
+[montado]
+cadera = [0.0, 0.185, 0.253]
+pies = [[-0.153, -0.458, -0.08], [0.153, -0.458, 0.26]]
+sentado = true
+manos = [[-0.25, 0.324, -0.347], [0.25, 0.324, -0.347]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa Vespino GL"
+conduce_como = "patinete"
+etiquetas = ["moto", "ciclomotor", "viejo", "historico"]
+frecuencia = 1
+colores = ["#5c6736"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa Vespino GL"
+
+[montado]
+cadera = [0.0, 0.083, 0.207]
+pies = [[-0.228, -0.48, -0.159], [0.228, -0.444, 0.113]]
+sentado = true
+manos = [[-0.235, 0.264, -0.347], [0.235, 0.264, -0.347]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta eléctrica Gazelle"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 2
+colores = ["#4a5760"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta eléctrica · Gazelle Arroyo C7+ HMB 26″"
+
+[montado]
+cadera = [0.0, 0.269, 0.262]
+pies = [[-0.153, -0.458, -0.096], [0.153, -0.458, 0.244]]
+sentado = true
+manos = [[-0.257, 0.377, -0.278], [0.257, 0.377, -0.278]]

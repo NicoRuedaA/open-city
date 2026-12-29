@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Volkswagen Passat"
+conduce_como = "berlina"
+etiquetas = ["familiar"]
+frecuencia = 6
+colores = ["#66182a", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Volkswagen Passat B8, 2015"
+
+[conductor]
+cadera = [-0.415, -0.155, -0.148]
+espalda = 0.22
+techo = 0.647
+volante = [-0.415, 0.132, -0.669]
+radio_volante = 0.187
+subida_volante = [0.0, 0.171, -0.075]
+pedales = [-0.387, -0.882]

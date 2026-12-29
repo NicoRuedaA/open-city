@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Moto Guzzi California III 1000"
+conduce_como = "patinete"
+etiquetas = ["moto", "turismo"]
+frecuencia = 3
+colores = ["#662337"]
+punta_kmh = 185
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Moto Guzzi California III 1000"
+
+[montado]
+cadera = [0.0, 0.081, 0.092]
+pies = [[-0.221, -0.433, -0.185], [0.221, -0.433, -0.185]]
+sentado = true
+manos = [[-0.354, 0.286, -0.404], [0.354, 0.286, -0.404]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Free 50"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#8e1e30"]
+punta_kmh = 45
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Free 50"
+
+[montado]
+cadera = [0.0, 0.099, 0.12]
+pies = [[-0.075, -0.51, -0.111], [0.075, -0.51, -0.111]]
+sentado = true
+manos = [[-0.271, 0.259, -0.305], [0.271, 0.259, -0.305]]

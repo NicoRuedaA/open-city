@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa 125 SL"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "viejo", "historico"]
+frecuencia = 1
+colores = ["#244e88"]
+punta_kmh = 85
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa 125 SL"
+
+[montado]
+cadera = [0.0, 0.076, 0.225]
+pies = [[-0.136, -0.554, -0.159], [0.136, -0.554, -0.159]]
+sentado = true
+manos = [[-0.253, 0.223, -0.324], [0.253, 0.223, -0.324]]

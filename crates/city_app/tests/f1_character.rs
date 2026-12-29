@@ -6,7 +6,7 @@ use bevy::asset::AssetPlugin;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use city_app::city::CityFilesPlugin;
-use city_app::parcel::{on_world_instance_ready, spawn_parcel, PILOT_HEIGHT_M};
+use city_app::parcel::{spawn_parcel, PILOT_HEIGHT_M};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig, MoveIntent, PlayerCharacter};
 use city_proto::ParcelManifest;
 use city_sim::ParcelSim;
@@ -32,7 +32,7 @@ fn app_with_player(feet: Vec3) -> App {
         PhysicsPlugins::default(),
     ))
     .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin, CharacterPlugin))
-    .add_observer(on_world_instance_ready)
+    .add_plugins(city_app::layers::LayersPlugin)
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / HZ)))
     .insert_resource(ViewerPos([32.0, 1.7, 10.0]));
     let m = std::fs::read_to_string(format!("{CITY}/parcels/d0_0_m01_01/manifest.toml")).unwrap();
@@ -57,7 +57,7 @@ fn app_with_player(feet: Vec3) -> App {
     for _ in 0..3000 {
         app.update();
         let w = app.world_mut();
-        let tagged = w.query_filtered::<(), With<LayerTagged>>().iter(w).count();
+        let tagged = w.query_filtered::<(), (With<LayerTagged>, Without<LayerPart>)>().iter(w).count();
         let cols = w.query_filtered::<(), (With<StructCollider>, With<Collider>)>().iter(w).count();
         if tagged == ParcelLayer::ALL.len() && cols == 29 {
             break;

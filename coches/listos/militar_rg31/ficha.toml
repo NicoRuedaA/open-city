@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "RG-31"
+conduce_como = "camion"
+etiquetas = ["militar"]
+frecuencia = 0
+colores = ["#545841"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, RG-31 Mk5E"
+
+[conductor]
+cadera = [-0.531, 0.827, -0.906]
+espalda = 0.22
+techo = 1.84
+volante = [-0.575, 1.038, -1.292]
+radio_volante = 0.186
+subida_volante = [0.0, 0.144, -0.118]
+pedales = [0.568, -1.306]

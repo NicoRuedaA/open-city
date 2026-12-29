@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Hispano-Suiza 30/40 HP Capella"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#192f50"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Hispano-Suiza 30/40 HP Limousine Landaulet Capella, 1910"
+
+[conductor]
+cadera = [0.337, 0.071, -0.525]
+espalda = 0.22
+techo = 1.328
+volante = [0.337, 0.257, -0.843]
+radio_volante = 0.221
+subida_volante = [0.0, 0.164, -0.148]
+pedales = [-0.188, -1.269]

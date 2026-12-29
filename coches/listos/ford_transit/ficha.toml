@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Ford Transit"
+conduce_como = "camion"
+etiquetas = ["trabajo", "furgoneta"]
+frecuencia = 5
+colores = ["#275384", "blanco"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Ford Transit 2.5 D corta"
+
+[conductor]
+cadera = [-0.497, 0.053, -0.564]
+espalda = 0.22
+techo = 1.185
+volante = [-0.497, 0.229, -1.073]
+radio_volante = 0.19
+subida_volante = [0.0, 0.162, -0.1]
+pedales = [-0.149, -1.269]

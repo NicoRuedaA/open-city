@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Mazda MX-5"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 3
+colores = ["#146690", "rojo", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mazda MX-5 NA 1.6 · 1990"
+
+[conductor]
+cadera = [-0.339, -0.27, 0.318]
+espalda = 0.22
+techo = 0.443
+volante = [-0.379, -0.001, -0.203]
+radio_volante = 0.177
+subida_volante = [0.0, 0.162, -0.071]
+pedales = [-0.437, -0.416]

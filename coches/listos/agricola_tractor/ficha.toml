@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Tractor Antonio Carraro"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "agricola"]
+frecuencia = 0
+colores = ["#b3362d"]
+punta_kmh = 40
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Antonio Carraro TTR 3800 HST"
+
+[conductor]
+cadera = [0.0, 0.555, -0.264]
+espalda = 0.22
+techo = 1.74
+volante = [0.0, 0.686, -0.715]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [0.275, -0.884]

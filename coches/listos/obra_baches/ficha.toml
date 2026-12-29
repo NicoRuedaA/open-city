@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Máquina tapabaches JCB"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#f3b010"]
+punta_kmh = 40
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, JCB Pothole Pro"
+
+[conductor]
+cadera = [-0.641, 1.203, 0.782]
+espalda = 0.22
+techo = 2.267
+volante = [-0.641, 1.403, 0.362]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [0.923, 0.162]

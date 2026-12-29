@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "GOTRAX GXL"
+conduce_como = "patinete"
+etiquetas = []
+frecuencia = 5
+colores = ["#233a56", "negro"]
+punta_kmh = 25
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», GOTRAX GXL, 2019"
+
+[montado]
+cadera = [0.0, 0.303, 0.078]
+pies = [[-0.028, -0.617, -0.066], [0.028, -0.617, 0.101]]
+sentado = false
+manos = [[-0.151, 0.341, -0.287], [0.151, 0.341, -0.287]]
