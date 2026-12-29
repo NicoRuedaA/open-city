@@ -64,6 +64,9 @@ fn wake(world: &mut World, tools: &mut SystemState<Tools<'static, 'static>>) {
     }
     world.resource_scope(|world, mut yard: Mut<Yard>| {
         let start = Instant::now();
+        if let Some(work) = &mut yard.work {
+            work.refresh();
+        }
         loop {
             let districts = world.resource::<Districts>();
             let wanted = districts.wanted();
@@ -75,6 +78,9 @@ fn wake(world: &mut World, tools: &mut SystemState<Tools<'static, 'static>>) {
                 world.resource_mut::<Districts>().begin(next);
                 let work = Work::new(city::current(), next);
                 yard.work = Some(if urgent { work } else { work.aside() });
+            }
+            if let Some(work) = yard.work.as_mut().filter(|_| urgent) {
+                work.refresh();
             }
             if !urgent && (yard.work.as_ref().is_some_and(Work::waiting) || !on_budget(start)) {
                 break;

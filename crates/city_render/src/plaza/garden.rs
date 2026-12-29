@@ -425,11 +425,11 @@ impl Builder<'_, '_, '_> {
     }
 
     /// Malla compartida del kit, creada la primera vez que se pide.
-    fn shared(&mut self, key: &'static str, make: impl FnOnce() -> Mesh) -> Handle<Mesh> {
+    fn shared(&mut self, key: &'static str, make: impl FnOnce() -> Mesh + Send + 'static) -> Handle<Mesh> {
         if let Some(h) = self.kit_meshes.get(key) {
             return h.clone();
         }
-        let h = self.meshes.add(make());
+        let h = self.brew(|_| make());
         self.kit_meshes.insert(key, h.clone());
         h
     }
@@ -438,7 +438,7 @@ impl Builder<'_, '_, '_> {
     fn ball(&mut self, species: Species, tf: Transform) {
         let core = Sphere::new(0.90).mesh().ico(4).expect("esfera pequeña");
         let leaves = self.shared("bola_hojas", || leaf_cards(&Sphere::new(0.93).mesh().ico(4).expect("esfera pequeña"), 48.0, 0.34, 4.1, 0..4));
-        let core = self.shared("bola", || core);
+        let core = self.shared("bola", move || core);
         let (m, n) = (self.pal.garden.core[species as usize].clone(), self.pal.garden.leaves[species as usize].clone());
         let e = self.commands.spawn((PlazaPiece, Mesh3d(core), MeshMaterial3d(m), tf)).id();
         self.adopt(e, tf);
@@ -448,7 +448,7 @@ impl Builder<'_, '_, '_> {
     /// Flor sobre una mata: solo ramitas floridas, en un casquete.
     fn blossom(&mut self, red: bool, tf: Transform) {
         let (key, cells) = if red { ("flor_roja", 2..4) } else { ("flor_magenta", 0..2) };
-        let mesh = self.shared(key, || leaf_cards(&Sphere::new(0.92).mesh().ico(4).expect("esfera pequeña"), 22.0, 0.42, 8.3, cells));
+        let mesh = self.shared(key, move || leaf_cards(&Sphere::new(0.92).mesh().ico(4).expect("esfera pequeña"), 22.0, 0.42, 8.3, cells));
         let m = self.pal.garden.flowers.clone();
         self.foliage(mesh, &m, tf);
     }
@@ -470,7 +470,8 @@ fn hedge_chunk(b: &mut Builder, pts: &[P], width: f32, height: f32, species: Spe
             (_, true) => (0.34, 48.0),
             (_, false) => (0.26, 58.0),
         };
-        let leaves = b.meshes.add(leaf_cards(&core, per_m2, size, seed, 0..4));
+        let inner = core.clone();
+        let leaves = b.brew(move |_| leaf_cards(&inner, per_m2, size, seed, 0..4));
         let (m, n) = (b.pal.garden.core[species as usize].clone(), b.pal.garden.leaves[species as usize].clone());
         b.piece(core, &m, Transform::from_translation(at));
         b.foliage(leaves, &n, Transform::from_translation(at));
@@ -511,8 +512,8 @@ pub(super) fn tree_pit(b: &mut Builder, x: f32, z: f32, r: f32) {
     let at = Vec3::new(x, 0.0, z);
     let ring = |r: f32| -> Vec<P> { (0..=28).map(|i| i as f32 * TAU / 28.0).map(|a| (r * a.cos(), r * a.sin())).collect() };
     let big = r > 1.2;
-    let soil = b.shared(if big { "alcorque" } else { "alcorque_s" }, || ribbon(&ring(0.0), &ring(r), 0.05));
-    let rim = b.shared(if big { "alcorque_chapa" } else { "alcorque_chapa_s" }, || edging(&ring(r), 0.09));
+    let soil = b.shared(if big { "alcorque" } else { "alcorque_s" }, move || ribbon(&ring(0.0), &ring(r), 0.05));
+    let rim = b.shared(if big { "alcorque_chapa" } else { "alcorque_chapa_s" }, move || edging(&ring(r), 0.09));
     let (m, iron) = (b.pal.garden.soil.clone(), b.pal.iron.clone());
     for (mesh, mat) in [(soil, m), (rim, iron)] {
         let tf = Transform::from_translation(at);
@@ -520,7 +521,7 @@ pub(super) fn tree_pit(b: &mut Builder, x: f32, z: f32, r: f32) {
         b.adopt(e, tf);
     }
     if big && veg_yaw(x, z) > TAU / 2.0 {
-        let ivy = b.shared("alcorque_hiedra", || leaf_cards(&ribbon(&ring(0.45), &ring(1.18), 0.10), 42.0, 0.30, 6.6, 0..4));
+        let ivy = b.shared("alcorque_hiedra", move || leaf_cards(&ribbon(&ring(0.45), &ring(1.18), 0.10), 42.0, 0.30, 6.6, 0..4));
         let dark = b.pal.garden.leaves[Species::Dark as usize].clone();
         b.foliage(ivy, &dark, Transform::from_translation(at).with_rotation(Quat::from_rotation_y(veg_yaw(z, x))));
     }
@@ -534,8 +535,8 @@ pub(super) fn plane_tree(b: &mut Builder, x: f32, z: f32, h: f32) {
     b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), h, |b| {
         b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.7, 2.2, 0.7));
         let tf = Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(veg_yaw(x, z))).with_scale(Vec3::splat(h / PLANE_M));
-        let bark = b.shared(KEYS[v].0, || plane_meshes(v as u32).0);
-        let crown = b.shared(KEYS[v].1, || plane_meshes(v as u32).1);
+        let bark = b.shared(KEYS[v].0, move || plane_meshes(v as u32).0);
+        let crown = b.shared(KEYS[v].1, move || plane_meshes(v as u32).1);
         let (wood, leaf) = (b.pal.garden.plane_bark.clone(), b.pal.garden.plane.clone());
         for (mesh, mat) in [(bark, wood), (crown, leaf)] {
             let e = b.commands.spawn((PlazaPiece, Mesh3d(mesh), MeshMaterial3d(mat), tf)).id();
@@ -647,7 +648,8 @@ pub(super) fn monument_garden(b: &mut Builder, center: Vec2) {
         b.prop(PropKind::Hedge, base, height, |b| {
             let local: Vec<P> = pts.iter().map(|(x, z)| (x - mid.0, z - mid.1)).collect();
             let core = hedge_mesh(&local, 1.0, height, i as f32, 0.6);
-            let leaves = b.meshes.add(leaf_cards(&core, 52.0, 0.30, i as f32 + 0.5, 0..4));
+            let inner = core.clone();
+            let leaves = b.brew(move |_| leaf_cards(&inner, 52.0, 0.30, i as f32 + 0.5, 0..4));
             let (m, n) = (b.pal.garden.core[Dark as usize].clone(), b.pal.garden.leaves[Dark as usize].clone());
             b.piece(core, &m, Transform::from_translation(base));
             b.foliage(leaves, &n, Transform::from_translation(base));

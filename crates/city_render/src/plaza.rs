@@ -270,12 +270,37 @@ struct Builder<'a, 'w, 's> {
     /// Lo que falta por tender sobre la cuesta: con un distrito montándose en plena partida se hace
     /// aparte, que es lo que más tarda ([`districts`]). Si no, en el momento.
     later: Option<Vec<Draped>>,
+    /// Mallas pedidas con [`Builder::brew`] mientras se monta un distrito en plena partida.
+    brewing: Vec<(Handle<Mesh>, Brew)>,
 }
+
+/// Lo que calcula una malla pesada, sin tocar el mundo.
+type Brew = Box<dyn FnOnce(&City) -> Mesh + Send>;
 
 /// Malla por tender, con su material y su sitio.
 type Draped = (Mesh, Handle<StandardMaterial>, Transform);
 
 impl Builder<'_, '_, '_> {
+    /// Malla que tarda en hacerse: hojas, césped. Con un distrito montándose en plena partida se calcula
+    /// en otro hilo y lo que la lleva se ve cuando llega; si no, en el momento.
+    fn brew(&mut self, make: impl FnOnce(&City) -> Mesh + Send + 'static) -> Handle<Mesh> {
+        if self.later.is_none() {
+            let mesh = make(self.city);
+            // Un cuadro de césped puede salir sin briznas.
+            return if mesh.count_vertices() > 0 { self.meshes.add(mesh) } else { self.meshes.reserve_handle() };
+        }
+        let h = self.meshes.reserve_handle();
+        self.brewing.push((h.clone(), Box::new(make)));
+        h
+    }
+
+    /// Pone una malla de [`Builder::brew`] tal cual, sin tenderla sobre la cuesta: para lo que cuelga de un
+    /// objeto o se apoya de una vez.
+    fn brewed(&mut self, mesh: Handle<Mesh>, material: &Handle<StandardMaterial>, tf: Transform) {
+        let e = self.commands.spawn((PlazaPiece, Mesh3d(mesh), MeshMaterial3d(material.clone()), tf)).id();
+        self.adopt(e, tf);
+    }
+
     fn sign(&mut self, name: &str) -> Handle<StandardMaterial> {
         self.signs.entry(name.to_string()).or_insert_with(|| sign_mat(self.materials, self.assets, name)).clone()
     }

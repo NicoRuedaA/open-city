@@ -4,7 +4,7 @@
 //! `logs/municipio.txt` y dos fotos por sitio, `logs/municipio-<sitio>-*.png`.
 //!
 //! El sitio `vuelta` es otra cosa: llega a la plaza desde lejos, en línea recta y a [`BACK_SPEED`] m/s, para
-//! ver si montar un distrito hecho a mano da tirones.
+//! ver si montar un distrito hecho a mano da tirones. La foto de `plaza` lo enseña recién montado.
 //!
 //! `OC_PRUEBA_CASOS=catedral,puerto` visita solo esos sitios. Con `OC_NO_VSYNC=1` mide lo que da de sí.
 
@@ -24,6 +24,7 @@ pub fn activa() -> bool {
 }
 
 const PLACES: [(&str, [f32; 2]); 8] = [
+    (BACK, [1300.0, 128.0]),
     ("plaza", [384.0, 128.0]),
     ("catedral", [647.0, 1236.0]),
     ("bellver", [-955.0, 3174.0]),
@@ -31,7 +32,6 @@ const PLACES: [(&str, [f32; 2]); 8] = [
     ("platja", [10702.0, -301.0]),
     ("son-moix", [-2188.0, 387.0]),
     ("puerto", [201.0, 2719.0]),
-    (BACK, [1300.0, 128.0]),
 ];
 
 /// La vuelta a la plaza: hasta dónde llega (x) y a qué velocidad.
@@ -292,7 +292,6 @@ pub fn probar(
             cam.yaw = std::f32::consts::FRAC_PI_2;
             if on < BACK_TO_X {
                 c.report(&format!("{name} a la plaza desde {:.0} m, a {BACK_SPEED:.0} m/s", x - BACK_TO_X));
-                photo(&mut commands, &format!("{name}-2"));
                 c.place += 1;
                 c.step = Step::Arrive;
             }

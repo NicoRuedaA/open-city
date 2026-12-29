@@ -109,12 +109,15 @@ impl Kit {
             signs: std::mem::take(&mut self.signs),
             grime: self.grime.take(),
             later: work.as_ref().filter(|w| w.aside).map(|_| Vec::new()),
+            brewing: Vec::new(),
         };
         let out = f(&mut b);
         raised.append(&mut b.raised);
         if let Some(w) = work {
             w.trees = b.trees;
             w.later.extend(b.later.into_iter().flatten());
+            // Se pone con quien la pidió, también si es del taller y la usan más distritos.
+            w.brewing.extend(b.brewing.into_iter().map(|(h, make)| (h, AsyncComputeTaskPool::get().spawn(async move { make(city::current()) }))));
         }
         (self.openings, self.pal, self.facades, self.kit_meshes, self.shared_meshes, self.signs, self.grime) = (b.openings, Some(b.pal), b.facades, b.kit_meshes, b.shared_meshes, b.signs, b.grime);
         out
@@ -227,11 +230,20 @@ pub struct Work {
     later: Vec<Draped>,
     draping: Option<Task<Vec<(Mesh, Handle<StandardMaterial>)>>>,
     draped: Vec<(Mesh, Handle<StandardMaterial>)>,
+    /// Mallas que se están calculando en otro hilo ([`Builder::brew`]).
+    brewing: Vec<(Handle<Mesh>, Task<Mesh>)>,
+    /// Ya no queda nada que poner, solo mallas que esperar.
+    placed: bool,
+    /// Bytes de malla entregados en este fotograma.
+    given: usize,
 }
+
+/// Bytes de malla que se entregan en un fotograma: subirlos a la gráfica también cuesta.
+const GIVE_BYTES: usize = 3 << 20;
 
 impl Work {
     pub fn new(city: &City, zone: usize) -> Self {
-        Self { zone, graph: LaneGraph::of(&city.zones[zone]), trees: Vec::new(), next: 0, aside: false, later: Vec::new(), draping: None, draped: Vec::new() }
+        Self { zone, graph: LaneGraph::of(&city.zones[zone]), trees: Vec::new(), next: 0, aside: false, later: Vec::new(), draping: None, draped: Vec::new(), brewing: Vec::new(), placed: false, given: 0 }
     }
 
     /// Lo más lento, en otro hilo. Solo con la ciudad en marcha ([`city::current`]).
@@ -282,8 +294,8 @@ impl Work {
         let parks: Vec<&Piece> = zone.pieces().filter(|p| matches!(p, Piece::Park { .. })).collect();
         if let Some(Piece::Park { ground, lawns, promenade, paths, path_width, no_grass, bald, dry }) = parks.get(next) {
             let paths = paths.iter().map(|w| w.iter().map(|p| Vec2::from(*p)).collect()).collect();
-            let plan = park::Park { ground: *ground, lawns, promenade: *promenade, paths, path_width: *path_width, no_grass, bald, dry };
-            kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| park::park(b, &plan));
+            let plan = park::Park { ground: *ground, lawns: lawns.clone(), promenade: *promenade, paths, path_width: *path_width, no_grass: no_grass.clone(), bald: bald.clone(), dry: dry.clone() };
+            kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| park::park(b, plan));
             return false;
         }
         next -= parks.len();
@@ -295,6 +307,18 @@ impl Work {
             }
             for r in kit.rooms[self.zone].iter().map(|r| &city.rooms[*r]) {
                 crate::scenic::room_lights(commands, std::slice::from_ref(r));
+            }
+            return false;
+        }
+        self.placed = true;
+        if let Some(i) = self.brewing.iter().position(|(_, t)| t.is_finished()) {
+            let (h, mut task) = self.brewing.swap_remove(i);
+            if let Some(mesh) = check_ready(&mut task) {
+                self.given += mesh.get_vertex_buffer_size();
+                // Un cuadro de césped puede salir sin briznas; y si ya no la quiere nadie, su hueco no existe.
+                if mesh.count_vertices() > 0 {
+                    let _ = meshes.insert(&h, mesh);
+                }
             }
             return false;
         }
@@ -314,13 +338,22 @@ impl Work {
             }
         }
         if let Some((mesh, material)) = self.draped.pop() {
+            self.given += mesh.get_vertex_buffer_size();
             commands.spawn((PlazaPiece, Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::default()));
         }
-        self.draped.is_empty()
+        self.draped.is_empty() && self.brewing.is_empty()
     }
 
-    /// Está esperando a otro hilo: por ahora no hay nada que hacer.
+    /// Está esperando a otro hilo, o ya ha entregado bastante en este fotograma: por ahora no hay nada que
+    /// hacer.
     pub fn waiting(&self) -> bool {
-        self.draping.as_ref().is_some_and(|t| !t.is_finished())
+        let draping = self.draping.as_ref().is_some_and(|t| !t.is_finished());
+        let ready = !self.draped.is_empty() || !self.later.is_empty() || self.draping.is_some() && !draping || self.brewing.iter().any(|(_, t)| t.is_finished());
+        self.given >= GIVE_BYTES || self.placed && !ready && (draping || !self.brewing.is_empty())
+    }
+
+    /// Fotograma nuevo: se puede volver a entregar.
+    pub fn refresh(&mut self) {
+        self.given = 0;
     }
 }

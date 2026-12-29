@@ -191,13 +191,15 @@ pub(super) fn streets(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
         kerb(l, &mut stone, &outline, |p| KERB_Y + (RAMP_Y - KERB_Y) * ramp(l, p));
     }
     walk.spawn(b, &b.pal.baldosa.clone());
+    let plan = std::sync::Arc::new(l.clone());
     for span in l.avenue.iter().flat_map(|a| a.islands.iter().copied()) {
         let median = l.avenue.as_ref().map_or(0.0, |a| a.half_median);
         kerb(l, &mut stone, &pairs(&l.island(span, median)), |_| ISLAND_KERB_Y);
         let (half, y) = (median - 0.18, ISLAND_KERB_Y - 0.03);
         let mut grass = Flat::default();
         grass.poly(&pairs(&l.island(span, half)), y, 4.0);
-        park::strip(b, grass.mesh(), |x, off| l.along(x, off), (span[0] + 0.4, span[1] - 0.4), half - 0.02, y);
+        let plan = plan.clone();
+        park::strip(b, grass.mesh(), move |x, off| plan.along(x, off), (span[0] + 0.4, span[1] - 0.4), half - 0.02, y);
         median_planting(b, span, median);
     }
     stone.spawn(b, &b.pal.bordillo.clone());

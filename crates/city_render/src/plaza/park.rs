@@ -5,23 +5,24 @@ use super::*;
 use crate::lawn::LawnGround;
 use bevy::camera::visibility::VisibilityRange;
 use bevy::light::NotShadowCaster;
+use std::sync::Arc;
 
 type P = (f32, f32);
 
 /// Un parque de la ciudad ([`city_proto::city::Piece::Park`]).
-pub(super) struct Park<'a> {
+pub(super) struct Park {
     /// Borde de lo ajardinado (x0, z0, x1, z1), con la tierra de los setos.
     pub ground: Rect,
-    pub lawns: &'a [Rect],
+    pub lawns: Vec<Rect>,
     /// Paseo embaldosado (x inicial y final): debajo no hace falta suelo.
     pub promenade: Option<[f32; 2]>,
     pub paths: Vec<Vec<Vec2>>,
     pub path_width: f32,
-    pub no_grass: &'a [Rect],
+    pub no_grass: Vec<Rect>,
     /// Calvas de tierra: centro y radios.
-    pub bald: &'a [[f32; 4]],
+    pub bald: Vec<[f32; 4]>,
     /// Donde el riego no llega: centro y radio.
-    pub dry: &'a [[f32; 3]],
+    pub dry: Vec<[f32; 3]>,
 }
 
 const TOP_Y: f32 = 0.006;
@@ -68,7 +69,7 @@ impl Rng {
     }
 }
 
-impl Park<'_> {
+impl Park {
     /// Metros hasta el borde del camino más cercano; negativo si se pisa.
     fn to_path(&self, p: Vec2) -> f32 {
         let legs = self.paths.iter().flat_map(|w| w.windows(2));
@@ -171,24 +172,25 @@ impl Blades {
         }
     }
 
-    fn spawn(self, b: &mut Builder, center: Vec3, material: &Handle<StandardMaterial>) {
-        if self.pos.is_empty() {
-            return;
-        }
-        let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+    fn mesh(self) -> Mesh {
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col);
-        let grass = city_proto::data::detail().grass;
-        b.commands.spawn((
-            PlazaPiece,
-            Mesh3d(b.meshes.add(mesh)),
-            MeshMaterial3d(material.clone()),
-            Transform::from_translation(center),
-            NotShadowCaster,
-            VisibilityRange { start_margin: 0.0..0.0, end_margin: grass.from..grass.to, use_aabb: false },
-        ));
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col)
     }
+}
+
+/// Pone un cuadro de briznas alrededor de `center`.
+fn patch(b: &mut Builder, mesh: Handle<Mesh>, center: Vec3, material: &Handle<StandardMaterial>) {
+    let grass = city_proto::data::detail().grass;
+    b.commands.spawn((
+        PlazaPiece,
+        Mesh3d(mesh),
+        MeshMaterial3d(material.clone()),
+        Transform::from_translation(center),
+        NotShadowCaster,
+        VisibilityRange { start_margin: 0.0..0.0, end_margin: grass.from..grass.to, use_aabb: false },
+    ));
 }
 
 /// Se ven por las dos caras, pero siempre con la luz de arriba, como el suelo.
@@ -198,11 +200,18 @@ fn blade_material(b: &mut Builder) -> Handle<StandardMaterial> {
 
 /// Suelo del parque. Va después de plantar: la tierra asoma al pie de los
 /// árboles.
-pub(super) fn park(b: &mut Builder, park: &Park) {
+pub(super) fn park(b: &mut Builder, park: Park) {
     let trees: Vec<P> = b.trees.iter().copied().filter(|t| within(park.ground, Vec2::from(*t))).collect();
-    let (mesh, tf) = b.on_slope(ground_mesh(park, &trees), Transform::default());
-    let mesh = b.meshes.add(mesh);
-    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), tf));
+    let (park, trees) = (Arc::new(park), Arc::new(trees));
+    let (plan, feet, holes) = (park.clone(), trees.clone(), b.openings.clone());
+    let mesh = b.brew(move |city| {
+        let flat = ground_mesh(&plan, &feet);
+        match &city.relief {
+            Some(relief) => crate::drape::drape(&flat, Transform::default(), relief, &holes),
+            None => flat,
+        }
+    });
+    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), Transform::default()));
 
     let material = blade_material(b);
     for [x0, z0, x1, z1] in park.lawns.iter().copied() {
@@ -212,22 +221,31 @@ pub(super) fn park(b: &mut Builder, park: &Park) {
             let corner = Vec2::new(x0, z0) + size * Vec2::new(i as f32, j as f32);
             let center = corner + size / 2.0;
             let base = b.city.ground(center.x, center.y);
-            let mut r = Rng::at(corner, 7);
-            let mut blades = Blades::default();
-            for _ in 0..(size.x * size.y * BLADES_M2) as usize {
-                let p = corner + size * Vec2::new(r.next(), r.next());
-                if let Some(tall) = park.blade_height(p, &trees, &mut r) {
-                    let at = p - center;
-                    blades.push(&mut r, Vec3::new(at.x, b.city.ground(p.x, p.y) - base, at.y), tall, park.dryness(p));
-                }
+            // Donde no hay más que camino o tierra no se pone nada.
+            let grows = |p: Vec2| park.to_path(p) >= 0.0 && !park.no_grass.iter().any(|a| within(*a, p));
+            if !(0..=8).flat_map(|i| (0..=8).map(move |j| Vec2::new(i as f32, j as f32) / 8.0)).any(|k| grows(corner + size * k)) {
+                continue;
             }
-            blades.spawn(b, Vec3::new(center.x, base + TOP_Y, center.y), &material);
+            let (plan, feet) = (park.clone(), trees.clone());
+            let mesh = b.brew(move |city| {
+                let mut r = Rng::at(corner, 7);
+                let mut blades = Blades::default();
+                for _ in 0..(size.x * size.y * BLADES_M2) as usize {
+                    let p = corner + size * Vec2::new(r.next(), r.next());
+                    if let Some(tall) = plan.blade_height(p, &feet, &mut r) {
+                        let at = p - center;
+                        blades.push(&mut r, Vec3::new(at.x, city.ground(p.x, p.y) - base, at.y), tall, plan.dryness(p));
+                    }
+                }
+                blades.mesh()
+            });
+            patch(b, mesh, Vec3::new(center.x, base + TOP_Y, center.y), &material);
         }
     }
 }
 
 /// Césped de un tramo de mediana: malla ya recortada y su eje de briznas.
-pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P, (x0, x1): (f32, f32), half: f32, y: f32) {
+pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P + Clone + Send + 'static, (x0, x1): (f32, f32), half: f32, y: f32) {
     let (mesh, tf) = b.on_slope(mesh, Transform::default());
     let mesh = b.meshes.add(mesh);
     b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), tf));
@@ -238,15 +256,19 @@ pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P, (
         let from = x0 + step * i as f32;
         let center = Vec2::from(axis(from + step / 2.0, 0.0));
         let base = b.city.ground(center.x, center.y);
-        let mut r = Rng::at(center, 9);
-        let mut blades = Blades::default();
-        for _ in 0..(step * half * 2.0 * BLADES_M2) as usize {
-            let at = Vec2::from(axis(from + step * r.next(), r.range(-half, half)));
-            let p = at - center;
-            let tall = r.range(0.035, 0.060);
-            blades.push(&mut r, Vec3::new(p.x, b.city.ground(at.x, at.y) - base, p.y), tall, 0.2);
-        }
-        blades.spawn(b, Vec3::new(center.x, base + y, center.y), &material);
+        let axis = axis.clone();
+        let mesh = b.brew(move |city| {
+            let mut r = Rng::at(center, 9);
+            let mut blades = Blades::default();
+            for _ in 0..(step * half * 2.0 * BLADES_M2) as usize {
+                let at = Vec2::from(axis(from + step * r.next(), r.range(-half, half)));
+                let p = at - center;
+                let tall = r.range(0.035, 0.060);
+                blades.push(&mut r, Vec3::new(p.x, city.ground(at.x, at.y) - base, p.y), tall, 0.2);
+            }
+            blades.mesh()
+        });
+        patch(b, mesh, Vec3::new(center.x, base + y, center.y), &material);
     }
 }
 
@@ -256,9 +278,9 @@ mod tests {
 
     const LAWNS: [Rect; 2] = [[381.0, 14.0, 401.0, 96.0], [411.0, 14.0, 423.0, 96.0]];
 
-    fn sample() -> Park<'static> {
+    fn sample() -> Park {
         let paths = vec![vec![Vec2::new(381.0, 50.0), Vec2::new(392.0, 52.5), Vec2::new(406.0, 51.0)]];
-        Park { ground: [378.0, 12.6, 424.9, 100.0], lawns: &LAWNS, promenade: Some([401.4, 410.6]), paths, path_width: 2.4, no_grass: &[], bald: &[[390.5, 81.0, 7.5, 9.0]], dry: &[] }
+        Park { ground: [378.0, 12.6, 424.9, 100.0], lawns: LAWNS.to_vec(), promenade: Some([401.4, 410.6]), paths, path_width: 2.4, no_grass: vec![], bald: vec![[390.5, 81.0, 7.5, 9.0]], dry: vec![] }
     }
 
     #[test]

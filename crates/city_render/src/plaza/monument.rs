@@ -324,7 +324,9 @@ pub(super) fn monument(b: &mut Builder, center: Vec2, lettering: Option<&[String
         let at = origin + block.center;
         let stone = stones[(rand01(i as u32 * 13 + 5) * 3.0) as usize % 3].clone();
         let e = b.prop(PropKind::Stone, at, block.size.y, |b| {
-            b.piece(rough_block(block, i as u32 * 101 + 9), &stone, Transform::from_translation(at));
+            let shape = *block;
+            let mesh = b.brew(move |_| rough_block(&shape, i as u32 * 101 + 9));
+            b.brewed(mesh, &stone, Transform::from_translation(at));
             b.collider(at, block.size * 0.98);
             if let Some(letters) = letters.as_ref().filter(|_| block.letters != 0.0) {
                 // Tres láminas seguidas dan grueso al metal de las letras.
