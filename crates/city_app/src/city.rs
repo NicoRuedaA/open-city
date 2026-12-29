@@ -129,7 +129,7 @@ impl Default for CityFilesPlugin {
 
 impl Plugin for CityFilesPlugin {
     fn build(&self, app: &mut App) {
-        app.register_asset_source(city_render::plaza::CITY_SOURCE, AssetSourceBuilder::platform_default(&self.0.to_string_lossy(), None));
+        app.register_asset_source(city_render::plaza::CITY_SOURCE, crate::packed_files::source(&self.0.to_string_lossy()));
         app.register_asset_source(car_files::SOURCE, AssetSourceBuilder::platform_default(&assets_dir().join("..").join(car_files::DIR).to_string_lossy(), None));
     }
 }

@@ -31,6 +31,7 @@ pub mod minigames;
 pub mod minimap;
 pub mod missions;
 pub mod modes;
+pub mod packed_files;
 pub mod parcel;
 pub mod pedestrian;
 pub mod people;
