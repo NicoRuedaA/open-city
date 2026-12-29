@@ -971,12 +971,12 @@ fn place(b: &mut Builder, piece: &Piece) {
         Piece::Station { at: [x, z], sign } => halls::station(b, *x, *z, sign.as_deref()),
         Piece::RailTrack { from, to } => rail_track(b, *from, *to),
         Piece::RoofSign { at: [x, z], y, width, sign } => roof_sign(b, Vec3::new(*x, *y, *z), *width, sign),
-        Piece::Water { corners, y, look } => {
+        Piece::Water { corners, y, look, color } => {
             let pts: Vec<_> = corners.iter().map(|p| pair(*p)).collect();
             let level = b.city.water_level(corners, *y, *look);
             let mesh = Builder::prism_mesh(&pts, level, 0.05);
             let m = b.pal.piedra.clone();
-            let pool = crate::water::Pool { level, look: Some(*look) };
+            let pool = crate::water::Pool { level, look: Some(*look), color: *color };
             b.commands.spawn((PlazaPiece, Name::new("agua"), pool, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(m), Transform::default()));
         }
         Piece::Jets { streams } => {

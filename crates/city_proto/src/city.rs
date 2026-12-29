@@ -863,7 +863,14 @@ pub enum Piece {
 
     // --- agua, telas y luces
     /// Lámina de agua. En un río (`look = "river"`), `y` cuenta desde la cota 0 de la ciudad.
-    Water { corners: Vec<Point>, y: f32, look: WaterLook },
+    /// `color`, solo en un río: el suyo en vez del turbio de siempre, lineal, de 0 a 1.
+    Water {
+        corners: Vec<Point>,
+        y: f32,
+        look: WaterLook,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<[f32; 3]>,
+    },
     /// Chorros de una fuente. Cada uno: de dónde sale (x, altura, z), a qué velocidad (x, arriba,
     /// z, en m/s), a qué altura acaba, su ancho y lo que se abre por segundo.
     Jets { streams: Vec<[f32; 9]> },

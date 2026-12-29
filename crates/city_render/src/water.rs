@@ -20,6 +20,9 @@ pub struct Water {
     /// Qué agua es (0 estanque, 1 fuente, 2 río) y la noche, de 0 a 1.
     #[uniform(103)]
     pub look: Vec4,
+    /// Color propio de un río, lineal; con w = 0, el de siempre.
+    #[uniform(104)]
+    pub tint: Vec4,
     #[texture(101)]
     #[sampler(102)]
     pub waves: Handle<Image>,
@@ -42,6 +45,7 @@ pub struct Pool {
     pub level: f32,
     /// Sin nada, el estanque del monumento.
     pub look: Option<WaterLook>,
+    pub color: Option<[f32; 3]>,
 }
 
 /// Algo ha caído al agua.
@@ -68,7 +72,7 @@ pub fn dress_pool(
         };
         let mat = materials.add(WaterMaterial {
             base: StandardMaterial { perceptual_roughness: 0.07, reflectance: 0.5, ..default() },
-            extension: Water { drops: [Vec4::ZERO; 16], look: Vec4::new(kind, amb.night, 0.0, 0.0), waves: crate::facade_materials::polyhaven_texture(&assets, "agua_nor", false) },
+            extension: Water { drops: [Vec4::ZERO; 16], look: Vec4::new(kind, amb.night, 0.0, 0.0), tint: pool.color.map_or(Vec4::ZERO, |c| Vec3::from(c).extend(1.0)), waves: crate::facade_materials::polyhaven_texture(&assets, "agua_nor", false) },
         });
         commands.entity(e).remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(mat));
     }

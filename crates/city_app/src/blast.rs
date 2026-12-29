@@ -542,7 +542,7 @@ fn fall_in_water(
                     let rim = (0..32).map(|i| Vec2::from(*at) + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 32.0) * city_render::plaza::POND_HALF);
                     Some((rim.collect(), city.ground(at[0], at[1]) + LEVEL_M))
                 }
-                city_proto::city::Piece::Water { corners, y, look } => Some((city_sim::hollow::outline(corners), city.water_level(corners, *y, *look))),
+                city_proto::city::Piece::Water { corners, y, look, .. } => Some((city_sim::hollow::outline(corners), city.water_level(corners, *y, *look))),
                 _ => None,
             })
             .collect()

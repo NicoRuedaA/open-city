@@ -345,7 +345,7 @@ pieces = [
 
 | `kind` | Qué es | Campos |
 | :--- | :--- | :--- |
-| `water` | Lámina de agua | `corners`, `y`, `look` (`river` o `fountain`; la de las fuentes se ilumina de noche) |
+| `water` | Lámina de agua | `corners`, `y`, `look` (`river` o `fountain`; la de las fuentes se ilumina de noche) y, si es un río y se quiere otro tono, `color` (tres números de 0 a 1, lineales) |
 | `jets` | Chorros de una fuente | `streams`: cada uno, `[x, altura, z, vx, vy, vz, altura final, ancho, lo que se abre]` |
 | `flag` | Bandera que ondea | `at` e `y` (donde se ata arriba), `size`, `stripes = [[[r, g, b], parte], …]` de arriba abajo; las partes suman 1 (`yaw_deg`) |
 | `light` | Luz que se enciende de noche | `at`, `y`, `lumens`, `range` (`towards` la hace foco, con `angle_deg`; `color`; `always` si no se apaga nunca) |
