@@ -1,0 +1,132 @@
+"""El suelo con cuestas: del relieve real, una rejilla de 2 m por la que se conduce y se anda. Cada calle
+es llana de acera a acera, sin cuestas imposibles, y cada casa tiene su suelo a una sola cota.
+
+Es el método de tools/ciudades/santander/relieve.py (mínimos cuadrados), por teselas que se pisan para
+que no haya escalón entre una y otra."""
+import numpy as np
+import shapely
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
+
+import marco
+import mosaico
+
+CELDA, N, M = 2.0, 128, 16
+CUESTA_MAX = 0.16
+
+
+def recorte(suelo, tx, tz, margen=M):
+    """Alturas reales de la tesela y su margen."""
+    j0, i0 = int((tx * 256 - mosaico.X0) / CELDA) - margen, int((tz * 256 - mosaico.Z0) / CELDA) - margen
+    n = N + 2 * margen + 1
+    i, j = np.clip(np.arange(i0, i0 + n), 0, suelo.shape[0] - 1), np.clip(np.arange(j0, j0 + n), 0, suelo.shape[1] - 1)
+    return np.asarray(suelo[np.ix_(i, j)], float)
+
+
+def allana(want, tx, tz, calles, bases):
+    """calles: [(línea, media anchura, con coches)]; bases: superficies que van a una sola cota."""
+    n = want.shape[0]
+    x0, z0 = tx * 256 - M * CELDA, tz * 256 - M * CELDA
+    xs = x0 + np.arange(n) * CELDA
+    zs = z0 + np.arange(n) * CELDA
+    gx, gz = np.meshgrid(xs, zs)
+    idx = np.arange(n * n).reshape(n, n)
+    filas, cols, vals, rhs, cuenta = [], [], [], [], 0
+
+    def pon(columnas, valores, derecha, peso):
+        nonlocal cuenta
+        m = len(columnas[0])
+        peso = np.broadcast_to(np.asarray(peso, float), m)
+        for c, v in zip(columnas, valores):
+            filas.append(np.arange(cuenta, cuenta + m))
+            cols.append(c)
+            vals.append(np.broadcast_to(v, m) * peso)
+        rhs.append(np.broadcast_to(derecha, m) * peso)
+        cuenta += m
+
+    pon([idx.ravel()], [1.0], want.ravel(), 1.0)
+    for a, b, c in ((idx[:, :-2], idx[:, 1:-1], idx[:, 2:]), (idx[:-2], idx[1:-1], idx[2:])):
+        pon([a.ravel(), b.ravel(), c.ravel()], [1.0, -2.0, 1.0], 0.0, 5.0)
+    limita = []
+    if calles:
+        medio = shapely.points((gx[:-1, :-1] + CELDA / 2).ravel(), (gz[:-1, :-1] + CELDA / 2).ravel())
+        lineas = np.array([c[0] for c in calles])
+        medias = np.array([c[1] for c in calles])
+        arbol = shapely.STRtree(lineas)
+        (k, cual), d = arbol.query_nearest(medio, max_distance=float(medias.max()), return_distance=True, all_matches=False)
+        bien = d <= medias[cual]
+        k, cual = k[bien], cual[bien]
+        if len(k):
+            l = lineas[cual]
+            s = shapely.line_locate_point(l, medio[k])
+            largo = shapely.length(l)
+            a = shapely.get_coordinates(shapely.line_interpolate_point(l, np.maximum(s - 3, 0)))
+            b = shapely.get_coordinates(shapely.line_interpolate_point(l, np.minimum(s + 3, largo)))
+            t = b - a
+            t /= np.maximum(np.hypot(t[:, 0], t[:, 1])[:, None], 1e-9)
+            e = [q.ravel()[k] for q in (idx[:-1, :-1], idx[:-1, 1:], idx[1:, :-1], idx[1:, 1:])]
+            ox, oz = -t[:, 1] / 2, t[:, 0] / 2
+            pon(e, [-ox - oz, ox - oz, -ox + oz, ox + oz], 0.0, 30.0)
+            con = np.array([c[2] for c in calles])[cual]
+            u, v = t[:, 0] / (2 * CELDA), t[:, 1] / (2 * CELDA)
+            limita = [([q[con] for q in e], [(-u - v)[con], (u - v)[con], (-u + v)[con], (u + v)[con]])]
+    if bases:
+        arbol = shapely.STRtree(bases)
+        p, cual = arbol.query(shapely.points(gx.ravel(), gz.ravel()), predicate="intersects")
+        dueno = np.full(n * n, -1)
+        dueno[p] = cual
+        dueno = dueno.reshape(n, n)
+        for a, b, i, j in ((dueno[:, :-1], dueno[:, 1:], idx[:, :-1], idx[:, 1:]), (dueno[:-1], dueno[1:], idx[:-1], idx[1:])):
+            igual = (a == b) & (a >= 0)
+            if igual.any():
+                pon([i[igual], j[igual]], [1.0, -1.0], 0.0, 14.0)
+    borde = np.unique(np.concatenate([idx[0], idx[-1], idx[:, 0], idx[:, -1]]))
+    pon([borde], [1.0], want.ravel()[borde], 50.0)
+
+    def resuelve():
+        a = sparse.csr_matrix((np.concatenate(vals), (np.concatenate(filas), np.concatenate(cols))), shape=(cuenta, n * n))
+        return spsolve((a.T @ a).tocsc(), a.T @ np.concatenate(rhs), permc_spec="MMD_AT_PLUS_A")
+
+    h = resuelve()
+    for _ in range(5):
+        empinada = False
+        for e, k in limita:
+            g = sum(h[c] * v for c, v in zip(e, k))
+            pasa = np.nonzero(np.abs(g) > CUESTA_MAX)[0]
+            if len(pasa) > 3:
+                empinada = True
+                pon([c[pasa] for c in e], [v[pasa] for v in k], np.sign(g[pasa]) * CUESTA_MAX * 0.9, 60.0)
+        if not empinada:
+            break
+        h = resuelve()
+    return h.reshape(n, n)
+
+
+def _rampa():
+    """Peso de cada tesela: 0 en el borde de su margen, 1 a la misma distancia por dentro."""
+    t = np.clip(np.minimum(np.arange(N + 2 * M + 1), np.arange(N + 2 * M + 1)[::-1]) / (2 * M), 0, 1)
+    t = t * t * (3 - 2 * t)
+    return np.outer(t, t)
+
+
+PESO = _rampa()
+
+
+def mezcla(trozos, tx, tz):
+    """Alturas de la tesela a partir de la suya y las de alrededor."""
+    suma, peso = np.zeros((N + 1, N + 1)), np.zeros((N + 1, N + 1))
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            h = trozos.get((tx + dx, tz + dz))
+            if h is None:
+                continue
+            # Parte de la vecina que cae en esta tesela.
+            i0, j0 = M - dz * N, M - dx * N
+            a0, a1 = max(0, -i0), min(N + 1, len(h) - i0)
+            b0, b1 = max(0, -j0), min(N + 1, len(h) - j0)
+            if a1 <= a0 or b1 <= b0:
+                continue
+            v, w = h[i0 + a0 : i0 + a1, j0 + b0 : j0 + b1], PESO[i0 + a0 : i0 + a1, j0 + b0 : j0 + b1]
+            suma[a0:a1, b0:b1] += v * w
+            peso[a0:a1, b0:b1] += w
+    return suma / peso

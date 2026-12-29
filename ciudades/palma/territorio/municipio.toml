@@ -1,0 +1,49 @@
+# Lo que cambia en Palma al jugar con todo su término municipal. Las teselas (`*.pal`, `*.zst`) y
+# `relief.toml` los escribe tools/ciudades/palma/genera.py; este fichero, a mano.
+
+# El barrio en cuadrícula inventado: en su sitio están las calles de verdad.
+without = [[0, 0]]
+
+# Coches que circulan y gente que pasea alrededor de quien juega.
+cars = 45
+people = 26
+
+# La cota 0 del IGN es el nivel medio del mar en Alicante; el agua, algo más baja para que no asome en
+# los muelles.
+[sea]
+level = -0.2
+
+# Aparcado en la calle oeste de la plaza.
+[car]
+at = [258.0, 228.0]
+towards = [258.0, 238.0]
+
+# Calles de la plaza que siguen en el resto de la ciudad.
+[[exit]]
+district = [1, 0]
+node = "avenida-oeste"
+
+[[exit]]
+district = [1, 0]
+node = "avenida-fin"
+
+[[exit]]
+district = [1, 0]
+node = "esquina-noroeste"
+
+[[exit]]
+district = [1, 0]
+node = "norte-fin"
+
+[[exit]]
+district = [1, 0]
+node = "oeste-fin"
+
+# La Seu y el castillo de Bellver.
+[[place]]
+icon = "monumento"
+at = [647.0, 1236.0]
+
+[[place]]
+icon = "monumento"
+at = [-955.0, 3174.0]

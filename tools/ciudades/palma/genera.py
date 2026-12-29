@@ -1,0 +1,387 @@
+"""Escribe el municipio de Palma para el juego (`ciudades/palma/territorio/` y `relief.toml`).
+
+    python -I genera.py CARPETA_DATOS CARPETA_TRABAJO CIUDAD [--repite] [--solo x0,z0,x1,z1]
+
+Antes: descarga.py, lee.py y mosaico.py. Mismos datos, mismo resultado. Cómo funciona: LEEME.md.
+"""
+import faulthandler
+import os
+import pickle
+import signal
+import struct
+import sys
+import time
+import tomllib
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+from pathlib import Path
+
+# Ya hay un proceso por tesela: que el álgebra no abra más hilos.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+import numpy as np  # noqa: E402
+import shapely  # noqa: E402
+import zstandard  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).parent))
+import calles as vias  # noqa: E402
+import casas as edif  # noqa: E402
+import marco  # noqa: E402
+import mosaico  # noqa: E402
+import relieve  # noqa: E402
+import superficies as sup  # noqa: E402
+import tesela  # noqa: E402
+
+T = sup.TESELA
+LA_PLAZA = (1, 0)
+# Teselas por fichero, en cada sentido.
+REGION = 8
+# Paso del relieve lejano (m).
+LEJOS = 32
+HILOS = max(1, (os.cpu_count() or 4) - 2)
+
+# El casco antiguo, dentro de les Avingudes (E, N).
+CASCO = [(469560, 4381010), (470010, 4380960), (470330, 4380690), (470760, 4380250), (470960, 4379900), (470860, 4379560), (470200, 4379540),
+         (469700, 4379700), (469420, 4379900), (469330, 4380400), (469430, 4380800)]
+
+E = {}  # lo que comparten los procesos
+
+
+def dice(que, desde):
+    print(f"{que} ({time.time() - desde:.0f} s)", flush=True)
+    return time.time()
+
+
+def en_teselas(cosas, geoms):
+    """{tesela: [cosas que la tocan]}."""
+    salida = {}
+    b = shapely.bounds(np.asarray(geoms, dtype=object))
+    for c, (x0, z0, x1, z1) in zip(cosas, b):
+        if np.isnan(x0):
+            continue
+        for i in range(int(x0 // T), int(x1 // T) + 1):
+            for j in range(int(z0 // T), int(z1 // T) + 1):
+                salida.setdefault((i, j), []).append(c)
+    return salida
+
+
+def patio(ref, g, suyas):
+    """De qué es el suelo de una parcela urbana alrededor de la casa."""
+    if not suyas:
+        return sup.PASTO
+    ocupa = sum(c["g"].area for c in suyas) / g.area
+    if g.area > 4000 and ocupa < 0.25:
+        return None  # un parque o una finca con algo construido: vale la ocupación del suelo del IGN
+    alto, uso = max(c["alto"] for c in suyas), max(suyas, key=lambda c: c["g"].area)["uso"]
+    if any(c["estilo"] == edif.NAVE for c in suyas) or uso == edif.USOS["retail"] and g.area > 2000:
+        return sup.EXPLANADA
+    if uso == edif.USOS["residential"] and ocupa < (0.62 if alto <= 3 else 0.5):
+        return sup.JARDIN
+    return sup.PATIO
+
+
+def prepara(datos):
+    t = time.time()
+    zona = max(shapely.get_parts(datos["ign"]["termino"]), key=lambda g: g.area)
+    casco = shapely.Polygon(marco.al_juego(np.array(CASCO, float)))
+    c, sitios, dentro, _, _ = vias.todas(datos, zona)
+    t = dice(f"calles: {len(c)}", t)
+    k = edif.todas(datos, zona, casco)
+    modulos = edif.parcelas(k)
+    t = dice(f"edificios: {len(k)}, parcelas: {len(modulos)}", t)
+    g = sup.globales(c, dentro, k)
+    marcas = sup.marcas(c, sitios)
+    vueltas = sup.paseos(g)
+    cosas = tesela.mobiliario(c)
+    t = dice(f"superficies; marcas: {len(marcas)}, paseos: {len(vueltas)}, mobiliario: {len(cosas)}", t)
+    # Cada casa, a su tesela: la de su módulo.
+    bases, dueno = [], {}
+    for m, lista in modulos.items():
+        for i in lista:
+            k[i]["modulo"] = m
+            dueno[i] = len(bases)
+        bases.append(shapely.union_all([k[i]["g"] for i in lista]))
+    for i, q in enumerate(k):
+        if i not in dueno:
+            x0, z0, x1, z1 = q["g"].bounds
+            q["modulo"] = (int((x0 + x1) / 2 // 16), int((z0 + z1) / 2 // 16))
+            dueno[i] = len(bases)
+            bases.append(q["g"])
+        q["base_de"] = dueno[i]
+    por_ref = {}
+    for q in k:
+        por_ref.setdefault(q["ref"].split(".")[0], []).append(q)
+    ign = datos["ign"]
+    pistas = [(sup.PISTA, g_) for n in ("runwayarea", "taxiwayarea", "apronarea") for _, _, g_ in ign.get(n, ())]
+    pistas += [(sup.VIA, g_.buffer(1.7, cap_style="flat")) for _, p, g_ in ign.get("railwaylink", ()) if "under" not in str(p).lower()]
+    cubierta = [(int(str(p["landcoverobservation_class"]).split("/")[-1]), g_ if g_.is_valid else shapely.make_valid(g_)) for _, p, g_ in ign.get("landcoverunit", ())]
+    parcelas = [(patio(r, g_, por_ref.get(r, [])), g_) for r, g_ in dentro if not r.startswith("07")]
+    E.update(
+        zona=zona, calles=c, sitios=sitios, casas=k, bases=bases,
+        capas={n: sup.trocea(g[n]) for n in ("calzada", "estrechas", "caminos", "urbano", "ciudad")},
+        t_calles=en_teselas(c, [q.linea.buffer(12) for q in c]),
+        t_bases=en_teselas(bases, [b.buffer(34) for b in bases]),
+        t_huellas=en_teselas(k, [q["g"].buffer(3) for q in k]),
+        t_marcas=en_teselas(marcas, marcas),
+        t_cubierta=en_teselas(cubierta, [q[1] for q in cubierta]),
+        t_parcelas=en_teselas(parcelas, [q[1] for q in parcelas]),
+        t_rusticas=en_teselas([q for q in dentro if q[0].startswith("07")], [q[1] for q in dentro if q[0].startswith("07")]),
+        t_pistas=en_teselas(pistas, [q[1] for q in pistas]),
+        t_piscinas=en_teselas([q[1] for q in datos["piscinas"]], [q[1] for q in datos["piscinas"]]),
+    )
+    E["t_casas"], E["t_cosas"], E["t_vueltas"], E["t_portales"] = {}, {}, {}, {}
+    for q in k:
+        E["t_casas"].setdefault((q["modulo"][0] // 16, q["modulo"][1] // 16), []).append(q)
+    for q in cosas:
+        E["t_cosas"].setdefault((int(q[1] // T), int(q[2] // T)), []).append(q)
+    for q in vueltas:
+        E["t_vueltas"].setdefault(tuple((np.array(q.coords[0]) // T).astype(int).tolist()), []).append(q)
+    for q in datos["portales"]:
+        E["t_portales"].setdefault((int(q[0][0] // T), int(q[0][1] // T)), []).append(q[0])
+    x0, z0, x1, z1 = zona.bounds
+    todas = [(i, j) for i in range(int(x0 // T), int(x1 // T) + 1) for j in range(int(z0 // T), int(z1 // T) + 1)]
+    toca = shapely.intersects(zona, shapely.box([i * T for i, _ in todas], [j * T for _, j in todas], [i * T + T for i, _ in todas], [j * T + T for _, j in todas]))
+    dice("reparto en teselas", t)
+    return [q for q, s in zip(todas, toca) if s]
+
+
+def plaza(ciudad):
+    """Calles y parcelas de la plaza dibujada a mano: su suelo también sigue el relieve."""
+    mapa = tomllib.loads((ciudad / "streets/d1_0.toml").read_text())
+    nudo = {n["id"]: n["at"] for n in mapa["node"]}
+    lineas = [(shapely.LineString([nudo[i] for i in c["through"]]), 9.0, True) for c in mapa["street"]]
+    bases = []
+    for f in sorted((ciudad / "parcels").glob("d1_0_*/manifest.toml")):
+        m = tomllib.loads(f.read_text())
+        lado = int(m["size"].split("x")[0])
+        x, z = 256 + 16 * m["module"][0], 16 * m["module"][1]
+        bases.append(shapely.box(x - 1, z - 1, x + lado + 1, z + lado + 1))
+    return lineas, bases
+
+
+def uno(q):
+    """Primera pasada: el suelo de una tesela con su margen."""
+    real = relieve.recorte(E["suelo"], *q)
+    cerca = {id(c): c for a in (-1, 0, 1) for b in (-1, 0, 1) for c in E["t_calles"].get((q[0] + a, q[1] + b), ())}
+    cs = [(c.linea, max(c.izq, c.der) + (2.5 if c.urbana else 0.5), c.coches) for c in cerca.values() if c.asfalto]
+    bs = E["t_bases"].get(q, [])
+    if abs(q[0] - LA_PLAZA[0]) <= 1 and abs(q[1] - LA_PLAZA[1]) <= 1:
+        cs, bs = cs + E["plaza"][0], bs + E["plaza"][1]
+    if not cs and not bs:
+        return q, real.astype(np.float32)
+    return q, relieve.allana(real, *q, cs, bs).astype(np.float32)
+
+
+def alturas_en(p):
+    """Altura del suelo jugable en unos puntos (lineal entre los de la rejilla)."""
+    h = E["jugable"]
+    u, v = (p[:, 0] - mosaico.X0) / 2, (p[:, 1] - mosaico.Z0) / 2
+    j, i = np.clip(u.astype(int), 0, h.shape[1] - 2), np.clip(v.astype(int), 0, h.shape[0] - 2)
+    a, b = u - j, v - i
+    return (h[i, j] * (1 - a) + h[i, j + 1] * a) * (1 - b) + (h[i + 1, j] * (1 - a) + h[i + 1, j + 1] * a) * b
+
+
+def cotas(lista):
+    """Cota del piso bajo de cada casa: la del suelo que pisa, más el alto de la acera."""
+    hechas = {}
+    for c in lista:
+        k = c["base_de"]
+        if k not in hechas:
+            g = E["bases"][k]
+            x0, z0, x1, z1 = g.bounds
+            gx, gz = np.meshgrid(np.arange(np.floor(x0 / 2) * 2, x1 + 2, 2.0), np.arange(np.floor(z0 / 2) * 2, z1 + 2, 2.0))
+            m = shapely.contains_xy(g, gx, gz)
+            p = np.c_[gx[m], gz[m]] if m.any() else np.array([[(x0 + x1) / 2, (z0 + z1) / 2]])
+            hechas[k] = float(np.percentile(alturas_en(p), 85)) + sup.ALTO_ACERA
+        c["base"] = hechas[k]
+
+
+def aristas(lista, cerca, urbano):
+    """Qué da cada pared: 0 a otro edificio igual de alto, 1 al aire, 2 a la calle."""
+    vol = [(n, shapely.Polygon(a)) for c in cerca for n, a in c["vol"]]
+    arbol = shapely.STRtree([p for _, p in vol])
+    plantas = np.array([n for n, _ in vol])
+    for c in lista:
+        c["da"] = []
+        for n, a in c["vol"]:
+            b = np.roll(a, -1, 0)
+            d = b - a
+            largo = np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)[:, None]
+            # Antihorario en (x, z): fuera queda a la derecha.
+            fuera = np.c_[d[:, 1], -d[:, 0]] / largo
+            medio = (a + b) / 2
+            i, j = arbol.query(shapely.points(medio + fuera * 0.45), predicate="intersects")
+            tapa = np.zeros(len(a), bool)
+            tapa[i[plantas[j] >= n]] = True
+            calle = ~shapely.contains_xy(urbano, *(medio + fuera * 3.0).T) if not urbano.is_empty else np.ones(len(a), bool)
+            c["da"].append(np.where(tapa, 0, np.where(calle, 2, 1)).astype(np.uint8).tolist())
+
+
+def dos(q):
+    """Segunda pasada: todo lo que hay en la tesela."""
+    vacia = shapely.MultiPolygon()
+    j, i = int((q[0] * T - mosaico.X0) / 2), int((q[1] * T - mosaico.Z0) / 2)
+    h = np.array(E["jugable"][i : i + 129, j : j + 129], float)
+    es_plaza = q == LA_PLAZA
+    t = {n: E["capas"][n].get(q, vacia) for n in ("calzada", "estrechas", "caminos", "urbano", "ciudad")}
+    t.update(en=q, plaza=es_plaza, mar=float(np.median(h)) < 0.3)
+    for n in ("cubierta", "parcelas", "rusticas", "pistas", "piscinas", "marcas", "portales"):
+        t[n] = E["t_" + n].get(q, [])
+    caja = shapely.box(q[0] * T, q[1] * T, q[0] * T + T, q[1] * T + T)
+    huellas = E["t_huellas"].get(q, [])
+    t["casas"] = [c["g"] for c in huellas]
+    caja, capas = tesela.suelos(t, None)
+    lista = E["t_casas"].get(q, [])
+    if lista:
+        cotas(lista)
+        cerca = {id(c): c for c in huellas + lista}
+        for c in lista:
+            for v in ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)):
+                x0, z0, x1, z1 = c["g"].bounds
+                if x0 < q[0] * T + 1 or z0 < q[1] * T + 1 or x1 > q[0] * T + T - 1 or z1 > q[1] * T + T - 1:
+                    cerca.update({id(o): o for o in E["t_huellas"].get((q[0] + v[0], q[1] + v[1]), [])})
+        alrededor = [E["capas"]["urbano"].get((q[0] + a, q[1] + b), vacia) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+        aristas(lista, list(cerca.values()), shapely.union_all(alrededor))
+    agua = capas.get(sup.AGUA)
+    if agua is not None:
+        gx, gz = np.meshgrid(q[0] * T + np.arange(129) * 2, q[1] * T + np.arange(129) * 2)
+        hondo = shapely.contains_xy(agua.buffer(0.05), gx, gz)
+        h[hondo] = np.minimum(h[hondo], -2.2)
+    if es_plaza:
+        arbolado, cosas, paredes = [], [], []
+    else:
+        arbolado = tesela.arboles(t, capas, E["vegetacion"])
+        cosas = [c for c in E["t_cosas"].get(q, [])]
+        paredes = tesela.muros(t, capas, caja)
+    crudo = tesela.escribe(t, capas, lista, arbolado, cosas, paredes, E["t_vueltas"].get(q, []))
+    cuenta = np.array([len(lista), len(arbolado), len(cosas), len(paredes)])
+    return q, zstandard.ZstdCompressor(level=17).compress(crudo), len(crudo), cuenta, tesela.alturas(h)
+
+
+def viario(calles, sitios):
+    """Los tramos por los que circulan coches, para el tráfico."""
+    con = [c for c in calles if c.asfalto and c.coches]
+    usados = sorted({n for c in con for n in c.nudos})
+    nuevo = {n: i for i, n in enumerate(usados)}
+    llegan = {}
+    for c in con:
+        for n in c.nudos:
+            llegan.setdefault(n, []).append(c)
+    # Semáforo donde una avenida o calle principal corta a otra calle.
+    luz = {n for n, l in llegan.items() if len(l) >= 3 and all(c.urbana for c in l) and any(c.forma == "dualCarriageway" for c in l) and any(c.forma == "singleCarriageway" for c in l) and not any(c.forma in ("roundabout", "slipRoad") for c in l)}
+    s = [struct.pack("<BI", 1, len(usados))]
+    s += [struct.pack("<ffB", *sitios[n], n in luz) for n in usados]
+    s.append(struct.pack("<I", len(con)))
+    for c in con:
+        libre = c.izq + c.der
+        aparca = getattr(c, "aparca", [False, False])
+        izq, der = -c.izq + 2.1 * aparca[0], c.der - 2.1 * aparca[1]
+        if c.doble:
+            # Media calzada por sentido.
+            medio = (izq + der) / 2
+            ancho = (der - izq) / 2 / c.carriles
+            ida = [medio + ancho * (k + 0.5) for k in range(c.carriles)]
+            vuelta = [-(medio - ancho * (k + 0.5)) for k in range(c.carriles)]
+        else:
+            ancho = min(3.5, (der - izq) / c.carriles)
+            centro = min(0.0, der - ancho * c.carriles / 2)
+            ida, vuelta = [centro + ancho * (k - (c.carriles - 1) / 2) for k in range(c.carriles)], []
+        v = np.asarray(shapely.simplify(c.linea, 0.3).coords)
+        s.append(struct.pack("<IIBBBfffff", nuevo[c.nudos[0]], nuevo[c.nudos[1]], len(ida), len(vuelta), c.urbana, c.velocidad, c.para[0], c.para[1], c.izq, c.der))
+        s.append(struct.pack(f"<{len(ida) + len(vuelta)}f", *ida, *vuelta))
+        s.append(struct.pack("<H", len(v)) + v.astype("<f4").tobytes())
+    return b"".join(s), len(con), len(usados), len(luz)
+
+
+def lejos():
+    """El relieve de todo lo que se ve, cada 32 m, con la clase de suelo de cada sitio."""
+    h = E["jugable"][:: LEJOS // 2, :: LEJOS // 2]
+    f, c = h.shape
+    x, z = mosaico.X0 + np.arange(c) * LEJOS, mosaico.Z0 + np.arange(f) * LEJOS
+    clase = np.full((f, c), sup.PASTO, np.uint8)
+    clase[h < 0.3] = sup.AGUA
+    gx, gz = np.meshgrid(x, z)
+    p = shapely.points(gx.ravel(), gz.ravel())
+    g = list({id(q): q for l in E["t_cubierta"].values() for q in l}.values())
+    if g:
+        # El árbol es el de los puntos: así cada recinto se prepara una sola vez.
+        i, j = shapely.STRtree(p).query([q[1] for q in g], predicate="contains")
+        clase.ravel()[j] = [sup.COBERTURA.get(g[k][0], sup.PASTO if g[k][0] > 200 else sup.PATIO) for k in i]
+    d = np.diff(np.round(h * 10).astype(np.int64).ravel(), prepend=0).astype(np.uint16)
+    return struct.pack("<BffHHH", 1, x[0], z[0], LEJOS, c, f) + (d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes() + clase.tobytes()
+
+
+def main():
+    faulthandler.register(signal.SIGUSR1)
+    datos_dir, trabajo, ciudad = (Path(a) for a in sys.argv[1:4])
+    repite = "--repite" in sys.argv
+    solo = tuple(int(v) for v in sys.argv[sys.argv.index("--solo") + 1].split(",")) if "--solo" in sys.argv else None
+    destino = ciudad / "territorio"
+    destino.mkdir(exist_ok=True)
+    t = time.time()
+    # Con --repite se aprovecha la preparación de la vez anterior (para probar cambios de dibujo).
+    guardado = trabajo / "preparado.pickle"
+    if repite and guardado.exists():
+        with guardado.open("rb") as f:
+            lista, hecho = pickle.load(f)
+        E.update(hecho)
+    else:
+        with (trabajo / "datos.pickle").open("rb") as f:
+            datos = pickle.load(f)
+        lista = prepara(datos)
+        del datos
+        with guardado.open("wb") as f:
+            pickle.dump((lista, E), f, protocol=5)
+    if solo:
+        lista = [q for q in lista if solo[0] <= q[0] < solo[2] and solo[1] <= q[1] < solo[3]]
+    E["plaza"] = plaza(ciudad)
+    E["suelo"] = np.load(trabajo / "suelo.npy", mmap_mode="r")
+    E["vegetacion"] = np.load(trabajo / "vegetacion.npy", mmap_mode="r")
+    varios = get_context("fork")
+    t = time.time()
+    with ProcessPoolExecutor(HILOS, mp_context=varios) as p:
+        trozos = dict(p.map(uno, lista, chunksize=8))
+    h = np.array(E["suelo"], np.float32)
+    for q in lista:
+        i, j = int((q[1] * T - mosaico.Z0) / 2), int((q[0] * T - mosaico.X0) / 2)
+        h[i : i + 129, j : j + 129] = np.round(relieve.mezcla(trozos, *q), 2)
+    del trozos
+    E["jugable"] = h
+    t = dice(f"relieve de {len(lista)} teselas", t)
+    with ProcessPoolExecutor(HILOS, mp_context=varios) as p:
+        hechas = list(p.map(dos, lista, chunksize=4))
+    cuenta = sum(q[3] for q in hechas)
+    t = dice(f"teselas: {sum(q[2] for q in hechas) / 1e6:.0f} MB, comprimidas {sum(len(q[1]) for q in hechas) / 1e6:.0f} MB; casas, árboles, mobiliario y tapias: {cuenta.tolist()}", t)
+    for f in [*destino.glob("r_*.pal"), *destino.glob("a_*.zst")]:
+        f.unlink()
+    regiones = {}
+    for q in hechas:
+        regiones.setdefault((q[0][0] // REGION, q[0][1] // REGION), []).append((q[0], q[1], q[4]))
+    for r, suyas in sorted(regiones.items()):
+        suyas.sort()
+        cabeza, sitio = [b"PALM", struct.pack("<H", len(suyas))], 6 + 12 * len(suyas)
+        for (x, z), b, _ in suyas:
+            cabeza.append(struct.pack("<hhII", x, z, sitio, len(b)))
+            sitio += len(b)
+        (destino / f"r_{r[0]}_{r[1]}.pal").write_bytes(b"".join(cabeza + [b for _, b, _ in suyas]))
+        # Las alturas van aparte: el juego las carga todas al empezar.
+        juntas = b"".join(struct.pack("<hh", *q) + a for q, _, a in suyas)
+        (destino / f"a_{r[0]}_{r[1]}.zst").write_bytes(zstandard.ZstdCompressor(level=17).compress(juntas))
+    red, n, nudos, luces = viario(E["calles"], E["sitios"])
+    comprime = zstandard.ZstdCompressor(level=17).compress
+    (destino / "viario.zst").write_bytes(comprime(red))
+    (destino / "lejos.zst").write_bytes(comprime(lejos()))
+    print(f"viario: {n} tramos, {nudos} nudos, {luces} con semáforo", flush=True)
+    i, j = int((LA_PLAZA[1] * T - mosaico.Z0) / 2), int((LA_PLAZA[0] * T - mosaico.X0) / 2)
+    filas = ",\n".join("    [" + ", ".join(f"{v:.2f}" for v in f) + "]" for f in h[i : i + 129, j : j + 129])
+    (destino / "relief.toml").write_text(
+        "# Altura del suelo de la Plaça d'Espanya (docs/CIUDADES.md, apartado 3). Escrito por\n"
+        "# tools/ciudades/palma/genera.py a partir del MDT de 2 m del IGN (CC BY 4.0 scne.es): no se edita a mano.\n"
+        "# El resto del municipio lleva el suyo en territorio/.\n\n"
+        f"at = [{LA_PLAZA[0] * T:.1f}, {LA_PLAZA[1] * T:.1f}]\ncell = 2.0\nheights = [\n{filas},\n]\n")
+    dice(f"escrito en {destino}", t)
+
+
+if __name__ == "__main__":
+    main()
