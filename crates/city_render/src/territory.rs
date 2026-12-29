@@ -6,6 +6,7 @@
 
 pub mod decks;
 pub mod ground;
+pub mod landmarks;
 pub mod props;
 pub mod shells;
 pub mod trees;

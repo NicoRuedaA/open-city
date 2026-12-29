@@ -44,3 +44,52 @@ at = [647.0, 1236.0]
 [[place]]
 icon = "monumento"
 at = [-955.0, 3174.0]
+
+# Edificios con fachada propia: la planta es la del Catastro y las alturas, metros por cada planta que dice.
+[[landmark]]
+name = "Catedral"
+references = ["9800511DD6890B"]
+style = "gothic"
+storey = 4.3
+
+[[landmark]]
+name = "Llotja"
+references = ["9501502DD6890B"]
+style = "gothic"
+storey = 17.0
+
+[[landmark]]
+name = "Castillo de Bellver"
+references = ["7498001DD6779E"]
+style = "castle"
+storey = 4.4
+
+[[landmark]]
+name = "Torre del homenaje de Bellver"
+references = ["7498001DD6779E.5"]
+style = "castle"
+storey = 5.4
+
+[[landmark]]
+name = "La Almudaina"
+references = ["9700002DD6890B"]
+style = "palace"
+storey = 4.0
+
+[[landmark]]
+name = "Terminal y módulos del aeropuerto"
+references = ["7085150DD7778A", "7085145DD7778A"]
+style = "terminal"
+storey = 2.8
+
+[[landmark]]
+name = "Son Moix"
+references = ["7727101DD6872D"]
+style = "stadium"
+
+[[landmark]]
+name = "Naves del puerto"
+references = ["9100164DD6890A", "9100102DD6890A", "9100101DD6890A.3"]
+style = "shed"
+storey = 4.5
+least = 8.0

@@ -35,6 +35,10 @@ fn add(out: &mut Layers, raw: &Raw, color: [f32; 4], base: f32) {
 pub fn houses<'a>(list: impl IntoIterator<Item = &'a House>, detail: ShellDetail) -> Layers {
     let mut out = Layers::default();
     for h in list {
+        if let Some(l) = &h.look {
+            super::landmarks::draw(&mut out, h, l, detail);
+            continue;
+        }
         let parts: Vec<_> = h.imported([0.0; 2]).collect();
         for (raw, color) in shell(h.seed(), &parts, detail, |v, e| h.volumes[v].faces.get(e) == Some(&Faces::Neighbour)) {
             add(&mut out, &raw, color, h.base);
@@ -106,7 +110,9 @@ pub fn massing(houses_: &[House], trees: &[Planted], ground: impl Fn(f32, f32) -
 /// Paredes y cubierta de una casa, para que no se atraviese mientras no está cargada su parcela.
 pub fn solid(h: &House) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let (mut points, mut faces) = (Vec::new(), Vec::new());
-    for (_, b) in houses(std::iter::once(h), ShellDetail::Far).0 {
+    // Los contrafuertes y las pilas de los edificios con fachada propia también paran.
+    let detail = if h.look.is_some() { ShellDetail::Mid } else { ShellDetail::Far };
+    for (_, b) in houses(std::iter::once(h), detail).0 {
         let first = points.len() as u32;
         points.extend(b.pos.iter().map(|p| Vec3::from(*p)));
         faces.extend(b.idx.chunks_exact(3).map(|t| [first + t[0], first + t[1], first + t[2]]));
