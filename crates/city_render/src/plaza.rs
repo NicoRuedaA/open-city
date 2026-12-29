@@ -1631,15 +1631,34 @@ mod obstacle_tests {
     struct Solids(Vec<(Vec3, Vec3, Quat)>);
 
     fn built(id: &str) -> App {
+        built_from(City::load(&cities_dir().join(id)).unwrap())
+    }
+
+    fn built_from(city: City) -> App {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin, bevy::image::ImagePlugin::default()))
             .init_asset::<StandardMaterial>()
             .init_asset::<bevy::world_serialization::WorldAsset>()
             .init_resource::<Solids>()
-            .insert_resource(Which(City::load(&cities_dir().join(id)).unwrap()))
+            .insert_resource(Which(city))
             .add_systems(Startup, build);
         app.update();
         app
+    }
+
+    /// Con `hidden` no se dibujan las calles, y lo demás del distrito sigue en su sitio.
+    #[test]
+    fn hidden_streets_are_not_drawn() {
+        let count = |hidden: bool| {
+            let mut city = City::load(&cities_dir().join("ejemplo")).unwrap();
+            city.zones.iter_mut().filter_map(|z| z.streets.as_mut()).for_each(|m| m.hidden = hidden);
+            let mut app = built_from(city);
+            let world = app.world_mut();
+            (world.query::<&Mesh3d>().iter(world).count(), world.query::<&Breakable>().iter(world).count())
+        };
+        let ((seen, props), (left, same)) = (count(false), count(true));
+        assert!(left < seen, "con `hidden` hay {left} mallas; sin él, {seen}");
+        assert_eq!(props, same);
     }
 
     /// Nada con choque en el recorrido de los coches: ni edificios, ni

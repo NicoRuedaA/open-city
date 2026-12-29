@@ -127,6 +127,8 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[sea]` | Mar alrededor, hasta el horizonte. No se pone con `[skyline]`: el fondo lo dibujas tú | `level`: altura del agua, bajo cero (`-3.6`) |
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
 
+Sin `[sea]`, el juego pone alrededor una llanura hasta el horizonte. Si todos los distritos llevan `hidden = true` (apartado 5), no: el suelo de lejos también lo traen tus modelos.
+
 ### Calles que siguen en otro distrito: `[[link]]`
 Sin esto, los coches dan la vuelta al llegar al final de su distrito.
 ```toml
@@ -205,6 +207,7 @@ corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.
 | :--- | :--- |
 | `ground` | Hasta dónde llega el asfalto: lista de contornos `[[x, z], …]`. Sin esto llena el distrito entero; hace falta si dentro hay mar |
 | `node = []` y `street = []` | Arriba del todo, si el distrito no tiene tráfico (campo, un parque, un barrio peatonal). En `city.toml`, `cars = 0`. La policía y los taxis que hagan falta ahí salen de la red del distrito con calles más cercano |
+| `hidden = true` | Arriba del todo, antes de los nudos: el juego no dibuja calzada, aceras ni rayas, porque el suelo lo trae un modelo tuyo. Los coches y la gente van igual. |
 | `crossings` | Pasos de peatones: lista de rectángulos |
 | `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` y `name`, para usarla en una `[[bus_line]]`. Ponla en el bordillo de su lado y algo antes del cruce. Sin ninguna `[[bus_line]]`, un autobús las recorre todas |
 | `taxi` | Cerca de dónde sale el taxi |

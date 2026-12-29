@@ -346,6 +346,9 @@ pub struct StreetMap {
     /// Cruces, esquinas y finales de calle.
     #[serde(rename = "node")]
     pub nodes: Vec<Node>,
+    /// El suelo lo trae un modelo: ni calzada, ni aceras, ni rayas. Coches y gente van igual.
+    #[serde(default)]
+    pub hidden: bool,
     #[serde(rename = "street")]
     pub streets: Vec<Street>,
     #[serde(default, rename = "bus_stop")]

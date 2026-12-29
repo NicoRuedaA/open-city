@@ -271,7 +271,7 @@ impl Work {
             mine
         };
         if turn(1) {
-            if let Some(map) = &zone.streets {
+            if let Some(map) = zone.streets.as_ref().filter(|m| !m.hidden) {
                 let graph = std::mem::take(&mut self.graph);
                 kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| streets::streets(b, map, &graph));
                 self.graph = graph;
@@ -308,7 +308,7 @@ impl Work {
         }
         next -= parks;
         if next == 0 {
-            if let Some(map) = &zone.streets {
+            if let Some(map) = zone.streets.as_ref().filter(|m| !m.hidden) {
                 let graph = std::mem::take(&mut self.graph);
                 kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| streets::grime(b, map, &graph, zone.scenery.grime.as_ref()));
                 self.graph = graph;
