@@ -7,6 +7,7 @@ use crate::building::Output;
 use crate::glb::Node;
 use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{FacadeStyle, FacadeTone, ImportedBuilding, ManifestNode, ManifestPortal};
+use std::collections::BTreeMap;
 
 mod palma;
 mod shell;
@@ -51,7 +52,11 @@ pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARA
 ///
 /// v19: en plantas cóncavas ya no asoman a la calle el tabique de la cocina, el
 /// canto de los forjados y cubiertas ni la escalera. La v18 se sigue pudiendo pedir.
-pub const IMPORTED_GENERATOR_VERSION: u32 = 19;
+///
+/// v20: menos piezas, con la misma vista. Los trozos pequeños se unen al de al lado
+/// ([`join_small`]) y las paredes enterradas en otro volumen dejan de contar; los forjados se
+/// parten en celdas iguales, sin tiras en los bordes, y el choque de una pared es una sola cara.
+pub const IMPORTED_GENERATOR_VERSION: u32 = 20;
 
 /// Versiones que se saben repetir, byte a byte.
 pub const IMPORTED_VERSIONS: std::ops::RangeInclusive<u32> = 18..=IMPORTED_GENERATOR_VERSION;
@@ -614,6 +619,24 @@ fn grid_cells(tight: bool, poly: &[[f32; 2]], cell: f32) -> Vec<Vec<[f32; 2]>> {
             z += cell;
         }
         x += cell;
+    }
+    out
+}
+
+/// Celdas iguales de `most` m como mucho, desde la esquina de la planta: sin tiras estrechas en los bordes (v20).
+fn even_cells(poly: &[[f32; 2]], most: f32) -> Vec<Vec<[f32; 2]>> {
+    let (lo, hi) = bbox(poly);
+    let size = [0, 1].map(|k| (hi[k] - lo[k]) / ((hi[k] - lo[k]) / most).ceil().max(1.0));
+    let count = [0, 1].map(|k| ((hi[k] - lo[k]) / size[k]).round() as u32);
+    let mut out = Vec::new();
+    for i in 0..count[0] {
+        let x = lo[0] + size[0] * i as f32;
+        let strip = clip(&clip(poly, 0, x, false), 0, x + size[0], true);
+        for j in 0..count[1] {
+            let z = lo[1] + size[1] * j as f32;
+            let c = clip(&clip(&strip, 1, z, false), 1, z + size[1], true);
+            out.extend(unbridged(c).into_iter().filter(|c| poly_area(c) > 0.03));
+        }
     }
     out
 }
@@ -1261,6 +1284,8 @@ struct Ctx<'a> {
     main_bi: usize,
     /// Nada asoma de una planta cóncava (v19).
     tight: bool,
+    /// Sin trozos pequeños (v20).
+    lean: bool,
 }
 
 pub fn generate(seed: u64, version: u32, buildings: &[ImportedBuilding]) -> Output {
@@ -1322,6 +1347,7 @@ pub fn generate(seed: u64, version: u32, buildings: &[ImportedBuilding]) -> Outp
         door,
         main_bi: main_by_area,
         tight,
+        lean: version >= 20,
         style: style_of(
             &buildings[main_by_area.min(buildings.len().saturating_sub(1))],
             seed,
@@ -1850,6 +1876,9 @@ impl Ctx<'_> {
             });
         }
 
+        if self.lean {
+            join_small(&mut nodes, &mut ground_walls, [&mut lod0, &mut lod1, &mut interior, &mut collision]);
+        }
         nodes.push(ManifestNode {
             id: 1,
             max_hp: 5000.0,
@@ -1977,7 +2006,10 @@ impl Ctx<'_> {
                 [pt[0], y, pt[1]]
             };
             m.push_face(&[q(t0, ya), q(t0, yb), q(t1, yb), q(t1, ya)]);
-            m.push_face(&[q(t0, ya), q(t1, ya), q(t1, yb), q(t0, yb)]);
+            // El juego choca con la envolvente de los puntos: la otra cara no añade nada (v20).
+            if !self.lean {
+                m.push_face(&[q(t0, ya), q(t1, ya), q(t1, yb), q(t0, yb)]);
+            }
             col.push(m);
         }
         if let Some(panel) = palma {
@@ -2476,8 +2508,10 @@ impl Ctx<'_> {
                 push(WOOD, [xa, y0 + 0.92, z - 0.085], [[xb - xa, 0.0, 0.0], [0.0, 0.0, 0.17], [0.0, 0.06, 0.0]]);
             }
         }
-        let door_x = !runs_inside(poly, void, gx - gap, gx + gap, z, true).is_empty();
-        let door_z = !runs_inside(poly, void, gz - gap, gz + gap, x, false).is_empty();
+        // v20: con el marco entero dentro de la planta; antes bastaba con que cayera dentro un trozo.
+        let fits = |c: f32, runs: Vec<(f32, f32)>| if self.lean { runs.iter().any(|r| r.0 <= c - gap / 2.0 - 0.04 && r.1 >= c + gap / 2.0 + 0.04) } else { !runs.is_empty() };
+        let door_x = fits(gx, runs_inside(poly, void, gx - gap, gx + gap, z, true));
+        let door_z = fits(gz, runs_inside(poly, void, gz - gap, gz + gap, x, false));
         if door_x {
             push(
             tone,
@@ -3231,7 +3265,7 @@ impl Ctx<'_> {
             // ~7.800 tris del interior de la torre este; v10 a 3,4 m
             // para que quepa cocina/baño por planta en el volumen
             // principal; el borde roto sigue escalonado por celdas).
-            for cell in grid_cells(self.tight, p, 5.0) {
+            for cell in if self.lean { even_cells(p, 6.0) } else { grid_cells(self.tight, p, 5.0) } {
                 let mut parts = Parts::default();
                 // Capa inferior: fondo y canto. Capa superior: solo la
                 // cara de arriba (suelo de madera), sin prisma duplicado.
@@ -3766,6 +3800,111 @@ fn roof_pieces(
     top + ridge_h
 }
 
+/// Lo que mide una pieza y, según su clase, desde qué medida es pequeña y hasta cuánto puede crecer al unirse.
+/// Paredes y tabiques, por su largo (m); forjados y cubiertas, por su superficie (m²).
+fn piece_size(id: u32, boxes: &[PieceBox]) -> (f32, f32, f32) {
+    let long: f32 = boxes.iter().map(|b| b[3].max(b[5])).sum();
+    let area: f32 = boxes.iter().map(|b| b[3] * b[5]).sum();
+    match id / SLAB_IDS {
+        0 => (long, 2.6, 5.2),
+        1 => (area, 13.0, 40.0),
+        2 => (long, 2.0, 6.0),
+        _ => (area, 12.0, 40.0),
+    }
+}
+
+/// Une cada pieza pequeña con la más cercana de su clase, su volumen y su planta (v20). Lo que se ve no cambia: la
+/// pieza que queda se lleva las cajas, las mallas y lo que sostenía la otra.
+///
+/// Un tramo de pared enterrado en otro volumen no tiene cajas ni mallas: siempre cede el sitio.
+fn join_small(nodes: &mut Vec<ManifestNode>, ground: &mut Vec<u32>, scenes: [&mut Vec<Node>; 4]) {
+    let mut groups: BTreeMap<(u32, u32), Vec<(u32, Vec<PieceBox>)>> = BTreeMap::new();
+    for n in nodes.iter() {
+        groups.entry((n.id / SLAB_IDS, n.id % SLAB_IDS / 200)).or_default().push((n.id, n.boxes.clone()));
+    }
+    let gap = |a: &(u32, Vec<PieceBox>), b: &(u32, Vec<PieceBox>)| {
+        let near = a.1.iter().flat_map(|p| b.1.iter().map(move |q| (p[0] - q[0]).powi(2) + (p[2] - q[2]).powi(2))).fold(f32::MAX, f32::min);
+        // Sin cajas no se sabe dónde está: la de número más parecido, que es la de al lado en el contorno.
+        if near < f32::MAX { near } else { a.0.abs_diff(b.0) as f32 }
+    };
+    let mut into: BTreeMap<u32, u32> = BTreeMap::new();
+    for list in groups.values_mut() {
+        // Las que no caben con ninguna vecina se quedan como están.
+        let mut done: Vec<u32> = Vec::new();
+        loop {
+            let small = (0..list.len())
+                .filter(|&i| !done.contains(&list[i].0))
+                .map(|i| (piece_size(list[i].0, &list[i].1), i))
+                .filter(|((size, least, _), _)| size < least)
+                .min_by(|a, b| a.0.0.total_cmp(&b.0.0).then(list[a.1].0.cmp(&list[b.1].0)));
+            let Some(((size, _, most), i)) = small else { break };
+            let host = (0..list.len())
+                .filter(|&j| j != i && (size == 0.0 || size + piece_size(list[j].0, &list[j].1).0 <= most))
+                // Una pared enterrada se va antes con una que se vea.
+                .min_by(|&a, &b| {
+                    let key = |j: usize| (list[j].1.is_empty(), gap(&list[i], &list[j]));
+                    let (x, y) = (key(a), key(b));
+                    x.0.cmp(&y.0).then(x.1.total_cmp(&y.1)).then(list[a].0.cmp(&list[b].0))
+                });
+            let Some(j) = host else {
+                done.push(list[i].0);
+                continue;
+            };
+            into.insert(list[i].0, list[j].0);
+            let boxes = std::mem::take(&mut list[i].1);
+            list[j].1.extend(boxes);
+            list.remove(i);
+        }
+    }
+    let last = |mut id: u32| {
+        while let Some(&next) = into.get(&id) {
+            id = next;
+        }
+        id
+    };
+    let mut kept: BTreeMap<u32, ManifestNode> = BTreeMap::new();
+    let (gone, stay): (Vec<_>, Vec<_>) = std::mem::take(nodes).into_iter().partition(|n| into.contains_key(&n.id));
+    kept.extend(stay.into_iter().map(|n| (n.id, n)));
+    for n in gone {
+        let host = kept.get_mut(&last(n.id)).expect("la pieza a la que se une");
+        host.supports.extend(n.supports);
+        host.boxes.extend(n.boxes);
+    }
+    for n in kept.values_mut() {
+        n.supports.iter_mut().for_each(|s| *s = last(*s));
+        n.supports.sort_unstable();
+        n.supports.dedup();
+        n.supports.retain(|s| *s != n.id);
+    }
+    nodes.extend(kept.into_values());
+    ground.iter_mut().for_each(|s| *s = last(*s));
+    ground.sort_unstable();
+    ground.dedup();
+
+    let id_of = |n: &Node| n.name.strip_prefix("struct_")?.split('_').next()?.parse::<u32>().ok();
+    for scene in scenes {
+        let (gone, stay): (Vec<_>, Vec<_>) = std::mem::take(scene).into_iter().partition(|n| id_of(n).is_some_and(|id| into.contains_key(&id)));
+        *scene = stay;
+        let place: BTreeMap<u32, usize> = scene.iter().enumerate().filter_map(|(i, n)| Some((id_of(n)?, i))).collect();
+        for n in gone {
+            let id = last(id_of(&n).expect("solo las de una pieza"));
+            let host = &mut scene[place[&id]];
+            if n.name.ends_with("_col") {
+                let empty = Node::mesh("", Mesh::default());
+                let meshes = [std::mem::replace(host, empty), n].into_iter().flat_map(|n| n.mesh.into_iter().chain(n.children.into_iter().filter_map(|c| c.mesh)));
+                *host = col_node(id, meshes.collect());
+                continue;
+            }
+            for (mesh, color, glow) in n.colored {
+                match host.colored.iter_mut().find(|(m, c, g)| m.look == mesh.look && *c == color && *g == glow) {
+                    Some((m, ..)) => m.append(&mesh),
+                    None => host.colored.push((mesh, color, glow)),
+                }
+            }
+        }
+    }
+}
+
 fn col_node(id: u32, meshes: Vec<Mesh>) -> Node {
     if meshes.len() == 1 {
         return Node::mesh(
@@ -3786,6 +3925,36 @@ fn col_node(id: u32, meshes: Vec<Mesh>) -> Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Las casas grandes de la plaza, con menos piezas (v20): caben en los límites de `budgets.toml`, se ven igual que
+    /// antes y no queda nada suelto.
+    #[test]
+    fn joined_pieces_fit_the_budget_and_look_the_same() {
+        let mut seen = 0;
+        for d in std::fs::read_dir(city_proto::city::cities_dir().join("palma/parcels")).unwrap().flatten() {
+            let m = city_proto::ParcelManifest::from_toml(&std::fs::read_to_string(d.path().join("manifest.toml")).unwrap()).unwrap();
+            let city_proto::ManifestSource::Imported { seed, generator_version: 20, buildings, .. } = &m.source else { continue };
+            let (old, new) = (generate(*seed, 19, buildings), generate(*seed, 20, buildings));
+            let name = d.file_name();
+            assert!(new.nodes.len() * 10 < old.nodes.len() * 7, "{name:?}: de {} piezas a {}", old.nodes.len(), new.nodes.len());
+            fn all(n: &Node) -> usize {
+                n.mesh.iter().chain(n.colored.iter().map(|c| &c.0)).map(Mesh::triangles).sum::<usize>() + n.children.iter().map(all).sum::<usize>()
+            }
+            let count = |o: &Output, k: usize| o.scenes[k].iter().map(all).sum::<usize>();
+            // Por fuera, las mismas caras; las paredes chocan con la mitad.
+            assert_eq!([0, 1].map(|k| count(&old, k)), [0, 1].map(|k| count(&new, k)), "{name:?}");
+            assert!(count(&new, 4) < count(&old, 4), "{name:?}");
+            let ids: std::collections::BTreeSet<u32> = new.nodes.iter().map(|n| n.id).collect();
+            assert!(new.nodes.iter().flat_map(|n| &n.supports).all(|s| ids.contains(s)), "{name:?}: sostiene algo que no está");
+            for n in new.scenes.iter().flatten() {
+                if let Some(id) = n.name.strip_prefix("struct_").and_then(|x| x.split('_').next()?.parse::<u32>().ok()) {
+                    assert!(ids.contains(&id), "{name:?}: malla sin pieza, {}", n.name);
+                }
+            }
+            seen += 1;
+        }
+        assert_eq!(seen, 8);
+    }
 
     #[test]
     fn imported_building_is_deterministic_and_valid() {
@@ -3874,7 +4043,7 @@ mod tests {
         assert!(of(SLAB_IDS).len() >= 3 * 12, "celdas de suelo: {}", of(SLAB_IDS).len());
         assert!(!of(ROOF_IDS).is_empty());
         for n in of(SLAB_IDS) {
-            assert!(n.boxes[0][3] <= 5.01 && n.boxes[0][5] <= 5.01, "celda demasiado ancha: {:?}", n.boxes);
+            assert!(n.boxes.iter().all(|b| b[3] <= 6.01 && b[5] <= 6.01), "celda demasiado ancha: {:?}", n.boxes);
         }
         // Todo suelo se puede pisar con la vista: tiene cara de arriba.
         let mut floors = 0;
@@ -3926,11 +4095,13 @@ mod tests {
                     }
                     // El suelo de arriba llega hasta el borde del hueco.
                     let clear = if slab { ([run.x0 + 0.1, 0.1, run.z0 + 0.1], [run.x1 - 0.1, h + 1.9, run.z1 - 0.1]) } else { clear };
-                    let (Some(m), at) = (&n.mesh, n.translation.unwrap_or_default()) else { continue };
-                    let side = |k: usize, up: bool| m.positions.iter().map(|p| p[k] + at[k]).fold(if up { f32::MIN } else { f32::MAX }, if up { f32::max } else { f32::min });
-                    let hit = (0..3).all(|k| side(k, false) < clear.1[k] && side(k, true) > clear.0[k]);
-                    assert!(!hit, "{} corta la escalera (edificio {before})", n.name);
-                    checked += 1;
+                    let at = n.translation.unwrap_or_default();
+                    for m in n.mesh.iter().chain(n.children.iter().filter_map(|c| c.mesh.as_ref())) {
+                        let side = |k: usize, up: bool| m.positions.iter().map(|p| p[k] + at[k]).fold(if up { f32::MIN } else { f32::MAX }, if up { f32::max } else { f32::min });
+                        let hit = (0..3).all(|k| side(k, false) < clear.1[k] && side(k, true) > clear.0[k]);
+                        assert!(!hit, "{} corta la escalera (edificio {before})", n.name);
+                        checked += 1;
+                    }
                 }
             }
         }
