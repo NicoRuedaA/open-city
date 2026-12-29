@@ -17,6 +17,15 @@ const CAR_SIZE_M: Vec3 = Vec3::new(1.8, 0.6, 4.2);
 const BASE_DISTANCE_M: f32 = 6.0;
 /// FOV base en reposo (grados).
 const BASE_FOV_DEG: f32 = 58.0;
+/// Muelle vertical que absorbe badenes, saltos y aterrizajes (Hz y amortiguación).
+const VERTICAL_SPRING_HZ: f32 = 2.6;
+const VERTICAL_SPRING_DAMPING: f32 = 0.72;
+/// Retraso máximo del foco vertical respecto al coche (m) y salto que se engancha sin muelle.
+const MAX_VERTICAL_LAG_M: f32 = 0.85;
+const VERTICAL_SNAP_M: f32 = 3.0;
+/// Límites de la adaptación parcial a la pendiente del terreno y al cabeceo/balanceo del coche.
+const MAX_TILT_PITCH_RAD: f32 = 0.24;
+const MAX_TILT_ROLL_RAD: f32 = 0.14;
 
 /// Intensidad de la cámara de acción (Ajustes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -111,6 +120,16 @@ pub struct DriveCamInput {
     pub rpm: f32,
     pub nitro: bool,
     pub grounded: bool,
+    /// Altura del centro del chasis en el mundo (m): el muelle vertical absorbe badenes, saltos y aterrizajes.
+    pub car_y: f32,
+    /// Cabeceo del coche (rad; positivo morro arriba).
+    pub car_pitch_rad: f32,
+    /// Balanceo del coche (rad; positivo lado derecho arriba).
+    pub car_roll_rad: f32,
+    /// Pendiente del terreno bajo el coche en el sentido de avance (rad; positivo cuesta arriba).
+    pub ground_pitch_rad: f32,
+    /// Pendiente lateral del terreno (rad; positivo lado derecho arriba).
+    pub ground_roll_rad: f32,
     /// Tamaño del vehículo en metros (para escalar distancia y altura).
     pub size_m: Vec3,
     /// Órbita manual del ratón (rad) respecto a la cámara automática.
@@ -142,6 +161,11 @@ impl Default for DriveCamInput {
             rpm: 0.0,
             nitro: false,
             grounded: true,
+            car_y: 0.0,
+            car_pitch_rad: 0.0,
+            car_roll_rad: 0.0,
+            ground_pitch_rad: 0.0,
+            ground_roll_rad: 0.0,
             size_m: CAR_SIZE_M,
             orbit_yaw: 0.0,
             orbit_pitch: 0.0,
@@ -164,7 +188,9 @@ pub struct DriveCamFrame {
     pub roll: f32,
     /// Distancia al foco, ya con zoom aplicado (m).
     pub distance_m: f32,
-    /// Altura del foco sobre el centro del vehículo (m).
+    /// Altura absoluta del foco en el mundo (m): Y del coche suavizada por el muelle vertical + altura dinámica.
+    pub focus_y_m: f32,
+    /// Altura del foco sobre el centro del vehículo (m), incluyendo el retraso del muelle vertical.
     pub focus_height_m: f32,
     /// Desplazamiento lateral del foco sobre el eje derecho del coche (m).
     pub lateral_m: f32,
@@ -187,6 +213,7 @@ impl Default for DriveCamFrame {
             pitch: -0.135,
             roll: 0.0,
             distance_m: BASE_DISTANCE_M,
+            focus_y_m: 0.6,
             focus_height_m: 0.6,
             lateral_m: 0.0,
             fov_rad: BASE_FOV_DEG.to_radians(),
@@ -209,6 +236,7 @@ pub struct DriveCamera {
     roll: FloatSpring,
     lateral: FloatSpring,
     height: FloatSpring,
+    vertical: FloatSpring,
     brake: FloatSpring,
     push: FloatSpring,
     nitro: FloatSpring,
@@ -238,6 +266,7 @@ impl DriveCamera {
             roll: FloatSpring::new(0.0),
             lateral: FloatSpring::new(0.0),
             height: FloatSpring::new(0.6),
+            vertical: FloatSpring::new(0.0),
             brake: FloatSpring::new(0.0),
             push: FloatSpring::new(0.0),
             nitro: FloatSpring::new(0.0),
@@ -383,11 +412,20 @@ impl DriveCamera {
         let height_target =
             (base_height + gain * (0.04 - 0.14 * brake_v - 0.03 * push_v) + height_gear).max(0.3);
 
+        let ground_pitch = if input.grounded { input.ground_pitch_rad.clamp(-0.35, 0.35) } else { 0.0 };
+        let ground_roll = if input.grounded { input.ground_roll_rad.clamp(-0.35, 0.35) } else { 0.0 };
+        let car_pitch = input.car_pitch_rad.clamp(-0.5, 0.5);
+        let car_roll = input.car_roll_rad.clamp(-0.5, 0.5);
+        // Adaptación parcial: la cámara acompaña la cuesta y el cabeceo/balanceo del coche sin volcarse con él.
+        let tilt_pitch = (0.28 * ground_pitch + 0.20 * car_pitch).clamp(-MAX_TILT_PITCH_RAD, MAX_TILT_PITCH_RAD);
+        let tilt_roll = (0.16 * ground_roll + 0.22 * car_roll).clamp(-MAX_TILT_ROLL_RAD, MAX_TILT_ROLL_RAD);
+
         let base_pitch = -0.135 - extra_y * 0.08;
         let pitch_target = (base_pitch
             + gain * (0.025 * forward_ratio + 0.018 * push_v - 0.055 * brake_v)
-            + input.orbit_pitch)
-            .clamp(-1.1, 0.55);
+            + input.orbit_pitch
+            + tilt_pitch)
+            .clamp(-1.15, 0.65);
 
         let look_bias = (gain
             * (0.055 * input.steer.clamp(-1.0, 1.0) * (0.35 + 0.65 * forward_ratio)
@@ -399,8 +437,10 @@ impl DriveCamera {
         let lean = (input.steer.clamp(-1.0, 1.0) * 0.6
             + (input.slip_angle_rad / 0.6).clamp(-1.0, 1.0) * input.drift.clamp(0.0, 1.0) * 0.9)
             .clamp(-1.0, 1.0);
-        let roll_target =
-            (-gain * 2.4_f32.to_radians() * lean * (0.3 + 0.7 * forward_ratio)).clamp(-0.10, 0.10);
+        let roll_target = ((-gain * 2.4_f32.to_radians() * lean * (0.3 + 0.7 * forward_ratio))
+            .clamp(-0.10, 0.10)
+            + tilt_roll)
+            .clamp(-0.20, 0.20);
 
         let lat_target = (-gain
             * (0.20 * input.steer.clamp(-1.0, 1.0)
@@ -421,6 +461,7 @@ impl DriveCamera {
             self.roll.reset(roll_target);
             self.lateral.reset(lat_target);
             self.height.reset(height_target);
+            self.vertical.reset(input.car_y);
             self.yaw.reset(wrap_pi(yaw_target));
             self.initialized = true;
         } else {
@@ -434,15 +475,28 @@ impl DriveCamera {
             self.roll.step(roll_target, 2.8, 0.78, dt);
             self.lateral.step(lat_target, 2.6, 0.80, dt);
             self.height.step(height_target, 4.0, 0.85, dt);
+            // Muelle vertical independiente sobre la Y del coche: absorbe badenes y aterrizajes.
+            if (input.car_y - self.vertical.value).abs() > VERTICAL_SNAP_M {
+                self.vertical.reset(input.car_y);
+            } else {
+                self.vertical.step(input.car_y, VERTICAL_SPRING_HZ, VERTICAL_SPRING_DAMPING, dt);
+                let lag = (self.vertical.value - input.car_y).clamp(-MAX_VERTICAL_LAG_M, MAX_VERTICAL_LAG_M);
+                if (self.vertical.value - (input.car_y + lag)).abs() > 1e-6 {
+                    self.vertical.value = input.car_y + lag;
+                    self.vertical.velocity = 0.0;
+                }
+            }
         }
 
         let zoom = input.zoom.clamp(0.45, 2.0);
+        let focus_y = self.vertical.value + self.height.value;
         DriveCamFrame {
             yaw: wrap_pi(self.yaw.value + vib_yaw),
-            pitch: (self.pitch.value + vib_pitch + speed_vib_pitch).clamp(-1.2, 0.65),
-            roll: (self.roll.value + vib_roll + speed_vib_roll).clamp(-0.12, 0.12),
+            pitch: (self.pitch.value + vib_pitch + speed_vib_pitch).clamp(-1.25, 0.75),
+            roll: (self.roll.value + vib_roll + speed_vib_roll).clamp(-0.22, 0.22),
             distance_m: (self.distance.value * zoom).max(1.2),
-            focus_height_m: self.height.value,
+            focus_y_m: focus_y,
+            focus_height_m: focus_y - input.car_y,
             lateral_m: self.lateral.value,
             fov_rad: self.fov.value.clamp(45_f32.to_radians(), 96_f32.to_radians()),
             speed_ratio: forward_ratio,
@@ -735,4 +789,67 @@ mod tests {
         assert!((f_reset.yaw - 0.7).abs() < 0.02);
         assert_eq!(f_reset.gear_pulse, 0.0);
     }
+    #[test]
+    fn vertical_spring_absorbs_bumps_and_landings() {
+        let mut cam = DriveCamera::new();
+        let mut inp = DriveCamInput { speed_ms: 20.0, max_speed_ms: 56.0, throttle: 0.5, ..Default::default() };
+        let base = run(&mut cam, &mut inp, 1.0);
+        assert!((base.focus_y_m - base.focus_height_m).abs() < 1e-3);
+
+        // Bache: el coche sube 0,6 m de golpe; el foco se queda rezagado y luego alcanza.
+        inp.car_y = 0.6;
+        let bump = cam.step(&inp);
+        assert!(bump.focus_height_m < base.focus_height_m - 0.2, "retraso {}", bump.focus_height_m);
+        assert!(bump.focus_y_m < 0.6 + base.focus_height_m);
+        let settled = run(&mut cam, &mut inp, 1.6);
+        assert!((settled.focus_y_m - (0.6 + base.focus_height_m)).abs() < 0.06, "focus_y {}", settled.focus_y_m);
+
+        // Aterrizaje: baja 0,8 m de golpe; la cámara queda por encima y vuelve con muelle.
+        inp.car_y = -0.2;
+        let land = cam.step(&inp);
+        assert!(land.focus_height_m > settled.focus_height_m + 0.15, "aterrizaje {}", land.focus_height_m);
+        let after = run(&mut cam, &mut inp, 1.6);
+        assert!((after.focus_y_m - (-0.2 + base.focus_height_m)).abs() < 0.06, "focus_y {}", after.focus_y_m);
+
+        // El retraso nunca supera el tope y un teletransporte grande se engancha sin NaN.
+        inp.car_y = 4.0;
+        let tele = cam.step(&inp);
+        assert!(tele.focus_y_m.is_finite() && (tele.focus_y_m - (4.0 + base.focus_height_m)).abs() < 0.4);
+        inp.car_y = 0.0;
+        let back = cam.step(&inp);
+        assert!(back.focus_y_m.is_finite() && back.focus_height_m.is_finite());
+    }
+
+    #[test]
+    fn terrain_slope_and_car_tilt_partially_tilt_the_camera() {
+        let make = |gp: f32, gr: f32, cp: f32, cr: f32, grounded: bool| DriveCamInput {
+            speed_ms: 20.0,
+            max_speed_ms: 56.0,
+            throttle: 0.5,
+            grounded,
+            ground_pitch_rad: gp,
+            ground_roll_rad: gr,
+            car_pitch_rad: cp,
+            car_roll_rad: cr,
+            ..Default::default()
+        };
+        let measure = |mut inp: DriveCamInput| {
+            let mut cam = DriveCamera::new();
+            let _ = cam.step(&inp);
+            run(&mut cam, &mut inp, 1.5)
+        };
+        let flat = measure(make(0.0, 0.0, 0.0, 0.0, true));
+        let uphill = measure(make(0.25, 0.0, 0.12, 0.0, true));
+        assert!(uphill.pitch > flat.pitch + 0.06, "{} vs {}", uphill.pitch, flat.pitch);
+        assert!(uphill.pitch < flat.pitch + 0.25, "adaptación parcial: {}", uphill.pitch - flat.pitch);
+        let cross = measure(make(0.0, 0.2, 0.0, 0.08, true));
+        assert!(cross.roll > flat.roll + 0.03, "{} vs {}", cross.roll, flat.roll);
+        assert!(cross.roll < flat.roll + 0.16, "adaptación parcial: {}", cross.roll - flat.roll);
+        // En el aire la pendiente del terreno no cuenta; el cabeceo/balanceo del coche sí (parcial).
+        let air = measure(make(0.25, 0.2, 0.12, 0.08, false));
+        let car_only = measure(make(0.0, 0.0, 0.12, 0.08, true));
+        assert!((air.pitch - car_only.pitch).abs() < 0.03);
+        assert!((air.roll - car_only.roll).abs() < 0.03);
+    }
+
 }

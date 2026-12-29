@@ -78,6 +78,12 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
   acercamiento: abre la vista y acompaña el deslizamiento.
 - **Curvas y derrape**: yaw con retardo (inercia) y mirada sesgada hacia dirección/derrape, con
   `roll` y desplazamiento lateral acotados.
+- **Muelle vertical y relieve**: la Y del foco no va rígidamente pegada al coche: un `FloatSpring`
+  independiente (2,6 Hz, amortiguación 0,72, retraso máximo ±0,85 m) absorbe badenes, saltos y
+  aterrizajes, y se engancha sin muelle si el coche salta más de 3 m (teletransporte). La cámara
+  acompaña parcialmente la pendiente del terreno (`city::up`, ignorada en el aire) y el
+  cabeceo/balanceo del coche: pitch `0,28·pendiente + 0,20·coche`, roll
+  `0,16·pendiente + 0,22·coche`, con topes ±0,24 rad / ±0,14 rad para no volcarse con él.
 - **Cambio de marcha**: pulso de ~0,16–0,20 s con tirón de FOV/altura y vibración de pitch/roll
   escalada por RPM y carga; al subir y al bajar cambia de signo/duración. En `feel.rs` el mismo
   cambio dispara un pulso corto de haptics; a baja velocidad, marcha atrás o con `Sacudida`
@@ -85,10 +91,11 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
   blur radial y haptics de entrada).
 - **Rumor de velocidad**: microvibración continua por encima de ~80 km/h, solo con `grounded` y
   `Sacudida` activa.
-- **Integración** (`player.rs`): rama de conducción de `third_person_camera`; conserva órbita
-  manual con ratón (que vuelve sola tras ~0,85 s), zoom con rueda, colisión con `Obstacles::place`
-  y `see_through`. La cámara a pie/ADS no cambia. `dt` real acotado para no volverse gelatinosa
-  durante la cámara lenta `C`.
+- **Integración** (`player.rs`): rama de conducción de `third_person_camera`; pasa a `DriveCamera`
+  la altura, el cabeceo/balanceo del coche y la pendiente del terreno (`city::up`), y usa
+  `focus_y_m` como pivote vertical suavizado. Conserva órbita manual con ratón (que vuelve sola
+  tras ~0,85 s), zoom con rueda, colisión con `Obstacles::place` y `see_through`. La cámara a
+  pie/ADS no cambia. `dt` real acotado para no volverse gelatinosa durante la cámara lenta `C`.
 - **Ajustes**: `camara_accion` (Sí/No, por defecto Sí) y `camara_accion_intensidad`
   (`suave`/`normal`/`marcada`, por defecto `normal`) en `ajustes.json`; variables de arranque
   `OC_CAMARA_ACCION=0` y `OC_CAMARA_INTENSIDAD=...`. Con `OC_FEEL=0` o la cámara apagada se usa la

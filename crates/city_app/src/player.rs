@@ -404,6 +404,20 @@ pub fn third_person_camera(
             }
             let f = vt.rotation * Vec3::NEG_Z;
             let heading_yaw = (-f.x).atan2(-f.z);
+            let car_right = vt.rotation * Vec3::X;
+            let car_up = vt.rotation * Vec3::Y;
+            let car_pitch = f.y.atan2(f.x.hypot(f.z));
+            let car_roll = car_right.y.atan2(car_up.y);
+            let grounded = v.grounded.iter().any(|&g| g);
+            let (ground_pitch, ground_roll) = if grounded {
+                let n = crate::city::up(vt.translation);
+                let fwd_h = Vec3::new(-heading_yaw.sin(), 0.0, -heading_yaw.cos());
+                let right_h = Vec3::new(heading_yaw.cos(), 0.0, -heading_yaw.sin());
+                let ny = n.y.max(0.25);
+                ((-n.dot(fwd_h)).atan2(ny), (-n.dot(right_h)).atan2(ny))
+            } else {
+                (0.0, 0.0)
+            };
             let intent = aux.intents.get(target_e).ok();
             let (throttle, steer) = intent.map_or((0.0, 0.0), |i| (i.throttle.clamp(-1.0, 1.0), i.steer.clamp(-1.0, 1.0)));
             let handbrake = intent.is_some_and(|i| i.handbrake);
@@ -430,7 +444,12 @@ pub fn third_person_camera(
                 gear: v.gear,
                 rpm: v.rpm,
                 nitro: v.nitro_on,
-                grounded: v.grounded.iter().any(|&g| g),
+                grounded,
+                car_y: vt.translation.y,
+                car_pitch_rad: car_pitch,
+                car_roll_rad: car_roll,
+                ground_pitch_rad: ground_pitch,
+                ground_roll_rad: ground_roll,
                 size_m: spec.size_m,
                 orbit_yaw: rig.orbit_yaw,
                 orbit_pitch: rig.orbit_pitch,
@@ -443,7 +462,7 @@ pub fn third_person_camera(
             c.yaw = frame.yaw;
             c.pitch = frame.pitch;
             let right = Vec3::new(heading_yaw.cos(), 0.0, -heading_yaw.sin());
-            let focus = vt.translation + Vec3::Y * frame.focus_height_m + right * frame.lateral_m;
+            let focus = Vec3::new(vt.translation.x, frame.focus_y_m, vt.translation.z) + right * frame.lateral_m;
             let rot = Quat::from_euler(EulerRot::YXZ, frame.yaw, frame.pitch, frame.roll);
             let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
             let at = obstacles.place(focus, focus, rot, frame.distance_m, dt_real, &mut rig.reach, &filter);
