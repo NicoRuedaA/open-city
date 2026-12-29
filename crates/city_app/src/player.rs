@@ -14,6 +14,7 @@ use bevy::camera::primitives::Aabb;
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use city_feel::FloatSpring;
 use city_physics::character::{MoveIntent, PlayerCharacter, FLOAT_HEIGHT_M, FOLIAGE};
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{PortalPart, PortalPartKind, ViewerPos};
@@ -31,6 +32,16 @@ pub const CAM_DISTANCE_VEHICLE_M: f32 = 6.0;
 /// adelanta el coche con el nitro (m).
 const CAM_PITCH_DRIVE: f32 = -0.13;
 const CAM_NITRO_M: f32 = 1.4;
+
+/// Muelles de la transición de apuntado de la cámara: FOV, distancia y hombro.
+#[derive(Default)]
+pub struct AimCameraSprings {
+    ready: bool,
+    fov: FloatSpring,
+    distance: FloatSpring,
+    shoulder_x: FloatSpring,
+    shoulder_y: FloatSpring,
+}
 
 /// Vehículo que conduce el jugador (`None` = a pie).
 pub use car_effects::Driving;
@@ -295,7 +306,7 @@ pub fn third_person_camera(
     vehicles: Query<(&Transform, &VehicleSpec, &Vehicle), Without<MainCamera>>,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
     time: Res<Time>,
-    mut smooth: Local<Option<(f32, Vec3)>>,
+    mut springs: Local<AimCameraSprings>,
 ) {
     if *mode != CameraMode::ThirdPerson {
         return;
@@ -351,22 +362,18 @@ pub fn third_person_camera(
         c.yaw -= turn.x;
         c.pitch = (c.pitch - turn.y).clamp(-1.2, 0.9);
     }
-    // Apuntado: cámara al hombro derecho y FOV más cerrado.
-    if let Projection::Perspective(p) = &mut *proj {
-        let want = if launcher_aim {
-            0.90
-        } else if aiming.0 {
-            0.80
-        } else {
-            // Al volante se abre con la velocidad: se nota lo rápido que se va.
-            let fast = driving.0.and_then(|v| vehicles.get(v).ok()).map_or(0.0, |(_, _, v)| (v.speed_ms.abs() - 14.0) / 36.0 + if v.nitro_on { 0.45 } else { 0.0 });
-            std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.3)
-        };
-        p.fov += (want - p.fov) * (1.0 - (-time.delta_secs() * 10.0).exp());
-    }
-    let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
-    // Transición suave al apuntar: distancia y hombro interpolan en vez
-    // de saltar (el FOV ya interpolaba).
+    // Apuntado: cámara al hombro derecho y FOV más cerrado. La transición
+    // (FOV, distancia y hombro) la mueve un muelle amortiguado de `city_feel`:
+    // se pasa un poco del objetivo al entrar y al salir, y se asienta.
+    let want_fov = if launcher_aim {
+        0.90
+    } else if aiming.0 {
+        0.80
+    } else {
+        // Al volante se abre con la velocidad: se nota lo rápido que se va.
+        let fast = driving.0.and_then(|v| vehicles.get(v).ok()).map_or(0.0, |(_, _, v)| (v.speed_ms.abs() - 14.0) / 36.0 + if v.nitro_on { 0.45 } else { 0.0 });
+        std::f32::consts::FRAC_PI_3 + 0.28 * fast.clamp(0.0, 1.3)
+    };
     let shoulder_want = if launcher_aim {
         Vec3::new(0.85, 0.12, 0.0)
     } else if aiming.0 && driving.0.is_none() {
@@ -374,16 +381,28 @@ pub fn third_person_camera(
     } else {
         Vec3::ZERO
     };
-    let (dist_now, shoulder_now) = smooth.get_or_insert((distance, shoulder_want));
-    // Al volante, más lento: con el nitro el coche se escapa y luego se le alcanza.
-    let k = 1.0 - (-time.delta_secs() * if driving.0.is_some() { 3.0 } else { 9.0 }).exp();
-    *dist_now += (distance - *dist_now) * k;
-    *shoulder_now = shoulder_now.lerp(shoulder_want, k);
-    let shoulder = rot * *shoulder_now;
-    let distance = *dist_now;
+    let cur_fov = if let Projection::Perspective(p) = &*proj { p.fov } else { 1.0 };
+    if !springs.ready {
+        springs.ready = true;
+        springs.fov.set(cur_fov);
+        springs.distance.set(distance);
+        springs.shoulder_x.set(shoulder_want.x);
+        springs.shoulder_y.set(shoulder_want.y);
+    }
+    let dt = time.delta_secs();
+    let (hz, damping) = (crate::weapon::AIM_SPRING_HZ, crate::weapon::AIM_SPRING_DAMPING);
+    let fov_now = springs.fov.step(want_fov, hz, damping, dt);
+    if let Projection::Perspective(p) = &mut *proj {
+        p.fov = fov_now;
+    }
+    let dist_now = springs.distance.step(distance, hz, damping, dt);
+    let sx = springs.shoulder_x.step(shoulder_want.x, hz, damping, dt);
+    let sy = springs.shoulder_y.step(shoulder_want.y, hz, damping, dt);
+    let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
+    let shoulder = rot * Vec3::new(sx, sy, 0.0);
     let head = target_pos + Vec3::Y * CAM_TARGET_OFFSET_M;
     let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
-    let at = obstacles.place(head, head + shoulder, rot, distance, time.delta_secs(), &mut reach, &filter);
+    let at = obstacles.place(head, head + shoulder, rot, dist_now, dt, &mut reach, &filter);
     *t = Transform::from_translation(at).with_rotation(rot);
 }
 

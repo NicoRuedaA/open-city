@@ -90,6 +90,9 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
 - Retroceso del arma: muelles `FloatSpring` de empuje en Z y subida de boca sobre el modelo del arma
   y las manos (por IK). Dispersión de ráfaga opcional (`FeelBloom`, máximo 1,6° en disco, decae rápido;
   `OC_FEEL_BLOOM=0` la apaga).
+- Apuntado (ADS): el peso del arma y la transición de cámara (FOV, distancia y hombro) los mueve un
+  `FloatSpring` (5 Hz, amortiguación 0,7), con un ligero rebote al entrar y al salir en vez de una
+  interpolación lineal.
 - Conducción: golpe de nitro al arrancar (FOV + blur radial breve), microimpulso de cambio de marcha,
   vibración leve de neumáticos en derrape (`drift`), compresión de suspensión al aterrizar de un salto
   (con `grounded` y velocidad vertical), golpes/baches (`Bump`) y pulso de entrada de la cámara lenta `C`

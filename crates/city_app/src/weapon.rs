@@ -38,6 +38,7 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use city_feel::FloatSpring;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
 use crate::pedestrian::Pedestrian;
 use crate::people::PlayerHurt;
@@ -271,10 +272,14 @@ impl WeaponKind {
 /// Arma equipada y estado del agarre que consume el IK en PostUpdate:
 /// objetivos de mano y direcciones en espacio de la raíz visual, con
 /// pesos suavizados de apuntado y de agarre (transición al cambiar).
+/// Muelle del apuntado (peso del arma y transición de cámara).
+pub(crate) const AIM_SPRING_HZ: f32 = 5.0;
+pub(crate) const AIM_SPRING_DAMPING: f32 = 0.7;
+
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct GripState {
     pub kind: WeaponKind,
-    aim_weight: f32,
+    aim_spring: FloatSpring,
     grip_weight: f32,
     grips: [Vec3; 2],
     hand_dirs: [Vec3; 2],
@@ -314,7 +319,7 @@ impl Default for GripState {
             .unwrap_or(WeaponKind::Launcher);
         Self {
             kind,
-            aim_weight: 0.0,
+            aim_spring: FloatSpring::new(0.0),
             grip_weight: 0.0,
             grips: [Vec3::ZERO; 2],
             hand_dirs: [Vec3::NEG_Z; 2],
@@ -789,7 +794,7 @@ fn update_aiming(
     // Pesos suavizados: apuntado (reposo→hombro) y agarre (al cambiar).
     let dt = time.delta_secs().min(0.05);
     let aim_target = if aiming.0 { 1.0 } else { 0.0 };
-    grip.aim_weight += (aim_target - grip.aim_weight) * (1.0 - (-dt * 9.0).exp());
+    grip.aim_spring.step(aim_target, AIM_SPRING_HZ, AIM_SPRING_DAMPING, dt);
     let held = if grip.unarmed { 0.0 } else { 1.0 };
     grip.grip_weight += (held - grip.grip_weight) * (1.0 - (-dt * 7.0).exp());
     let pitch = cam.single().map(|c| c.pitch).unwrap_or(0.0);
@@ -1694,7 +1699,7 @@ fn carried(grip: &mut GripState, body: &Body, run: f32, dt: f32) -> (Vec3, Quat)
     let k = 1.0 - (-dt * 26.0).exp();
     let (pos, rot) = grip.carry.map_or((pos, rot), |(p, r)| (p.lerp(pos, k), r.slerp(rot, k)));
     grip.carry = Some((pos, rot));
-    grip.loose = if kind == WeaponKind::Pistol { run * (1.0 - grip.aim_weight) } else { 0.0 };
+    grip.loose = if kind == WeaponKind::Pistol { run * (1.0 - grip.aim_spring.value) } else { 0.0 };
     let (way, up) = body.hand(0);
     // El arma respecto a la mano es la inversa de la mano respecto al arma.
     let in_hand = facing(way, up) * facing(kind.hand_dirs()[0], kind.hand_ups()[0]).inverse();
@@ -1732,7 +1737,7 @@ fn apply_grips(
     // Al apuntar el arma no se tuerce con el pecho: solo sigue al hombro.
     grip.sway = grip.sway.lerp(away, 1.0 - (-dt * 22.0).exp());
     let (carry_pos, carry_rot) = carried(&mut grip, &body, avatar.running(), dt);
-    let (kind, w) = (grip.kind, grip.aim_weight);
+    let (kind, w) = (grip.kind, grip.aim_spring.value);
     let pos = carry_pos.lerp(kind.aimed(grip.paunch, grip.pitch) + grip.sway, w);
     let rot = carry_rot.slerp(Quat::from_rotation_x(grip.pitch), w);
     // Muelles de game feel en el arma (y las manos por IK): empuje hacia atrás (+Z local) y subida de boca.
@@ -1785,18 +1790,19 @@ pub struct Sidearm {
 
 impl Sidearm {
     pub fn new(feet_y: f32, paunch: f32) -> Self {
-        let grip = GripState { kind: WeaponKind::Pistol, aim_weight: 0.0, grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2], hand_ups: [Vec3::Y; 2], loose: 0.0, carry: None, pitch: 0.0, paunch, sway: Vec3::ZERO, tip: Vec3::ZERO, demo: false, unarmed: false, stowed: false, open: false };
+        let grip = GripState { kind: WeaponKind::Pistol, aim_spring: FloatSpring::new(0.0), grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2], hand_ups: [Vec3::Y; 2], loose: 0.0, carry: None, pitch: 0.0, paunch, sway: Vec3::ZERO, tip: Vec3::ZERO, demo: false, unarmed: false, stowed: false, open: false };
         Self { drawn: false, aim: false, pitch: 0.0, recoil: 0.0, feet_y, grip, group: None }
     }
     #[cfg(test)]
     pub fn aiming(feet_y: f32) -> Self {
         let mut arm = Self::new(feet_y, 0.0);
-        (arm.drawn, arm.aim, arm.grip.aim_weight) = (true, true, 1.0);
+        (arm.drawn, arm.aim) = (true, true);
+        arm.grip.aim_spring.set(1.0);
         arm
     }
     /// Con el arma ya levantada.
     pub fn raised(&self) -> bool {
-        self.aim && self.grip.aim_weight > 0.9
+        self.aim && self.grip.aim_spring.value > 0.9
     }
     pub fn kick(&mut self) {
         self.recoil = 1.0;
@@ -1827,7 +1833,8 @@ fn hold_sidearms(
         let held = arm.drawn && !down;
         let ease = |now: f32, to: f32, k: f32| now + (to - now) * (1.0 - (-dt * k).exp());
         arm.grip.grip_weight = if down { 0.0 } else { ease(arm.grip.grip_weight, held as u8 as f32, 6.0) };
-        arm.grip.aim_weight = ease(arm.grip.aim_weight, (held && arm.aim) as u8 as f32, 7.0);
+        let aim_target = (held && arm.aim) as u8 as f32;
+        arm.grip.aim_spring.step(aim_target, AIM_SPRING_HZ, AIM_SPRING_DAMPING, dt);
         let group = match arm.group {
             Some(g) => g,
             None if held => {
@@ -1850,7 +1857,7 @@ fn hold_sidearms(
             continue;
         }
         let Some(body) = Body::read(e, (arm.feet_y, Quat::IDENTITY), &children, &names, &transforms) else { continue };
-        let w = arm.grip.aim_weight;
+        let w = arm.grip.aim_spring.value;
         // Con los hombros: quien corre va echado hacia delante, y quien es bajo
         // los tiene más abajo. Si no, la pistola le quedaría contra la cara.
         let middle = body.between_shoulders();
@@ -1969,7 +1976,7 @@ fn pose_arms(
         WeaponKind::Pistol => grip.paunch > REACH_AROUND,
         WeaponKind::Rifle => false,
     };
-    let hold = [both, if one_handed { both * grip.aim_weight } else { both * (1.0 - grip.loose) }];
+    let hold = [both, if one_handed { both * grip.aim_spring.value } else { both * (1.0 - grip.loose) }];
 
     // Primera pasada inmutable: geometría actual y rotaciones deseadas.
     struct Solved {
@@ -2213,5 +2220,23 @@ mod tests {
             assert!((twist_about(Quat::from_rotation_z(angle), Vec3::Z) - angle).abs() < 1e-5);
             assert!(twist_about(Quat::from_rotation_x(angle), Vec3::Z).abs() < 1e-5);
         }
+    }
+
+    #[test]
+    fn aiming_follows_a_spring_curve_and_settles() {
+        let dt = 1.0 / 60.0;
+        let mut aim = FloatSpring::new(0.0);
+        let mut max = 0.0_f32;
+        for _ in 0..60 {
+            max = max.max(aim.step(1.0, AIM_SPRING_HZ, AIM_SPRING_DAMPING, dt));
+        }
+        assert!(max > 1.01, "el apuntado se pasa un poco del objetivo: {max}");
+        assert!((aim.value - 1.0).abs() < 0.01, "y se asienta: {}", aim.value);
+        let mut min = 2.0_f32;
+        for _ in 0..60 {
+            min = min.min(aim.step(0.0, AIM_SPRING_HZ, AIM_SPRING_DAMPING, dt));
+        }
+        assert!(min < -0.01, "al soltar también rebota un poco: {min}");
+        assert!(aim.value.abs() < 0.01, "y vuelve al reposo: {}", aim.value);
     }
 }
