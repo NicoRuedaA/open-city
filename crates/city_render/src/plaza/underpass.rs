@@ -80,8 +80,9 @@ fn skin(part: Part, dry: bool) -> (Skin, f32) {
 
 pub(super) fn underpasses(b: &mut Builder) {
     let city = b.city;
-    for (tunnel, plan) in city.tunnels.iter().zip(&city.file.underpasses) {
-        let surface = |x: f32, z: f32| city.relief.as_ref().map_or(0.0, |r| r.height(x, z));
+    let by_hand = city.file.underpasses.len();
+    for (n, tunnel) in city.tunnels.iter().enumerate() {
+        let surface = |x: f32, z: f32| city.surface(x, z);
         let mut sheets: BTreeMap<Skin, Sheet> = BTreeMap::new();
         for s in tunnel.solids(surface) {
             let c = s.corners.map(Vec3::from);
@@ -100,7 +101,9 @@ pub(super) fn underpasses(b: &mut Builder) {
         // Los carriles que pasan por él, para pintar la raya entre ellos.
         let below = city.zones.iter().filter_map(|z| z.streets.as_ref()).flat_map(|m| &m.streets).find(|s| s.below);
         let lanes: &[f32] = below.map_or(&[], |s| &s.lanes);
-        paint(tunnel, lanes).spawn(b, "rayas del paso inferior", b.pal.pintura[0].clone());
+        // Los del municipio son de un solo sentido, con dos carriles y sin barrera en medio.
+        let paint = if n < by_hand { paint(tunnel, lanes, true) } else { paint(tunnel, &[0.0, 0.0], false) };
+        paint.spawn(b, "rayas del paso inferior", b.pal.pintura[0].clone());
         let concrete = tex_mat(b.materials, b.assets, "acera_gris", Vec2::splat(0.5), Color::srgb(0.80, 0.79, 0.77));
         let ceiling = mat(b.materials, 0.72, 0.72, 0.70, 0.9);
         let dry_road = ktx_mat(b.materials, b.assets, "asfalto", 1.0, Color::srgb(0.88, 0.88, 0.89));
@@ -114,7 +117,7 @@ pub(super) fn underpasses(b: &mut Builder) {
             };
             sheet.spawn(b, name, material);
         }
-        lights(b, tunnel, plan.clearance);
+        lights(b, tunnel, tunnel.plan.clearance);
     }
 }
 
@@ -131,14 +134,14 @@ fn strip(sheet: &mut Sheet, t: &Tunnel, i: usize, [a, b]: [f32; 2], [from, to]: 
 }
 
 /// Bordes de la calzada, línea junto a la barrera y raya discontinua entre los dos carriles.
-fn paint(t: &Tunnel, lanes: &[f32]) -> Sheet {
+fn paint(t: &Tunnel, lanes: &[f32], middle: bool) -> Sheet {
     let mut out = Sheet::default();
     let edge = t.plan.half_width - t.plan.walkway - 0.25;
     for i in t.sections() {
         let ([x0, z0, _], [x1, z1, _]) = (t.plan.axis[i], t.plan.axis[i + 1]);
         let len = (x1 - x0).hypot(z1 - z0);
         for side in [-1.0f32, 1.0] {
-            for off in [edge, 0.75] {
+            for off in [edge, 0.75].into_iter().take(1 + middle as usize) {
                 strip(&mut out, t, i, [side * off - 0.06, side * off + 0.06], [0.0, 1.0]);
             }
             for w in lanes.windows(2) {

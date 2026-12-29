@@ -50,9 +50,32 @@ pub struct ParcelLayerRoot {
     pub layer: ParcelLayer,
 }
 
-/// La instancia del `.glb` está completa (la inserta `city_app` al recibir `WorldInstanceReady`).
+/// La instancia del `.glb` está completa (la inserta `city_app` al poner su última pieza).
 #[derive(Component, Debug, Default)]
 pub struct LayerReady;
+
+/// Trozo de una capa que entró repartida en varios. Comparte edificio y capa con la raíz de la capa,
+/// que no lo lleva y es la última en estar lista.
+#[derive(Component, Debug, Default)]
+pub struct LayerPart;
+
+/// Lo que puede entrar en un fotograma: piezas de edificios y tiempo para unir sus fachadas.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct Pace {
+    pub pieces: usize,
+    pub join: std::time::Duration,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self { pieces: 400, join: std::time::Duration::from_micros(1500) }
+    }
+}
+
+impl Pace {
+    /// Con el juego tapado por la pantalla de carga nadie nota los tirones.
+    pub const HIDDEN: Self = Self { pieces: 6000, join: std::time::Duration::from_millis(20) };
+}
 
 /// Ya etiquetada.
 #[derive(Component, Debug, Default)]

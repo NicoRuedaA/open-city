@@ -1,16 +1,19 @@
 //! Integración con Avian3D 0.8.0 (documento 02 §4).
 
+mod body_size;
 pub mod character;
 pub mod debris;
 pub mod fracture;
 mod still;
 
+pub use body_size::physics_plugins;
 pub use car_driving::{tuning, vehicle};
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_proto::relief::Relief;
 use city_proto::rooms::Room;
+use city_proto::territory::Territory;
 use city_proto::underpass::{carve, Tunnel};
 use city_stream::{door_open, CollapseFxSet, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
@@ -79,10 +82,24 @@ const GROUND_BOTTOM_M: f32 = -60.0;
 /// se entra y sus huecos (contorno y altura del fondo).
 /// Sin cuestas: cuatro losas alrededor de los huecos y, en medio, un prisma por trozo.
 pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) {
+    spawn_ground_within(commands, relief, tunnels, rooms, hollows, None);
+}
+
+/// Igual. Con un municipio alrededor (`outskirts`), que puede tener sus propios túneles, la losa del fondo va por debajo de todo él.
+pub fn spawn_ground_within(commands: &mut Commands, relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)], outskirts: Option<&Territory>) {
     use city_sim::hollow::{bounds, cut, frame, triangles};
     if let Some(relief) = relief {
+        let (tunnels, away): (Vec<Tunnel>, Vec<Tunnel>) = tunnels.iter().cloned().partition(|t| outskirts.is_none() || t.plan.axis.first().is_some_and(|p| relief.contains(p[0], p[1])));
+        let tunnels = tunnels.as_slice();
+        for t in away {
+            commands.spawn(underpass(&|x, z| outskirts.map_or(0.0, |o| o.height(x, z)), &t));
+        }
         commands.spawn((hills(relief, tunnels, rooms, hollows), Pits(hollows.to_vec())));
-        commands.spawn(bedrock(relief, tunnels, hollows));
+        if outskirts.is_some() {
+            commands.spawn(deep_bedrock());
+        } else {
+            commands.spawn(bedrock(relief, tunnels, hollows));
+        }
         for pit in pits(relief, hollows) {
             commands.spawn(pit);
         }
@@ -90,7 +107,7 @@ pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, tunnels: &
             commands.spawn(rim);
         }
         for tunnel in tunnels {
-            commands.spawn(underpass(relief, tunnel));
+            commands.spawn(underpass(&|x, z| relief.height(x, z), tunnel));
         }
         return;
     }
@@ -229,8 +246,8 @@ pub fn pits(relief: &Relief, hollows: &[(Vec<Vec2>, f32)]) -> Vec<impl Bundle + 
 }
 
 /// Calzada, muros y techo de un paso inferior.
-pub fn underpass(relief: &Relief, tunnel: &Tunnel) -> impl Bundle {
-    let parts = tunnel.solids(|x, z| relief.height(x, z)).into_iter();
+pub fn underpass(surface: &dyn Fn(f32, f32) -> f32, tunnel: &Tunnel) -> impl Bundle + use<> {
+    let parts = tunnel.solids(surface).into_iter();
     let hulls = parts.filter_map(|s| Some((Vec3::ZERO, Quat::IDENTITY, Collider::convex_hull(&s.corners.map(Vec3::from))?))).collect();
     (Name::new("paso inferior"), RigidBody::Static, Collider::compound(hulls))
 }
@@ -241,19 +258,66 @@ pub fn bedrock(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]
     (Name::new("fondo"), RigidBody::Static, Collider::cuboid(4000.0, 60.0, 4000.0), Transform::from_xyz(0.0, lowest - 32.0, 0.0))
 }
 
+/// El municipio de alrededor: su suelo se va poniendo y quitando por teselas ([`tile_ground`]).
+#[derive(Resource, Clone)]
+pub struct Outskirts(pub std::sync::Arc<Territory>);
+
+/// El suelo de una tesela, con el origen en su esquina: los mismos triángulos que se dibujan.
+pub fn tile_ground(relief: &Relief) -> (Collider, Vec3) {
+    use avian3d::parry::{math::Vector, shape::{HeightField, HeightFieldFlags, SharedShape}, utils::Array2};
+    let (w, h) = relief.size();
+    let heights = (0..w).flat_map(|j| relief.heights.iter().map(move |row| row[j])).collect();
+    let [x0, z0, x1, z1] = relief.rect();
+    let field = HeightField::with_flags(Array2::new(h, w, heights), Vector::new(x1 - x0, 1.0, z1 - z0), HeightFieldFlags::FIX_INTERNAL_EDGES);
+    (Collider::from(SharedShape::new(field)), Vec3::new((x1 - x0) / 2.0, 0.0, (z1 - z0) / 2.0))
+}
+
+/// Lámina de triángulos; `None` si no queda ninguno que sirva.
+pub fn sheet(points: Vec<Vec3>, mut faces: Vec<[u32; 3]>) -> Option<Collider> {
+    faces.retain(|f| {
+        let [a, b, c] = f.map(|i| points[i as usize]);
+        (b - a).cross(c - a).length_squared() > 1e-8
+    });
+    if faces.is_empty() {
+        return None;
+    }
+    Collider::try_trimesh_with_config(points, faces, TrimeshFlags::FIX_INTERNAL_EDGES).ok()
+}
+
+/// Piezas macizas, cada una por sus ocho esquinas, en un solo cuerpo.
+pub fn solid_blocks(blocks: &[[Vec3; 8]]) -> Option<Collider> {
+    let hulls: Vec<_> = blocks.iter().filter_map(|b| Some((Vec3::ZERO, Quat::IDENTITY, Collider::convex_hull(b)?))).collect();
+    (!hulls.is_empty()).then(|| Collider::compound(hulls))
+}
+
+/// Losa bajo todo el municipio, por si algo cae donde aún no se ha puesto el suelo.
+pub fn deep_bedrock() -> impl Bundle {
+    (Name::new("fondo"), RigidBody::Static, Collider::cuboid(40_000.0, 60.0, 40_000.0), Transform::from_xyz(0.0, -90.0, 0.0))
+}
+
 /// Más hondo que esto (m) no se queda nada que se apoye en el suelo.
 const SUNK_M: f32 = 1.5;
 
 /// El relieve es una lámina sin grosor, no una losa: lo que la atraviese de un golpe muy fuerte
 /// vuelve arriba. Dentro de un paso inferior, el suelo es su calzada.
-fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, mut bodies: Query<(&RigidBody, &mut Position, &mut LinearVelocity), Without<Sleeping>>, mut tick: Local<u32>) {
+fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, outskirts: Option<Res<Outskirts>>, mut bodies: Query<(&RigidBody, &mut Position, &mut LinearVelocity), Without<Sleeping>>, mut tick: Local<u32>) {
     *tick += 1;
     if !tick.is_multiple_of(16) {
         return;
     }
     let Ok((Hills(relief, tunnels, rooms), pits)) = hills.single() else { return };
     for (body, mut at, mut v) in &mut bodies {
-        if *body != RigidBody::Dynamic || !relief.contains(at.x, at.z) {
+        if *body != RigidBody::Dynamic {
+            continue;
+        }
+        if !relief.contains(at.x, at.z) {
+            let Some(o) = outskirts.as_ref().map(|o| &o.0) else { continue };
+            let dip = o.tunnels.iter().find_map(|t| t.dip(at.x, at.z)).filter(|d| d.ceiling.is_none_or(|c| at.y < c));
+            let ground = dip.map_or_else(|| o.height(at.x, at.z), |d| d.floor);
+            if at.y < ground - SUNK_M {
+                at.y = ground + 0.6;
+                v.0 = Vec3::ZERO;
+            }
             continue;
         }
         let dip = tunnels.iter().find_map(|t| t.dip(at.x, at.z)).filter(|d| d.ceiling.is_none_or(|c| at.y < c));
@@ -428,7 +492,7 @@ mod tests {
     fn an_underpass_opens_the_ground_only_on_its_ramps() {
         let (relief, tunnels) = tunnel();
         let mut app = physics();
-        let pieces = [app.world_mut().spawn(hills(&relief, &tunnels, &[], &[])).id(), app.world_mut().spawn(rim(&relief, &tunnels, &[], &[]).unwrap()).id(), app.world_mut().spawn(underpass(&relief, &tunnels[0])).id()];
+        let pieces = [app.world_mut().spawn(hills(&relief, &tunnels, &[], &[])).id(), app.world_mut().spawn(rim(&relief, &tunnels, &[], &[]).unwrap()).id(), app.world_mut().spawn(underpass(&|x, z| relief.height(x, z), &tunnels[0])).id()];
         let shapes = pieces.map(|e| (*app.world().get::<Transform>(e).unwrap(), app.world().get::<Collider>(e).unwrap().clone()));
         let below = |x: f32, y: f32, z: f32| {
             let hits = shapes.iter().filter_map(|(tf, c)| c.cast_ray(tf.translation, tf.rotation, Vec3::new(x, y, z), Vec3::NEG_Y, 60.0, true));
@@ -469,7 +533,7 @@ mod tests {
         app.world_mut().spawn(hills(&relief, &tunnels, &[], &[]));
         app.world_mut().spawn(bedrock(&relief, &tunnels, &[]));
         app.world_mut().spawn(rim(&relief, &tunnels, &[], &[]).unwrap());
-        app.world_mut().spawn(underpass(&relief, &tunnels[0]));
+        app.world_mut().spawn(underpass(&|x, z| relief.height(x, z), &tunnels[0]));
         let mut drop = |x: f32, y: f32, z: f32| app.world_mut().spawn((RigidBody::Dynamic, Collider::cuboid(0.6, 0.3, 0.4), Friction::new(0.95), Transform::from_xyz(x, y, z))).id();
         let cases = [(drop(80.0, -4.0, 25.0), -6.0), (drop(80.0, 2.5, 25.0), relief.height(80.0, 25.0)), (drop(78.0, -8.5, 30.0), -6.0), (drop(70.0, 4.0, 5.0), relief.height(70.0, 5.0)), (drop(30.0, 1.0, 2.0), -3.0), (drop(30.0, -5.5, 2.0), -3.0), (drop(30.0, -4.0, 12.0), 0.0)];
         for _ in 0..64 * 4 {

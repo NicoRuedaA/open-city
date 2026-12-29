@@ -1,6 +1,6 @@
 # Open City Palma: historial del proyecto y guía para rehacer otra ciudad
 
-Fecha: 28/12/2026
+Fecha: 29/12/2026
 
 ## Índice
 1. [Objeto, alcance y fuentes](#1-objeto-alcance-y-fuentes)
@@ -17,9 +17,9 @@ Fecha: 28/12/2026
 
 ## 1. Objeto, alcance y fuentes
 
-Este documento recoge cómo se generó Palma en Open City entre el 18 y el 28 de diciembre de 2026, qué se cambió, qué se descartó y por qué. Sirve de referencia a quien rehaga su ciudad, para que parta de lo ya aprendido y devuelva sus mejoras.
+Este documento recoge cómo se generó Palma en Open City entre el 18 y el 29 de diciembre de 2026, qué se cambió, qué se descartó y por qué. Sirve de referencia a quien rehaga su ciudad, para que parta de lo ya aprendido y devuelva sus mejoras.
 
-**Qué es Open City.** Un juego de mundo abierto en Rust y Bevy 0.20.1, con física Avian 0.8.0. Se entra en edificios y se pueden derribar. «Palma» es la Plaça d'Espanya y su entorno, no la ciudad entera.
+**Qué es Open City.** Un juego de mundo abierto en Rust y Bevy 0.20.1, con física Avian 0.8.0. Se entra en edificios y se pueden derribar. «Palma» fue hasta el 28/12 la Plaça d'Espanya y su entorno; desde el 29/12 es el término municipal en la isla de Mallorca, con la plaza dibujada a mano en el centro.
 
 **Fuentes leídas**
 
@@ -39,7 +39,33 @@ Este documento recoge cómo se generó Palma en Open City entre el 18 y el 28 de
 
 ## 2. Estado actual de Palma
 
-Palma es hoy una carpeta de datos, `ciudades/palma`, que el juego abre sin programar. Ocupa 135 MB y cubre dos cuadrados de 256 × 256 m: la plaza, dibujada a mano, y un barrio en cuadrícula al oeste.
+Palma es una carpeta de datos, `ciudades/palma`, con dos partes: lo dibujado a mano y el municipio, que escribe un programa con datos oficiales.
+
+> **El municipio se ha probado en marcha** el 29/12 en Linux, con una RTX 4060, con pruebas automáticas y capturas. Pasan las pruebas de todo el proyecto. Con calidad alta pasa de 60 fps en cuatro de los siete sitios medidos al ir deprisa; los otros tres solo lo consiguen con calidad media (apartado 10).
+
+### 2.1 El municipio
+
+| Elemento | Cantidad |
+| --- | --- |
+| Teselas de 256 × 256 m | 3.560, de ellas 320 de Cabrera |
+| Edificios del Catastro | 56.444. En 44.877 se puede entrar; en las naves, las ruinas y los de más de 60 m de lado, no |
+| Tramos de calle con tráfico, nudos y semáforos | 10.361, 7.690 y 282 |
+| Puentes y túneles | 104 tableros con 261 pilas, y 2 túneles |
+| Edificios con dibujo propio | Catedral, Llotja, Bellver, Almudaina, terminal del aeropuerto, Son Moix y naves del puerto |
+| Árboles, donde los mide el IGN | 862.274 |
+| Piezas de mobiliario y coches aparcados | 78.546 |
+| Relieve | Un punto cada 2 m, del nivel del mar a la sierra |
+
+**Qué no es fiel**
+
+- El municipio va girado 41,5° para encajar con la plaza: el norte del juego es el noreste real.
+- Fachadas, interiores, mobiliario, semáforos y sentidos únicos no vienen en los datos: se ponen con reglas.
+- Los lugares con dibujo propio se reconocen, pero no son una copia: la planta es la del Catastro y lo demás se dibujó mirando la foto aérea. No se entra en ellos ni se rompen.
+- Cabrera está unos 45 km más cerca que en la realidad. Se llega en barco, desde el Moll Vell.
+
+### 2.2 Lo dibujado a mano
+
+Son dos cuadrados de 256 × 256 m: la plaza y un barrio inventado en cuadrícula al oeste. Al jugar con el municipio, el barrio desaparece y su sitio lo ocupa lo de verdad; sigue en el repositorio para las pruebas y las mediciones, que se hacen con `OC_SIN_MUNICIPIO=1`.
 
 | Elemento | Cantidad | Dónde está |
 | --- | --- | --- |
@@ -52,11 +78,11 @@ Palma es hoy una carpeta de datos, `ciudades/palma`, que el juego abre sin progr
 
 **Qué se reconoce de la plaza real:** monumento a Jaume I, les Avingudes, Parc de ses Estacions, Estación Intermodal, estación y tren de Sóller, Hostal Términus, edificio curvo y torre de cristal.
 
-**Qué no es fiel**
+**Qué no es fiel en la plaza**
 
 - La planta está comprimida: el entorno real mide unos 420 × 330 m y el cuadrado, 256 × 256 m.
 - Las posiciones siguen la vista aérea, no coordenadas exactas.
-- El suelo es plano.
+- El suelo solo es plano sin el municipio. Con él, la plaza lleva su relieve real, con 3,3 m entre el punto más bajo y el más alto.
 - Los interiores son inventados y las fachadas sin foto libre llevan un estilo de Palma, no una copia.
 
 **Palma está en el repositorio desde el 28/12.** Para empezar otra ciudad, la plantilla es `ciudades/ejemplo`.
@@ -78,6 +104,8 @@ La plaza tuvo tres versiones en un solo día antes de reconocerse; el realismo l
 | 26/12 | Niveles de calidad, guardado, menús y ajustes | Los daños de la plaza se perdían al cargar; corregido |
 | 27/12 | Separación entre juego y ciudades, coches por carpetas, atracos, minijuego y modo turista | Palma deja de ser código y sale del repositorio |
 | 27–28/12 | Murcia, Santander y 86 vehículos más, cada uno en su copia de trabajo | Se admiten datos de OpenStreetMap en Santander |
+| 28–29/12 | Término municipal completo, con su relieve, en la rama `palma-municipio` | Se pasa de dibujar cuadrados a generar teselas con datos oficiales |
+| 29/12 | Se juega y se mide el municipio; puentes, túneles, lugares reconocibles y Cabrera | Lo que falla al jugar se arregla en el generador, no a mano |
 
 **Las cinco fases de la plaza (22/12)**
 
@@ -99,6 +127,9 @@ La regla que más condiciona una ciudad es la licencia de sus datos: el proyecto
 | --- | --- | --- | --- |
 | Catastro INSPIRE (BU) | Huella, plantas, uso y año de los edificios | Reutilizable citando a la D. G. del Catastro | Sí |
 | Ortofoto PNOA (IGN) | Guía para carriles, isletas y arbolado | CC BY 4.0 | Solo como referencia |
+| Catastro INSPIRE por municipio (BU, CP y AD, código 07040) | Edificios, parcelas y direcciones del municipio | Reutilizable citando a la D. G. del Catastro | Sí |
+| MDT02 y MDSnV2,5 (IGN) | Altura del suelo, de la vegetación y de los edificios singulares | CC BY 4.0 | Sí |
+| IGR de transportes, SIOSE de Alta Resolución, hidrografía y costa (IGN) | Calles, tipo de suelo, mar, aeropuerto y puerto | CC BY 4.0 | Sí |
 | Fotos de Wikimedia Commons | Comparar formas, proporciones y colores | CC0, CC BY y CC BY-SA | Solo mirar |
 | Vista aérea y capturas aportadas el 19/12 | Orientar la plaza y comparar, sin copiar texturas | Origen no anotado | Solo mirar |
 | Poly Haven | Texturas, cielo, hojas y muebles | CC0 | Sí |
@@ -161,6 +192,18 @@ cargo run -p city_tools -- import --bbox <lon,lat,lon,lat> --district 1 --seed <
 
 Con `--facing`, `--front-offset`, `--size` y `--ref` se fijan la orientación, la acera delantera, el tamaño y los edificios concretos. Se genera una parcela por ejecución.
 
+### 5.1 El municipio
+
+Lo escribe el programa de [`tools/ciudades/palma`](../../tools/ciudades/palma/LEEME.md), donde está cada paso con sus órdenes. Con los mismos datos sale siempre lo mismo.
+
+1. **Bajar los datos** del Catastro y del IGN: 2,7 GB.
+2. **Pasarlos a las medidas del juego.** Se giran 41,5° y se mueven para que la Plaça d'Espanya caiga donde ya estaba. La diferencia con la plaza dibujada, de hasta 22 m, se reparte en los 220 m de alrededor.
+3. **Hacer el relieve** con el método de Santander: calles llanas de acera a acera, 16 % de cuesta como máximo en las que llevan tráfico y cada casa a una sola cota. La altura 0 del juego es la del IGN, el nivel medio del mar en Alicante.
+4. **Deducir el ancho de cada calle** del hueco que dejan las parcelas del Catastro, y repartirlo en aceras, aparcamiento y carriles.
+5. **Separar los cruces a distinto nivel** con la altura de cada calle que da el IGN: tableros, pilas y túneles.
+6. **Dar volumen a los edificios** con las plantas del Catastro. En 336 edificios grandes que miden bastante más, como la Catedral, se usa la altura medida por el IGN.
+7. **Escribir las teselas**, que el juego pone y quita según se mueve quien juega. Las casas de alrededor se construyen al acercarse, con el mismo generador que las de la plaza.
+
 ## 6. Lo modificado
 
 Cambiaron tres cosas: el trazado, los edificios y la forma de guardar la ciudad. Cada fila indica qué había, qué quedó y el motivo anotado.
@@ -216,6 +259,14 @@ Las fuentes se descartaron casi siempre por su licencia; las soluciones técnica
 | Marcas reales en rótulos y ropa | Norma del proyecto | Oficios genéricos y prendas sin marca |
 | Coches y ropa de origen comercial o sin aclarar | No se pueden repartir | Se quedan fuera de git, con licencia `privado` |
 
+**Para el municipio**
+
+| Descartado | Motivo | En su lugar |
+| --- | --- | --- |
+| Una carpeta `parcels/` por casa | Serían 44.877 carpetas | Teselas, y la casa se construye al acercarse |
+| Estirar la plaza hasta su tamaño real | Está hecha a mano y ajustada con fotos | Repartir la diferencia alrededor |
+| Usar las alturas del IGN tal como llegan | El servicio las da redondeadas al metro y el suelo saldría a escalones | La superficie más suave que, redondeada, da lo mismo |
+
 **Soluciones probadas y retiradas**
 
 | Descartado | Motivo |
@@ -269,6 +320,23 @@ Todos estos fallos ocurrieron en Palma y tienen causa conocida. Están ordenados
 | `CREDITS.md` pierde textos escritos a mano | `city_tools credits` lo reescribe entero | Recuperarlos de git y revisar antes de guardar |
 | Una copia de trabajo sale sin Palma ni coches | Git no copia lo que está en `.gitignore` | Copiarlo aparte |
 | Un arma atravesaba el cuerpo y se dio por buena | Se revisó solo con fotos | Medir en centímetros, además de mirar |
+
+**Al generar el municipio**
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| La Catedral salía con una sola planta | Es lo que consta en el Catastro | Usar la altura medida por el IGN cuando supera con claridad la de las plantas |
+| El bosque de Bellver salía como patio | Está dentro de una parcela urbana | En parcelas grandes con poca edificación manda el tipo de suelo del IGN |
+| Las dársenas del puerto salían como tierra | El tipo de suelo del IGN las incluye en el puerto | Donde la altura es la del mar, agua |
+| 9.633 casas compartían identificador con otra y no se habrían podido abrir | El juego distingue las casas por su cuadro de 16 m, y en el casco caben hasta cinco en uno | Numerar las que se repiten; `validate` lo comprueba |
+| El equipo se quedaba casi sin memoria | Con ocho procesos, el programa llega a ocupar 15 GB | Usar `--hilos 4` |
+| El suelo no casaba con el puente en 147 de 233 entradas, hasta 4 m | Se comprobaba antes del último alisado del terreno | Fijar el suelo en cada entrada y medir sobre el relieve final |
+| La calzada de un viaducto desaparecía bajo tierra | Triángulos de punta a punta del puente, que cortaban la curva | Triángulos cortos, y bajar la tierra que asoma |
+| Una glorieta se hundía 7 m | La calle de al lado bajaba para pasar por un puente que no era el suyo | Cada calle solo se rebaja en sus propios cruces |
+| Junto a Cabrera no había mar | La lámina de agua medía 15 km desde la plaza | Alargarla hasta donde alcanza la vista |
+| Los muelles salían como tierra con árboles | Los barcos y las grúas tienen altura en el modelo de vegetación | Hormigón, y sin árboles, en las zonas de puerto del IGN |
+| Tirones de más de 100 ms al moverse | Las casas de cerca entraban enteras en un fotograma | Meterlas por partes |
+| El juego se cierra al arrancar | Otro programa ocupaba 4 de los 8 GB de la gráfica | Cerrar lo demás: el municipio necesita de 5 a 6 GB |
 
 ## 9. Guía para rehacer otra ciudad
 
@@ -330,11 +398,11 @@ Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a
 
 | | Palma | Murcia | Santander |
 | --- | --- | --- | --- |
-| Origen | Catastro y trazado a mano | `murcia3d` y `murcia-3d`, con calles trazadas sobre la foto del PNOA | `vuela-santander-mapas`, con datos de OpenStreetMap |
-| Zona jugable | 2 cuadrados; uno es cuadrícula inventada | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
-| Casas en las que se entra | 62 | 9 | 66 |
-| Relieve | Plano | Cuestas reales, casi llano, con el río más bajo | Cuestas reales y un túnel |
-| Cómo se rehace | Archivos editados a mano | Programas y retoques a mano | Un programa genera casi todo |
+| Origen | Catastro e IGN; la plaza, a mano | `murcia3d` y `murcia-3d`, con calles trazadas sobre la foto del PNOA | `vuela-santander-mapas`, con datos de OpenStreetMap |
+| Zona jugable | El término municipal: 3.560 cuadrados | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
+| Casas en las que se entra | 62 a mano y 44.877 generadas (probadas unas pocas) | 9 | 66 |
+| Relieve | Cuestas reales, del mar a la sierra, con puentes y 2 túneles | Cuestas reales, casi llano, con el río más bajo | Cuestas reales y un túnel |
+| Cómo se rehace | Un programa; la plaza, a mano | Programas y retoques a mano | Un programa genera casi todo |
 | Licencia | CC-BY-4.0 | CC-BY-4.0 | ODbL-1.0 |
 
 **Lo que aportan a las demás**
@@ -361,11 +429,32 @@ Se propone que cada ciudad tenga un documento con este mismo índice y, como mí
 
 ## 10. Pendientes y puntos por confirmar
 
-Palma se juega entera, pero no está cerrada: quedan defectos anotados y cinco decisiones que corresponden a quien dirige el proyecto.
+La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automáticas; falta que lo juegue una persona. Quedan defectos anotados y decisiones que corresponden a quien dirige el proyecto.
+
+**Pendiente en el municipio**
+
+- **Fluidez con calidad alta, en marcha.** A 1920 × 1080, en una RTX 4060 y a 20 m/s, tres de los siete sitios no llegan a 60 fps en el segundo más lento. Ningún fotograma pasa de 33 ms. Se midió en una pantalla invisible, que obliga al procesador y a la gráfica a esperarse; en un monitor no se ha medido.
+
+  | Sitio | Quieto, alta | En marcha, alta | En marcha, media |
+  | --- | --- | --- | --- |
+  | Plaza | 61 fps | **57 fps** | 65 fps |
+  | Bellver | 62 fps | **56 fps** | 63 fps |
+  | Catedral | 63 fps | **52 fps** | 62 fps |
+  | Aeropuerto | 106 fps | 114 fps | sin medir |
+  | Platja de Palma | 85 fps | 76 fps | sin medir |
+  | Son Moix | 79 fps | 88 fps | sin medir |
+  | Puerto | 83 fps | 76 fps | sin medir |
+
+- El juego ocupa entre 5 y 6 GB de memoria de la gráfica. Si otro programa ocupa el resto, se cierra.
+- En la pista más empinada de Cabrera, cerca de (5712, 17236), un coche del tráfico llegó a quedar a 17 cm del suelo; el límite de la prueba es 15.
+- Jugarlo a mano, con teclado y pantalla. Hasta ahora lo han recorrido pruebas automáticas, sin ventana.
+- Entrar y romper más casas. De las 44.877 se han probado unas pocas.
+- Dos cruces de calle con el metro, en (−40, −1189) y (−260, −1421), siguen a nivel: el metro va bajo tierra y no se dibuja.
+- Junto a tres entradas de puente queda un escalón de 0,3 a 0,7 m: (7115, −1074), (−1558, 4522) y (603, −1430).
+- Los paseantes van siempre a la altura de la acera: donde su camino pisa la calzada, quedan 15 cm en alto.
 
 **Pendiente en Palma**
 
-- El validador da 13 errores en casas de la plaza que superan los límites de tamaño o de piezas.
 - La torre oscura se cruza con un edificio de pisos (anotado el 23/12).
 - Un edificio de la acera norte sobresale unos 30 cm sobre el bordillo.
 - Faltan fotos propias de las fachadas: de frente, en día nublado y una por fachada.
@@ -377,7 +466,9 @@ Palma se juega entera, pero no está cerrada: quedan defectos anotados y cinco d
 **Por confirmar**
 
 1. ¿Qué se hace con los coches y la música de origen comercial antes de publicar? No están en git, pero sí en el equipo de desarrollo.
-2. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
+2. ¿Vale que el municipio vaya girado 41,5° para conservar la plaza dibujada a mano?
+3. ¿Se quita del repositorio el barrio inventado en cuadrícula, o se queda para pruebas y mediciones?
+4. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
 
 ## 11. Referencias
 
@@ -402,6 +493,8 @@ Cada dato de este documento sale de una de estas fuentes. En los documentos del 
 **Datos y materiales**
 
 - Catastro INSPIRE, servicio de edificios: `https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx`
+- Catastro INSPIRE por municipio (ATOM): [edificios](https://www.catastro.hacienda.gob.es/INSPIRE/buildings/ES.SDGC.BU.atom.xml), [parcelas](https://www.catastro.hacienda.gob.es/INSPIRE/CadastralParcels/ES.SDGC.CP.atom.xml) y [direcciones](https://www.catastro.hacienda.gob.es/INSPIRE/addresses/ES.SDGC.AD.atom.xml)
+- IGN: alturas del suelo (`https://servicios.idee.es/wcs-inspire/mdt`), alturas de vegetación y edificios (`https://wcs-mds.idee.es/mds`) y objetos geográficos (`https://api-features.idee.es`)
 - [Ortofoto PNOA, Instituto Geográfico Nacional](https://www.ign.es/wms-inspire/pnoa-ma)
 - [Wikimedia Commons](https://commons.wikimedia.org/)
 - [Poly Haven, licencia](https://polyhaven.com/license)
@@ -418,6 +511,8 @@ Cada dato de este documento sale de una de estas fuentes. En los documentos del 
 
 - [Ley 37/2007](https://www.boe.es/buscar/act.php?id=BOE-A-2007-19814), sobre reutilización de la información del sector público
 - [Ley 14/2010](https://www.boe.es/buscar/act.php?id=BOE-A-2010-10707), sobre infraestructuras y servicios de información geográfica, que transpone la Directiva 2007/2/CE (INSPIRE)
+- [Real Decreto 1071/2007](https://www.boe.es/buscar/act.php?id=BOE-A-2007-15822), sistema geodésico de referencia oficial en España
+- Norma 8.2-IC, Marcas viales, de la Instrucción de Carreteras: medidas de las marcas de la calzada
 - [Real Decreto Legislativo 1/1996](https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930), texto refundido de la Ley de Propiedad Intelectual
 
 Las leyes se citan como marco; este documento no contiene una valoración jurídica. No se aplicaron normas UNE ni ASME: los derrumbes son una simulación de juego, no un cálculo de estructuras.

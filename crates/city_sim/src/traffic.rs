@@ -26,6 +26,8 @@
 //!   lo que está encima no les estorba, ni al revés ([`TrafficSim::above`], [`TrafficSim::under`]).
 //! - **Determinismo:** paso fijo, orden de vehículos fijo, ChaCha8 con semilla; solo +, −, ×, ÷ y √.
 
+mod municipal;
+
 use city_proto::city::{City, StreetMap, Zone};
 use city_types::{DistrictCoord, ROAD_INDICES, DISTRICT_SIZE_M, MODULE_SIZE_M};
 use rand_chacha::rand_core::{Rng, SeedableRng};
@@ -211,8 +213,19 @@ impl LaneGraph {
                 Some([end(&l.from)?, end(&l.to)?])
             })
             .collect();
+        // Finales de calle que siguen en el resto del municipio.
+        let exits: Vec<(usize, usize)> = city
+            .extent
+            .iter()
+            .flat_map(|e| &e.exits)
+            .filter_map(|e| {
+                let zone = city.zones.iter().position(|z| [z.coord.x, z.coord.z] == e.district)?;
+                Some((zone, city.zones[zone].streets.as_ref()?.node(&e.node)?))
+            })
+            .collect();
         for &zone in &city.networks[network] {
-            let nodes: Vec<usize> = links.iter().flatten().filter(|(z, _)| *z == zone).map(|(_, n)| *n).collect();
+            let mut nodes: Vec<usize> = links.iter().flatten().filter(|(z, _)| *z == zone).map(|(_, n)| *n).collect();
+            nodes.extend(exits.iter().filter(|(z, _)| *z == zone).map(|(_, n)| *n));
             let (part, ends) = match &city.zones[zone].streets {
                 Some(map) => Self::build(map, &nodes),
                 None => (Self::district(city.zones[zone].coord), Vec::new()),
@@ -253,6 +266,9 @@ impl LaneGraph {
                     out.lanes[lane_in.0 as usize].next_lanes.push(id);
                 }
             }
+        }
+        if let Some(t) = city.territory.as_ref().filter(|_| network == 0) {
+            municipal::join(&mut out, &t.roads, exits.iter().filter_map(|e| open.remove(e)).collect());
         }
         for l in out.lanes.iter_mut().filter(|l| l.below) {
             let roofed = |s: &f32| {
@@ -845,8 +861,24 @@ fn compute_conflicts(lanes: &mut [Lane]) -> Vec<Vec<LaneId>> {
     }
     let mut out: Vec<Vec<LaneId>> = vec![Vec::new(); lanes.len()];
     let connectors: Vec<&Lane> = lanes.iter().filter(|l| matches!(l.kind, LaneKind::Connector { .. } | LaneKind::UTurn)).collect();
-    for (i, a) in connectors.iter().enumerate() {
-        for b in &connectors[i + 1..] {
+    // Solo pueden tocarse los que pasan por el mismo sitio.
+    let boxes: Vec<[f32; 4]> = connectors
+        .iter()
+        .map(|l| l.waypoints.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p[0] - 0.1), b[1].min(p[1] - 0.1), b[2].max(p[0] + 0.1), b[3].max(p[1] + 0.1)]))
+        .collect();
+    let mut order: Vec<usize> = (0..connectors.len()).collect();
+    order.sort_by(|a, b| boxes[*a][0].total_cmp(&boxes[*b][0]));
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    for (n, &i) in order.iter().enumerate() {
+        for &j in order[n + 1..].iter().take_while(|j| boxes[**j][0] <= boxes[i][2]) {
+            if boxes[i][1] <= boxes[j][3] && boxes[j][1] <= boxes[i][3] {
+                pairs.push((i.min(j), i.max(j)));
+            }
+        }
+    }
+    pairs.sort_unstable();
+    {
+        for (a, b) in pairs.into_iter().map(|(i, j)| (connectors[i], connectors[j])) {
             if a.from == b.from {
                 continue;
             }
@@ -1006,6 +1038,8 @@ const LOOKAHEAD_M: f32 = 60.0;
 
 pub struct TrafficSim {
     pub graph: LaneGraph,
+    /// Solo en las redes grandes.
+    quarters: Option<municipal::Quarters>,
     pub vehicles: Vec<Vehicle>,
     pub signals: Vec<SignalState>,
     rng: ChaCha8Rng,
@@ -1039,11 +1073,21 @@ fn idm(a: f32, v: f32, v0: f32, gap: f32, dv: f32) -> f32 {
     a * (1.0 - r2 * r2 - q * q)
 }
 
+/// En una red grande, hasta cuántos metros más allá de lo pedido se busca sitio para un coche.
+const WIDE_RING_M: f32 = 130.0;
+
 impl TrafficSim {
     /// `count` vehículos repartidos al azar por los carriles de tramo, separados al menos 15 m.
     pub fn new(graph: LaneGraph, count: usize, seed: u64) -> Self {
+        Self::around(graph, count, seed, None)
+    }
+
+    /// Igual, pero solo en los carriles que empiezan a menos de unos metros de un punto.
+    pub fn around(graph: LaneGraph, count: usize, seed: u64, near: Option<([f32; 2], f32)>) -> Self {
         let mut rng = ChaCha8Rng::seed_from_u64(seed);
-        let road: Vec<LaneId> = graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 12.0).map(|l| l.id).collect();
+        let close = |l: &Lane| near.is_none_or(|(p, r)| (l.waypoints[0][0] - p[0]).hypot(l.waypoints[0][1] - p[1]) < r);
+        let road: Vec<LaneId> = graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > 12.0 && close(l)).map(|l| l.id).collect();
+        let count = if road.is_empty() { 0 } else { count };
         let mut vehicles: Vec<Vehicle> = Vec::new();
         let mut tries = 0;
         while vehicles.len() < count && tries < count * 50 {
@@ -1059,7 +1103,7 @@ impl TrafficSim {
         }
         let signals = graph.intersections.iter().map(|_| SignalState { active: Some(0), phase: 0, light: Light::Green, timer: 0.0 }).collect();
         let next_id = vehicles.len() as u32;
-        Self { graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), fixed: Vec::new(), above: Vec::new(), under: Vec::new() }
+        Self { quarters: municipal::Quarters::new(&graph.lanes), graph, vehicles, signals, rng, tick: 0, destinations: Default::default(), next_id, scratch_acc: Vec::new(), scratch_lateral: Vec::new(), dodges: Default::default(), parked: Default::default(), waiting: Default::default(), fixed: Vec::new(), above: Vec::new(), under: Vec::new() }
     }
 
     /// Índice del vehículo `id` en [`Self::vehicles`].
@@ -1074,14 +1118,33 @@ impl TrafficSim {
 
     /// Igual, para un punto que está bajo el suelo (`under`) o encima de él.
     pub fn nearest_road_point_from(&self, p: [f32; 2], under: bool) -> Option<(LaneId, f32, f32)> {
-        let mut best: Option<(LaneId, f32, f32)> = None;
-        for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road) {
-            let (s, d) = l.nearest_from(p, under);
-            if best.is_none_or(|b| d < b.2) {
-                best = Some((l.id, s, d));
+        let closest = |lanes: &mut dyn Iterator<Item = &Lane>| {
+            let mut best: Option<(LaneId, f32, f32)> = None;
+            for l in lanes.filter(|l| l.kind == LaneKind::Road) {
+                let (s, d) = l.nearest_from(p, under);
+                if best.is_none_or(|b| d < b.2) {
+                    best = Some((l.id, s, d));
+                }
+            }
+            best
+        };
+        if let Some(q) = &self.quarters {
+            for r in [40.0, 160.0, 640.0] {
+                let near = q.around(p, r);
+                if let Some(b) = closest(&mut near.iter().map(|l| self.graph.lane(*l))).filter(|b| b.2 <= r) {
+                    return Some(b);
+                }
             }
         }
-        best
+        closest(&mut self.graph.lanes.iter())
+    }
+
+    /// Los carriles entre los que buscar algo a menos de `r` de `p`: todos, si la red es pequeña.
+    fn lanes_around(&self, p: [f32; 2], r: f32) -> Vec<LaneId> {
+        match &self.quarters {
+            Some(q) => q.around(p, r),
+            None => self.graph.lanes.iter().map(|l| l.id).collect(),
+        }
     }
 
     /// Añade un vehículo prioritario parado al inicio de un carril de tramo libre: el más cercano
@@ -1098,7 +1161,19 @@ impl TrafficSim {
         // vuelta entera al perimetro (visto en la persecucion del MVP GTA).
         let dest = self.nearest_road_point_from(near, under);
         let mut best: Option<(LaneId, f32)> = None;
-        for l in self.graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0) {
+        // En un municipio entero basta con mirar unos cuantos de alrededor.
+        let mut from = self.lanes_around(near, min_dist_m + 160.0);
+        if self.quarters.is_some() {
+            const TRIES: usize = 24;
+            let far = |l: &LaneId| {
+                let p = self.graph.lane(*l).waypoints[0];
+                (p[0] - near[0]).hypot(p[1] - near[1])
+            };
+            from.retain(|l| self.graph.lane(*l).kind == LaneKind::Road && far(l) >= min_dist_m);
+            from.sort_by(|a, b| far(a).total_cmp(&far(b)));
+            from.truncate(TRIES);
+        }
+        for l in from.iter().map(|l| self.graph.lane(*l)).filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0) {
             let p = l.pose_at(VEHICLE_LENGTH_M).0;
             let d = ((p[0] - near[0]).powi(2) + (p[1] - near[1]).powi(2)).sqrt();
             // Sin vehículos al inicio del carril ni entrando en él desde un cruce.
@@ -1171,14 +1246,21 @@ impl TrafficSim {
             let p = l.pose_at(start).0;
             (p[0] - away_from[0]).hypot(p[1] - away_from[1])
         };
-        let best = self
-            .graph
-            .lanes
+        let around = self.lanes_around(away_from, min_dist_m + WIDE_RING_M);
+        let mut free: Vec<&Lane> = around
             .iter()
+            .map(|l| self.graph.lane(*l))
             .filter(|l| l.kind == LaneKind::Road && l.length > clear + 2.0 && far(l) >= min_dist_m)
             .filter(|l| self.entry_room(l.id, LaneId(u32::MAX)) >= clear && !self.start_blocked(l))
-            .max_by(|a, b| far(a).total_cmp(&far(b)))
-            .map(|l| l.id);
+            .collect();
+        let best = if self.quarters.is_some() {
+            // En un municipio, lo más apartado sería la otra punta: cualquiera de los de alrededor.
+            free.retain(|l| far(l) < min_dist_m + WIDE_RING_M);
+            let k = self.rng.next_u32() as usize;
+            (!free.is_empty()).then(|| free[k % free.len()].id)
+        } else {
+            free.into_iter().max_by(|a, b| far(a).total_cmp(&far(b))).map(|l| l.id)
+        };
         let Some(lane) = best else { return false };
         let next = Self::pick(&self.graph, lane, &mut self.rng);
         let v = &mut self.vehicles[i];
@@ -1250,13 +1332,23 @@ impl TrafficSim {
         const START_SLACK_M: f32 = 6.0;
         const GOAL_SLACK_M: f32 = 9.0;
         let lanes = &self.graph.lanes;
-        let near: Vec<(f32, f32, f32)> = lanes
-            .iter()
-            .map(|l| {
-                let (s, d) = l.nearest_from(from, from_under);
-                (s, d, l.nearest_from(to, to_under).1)
-            })
-            .collect();
+        let gauge = |l: &Lane| {
+            let (s, d) = l.nearest_from(from, from_under);
+            (s, d, l.nearest_from(to, to_under).1)
+        };
+        let near: Vec<(f32, f32, f32)> = if self.quarters.is_some() {
+            // Solo hacen falta los de alrededor de las dos puntas.
+            let mut near = vec![(0.0, f32::INFINITY, f32::INFINITY); lanes.len()];
+            for p in [from, to] {
+                let reach = self.nearest_road_point(p).map_or(0.0, |(_, _, d)| d) + GOAL_SLACK_M + 4.0;
+                for id in self.lanes_around(p, reach) {
+                    near[id.0 as usize] = gauge(self.graph.lane(id));
+                }
+            }
+            near
+        } else {
+            lanes.iter().map(gauge).collect()
+        };
         let closest = near.iter().map(|n| n.1).fold(f32::INFINITY, f32::min);
         let closest_goal = lanes.iter().zip(&near).filter(|(l, _)| l.kind == LaneKind::Road).map(|(_, n)| n.2).fold(f32::INFINITY, f32::min);
         let goal = |k: usize| (lanes[k].kind == LaneKind::Road && near[k].2 <= closest_goal + GOAL_SLACK_M).then(|| lanes[k].nearest(to).0);

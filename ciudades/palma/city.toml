@@ -1,12 +1,13 @@
-# Palma: la Plaça d'Espanya y su entorno (distrito 1, 0), con un barrio en cuadrícula al oeste
-# (distrito 0, 0). Cómo se escribe este fichero: docs/CIUDADES.md.
+# Palma: la Plaça d'Espanya, dibujada a mano (distrito 1, 0), y el resto del término municipal alrededor
+# (territorio/). El barrio en cuadrícula inventado (distrito 0, 0) solo sale sin el municipio, con
+# OC_SIN_MUNICIPIO=1. Cómo se escribe este fichero: docs/CIUDADES.md.
 
 format = 1
 name = "Palma"
-description = "La Plaça d'Espanya, les Avingudes, el Parc de ses Estacions y la estación de Sóller."
+description = "Todo el término municipal, con sus cuestas: de la Plaça d'Espanya a Bellver, el puerto y la Platja de Palma."
 authors = ["Proyecto Open City"]
 license = "CC-BY-4.0"
-provenance = "Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md)"
+provenance = "Planta y mobiliario propios a partir de la vista aérea; edificios del Catastro; relieve, calles y suelo del municipio, del IGN (CC-BY 4.0 scne.es) (CREDITS.md)"
 
 # Al sur del monumento a Jaume I, mirando al norte: la plaza, les Avingudes y los pabellones al fondo.
 [start]

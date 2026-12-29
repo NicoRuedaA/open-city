@@ -40,6 +40,9 @@ struct Medida {
     en_cuesta: u32,
     hundido: f32,
     en_alto: f32,
+    /// Veces que estaba metido en una tapia, un tronco o un banco, y la última: ahí no se sabe el suelo.
+    metido: u32,
+    metido_en: (f32, f32),
     /// Dónde y en qué paso de la prueba se separó más.
     peor: (f32, f32, usize),
 }
@@ -190,15 +193,19 @@ pub fn probar(
     // --- medir, contra el suelo que pisa la física
     if ahora >= c.mide_en {
         c.mide_en = ahora + 0.1;
-        let pasos = std::mem::take(&mut c.pasos);
+        // En un municipio el suelo va por teselas, que se ponen y se quitan.
+        let pasos: Vec<Entity> = c.pasos.iter().copied().chain(fijos.iter().filter(|(_, n)| n.as_str() == "ground").map(|(e, _)| e)).collect();
         let hasta = |p: Vec3| {
             // Un rayo a plomo sobre la raya entre dos cuadros del relieve no toca ninguno: va un pelo al lado.
             let from = p + Vec3::new(0.007, 1.5, 0.011);
-            spatial.cast_ray_predicate(from, Dir3::NEG_Y, 60.0, true, &SpatialQueryFilter::default(), &|e| e == suelo || pasos.contains(&e)).map(|h| h.distance - 1.5)
+            spatial.cast_ray_predicate(from, Dir3::NEG_Y, 60.0, true, &SpatialQueryFilter::default(), &|e| e == suelo || pasos.contains(&e)).map(|h| h.distance)
         };
         let mut suma = |k: usize, p: Vec3, y: f32| {
             // Lo que va por el aire o dentro de una casa no cuenta.
-            if let Some(d) = hasta(p).map(|d| d - y).filter(|d| d.abs() < 2.0) {
+            let Some(d) = hasta(p) else { return };
+            if d == 0.0 {
+                (c.medidas[k].metido, c.medidas[k].metido_en) = (c.medidas[k].metido + 1, (p.x, p.z));
+            } else if let Some(d) = Some(d - 1.5 - y).filter(|d| d.abs() < 2.0) {
                 c.medidas[k].suma(d, p, c.paso);
             }
         };
@@ -213,7 +220,6 @@ pub fn probar(
             // Al subir y bajar del coche va por el aire: ahí no se mide.
             suma(4, yo.translation, FLOAT_HEIGHT_M);
         }
-        c.pasos = pasos;
         for (t, ..) in gente.iter().filter(|(_, p, agente)| *agente && p.placed) {
             c.agente_m = c.agente_m.min(t.translation.distance(yo.translation));
         }
@@ -300,7 +306,9 @@ pub fn probar(
             if c.toca(4, pasa, 6.4) {
                 let (m, h, morro) = coche.map_or((0.0, 0.0, 0.0), |t| ((t.translation - at).dot(dir), t.translation.y - city::ground(at), (t.rotation * Vec3::NEG_Z).y));
                 let dentro = driving.0.is_some() && driving.0 == c.coche;
-                c.anota(dentro && m > 8.0, &format!("en coche, cuesta {}: {m:.1} m, altura {h:+.2} m, morro {:+.1}°", if arriba { "arriba" } else { "abajo" }, morro.asin().to_degrees()));
+                // Un camino de tierra puede pasar de la cuesta máxima de una calle: se sube, pero más despacio.
+                let least = if arriba && (cima.y - pie.y) / HALF_M / 2.0 > MAX_STREET_SLOPE { 4.0 } else { 8.0 };
+                c.anota(dentro && m > least, &format!("en coche, cuesta {}: {m:.1} m, altura {h:+.2} m, morro {:+.1}°", if arriba { "arriba" } else { "abajo" }, morro.asin().to_degrees()));
             }
             if c.toca(5, pasa, 8.6) {
                 keys.press(KeyCode::KeyF);
@@ -373,15 +381,19 @@ pub fn probar(
         }
         _ => {
             // Un coche es rígido y el suelo no: en un cambio de cuesta su centro se aparta un poco.
-            const HASTA: [f32; 6] = [0.15, 0.10, 0.10, 0.10, 0.20, 0.35];
+            // Los paseantes de un municipio van siempre a la altura de la acera: donde su paseo pisa la calzada
+            // les sobra el bordillo.
+            let kerb = if city::current().territory.is_some() { city_proto::territory::KERB_M + 0.02 } else { 0.10 };
+            let hasta: [f32; 6] = [0.15, 0.10, kerb, 0.10, 0.20, 0.35];
             for k in 0..6 {
                 let m = c.medidas[k];
-                let bien = m.hundido > -HASTA[k] && m.en_alto < HASTA[k];
+                // Rozar un tronco pasa; andar por dentro de las tapias, no.
+                let bien = m.hundido > -hasta[k] && m.en_alto < hasta[k] && m.metido * 100 <= m.veces;
                 // El jugador siempre está: si no hay medidas, la prueba no ha mirado.
                 if k == 5 && c.escalera {
                     continue;
                 }
-                c.anota(if m.veces == 0 { k != 4 } else { bien }, &format!("{}: {} medidas, {} en cuesta; de {:+.3} a {:+.3} m del suelo (lo peor, en ({:.0}, {:.0}), paso {})", CLASES[k], m.veces, m.en_cuesta, m.hundido, m.en_alto, m.peor.0, m.peor.1, m.peor.2));
+                c.anota(if m.veces == 0 { k != 4 } else { bien }, &format!("{}: {} medidas, {} en cuesta; de {:+.3} a {:+.3} m del suelo (lo peor, en ({:.0}, {:.0}), paso {}){}", CLASES[k], m.veces, m.en_cuesta, m.hundido, m.en_alto, m.peor.0, m.peor.1, m.peor.2, if m.metido == 0 { String::new() } else { format!("; {} dentro de algo, como en ({:.0}, {:.0})", m.metido, m.metido_en.0, m.metido_en.1) }));
             }
             let fallos = c.fallos;
             c.anota(fallos == 0, &format!("{fallos} fallos"));

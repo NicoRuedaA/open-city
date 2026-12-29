@@ -17,7 +17,17 @@ pub fn check(dir: &Path, parcels: &[Loaded], r: &mut Report) {
         Ok(c) => c,
         Err(e) => return r.add("ciudad", 8, Status::Error, e),
     };
-    let problems = problems(&city, parcels);
+    let mut problems = problems(&city, parcels);
+    if problems.is_empty() && dir.join("territorio").is_dir() {
+        match city.clone().whole() {
+            Ok(c) => {
+                let (bad, notes) = outskirts(&c);
+                problems.extend(bad);
+                notes.into_iter().for_each(|n| r.add("territorio", 8, Status::Ok, n));
+            }
+            Err(e) => problems.push(e),
+        }
+    }
     if problems.is_empty() {
         r.add("ciudad", 8, Status::Ok, format!("«{}»: se puede abrir y no hay nada fuera de sitio", city.file.name));
     }
@@ -119,6 +129,72 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
         }
     }
     out
+}
+
+/// El municipio de alrededor (`territorio/`): que se lean todas sus teselas, que sus casas se puedan
+/// construir y que las calles se junten con las dibujadas a mano. También lo que hay, para contarlo.
+fn outskirts(city: &City) -> (Vec<String>, Vec<String>) {
+    let (Some(t), Some(extent)) = (&city.territory, &city.extent) else { return (vec!["territorio: vacío".into()], Vec::new()) };
+    let mut out = Vec::new();
+    let [mut houses, mut open, mut trees, mut props, mut tiles] = [0usize; 5];
+    for id in t.tiles() {
+        let tile = match t.tile(id) {
+            Ok(tile) => tile,
+            Err(e) => {
+                out.push(format!("tesela {id:?}: {e}"));
+                continue;
+            }
+        };
+        if t.relief(id).is_none() {
+            out.push(format!("tesela {id:?}: no tiene alturas"));
+        }
+        tiles += 1;
+        houses += tile.houses.len();
+        trees += tile.trees.len();
+        props += tile.props.len();
+        let mut taken = std::collections::HashSet::new();
+        for h in &tile.houses {
+            open += h.open as usize;
+            let bad = h.volumes.iter().any(|v| v.outline.len() < 3 || v.floors == 0 || v.outline.iter().flatten().any(|c| !c.is_finite()));
+            if bad || h.volumes.is_empty() || !h.base.is_finite() {
+                out.push(format!("tesela {id:?}: la casa {} no tiene una planta con la que construirla", h.reference));
+            }
+            if h.open && !taken.insert(h.placement(id).id()) {
+                out.push(format!("tesela {id:?}: la casa {} tiene el mismo identificador de parcela que otra", h.reference));
+            }
+        }
+    }
+    let graph = LaneGraph::network(city, 0);
+    for e in &extent.exits {
+        let at = city.zones.iter().find(|z| [z.coord.x, z.coord.z] == e.district).and_then(|z| z.streets.as_ref()?.nodes.iter().find(|n| n.id == e.node)).map(|n| n.at);
+        let Some(at) = at else {
+            out.push(format!("municipio.toml: no hay ningún nudo «{}» en el distrito {:?}", e.node, e.district));
+            continue;
+        };
+        // Una calle que siga de verdad lleva a carriles de fuera de la plaza.
+        let out_there = graph.lanes.iter().any(|l| {
+            let a = l.waypoints[0];
+            (a[0] - at[0]).hypot(a[1] - at[1]) < 45.0 && l.waypoints.last().is_some_and(|p| city.in_territory(p[0], p[1]))
+        });
+        if !out_there {
+            out.push(format!("municipio.toml: la calle que sale de «{}» no sigue en el territorio", e.node));
+        }
+    }
+    let steep = |l: &city_sim::traffic::Lane| (0..(l.length / 4.0) as i32).any(|i| {
+        let (p, d) = l.pose_at(i as f32 * 4.0);
+        let end = |s: f32| city.ground(p[0] + d[0] * s, p[1] + d[1] * s);
+        ((end(1.35) - end(-1.35)).abs() / 2.7) > MAX_STREET_SLOPE
+    });
+    let steep = graph.lanes.iter().filter(|l| steep(l)).count();
+    let dead = graph.lanes.iter().filter(|l| l.next_lanes.is_empty()).count();
+    if dead > 0 {
+        out.push(format!("territorio: {dead} carriles no llevan a ninguna parte"));
+    }
+    let notes = vec![
+        format!("{tiles} teselas, {houses} casas ({open} en las que se entra), {trees} árboles, {props} piezas de mobiliario"),
+        format!("{} carriles en la red de calles; {steep} con algún tramo de más del {:.0} % de cuesta", graph.lanes.len(), MAX_STREET_SLOPE * 100.0),
+    ];
+    (out, notes)
 }
 
 /// Las cuestas: que haya suelo en toda la ciudad, que por las calles se pueda conducir y que nadie

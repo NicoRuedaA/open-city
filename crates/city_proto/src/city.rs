@@ -9,6 +9,7 @@
 //!   scenery/d1_0.toml      árboles, bancos, farolas, edificios de relleno…
 //!   crowd/d1_0.toml        por dónde pasea la gente
 //!   relief.toml            altura del suelo, si hay cuestas ([`crate::relief`])
+//!   territorio/            el resto del municipio, si lo tiene ([`crate::territory`])
 //!   models/*.glb           modelos propios de la ciudad
 //!   signs/*.png            dibujos de los rótulos
 //!   coches.toml            grupos de coches que cambia, si quiere ([`crate::cars`])
@@ -19,12 +20,13 @@
 
 use crate::manifest::{FacadeStyle, FacadeTone};
 use crate::relief::Relief;
+use crate::territory::{Landmark, LandmarkStyle, Territory};
 use crate::rooms::{self, Rooms};
 use crate::underpass::{Dip, Tunnel, Underpass};
 use city_types::{DistrictCoord, DISTRICT_SIZE_M};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// Versión del formato: sube cuando una ciudad antigua deja de valer.
 pub const CITY_FORMAT: u32 = 1;
@@ -286,6 +288,65 @@ pub struct ShowPlace {
 pub struct Sea {
     /// Altura del agua (m): negativa, por debajo de los muelles.
     pub level: f32,
+}
+
+/// `territorio/municipio.toml`: lo que cambia en la ciudad cuando se juega con todo su municipio.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extent {
+    /// Distritos que se quitan: su sitio lo ocupa lo de verdad.
+    #[serde(default)]
+    pub without: Vec<[i32; 2]>,
+    #[serde(default)]
+    pub sea: Option<Sea>,
+    #[serde(default)]
+    pub car: Option<ParkedCar>,
+    /// Coches que circulan alrededor de quien juega.
+    pub cars: usize,
+    /// Gente que pasea a su alrededor.
+    pub people: usize,
+    /// Calles de los distritos a mano que siguen en el territorio.
+    #[serde(default, rename = "exit")]
+    pub exits: Vec<Exit>,
+    /// Sitios con chapa en el minimapa.
+    #[serde(default, rename = "place")]
+    pub places: Vec<Place>,
+    /// Edificios con fachada propia.
+    #[serde(default, rename = "landmark")]
+    pub landmarks: Vec<LandmarkFile>,
+    /// Barcos entre dos muelles: como una puerta, con `outside` en la ciudad e `inside` en la isla, que le
+    /// da el nombre.
+    #[serde(default, rename = "boat")]
+    pub boats: Vec<Door>,
+}
+
+/// Edificio que se reconoce: en vez de la fachada del generador lleva una de su estilo.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandmarkFile {
+    pub name: String,
+    /// Referencias catastrales, como salen en las teselas.
+    pub references: Vec<String>,
+    pub style: LandmarkStyle,
+    /// Metros por planta.
+    #[serde(default = "storey")]
+    pub storey: f32,
+    /// Lo mínimo que mide cada cuerpo (m).
+    #[serde(default)]
+    pub least: f32,
+}
+
+fn storey() -> f32 {
+    3.2
+}
+
+/// Final de una calle dibujada a mano que continúa en el territorio.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Exit {
+    pub district: [i32; 2],
+    /// Nudo de su mapa de calles.
+    pub node: String,
 }
 
 /// Lo que se ve a lo lejos: casas hasta el horizonte y montes.
@@ -1056,6 +1117,9 @@ pub struct City {
     pub zones: Vec<Zone>,
     /// Sin él, la ciudad es llana.
     pub relief: Option<Relief>,
+    /// El municipio alrededor de los distritos dibujados a mano.
+    pub territory: Option<Arc<Territory>>,
+    pub extent: Option<Extent>,
     /// Los de `file.underpasses`, con sus cuentas hechas.
     pub tunnels: Vec<Tunnel>,
     /// Casas con interior del decorado ([`crate::rooms`]).
@@ -1095,6 +1159,7 @@ impl City {
     }
 
     /// Lee la carpeta de una ciudad, sin mirar si tiene fallos ([`City::problems`]).
+    /// Solo lo dibujado a mano: para el territorio, [`City::whole`].
     pub fn read(root: &Path) -> Result<Self, String> {
         let id = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let file: CityFile = read(&root.join("city.toml"))?.ok_or_else(|| format!("falta {}", root.join("city.toml").display()))?;
@@ -1131,7 +1196,28 @@ impl City {
         let tunnels = file.underpasses.iter().cloned().map(Tunnel::new).collect();
         let networks = networks(&zones, &file.links);
         let rooms = read::<Rooms>(&root.join("rooms.toml"))?.unwrap_or_default().rooms;
-        Ok(Self { id, root: root.to_path_buf(), file, zones, relief, tunnels, rooms, networks })
+        Ok(Self { id, root: root.to_path_buf(), file, zones, relief, territory: None, extent: None, tunnels, rooms, networks })
+    }
+
+    /// La ciudad con el resto de su municipio (`territorio/`), si lo tiene: lo que se juega. Los distritos
+    /// que ocupan un sitio que ya es de verdad (`without`) se quitan.
+    pub fn whole(mut self) -> Result<Self, String> {
+        let dir = self.root.join("territorio");
+        let Some(mut territory) = Territory::open(&dir)? else { return Ok(self) };
+        let extent: Extent = read(&dir.join("municipio.toml"))?.ok_or("falta territorio/municipio.toml")?;
+        self.relief = read(&dir.join("relief.toml"))?;
+        self.zones.retain(|z| !extent.without.contains(&[z.coord.x, z.coord.z]));
+        self.networks = networks(&self.zones, &self.file.links);
+        self.file.districts.retain(|d| !extent.without.contains(&d.at));
+        (self.file.sea, self.file.car, self.file.skyline, self.file.map) = (extent.sea.clone(), extent.car.clone(), None, None);
+        territory.landmarks = extent.landmarks.iter().flat_map(|l| l.references.iter().map(|r| (r.clone(), Landmark { style: l.style, storey: l.storey, least: l.least }))).collect();
+        self.tunnels.extend(territory.tunnels.iter().cloned());
+        self.territory = Some(Arc::new(territory));
+        self.extent = Some(extent);
+        match self.problems().into_iter().next() {
+            Some(p) => Err(p),
+            None => Ok(self),
+        }
     }
 
     /// Casa del decorado en la que cae el punto.
@@ -1179,16 +1265,29 @@ impl City {
         self.tunnels.iter().flat_map(Tunnel::openings).chain(self.rooms.iter().map(|r| r.corners)).collect()
     }
 
-    /// Altura del suelo sin contar los pasos inferiores. Dentro de una casa, la de su planta baja.
-    fn surface(&self, x: f32, z: f32) -> f32 {
+    /// Altura del suelo sin contar los pasos inferiores: la de lo que hay más arriba, también un puente.
+    /// Dentro de una casa, la de su planta baja.
+    pub fn surface(&self, x: f32, z: f32) -> f32 {
         if let Some(r) = self.room_at(x, z) {
             return r.floors[0];
         }
-        self.relief.as_ref().map_or(0.0, |r| r.height(x, z))
+        match (&self.relief, &self.territory) {
+            (Some(r), t) if t.is_none() || r.contains(x, z) => r.height(x, z),
+            (_, Some(t)) => t.decks.top(x, z).map_or_else(|| t.height(x, z), |s| s.y),
+            _ => 0.0,
+        }
+    }
+
+    /// ¿Cae el punto en el territorio, fuera de los distritos dibujados a mano?
+    pub fn in_territory(&self, x: f32, z: f32) -> bool {
+        self.territory.is_some() && !self.relief.as_ref().is_some_and(|r| r.contains(x, z))
     }
 
     /// Altura a la que se apoya una casa de `parcels/`: la del suelo delante de su puerta.
     pub fn parcel_base(&self, p: &city_types::ParcelPlacement) -> f32 {
+        if let Some(base) = self.territory.as_ref().and_then(|t| t.base_of(p.id())) {
+            return base;
+        }
         let (c, half) = (p.center_m(), p.size.meters() as f32 / 2.0);
         let (s, k) = p.facing.yaw_degrees().to_radians().sin_cos();
         self.ground(c[0] as f32 - half * s, c[1] as f32 - half * k)
@@ -1227,7 +1326,19 @@ impl City {
 
     /// Paso inferior que hay en el punto, al aire o bajo el suelo.
     pub fn dip(&self, x: f32, z: f32) -> Option<Dip> {
-        self.tunnels.iter().find_map(|t| t.dip(x, z))
+        self.tunnels.iter().find_map(|t| t.dip(x, z)).or_else(|| self.under_deck(x, z))
+    }
+
+    /// Lo que hay bajo un puente, si se cabe de pie: el suelo u otro puente más bajo.
+    fn under_deck(&self, x: f32, z: f32) -> Option<Dip> {
+        const STAND_M: f32 = 2.1;
+        /// Lo que se aparta de las pilas quien pasa por debajo: van fuera de la calzada.
+        const ROOM_M: f32 = 10.0;
+        let t = self.territory.as_ref()?;
+        let over = t.decks.top(x, z)?;
+        let (floor, slope) = t.decks.next(x, over.y, z).map_or_else(|| (t.height(x, z), t.slope(x, z)), |s| (s.y, s.slope));
+        let ceiling = over.y - t.decks.thickness;
+        (ceiling - floor > STAND_M).then_some(Dip { floor, slope, ceiling: Some(ceiling), room: ROOM_M })
     }
 
     /// Altura del suelo en el punto: la de las aceras. Siempre 0 en una ciudad llana. En la rampa de un
@@ -1264,7 +1375,11 @@ impl City {
         }
         match self.dip(x, z) {
             Some(Dip { slope, ceiling: None, .. }) => slope,
-            _ => self.relief.as_ref().map_or([0.0; 2], |r| r.slope(x, z)),
+            _ => match (&self.relief, &self.territory) {
+                (Some(r), t) if t.is_none() || r.contains(x, z) => r.slope(x, z),
+                (_, Some(t)) => t.decks.top(x, z).map_or_else(|| t.slope(x, z), |s| s.slope),
+                _ => [0.0; 2],
+            },
         }
     }
 
@@ -1477,6 +1592,9 @@ impl City {
 
     /// ¿Se anda por aquí en línea recta? En los distritos `free` no hay mapa de aceras.
     pub fn is_free_at(&self, x: f32, z: f32) -> bool {
+        if self.in_territory(x, z) {
+            return true;
+        }
         self.zones.get(self.nearest_zone([x, z])).is_some_and(Zone::is_free)
     }
 
@@ -1630,7 +1748,9 @@ static CURRENT: OnceLock<City> = OnceLock::new();
 
 /// Abre la primera de `wanted` que funcione; si ninguna, la de siempre. Devuelve los avisos de las
 /// que no se han podido abrir. Solo cuenta la primera llamada.
-pub fn open(wanted: &[String]) -> Vec<String> {
+///
+/// `whole`: con el resto de su municipio ([`City::whole`]).
+pub fn open(wanted: &[String], whole: bool) -> Vec<String> {
     let mut notes = Vec::new();
     CURRENT.get_or_init(|| {
         for id in wanted.iter().map(String::as_str).chain([PREFERRED, FALLBACK]) {
@@ -1638,7 +1758,7 @@ pub fn open(wanted: &[String]) -> Vec<String> {
             if !root.join("city.toml").is_file() {
                 continue;
             }
-            match City::load(&root) {
+            match City::load(&root).and_then(|c| if whole { c.whole() } else { Ok(c) }) {
                 Ok(c) => return c,
                 Err(e) => notes.push(format!("no se puede abrir la ciudad «{id}»: {e}")),
             }
@@ -1648,10 +1768,11 @@ pub fn open(wanted: &[String]) -> Vec<String> {
     notes
 }
 
-/// La ciudad en marcha. Si nadie ha abierto ninguna, `OC_CIUDAD` o la de siempre.
+/// La ciudad en marcha. Si nadie ha abierto ninguna, `OC_CIUDAD` o la de siempre, solo con lo dibujado
+/// a mano.
 pub fn current() -> &'static City {
     if CURRENT.get().is_none() {
-        open(&std::env::var("OC_CIUDAD").into_iter().collect::<Vec<_>>());
+        open(&std::env::var("OC_CIUDAD").into_iter().collect::<Vec<_>>(), false);
     }
     CURRENT.get().expect("ciudad abierta")
 }

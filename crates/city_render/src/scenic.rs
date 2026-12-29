@@ -63,8 +63,8 @@ pub(crate) fn light_rooms(eyes: Query<&GlobalTransform, With<Camera3d>>, mut lig
     }
 }
 
-/// Media anchura del mar (m): llega a donde deja de ver la cámara.
-const REACH_M: f32 = 15_000.0;
+/// Media anchura del mar (m): lo que ve la cámara (16 km) desde el borde del mapa más lejano (18 km).
+const REACH_M: f32 = 36_000.0;
 /// Metros que ocupa el dibujo de las olas.
 const WAVES_M: f32 = 11.0;
 

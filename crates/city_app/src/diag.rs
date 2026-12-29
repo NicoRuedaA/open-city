@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa() || crate::prueba_calle::activa() || crate::prueba_aura::activa() || crate::prueba_turista::activa() || crate::prueba_coches::activa() || crate::prueba_cuestas::activa() || crate::prueba_interiores::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa() || crate::prueba_calle::activa() || crate::prueba_aura::activa() || crate::prueba_turista::activa() || crate::prueba_coches::activa() || crate::prueba_cuestas::activa() || crate::prueba_interiores::activa() || crate::prueba_barco::activa() || crate::prueba_municipio::activa() || crate::prueba_casas::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -278,6 +278,19 @@ impl Plugin for DiagPlugin {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_interiores::Interiores>()
                 .add_systems(Update, crate::prueba_interiores::probar.before(crate::player::player_input));
+        } else if crate::prueba_casas::activa() {
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<crate::prueba_casas::Casas>()
+                .add_systems(Update, crate::prueba_casas::probar.before(crate::player::player_input).before(crate::weapon::ExplosionSet));
+        } else if crate::prueba_barco::activa() {
+            // En `First`: lo que se pulsa llega al juego como lo que manda la ventana.
+            app.insert_resource(EscenaPrueba).init_resource::<crate::prueba_barco::Trip>().add_systems(First, crate::prueba_barco::probar);
+        } else if crate::prueba_municipio::activa() {
+            app.insert_resource(EscenaPrueba)
+                .init_resource::<crate::prueba_municipio::Municipio>()
+                .add_systems(Update, crate::prueba_municipio::probar.before(crate::player::player_input));
+            #[cfg(feature = "perfil")]
+            app.add_systems(Last, crate::prueba_municipio::apuntar);
         } else if crate::prueba_cuestas::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_cuestas::Cuestas>()
@@ -1099,7 +1112,7 @@ fn probar_reaccion(
             .filter(|(_, _, n, b, d, ai, pol, crowd, ped)| match clase {
                 "escombro" => *d,
                 "coche" => *ai && !*pol && !n.is_some_and(|n| n.as_str().contains("bus")),
-                "bus" => n.is_some_and(|n| n.as_str() == "bus EMT"),
+                "bus" => n.is_some_and(|n| n.as_str() == "bus"),
                 "patrulla" => *pol,
                 "multitud" => *crowd,
                 "peaton" => ped.is_some_and(|p| p.placed),

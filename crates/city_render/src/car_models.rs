@@ -139,6 +139,11 @@ impl RealCars {
         self.garage.pick(group, drives, seed, |c| self.models.contains_key(&c.id)).cloned().map(RealCar)
     }
 
+    /// Como [`RealCars::pick`], entre los que ya están cargados: cargar otro en marcha da un tirón.
+    pub fn pick_loaded(&self, group: &str, drives: Option<Drives>, seed: usize) -> Option<RealCar> {
+        self.garage.pick(group, drives, seed, |c| self.models.get(&c.id).is_some_and(|m| m.look.is_some())).cloned().map(RealCar)
+    }
+
     /// Los que se pueden dibujar.
     pub fn all(&self) -> impl Iterator<Item = RealCar> {
         self.garage.cars.iter().filter(|c| self.models.contains_key(&c.id)).cloned().map(RealCar)

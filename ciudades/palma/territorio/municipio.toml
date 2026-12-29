@@ -1,0 +1,102 @@
+# Lo que cambia en Palma al jugar con todo su término municipal. Las teselas (`*.pal`, `*.zst`) y
+# `relief.toml` los escribe tools/ciudades/palma/genera.py; este fichero, a mano.
+
+# El barrio en cuadrícula inventado: en su sitio están las calles de verdad.
+without = [[0, 0]]
+
+# Coches que circulan y gente que pasea alrededor de quien juega.
+cars = 45
+people = 26
+
+# La cota 0 del IGN es el nivel medio del mar en Alicante; el agua, algo más baja para que no asome en
+# los muelles.
+[sea]
+level = -0.2
+
+# Aparcado en la calle oeste de la plaza.
+[car]
+at = [258.0, 228.0]
+towards = [258.0, 238.0]
+
+# Calles de la plaza que siguen en el resto de la ciudad. La del oeste (oeste-fin) no está: ahí la de
+# verdad se la come una manzana, así que se da la vuelta.
+[[exit]]
+district = [1, 0]
+node = "avenida-oeste"
+
+[[exit]]
+district = [1, 0]
+node = "avenida-fin"
+
+[[exit]]
+district = [1, 0]
+node = "esquina-noroeste"
+
+[[exit]]
+district = [1, 0]
+node = "norte-fin"
+
+# La Seu y el castillo de Bellver.
+[[place]]
+icon = "monumento"
+at = [647.0, 1236.0]
+
+[[place]]
+icon = "monumento"
+at = [-955.0, 3174.0]
+
+# Edificios con fachada propia: la planta es la del Catastro y las alturas, metros por cada planta que dice.
+[[landmark]]
+name = "Catedral"
+references = ["9800511DD6890B"]
+style = "gothic"
+storey = 4.3
+
+[[landmark]]
+name = "Llotja"
+references = ["9501502DD6890B"]
+style = "gothic"
+storey = 17.0
+
+[[landmark]]
+name = "Castillo de Bellver"
+references = ["7498001DD6779E"]
+style = "castle"
+storey = 4.4
+
+[[landmark]]
+name = "Torre del homenaje de Bellver"
+references = ["7498001DD6779E.5"]
+style = "castle"
+storey = 5.4
+
+[[landmark]]
+name = "La Almudaina"
+references = ["9700002DD6890B"]
+style = "palace"
+storey = 4.0
+
+[[landmark]]
+name = "Terminal y módulos del aeropuerto"
+references = ["7085150DD7778A", "7085145DD7778A"]
+style = "terminal"
+storey = 2.8
+
+[[landmark]]
+name = "Son Moix"
+references = ["7727101DD6872D"]
+style = "stadium"
+
+[[landmark]]
+name = "Naves del puerto"
+references = ["9100164DD6890A", "9100102DD6890A", "9100101DD6890A.3"]
+style = "shed"
+storey = 4.5
+least = 8.0
+
+# El barco a Cabrera, del Moll Vell al muelle de la isla. El archipiélago está 45 km al sur; en el juego se ha
+# traído hasta la boca de la bahía (`CABRERA`, en tools/ciudades/palma/marco.py).
+[[boat]]
+name = "Cabrera"
+outside = { at = [401.2, 0.0, 1497.1], towards = [420.0, 1470.0] }
+inside = { at = [4824.0, 0.0, 14839.0], towards = [4809.0, 14822.0] }

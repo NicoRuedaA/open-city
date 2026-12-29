@@ -130,6 +130,7 @@ impl Default for CityFilesPlugin {
 impl Plugin for CityFilesPlugin {
     fn build(&self, app: &mut App) {
         app.register_asset_source(city_render::plaza::CITY_SOURCE, AssetSourceBuilder::platform_default(&self.0.to_string_lossy(), None));
+        app.register_asset_source(crate::territory::HOUSES, crate::territory::source());
         app.register_asset_source(car_files::SOURCE, AssetSourceBuilder::platform_default(&assets_dir().join("..").join(car_files::DIR).to_string_lossy(), None));
     }
 }
@@ -141,7 +142,9 @@ pub fn open() -> Vec<String> {
     let chosen = (!crate::modes::automatic() || std::env::var_os("OC_SAVES").is_some()).then(|| std::fs::read_to_string(choice_file()).ok()).flatten().map(|s| s.trim().to_owned());
     // Son nombres de carpeta y nada más.
     let wanted: Vec<String> = asked.into_iter().chain(chosen).filter(|id| !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\'])).collect();
-    city_proto::city::open(&wanted)
+    // El recorrido de medida entra en una casa del barrio en cuadrícula, que con el municipio no está.
+    let whole = !crate::bench::bench_enabled() && std::env::var_os("OC_SIN_MUNICIPIO").is_none();
+    city_proto::city::open(&wanted, whole)
 }
 
 const VARIABLE: &str = "OC_CIUDAD";

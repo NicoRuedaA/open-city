@@ -214,15 +214,20 @@ fn settle_world(
     active: Option<Res<ActiveChunks>>,
     loaded: Option<Res<LoadedParcels>>,
     untagged: Query<(), (With<ParcelLayerRoot>, Without<LayerTagged>)>,
+    apart: Query<&ParcelLayerRoot, Without<city_render::batch::Batches>>,
+    mut pace: ResMut<city_stream::Pace>,
     preparing: Option<Res<crate::quality::Preparing>>,
 ) {
     if !menu.warming {
+        // También si el menú se cierra por otro lado: jugando, nunca al ritmo de la pantalla de carga.
+        pace.set_if_neq(default());
         return;
     }
+    *pace = city_stream::Pace::HIDDEN;
     // Un fotograma larguísimo al arrancar no cuenta como espera.
     *waited += time.delta_secs().min(0.1);
     let (Some(catalog), Some(active), Some(loaded)) = (catalog, active, loaded) else { return };
-    let ready = preparing.is_none_or(|p| !p.busy()) && !loaded.0.is_empty() && untagged.is_empty() && catalog.0.iter().all(|(id, e)| !active.0.contains(&e.placement.owner_chunk()) || loaded.0.contains_key(id));
+    let ready = preparing.is_none_or(|p| !p.busy()) && !loaded.0.is_empty() && untagged.is_empty() && !apart.iter().any(|r| matches!(r.layer, city_stream::ParcelLayer::Lod0 | city_stream::ParcelLayer::Lod1)) && catalog.0.iter().all(|(id, e)| !active.0.contains(&e.placement.owner_chunk()) || loaded.0.contains_key(id));
     if (*waited > WARM_S.0 && ready) || *waited > WARM_S.1 {
         info!("ciudad montada tras {:.1} s", *waited);
         menu.warming = false;

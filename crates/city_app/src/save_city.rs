@@ -55,9 +55,10 @@ pub fn capture<'a>(parcels: impl Iterator<Item = &'a ParcelSim>, debris: impl It
 /// reparto por archivos: las partidas viejas lo llevaban todo en `chunk_0_0`.
 pub fn rebuild(saves: &[ChunkSave], catalog: &ParcelCatalog, assets: &Path, cfg: SimConfig, tuning: &DestructionConfig) -> BTreeMap<ParcelId, SavedParcel> {
     let ids: BTreeSet<ParcelId> = saves.iter().flat_map(|s| s.log.records.iter().map(|r| r.delta.parcel_id())).collect();
+    let chunks: BTreeMap<ParcelId, ChunkCoord> = saves.iter().flat_map(|s| s.log.records.iter().map(|r| (r.delta.parcel_id(), s.log.chunk))).collect();
     let mut sims: BTreeMap<ParcelId, ParcelSim> = BTreeMap::new();
     for id in ids {
-        if let Some(sim) = pristine(id, catalog, assets, tuning) {
+        if let Some(sim) = pristine(id, chunks.get(&id).copied(), catalog, assets, tuning) {
             sims.insert(id, sim);
         }
     }
@@ -80,9 +81,17 @@ pub fn rebuild(saves: &[ChunkSave], catalog: &ParcelCatalog, assets: &Path, cfg:
     out
 }
 
-/// El edificio recién construido.
-fn pristine(id: ParcelId, catalog: &ParcelCatalog, assets: &Path, tuning: &DestructionConfig) -> Option<ParcelSim> {
-    let entry = catalog.0.get(&id)?;
+/// El edificio recién construido. `chunk`: en qué trozo de ciudad está, si no lo dice el catálogo.
+fn pristine(id: ParcelId, chunk: Option<ChunkCoord>, catalog: &ParcelCatalog, assets: &Path, tuning: &DestructionConfig) -> Option<ParcelSim> {
+    let entry = catalog.0.get(&id);
+    // Las casas del territorio no están en el catálogo hasta que alguien se acerca, ni tienen carpeta.
+    if entry.is_none_or(|e| e.asset_dir.contains("://")) {
+        let chunk = entry.map(|e| e.placement.owner_chunk()).or(chunk)?;
+        let mut sim = crate::territory::pristine(id, (chunk.x.div_euclid(DISTRICT_SIZE_CHUNKS), chunk.z.div_euclid(DISTRICT_SIZE_CHUNKS)))?;
+        sim.graph.set_stability(tuning.stability);
+        return Some(sim);
+    }
+    let entry = entry?;
     match load_parcel_sim(assets, &entry.folder) {
         Ok(mut sim) => {
             sim.graph.set_stability(tuning.stability);
@@ -155,7 +164,7 @@ impl City<'_, '_> {
             if let Some(root) = self.roots.0.remove(&id) {
                 retire_parcel(commands, root);
             }
-            let Some(t) = target.or_else(|| Some(SavedParcel { sim: pristine(id, &self.catalog, &self.folder.0, &self.tuning)?, debris: Vec::new() })) else { continue };
+            let Some(t) = target.or_else(|| Some(SavedParcel { sim: pristine(id, None, &self.catalog, &self.folder.0, &self.tuning)?, debris: Vec::new() })) else { continue };
             let (mut sim, entry) = (t.sim, &self.catalog.0[&id]);
             // Las oleadas, después de reproducir: el derrumbe guardado sale hecho, no otra vez.
             sim.graph.set_wave_ticks(self.tuning.wave_ticks);

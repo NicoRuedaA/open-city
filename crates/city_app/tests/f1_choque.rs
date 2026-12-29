@@ -15,7 +15,7 @@ use std::time::Duration;
 
 /// Las calles a mano de la ciudad de ejemplo.
 fn streets() -> LaneGraph {
-    city_proto::city::open(&["ejemplo".into()]);
+    city_proto::city::open(&["ejemplo".into()], false);
     LaneGraph::of(&city_proto::city::current().zones[1])
 }
 

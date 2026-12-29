@@ -28,6 +28,7 @@ pub mod rubble;
 pub mod reflections;
 pub mod speed_blur;
 pub(crate) mod shape;
+pub mod territory;
 pub mod water;
 pub mod weather;
 

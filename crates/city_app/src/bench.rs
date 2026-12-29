@@ -122,7 +122,7 @@ fn drive_bench(
     time: Res<Time<Real>>,
     catalog: Res<ParcelCatalog>,
     parcels: Res<LoadedParcels>,
-    ready: Query<&ParcelLayerRoot, With<LayerReady>>,
+    ready: Query<&ParcelLayerRoot, (With<LayerReady>, Without<city_stream::LayerPart>)>,
     mut cam: Query<(&mut MainCamera, &mut Transform)>,
     mut mode: ResMut<CameraMode>,
     mut doors: MessageWriter<ToggleDoor>,
@@ -324,12 +324,15 @@ fn write_perf_log(session: &PerfSession, w: u32, h: u32, gpu: &str, elapsed_s: f
     );
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let head = existing.split("== Sesión de juego libre ==").next().unwrap_or("");
-    let _ = std::fs::write(&path, format!("{head}{block}"));
+    // Lo que tarda la gráfica lo escribe [`write_gpu_passes`] detrás.
+    let passes = existing.find(GPU_HEAD).map_or("", |i| &existing[i..]);
+    let _ = std::fs::write(&path, format!("{head}{block}{passes}"));
 }
+
+const GPU_HEAD: &str = "== Gráfica por pasos (ms) ==";
 
 /// Añade al log, cada 5 s, los pasos de la gráfica de más a menos lentos.
 fn write_gpu_passes(time: Res<Time<Real>>, passes: Res<bevy::diagnostic::DiagnosticsStore>, mut last: Local<f64>) {
-    const HEAD: &str = "== Gráfica por pasos (ms) ==";
     let now = time.elapsed_secs_f64();
     if now - *last < 5.0 {
         return;
@@ -344,8 +347,8 @@ fn write_gpu_passes(time: Res<Time<Real>>, passes: Res<bevy::diagnostic::Diagnos
     let lines: String = rows.iter().map(|(ms, name)| format!("{ms:7.3}  {name}\n")).collect();
     let path = perf_log_path();
     let log = std::fs::read_to_string(&path).unwrap_or_default();
-    let head = log.split(HEAD).next().unwrap_or("").to_string();
-    let _ = std::fs::write(path, format!("{head}{HEAD}\n{total:7.3}  TOTAL\n{lines}"));
+    let head = log.split(GPU_HEAD).next().unwrap_or("").to_string();
+    let _ = std::fs::write(path, format!("{head}{GPU_HEAD}\n{total:7.3}  TOTAL\n{lines}"));
 }
 
 #[allow(clippy::too_many_arguments)]
