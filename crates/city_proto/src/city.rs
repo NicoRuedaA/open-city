@@ -1040,6 +1040,11 @@ impl Zone {
         self.kind == DistrictKind::Free
     }
 
+    /// Un distrito sin tráfico: `free` y con la lista de calles vacía.
+    pub fn is_quiet(&self) -> bool {
+        self.streets.as_ref().is_some_and(|m| m.streets.is_empty())
+    }
+
     /// Todas las piezas en orden.
     pub fn pieces(&self) -> impl Iterator<Item = &Piece> {
         self.scenery.groups.iter().flat_map(|g| &g.pieces)
@@ -1068,15 +1073,19 @@ pub struct City {
     pub networks: Vec<Vec<usize>>,
 }
 
-/// Junta los distritos que se tocan por algún enlace.
+/// Junta los distritos que se tocan por algún enlace. Uno sin calles va con la red del más cercano que las
+/// tenga: es la que atiende a quien esté en él.
 fn networks(zones: &[Zone], links: &[Link]) -> Vec<Vec<usize>> {
     let mut group: Vec<usize> = (0..zones.len()).collect();
     let index = |e: &LinkEnd| zones.iter().position(|z| [z.coord.x, z.coord.z] == e.district);
-    for l in links {
-        if let (Some(a), Some(b)) = (index(&l.from), index(&l.to)) {
-            let (keep, drop) = (group[a].min(group[b]), group[a].max(group[b]));
-            group.iter_mut().filter(|g| **g == drop).for_each(|g| *g = keep);
-        }
+    let linked = links.iter().filter_map(|l| Some((index(&l.from)?, index(&l.to)?)));
+    let lent = (0..zones.len()).filter(|i| zones[*i].is_quiet()).filter_map(|i| {
+        let far = |o: usize| (zones[i].coord.x - zones[o].coord.x).pow(2) + (zones[i].coord.z - zones[o].coord.z).pow(2);
+        Some((i, (0..zones.len()).filter(|o| !zones[*o].is_quiet()).min_by_key(|o| far(*o))?))
+    });
+    for (a, b) in linked.chain(lent) {
+        let (keep, drop) = (group[a].min(group[b]), group[a].max(group[b]));
+        group.iter_mut().filter(|g| **g == drop).for_each(|g| *g = keep);
     }
     let mut out: Vec<Vec<usize>> = Vec::new();
     for (i, g) in group.iter().enumerate() {
@@ -1442,6 +1451,9 @@ impl City {
         }
         for z in &self.zones {
             let name = format!("d{}_{}.toml", z.coord.x, z.coord.z);
+            if z.is_quiet() && z.cars > 0 {
+                out.push(format!("city.toml: el distrito [{}, {}] lleva coches (`cars`) y no tiene calles", z.coord.x, z.coord.z));
+            }
             if let Some(s) = &z.streets {
                 out.extend(s.problems().into_iter().map(|p| format!("streets/{name}: {p}")));
             }
@@ -1535,8 +1547,8 @@ impl StreetMap {
                 out.push(format!("el nudo «{}» entra en «{ring}» (`arm_of`), que no es una glorieta", n.id));
             }
         }
-        if self.streets.is_empty() {
-            out.push("hace falta al menos una [[street]]".into());
+        if self.streets.is_empty() && !self.nodes.is_empty() {
+            out.push("hay nudos y ninguna [[street]]; en un distrito sin tráfico, las dos listas van vacías".into());
         }
         for (i, s) in self.streets.iter().enumerate() {
             let who = format!("la calle «{}»", s.name);
@@ -1780,6 +1792,15 @@ mod tests {
         let link = |a, b| Link { from: end(a, "x"), to: end(b, "y") };
         let zones: Vec<Zone> = (0..4).map(|x| Zone { coord: DistrictCoord::new(x, 0), ..city.zones[1].clone() }).collect();
         assert_eq!(networks(&zones, &[link(2, 3), link(3, 0)]), vec![vec![0, 2, 3], vec![1]]);
+        // Uno sin calles va con el más cercano que las tenga, y no puede llevar coches.
+        let mut quiet = zones.clone();
+        quiet[0].streets = Some(toml::from_str("node = []\nstreet = []\nblock = []").unwrap());
+        assert_eq!(networks(&quiet, &[link(2, 3)]), vec![vec![0, 1], vec![2, 3]]);
+        let mut empty = city.clone();
+        empty.zones[1].streets.clone_from(&quiet[0].streets);
+        assert!(empty.problems()[0].contains("lleva coches"));
+        empty.zones[1].cars = 0;
+        assert_eq!(empty.problems(), Vec::<String>::new());
         let mut bad = city.clone();
         bad.file.links = vec![link(0, 1)];
         let p = bad.problems().join("\n");

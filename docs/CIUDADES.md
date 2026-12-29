@@ -204,6 +204,7 @@ corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.
 | Apartado | Qué pone |
 | :--- | :--- |
 | `ground` | Hasta dónde llega el asfalto: lista de contornos `[[x, z], …]`. Sin esto llena el distrito entero; hace falta si dentro hay mar |
+| `node = []` y `street = []` | Arriba del todo, si el distrito no tiene tráfico (campo, un parque, un barrio peatonal). En `city.toml`, `cars = 0`. La policía y los taxis que hagan falta ahí salen de la red del distrito con calles más cercano |
 | `crossings` | Pasos de peatones: lista de rectángulos |
 | `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` y `name`, para usarla en una `[[bus_line]]`. Ponla en el bordillo de su lado y algo antes del cruce. Sin ninguna `[[bus_line]]`, un autobús las recorre todas |
 | `taxi` | Cerca de dónde sale el taxi |
