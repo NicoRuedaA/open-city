@@ -1,0 +1,9 @@
+# Periódico de los quioscos. Cómo se escribe: prensa/LEEME.md
+format = 1
+name = "Daily Changelog"
+about = "El periódico de la comunidad de MrHydeDev"
+authors = ["MrHydeDev"]
+feed = "https://changelog.mrhyde.dev/feed.json"
+logo = "daily-changelog.webp"
+color = "#c41b19"
+mask = "mrhydedev.webp"

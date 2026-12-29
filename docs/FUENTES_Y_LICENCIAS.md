@@ -28,6 +28,9 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Hojas, flores y cortezas de Poly Haven | Setos, ficus, plátanos, palmeras y tierra del jardín de la Plaça d'Espanya (`assets/vegetation/tex/`; lista, autores y huellas SHA-256 en `assets/vegetation/manifiesto-hojas.json`) | CC0; no exige atribución, se registra igualmente | **Sí** |
 | Wikimedia Commons (fotos de la plaza) | Solo se miran para comparar forma, proporciones y color; no se copia ni se distribuye ninguna. Lista en [PLAZA_FASE0.md](PLAZA_FASE0.md) | CC0, CC BY y CC BY-SA, según la foto | Referencia; no se distribuye |
 | Tipos de letra Noto Serif y Noto Sans | Dibujan las letras de metal del monumento (`letras_*.ktx2`) el «BUS» de la calzada (`bus_albedo.ktx2`) y los rótulos de tiendas y estaciones (`rotulo_*.ktx2`, nombres genéricos sin marcas) y los planos, horarios y carteles inventados de la parada; el archivo de la fuente no se distribuye | SIL OFL 1.1 | **Sí** |
+| Tipos de letra Besley y Sofia Sans Extra Condensed | Textos y titulares de los periódicos (`assets/fonts/`), recortados al alfabeto latino; licencias en `OFL-Besley.txt` y `OFL-SofiaSans.txt` | SIL OFL 1.1 | **Sí** |
+| Noticias y fotos de los periódicos de `prensa/` | Se descargan al leerlos y no se guardan | De quien las publica | No se distribuyen |
+| Logotipos y caretas de los periódicos de `prensa/` | La cabecera del periódico y el quiosco | De quien hace cada uno, que los cede para usarlos y distribuirlos con el juego; no son CC0. Lista en [CREDITS.md](../CREDITS.md) | **Sí** |
 | Fachadas, interiores y geometría generados | Todo lo demás | CC0 (procgen propio, `city_procgen`) | Sí |
 
 ## Atribución

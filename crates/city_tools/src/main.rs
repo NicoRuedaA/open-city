@@ -1,6 +1,6 @@
 //! `city_tools`: validación de parcelas (documento 05 §2) y generación de créditos (§3).
 //!
-//! `cargo run -p city_tools -- validate [--root <dir>] [coches, minijuegos, ciudades o carpetas de parcela…]`
+//! `cargo run -p city_tools -- validate [--root <dir>] [coches, minijuegos, prensa, ciudades o carpetas de parcela…]`
 //! `cargo run -p city_tools -- credits [--root <dir>] [--out CREDITS.md]`
 
 mod cars;
@@ -12,6 +12,7 @@ mod layers;
 mod meshy;
 mod parcel;
 mod polyhaven;
+mod press;
 mod quaternius;
 mod rocketbox;
 mod songs;
@@ -33,9 +34,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Comprobaciones 1–9 del documento 05 §2. Se le dice una ciudad (`ejemplo`), carpetas de
-    /// parcela sueltas, `coches` o `minijuegos`; sin nada, todas las ciudades, los coches, las
-    /// canciones y los modelos del juego.
+    /// Comprobaciones 1–11 del documento 05 §2. Se le dice una ciudad (`ejemplo`), carpetas de
+    /// parcela sueltas, `coches`, `minijuegos` o `prensa`; sin nada, todas las ciudades, los coches,
+    /// las canciones, los periódicos y los modelos del juego.
     Validate {
         what: Vec<PathBuf>,
         /// Enseña también lo que está bien.
@@ -192,8 +193,8 @@ fn targets(root: &Path, what: &[PathBuf]) -> Result<Vec<(PathBuf, Vec<PathBuf>, 
 
 fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     let mut r = Report::default();
-    // `coches` y `minijuegos` no son ninguna ciudad.
-    let (extras, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| w.as_os_str() == "coches" || w.as_os_str() == "minijuegos");
+    // `coches`, `minijuegos` y `prensa` no son ninguna ciudad.
+    let (extras, towns): (Vec<PathBuf>, Vec<PathBuf>) = what.iter().cloned().partition(|w| ["coches", "minijuegos", "prensa"].iter().any(|name| w.as_os_str() == *name));
     let asked = |name: &str| what.is_empty() || extras.iter().any(|w| w.as_os_str() == name);
     let targets = match targets(root, &towns) {
         Ok(_) if !extras.is_empty() && towns.is_empty() => Vec::new(),
@@ -234,6 +235,9 @@ fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
     }
     if asked("minijuegos") {
         songs::check(root, &mut r);
+    }
+    if asked("prensa") {
+        press::check(root, &mut r);
     }
     if what.is_empty() {
         rocketbox::validate(root, &mut r);
@@ -490,6 +494,7 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.\n",
         );
     }
+    s.push_str(&press::credits(root));
     match std::fs::write(root.join(out), s) {
         Ok(()) => {
             println!("{}: {} parcelas", root.join(out).display(), entries.len());

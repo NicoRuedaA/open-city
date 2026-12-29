@@ -200,3 +200,9 @@ El sofá, las mesas, el mueble de TV, la TV, la estantería, las sillas, la cama
 ## Vegetación CC0 de la Plaça d'Espanya
 
 Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://polyhaven.com/a/island_tree_01, https://polyhaven.com/a/island_tree_02, https://polyhaven.com/a/island_tree_03), licencia CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/): troncos y ramas diezmados, con hojas de «Periwinkle Plant», también de Poly Haven. Las palmeras datileras son «Date Palm Tree» de Mint (https://mint.gg/free-3d-models/date-palm-tree), licencia CC0-1.0, con tronco adelgazado y corteza hecha a partir de «Palm Bark» de Poly Haven. Setos, flores, plátanos y tierra usan otras texturas CC0 de Poly Haven (`assets/vegetation/manifiesto-hojas.json`). Procedencia, presupuestos y manifiesto con hashes en `assets/vegetation/README.md` y `assets/vegetation/manifiesto.json`.
+
+## Prensa
+
+Periódicos de los quioscos (`prensa/`). Las noticias se descargan al leerlos y son de quien las publica. El logotipo y la careta son de quien hace el periódico, que los cede para usarlos y distribuirlos con el juego. Letras: Besley y Sofia Sans Extra Condensed, SIL OFL 1.1 (`assets/fonts/OFL-Besley.txt` y `assets/fonts/OFL-SofiaSans.txt`).
+
+- «Daily Changelog», de MrHydeDev: `daily-changelog.webp` y `mrhydedev.webp`.

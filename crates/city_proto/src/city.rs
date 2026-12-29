@@ -214,6 +214,9 @@ pub struct Store {
     pub at: Point,
     /// Hacia dónde mira el dependiente: por ahí se le compra, o se le atraca.
     pub towards: Point,
+    /// Es un quiosco: tiene los periódicos de `prensa/`, que se leen gratis.
+    #[serde(default)]
+    pub press: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

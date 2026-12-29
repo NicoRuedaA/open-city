@@ -49,6 +49,8 @@ pub enum CameraMode {
     Fly,
     /// La lleva un minijuego (`crate::minigames`): ni se anda ni se usan las armas.
     Minigame,
+    /// Quieta mientras se lee el periódico (`crate::press`): tampoco se anda ni se usan las armas.
+    Reading,
 }
 
 /// Petición de abrir/cerrar un portal, que `city_app` convierte en `WorldDelta::DoorStateChanged`.
@@ -111,7 +113,7 @@ fn toggle_camera_mode(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<CameraMo
         *mode = match *mode {
             CameraMode::ThirdPerson => CameraMode::Fly,
             CameraMode::Fly => CameraMode::ThirdPerson,
-            CameraMode::Minigame => return,
+            CameraMode::Minigame | CameraMode::Reading => return,
         };
         notice.write(Notice(format!("Cámara: {}", if *mode == CameraMode::Fly { "libre (V para volver)" } else { "tercera persona" })));
     }

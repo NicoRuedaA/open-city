@@ -5,6 +5,7 @@ pub mod city;
 pub mod delta_io;
 pub mod district;
 pub mod manifest;
+pub mod press;
 pub mod relief;
 pub mod rooms;
 pub mod save_io;
