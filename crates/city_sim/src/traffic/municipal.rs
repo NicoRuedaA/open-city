@@ -7,7 +7,7 @@ use city_proto::territory::{RoadEdge, Roads};
 use std::collections::{BTreeMap, HashMap};
 
 /// Hasta dónde se busca con qué seguir en un final de calle de un distrito (m).
-const EXIT_REACH_M: f32 = 40.0;
+const EXIT_REACH_M: f32 = 25.0;
 /// Hasta dónde se busca el sentido contrario para dar la vuelta donde acaba una calle de sentido único (m).
 const RETURN_M: f32 = 30.0;
 
@@ -264,7 +264,7 @@ pub(super) fn join(out: &mut LaneGraph, roads: &Roads, exits: Vec<OpenEnd>) {
         let cost = |a: ([f32; 2], [f32; 2]), b: ([f32; 2], [f32; 2])| {
             let gap = sub(b.0, a.0);
             let (ahead, turn) = (dot(gap, a.1), dot(a.1, b.1));
-            (ahead > -1.0 && turn > 0.3).then(|| ahead + 3.0 * cross(a.1, gap).abs() + 20.0 * (1.0 - turn))
+            (ahead > -1.0 && turn > -0.3).then(|| ahead + 3.0 * cross(a.1, gap).abs() + 20.0 * (1.0 - turn))
         };
         for (_, id) in &exit.incoming {
             let l = &out.lanes[id.0 as usize];
@@ -482,5 +482,135 @@ mod tests {
             }
         }
         assert!(cells.around([40.0, 3.0], 5.0).iter().any(|l| g.lane(*l).nearest([40.0, 3.0]).1 < 1.3));
+    }
+
+    /// Los coches no pasan por dentro de las casas, ni del municipio ni de la plaza.
+    #[test]
+    fn installed_lanes_keep_out_of_houses() {
+        use city_proto::{ManifestSource, ParcelManifest};
+        use city_types::ParcelPlacement;
+        use glam::Vec2;
+        let city = City::load(&city_proto::city::cities_dir().join("palma")).unwrap().whole().unwrap();
+        let Some(territory) = city.territory.clone() else { return };
+        let side = city_proto::territory::TILE_M;
+        let mut houses: HashMap<(i32, i32), Vec<Vec<Vec2>>> = HashMap::new();
+        let mut add = |shape: Vec<Vec2>| {
+            let (lo, hi) = shape.iter().fold((Vec2::MAX, Vec2::MIN), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+            for x in (lo.x / 32.0).floor() as i32..=(hi.x / 32.0).floor() as i32 {
+                for z in (lo.y / 32.0).floor() as i32..=(hi.y / 32.0).floor() as i32 {
+                    houses.entry((x, z)).or_default().push(shape.clone());
+                }
+            }
+        };
+        for id in territory.tiles().collect::<Vec<_>>() {
+            let corner = Vec2::new(id.0 as f32, id.1 as f32) * side;
+            for v in territory.tile(id).unwrap().houses.iter().flat_map(|h| &h.volumes) {
+                add(v.outline.iter().map(|p| corner + Vec2::from(*p)).collect());
+            }
+        }
+        for dir in std::fs::read_dir(city.root.join("parcels")).unwrap().flatten() {
+            let folder = dir.file_name().to_string_lossy().into_owned();
+            let Some((district, module)) = city_types::parse_parcel_folder_name(&folder).filter(|(d, _)| d.x == 1) else { continue };
+            let m = ParcelManifest::from_toml(&std::fs::read_to_string(dir.path().join("manifest.toml")).unwrap()).unwrap();
+            let place = ParcelPlacement { district, module, size: m.size.into(), facing: m.facing };
+            if let ManifestSource::Imported { buildings, .. } = &m.source {
+                buildings.iter().for_each(|b| add(crate::layout::footprint(&place, &b.polygon)));
+            }
+        }
+        let graph = LaneGraph::network(&city, 0);
+        let (mut all, mut inside) = (0.0f32, Vec::new());
+        for l in &graph.lanes {
+            let n = (l.length / 2.0).ceil().max(1.0) as usize;
+            let hits: Vec<[f32; 2]> = (0..=n).map(|i| l.pose_at(l.length * i as f32 / n as f32).0).filter(|p| houses.get(&((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32)).is_some_and(|near| near.iter().any(|h| crate::layout::inside(h, Vec2::from(*p))))).collect();
+            all += l.length;
+            if !hits.is_empty() {
+                inside.push((hits.len() as f32 * l.length / (n + 1) as f32, l.kind, hits[hits.len() / 2]));
+            }
+        }
+        inside.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let through: f32 = inside.iter().map(|l| l.0).sum();
+        println!("{} carriles de {} pasan por dentro de una casa: {through:.0} m de {all:.0}", inside.len(), graph.lanes.len());
+        for (m, kind, at) in inside.iter().take(60) {
+            println!("  {m:.0} m {kind:?} en ({:.0}, {:.0})", at[0], at[1]);
+        }
+        for (m, kind, at) in inside.iter().filter(|l| (240.0..620.0).contains(&l.2[0]) && (-60.0..320.0).contains(&l.2[1])) {
+            println!("  plaza: {m:.0} m {kind:?} en ({:.0}, {:.0})", at[0], at[1]);
+        }
+        assert!(through < all * 0.001, "{through} m");
+    }
+
+    /// Los coches van por la calzada: ni por la acera ni por donde ya no hay suelo.
+    #[test]
+    fn installed_lanes_run_on_the_road() {
+        use city_proto::territory::{tile_at, Tile, TILE_M};
+        let city = City::load(&city_proto::city::cities_dir().join("palma")).unwrap().whole().unwrap();
+        let Some(territory) = city.territory.clone() else { return };
+        let plaza: Vec<_> = city.zones.iter().map(|z| (z.coord.x, z.coord.z)).collect();
+        // De cada tesela, los triángulos de lo que levanta del suelo, por cuadros de 8 m.
+        type Raised = HashMap<(i32, i32), Vec<[[f32; 2]; 3]>>;
+        let raised = |tile: &Tile| -> Raised {
+            let mut out = Raised::new();
+            for p in tile.patches.iter().filter(|p| p.surface.lift() > 0.05) {
+                for t in p.triangles.chunks(3) {
+                    let c = [p.points[t[0] as usize], p.points[t[1] as usize], p.points[t[2] as usize]];
+                    let lo = |k: usize| c.iter().map(|q| q[k]).fold(f32::MAX, f32::min);
+                    let hi = |k: usize| c.iter().map(|q| q[k]).fold(f32::MIN, f32::max);
+                    for x in (lo(0) / 8.0) as i32..=(hi(0) / 8.0) as i32 {
+                        for z in (lo(1) / 8.0) as i32..=(hi(1) / 8.0) as i32 {
+                            out.entry((x, z)).or_default().push(c);
+                        }
+                    }
+                }
+            }
+            out
+        };
+        let inside = |t: &[[f32; 2]; 3], p: [f32; 2]| {
+            let side = |a: [f32; 2], b: [f32; 2]| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+            let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+            s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0)
+        };
+        let graph = LaneGraph::network(&city, 0);
+        let mut points: HashMap<(i32, i32), Vec<(usize, [f32; 2])>> = HashMap::new();
+        let mut step = Vec::new();
+        for (i, l) in graph.lanes.iter().enumerate() {
+            let n = (l.length / 2.0).ceil().max(1.0) as usize;
+            step.push(l.length / n as f32);
+            for k in 0..n {
+                let p = l.pose_at(l.length * (k as f32 + 0.5) / n as f32).0;
+                points.entry(tile_at(p[0], p[1])).or_default().push((i, p));
+            }
+        }
+        let (mut all, mut nowhere, mut up) = (0.0f32, 0.0f32, HashMap::<usize, (f32, [f32; 2])>::new());
+        for (id, list) in &points {
+            all += list.iter().map(|(i, _)| step[*i]).sum::<f32>();
+            if !territory.has(*id) {
+                nowhere += list.iter().map(|(i, _)| step[*i]).sum::<f32>();
+                continue;
+            }
+            if plaza.contains(id) {
+                continue;
+            }
+            let near = raised(&territory.tile(*id).unwrap());
+            for (i, p) in list {
+                let q = [p[0] - id.0 as f32 * TILE_M, p[1] - id.1 as f32 * TILE_M];
+                if near.get(&((q[0] / 8.0) as i32, (q[1] / 8.0) as i32)).is_some_and(|l| l.iter().any(|t| inside(t, q))) {
+                    let e = up.entry(*i).or_insert((0.0, *p));
+                    e.0 += step[*i];
+                }
+            }
+        }
+        let on_kerb: f32 = up.values().map(|v| v.0).sum();
+        println!("de {all:.0} m de carril, {on_kerb:.0} van por la acera ({} carriles) y {nowhere:.0} sin suelo", up.len());
+        let mut worst: Vec<_> = up.into_iter().collect();
+        worst.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0));
+        for (i, (m, p)) in worst.iter().take(25) {
+            println!("  {m:.0} m {:?} en ({:.0}, {:.0})", graph.lanes[*i].kind, p[0], p[1]);
+        }
+        for (i, (m, p)) in worst.iter().filter(|w| (540.0..600.0).contains(&w.1 .1[0]) && (290.0..340.0).contains(&w.1 .1[1])) {
+            println!("  aquí: {m:.0} m {:?} en ({:.0}, {:.0})", graph.lanes[*i].kind, p[0], p[1]);
+        }
+        let turns: f32 = worst.iter().filter(|w| matches!(graph.lanes[w.0].kind, LaneKind::Connector { .. })).map(|w| w.1 .0).sum();
+        println!("en los cruces, {turns:.0} m");
+        assert!(on_kerb < all * 0.005, "{on_kerb} m por la acera");
     }
 }

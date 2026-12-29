@@ -25,6 +25,16 @@ AJUSTES = [
     ((265.7, 275.7), (266.0, 275.7)),
     ((454.0, 256.0), (454.0, 256.0)),
 ]
+# Las dos calzadas de les Avingudes acaban justo donde empiezan las de la plaza: (dónde acaba la real, dónde
+# está el centro de esa mitad de la avenida dibujada). El eje se corre en los primeros metros.
+EMPALMES = [
+    ((512.0, 189.5), (512.0, 191.2)),
+    ((512.0, 212.8), (512.0, 200.8)),
+    ((256.0, 155.5), (256.0, 161.2)),
+    ((256.0, 177.6), (256.0, 170.8)),
+]
+# En cuántos metros se reparte.
+EMPALME = 40.0
 
 _c, _s = np.cos(GIRO), np.sin(GIRO)
 

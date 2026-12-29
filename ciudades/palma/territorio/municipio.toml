@@ -18,7 +18,8 @@ level = -0.2
 at = [258.0, 228.0]
 towards = [258.0, 238.0]
 
-# Calles de la plaza que siguen en el resto de la ciudad.
+# Calles de la plaza que siguen en el resto de la ciudad. La del oeste (oeste-fin) no está: ahí la de
+# verdad se la come una manzana, así que se da la vuelta.
 [[exit]]
 district = [1, 0]
 node = "avenida-oeste"
@@ -34,10 +35,6 @@ node = "esquina-noroeste"
 [[exit]]
 district = [1, 0]
 node = "norte-fin"
-
-[[exit]]
-district = [1, 0]
-node = "oeste-fin"
 
 # La Seu y el castillo de Bellver.
 [[place]]

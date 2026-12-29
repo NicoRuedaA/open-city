@@ -146,13 +146,18 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
     let height = |x: f32, z: f32| slope.height(x, z);
     let mut out = Made { id, level, layers: Vec::new(), chunks: Vec::new(), trees: Vec::new(), props: Vec::new(), bodies: Vec::new(), houses: Vec::new(), tile: None, map: None };
     let origin = corner(id).xz();
+    let ends: Vec<[i32; 2]> = ground::SIDES.into_iter().filter(|[x, z]| !territory.has((id.0 + x, id.1 + z))).collect();
     if level > Level::Far {
         out.map = Some(Arc::new(chart(&tile)));
     }
     match level {
         Level::Far => out.layers.extend(shells::massing(&tile.houses, if crowns { &tile.trees } else { &[] }, height)),
         Level::Mid => {
-            out.layers = ground::ground(&tile, origin, &Slope::new(&relief, ground::COARSE_STEP), false);
+            // Con cuadros grandes, el borde de un muelle bajaría hasta el fondo.
+            let step = if tile.quays.is_empty() { ground::COARSE_STEP } else { 1 };
+            let slope = Slope::new(&relief, step);
+            out.layers = ground::ground(&tile, origin, &slope, false);
+            out.layers.extend(ground::edges(&slope, &ends));
             out.layers.extend(shells::houses(&tile.houses, ShellDetail::Mid).finish());
             let walls: Vec<_> = tile.walls.iter().filter(|w| w.kind != WallKind::Fence).copied().collect();
             out.layers.extend(shells::walls(&walls, height).finish());
@@ -160,6 +165,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
         }
         Level::Near => {
             out.layers = ground::ground(&tile, origin, &slope, true);
+            out.layers.extend(ground::edges(&slope, &ends));
             out.layers.extend(shells::walls(&tile.walls, height).finish());
             let mut chunks: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
             for (i, h) in tile.houses.iter().enumerate() {
@@ -182,9 +188,16 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
                     (p.kind, p.variant as usize % props::variants(p.kind), Vec3::new(p.at[0], y, p.at[1]), (-p.towards[1]).atan2(p.towards[0]))
                 })
                 .collect();
-            out.bodies.push(city_physics::tile_ground(&relief));
-            let (points, faces) = ground::raised(&tile, &slope);
+            let shore = ground::seabed(&tile, &relief);
+            out.bodies.push(city_physics::tile_ground(shore.as_ref().map_or(&relief, |s| &s.0)));
+            let (points, faces) = ground::raised(&tile, &slope, shore.as_ref().map(|s| s.1.as_slice()));
             out.bodies.extend(city_physics::sheet(points, faces).map(|c| (c, Vec3::ZERO)));
+            // Fuera del mapa no hay suelo que pisar: ahí se para todo.
+            out.bodies.extend(ends.iter().map(|[x, z]| {
+                let (along, half) = (TILE_M + 2.0, TILE_M / 2.0);
+                let size = if *x != 0 { [1.0, along] } else { [along, 1.0] };
+                (Collider::cuboid(size[0], 1200.0, size[1]), Vec3::new(half + *x as f32 * (half + 0.5), 0.0, half + *z as f32 * (half + 0.5)))
+            }));
             out.bodies.extend(solids(&tile, &out.props, height).map(|c| (c, Vec3::ZERO)));
             out.houses = tile
                 .houses
@@ -322,6 +335,19 @@ impl Outskirts {
             }
         }
         out
+    }
+
+    /// Teselas y casas que aún se están haciendo o entrando.
+    pub fn pending(&self) -> usize {
+        self.slots.values().filter(|s| s.making.is_some() || s.entering.is_some()).count() + self.lots.values().filter(|l| matches!(l.stage, Stage::Making(_) | Stage::Listed)).count()
+    }
+
+    /// Una casa hecha parcela y puesta del todo: sus volúmenes, en el mundo, y la altura de su piso.
+    pub fn live_house(&self, id: ParcelId) -> Option<(Vec<Vec<Vec2>>, f32)> {
+        let lot = self.lots.get(&id).filter(|l| matches!(l.stage, Stage::Live))?;
+        let h = &self.slots.get(&lot.tile)?.shown.as_ref()?.close.as_ref()?.tile.houses[lot.house];
+        let o = corner(lot.tile).xz();
+        Some((h.volumes.iter().map(|v| v.outline.iter().map(|p| o + Vec2::from(*p)).collect()).collect(), h.base))
     }
 
     /// ¿Está puesto el suelo de `p`?
@@ -977,7 +1003,9 @@ fn wake_cars(
 /// Rehace el dibujo del minimapa: las nueve teselas de alrededor, cuando cambian.
 fn map(out: Res<Outskirts>, mut atlas: ResMut<Atlas>, player: Query<&Transform, With<PlayerCharacter>>, mut images: ResMut<Assets<Image>>, mut materials: ResMut<Assets<crate::minimap::MapMaterial>>) {
     let Ok(at) = player.single() else { return };
-    atlas.update(tile_at(at.translation.x, at.translation.z), |id| out.slots.get(&id)?.shown.as_ref()?.map.clone(), &mut images, &mut materials);
+    // La tesela de un distrito a mano está vacía: de él se enseña su propio dibujo.
+    let chart = |id| (!out.by_hand.contains(&id)).then(|| out.slots.get(&id)?.shown.as_ref()?.map.clone()).flatten();
+    atlas.update(tile_at(at.translation.x, at.translation.z), chart, &mut images, &mut materials);
 }
 
 const LIGHTS: usize = 14;

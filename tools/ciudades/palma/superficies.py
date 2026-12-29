@@ -51,7 +51,7 @@ def cinta(c, mas=0.0):
         return l.buffer(c.izq + mas, cap_style="round", quad_segs=4)
     # Con medidas distintas a cada lado: el eje se corre al medio.
     medio, corre = (c.izq + c.der) / 2, (c.der - c.izq) / 2
-    d = l.offset_curve(-corre, join_style="mitre", mitre_limit=2)  # y hacia abajo: el signo va al revés
+    d = l.offset_curve(corre, join_style="mitre", mitre_limit=2)  # con z al sur, la derecha es el lado positivo
     d = d if d.geom_type == "LineString" and d.length > 0.6 * l.length else l
     return d.buffer(medio + mas, cap_style="round", quad_segs=4)
 
@@ -144,7 +144,7 @@ def lateral(l, d):
     """Paralela al eje, `d` metros a la derecha de la marcha."""
     if abs(d) < 0.02:
         return l
-    p = l.offset_curve(-d, join_style="mitre", mitre_limit=2)
+    p = l.offset_curve(d, join_style="mitre", mitre_limit=2)
     return p if p.geom_type == "LineString" and p.length > 1 else None
 
 

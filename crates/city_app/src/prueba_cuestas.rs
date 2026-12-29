@@ -190,7 +190,8 @@ pub fn probar(
     // --- medir, contra el suelo que pisa la física
     if ahora >= c.mide_en {
         c.mide_en = ahora + 0.1;
-        let pasos = std::mem::take(&mut c.pasos);
+        // En un municipio el suelo va por teselas, que se ponen y se quitan.
+        let pasos: Vec<Entity> = c.pasos.iter().copied().chain(fijos.iter().filter(|(_, n)| n.as_str() == "ground").map(|(e, _)| e)).collect();
         let hasta = |p: Vec3| {
             // Un rayo a plomo sobre la raya entre dos cuadros del relieve no toca ninguno: va un pelo al lado.
             let from = p + Vec3::new(0.007, 1.5, 0.011);
@@ -213,7 +214,6 @@ pub fn probar(
             // Al subir y bajar del coche va por el aire: ahí no se mide.
             suma(4, yo.translation, FLOAT_HEIGHT_M);
         }
-        c.pasos = pasos;
         for (t, ..) in gente.iter().filter(|(_, p, agente)| *agente && p.placed) {
             c.agente_m = c.agente_m.min(t.translation.distance(yo.translation));
         }

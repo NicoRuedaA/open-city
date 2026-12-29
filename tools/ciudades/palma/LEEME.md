@@ -40,7 +40,7 @@ cargo run -p city_tools -- validate palma
 - Los datos ocupan 2,7 GB. `descarga.py` no vuelve a bajar lo que ya está.
 - `genera.py` tarda unos 10 minutos en un M1 Pro y llega a ocupar 15 GB de memoria. Con los mismos datos sale siempre lo mismo.
 - `--hilos 4` usa menos memoria a cambio de tardar más. `--repite` aprovecha la preparación y el relieve de la vez anterior.
-- `--solo x0,z0,x1,z1` rehace unas pocas teselas. `mira.py` las dibuja desde arriba sin abrir el juego.
+- `--solo x0,z0,x1,z1` rehace unas pocas teselas. **Borra las demás del destino**: úsalo con una copia de la ciudad. `mira.py` las dibuja desde arriba sin abrir el juego.
 
 | Archivo | Qué hace |
 | :--- | :--- |
@@ -66,6 +66,8 @@ cargo run -p city_tools -- validate palma
 
 ## 4. Relieve
 - La cota 0 es la del IGN: el nivel medio del mar en Alicante. El agua se dibuja a −0,2 m.
+- En la orilla, todo lo que no es arena acaba en pared recta (muelles y rocas); la arena baja en rampa hasta el fondo.
+- Las calles que siguen fuera del término se cortan en el borde de la última tesela. En el juego, ahí hay una pared que no se ve.
 - El servicio del IGN da las alturas redondeadas al metro. `mosaico.py` busca la superficie más suave que, redondeada, da lo mismo: en ningún punto se separa más de medio metro de lo publicado.
 - `relieve.py` aplica el método de Santander, por mínimos cuadrados: cada calle es llana de acera a acera, las calles con coches suben como mucho un 16 % y cada casa tiene su suelo a una sola cota.
 - La Plaça d'Espanya lleva también su relieve, en `territorio/relief.toml`.

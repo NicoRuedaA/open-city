@@ -23,6 +23,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np  # noqa: E402
 import shapely  # noqa: E402
 import zstandard  # noqa: E402
+from scipy.ndimage import distance_transform_edt  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 import alturas  # noqa: E402
@@ -245,11 +246,11 @@ def dos(q):
                     cerca.update({id(o): o for o in E["t_huellas"].get((q[0] + v[0], q[1] + v[1]), [])})
         alrededor = [E["capas"]["urbano"].get((q[0] + a, q[1] + b), vacia) for a in (-1, 0, 1) for b in (-1, 0, 1)]
         aristas(lista, list(cerca.values()), shapely.union_all(alrededor))
-    agua = capas.get(sup.AGUA)
+    agua, orilla = capas.get(sup.AGUA), None
     if agua is not None:
         gx, gz = np.meshgrid(q[0] * T + np.arange(129) * 2, q[1] * T + np.arange(129) * 2)
-        hondo = shapely.contains_xy(agua.buffer(0.05), gx, gz)
-        h[hondo] = np.minimum(h[hondo], -2.2)
+        firme = tesela.firme(capas)
+        orilla = [shapely.contains_xy(g, gx, gz) if not g.is_empty else np.zeros(gx.shape, bool) for g in (agua.buffer(0.05), firme, firme.buffer(2.9, quad_segs=2))]
     if es_plaza:
         arbolado, cosas, paredes = [], [], []
     else:
@@ -258,7 +259,36 @@ def dos(q):
         paredes = tesela.muros(t, capas, caja)
     crudo = tesela.escribe(t, capas, lista, arbolado, cosas, paredes, E["t_vueltas"].get(q, []))
     cuenta = np.array([len(lista), len(arbolado), len(cosas), len(paredes)])
-    return q, zstandard.ZstdCompressor(level=17).compress(crudo), len(crudo), cuenta, tesela.alturas(h)
+    return q, zstandard.ZstdCompressor(level=17).compress(crudo), len(crudo), cuenta, orilla
+
+
+def costa(h, hechas):
+    """El fondo junto a la orilla. Al lado de un muelle o de una calle el suelo no baja: el canto lo pone el
+    juego y lo de tierra acaba a su altura. En playas y rocas baja poco a poco."""
+    agua, firme, pegado = (np.zeros(h.shape, bool) for _ in range(3))
+    suyas = [q for q in hechas if q[4] is not None]
+    trozo = lambda q, m=0: tuple(slice(max(int((q[k] * T - o) / 2) - m, 0), int((q[k] * T - o) / 2) + 129 + m) for k, o in ((1, mosaico.Z0), (0, mosaico.X0)))
+    for q in suyas:
+        for todo, suyo in zip((agua, firme, pegado), q[4]):
+            todo[trozo(q[0])] |= suyo
+    agua &= ~firme
+    sale = h.copy()
+    for q in suyas:
+        s = trozo(q[0], 8)
+        a, f = agua[s], firme[s]
+        if not a.any():
+            continue
+        v = h[s]
+        lejos_tierra = distance_transform_edt(a) * 2
+        nuevo = np.minimum(v, -np.minimum(0.4 + 0.35 * lejos_tierra, 2.2))
+        if f.any():
+            d, (i, j) = distance_transform_edt(~f, return_indices=True)
+            junto = pegado[s] | (d * 2 < 2.9)
+            nuevo = np.where(junto, np.where(d * 2 < 9, v[i, j], np.maximum(v, 0.6)), nuevo)
+        dentro = trozo(q[0])
+        k = tuple(slice(b.start - c.start, b.stop - c.start) for b, c in zip(dentro, s))
+        sale[dentro] = np.where(agua[dentro], nuevo[k], h[dentro])
+    return sale
 
 
 def viario(calles, sitios):
@@ -362,11 +392,12 @@ def main():
         hechas = list(p.map(dos, lista, chunksize=4))
     cuenta = sum(q[3] for q in hechas)
     t = dice(f"teselas: {sum(q[2] for q in hechas) / 1e6:.0f} MB, comprimidas {sum(len(q[1]) for q in hechas) / 1e6:.0f} MB; casas, árboles, mobiliario y tapias: {cuenta.tolist()}", t)
+    fondo = costa(h, hechas)
     for f in [*destino.glob("r_*.pal"), *destino.glob("a_*.zst")]:
         f.unlink()
     regiones = {}
     for q in hechas:
-        regiones.setdefault((q[0][0] // REGION, q[0][1] // REGION), []).append((q[0], q[1], q[4]))
+        regiones.setdefault((q[0][0] // REGION, q[0][1] // REGION), []).append((q[0], q[1], tesela.alturas(np.array(fondo[int((q[0][1] * T - mosaico.Z0) / 2) :, int((q[0][0] * T - mosaico.X0) / 2) :][:129, :129], float))))
     for r, suyas in sorted(regiones.items()):
         suyas.sort()
         cabeza, sitio = [b"PALM", struct.pack("<H", len(suyas))], 6 + 12 * len(suyas)

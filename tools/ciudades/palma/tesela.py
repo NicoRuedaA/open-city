@@ -11,7 +11,7 @@ import mosaico
 import superficies as sup
 from superficies import TESELA, junto, menos, solo, une
 
-FORMATO = 1
+FORMATO = 2
 (FAROLA, BANCO, PAPELERA, CONTENEDOR, COCHE, SENAL_PASO, SENAL_CEDA, BOLARDO, MOTO) = range(9)
 (PLATANO, PINO, PALMERA, FICUS, OLIVO, ENCINA, CIPRES) = range(7)
 (TAPIA, PIEDRA_SECA, VALLA) = range(3)
@@ -273,6 +273,24 @@ def alturas(h):
     return struct.pack("<i", base) + (d & 0xFF).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes()
 
 
+# Suelos que acaban a pico en el agua: todos menos la arena.
+FIRMES = [k for k in range(20) if k not in (sup.ARENA, sup.AGUA, sup.PISCINA, sup.PINTURA, sup.AMARILLA)]
+
+
+def firme(capas):
+    return shapely.union_all([capas[k] for k in FIRMES if k in capas])
+
+
+def muelles(capas, x0, z0):
+    """Cantos en los que la tierra firme da al agua, con la tierra al mismo lado que en los bordillos."""
+    agua = capas.get(sup.AGUA)
+    if agua is None:
+        return np.zeros((0, 4), np.uint16)
+    k = sup.cantos(solo(firme(capas)), x0, z0)
+    medio = (k[:, :2].astype(float) + k[:, 2:]) / 400 + (x0, z0)
+    return k[shapely.dwithin(shapely.points(medio), agua, 0.05)]
+
+
 def escribe(t, capas, casas, arbolado, cosas, paredes, vueltas):
     x0, z0 = t["en"][0] * TESELA, t["en"][1] * TESELA
     s = [struct.pack("<B", FORMATO)]
@@ -301,4 +319,6 @@ def escribe(t, capas, casas, arbolado, cosas, paredes, vueltas):
     for l in vueltas:
         v = np.asarray(l.coords)[:-1]
         s.append(struct.pack("<H", len(v)) + np.round((v - (x0, z0)) * 100).astype("<i4").tobytes())
+    k = muelles(capas, x0, z0)
+    s.append(struct.pack("<H", len(k)) + k.tobytes())
     return b"".join(s)

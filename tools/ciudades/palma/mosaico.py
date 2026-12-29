@@ -31,7 +31,7 @@ def bloque(t):
     z = Z0 + np.arange(i, min(i + BLOQUE, FILAS)) * CELDA
     q = np.stack(np.meshgrid(x, z), -1).reshape(-1, 2)
     forma = (len(z), len(x))
-    v = np.clip(alturas.vegetacion(datos / "raster", q), 0, 40)
+    v = np.clip(alturas.alto(datos / "raster", "veg", q), 0, 40)
     return i, j, alturas.suelo_entero(datos / "raster", q).reshape(forma), v.reshape(forma).astype(np.uint8)
 
 

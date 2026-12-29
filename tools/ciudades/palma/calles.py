@@ -46,15 +46,21 @@ def corta(v):
 
 
 def lee(ign, zona):
-    """Tramos dentro del término, uno por trozo recto o curvo entre cruces."""
+    """Tramos dentro del término, uno por trozo recto o curvo entre cruces. Los que siguen fuera se cortan
+    donde acaba el mapa: el borde de la última tesela."""
+    x0, z0, x1, z1 = (np.array(zona.bounds) // 256).astype(int)
+    cuadros = np.array([shapely.box(i * 256, j * 256, i * 256 + 256, j * 256 + 256) for i in range(x0, x1 + 1) for j in range(z0, z1 + 1)])
+    mapa = shapely.union_all(cuadros[shapely.intersects(zona, cuadros)])
     shapely.prepare(zona)
+    shapely.prepare(mapa)
     salida = []
     for i, p, g in ign["roadlink"]:
         if not zona.intersects(g):
             continue
-        for k, linea in enumerate(shapely.get_parts(g)):
-            linea = shapely.force_2d(shapely.simplify(linea, 0.15))
-            if linea.length < 0.5:
+        g = shapely.force_2d(g)
+        for k, linea in enumerate(shapely.get_parts(g if mapa.contains(g) else shapely.intersection(g, mapa))):
+            linea = shapely.simplify(linea, 0.15)
+            if linea.geom_type != "LineString" or linea.length < 0.5:
                 continue
             forma = corta(p["formofway_href"])
             unico = forma in SENTIDO_UNICO
@@ -187,6 +193,24 @@ def nudos(calles, tol=0.6):
     return np.array(sitio)
 
 
+def empalma(l):
+    """Lleva la punta que toca la plaza a donde sigue la calle dibujada a mano."""
+    for de, a in marco.EMPALMES:
+        for punta in (0.0, l.length):
+            p = np.array(l.interpolate(punta).coords[0])
+            if np.hypot(*(p - de)) > 1.5:
+                continue
+            largo = min(marco.EMPALME, l.length)
+            d = np.linspace(0, largo, 9)
+            v = np.array([l.interpolate(abs(punta - s)).coords[0] for s in d])
+            u = 1 - d / largo
+            v += (np.array(a) - p) * (u * u * (3 - 2 * u))[:, None]
+            resto = shapely.get_coordinates(shapely.ops.substring(l, *((largo, l.length) if punta == 0 else (l.length - largo, 0))))
+            v = np.concatenate([v, resto[1:]]) if l.length - largo > 0.5 else v
+            l = shapely.LineString(v if punta == 0 else v[::-1])
+    return l
+
+
 def quita_plaza(calles):
     """Corta lo que entra en la plaza dibujada a mano."""
     caja = shapely.box(*marco.PLAZA).buffer(0.0)
@@ -197,6 +221,7 @@ def quita_plaza(calles):
             continue
         for k, t in enumerate(shapely.get_parts(c.linea.difference(caja))):
             if t.geom_type == "LineString" and t.length > 1:
+                t = empalma(t)
                 fuera.append(Calle(f"{c.id}.{k}", t, c.forma, c.asfalto, c.clase, c.carriles, c.doble))
     return fuera
 

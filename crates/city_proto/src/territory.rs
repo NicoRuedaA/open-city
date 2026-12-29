@@ -284,6 +284,8 @@ pub struct Tile {
     pub walls: Vec<Wall>,
     /// Vueltas a la manzana por la acera.
     pub walks: Vec<Vec<[f32; 2]>>,
+    /// Cantos de muelle: donde la calle o la acera dan al mar, con la tierra al lado de lo alto de un bordillo.
+    pub quays: Vec<[[f32; 2]; 2]>,
 }
 
 /// Lector de los bytes de una tesela.
@@ -362,8 +364,8 @@ impl Tile {
     fn read(raw: &[u8]) -> Result<Self, String> {
         let mut b = Bytes(raw);
         let format = b.u8()?;
-        if format != 1 {
-            return Err(format!("es del formato {format}, y este juego lee el 1"));
+        if !(1..=2).contains(&format) {
+            return Err(format!("es del formato {format}, y este juego lee hasta el 2"));
         }
         let (patches, sea) = (b.u8()?, b.u8()? != 0);
         let mut out = Tile { sea, ..Default::default() };
@@ -428,6 +430,11 @@ impl Tile {
         }
         for _ in 0..b.u16()? {
             out.walks.push((0..b.u16()?).map(|_| b.cm2()).collect::<Result<_, _>>()?);
+        }
+        if format >= 2 {
+            for _ in 0..b.u16()? {
+                out.quays.push([b.fine2()?, b.fine2()?]);
+            }
         }
         if !b.0.is_empty() {
             return Err(format!("sobran {} bytes", b.0.len()));

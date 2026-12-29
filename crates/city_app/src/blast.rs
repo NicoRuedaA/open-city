@@ -1123,7 +1123,7 @@ fn burn_cars(
                 materials.add(StandardMaterial { base_color: Color::srgb(0.045, 0.04, 0.038), perceptual_roughness: 0.95, ..default() })
             })
             .clone();
-        let bus = names.get(e).is_ok_and(|n| n.as_str() == "bus EMT");
+        let bus = names.get(e).is_ok_and(|n| n.as_str() == "bus");
         let mat = if bus { charred_bus.clone().unwrap_or(mat) } else { mat };
         for part in std::iter::once(e).chain(children.iter_descendants(e)).filter(|p| painted.contains(*p)) {
             // Los letreros del autobús arden del todo.
