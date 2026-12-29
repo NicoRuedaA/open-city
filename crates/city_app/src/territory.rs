@@ -169,7 +169,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
             out.layers.extend(shells::houses(&tile.houses, ShellDetail::Mid).finish());
             let walls: Vec<_> = tile.walls.iter().filter(|w| w.kind != WallKind::Fence).copied().collect();
             out.layers.extend(shells::walls(&walls, height).finish());
-            out.trees = tile.trees.iter().map(|t| (*t, height(t.at[0], t.at[1]))).collect();
+            out.layers.extend(trees::groves(tile.trees.iter().map(|t| (*t, height(t.at[0], t.at[1])))));
         }
         Level::Near => {
             out.layers = ground::ground(&tile, origin, &slope, true);
@@ -260,7 +260,7 @@ impl Models {
         let mut grown = HashMap::new();
         for kind in trees::KINDS {
             for shape in 0..trees::SHAPES {
-                grown.insert((kind as u8, shape), [keep(trees::tree(kind, shape, true)), keep(trees::tree(kind, shape, false))]);
+                grown.insert((kind as u8, shape), [keep(trees::tree(kind, shape, trees::Detail::Rich)), keep(trees::tree(kind, shape, trees::Detail::Light))]);
             }
         }
         let mut placed = HashMap::new();
@@ -281,6 +281,8 @@ struct ParkedProp {
     towards: Vec3,
     /// El de verdad, mientras lo es.
     real: Option<Entity>,
+    /// Modelo que le tocó la primera vez.
+    model: Option<String>,
 }
 
 /// Una tesela que está entrando en el juego.
@@ -613,7 +615,7 @@ fn step(e: &mut Entering, commands: &mut Commands, meshes: &mut Assets<Mesh>, sk
         return false;
     }
     if let Some((t, y)) = e.trees.next() {
-        plant(commands, skins, models, e.root, &t, y, near);
+        plant(commands, skins, models, e.root, &t, y);
         *left = left.saturating_sub(60);
         return false;
     }
@@ -628,30 +630,14 @@ fn step(e: &mut Entering, commands: &mut Commands, meshes: &mut Assets<Mesh>, sk
 /// Metros a los que un árbol pasa a su versión ligera.
 const LEAFY_M: f32 = 42.0;
 
-fn plant(commands: &mut Commands, skins: &Skins, models: &Models, root: Entity, t: &Planted, y: f32, near: bool) {
-    let turn = t.seed as f32 * 0.024_543_7;
-    let k = t.height / trees::TALL_M;
-    // Los bajos son más anchos de lo que les toca, y no hay dos iguales.
-    let wide = k * (0.90 + 0.25 * ((t.seed as f32 * 0.37).fract())) * (1.0 / k.clamp(0.35, 1.0)).powf(0.25);
-    let tf = Transform::from_xyz(t.at[0], y, t.at[1]).with_rotation(Quat::from_rotation_y(turn)).with_scale(Vec3::new(wide, k, wide));
+fn plant(commands: &mut Commands, skins: &Skins, models: &Models, root: Entity, t: &Planted, y: f32) {
+    let tf = trees::stand(t, y);
     let Some([rich, light]) = models.trees.get(&(t.kind as u8, t.seed as usize % trees::SHAPES)) else { return };
-    let mut hang = |model: &Model, range: Option<VisibilityRange>, shadows: bool| {
+    for (model, range) in [(rich, VisibilityRange::abrupt(0.0, LEAFY_M)), (light, VisibilityRange::abrupt(LEAFY_M, f32::MAX))] {
         for (skin, mesh) in model {
-            let mut e = commands.spawn((Mesh3d(mesh.clone()), tf, Visibility::default(), ChildOf(root)));
+            let mut e = commands.spawn((Mesh3d(mesh.clone()), tf, Visibility::default(), range.clone(), ChildOf(root)));
             skins.dress(&mut e, *skin);
-            if let Some(r) = &range {
-                e.insert(r.clone());
-            }
-            if !shadows {
-                e.insert(bevy::light::NotShadowCaster);
-            }
         }
-    };
-    if near {
-        hang(rich, Some(VisibilityRange::abrupt(0.0, LEAFY_M)), true);
-        hang(light, Some(VisibilityRange::abrupt(LEAFY_M, f32::MAX)), true);
-    } else {
-        hang(light, None, false);
     }
 }
 
@@ -677,7 +663,7 @@ fn place(commands: &mut Commands, skins: &Skins, models: &Models, root: Entity, 
     }
     if kind == Prop::Car {
         let seed = (at.x * 7.0 + at.z * 13.0 + origin.x + origin.z * 3.0).abs() as usize;
-        commands.entity(piece).insert(ParkedProp { variant, seed, towards: turn * Vec3::X, real: None });
+        commands.entity(piece).insert(ParkedProp { variant, seed, towards: turn * Vec3::X, real: None, model: None });
         if let Some((size, center)) = props::solid(kind) {
             commands.entity(piece).insert((RigidBody::Static, Collider::compound(vec![(center, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))])));
         }
@@ -1038,8 +1024,10 @@ fn wake_cars(
         let spec = [VehicleSpec::COMPACT, VehicleSpec::SEDAN, VehicleSpec::COMPACT, VehicleSpec::SUV][p.seed % 4];
         let look = CarLook { color: props::PAINT_OF[p.variant % props::PAINT_OF.len()], id: p.seed };
         let place = tf.translation();
-        let (car, _) = park_car(&mut commands, &mut looks, &mut materials, spec, look, None, place.with_y(crate::city::ground(place)), p.towards);
-        p.real = Some(car);
+        // Siempre el mismo, aunque se vaya y se vuelva.
+        let model = p.model.take().or_else(|| looks.at_hand(spec, p.seed));
+        let (car, _) = park_car(&mut commands, &mut looks, &mut materials, spec, look, model.as_deref(), place.with_y(crate::city::ground(place)), p.towards);
+        (p.real, p.model) = (Some(car), model);
         commands.entity(*e).insert((Visibility::Hidden, ColliderDisabled));
     }
 }

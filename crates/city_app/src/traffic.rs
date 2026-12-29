@@ -206,6 +206,11 @@ impl CarLooks {
         &self.real
     }
 
+    /// Un modelo de esa clase de los que ya hay por la calle.
+    pub fn at_hand(&self, spec: VehicleSpec, seed: usize) -> Option<String> {
+        self.real.pick_loaded(STREET, Some(drives(spec)?), seed).map(|c| c.name().to_owned())
+    }
+
     /// ¿Hay algún modelo de esa clase para la calle?
     fn has(&self, spec: VehicleSpec) -> bool {
         !self.plain && self.real.pick(STREET, drives(spec), 0).is_some()

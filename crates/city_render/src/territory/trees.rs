@@ -1,15 +1,27 @@
 //! Los árboles del territorio: unas pocas mallas por especie, hechas al arrancar y compartidas por
 //! todos. Cada una mide [`TALL_M`]; quien la pone la escala a la altura que midió el vuelo LiDAR.
 
-use super::{chance, linear, Buffer, Layer, Skin};
+use super::{chance, linear, Buffer, Layer, Layers, Skin};
 use bevy::prelude::*;
-use city_proto::territory::Tree;
+use city_proto::territory::{Planted, Tree, TILE_M};
+use std::collections::HashMap;
 use std::f32::consts::TAU;
 
 /// Alto con el que se construyen las mallas (m).
 pub const TALL_M: f32 = 9.0;
 /// Formas distintas de cada especie.
 pub const SHAPES: usize = 3;
+
+/// Cuánto detalle lleva un árbol según lo lejos que está.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    /// Se pasa a su lado.
+    Rich,
+    /// Se ve desde la calle: un sexto de las láminas, más grandes.
+    Light,
+    /// Nunca se tiene cerca: va junto a otros en una sola malla ([`groves`]).
+    Distant,
+}
 
 /// Azar que se va gastando.
 struct Dice(u64, u64);
@@ -73,17 +85,54 @@ fn card(b: &mut Buffer, root: Vec3, dir: Vec3, side: Vec3, size: f32, normal: Ve
     b.idx.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
 }
 
-/// Tronco y copa de un árbol. `rich`, el de cerca; el otro lleva un sexto de las láminas, más grandes.
-pub fn tree(kind: Tree, shape: usize, rich: bool) -> Vec<Layer> {
+/// Tronco y copa de un árbol.
+pub fn tree(kind: Tree, shape: usize, detail: Detail) -> Vec<Layer> {
+    grow(kind, shape, detail).into_iter().filter(|(_, b)| !b.is_empty()).map(|(skin, b)| Layer { skin, mesh: b.mesh() }).collect()
+}
+
+/// Cómo se planta un árbol a la altura `y`: los bajos son más anchos de lo que les toca, y no hay dos iguales.
+pub fn stand(t: &Planted, y: f32) -> Transform {
+    let k = t.height / TALL_M;
+    let wide = k * (0.90 + 0.25 * ((t.seed as f32 * 0.37).fract())) * (1.0 / k.clamp(0.35, 1.0)).powf(0.25);
+    Transform::from_xyz(t.at[0], y, t.at[1]).with_rotation(Quat::from_rotation_y(t.seed as f32 * 0.024_543_7)).with_scale(Vec3::new(wide, k, wide))
+}
+
+/// Los árboles lejanos de una tesela, juntos por cuartos: miles de árboles sueltos cuestan más de repasar
+/// que de dibujar.
+pub fn groves(all: impl Iterator<Item = (Planted, f32)>) -> Vec<Layer> {
+    let mut models: HashMap<(u8, usize), [(Skin, Buffer); 2]> = HashMap::new();
+    let mut quarters: [Layers; 4] = Default::default();
+    for (t, y) in all {
+        let shape = t.seed as usize % SHAPES;
+        let model = models.entry((t.kind as u8, shape)).or_insert_with(|| grow(t.kind, shape, Detail::Distant));
+        let tf = stand(&t, y);
+        let quarter = usize::from(t.at[0] > TILE_M / 2.0) + 2 * usize::from(t.at[1] > TILE_M / 2.0);
+        for (skin, b) in model.iter().filter(|(_, b)| !b.is_empty()) {
+            let out = quarters[quarter].of(*skin);
+            let first = out.pos.len() as u32;
+            for i in 0..b.pos.len() {
+                let normal = tf.rotation * (Vec3::from(b.nor[i]) / tf.scale).normalize_or(Vec3::Y);
+                let [x, y, z, w] = b.tan[i];
+                let along = tf.rotation * (Vec3::new(x, y, z) * tf.scale).normalize_or(Vec3::X);
+                out.vertex(tf.transform_point(b.pos[i].into()).to_array(), normal.to_array(), b.uv[i], [along.x, along.y, along.z, w], b.col[i]);
+            }
+            out.idx.extend(b.idx.iter().map(|i| first + i));
+        }
+    }
+    quarters.into_iter().flat_map(Layers::finish).collect()
+}
+
+fn grow(kind: Tree, shape: usize, detail: Detail) -> [(Skin, Buffer); 2] {
+    let rich = detail == Detail::Rich;
     let h = habit(kind);
     let mut d = Dice(kind as u64 * 131 + shape as u64 + 17, 0);
     let (mut bark, mut crown) = (Buffer::default(), Buffer::default());
     let wood = linear(h.bark.0, h.bark.1, h.bark.2);
-    let sides = if rich { 8 } else { 4 };
+    let sides = match detail { Detail::Rich => 8, Detail::Light => 4, Detail::Distant => 3 };
     let lean = Vec3::new(d.range(-0.05, 0.05), 0.0, d.range(-0.05, 0.05)) * TALL_M;
     let fork = Vec3::Y * TALL_M * h.fork + lean;
     if kind == Tree::Palm {
-        palm(&mut bark, &mut crown, fork, &h, &mut d, rich);
+        palm(&mut bark, &mut crown, fork, &h, &mut d, detail);
     } else {
         bark.tube(Vec3::Y * -0.25, fork, h.trunk * 1.15, h.trunk * 0.75, sides, wood);
         let middle = Vec3::Y * TALL_M * (h.from + h.to) / 2.0;
@@ -100,12 +149,16 @@ pub fn tree(kind: Tree, shape: usize, rich: bool) -> Vec<Layer> {
                 let r = TALL_M * h.reach * (1.0 - 0.75 * f * f) * d.range(0.75, 1.12);
                 (Vec3::new(a.cos() * r, TALL_M * (h.from + (h.to - h.from) * f), a.sin() * r) + lean, h.size * d.range(0.85, 1.15))
             };
-            if h.reach > 0.0 && (rich || i % 3 == 0) {
+            if h.reach > 0.0 && (rich || detail == Detail::Light && i % 3 == 0) {
                 let knee = fork.lerp(tip, 0.5) + Vec3::Y * 0.2;
                 bark.tube(fork, knee, h.trunk * 0.55, h.trunk * 0.32, sides.min(6), wood);
                 bark.tube(knee, tip, h.trunk * 0.32, 0.03, sides.min(6), wood);
             }
-            let (n, side) = if rich { (h.cards, h.card) } else { ((h.cards / 6).max(4), h.card * 2.1) };
+            let (n, side) = match detail {
+                Detail::Rich => (h.cards, h.card),
+                Detail::Light => ((h.cards / 6).max(4), h.card * 2.1),
+                Detail::Distant => (3, h.card * 3.0),
+            };
             for _ in 0..n {
                 let p = tip + d.dir() * size * d.next().sqrt();
                 let out = (p - middle) / spread;
@@ -121,17 +174,17 @@ pub fn tree(kind: Tree, shape: usize, rich: bool) -> Vec<Layer> {
         }
     }
     let leaves = if kind == Tree::Palm { Skin::Plain } else { Skin::Leaves(h.leaves) };
-    [(Skin::Bark, bark), (leaves, crown)].into_iter().filter(|(_, b)| !b.is_empty()).map(|(skin, b)| Layer { skin, mesh: b.mesh() }).collect()
+    [(Skin::Bark, bark), (leaves, crown)]
 }
 
 /// Palmera: estípite y palmas arqueadas, con sus folíolos en dos tiras en uve.
-fn palm(bark: &mut Buffer, crown: &mut Buffer, top: Vec3, h: &Habit, d: &mut Dice, rich: bool) {
+fn palm(bark: &mut Buffer, crown: &mut Buffer, top: Vec3, h: &Habit, d: &mut Dice, detail: Detail) {
     let wood = linear(h.bark.0, h.bark.1, h.bark.2);
     let knee = top * 0.5 + Vec3::new(d.range(-0.12, 0.12), 0.0, d.range(-0.12, 0.12));
-    let sides = if rich { 9 } else { 5 };
+    let sides = match detail { Detail::Rich => 9, Detail::Light => 5, Detail::Distant => 3 };
     bark.tube(Vec3::Y * -0.25, knee, h.trunk * 1.2, h.trunk, sides, wood);
     bark.tube(knee, top, h.trunk, h.trunk * 1.1, sides, wood);
-    let (fronds, steps) = if rich { (30, 7) } else { (14, 3) };
+    let (fronds, steps) = match detail { Detail::Rich => (30, 7), Detail::Light => (14, 3), Detail::Distant => (9, 2) };
     for i in 0..fronds {
         let a = i as f32 * 2.399_963;
         // Las de fuera cuelgan y las de dentro suben.
@@ -171,10 +224,24 @@ mod tests {
     fn every_tree_fits_its_height_and_gets_lighter() {
         for kind in KINDS {
             for shape in 0..SHAPES {
-                let (rich, light) = (tree(kind, shape, true), tree(kind, shape, false));
+                let (rich, light) = (tree(kind, shape, Detail::Rich), tree(kind, shape, Detail::Light));
                 let count = |l: &[Layer]| l.iter().map(|l| l.mesh.indices().unwrap().len() / 3).sum::<usize>();
                 assert!(count(&rich) < 2200 && count(&light) < 420 && count(&light) * 3 < count(&rich), "{kind:?}: {} y {}", count(&rich), count(&light));
+                let far = tree(kind, shape, Detail::Distant);
+                assert!(count(&far) * 3 < count(&light) * 2, "{kind:?}: {} y {}", count(&light), count(&far));
             }
+        }
+    }
+
+    /// Los árboles juntos quedan donde estarían sueltos, y cada uno en su cuarto.
+    #[test]
+    fn a_grove_stands_where_its_trees_do() {
+        let planted = |x: f32, z: f32| Planted { at: [x, z], height: 9.0, kind: Tree::Pine, seed: 3 };
+        let layers = groves([(planted(30.0, 40.0), 5.0), (planted(200.0, 40.0), 7.0)].into_iter());
+        assert_eq!(layers.len(), 4, "tronco y copa en dos cuartos");
+        for (l, (x, y)) in layers.iter().zip([(30.0, 5.0), (30.0, 5.0), (200.0, 7.0), (200.0, 7.0)]) {
+            let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) = l.mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { panic!() };
+            assert!(pos.iter().all(|p| (p[0] - x).abs() < 7.0 && (p[2] - 40.0).abs() < 7.0 && p[1] > y - 0.5 && p[1] < y + 12.0), "{:?}", l.skin);
         }
     }
 }
