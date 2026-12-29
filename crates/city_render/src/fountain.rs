@@ -161,13 +161,12 @@ pub fn spawn_flag(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials:
     commands.spawn((Name::new("bandera"), Flag { size }, Mesh3d(meshes.add(mesh)), MeshMaterial3d(cloth), aabb, tf, Visibility::default()));
 }
 
-/// Más lejos no se nota que esté quieta.
-const FLAG_SEEN_M: f32 = 160.0;
-
+/// De lejos no se nota que esté quieta.
 fn wave_flags(time: Res<Time>, mut meshes: ResMut<Assets<Mesh>>, cam: Query<&GlobalTransform, With<Camera3d>>, flags: Query<(&Flag, &GlobalTransform, &Mesh3d)>) {
     let t = time.elapsed_secs_wrapped();
+    let seen = city_proto::data::detail().flags.to;
     for (flag, at, mesh) in &flags {
-        if !cam.iter().any(|c| c.translation().distance_squared(at.translation()) < FLAG_SEEN_M * FLAG_SEEN_M) {
+        if !cam.iter().any(|c| c.translation().distance_squared(at.translation()) < seen * seen) {
             continue;
         }
         let Some(mut mesh) = meshes.get_mut(&mesh.0) else { continue };

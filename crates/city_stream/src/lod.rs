@@ -1,11 +1,7 @@
-//! Selección de LOD y carga por distancia (documento 04 §1). Distancias desde la cámara
-//! hasta la caja envolvente de la parcela.
+//! Qué versión de cada edificio se ve y si está puesto lo de dentro (documento 04 §1). Distancias desde la
+//! cámara hasta su caja envolvente; los límites, en `data/`.
 
 use city_types::*;
-
-pub const LOD2_MIN_DISTANCE_M: f32 = 150.0;
-pub const LOD0_MAX_DISTANCE_M: f32 = 60.0;
-pub const INTERIOR_LOAD_DISTANCE_M: f32 = 30.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Lod {
@@ -14,72 +10,29 @@ pub enum Lod {
     Lod2,
 }
 
+impl Lod {
+    const ALL: [Lod; 3] = [Lod::Lod0, Lod::Lod1, Lod::Lod2];
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParcelStreamState {
+    /// Con cuánto detalle se dibuja la fachada (`data/detalle.toml`).
     pub lod: Lod,
-    /// `collision.glb` cargado (estado medio o cercano).
-    pub collision: bool,
-    /// Interior cargado (asíncrono).
+    /// Lo de dentro, puesto (`data/edificios.toml`). No depende de `lod`.
     pub interior: bool,
 }
 
-/// `exterior_collapsed`: algún nodo del exterior en `Collapsed` (excepción de LOD2 → LOD1).
-pub fn parcel_stream_state(
-    distance_m: f32,
-    sees_open_portal: bool,
-    access_portal_open: bool,
-    exterior_collapsed: bool,
-) -> ParcelStreamState {
-    let near = distance_m < LOD0_MAX_DISTANCE_M || sees_open_portal;
-    let lod = if near {
-        Lod::Lod0
-    } else if distance_m <= LOD2_MIN_DISTANCE_M || exterior_collapsed {
-        Lod::Lod1
-    } else {
-        Lod::Lod2
-    };
+/// Lo que toca a `distance_m`, si antes estaba como `prev`: en los límites se queda como estaba, que si no
+/// cambiaría de versión en cada fotograma (son miles de piezas).
+///
+/// `exterior_collapsed`: algo de la fachada se ha caído, y el bulto no lo enseñaría.
+pub fn parcel_stream_state(prev: Option<ParcelStreamState>, distance_m: f32, door_open: bool, exterior_collapsed: bool) -> ParcelStreamState {
+    let data = city_proto::data::data();
+    let lod = data.detail.buildings.pick(distance_m, prev.map(|p| p.lod as usize));
     ParcelStreamState {
-        lod,
-        collision: distance_m <= LOD2_MIN_DISTANCE_M || near,
-        interior: near && (distance_m < INTERIOR_LOAD_DISTANCE_M || access_portal_open),
+        lod: Lod::ALL[if exterior_collapsed { lod.min(1) } else { lod }],
+        interior: data.buildings.indoors(distance_m, door_open, prev.is_some_and(|p| p.interior)),
     }
-}
-
-/// Banda de histéresis (m) alrededor de cada umbral de LOD/interior: sin
-/// ella, quedarse justo en 60/150 m alterna la capa visible cada fotograma
-/// (visibilidad de miles de entidades + re-extracción de render).
-pub const LOD_HYSTERESIS_M: f32 = 4.0;
-
-/// Como [`parcel_stream_state`], pero conservando el estado anterior dentro
-/// de la banda de histéresis de cada umbral. Las excepciones (portal visto,
-/// colapso exterior) siguen mandando sobre la banda.
-pub fn parcel_stream_state_hysteresis(
-    prev: Option<ParcelStreamState>,
-    distance_m: f32,
-    sees_open_portal: bool,
-    access_portal_open: bool,
-    exterior_collapsed: bool,
-) -> ParcelStreamState {
-    let base = parcel_stream_state(distance_m, sees_open_portal, access_portal_open, exterior_collapsed);
-    let Some(prev) = prev else { return base };
-    let lod = match prev.lod {
-        Lod::Lod0 if distance_m < LOD0_MAX_DISTANCE_M + LOD_HYSTERESIS_M => Lod::Lod0,
-        Lod::Lod1
-            if !sees_open_portal
-                && distance_m >= LOD0_MAX_DISTANCE_M - LOD_HYSTERESIS_M
-                && (distance_m <= LOD2_MIN_DISTANCE_M + LOD_HYSTERESIS_M || exterior_collapsed) =>
-        {
-            Lod::Lod1
-        }
-        Lod::Lod2 if distance_m > LOD2_MIN_DISTANCE_M - LOD_HYSTERESIS_M && !exterior_collapsed => Lod::Lod2,
-        _ => base.lod,
-    };
-    let interior = if prev.interior {
-        lod == Lod::Lod0 && (distance_m < INTERIOR_LOAD_DISTANCE_M + LOD_HYSTERESIS_M || access_portal_open)
-    } else {
-        base.interior
-    };
-    ParcelStreamState { lod, collision: base.collision, interior }
 }
 
 /// Distancia de un punto (x, z) global a la caja envolvente horizontal de la parcela,
@@ -104,40 +57,28 @@ pub fn district_stream_grid(d: DistrictCoord) -> Vec<ChunkCoord> {
 mod tests {
     use super::*;
 
+    /// La fachada va por el detalle y lo de dentro por su cuenta, también con la puerta abierta.
     #[test]
-    fn lod_thresholds() {
-        assert_eq!(parcel_stream_state(200.0, false, false, false).lod, Lod::Lod2);
-        assert_eq!(parcel_stream_state(200.0, false, false, true).lod, Lod::Lod1);
-        assert_eq!(parcel_stream_state(150.0, false, false, false).lod, Lod::Lod1);
-        assert_eq!(parcel_stream_state(59.9, false, false, false).lod, Lod::Lod0);
-        assert_eq!(parcel_stream_state(100.0, true, false, false).lod, Lod::Lod0);
-        assert!(!parcel_stream_state(200.0, false, false, false).collision);
-        assert!(parcel_stream_state(100.0, false, false, false).collision);
-        assert!(parcel_stream_state(29.0, false, false, false).interior);
-        assert!(!parcel_stream_state(45.0, false, false, false).interior);
-        assert!(parcel_stream_state(45.0, false, true, false).interior);
+    fn the_front_and_the_inside_go_apart() {
+        let data = city_proto::data::data();
+        let (front, inside) = (data.detail.buildings, &data.buildings);
+        let at = |d, door| parcel_stream_state(None, d, door, false);
+        assert_eq!(at(front.light + 50.0, false).lod, Lod::Lod2);
+        assert_eq!(at(front.light, false).lod, Lod::Lod1);
+        assert_eq!(at(front.full - 0.1, false).lod, Lod::Lod0);
+        assert!(at(inside.interior.on - 1.0, false).interior && !at(inside.interior.on + 1.0, false).interior);
+        assert!(at(inside.open_door.on - 1.0, true).interior && !at(inside.open_door.on + 1.0, true).interior);
+        // Que la fachada se quede en otra versión no quita lo de dentro.
+        let prev = ParcelStreamState { lod: Lod::Lod1, interior: true };
+        assert!(parcel_stream_state(Some(prev), inside.interior.off - 0.1, false, false).interior);
     }
 
+    /// Una fachada rota no se cambia por el bulto, que está entero.
     #[test]
-    fn lod_hysteresis_no_flips_on_threshold() {
-        let at = |prev, d| parcel_stream_state_hysteresis(prev, d, false, false, false);
-        // En el umbral de 60 m se conserva el LOD anterior en ambos sentidos.
-        assert_eq!(at(Some(parcel_stream_state(59.0, false, false, false)), 62.0).lod, Lod::Lod0);
-        assert_eq!(at(Some(parcel_stream_state(61.0, false, false, false)), 58.0).lod, Lod::Lod1);
-        // Fuera de la banda sí cambia, también saltando dos niveles.
-        assert_eq!(at(Some(parcel_stream_state(59.0, false, false, false)), 65.0).lod, Lod::Lod1);
-        assert_eq!(at(Some(parcel_stream_state(200.0, false, false, false)), 148.0).lod, Lod::Lod2);
-        assert_eq!(at(Some(parcel_stream_state(200.0, false, false, false)), 145.0).lod, Lod::Lod1);
-        assert_eq!(at(Some(parcel_stream_state(200.0, false, false, false)), 10.0).lod, Lod::Lod0);
-        // La excepción de colapso manda sobre la banda de LOD2.
-        let collapsed = parcel_stream_state_hysteresis(Some(parcel_stream_state(200.0, false, false, false)), 200.0, false, false, true);
-        assert_eq!(collapsed.lod, Lod::Lod1);
-        // Interior: se conserva hasta 34 m si ya estaba cargado.
-        let inside = parcel_stream_state(20.0, false, false, false);
-        assert!(at(Some(inside), 32.0).interior);
-        assert!(!at(Some(inside), 40.0).interior);
-        // Sin estado anterior equivale a la selección sin histéresis.
-        assert_eq!(at(None, 62.0), parcel_stream_state(62.0, false, false, false));
+    fn a_broken_front_is_never_the_lump() {
+        let far = city_proto::data::detail().buildings.light + 50.0;
+        assert_eq!(parcel_stream_state(None, far, false, true).lod, Lod::Lod1);
+        assert_eq!(parcel_stream_state(Some(parcel_stream_state(None, far, false, false)), far, false, true).lod, Lod::Lod1);
     }
 
     #[test]

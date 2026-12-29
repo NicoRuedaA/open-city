@@ -68,7 +68,8 @@ mod start_tests {
 
 fn main() {
     // Antes que nada: casi todo lo demás pregunta a la ciudad.
-    let notes = city::open();
+    let mut notes = city::open();
+    notes.extend_from_slice(city_proto::data::notes());
     let rb_bench = city_app::rocketbox::bench_count().is_some();
     let bench = city_app::bench::bench_enabled() && !rb_bench;
     let screenshot = std::env::var("OC_SCREENSHOT").is_ok();

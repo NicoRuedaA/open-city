@@ -1,0 +1,18 @@
+# Cuándo se puede entrar en un edificio. Metros. Cómo se cambia: LEEME.md.
+# No depende de qué barrios estén cargados ni del detalle con que se dibuje la fachada.
+
+# Paredes, muebles y todo lo de dentro.
+interior = { poner = 30, quitar = 34 }
+
+# Con una puerta abierta se ve lo de dentro desde más lejos.
+puerta_abierta = { poner = 60, quitar = 64 }
+
+# Los edificios preparados para entrar que se tienen en memoria.
+preparados = { poner = 256, quitar = 288 }
+
+[casas]              # las que hace el juego con los datos del Catastro
+hacer = { poner = 46, quitar = 64 }
+deprisa = 18         # en coche y deprisa, solo las que se tienen al lado
+rota = 300           # la que se ha roto no se deja hasta aquí
+apuntando = 170      # a la que se apunta se prepara desde aquí, para que se pueda romper
+maximo = 46          # cuántas a la vez

@@ -13,13 +13,10 @@ use bevy::prelude::*;
 use car_files::model::PIECES;
 use car_files::{DIR, SOURCE};
 use city_proto::cars::{Car, Drives, Garage};
+use city_proto::data::detail;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
-
-/// Hasta dónde se ve el detalle completo y el medio (m).
-const NEAR_M: f32 = 18.0;
-const MID_M: f32 = 55.0;
 
 /// Qué modelo lleva un coche, con su ficha.
 #[derive(Component, Debug, Clone, PartialEq)]
@@ -184,7 +181,8 @@ impl RealCars {
     fn pieces(&self, parent: &mut ChildSpawnerCommands, m: &Model, look: &Look, paint: &Handle<StandardMaterial>, up: f32) {
         let up = Vec3::Y * up;
         let n = PIECES.len();
-        for (level, range) in [(0, VisibilityRange::abrupt(0.0, NEAR_M)), (n, VisibilityRange::abrupt(NEAR_M, MID_M))] {
+        let seen = detail().cars;
+        for (level, range) in [(0, VisibilityRange::abrupt(0.0, seen.full)), (n, VisibilityRange::abrupt(seen.full, seen.light))] {
             for (i, piece) in PIECES.into_iter().enumerate() {
                 let mesh = Mesh3d(look.meshes[level + i].clone());
                 let mat = match piece {
@@ -223,7 +221,7 @@ impl RealCars {
                 Name::new("lejos"),
                 Mesh3d(look.meshes[n * 2 + i].clone()),
                 MeshMaterial3d(mat.clone()),
-                VisibilityRange::abrupt(MID_M, f32::MAX),
+                VisibilityRange::abrupt(seen.light, f32::MAX),
                 Dentable,
                 Transform::from_translation(up),
             ));

@@ -15,7 +15,9 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// Lo menudo (sillas, focos) deja de dibujarse a esta distancia.
-const SMALL_M: f32 = 110.0;
+fn small_m() -> f32 {
+    city_proto::data::detail().street.small
+}
 
 pub(super) struct FurnitureMaterials {
     aluminium: Handle<StandardMaterial>,
@@ -292,7 +294,7 @@ pub(super) fn terrace(b: &mut Builder, x: f32, z: f32, yaw: f32, umbrella: bool)
     let (alu, woven, marble, canvas) = (m.aluminium.clone(), m.woven.clone(), m.marble.clone(), m.canvas.clone());
     // Cada cosa por su lado: una explosión las separa.
     b.prop(PropKind::Furniture, tf.translation, 0.75, |b| {
-        b.furnish("mesa", table_mesh, &alu, tf, Some(SMALL_M));
+        b.furnish("mesa", table_mesh, &alu, tf, Some(small_m()));
         b.furnish("mesa_tablero", || Cylinder::new(0.345, 0.03).mesh().resolution(24).build(), &marble, tf * Transform::from_xyz(0.0, 0.73, 0.0), None);
         b.collider_rot(tf.translation + Vec3::Y * 0.375, Vec3::new(0.62, 0.75, 0.62), rot);
     });
@@ -306,15 +308,15 @@ pub(super) fn terrace(b: &mut Builder, x: f32, z: f32, yaw: f32, umbrella: bool)
                     s.mesh()
                 }
             };
-            b.furnish("silla_tubo", part(chair_frame), &alu, at, Some(SMALL_M));
-            b.furnish("silla_asiento", part(chair_seat), &woven, at, Some(SMALL_M));
+            b.furnish("silla_tubo", part(chair_frame), &alu, at, Some(small_m()));
+            b.furnish("silla_asiento", part(chair_seat), &woven, at, Some(small_m()));
             b.collider_rot(at.translation + Vec3::Y * 0.43, Vec3::new(0.52, 0.86, 0.54), at.rotation);
         });
     }
     if umbrella {
         b.prop(PropKind::Parasol, tf.translation, 2.9, |b| {
             b.furnish("sombrilla_lona", canopy_mesh, &canvas, tf, None);
-            b.furnish("sombrilla_tubo", parasol_frame_mesh, &alu, tf, Some(SMALL_M));
+            b.furnish("sombrilla_tubo", parasol_frame_mesh, &alu, tf, Some(small_m()));
             b.collider_rot(tf.translation + Vec3::Y * 1.8, Vec3::new(0.06, 2.0, 0.06), rot);
         });
     }
@@ -366,7 +368,7 @@ pub(super) fn bollard(b: &mut Builder, x: f32, z: f32) {
             s.mesh()
         };
         b.furnish("bolardo", body, &black, Transform::from_translation(base), None);
-        b.furnish("bolardo_banda", || Cylinder::new(0.071, 0.09).mesh().resolution(16).build(), &alu, Transform::from_translation(base + Vec3::Y * 0.62), Some(SMALL_M));
+        b.furnish("bolardo_banda", || Cylinder::new(0.071, 0.09).mesh().resolution(16).build(), &alu, Transform::from_translation(base + Vec3::Y * 0.62), Some(small_m()));
         b.collider(base + Vec3::Y * 0.45, Vec3::new(0.18, 0.9, 0.18));
     });
 }
@@ -413,7 +415,7 @@ pub(super) fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
             }
             s.mesh()
         };
-        b.furnish("mastil_lentes", faces, &lens, tf, Some(SMALL_M));
+        b.furnish("mastil_lentes", faces, &lens, tf, Some(small_m()));
         if (x as i32) % 4 == 2 {
             let flags = || {
                 let mut s = Shape::default();
@@ -436,7 +438,7 @@ pub(super) fn kit_mast_lamp(b: &mut Builder, x: f32, z: f32) {
                 s.mesh()
             };
             b.furnish("mastil_banderola", flags, &cloth, tf, None);
-            b.furnish("mastil_banderola_barra", arms, &mast, tf, Some(SMALL_M));
+            b.furnish("mastil_banderola_barra", arms, &mast, tf, Some(small_m()));
         }
         b.collider(base + Vec3::Y * 1.2, Vec3::new(0.3, 2.4, 0.3));
     });
@@ -454,7 +456,7 @@ pub(super) fn shelter_signs(b: &mut Builder, tf: Transform) {
         let put = |b: &mut Builder, name: &str, x: f32, y: f32, w: f32, h: f32, z: f32| {
             let material = sign(b, name);
             let local = Transform::from_xyz(x, y, z).with_rotation(turn);
-            b.furnish(&format!("cartel_{w}_{h}"), move || Rectangle::new(w, h).into(), &material, tf * local, Some(SMALL_M));
+            b.furnish(&format!("cartel_{w}_{h}"), move || Rectangle::new(w, h).into(), &material, tf * local, Some(small_m()));
         };
         put(b, "rotulo_parada", -2.2, 2.155, 3.04, 0.19, z);
         for (i, x) in [-2.17f32, 0.0, 1.55, 3.4].into_iter().enumerate() {
@@ -471,7 +473,7 @@ pub(super) fn shelter_signs(b: &mut Builder, tf: Transform) {
     let material = sign(b, "rotulo_totem");
     for (x, yaw) in [(-4.803, -FRAC_PI_2), (-4.584, FRAC_PI_2)] {
         let local = Transform::from_xyz(x, 1.28, 0.23).with_rotation(Quat::from_rotation_y(yaw));
-        b.furnish("cartel_totem", || Rectangle::new(0.56, 1.72).into(), &material, tf * local, Some(SMALL_M));
+        b.furnish("cartel_totem", || Rectangle::new(0.56, 1.72).into(), &material, tf * local, Some(small_m()));
     }
 }
 

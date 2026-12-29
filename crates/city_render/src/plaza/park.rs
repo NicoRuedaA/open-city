@@ -143,8 +143,6 @@ fn ground_mesh(park: &Park, trees: &[P]) -> Mesh {
 const PATCH_M: f32 = 4.0;
 /// Briznas por metro cuadrado donde la hierba está entera.
 const BLADES_M2: f32 = 170.0;
-/// Distancia a la que se van apagando.
-const BLADES_FAR_M: std::ops::Range<f32> = 17.0..25.0;
 
 /// Briznas de un cuadro: cada una es un triángulo que nace en el suelo.
 #[derive(Default)]
@@ -181,13 +179,14 @@ impl Blades {
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col);
+        let grass = city_proto::data::detail().grass;
         b.commands.spawn((
             PlazaPiece,
             Mesh3d(b.meshes.add(mesh)),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(center),
             NotShadowCaster,
-            VisibilityRange { start_margin: 0.0..0.0, end_margin: BLADES_FAR_M, use_aabb: false },
+            VisibilityRange { start_margin: 0.0..0.0, end_margin: grass.from..grass.to, use_aabb: false },
         ));
     }
 }

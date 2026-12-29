@@ -21,6 +21,7 @@ use bevy::prelude::*;
 use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
 use city_physics::character::PlayerCharacter;
 use city_procgen::imported::ShellDetail;
+use city_proto::data::{buildings, detail, loading};
 use city_proto::territory::{tile_at, House, Planted, Prop, Territory, Tile, TileId, WallKind, TILE_M};
 use city_render::batch::Batches;
 use city_render::lawn::LawnMaterial;
@@ -53,12 +54,6 @@ enum Level {
 
 /// De un fotograma a otro nadie anda ni conduce tanto (m).
 const JUMP_M: f32 = 60.0;
-/// Metros hasta la tesela a los que se pone cada nivel, y a los que se quita.
-const NEAR_M: [f32; 2] = [150.0, 190.0];
-const MID_M: [f32; 2] = [470.0, 540.0];
-const FAR_M: [f32; 2] = [4800.0, 5100.0];
-/// Hasta aquí los bultos llevan también las copas de los árboles.
-const CROWNS_M: f32 = 2600.0;
 /// Teselas haciéndose a la vez.
 const MAKING: usize = 6;
 /// Lado de los trozos en que van juntas las fachadas de cerca (m).
@@ -69,17 +64,9 @@ const FRAME_VERTICES: usize = 70_000;
 /// Fotogramas que sigue lo viejo cuando lo nuevo ya está.
 const OVERLAP: u8 = 3;
 
-/// Casas en las que se entra: metros a los que se hacen y a los que se dejan.
-const HOUSE_M: [f32; 2] = [46.0, 64.0];
-/// En coche no da tiempo a entrar en ninguna: solo las que se tienen encima.
-const HOUSE_FAST_M: f32 = 18.0;
+/// Desde aquí se va deprisa: no da tiempo a entrar en ninguna casa.
 const FAST_MS: f32 = 9.0;
-/// Una casa rota sigue siendo de verdad hasta aquí.
-const BROKEN_M: f32 = 300.0;
-/// Hasta dónde se prepara la casa a la que se apunta.
-const AIM_M: f32 = 170.0;
 const HOUSES_MAKING: usize = 3;
-const HOUSES_MAX: usize = 46;
 
 /// Trozo de fachadas de una tesela.
 struct Chunk {
@@ -452,8 +439,8 @@ fn first_ground(mut out: ResMut<Outskirts>, player: Query<&Transform, With<Playe
 
 /// Qué nivel le toca a una tesela a `d` metros, si ahora lleva `now`.
 fn wanted(d: f32, now: Option<Level>) -> Option<Level> {
-    let within = |[on, off]: [f32; 2], level: Level| d <= if now >= Some(level) { off } else { on };
-    [(NEAR_M, Level::Near), (MID_M, Level::Mid), (FAR_M, Level::Far)].into_iter().find(|(r, l)| within(*r, *l)).map(|(_, l)| l)
+    let far = &loading().squares;
+    [(far.near, Level::Near), (far.mid, Level::Mid), (far.far, Level::Far)].into_iter().find(|(r, l)| r.holds(d, now >= Some(*l))).map(|(_, l)| l)
 }
 
 /// Encarga las teselas que hacen falta, las más cercanas primero, y quita las que sobran.
@@ -470,7 +457,7 @@ fn choose(mut out: ResMut<Outskirts>, viewer: Res<ViewerPos>, player: Query<&Tra
     let far = |id: TileId| body.map_or(f32::MAX, |b| if gap(id, b) < 60.0 { 0.0 } else { f32::MAX }).min(gap(id, eye));
     let mut todo: Vec<(f32, TileId, Level)> = Vec::new();
     let mut gone = Vec::new();
-    let reach = (FAR_M[1] / TILE_M) as i32 + 1;
+    let reach = (loading().squares.far.off / TILE_M) as i32 + 1;
     let (cx, cz) = tile_at(eye.x, eye.y);
     let near_body = body.map(|b| tile_at(b.x, b.y));
     let ids: HashSet<TileId> = (cx - reach..=cx + reach)
@@ -506,7 +493,7 @@ fn choose(mut out: ResMut<Outskirts>, viewer: Res<ViewerPos>, player: Query<&Tra
     todo.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (d, id, level) in todo.into_iter().take(MAKING - busy) {
         let territory = out.territory.clone();
-        let task = AsyncComputeTaskPool::get().spawn(async move { make(&territory, id, level, d < CROWNS_M) });
+        let task = AsyncComputeTaskPool::get().spawn(async move { make(&territory, id, level, d < loading().squares.crowns) });
         out.slots.entry(id).or_default().making = Some((level, task));
     }
 }
@@ -627,13 +614,11 @@ fn step(e: &mut Entering, commands: &mut Commands, meshes: &mut Assets<Mesh>, sk
     true
 }
 
-/// Metros a los que un árbol pasa a su versión ligera.
-const LEAFY_M: f32 = 42.0;
-
 fn plant(commands: &mut Commands, skins: &Skins, models: &Models, root: Entity, t: &Planted, y: f32) {
     let tf = trees::stand(t, y);
     let Some([rich, light]) = models.trees.get(&(t.kind as u8, t.seed as usize % trees::SHAPES)) else { return };
-    for (model, range) in [(rich, VisibilityRange::abrupt(0.0, LEAFY_M)), (light, VisibilityRange::abrupt(LEAFY_M, f32::MAX))] {
+    let full = detail().trees.full;
+    for (model, range) in [(rich, VisibilityRange::abrupt(0.0, full)), (light, VisibilityRange::abrupt(full, f32::MAX))] {
         for (skin, mesh) in model {
             let mut e = commands.spawn((Mesh3d(mesh.clone()), tf, Visibility::default(), range.clone(), ChildOf(root)));
             skins.dress(&mut e, *skin);
@@ -651,10 +636,16 @@ fn place(commands: &mut Commands, skins: &Skins, models: &Models, root: Entity, 
     } else {
         Transform::from_translation(at).with_rotation(turn)
     };
+    let street = &detail().street;
     let far = match kind {
-        Prop::Lamp | Prop::Car => 260.0,
-        Prop::Container | Prop::CrossingSign | Prop::YieldSign | Prop::Motorbike => 150.0,
-        Prop::Bench | Prop::Bin | Prop::Bollard => 90.0,
+        Prop::Lamp => street.lamps,
+        Prop::Car => street.parked_cars,
+        Prop::Container => street.containers,
+        Prop::CrossingSign | Prop::YieldSign => street.signs,
+        Prop::Motorbike => street.motorbikes,
+        Prop::Bench => street.benches,
+        Prop::Bin => street.bins,
+        Prop::Bollard => street.bollards,
     };
     let piece = commands.spawn((Name::new(format!("{kind:?}")), tf, Visibility::default(), ChildOf(root))).id();
     for (skin, mesh) in model {
@@ -821,9 +812,10 @@ fn houses(
     let now = (here.distance(before) / time.delta_secs().max(1e-3)).min(60.0);
     speed += (now - speed) * (time.delta_secs() * 2.0).min(1.0);
     *last = Some((here, speed));
-    let reach = if speed > FAST_MS { HOUSE_FAST_M } else { HOUSE_M[0] };
+    let far = &buildings().houses;
+    let reach = if speed > FAST_MS { far.fast } else { far.made.on };
     let look = cam.forward();
-    let aimed: Vec<Vec3> = (1..=17).map(|k| cam.translation + look * (AIM_M * k as f32 / 17.0)).collect();
+    let aimed: Vec<Vec3> = (1..=17).map(|k| cam.translation + look * (far.aim * k as f32 / 17.0)).collect();
 
     let distance = |r: &Rect| (r.min - here).max(here - r.max).max(Vec2::ZERO).length();
     let mut full: BTreeMap<ParcelId, usize> = BTreeMap::new();
@@ -862,7 +854,7 @@ fn houses(
                 Some(Stage::Live)
             }
             // Se ha ido muy deprisa: ni llegó a cargarse.
-            Stage::Listed if d > HOUSE_M[1] && !loaded.0.contains_key(id) => {
+            Stage::Listed if d > far.made.off && !loaded.0.contains_key(id) => {
                 catalog.0.remove(id);
                 finished.push((*id, true));
                 None
@@ -870,7 +862,7 @@ fn houses(
             Stage::Live if !loaded.0.contains_key(id) => Some(Stage::Leaving),
             Stage::Live => {
                 let broken = loaded.0.get(id).is_some_and(|p| !p.changes().is_empty());
-                (d > if broken { BROKEN_M } else { HOUSE_M[1] } && !aimed_at(&aimed, close, lot.house)).then_some(Stage::Leaving)
+                (d > if broken { far.broken } else { far.made.off } && !aimed_at(&aimed, close, lot.house)).then_some(Stage::Leaving)
             }
             Stage::Leaving => {
                 let covered = close.is_none_or(|c| c.chunks.get(&chunk_of(&c.tile.houses[lot.house])).is_none_or(|k| !k.without.contains(&lot.house) && k.making.is_none()));
@@ -898,13 +890,13 @@ fn houses(
     }
 
     let mut making = out.lots.values().filter(|l| matches!(l.stage, Stage::Making(_))).count();
-    if making >= HOUSES_MAKING || out.lots.len() >= HOUSES_MAX {
+    if making >= HOUSES_MAKING || out.lots.len() >= far.most {
         return;
     }
     let mut todo: Vec<(f32, TileId, usize)> = Vec::new();
     for (tile, slot) in &out.slots {
         let Some(close) = slot.shown.as_ref().and_then(|s| s.close.as_ref()) else { continue };
-        if gap(*tile, here) > AIM_M {
+        if gap(*tile, here) > far.aim {
             continue;
         }
         for (i, h) in close.tile.houses.iter().enumerate().filter(|(_, h)| h.open && !h.ruin) {
@@ -916,7 +908,7 @@ fn houses(
     }
     todo.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (_, tile, house) in todo {
-        if making >= HOUSES_MAKING || out.lots.len() >= HOUSES_MAX {
+        if making >= HOUSES_MAKING || out.lots.len() >= far.most {
             break;
         }
         let Some(close) = out.slots.get(&tile).and_then(|s| s.shown.as_ref()?.close.as_ref()) else { continue };
@@ -966,8 +958,7 @@ fn forget(mut out: ResMut<Outskirts>, roots: Res<ParcelRoots>, loaded: Res<Loade
     });
 }
 
-/// Hasta dónde (m) los coches aparcados son de verdad, y dónde vuelven a ser decorado.
-const CAR_M: [f32; 2] = [26.0, 45.0];
+/// Coches aparcados que se pueden coger a la vez.
 const CARS_MAX: usize = 14;
 
 /// Cambia por coches que se conducen los del decorado que quedan a mano.
@@ -988,7 +979,7 @@ fn wake_cars(
         return;
     }
     *wait = 0.25;
-    let here = at.translation;
+    let (here, reach) = (at.translation, loading().cars.parked);
     let mut awake = 0;
     let mut near = Vec::new();
     for (e, mut p, tf) in &mut parked {
@@ -1003,7 +994,7 @@ fn wake_cars(
                 let used = now.translation.xz().distance(tf.translation().xz()) > 0.8 || damage.health < 0.999 || driving.as_ref().is_some_and(|d| d.0 == Some(car));
                 if used {
                     commands.entity(e).despawn();
-                } else if d > CAR_M[1] {
+                } else if d > reach.off {
                     commands.entity(car).despawn();
                     commands.entity(e).insert(Visibility::Inherited).remove::<ColliderDisabled>();
                     p.real = None;
@@ -1011,7 +1002,7 @@ fn wake_cars(
                     awake += 1;
                 }
             }
-            None if d < CAR_M[0] => near.push((d, e)),
+            None if d < reach.on => near.push((d, e)),
             None => {}
         }
     }

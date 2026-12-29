@@ -7,9 +7,6 @@ use crate::territory::Outskirts;
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-/// Metros a los que sale alguien, y a los que se va.
-const APPEAR_M: [f32; 2] = [32.0, 105.0];
-const LEAVE_M: f32 = 140.0;
 /// Una vuelta más corta que esto no es un paseo.
 const SHORT_M: f32 = 30.0;
 
@@ -54,11 +51,11 @@ pub(super) fn pass_by(
     }
     let (Ok(player), Ok(cam)) = (player.single(), cam.single()) else { return };
     state.wait = 0.25;
-    let here = player.translation;
+    let (here, reach) = (player.translation, &city_proto::data::loading().people);
     let mut left = 0;
     let mut used = vec![false; routes.routes.len()];
     for (e, ped, at, passer, busy) in &peds {
-        if passer && !busy && at.translation.distance(here) > LEAVE_M && crate::traffic::unseen(cam, at.translation) {
+        if passer && !busy && at.translation.distance(here) > reach.off && crate::traffic::unseen(cam, at.translation) {
             commands.entity(e).despawn();
             continue;
         }
@@ -71,7 +68,7 @@ pub(super) fn pass_by(
         state.first = false;
         return;
     }
-    let walks: Vec<_> = outskirts.walks_near(here.xz(), APPEAR_M[1]).into_iter().filter(|w| w.len() > 2).collect();
+    let walks: Vec<_> = outskirts.walks_near(here.xz(), reach.to).into_iter().filter(|w| w.len() > 2).collect();
     if walks.is_empty() {
         return;
     }
@@ -90,7 +87,7 @@ pub(super) fn pass_by(
         let (seg, dist) = route.at(unit(&mut state.rng));
         let (pos, yaw) = route.pos(seg, dist);
         let d = pos.distance(here);
-        if d > APPEAR_M[1] || d < if state.first { 6.0 } else { APPEAR_M[0] } || (!state.first && !crate::traffic::unseen(cam, pos) && d < 80.0) {
+        if d > reach.to || d < if state.first { 6.0 } else { reach.from } || (!state.first && !crate::traffic::unseen(cam, pos) && d < 80.0) {
             continue;
         }
         state.born += 1;

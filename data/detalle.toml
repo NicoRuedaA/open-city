@@ -1,0 +1,57 @@
+# Con cuánto detalle se dibuja cada cosa. Metros desde la cámara. Cómo se cambia: LEEME.md.
+#
+#   completo   hasta aquí, la mejor versión
+#   ligero     hasta aquí, una más sencilla; después, un bulto
+#   hasta      hasta aquí se dibuja; después, nada
+#   margen     lo que hay que pasarse del límite para cambiar de versión
+
+[edificios]          # en los que se puede entrar
+completo = 60
+ligero = 150
+margen = 4
+
+[fachadas]           # edificios de decorado; después de «completo», la ligera
+completo = 60
+
+[coches]
+completo = 18
+ligero = 55
+
+[taxis]              # después de «completo», la ligera
+completo = 45
+
+[autobuses]
+completo = 60
+
+[gente]
+completo = 18
+ligero = 45
+margen = 2
+
+[arboles]
+completo = 42
+
+[muebles]            # los de dentro de las casas
+completo = 25
+
+[setos]              # sus ramitas; el volumen del seto se ve siempre
+hasta = 65
+
+[cesped]             # las briznas se van borrando entre los dos
+desde = 17
+hasta = 25
+
+[banderas]           # más lejos se ven quietas
+hasta = 160
+
+[mobiliario]         # lo de la calle
+semaforos = 260
+farolas = 260
+coches_aparcados = 260
+motos = 150
+contenedores = 150
+senales = 150
+bancos = 90
+papeleras = 90
+bolardos = 90
+menudo = 110         # sillas, focos y piezas pequeñas

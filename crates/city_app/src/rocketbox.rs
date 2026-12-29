@@ -252,7 +252,6 @@ struct CrowdRoutes {
 }
 
 const GROUND_Y: f32 = 0.01;
-const LOD_DIST: [f32; 2] = [18.0, 45.0];
 /// Ritmo máximo del clip walk, para quien corre sin tener clip de carrera.
 const MAX_WALK_PLAYBACK: f32 = 2.4;
 /// Velocidades (m/s) a las que rompe a correr y a las que vuelve a andar.
@@ -1078,15 +1077,7 @@ fn lod_swap(
     let mut swapped = 0;
     for (gt, mut avatar) in &mut avatars {
         let d = cam_tf.translation.distance(gt.translation());
-        let want = if d < LOD_DIST[0] - 2.0 {
-            0
-        } else if d > LOD_DIST[1] + 2.0 {
-            2
-        } else if d > LOD_DIST[0] + 2.0 && d < LOD_DIST[1] - 2.0 {
-            1
-        } else {
-            avatar.lod
-        };
+        let want = city_proto::data::detail().people.pick(d, Some(avatar.lod as usize)) as _;
         if want != avatar.lod {
             if swapped >= 2 {
                 continue;

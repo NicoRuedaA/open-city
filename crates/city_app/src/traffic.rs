@@ -20,6 +20,7 @@ use city_physics::character::PlayerCharacter;
 use city_physics::tuning::{self, tuned};
 use city_physics::vehicle::VehicleSpec;
 use city_proto::cars::{Drives, PAINTS, STREET};
+use city_proto::data::{detail, loading};
 use city_render::car_models::RealCars;
 use city_stream::{DistrictAwake, Districts, OfDistrict};
 use city_sim::traffic::{Lane, LaneGraph, LaneKind, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
@@ -325,7 +326,7 @@ fn spawn_traffic(
             // En un municipio entero los coches van alrededor de quien juega ([`keep_around`]).
             Some(e) => {
                 let start = Vec2::from(city.file.start.at);
-                TrafficSim::among(graph, e.cars, seed, |l| Vec2::from(l.waypoints[0]).distance(start) < AROUND_M)
+                TrafficSim::among(graph, e.cars, seed, |l| Vec2::from(l.waypoints[0]).distance(start) < loading().cars.around.on)
             }
             None => TrafficSim::among(graph, count, seed, |l| parts.is_none_or(|d| d.is_near(zone_of(l)))),
         };
@@ -391,7 +392,7 @@ fn spawn_traffic(
                 // a +X, así que se baja a cota 0 y se gira para que el
                 // frente mire a −Z local (sentido de marcha) y las puertas
                 // queden a la derecha (+X local), hacia la marquesina.
-                let (model, lod) = if is_bus { ("bus", 60.0) } else { ("taxi", 45.0) };
+                let (model, lod) = if is_bus { ("bus", detail().buses.full) } else { ("taxi", detail().taxis.full) };
                 let root = Transform::from_xyz(0.0, -y, 0.0).with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
                 city_render::meshy::spawn_meshy_child(
                     &mut commands,
@@ -487,7 +488,7 @@ fn stand_lamps(mut commands: Commands, traffic: Res<Traffic>, kit: Res<LampKit>,
                 let off = lamp_offset(&sim.graph, l, crate::city::is_free(Vec3::new(p[0], 0.0, p[1])));
                 let base = crate::city::spot([p[0] + side[0] * off, p[1] + side[1] * off], 0.0);
                 // En un municipio hay cientos: de lejos no se ven.
-                let seen = VisibilityRange::abrupt(0.0, 260.0);
+                let seen = VisibilityRange::abrupt(0.0, detail().street.signals);
                 let mut own = Vec::new();
                 own.push(commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5), seen.clone())).id());
                 own.push(commands.spawn((
@@ -723,10 +724,6 @@ fn circulate(
     }
 }
 
-/// Radio en que se reparten los coches de un municipio (m), y a partir de cuál se traen de vuelta.
-const AROUND_M: f32 = 260.0;
-const ASTRAY_M: f32 = 330.0;
-
 /// En un municipio, el coche que se queda lejos vuelve a salir en otra calle cerca de quien juega, donde
 /// no se le ve aparecer.
 fn keep_around(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic>, buses: Res<Buses>, player: Query<&Transform, With<PlayerCharacter>>, cars: Query<(&AiCar, &Transform), (Without<crate::police::PoliceCar>, Without<PlayerCharacter>)>) {
@@ -739,7 +736,7 @@ fn keep_around(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffi
     let at = player.translation;
     let mut astray: Vec<_> = cars
         .iter()
-        .filter(|(c, t)| t.translation.xz().distance(at.xz()) > ASTRAY_M && !buses.0.iter().any(|b| b.sim == c.sim && b.id == c.id as u32))
+        .filter(|(c, t)| t.translation.xz().distance(at.xz()) > loading().cars.around.off && !buses.0.iter().any(|b| b.sim == c.sim && b.id == c.id as u32))
         .map(|(c, t)| (t.translation.distance_squared(at), c.sim, c.id as u32))
         .collect();
     astray.sort_by(|a, b| b.0.total_cmp(&a.0));

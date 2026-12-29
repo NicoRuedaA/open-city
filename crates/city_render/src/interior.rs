@@ -19,8 +19,6 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 use bevy::prelude::*;
 use city_proto::city::Furnished;
 
-/// Distancia de cambio hi/lo, como la habitación piloto.
-const LOD_DISTANCE: f32 = 25.0;
 /// Cota del forjado de planta baja (losa interior de city_procgen).
 const FLOOR_Y: f32 = 0.06;
 
@@ -335,7 +333,7 @@ pub fn spawn_piso_hero(
                 crate::meshy::spawn_model(
                     commands, assets, "quaternius", name,
                     Transform::from_translation(pos).with_rotation(rot),
-                    LOD_DISTANCE,
+                    city_proto::data::detail().indoors.full,
                 )
             }
             None => {

@@ -2,18 +2,13 @@
 //! chunks). Este módulo decide qué chunks están activos y emite [`LoadParcel`] / [`UnloadParcel`];
 //! `city_app` instancia o retira las entidades. El estado de una parcela descargada se conserva en
 //! [`ParcelStateCache`] para que sus colapsos y puertas persistan al volver a cargarla.
-//! Radios provisionales (docs/DECISIONES_FASE1.md §4).
+//! Los radios están en `data/edificios.toml` («preparados»).
 
 use crate::{ActiveChunks, LoadedParcels, ViewerPos};
 use bevy_ecs::prelude::*;
 use city_sim::ParcelSim;
 use city_types::*;
 use std::collections::BTreeMap;
-
-/// Radio de carga (m): distancia en planta del observador al cuadrado del chunk.
-pub const LOAD_RADIUS_M: f32 = 256.0;
-/// Radio de descarga (m): histéresis de 32 m sobre el de carga.
-pub const UNLOAD_RADIUS_M: f32 = 288.0;
 
 /// Parcela disponible en disco.
 #[derive(Debug, Clone)]
@@ -51,8 +46,7 @@ pub fn distance_to_chunk(c: ChunkCoord, p: [f64; 3]) -> f32 {
     (dx * dx + dz * dz).sqrt() as f32
 }
 
-/// Chunks que deben quedar activos: los ya activos a ≤ [`UNLOAD_RADIUS_M`] y los nuevos a
-/// ≤ [`LOAD_RADIUS_M`]. Solo se consideran chunks con alguna parcela en el catálogo.
+/// Chunks que deben quedar activos: los ya activos y los nuevos, cada uno hasta su radio. Solo se consideran chunks con alguna parcela en el catálogo.
 pub fn wanted_chunks<'a>(
     candidates: impl IntoIterator<Item = ChunkCoord>,
     active: &'a ActiveChunks,
@@ -60,8 +54,7 @@ pub fn wanted_chunks<'a>(
 ) -> impl Iterator<Item = ChunkCoord> + 'a {
     let list: Vec<ChunkCoord> = candidates.into_iter().collect();
     list.into_iter().filter(move |c| {
-        let d = distance_to_chunk(*c, viewer);
-        d <= LOAD_RADIUS_M || (active.0.contains(c) && d <= UNLOAD_RADIUS_M)
+        city_proto::data::buildings().ready.holds(distance_to_chunk(*c, viewer), active.0.contains(c))
     })
 }
 

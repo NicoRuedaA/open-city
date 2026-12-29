@@ -1,0 +1,20 @@
+# Qué partes del mapa están puestas alrededor de quien juega. Metros. Cómo se cambia: LEEME.md.
+# El mapa se divide en cuadrados de 256 m, y la distancia se cuenta hasta el borde de cada uno.
+
+[cuadrados]
+completo = { poner = 150, quitar = 190 }     # con bordillos, mobiliario y todo lo que para
+ligero = { poner = 470, quitar = 540 }       # suelo, fachadas y árboles
+bulto = { poner = 4800, quitar = 5100 }      # las casas, lisas; más lejos, nada
+copas = 2600                                 # hasta aquí los bultos llevan árboles
+
+[barrios]            # los cuadrados hechos a mano
+montar = { poner = 384, quitar = 480 }
+
+[coches]
+alrededor = { poner = 260, quitar = 330 }    # por dónde circulan
+aparcados = { poner = 26, quitar = 45 }      # el de adorno pasa a ser uno que se puede coger
+
+[gente]
+cerca = 32           # nadie aparece más cerca de quien juega
+lejos = 105          # ni más lejos
+quitar = 140

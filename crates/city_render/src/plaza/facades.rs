@@ -22,8 +22,6 @@ use std::collections::HashMap;
 const HALF_WALL: f32 = 0.15;
 /// Paño más ancho antes de partirlo en dos.
 const PANEL_M: f32 = 3.5;
-/// A partir de aquí se ve la versión ligera (como en las parcelas).
-const NEAR_M: f32 = 60.0;
 
 /// Malla, material y si da sombra.
 type Pieces = Vec<(Handle<Mesh>, Handle<StandardMaterial>, bool)>;
@@ -441,6 +439,7 @@ impl Builder<'_, '_, '_> {
             FacadeTone::Ocre => [0.82, 0.62, 0.36],
             FacadeTone::Blanco => [0.86, 0.85, 0.82],
         };
+        let full = city_proto::data::detail().facades.full;
         for floor in 0..look.floors {
             let (index, count) = place(floor);
             let module = panel(look, column.width, column.miter, seed, floor, index, count);
@@ -450,9 +449,9 @@ impl Builder<'_, '_, '_> {
             let e = self.prop(PropKind::Facade, at, h, |b| {
                 for (level, parts) in pieces.iter().enumerate() {
                     let range = if level == 0 {
-                        VisibilityRange { start_margin: 0.0..0.0, end_margin: NEAR_M..NEAR_M, use_aabb: false }
+                        VisibilityRange { start_margin: 0.0..0.0, end_margin: full..full, use_aabb: false }
                     } else {
-                        VisibilityRange { start_margin: NEAR_M..NEAR_M, end_margin: f32::MAX..f32::MAX, use_aabb: false }
+                        VisibilityRange { start_margin: full..full, end_margin: f32::MAX..f32::MAX, use_aabb: false }
                     };
                     for (mesh, material, shadow) in parts {
                         let tf = Transform::from_translation(at).with_rotation(rot);

@@ -22,8 +22,6 @@
 use bevy::prelude::*;
 
 const FLOOR_Y: f32 = 0.06;
-/// Cambio hi/lo: dentro de la habitación siempre hi; desde la plaza, lo.
-const LOD_DISTANCE: f32 = 25.0;
 
 /// Instancia `assets/polyhaven/<name>.glb` con el transform dado.
 pub fn spawn_polyhaven(
@@ -32,7 +30,7 @@ pub fn spawn_polyhaven(
     name: &str,
     transform: Transform,
 ) -> Entity {
-    crate::meshy::spawn_model(commands, assets, "polyhaven", name, transform, LOD_DISTANCE)
+    crate::meshy::spawn_model(commands, assets, "polyhaven", name, transform, city_proto::data::detail().indoors.full)
 }
 
 /// Una pieza colocada: nombre, centro local a la parcela (x, z), cota base,

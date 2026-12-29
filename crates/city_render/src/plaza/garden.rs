@@ -14,8 +14,6 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 type P = (f32, f32);
 
-/// Distancia (m) a la que dejan de dibujarse las ramitas de los setos.
-const LEAVES_FAR_M: f32 = 65.0;
 /// Largo aproximado de un tramo de seto.
 const CHUNK_M: f32 = 4.6;
 /// Media abertura (rad) del frente sur, por donde se llega a la barandilla.
@@ -411,6 +409,7 @@ fn idx_quad(idx: &mut Vec<u32>, a: u32, b: u32) {
 impl Builder<'_, '_, '_> {
     /// Ramitas: sin sombra propia (la da el volumen) y solo de cerca.
     fn foliage(&mut self, mesh: Handle<Mesh>, material: &Handle<StandardMaterial>, tf: Transform) {
+        let far = city_proto::data::detail().hedges.to;
         let e = self
             .commands
             .spawn((
@@ -419,7 +418,7 @@ impl Builder<'_, '_, '_> {
                 MeshMaterial3d(material.clone()),
                 tf,
                 NotShadowCaster,
-                VisibilityRange { start_margin: 0.0..0.0, end_margin: LEAVES_FAR_M..LEAVES_FAR_M, use_aabb: true },
+                VisibilityRange { start_margin: 0.0..0.0, end_margin: far..far, use_aabb: true },
             ))
             .id();
         self.adopt(e, tf);
