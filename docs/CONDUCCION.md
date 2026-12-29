@@ -109,17 +109,15 @@ lunas son opacas y se oculta, como antes. Los coches del tráfico siguen sin nad
 
 ## Radio
 
-Se enciende al subir a un coche y se apaga al bajar. **Q** pasa a la siguiente emisora; tras la última, apagada. **X** pasa a la siguiente
-canción; esa emisora sigue ya desde ahí. Mientras
-nadie elige, cada coche trae la suya: deportivo, Nit FM (electrónica); todoterreno, Ferro Rock; utilitario, Ràdio Terrat
-(lofi); el resto, Passeig Funk. La que se elige con Q se conserva al cambiar de coche.
+Al subir a un coche la radio está apagada; **Q** la enciende y pasa a la siguiente emisora; tras la última, apagada. **X** pasa a la siguiente
+canción de la emisora puesta; esa emisora sigue ya desde ahí. La que se elige con Q se conserva al cambiar de coche y al bajar se apaga.
 
 - Las emisoras emiten según la hora del ordenador, se escuchen o no: al sintonizar, la canción va ya empezada.
 - **Mi música:** lo que se ponga en `assets/radio/mia/`. Esta sí sigue por donde se dejó.
 - Son 22 canciones de dominio público (CC0) de OpenGameArt; autores y enlaces, en `assets/radio/CREDITOS.md`. Las baja y
   prepara `tools/radio/importa.py`.
 - Con cámara lenta la música también se frena; en pausa se para; en un coche destrozado se calla. Código, en `radio.rs`.
-- `OC_RADIO=nit|ferro|terrat|passeig|mia|no` elige la primera.
+- `OC_RADIO=nit|ferro|terrat|passeig|mia|no` elige la emisora inicial; si no se indica, apagada.
 
 ## Modelos de prueba
 
