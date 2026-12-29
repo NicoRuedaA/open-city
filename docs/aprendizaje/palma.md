@@ -41,25 +41,27 @@ Este documento recoge cómo se generó Palma en Open City entre el 18 y el 29 de
 
 Palma es una carpeta de datos, `ciudades/palma`, con dos partes: lo dibujado a mano y el municipio, que escribe un programa con datos oficiales.
 
-> ⚠️ **El municipio está sin jugar.** Compila, y pasan las pruebas de las partes sin gráficos y de las herramientas. Faltan las pruebas del dibujo, la física y el juego, verlo en marcha y medir la fluidez. El detalle está en el [apartado 10](#10-pendientes-y-puntos-por-confirmar).
+> **El municipio se ha probado en marcha** el 29/12 en Linux, con una RTX 4060, con pruebas automáticas y capturas. Pasan las pruebas de todo el proyecto. Con calidad alta pasa de 60 fps en cuatro de los siete sitios medidos al ir deprisa; los otros tres solo lo consiguen con calidad media (apartado 10).
 
 ### 2.1 El municipio
 
 | Elemento | Cantidad |
 | --- | --- |
-| Teselas de 256 × 256 m | 3.240 |
-| Edificios del Catastro | 56.412. En 44.850 se puede entrar; en las naves, las ruinas y los de más de 60 m de lado, no |
-| Tramos de calle con tráfico, nudos y semáforos | 10.169, 7.498 y 282 |
-| Árboles, donde los mide el IGN | 842.951 |
-| Piezas de mobiliario y coches aparcados | 78.575 |
+| Teselas de 256 × 256 m | 3.560, de ellas 320 de Cabrera |
+| Edificios del Catastro | 56.444. En 44.877 se puede entrar; en las naves, las ruinas y los de más de 60 m de lado, no |
+| Tramos de calle con tráfico, nudos y semáforos | 10.361, 7.690 y 282 |
+| Puentes y túneles | 104 tableros con 261 pilas, y 2 túneles |
+| Edificios con dibujo propio | Catedral, Llotja, Bellver, Almudaina, terminal del aeropuerto, Son Moix y naves del puerto |
+| Árboles, donde los mide el IGN | 862.274 |
+| Piezas de mobiliario y coches aparcados | 78.546 |
 | Relieve | Un punto cada 2 m, del nivel del mar a la sierra |
 
 **Qué no es fiel**
 
 - El municipio va girado 41,5° para encajar con la plaza: el norte del juego es el noreste real.
 - Fachadas, interiores, mobiliario, semáforos y sentidos únicos no vienen en los datos: se ponen con reglas.
-- Puentes y túneles se cruzan a nivel.
-- Falta el archipiélago de Cabrera, que pertenece al municipio.
+- Los lugares con dibujo propio se reconocen, pero no son una copia: la planta es la del Catastro y lo demás se dibujó mirando la foto aérea. No se entra en ellos ni se rompen.
+- Cabrera está unos 45 km más cerca que en la realidad. Se llega en barco, desde el Moll Vell.
 
 ### 2.2 Lo dibujado a mano
 
@@ -103,6 +105,7 @@ La plaza tuvo tres versiones en un solo día antes de reconocerse; el realismo l
 | 27/12 | Separación entre juego y ciudades, coches por carpetas, atracos, minijuego y modo turista | Palma deja de ser código y sale del repositorio |
 | 27–28/12 | Murcia, Santander y 86 vehículos más, cada uno en su copia de trabajo | Se admiten datos de OpenStreetMap en Santander |
 | 28–29/12 | Término municipal completo, con su relieve, en la rama `palma-municipio` | Se pasa de dibujar cuadrados a generar teselas con datos oficiales |
+| 29/12 | Se juega y se mide el municipio; puentes, túneles, lugares reconocibles y Cabrera | Lo que falla al jugar se arregla en el generador, no a mano |
 
 **Las cinco fases de la plaza (22/12)**
 
@@ -197,8 +200,9 @@ Lo escribe el programa de [`tools/ciudades/palma`](../../tools/ciudades/palma/LE
 2. **Pasarlos a las medidas del juego.** Se giran 41,5° y se mueven para que la Plaça d'Espanya caiga donde ya estaba. La diferencia con la plaza dibujada, de hasta 22 m, se reparte en los 220 m de alrededor.
 3. **Hacer el relieve** con el método de Santander: calles llanas de acera a acera, 16 % de cuesta como máximo en las que llevan tráfico y cada casa a una sola cota. La altura 0 del juego es la del IGN, el nivel medio del mar en Alicante.
 4. **Deducir el ancho de cada calle** del hueco que dejan las parcelas del Catastro, y repartirlo en aceras, aparcamiento y carriles.
-5. **Dar volumen a los edificios** con las plantas del Catastro. En 336 edificios grandes que miden bastante más, como la Catedral, se usa la altura medida por el IGN.
-6. **Escribir las teselas**, que el juego pone y quita según se mueve quien juega. Las casas de alrededor se construyen al acercarse, con el mismo generador que las de la plaza.
+5. **Separar los cruces a distinto nivel** con la altura de cada calle que da el IGN: tableros, pilas y túneles.
+6. **Dar volumen a los edificios** con las plantas del Catastro. En 336 edificios grandes que miden bastante más, como la Catedral, se usa la altura medida por el IGN.
+7. **Escribir las teselas**, que el juego pone y quita según se mueve quien juega. Las casas de alrededor se construyen al acercarse, con el mismo generador que las de la plaza.
 
 ## 6. Lo modificado
 
@@ -259,7 +263,7 @@ Las fuentes se descartaron casi siempre por su licencia; las soluciones técnica
 
 | Descartado | Motivo | En su lugar |
 | --- | --- | --- |
-| Una carpeta `parcels/` por casa | Serían 44.850 carpetas | Teselas, y la casa se construye al acercarse |
+| Una carpeta `parcels/` por casa | Serían 44.877 carpetas | Teselas, y la casa se construye al acercarse |
 | Estirar la plaza hasta su tamaño real | Está hecha a mano y ajustada con fotos | Repartir la diferencia alrededor |
 | Usar las alturas del IGN tal como llegan | El servicio las da redondeadas al metro y el suelo saldría a escalones | La superficie más suave que, redondeada, da lo mismo |
 
@@ -326,6 +330,13 @@ Todos estos fallos ocurrieron en Palma y tienen causa conocida. Están ordenados
 | Las dársenas del puerto salían como tierra | El tipo de suelo del IGN las incluye en el puerto | Donde la altura es la del mar, agua |
 | 9.633 casas compartían identificador con otra y no se habrían podido abrir | El juego distingue las casas por su cuadro de 16 m, y en el casco caben hasta cinco en uno | Numerar las que se repiten; `validate` lo comprueba |
 | El equipo se quedaba casi sin memoria | Con ocho procesos, el programa llega a ocupar 15 GB | Usar `--hilos 4` |
+| El suelo no casaba con el puente en 147 de 233 entradas, hasta 4 m | Se comprobaba antes del último alisado del terreno | Fijar el suelo en cada entrada y medir sobre el relieve final |
+| La calzada de un viaducto desaparecía bajo tierra | Triángulos de punta a punta del puente, que cortaban la curva | Triángulos cortos, y bajar la tierra que asoma |
+| Una glorieta se hundía 7 m | La calle de al lado bajaba para pasar por un puente que no era el suyo | Cada calle solo se rebaja en sus propios cruces |
+| Junto a Cabrera no había mar | La lámina de agua medía 15 km desde la plaza | Alargarla hasta donde alcanza la vista |
+| Los muelles salían como tierra con árboles | Los barcos y las grúas tienen altura en el modelo de vegetación | Hormigón, y sin árboles, en las zonas de puerto del IGN |
+| Tirones de más de 100 ms al moverse | Las casas de cerca entraban enteras en un fotograma | Meterlas por partes |
+| El juego se cierra al arrancar | Otro programa ocupaba 4 de los 8 GB de la gráfica | Cerrar lo demás: el municipio necesita de 5 a 6 GB |
 
 ## 9. Guía para rehacer otra ciudad
 
@@ -388,9 +399,9 @@ Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a
 | | Palma | Murcia | Santander |
 | --- | --- | --- | --- |
 | Origen | Catastro e IGN; la plaza, a mano | `murcia3d` y `murcia-3d`, con calles trazadas sobre la foto del PNOA | `vuela-santander-mapas`, con datos de OpenStreetMap |
-| Zona jugable | El término municipal: 3.240 cuadrados (sin probar) | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
-| Casas en las que se entra | 62 a mano y 44.850 generadas (sin probar) | 9 | 66 |
-| Relieve | Cuestas reales, del mar a la sierra (sin probar) | Cuestas reales, casi llano, con el río más bajo | Cuestas reales y un túnel |
+| Zona jugable | El término municipal: 3.560 cuadrados | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
+| Casas en las que se entra | 62 a mano y 44.877 generadas (probadas unas pocas) | 9 | 66 |
+| Relieve | Cuestas reales, del mar a la sierra, con puentes y 2 túneles | Cuestas reales, casi llano, con el río más bajo | Cuestas reales y un túnel |
 | Cómo se rehace | Un programa; la plaza, a mano | Programas y retoques a mano | Un programa genera casi todo |
 | Licencia | CC-BY-4.0 | CC-BY-4.0 | ODbL-1.0 |
 
@@ -418,18 +429,32 @@ Se propone que cada ciudad tenga un documento con este mismo índice y, como mí
 
 ## 10. Pendientes y puntos por confirmar
 
-La plaza se juega entera; el municipio compila, pero nadie lo ha jugado todavía. Quedan defectos anotados y decisiones que corresponden a quien dirige el proyecto.
+La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automáticas; falta que lo juegue una persona. Quedan defectos anotados y decisiones que corresponden a quien dirige el proyecto.
 
 **Pendiente en el municipio**
 
-- Pasar las pruebas de `city_render`, `city_physics` y `city_app`, jugarlo y medir la fluidez. Mínimo: 60 fps en el segundo más lento y ningún fotograma de más de 33 ms.
-- Comparar con la foto los lugares reconocibles: Catedral, Bellver, la Llotja, el puerto y el aeropuerto. Llevan su planta y su altura, no su fachada.
-- Puentes y túneles.
-- El archipiélago de Cabrera.
+- **Fluidez con calidad alta, en marcha.** A 1920 × 1080, en una RTX 4060 y a 20 m/s, tres de los siete sitios no llegan a 60 fps en el segundo más lento. Ningún fotograma pasa de 33 ms. Se midió en una pantalla invisible, que obliga al procesador y a la gráfica a esperarse; en un monitor no se ha medido.
+
+  | Sitio | Quieto, alta | En marcha, alta | En marcha, media |
+  | --- | --- | --- | --- |
+  | Plaza | 61 fps | **57 fps** | 65 fps |
+  | Bellver | 62 fps | **56 fps** | 63 fps |
+  | Catedral | 63 fps | **52 fps** | 62 fps |
+  | Aeropuerto | 106 fps | 114 fps | sin medir |
+  | Platja de Palma | 85 fps | 76 fps | sin medir |
+  | Son Moix | 79 fps | 88 fps | sin medir |
+  | Puerto | 83 fps | 76 fps | sin medir |
+
+- El juego ocupa entre 5 y 6 GB de memoria de la gráfica. Si otro programa ocupa el resto, se cierra.
+- En la pista más empinada de Cabrera, cerca de (5712, 17236), un coche del tráfico llegó a quedar a 17 cm del suelo; el límite de la prueba es 15.
+- Jugarlo a mano, con teclado y pantalla. Hasta ahora lo han recorrido pruebas automáticas, sin ventana.
+- Entrar y romper más casas. De las 44.877 se han probado unas pocas.
+- Dos cruces de calle con el metro, en (−40, −1189) y (−260, −1421), siguen a nivel: el metro va bajo tierra y no se dibuja.
+- Junto a tres entradas de puente queda un escalón de 0,3 a 0,7 m: (7115, −1074), (−1558, 4522) y (603, −1430).
+- Los paseantes van siempre a la altura de la acera: donde su camino pisa la calzada, quedan 15 cm en alto.
 
 **Pendiente en Palma**
 
-- El validador da 13 errores en casas de la plaza que superan los límites de tamaño o de piezas.
 - La torre oscura se cruza con un edificio de pisos (anotado el 23/12).
 - Un edificio de la acera norte sobresale unos 30 cm sobre el bordillo.
 - Faltan fotos propias de las fachadas: de frente, en día nublado y una por fachada.

@@ -94,7 +94,7 @@ El IGN da la altura de cada punto del eje, también sobre los puentes. `puentes.
 
 ## 6. Edificios
 - 56.444 edificios, con sus cuerpos, plantas, uso y año del Catastro.
-- En 44.850 se puede entrar: todos menos las naves, las ruinas y los de más de 60 m de lado. Al acercarse, se convierten en casas que se recorren y se rompen. Las hace el mismo generador que las de `parcels/`, con su interior inventado.
+- En 44.877 se puede entrar: todos menos las naves, las ruinas y los de más de 60 m de lado. Al acercarse, se convierten en casas que se recorren y se rompen. Las hace el mismo generador que las de `parcels/`, con su interior inventado.
 - El Catastro da plantas, no metros. Comprobado el 29-12-2026 con las alturas medidas por el IGN: en los cuerpos de 1 a 13 plantas, la mediana medida va de 2,7 a 4 m por planta.
 - 336 edificios grandes miden bastante más de lo que dicen sus plantas: la Catedral consta con una y su nave pasa de 40 m. Esos toman la altura medida, repartida por cuerpos (`a_su_alto`, en `casas.py`).
 - El estilo y el color de cada fachada salen del año, las plantas y el uso. No son los reales.
