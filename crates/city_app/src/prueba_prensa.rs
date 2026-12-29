@@ -9,7 +9,7 @@ use bevy::input::keyboard::{Key, KeyboardInput, NativeKey};
 use bevy::input::ButtonState;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
-use city_physics::character::PlayerCharacter;
+use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
 
 pub fn activa() -> bool {
     static A: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -83,7 +83,8 @@ pub fn probar(
     match r.paso - 1 {
         0 => match quioscos.iter().next() {
             Some(q) => {
-                yo.translation = (q.translation + *q.forward() * 1.9 + *q.right() * 0.3).with_y(yo.translation.y);
+                // Sobre el suelo de allí: en una ciudad con relieve no está a la altura de donde se empieza.
+                yo.translation = crate::city::on_ground(q.translation + *q.forward() * 1.9 + *q.right() * 0.3, FLOAT_HEIGHT_M + 0.1);
                 // De cara al mostrador, un poco de lado.
                 (cam.yaw, cam.pitch) = (q.forward().x.atan2(q.forward().z) + 0.35, -0.10);
             }

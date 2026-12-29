@@ -93,6 +93,7 @@ guns = [646.0, 144.0]
 name = "Quiosco del Muelle"
 at = [560.0, 215.0]
 towards = [554.0, 212.0]
+press = true
 
 [jobs]
 delivery = [342.0, 55.0]
