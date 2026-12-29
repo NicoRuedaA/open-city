@@ -16,9 +16,11 @@
 
 use crate::player::{Driving, MainCamera};
 use bevy::core_pipeline::prepass::DepthPrepass;
+use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::pbr::{ContactShadows, DefaultOpaqueRendererMethod, DistanceFog, FogFalloff, ScreenSpaceAmbientOcclusion, ScreenSpaceReflections};
 use bevy::post_process::{bloom::Bloom, motion_blur::MotionBlur};
 use bevy::prelude::*;
+use city_render::reveal::Reveal;
 use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 
 /// Hacia el sol. Lo mismo que `SUN` en `import_polyhaven.py`.
@@ -110,6 +112,9 @@ pub fn dress_camera(commands: &mut Commands, camera: Entity, assets: &AssetServe
         // Resplandor de lo que brilla de verdad: fuego, chispas, faros y sirenas.
         Bloom { intensity: 0.045, low_frequency_boost: 0.35, ..Bloom::NATURAL },
     ));
+    if let Some(sky) = &crate::city::current().file.sky {
+        open_sky(commands, camera, sky.tune);
+    }
     // Profundidad de la escena antes de pintar: la usan el humo para fundirse
     // con paredes y suelo (`puff.wesl`), las sombras finas y los reflejos.
     if std::env::var_os("OC_SIN_PREPASO").is_none() {
@@ -120,6 +125,22 @@ pub fn dress_camera(commands: &mut Commands, camera: Entity, assets: &AssetServe
     if on("OC_REFLEJOS") {
         commands.entity(camera).insert(bevy::core_pipeline::prepass::DeferredPrepass);
     }
+}
+
+/// Cámara de una ciudad con `[sky]`: sin foto de cielo ni luz sacada de ella, que se calculan en
+/// `crate::weather`, y con el revelado que les va.
+fn open_sky(commands: &mut Commands, camera: Entity, tune: city_proto::sky::Tune) {
+    let base = Reveal::default().look;
+    commands
+        .entity(camera)
+        .remove::<bevy::light::Skybox>()
+        .insert((
+            bevy::light::EnvironmentMapLight::default(),
+            ColorGrading::default(),
+            Tonemapping::None,
+            DebandDither::Disabled,
+            Reveal { look: base * Vec4::new(tune.contrast, tune.saturation, 1.0, 1.0) },
+        ));
 }
 
 /// Sombra fina donde dos cosas se tocan: letras, piedras, setos, zapatos.

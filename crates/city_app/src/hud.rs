@@ -513,7 +513,7 @@ fn scoreboard(
     mut icon: Query<&mut ImageNode, With<WeaponIcon>>,
     mut held: Local<Option<(WeaponKind, bool)>>,
 ) {
-    clock.0 = (clock.0 + time.delta_secs() * crate::weather::CLOCK_RATE) % 86_400.0;
+    clock.0 = (clock.0 + time.delta_secs() * crate::weather::clock_rate()) % 86_400.0;
     let reloading = ammo.reloading.is_some_and(|(kind, _)| kind == grip.kind);
     let speed = driving.0.filter(|_| !slow.is_some_and(|s| s.active)).and_then(|e| cars.get(e).ok());
     for (figure, mut digits) in &mut figures {

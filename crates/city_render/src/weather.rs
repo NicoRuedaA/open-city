@@ -9,6 +9,7 @@
 //!   recogen solos, y charcos en la calzada ([`Puddle`]).
 //! - **Lluvia** ([`Rain`], rain.wesl): gotas alrededor de la cámara y salpicaduras en el suelo.
 
+use crate::atmosphere::OpenSky;
 use crate::glass::GlassMaterial;
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::NotShadowCaster;
@@ -41,6 +42,24 @@ pub struct Sky {
     /// Hacia la luna.
     #[uniform(0)]
     pub moon: Vec4,
+    /// Hacia el sol, y 1 si el día se pinta aquí ([`OpenSky`]) en vez de dejar ver el de fondo.
+    #[uniform(0)]
+    pub sun: Vec4,
+    /// El aire: lo que esparce, lo que tapa la calima y la luz que entra; en el cuarto, brillo y saturación.
+    #[uniform(0)]
+    pub rayleigh: Vec4,
+    #[uniform(0)]
+    pub mie: Vec4,
+    #[uniform(0)]
+    pub sunlight: Vec4,
+    #[uniform(0)]
+    pub fair: Vec4,
+}
+
+impl Sky {
+    fn empty() -> Self {
+        Self { state: Vec4::ZERO, moon: TO_MOON.normalize().extend(0.0), sun: Vec4::ZERO, rayleigh: Vec4::ZERO, mie: Vec4::ZERO, sunlight: Vec4::ZERO, fair: Vec4::ZERO }
+    }
 }
 
 impl Material for Sky {
@@ -262,7 +281,7 @@ pub(crate) struct Overlay;
 
 pub(crate) fn spawn_overlays(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut skies: ResMut<Assets<Sky>>, mut rains: ResMut<Assets<Rain>>) {
     let common = || (Overlay, NoFrustumCulling, NotShadowCaster, Transform::default(), Visibility::Hidden);
-    commands.spawn((Name::new("cielo de noche y nubes"), Mesh3d(meshes.add(Sphere::new(10.0).mesh().uv(48, 24))), MeshMaterial3d(skies.add(Sky { state: Vec4::ZERO, moon: TO_MOON.normalize().extend(0.0) })), common()));
+    commands.spawn((Name::new("cielo de noche y nubes"), Mesh3d(meshes.add(Sphere::new(10.0).mesh().uv(48, 24))), MeshMaterial3d(skies.add(Sky::empty())), common()));
     for (name, n, splash) in [("lluvia", 7000, 0.0), ("salpicaduras", 2200, 1.0)] {
         commands.spawn((Name::new(name), Mesh3d(meshes.add(drops_mesh(n))), MeshMaterial3d(rains.add(Rain { state: Vec4::new(0.0, 0.0, 0.0, splash) })), common()));
     }
@@ -271,13 +290,14 @@ pub(crate) fn spawn_overlays(mut commands: Commands, mut meshes: ResMut<Assets<M
 /// Lleva el estado del cielo y la lluvia a sus materiales y los esconde cuando no pintan nada.
 pub(crate) fn update_overlays(
     amb: Res<Ambience>,
+    open: Option<Res<OpenSky>>,
     sun: Query<&GlobalTransform, With<DirectionalLight>>,
     mut skies: ResMut<Assets<Sky>>,
     mut rains: ResMut<Assets<Rain>>,
     mut q: Query<(&mut Visibility, Option<&MeshMaterial3d<Sky>>, Option<&MeshMaterial3d<Rain>>), With<Overlay>>,
     mut west: Local<Vec2>,
 ) {
-    if !amb.is_changed() {
+    if !amb.is_changed() && !open.as_ref().is_some_and(|o| o.is_changed()) {
         return;
     }
     // El resplandor del ocaso se queda donde se puso el sol, aunque ya alumbre la luna.
@@ -285,13 +305,18 @@ pub(crate) fn update_overlays(
         *west = t.back().xz().normalize_or(Vec2::X);
     }
     for (mut vis, sky, rain) in &mut q {
-        let on = if sky.is_some() { amb.night > 0.002 || amb.clouds > 0.002 } else { amb.rain > 0.01 && !amb.under_roof };
+        let on = if sky.is_some() { open.is_some() || amb.night > 0.002 || amb.clouds > 0.002 } else { amb.rain > 0.01 && !amb.under_roof };
         vis.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
         if !on {
             continue;
         }
         if let Some(mut m) = sky.and_then(|h| skies.get_mut(&h.0)) {
             m.state = Vec4::new(amb.night, amb.clouds, west.x, west.y);
+            if let Some(o) = &open {
+                (m.sun, m.rayleigh) = (o.air.to_sun.extend(1.0), o.air.rayleigh.extend(o.gain));
+                (m.mie, m.sunlight) = (o.air.mie.extend(o.saturation), o.air.sun.extend(0.0));
+                m.fair = o.fair.extend(0.0);
+            }
         }
         if let Some(mut m) = rain.and_then(|h| rains.get_mut(&h.0)) {
             m.state = Vec4::new(amb.rain, amb.night, amb.ground_m, m.state.w);

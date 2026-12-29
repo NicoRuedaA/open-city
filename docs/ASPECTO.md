@@ -25,7 +25,7 @@ Nico el 2026-12-24 (de colores planos a acabado de gran producción).
 | Lluvia | Ratos secos de 5 a 9 minutos y chaparrones de 2,5 a 4 |
 | Suelo mojado | Más oscuro y pulido, para que lo recojan los reflejos, y con charcos. Agarra un 18 % menos |
 
-Para probar: `OC_HORA=22.5` empieza a esa hora; `OC_LLUVIA=1` llueve siempre y `0`, nunca.
+Para probar: `OC_HORA=22.5` empieza a esa hora; `OC_RELOJ=0` para el reloj; `OC_LLUVIA=1` llueve siempre y `0`, nunca.
 
 ## Combate de aura
 

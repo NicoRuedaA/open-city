@@ -67,6 +67,9 @@ pub struct CityFile {
     pub license: String,
     pub provenance: String,
     pub start: Start,
+    /// Con él, el sol va por donde va de verdad ese día y en ese sitio ([`crate::sky`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<crate::sky::Sky>,
     /// Coche aparcado para empezar.
     #[serde(default)]
     pub car: Option<ParkedCar>,
@@ -1538,6 +1541,7 @@ impl City {
                 out.push(format!("city.toml: el distrito [{}, {}] está repetido", z.coord.x, z.coord.z));
             }
         }
+        out.extend(f.sky.iter().flat_map(|s| s.problems()).map(|p| format!("city.toml: {p}")));
         // El juego lleva un solo mapa de aceras para los peatones que entran en las casas.
         if self.zones.iter().filter(|z| !z.is_free()).count() > 1 {
             out.push("city.toml: de momento solo puede haber un distrito `grid`; los demás, `free`".into());

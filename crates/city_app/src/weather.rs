@@ -4,14 +4,15 @@
 //! - **Hora**: un segundo de verdad es un minuto del juego ([`CLOCK_RATE`]), así que el día entero
 //!   dura 24 minutos. Anochece de 20:15 a 21:30 y amanece de 6:00 a 7:15.
 //! - **Sol**: de día está quieto donde siempre, porque el cielo de fondo es una foto con su sol. Se
-//!   apaga al anochecer y la misma luz hace después de luna.
+//!   apaga al anochecer y la misma luz hace después de luna. En una ciudad con `[sky]` va por donde va de
+//!   verdad ese día, anochece cuando toca, y el cielo se calcula ([`city_render::atmosphere`]).
 //! - **Lluvia**: ratos secos de 5 a 9 minutos y chaparrones de 2,5 a 4. Las nubes llegan antes que
 //!   el agua y el suelo tarda en secarse.
 //! - **Conducir**: con el suelo empapado las ruedas agarran un 18 % menos.
 //! - **Faros**: se encienden de noche o lloviendo en los coches con conductor. Solo los
 //!   [`HEADLIGHTS`] más cercanos alumbran; los demás solo brillan.
 //!
-//! Para probar: `OC_HORA=22.5` empieza a esa hora; `OC_LLUVIA=1` llueve siempre y `0`, nunca.
+//! Para probar: `OC_HORA=22.5` empieza a esa hora; `OC_RELOJ=0` para el reloj; `OC_LLUVIA=1` llueve siempre y `0`, nunca.
 
 use crate::hud::Clock;
 use crate::look::{SKY_LUMINANCE, TO_SUN};
@@ -22,11 +23,20 @@ use avian3d::prelude::*;
 use bevy::light::{EnvironmentMapLight, Skybox};
 use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::prelude::*;
+use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
 use city_physics::vehicle::RoadGrip;
+use city_proto::sky::{Sky, SunAt};
+use city_render::atmosphere::{self, Air, Ambient, Daylight, OpenSky};
 use city_render::weather::{smooth, Ambience, TO_MOON};
 
 /// Segundos del juego por segundo de verdad.
 pub const CLOCK_RATE: f32 = 60.0;
+
+/// El ritmo del reloj, o el que diga `OC_RELOJ` (0, parado: para comparar imágenes a la misma hora).
+pub fn clock_rate() -> f32 {
+    static RATE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *RATE.get_or_init(|| std::env::var("OC_RELOJ").ok().and_then(|v| v.parse().ok()).unwrap_or(CLOCK_RATE))
+}
 /// Anochecer y amanecer (h): cuándo empiezan y cuándo acaban.
 const DUSK_H: (f32, f32) = (20.25, 21.5);
 const DAWN_H: (f32, f32) = (6.0, 7.25);
@@ -49,7 +59,8 @@ impl Plugin for WeatherPlugin {
             .init_resource::<RoadGrip>()
             .insert_resource(Front::from_env())
             .add_systems(Startup, (set_hour, spawn_headlights))
-            .add_systems(Update, (turn_sky, shelter, light_sky).chain())
+            .init_resource::<SunNow>()
+            .add_systems(Update, (turn_sky, shelter, light_sky.run_if(|| sky().is_none()), light_open_sky.run_if(|| sky().is_some())).chain())
             .add_systems(PostUpdate, headlights.before(TransformSystems::Propagate));
     }
 }
@@ -59,6 +70,29 @@ pub fn night_at(clock_s: f32) -> f32 {
     let h = clock_s / 3600.0;
     let along = |(from, to): (f32, f32)| smooth((h - from) / (to - from));
     if h > 12.0 { along(DUSK_H) } else { 1.0 - along(DAWN_H) }
+}
+
+fn sky() -> Option<&'static Sky> {
+    crate::city::current().file.sky.as_ref()
+}
+
+/// Hacia el sol de verdad, también cuando ya se ha puesto. Sin `[sky]`, el de siempre.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct SunNow(pub Vec3);
+
+impl Default for SunNow {
+    fn default() -> Self {
+        Self(TO_SUN.normalize())
+    }
+}
+
+/// Giro mínimo del sol (grados): cada paso rehace las sombras, y menos no se ve.
+const SUN_STEP_DEG: f32 = 0.1;
+
+/// El sol a esa hora, a pasos.
+fn sun_at(sky: &Sky, clock_s: f32) -> SunAt {
+    let step_s = SUN_STEP_DEG * 240.0;
+    sky.sun((clock_s / step_s).round() * step_s / 3600.0)
 }
 
 /// En qué rato estamos, seco o de lluvia, y cuánto le queda.
@@ -115,12 +149,19 @@ fn set_hour(mut clock: ResMut<Clock>, mut amb: ResMut<Ambience>, front: Res<Fron
     }
 }
 
-fn turn_sky(time: Res<Time>, clock: Res<Clock>, mut front: ResMut<Front>, mut amb: ResMut<Ambience>, mut grip: ResMut<RoadGrip>) {
+fn turn_sky(time: Res<Time>, clock: Res<Clock>, mut front: ResMut<Front>, mut amb: ResMut<Ambience>, mut sun: ResMut<SunNow>, mut grip: ResMut<RoadGrip>) {
     let dt = time.delta_secs();
     front.tick(dt);
     let mut now = *amb;
     advance(&mut now, front.raining, dt);
-    now.night = night_at(clock.0);
+    now.night = match sky() {
+        Some(s) => {
+            let at = sun_at(s, clock.0);
+            sun.set_if_neq(SunNow(at.direction().into()));
+            atmosphere::night(at.elevation)
+        }
+        None => night_at(clock.0),
+    };
     amb.set_if_neq(now);
     grip.set_if_neq(RoadGrip(1.0 - GRIP_LOSS * now.wet));
 }
@@ -204,6 +245,94 @@ fn light_sky(
         // El fulgor hacia el sol, solo mientras lo hay.
         fog.directional_light_color = Color::srgba(1.0, 0.78, 0.50, 0.5 * (l.lux / SUN_LUX).min(1.0));
         fog.falloff = FogFalloff::Exponential { density: l.fog_density };
+    }
+}
+
+/// Cambios de sol (grados) y de nubes a partir de los que se vuelve a calcular la luz del cielo.
+const REBAKE: (f32, f32) = (1.5, 0.06);
+/// El sol no alumbra más de lado que esto (seno de su altura): las sombras no se acaban nunca.
+const LOWEST_SUN: f32 = 0.06;
+
+/// La luz del cielo que se está calculando, y para qué sol y qué nubes es la que hay puesta.
+#[derive(Default)]
+struct Baking {
+    task: Option<Task<(Ambient, f32)>>,
+    done: Option<(Vec3, f32)>,
+    /// Lux que echa el cielo puesto por cada uno pedido.
+    gain: f32,
+}
+
+/// Sol, cielo, luz de las sombras, bruma y exposición en una ciudad con `[sky]`.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn light_open_sky(
+    mut commands: Commands,
+    amb: Res<Ambience>,
+    now: Res<SunNow>,
+    mut baking: Local<Baking>,
+    mut images: ResMut<Assets<Image>>,
+    mut sun: Query<(&mut DirectionalLight, &mut Transform)>,
+    mut cam: Query<(&mut EnvironmentMapLight, &mut DistanceFog, &mut bevy::camera::Exposure), With<MainCamera>>,
+    eye: Query<&GlobalTransform, With<MainCamera>>,
+    mut height: Local<f32>,
+) {
+    let (Some(sky), false) = (sky(), cam.is_empty()) else { return };
+    let to_sun = now.0;
+    let elevation = to_sun.y.asin().to_degrees();
+    let l = Daylight::at(elevation, amb.clouds, amb.rain, &sky.tune);
+
+    let stale = baking.done.is_none_or(|(at, clouds)| at.angle_between(to_sun).to_degrees() > REBAKE.0 || (clouds - amb.clouds).abs() > REBAKE.1);
+    if stale && baking.task.is_none() {
+        let (clouds, floor) = (amb.clouds, atmosphere::floor_bounce(&l, to_sun));
+        let first = baking.done.is_none();
+        baking.done = Some((to_sun, clouds));
+        let mut task = AsyncComputeTaskPool::get().spawn(async move {
+            let air = Air::new(to_sun);
+            (Ambient::new(&air, clouds, floor), atmosphere::gain(&air, clouds))
+        });
+        // La primera se espera: si no, el primer fotograma sale negro.
+        let ready = if first { Some(block_on(&mut task)) } else { None };
+        match ready {
+            Some(r) => put_on(&mut baking, r, &mut images, &mut cam),
+            None => baking.task = Some(task),
+        }
+    }
+    if let Some(ready) = baking.task.as_mut().and_then(|t| block_on(poll_once(t))) {
+        baking.task = None;
+        put_on(&mut baking, ready, &mut images, &mut cam);
+    }
+
+    // A saltos de 5 m: solo se nota desde un helicóptero o una azotea.
+    let up = eye.iter().next().map_or(0.0, |t| ((t.translation().y - crate::city::ground(t.translation())) / 5.0).max(0.0).floor() * 5.0);
+    if !amb.is_changed() && !now.is_changed() && *height == up {
+        return;
+    }
+    *height = up;
+    for (mut lamp, mut at) in &mut sun {
+        lamp.illuminance = l.lux;
+        lamp.color = Color::linear_rgb(l.color.x, l.color.y, l.color.z);
+        let to = if l.moon { TO_MOON } else { to_sun.with_y(to_sun.y.max(LOWEST_SUN)) };
+        at.set_if_neq(Transform::from_translation(to.normalize() * 400.0).looking_at(Vec3::ZERO, Vec3::Y));
+    }
+    for (mut env, mut fog, mut exposure) in &mut cam {
+        env.intensity = l.sky_lux;
+        exposure.ev100 = l.ev100;
+        fog.color = Color::linear_rgb(l.haze.x, l.haze.y, l.haze.z);
+        fog.directional_light_color = LinearRgba::from_vec4(l.haze_sun.extend(if l.moon { 0.0 } else { 1.0 })).into();
+        fog.directional_light_exponent = 6.0;
+        let thick = l.haze_density * atmosphere::haze_from(up) * atmosphere::HAZE_TINT;
+        fog.falloff = FogFalloff::Atmospheric { extinction: thick, inscattering: thick };
+    }
+    let open = OpenSky { air: Air::new(to_sun), gain: atmosphere::visible_gain(baking.gain, amb.clouds) * l.sky_lux * l.exposure(), saturation: atmosphere::sky_saturation(amb.clouds), fair: atmosphere::fair_cloud(&l) };
+    commands.insert_resource(open);
+}
+
+/// Estrena la luz del cielo recién calculada.
+#[allow(clippy::type_complexity)]
+fn put_on(baking: &mut Baking, (ambient, gain): (Ambient, f32), images: &mut Assets<Image>, cam: &mut Query<(&mut EnvironmentMapLight, &mut DistanceFog, &mut bevy::camera::Exposure), With<MainCamera>>) {
+    baking.gain = gain;
+    let (diffuse, specular) = (images.add(ambient.diffuse), images.add(ambient.specular));
+    for (mut env, ..) in cam {
+        (env.diffuse_map, env.specular_map) = (diffuse.clone(), specular.clone());
     }
 }
 

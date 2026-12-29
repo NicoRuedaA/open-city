@@ -9,6 +9,7 @@ pub mod manifest;
 pub mod relief;
 pub mod rooms;
 pub mod save_io;
+pub mod sky;
 pub mod songs;
 pub mod underpass;
 

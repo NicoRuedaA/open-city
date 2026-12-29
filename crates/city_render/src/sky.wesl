@@ -9,6 +9,14 @@ struct Sky {
     // Noche, nubes, y hacia el sol en planta (x, z).
     state: vec4<f32>,
     moon: vec4<f32>,
+    // Hacia el sol, y 1 si el día también se pinta aquí.
+    sun: vec4<f32>,
+    // Lo que esparce el aire y el brillo; la calima y la saturación; y la luz que entra (`atmosphere.rs`).
+    rayleigh: vec4<f32>,
+    mie: vec4<f32>,
+    sunlight: vec4<f32>,
+    // Color de las nubes de buen tiempo, ya revelado.
+    fair: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> sky: Sky;
@@ -74,6 +82,50 @@ fn stars(d: vec3<f32>) -> vec3<f32> {
     return tint * bright * twinkle * exp(-dot(off, off) / (size * size));
 }
 
+// Cielo de día de Preetham, como el `Sky` de three.js (MIT). La misma cuenta que `Air::color` en `atmosphere.rs`,
+// que es la que reparte la luz; aquí, además, con el disco del sol y unas nubes sueltas.
+fn day(d: vec3<f32>) -> vec3<f32> {
+    let rayleigh = sky.rayleigh.rgb;
+    let mie = sky.mie.rgb;
+    let s = sky.sun.xyz;
+    let zenith = max(d.y, 0.0);
+    let inverse = 1.0 / (zenith + 0.02739 / (1.0 + zenith * (18.6 + 26.0 * zenith)));
+    let through = exp(-(rayleigh * 8400.0 + mie * 1250.0) * inverse);
+    let toward = dot(d, s);
+    let turned = toward * smoothstep(-0.15, 0.0, d.y) * 0.5 + 0.5;
+    let r = rayleigh * (0.0596831 * (1.0 + turned * turned));
+    let haze = max(1.0 - 1.64 * toward + 0.6724, 1.0e-4);
+    let m = mie * (0.3276 * 0.0795775 / (haze * sqrt(haze)) * smoothstep(-0.06, 0.0, d.y));
+    let lit = sky.sunlight.rgb * (r + m) / (rayleigh + mie);
+    let base = max(lit * (1.0 - through), vec3(0.0));
+    let low = pow(clamp(1.0 - s.y, 0.0, 1.0), 5.0);
+    var color = base * sqrt(base) * mix(vec3(1.0), sqrt(max(lit * through, vec3(0.0))), low) * 0.04;
+    color += vec3(0.0, 0.0003, 0.00075) + through * 0.004;
+
+    // Disco, más oscuro hacia el borde.
+    let edge = clamp(1.0 - 2.0 * (1.0 - toward) / 8.66461e-5, 0.0, 1.0);
+    let disc = smoothstep(0.0, 0.1, edge) * (vec3(0.561, 0.479, 0.3568) + vec3(0.6585, 0.7815, 0.9648) * sqrt(edge)) * smoothstep(-0.002, 0.002, d.y);
+    color += 760.0 * disc * min(sky.sunlight.rgb * through, vec3(80.0)) * (1.0 - smoothstep(0.2, 0.7, sky.state.y));
+
+    let grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    var seen = min(mix(vec3(grey), color, sky.mie.w) * sky.rayleigh.w, vec3(90.0));
+
+    // Nubes de buen tiempo, pocas y anchas, con la panza más oscura que el borde del lado del sol.
+    if (d.y > 0.0) {
+        let p = d.xz * (2.0 / (sqrt(d.y * d.y + 0.015) + d.y)) * 0.30 + vec2(0.0012, 0.0007) * globals.time;
+        let body = fbm(p, 7);
+        let thick = smoothstep(FAIR_FROM, FAIR_FROM + 0.12, body) * smoothstep(0.0, 0.05, d.y);
+        if (thick > 0.0) {
+            let edge_lit = saturate(0.5 + 3.0 * (body - fbm(p + s.xz * 0.05, 4)));
+            seen = mix(seen, sky.fair.rgb * mix(0.85, 1.15, edge_lit), thick * 0.92);
+        }
+    }
+    return seen;
+}
+
+// Cuánto cielo dejan las nubes de buen tiempo: más, menos nubes.
+const FAIR_FROM: f32 = 0.56;
+
 @fragment
 fn fragment(in: Out) -> @location(0) vec4<f32> {
     let d = normalize(in.dir);
@@ -84,7 +136,12 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     // Noche despejada: casi negro arriba y el resplandor de la ciudad abajo.
     var clear = mix(vec3(0.020, 0.026, 0.050), vec3(0.0035, 0.0060, 0.0170), smoothstep(0.0, 0.55, up));
     clear += vec3(0.050, 0.030, 0.014) * exp(-up * 7.0);
-    clear += stars(d) * smoothstep(0.03, 0.22, up) * smoothstep(0.6, 1.0, night);
+    if (sky.sun.w > 0.5) {
+        // El de Pucela, más claro: es el de los ojos acostumbrados, no el de una foto.
+        clear = mix(vec3(0.087, 0.104, 0.180), vec3(0.017, 0.029, 0.075), smoothstep(0.0, 0.5, up));
+    }
+    // Sobre ese cielo más claro solo se ven las estrellas de más brillo, y menos.
+    clear += select(stars(d), max(stars(d) - 0.10, vec3(0.0)) * 0.7, sky.sun.w > 0.5) * smoothstep(0.03, 0.22, up) * smoothstep(0.6, 1.0, night);
     let m = normalize(sky.moon.xyz);
     let to_moon = acos(clamp(dot(d, m), -1.0, 1.0));
     if (to_moon < 0.035) {
@@ -102,6 +159,12 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     let glow = dusk * exp(-up * mix(9.0, 3.6, toward)) * (0.22 + 0.95 * toward * toward);
     var color = clear + vec3(1.25, 0.46, 0.17) * glow;
     var alpha = max(smoothstep(0.0, 0.6, night), saturate(glow * 1.2));
+
+    if (sky.sun.w > 0.5) {
+        // El día calculado ya trae su ocaso: debajo de la noche va él, y no el cielo de fondo.
+        color = day(d) + clear * smoothstep(0.0, 1.0, night);
+        alpha = 1.0;
+    }
 
     // Capa de nubes a unos mil metros, que se mueve con el viento.
     if (clouds > 0.0) {

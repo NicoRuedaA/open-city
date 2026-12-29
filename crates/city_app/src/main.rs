@@ -134,6 +134,7 @@ fn main() {
         .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin))
         .add_plugins(city_pucela::CityPucelaPlugin { city: city::current().root.clone(), to_sun: city_app::look::TO_SUN })
         .add_systems(Update, (|clock: Res<city_app::hud::Clock>, mut hour: ResMut<city_pucela::Hour>| hour.0 = clock.0 / 3600.0).run_if(resource_exists::<city_pucela::Hour>.and_then(resource_exists::<city_app::hud::Clock>)))
+        .add_systems(Update, (|now: Res<city_app::weather::SunNow>, mut sun: ResMut<city_pucela::ToSun>| { sun.set_if_neq(city_pucela::ToSun(now.0)); }).run_if(resource_exists::<city_pucela::ToSun>.and_then(resource_exists::<city_app::weather::SunNow>)))
         .insert_resource(city_app::districts::plan(player_start()))
         .add_plugins(city_app::districts::DistrictsPlugin)
         .add_systems(Startup, setup)

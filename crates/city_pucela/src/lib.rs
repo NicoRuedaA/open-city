@@ -243,7 +243,11 @@ struct Wardrobe {
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct Hour(pub f32);
 
-/// Carpeta de la ciudad y hacia dónde está el sol.
+/// Hacia el sol; la cambia `city_app` si la ciudad tiene `[sky]`.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct ToSun(pub Vec3);
+
+/// Carpeta de la ciudad y hacia dónde está el sol al empezar.
 pub struct CityPucelaPlugin {
     pub city: PathBuf,
     pub to_sun: Vec3,
@@ -254,7 +258,6 @@ struct Source {
     table: Option<Table>,
     /// Carpeta de los modelos, para mirar de qué clase es cada textura.
     models: PathBuf,
-    to_sun: Vec3,
 }
 
 impl Plugin for CityPucelaPlugin {
@@ -270,7 +273,8 @@ impl Plugin for CityPucelaPlugin {
         };
         app.add_plugins(MaterialPlugin::<PucelaMaterial>::default())
             .insert_resource(Hour(13.0))
-            .insert_resource(Source { table: Some(table), models: self.city.join("models/pucela"), to_sun: self.to_sun.normalize() })
+            .insert_resource(Source { table: Some(table), models: self.city.join("models/pucela") })
+            .insert_resource(ToSun(self.to_sun.normalize()))
             .init_resource::<Wardrobe>()
             .add_systems(PreStartup, prepare)
             .add_systems(Update, (dress, light_up, look_again))
@@ -424,7 +428,7 @@ fn homes_lit(hour: f32) -> f32 {
 }
 
 /// Pasa la noche, la hora y la lluvia a los materiales, unos pocos por fotograma.
-fn light_up(mut wardrobe: ResMut<Wardrobe>, mut materials: ResMut<Assets<PucelaMaterial>>, amb: Option<Res<Ambience>>, hour: Res<Hour>, source: Res<Source>) {
+fn light_up(mut wardrobe: ResMut<Wardrobe>, mut materials: ResMut<Assets<PucelaMaterial>>, amb: Option<Res<Ambience>>, hour: Res<Hour>, sun: Res<ToSun>) {
     let Some(amb) = amb else { return };
     let now = [amb.night * 32.0, amb.wet * 16.0, amb.rain * 8.0, amb.clouds * 8.0, hour.0 * 4.0].map(|v| v.round() as i32);
     let w = &mut *wardrobe;
@@ -433,7 +437,6 @@ fn light_up(mut wardrobe: ResMut<Wardrobe>, mut materials: ResMut<Assets<PucelaM
         w.seen = Some(now);
         w.next = w.live.len();
     }
-    let sun = source.to_sun;
     for _ in 0..if first { usize::MAX } else { PER_FRAME } {
         let Some(k) = w.next.checked_sub(1) else { return };
         w.next = k;
@@ -447,7 +450,7 @@ fn light_up(mut wardrobe: ResMut<Wardrobe>, mut materials: ResMut<Assets<PucelaM
                 "uRain" => Vec4::splat(amb.rain),
                 "uCielo" => Vec4::splat(amb.clouds),
                 "uCasas" => Vec4::splat(homes_lit(hour.0)),
-                "uSol" => sun.extend(0.0),
+                "uSol" => sun.0.extend(0.0),
                 _ => continue,
             };
         }

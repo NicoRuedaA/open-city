@@ -106,6 +106,27 @@ kind = "free"
 cars = 16                               # coches que circulan
 ```
 
+**El sol de verdad** es opcional. Sin `[sky]`, la ciudad tiene la tarde fija de siempre. Con él, el sol sale, sube y se pone por donde lo hace en ese sitio y ese día, anochece cuando toca, y el cielo, la luz de las sombras, la bruma y la exposición salen de su altura:
+
+```toml
+[sky]
+latitude = 41.65      # norte positivo
+longitude = -4.73     # este positivo
+date = [12, 23]       # mes y día
+utc_offset = 1        # lo que el reloj va por delante del tiempo universal
+
+[sky.tune]            # opcional; todo multiplica, y 1 es lo calculado
+sun = 1.0             # luz directa del sol
+ambient = 1.0         # luz del cielo: la de las sombras
+night = 1.0           # luna y cielo nocturno
+exposure = 1.0
+haze = 1.0            # bruma
+contrast = 1.0
+saturation = 1.0
+```
+
+El cielo se calcula, no es una foto: no hace falta ningún fichero. `OC_HORA=9` empieza a esa hora, y con `OC_RELOJ=0` el reloj se queda quieto.
+
 Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 
 | Apartado | Qué pone | Campos |
