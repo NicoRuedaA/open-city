@@ -1,0 +1,6 @@
+# Por dónde pasea la gente (distrito -4, 2). Lo escribe un programa (LEEME.md).
+
+[[route]]
+name = "Camino Palomar"
+walkers = 2
+points = [[-862.38, 521.12], [-861.62, 522.12], [-823.62, 550.62], [-821.88, 551.38], [-834.62, 542.38], [-861.88, 521.88]]

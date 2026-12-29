@@ -543,4 +543,4 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 - Encargos inventados: se elige dónde están los tres que hay.
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 
-**El proyecto trae cuatro ciudades:** `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
+**El proyecto trae cinco ciudades:** `burgo_de_osma`, `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.

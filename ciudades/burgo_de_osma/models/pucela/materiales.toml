@@ -1,0 +1,3689 @@
+# Materiales de Pucela: sombreador, números y texturas de cada uno. Lo escribe un programa (LEEME.md)
+
+[[programa]]
+nombre = "arbolimp4_6fcd91"
+atributos = ["_PF4_0", "_PF4_1", "_PF3_0", "_PF3_1"]
+
+[[programa]]
+nombre = "arbolmalla24_7bd4de"
+atributos = ["_PF1_0", "_PF4_0", "_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "bandtoros_1f0b53"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "boj1_bdee9d"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "bulto10_88b230"
+atributos = ["_PU4_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "burgo11arena_a02d81"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11bronce_ff01da"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11careado_4283b9"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11cristal_477c2d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11empedrado_3021c6"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11enrasado_a77ba3"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11flor_405d3c"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11guijarro_37d94b"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11hierro_452d64"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11ladrillo_539419"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11lejos_b743c1"
+atributos = ["_PN4_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11liso_085f83"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11lisoe_8a6db8"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11luna_983f13"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11madera_7da465"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11malla_d600cf"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11mampuesto_4083cf"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11panel_0cd629"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11persi_dbe73d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11pista_09a783"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11pizarra_1f3be2"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11plomo_43c305"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11porton_d0ad14"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11rayado_5104b7"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11rejuntado_88acdc"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11reticula_632d8d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11revoco_78989c"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11revocoe_c477cc"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11roca_50b694"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11sillar_709a5a"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11sillare_44e5f0"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11sillarejo_e52135"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11talla_200899"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11tapial_322d12"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11teja_e4b4dd"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11vidrio_04d728"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11viejo_26f009"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "burgo11visto_9a9fb4"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "cartel1_6331db"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "casasburgo_77686d"
+atributos = ["_PF1_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "cascada1_d9f8df"
+atributos = ["_PF4_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "fachada24_34a16c"
+atributos = ["_PU4_0", "_PU4_1", "_PU4_2", "_PU4_3", "_PU4_4", "_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "firme4_525610"
+atributos = ["_PF4_0", "_PF4_1", "_PF4_2", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "foto41100c0_49c002"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "foto41120c0_c6994e"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "foto41120c0b_888e42"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "foto41120c131_7814bb"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "foto41120c205_e2c390"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "foto41120c4_5ace04"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "fuente_67c121"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "galva1_4920d7"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "granito2_5ece9d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "granito2_da134c"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "maleza400true_f214fd"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "maleza410true_de7b59"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "maleza411true_df0335"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "mobiliario3_8410eb"
+atributos = ["_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "mobiliario3_bb17cf"
+atributos = ["_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "naves4_1472c8"
+atributos = ["_PF1_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+
+[[programa]]
+nombre = "pegado2_bb2441"
+atributos = ["_PF4_0", "_PN4_0", "_PF2_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "pegado2_f8be3f"
+atributos = ["_PF4_0", "_PN4_0", "_PS4_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "peldaos1_c7b29a"
+atributos = ["_PF1_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "platanopodado2_cb9660"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "podado1_78872c"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "rocaburgo1_f13912"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+
+[[programa]]
+nombre = "rotnave_44b294"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "seto1_97e6a1"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "seto1_d37ac8"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelo1200_da7ac5"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelo1201_593dc2"
+atributos = ["_PF4_0", "_PF3_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelo1201_aeab52"
+atributos = ["_PF4_0", "_PF3_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelo1210_d6c7e0"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelo1220_c6567e"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelto_097690"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+
+[[programa]]
+nombre = "suelto_209fab"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_244981"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelto_2acb52"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_352a0c"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_4189d2"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_43535c"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+
+[[programa]]
+nombre = "suelto_441c53"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_4c9b2a"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_56358c"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+
+[[programa]]
+nombre = "suelto_590e21"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_591f8e"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_6bbddb"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelto_a1fda8"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_a4ce42"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelto_b3a083"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+
+[[programa]]
+nombre = "suelto_c0eda4"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_c26594"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelto_c6b9c4"
+atributos = ["POSITION", "NORMAL"]
+
+[[programa]]
+nombre = "suelto_d24938"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+
+[[programa]]
+nombre = "suelto_f517c8"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+
+[[programa]]
+nombre = "zahorra4_565269"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+
+[[material]]
+nombre = "pucela:arbolimp4_6fcd91:1eba14ab"
+programa = "arbolimp4_6fcd91"
+modo = "recorte"
+dos_caras = true
+sombra = false
+pega = 0.0
+texturas = ["timp_90fb2231.ktx2", "timn_b09d495a.ktx2"]
+capas = []
+cambia = { uSol = 4, uNight = 23 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.82], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0491386, 0.421309, 0.905585, 0.0], [45.0, 130.0, 0.0, 0.0], [5.2637, -0.35, 17.1564, 1.0], [5.3343, -0.35, 16.7565, 1.0], [2.41422, -0.35, 7.21769, 0.0], [3.52879, -0.35, 17.7993, 1.0], [5.75392, -0.35, 12.6572, 1.0], [5.44227, -0.35, 11.5015, 1.0], [5.56946, -0.35, 11.6818, 1.0], [1.77403, -0.35, 5.76253, 0.0], [2.40145, -0.35, 7.6193, 0.0], [4.02161, -0.35, 7.18014, 0.0], [3.74012, -0.35, 13.3669, 0.0], [3.23292, -0.35, 13.4153, 0.0], [1.62741, -0.35, 1.95679, 0.0], [1.46824, -0.35, 10.3693, 0.0], [5.67706, -0.35, 14.551, 0.0], [5.54514, -0.35, 11.0879, 0.0], [16.0, 24.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:arbolmalla24_7bd4de:f91a6c1e"
+programa = "arbolmalla24_7bd4de"
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["inviernoc_696287f7.ktx2", "inviernon_9cf372ae.ktx2"]
+capas = ["tcor_75e11539.ktx2"]
+cambia = { uNight = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.82], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [72.0, 1e+06, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:bandtoros_1f0b53:c429083a"
+programa = "bandtoros_1f0b53"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["map_a8e15b04.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:boj1_bdee9d:19dd55a4"
+programa = "boj1_bdee9d"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["setoc_5b4b1926.ktx2", "seton_b41b249e.ktx2"]
+capas = []
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.72], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:bulto10_88b230:cf94de82"
+programa = "bulto10_88b230"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2", "rotulos_ef83d9d9.ktx2", "vidrio_f6660ae3.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4, uWet = 5, uHora = 7, uCasas = 8 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1e+09, 0.0, 0.0, 0.0], [13.0, 0.0, 0.0, 0.0], [0.0808824, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11arena_a02d81:4b4664c4"
+programa = "burgo11arena_a02d81"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11bronce_ff01da:1e074dc0"
+programa = "burgo11bronce_ff01da"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.7, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11bronce_ff01da:6719b6a9"
+programa = "burgo11bronce_ff01da"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.7, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11careado_4283b9:579610cd"
+programa = "burgo11careado_4283b9"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11cristal_477c2d:59cb74f6"
+programa = "burgo11cristal_477c2d"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11cristal_477c2d:bc69745b"
+programa = "burgo11cristal_477c2d"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11empedrado_3021c6:20d612ce"
+programa = "burgo11empedrado_3021c6"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11enrasado_a77ba3:f08ad3c3"
+programa = "burgo11enrasado_a77ba3"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11flor_405d3c:dcc39b87"
+programa = "burgo11flor_405d3c"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11guijarro_37d94b:697f61b1"
+programa = "burgo11guijarro_37d94b"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11hierro_452d64:2375f215"
+programa = "burgo11hierro_452d64"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.35, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11hierro_452d64:5b523f4f"
+programa = "burgo11hierro_452d64"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.35, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11hierro_452d64:9c2be152"
+programa = "burgo11hierro_452d64"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.35, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11ladrillo_539419:818acad8"
+programa = "burgo11ladrillo_539419"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11lejos_b743c1:3a6b1814"
+programa = "burgo11lejos_b743c1"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11lejos_b743c1:57ac4af4"
+programa = "burgo11lejos_b743c1"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.1, 0.11, 0.13, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11liso_085f83:4dc04e57"
+programa = "burgo11liso_085f83"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11liso_085f83:5647b738"
+programa = "burgo11liso_085f83"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11liso_085f83:59a5bb90"
+programa = "burgo11liso_085f83"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11lisoe_8a6db8:baec6cd1"
+programa = "burgo11lisoe_8a6db8"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11luna_983f13:235764be"
+programa = "burgo11luna_983f13"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11madera_7da465:d30b8936"
+programa = "burgo11madera_7da465"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.24, 0.18, 0.12, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11madera_7da465:faf9f6d1"
+programa = "burgo11madera_7da465"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11madera_7da465:fd960d0c"
+programa = "burgo11madera_7da465"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11malla_d600cf:6d92b5a4"
+programa = "burgo11malla_d600cf"
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11mampuesto_4083cf:034c572d"
+programa = "burgo11mampuesto_4083cf"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11mampuesto_4083cf:1b40371c"
+programa = "burgo11mampuesto_4083cf"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11mampuesto_4083cf:b107019b"
+programa = "burgo11mampuesto_4083cf"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.1, 0.8, 0.5, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11mampuesto_4083cf:b37d3b21"
+programa = "burgo11mampuesto_4083cf"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11mampuesto_4083cf:e8d3e8a3"
+programa = "burgo11mampuesto_4083cf"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.1, 0.11, 0.13, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11panel_0cd629:1e265cbd"
+programa = "burgo11panel_0cd629"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11persi_dbe73d:ce456c57"
+programa = "burgo11persi_dbe73d"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11pista_09a783:0cbf9b33"
+programa = "burgo11pista_09a783"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11pizarra_1f3be2:296ad1ac"
+programa = "burgo11pizarra_1f3be2"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11pizarra_1f3be2:b600372b"
+programa = "burgo11pizarra_1f3be2"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11plomo_43c305:10c16594"
+programa = "burgo11plomo_43c305"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.55, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11plomo_43c305:13455564"
+programa = "burgo11plomo_43c305"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.55, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11porton_d0ad14:e91d58a8"
+programa = "burgo11porton_d0ad14"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11rayado_5104b7:d5a827d9"
+programa = "burgo11rayado_5104b7"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11rejuntado_88acdc:1d48d4a0"
+programa = "burgo11rejuntado_88acdc"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11reticula_632d8d:5340d57c"
+programa = "burgo11reticula_632d8d"
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11revoco_78989c:18fc8c0f"
+programa = "burgo11revoco_78989c"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.1, 0.11, 0.13, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11revoco_78989c:4680242e"
+programa = "burgo11revoco_78989c"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11revoco_78989c:97dfe062"
+programa = "burgo11revoco_78989c"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11revocoe_c477cc:7a1183c6"
+programa = "burgo11revocoe_c477cc"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11roca_50b694:5bb06ec1"
+programa = "burgo11roca_50b694"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["troca_9287e4cc.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.24, 0.18, 0.12, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11sillar_709a5a:6e6dc6fe"
+programa = "burgo11sillar_709a5a"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.1, 0.11, 0.13, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11sillar_709a5a:6f6cc7c7"
+programa = "burgo11sillar_709a5a"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.1, 0.8, 0.5, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11sillar_709a5a:e36752aa"
+programa = "burgo11sillar_709a5a"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11sillar_709a5a:f1c101e5"
+programa = "burgo11sillar_709a5a"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11sillare_44e5f0:14c88ec0"
+programa = "burgo11sillare_44e5f0"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11sillarejo_e52135:e776b379"
+programa = "burgo11sillarejo_e52135"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11talla_200899:233ad618"
+programa = "burgo11talla_200899"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11talla_200899:281cd9bb"
+programa = "burgo11talla_200899"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.1, 0.8, 0.5, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11talla_200899:34d4a487"
+programa = "burgo11talla_200899"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11tapial_322d12:2f4b98f4"
+programa = "burgo11tapial_322d12"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11teja_e4b4dd:6678954c"
+programa = "burgo11teja_e4b4dd"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.05, 0.88, 0.7, 0.85], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11teja_e4b4dd:791b32ab"
+programa = "burgo11teja_e4b4dd"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11vidrio_04d728:dcfde919"
+programa = "burgo11vidrio_04d728"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11viejo_26f009:510c98b1"
+programa = "burgo11viejo_26f009"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.1, 0.8, 0.5, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11viejo_26f009:b3b13eda"
+programa = "burgo11viejo_26f009"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.1, 0.11, 0.13, 1.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11viejo_26f009:cf15e21b"
+programa = "burgo11viejo_26f009"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:burgo11visto_9a9fb4:034948d6"
+programa = "burgo11visto_9a9fb4"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:cartel1_6331db:3f10e909"
+programa = "cartel1_6331db"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["emissivemap_9f372daf.ktx2", "emissivemap_9f372daf.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.5], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:cartel1_6331db:d73d1be2"
+programa = "cartel1_6331db"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["emissivemap_4f044fdd.ktx2", "emissivemap_4f044fdd.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.5], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:cartel1_6331db:ec02c12f"
+programa = "cartel1_6331db"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["emissivemap_783df720.ktx2", "emissivemap_783df720.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.5], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:casasburgo_77686d:f727f93d"
+programa = "casasburgo_77686d"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["tro_7ecf5cda.ktx2"]
+capas = ["tint_fe72ba67.ktx2", "tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:cascada1_d9f8df:fda9d6c1"
+programa = "cascada1_d9f8df"
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 2.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:fachada24_34a16c:c26658d7"
+programa = "fachada24_34a16c"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2", "rotulos_ef83d9d9.ktx2", "vidrio_f6660ae3.ktx2", "murales_e76f60c4.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "tint_fe72ba67.ktx2"]
+cambia = { uHora = 4, uCasas = 5, uNight = 6, uWet = 7, uSol = 8 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [13.0, 0.0, 0.0, 0.0], [0.0808824, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0491386, 0.421309, 0.905585, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:firme4_525610:0ba74232"
+programa = "firme4_525610"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41100c0_49c002:08e0ed2f"
+programa = "foto41100c0_49c002"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_736e20b1.ktx2", "trel_8028b6ad.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [3.3, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41100c0_49c002:33a978ff"
+programa = "foto41100c0_49c002"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_f660bc04.ktx2", "trel_b0b63d95.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [3.7, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41100c0_49c002:5fd0bddf"
+programa = "foto41100c0_49c002"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_5c8bc9e3.ktx2", "trel_fbd0022c.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.14, 1.0, 0.8, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41100c0_49c002:d71d43c9"
+programa = "foto41100c0_49c002"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_6455ad4a.ktx2", "trel_ba951a68.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.14, 1.0, 0.8, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [4.2, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:087ddb13"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_0970ac38.ktx2", "trel_3148a544.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:090ecfff"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_e116f01c.ktx2", "trel_82f780a9.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:1255f958"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_52884f44.ktx2", "trel_1299567c.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:13bb4b00"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_ff0ce7a4.ktx2", "trel_ccf19af6.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:1d754237"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_517168b4.ktx2", "trel_1c8d565c.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:2199beda"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_fd5a17cf.ktx2", "trel_a4ca7c9b.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.22, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:2bc5358a"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_734ebe82.ktx2", "trel_7963fbfb.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.22, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:336f9792"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_b8fbacbb.ktx2", "trel_91b5e74e.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.35, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:347ec495"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_02de9174.ktx2", "trel_dd5edfef.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.8, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:6037072b"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_2a829d6a.ktx2", "trel_00d8d832.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:63773ed7"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_a015b8bf.ktx2", "trel_05d8053a.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:63908f64"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_4f184ec6.ktx2", "trel_31809cb1.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:75b7c2ff"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_a076b219.ktx2", "trel_5fa39df8.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [36.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:81b3f942"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_ce386e83.ktx2", "trel_85f4151f.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:883fe83b"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_1cfc16c0.ktx2", "trel_8ff6ec09.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [9.8, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:9bd8ab37"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_dd9dd26f.ktx2", "trel_005b8577.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:a1e8fe4c"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_1f3a3e9d.ktx2", "trel_526f78c3.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:ac127e40"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_3cdb11fd.ktx2", "trel_68b132c7.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [1.7, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:af64a92e"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_4f722081.ktx2", "trel_7226a1ba.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 0.9, 0.74, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:b8d7b62e"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_761c04ab.ktx2", "trel_a2b17e49.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:bbe7526e"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_819a9aa0.ktx2", "trel_a9fc8bcb.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:c34fff03"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_a2a6d072.ktx2", "trel_40d2b6a4.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:ca0f6aae"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_3cc926c5.ktx2", "trel_424f3c50.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.8, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:cd8e8d59"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_baf23f32.ktx2", "trel_442df630.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.7, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:df9ff367"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_f5346abc.ktx2", "trel_56276251.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.8, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:ea81c319"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_ac22c224.ktx2", "trel_7747f501.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [1.4, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:eb629490"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_76af15fc.ktx2", "trel_1bc7ec2e.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.4, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:eff897d9"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_1ee6d7c8.ktx2", "trel_cd8750d1.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:f28dd677"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_1a2f5e57.ktx2", "trel_4a910431.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0_c6994e:fab0597e"
+programa = "foto41120c0_c6994e"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_36413146.ktx2", "trel_67685f8f.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.22, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c0b_888e42:c7ba6025"
+programa = "foto41120c0b_888e42"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_fafbfa4e.ktx2", "trel_28618e4a.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.75, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c131_7814bb:43dfab71"
+programa = "foto41120c131_7814bb"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_1ee6d7c8.ktx2", "trel_cd8750d1.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c205_e2c390:54db1f18"
+programa = "foto41120c205_e2c390"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_2e33270b.ktx2", "trel_c23e33a3.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.5, 0.0, 0.0, 0.0], [1.3, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:foto41120c4_5ace04:f321412a"
+programa = "foto41120c4_5ace04"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_345a7619.ktx2", "trel_7015a7bb.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.7, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-93.1992, 86.7153, 55.65, 11.6], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:fuente_67c121:9aad4966"
+programa = "fuente_67c121"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[0.045, 0.07, 0.055, 1.0], [0.0, 0.0, 0.0, 0.06], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:galva1_4920d7:c1af5887"
+programa = "galva1_4920d7"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[0.208637, 0.23074, 0.242281, 1.0], [0.0, 0.0, 0.0, 0.62], [0.25, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:granito2_5ece9d:460d7877"
+programa = "granito2_5ece9d"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:granito2_da134c:1d03ee5a"
+programa = "granito2_da134c"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:maleza400true_f214fd:4ea4e7cf"
+programa = "maleza400true_f214fd"
+modo = "recorte"
+dos_caras = true
+sombra = false
+pega = 1.0
+texturas = ["malezac_675ba1e3.ktx2", "malezan_8407211f.ktx2"]
+capas = []
+cambia = { uWet = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [42.0, 135.0, 320.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-0.5, 0.0, 0.5, 0.0], [0.5, 0.0, 0.5, 0.0], [-0.5, 0.0, -0.5, 0.0], [0.5, 0.0, -0.5, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]]
+
+[[material]]
+nombre = "pucela:maleza410true_de7b59:d0cbed65"
+programa = "maleza410true_de7b59"
+modo = "recorte"
+dos_caras = true
+sombra = false
+pega = 0.0
+texturas = ["malezac_675ba1e3.ktx2", "malezan_8407211f.ktx2"]
+capas = []
+cambia = { uWet = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [42.0, 135.0, -192.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-0.499967, 0.0, 0.0503313, 0.0], [0.4801, 0.0, -0.148338, 0.0], [-0.480133, 0.995004, 0.148175, 0.0], [0.499934, 0.995004, -0.0504946, 0.0], [0.156613, 0.0, 0.451218, 0.0], [-0.0592286, 0.0, -0.473938, 0.0], [0.064252, 0.945254, 0.472766, 0.0], [-0.15159, 0.945254, -0.452389, 0.0], [-0.217185, 0.0, 0.370211, 0.0], [0.311184, 0.0, -0.295617, 0.0], [0.187401, 0.501629, 0.69127, 0.0], [0.715769, 0.501629, 0.025442, 0.0], [0.429203, 0.0, 0.00315171, 0.0], [-0.411556, 0.0, -0.121847, 0.0], [0.512143, 0.447559, -0.554712, 0.0], [-0.328616, 0.447559, -0.679711, 0.0], [-0.211724, 0.0, -0.37336, 0.0], [0.10009, 0.0, 0.417381, 0.0], [-0.775345, 0.389018, -0.151106, 0.0], [-0.46353, 0.389018, 0.639635, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.197677, -0.0998334, 0.97517, 0.0], [0.968982, 0.0998334, -0.226067, 0.0], [0.545749, -0.717356, 0.43308, 0.0], [0.0914123, -0.783327, -0.614852, 0.0], [-0.502634, -0.841471, 0.198205, 0.0]]
+
+[[material]]
+nombre = "pucela:maleza411true_df0335:7bde03e7"
+programa = "maleza411true_df0335"
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["malezac_675ba1e3.ktx2", "malezan_8407211f.ktx2"]
+capas = []
+cambia = { uWet = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [42.0, 135.0, -192.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [-0.499967, 0.0, 0.0503313, 0.0], [0.4801, 0.0, -0.148338, 0.0], [-0.480133, 0.995004, 0.148175, 0.0], [0.499934, 0.995004, -0.0504946, 0.0], [-0.102329, 0.0, 0.466534, 0.0], [0.197227, 0.0, -0.435002, 0.0], [-0.206846, 0.913384, 0.431806, 0.0], [0.0927107, 0.913384, -0.46973, 0.0], [0.295853, 0.0, 0.406166, 0.0], [-0.370423, 0.0, -0.339539, 0.0], [0.367321, 0.955204, 0.34231, 0.0], [-0.298955, 0.955204, -0.403395, 0.0], [-0.313492, 0.0, 0.239631, 0.0], [0.371023, 0.0, -0.134321, 0.0], [-0.0795585, 0.556336, 0.667843, 0.0], [0.604956, 0.556336, 0.293891, 0.0], [0.136557, 0.0, 0.401687, 0.0], [-0.018622, 0.0, -0.423855, 0.0], [0.646018, 0.455388, 0.305923, 0.0], [0.490839, 0.455388, -0.51962, 0.0], [0.453978, 0.0, -0.00188805, 0.0], [-0.438614, 0.0, -0.117124, 0.0], [0.532668, 0.412197, -0.611398, 0.0], [-0.359924, 0.412197, -0.726634, 0.0], [0.112811, 0.0, -0.378119, 0.0], [-0.221248, 0.0, 0.326725, 0.0], [-0.327906, 0.488098, -0.586995, 0.0], [-0.661965, 0.488098, 0.117849, 0.0], [-0.346555, 0.0, -0.244744, 0.0], [0.264164, 0.0, 0.33199, 0.0], [-0.749236, 0.451245, 0.181666, 0.0], [-0.138517, 0.451245, 0.7584, 0.0], [0.197677, -0.0998334, 0.97517, 0.0], [0.94216, 0.119712, 0.313055, 0.0], [0.74198, -0.0998334, -0.662947, 0.0], [0.360435, -0.659385, 0.659772, 0.0], [0.648624, -0.75128, -0.121923, 0.0], [0.0713213, -0.830497, -0.552438, 0.0], [-0.639229, -0.706825, -0.302961, 0.0], [-0.418675, -0.792563, 0.443346, 0.0]]
+
+[[material]]
+nombre = "pucela:mobiliario3_8410eb:386b3c47"
+programa = "mobiliario3_8410eb"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_12a9eac3.ktx2", "tnoise_31e8f2fa.ktx2"]
+capas = []
+cambia = { uWet = 4, uNight = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [1.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:mobiliario3_bb17cf:aa48f3bf"
+programa = "mobiliario3_bb17cf"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_12a9eac3.ktx2", "tnoise_31e8f2fa.ktx2"]
+capas = []
+cambia = { uWet = 4, uNight = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [1.0, 0.5, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:naves4_1472c8:0a2b7628"
+programa = "naves4_1472c8"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2", "bcol_5409663f.ktx2", "bnrm_481d3447.ktx2"]
+cambia = { uHora = 4, uNight = 5 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [13.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:pegado2_bb2441:458f4823"
+programa = "pegado2_bb2441"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2", "callec_7e5c48e5.ktx2", "callen_804af170.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:pegado2_f8be3f:7901e50f"
+programa = "pegado2_f8be3f"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2", "callec_7e5c48e5.ktx2", "callen_804af170.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:peldaos1_c7b29a:90f0c4e7"
+programa = "peldaos1_c7b29a"
+modo = "macizo"
+dos_caras = true
+sombra = false
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = []
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:platanopodado2_cb9660:3bb4b1c3"
+programa = "platanopodado2_cb9660"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.8], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:podado1_78872c:157df13b"
+programa = "podado1_78872c"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rocaburgo1_f13912:b935945c"
+programa = "rocaburgo1_f13912"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["troca_9287e4cc.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.94], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:3a029168"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_888dadcb.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:5b775bdc"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_59e1474a.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:970c8777"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_c3db0ab1.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:9e8d6d89"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_000596ab.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:b783c226"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_0b87e2fc.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:e38e2896"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_e11b0cb2.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:e9833582"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_d57d80fc.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:e98bdc4c"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_bf227b82.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:rotnave_44b294:ecda641c"
+programa = "rotnave_44b294"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_6c12538e.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.55], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:seto1_97e6a1:d0658f63"
+programa = "seto1_97e6a1"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["setoc_5b4b1926.ktx2", "seton_b41b249e.ktx2"]
+capas = []
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.72], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:seto1_d37ac8:1675b093"
+programa = "seto1_d37ac8"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["setoc_5b4b1926.ktx2", "seton_b41b249e.ktx2"]
+capas = []
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.72], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:267fd35b"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_265aa34d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:3e25d14e"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_0739caa9.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:48285f64"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_395fa41b.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:5870ef73"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_bec6236e.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:69b17181"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_0d1da8f8.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:971a30ee"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_25b7ecda.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:a626e74c"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_548fae5b.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1200_da7ac5:f46a812e"
+programa = "suelo1200_da7ac5"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_4a3c4f7c.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_593dc2:15370718"
+programa = "suelo1201_593dc2"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_51c59a87.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:061e7a21"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_26351a5a.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:0ac43403"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_da5fbfa2.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:13e1e0f2"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_46b3185b.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:1709a563"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_68265fee.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:17d3b1af"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_25717f66.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:1ae9093e"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a03050ed.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:1b78193c"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_3c1e26fd.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:1c13c270"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_3feab529.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:1da4d629"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_47de9bbd.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:24417a2d"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_085409f4.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:2686e2b9"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_de57d470.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:3014cb0f"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_1b230cff.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:329abf4f"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_6c1cf193.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:32e737f4"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_c47333b7.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:35664816"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_7b847a40.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:367a1cce"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_195619b4.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:3907b6f2"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_74b18cb2.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:3b99d8b7"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_ec910120.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:3eb1d619"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a91e5906.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:3fe20f4e"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_8a359e67.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:412149c6"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_fd122143.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:43de8dfd"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_d61777d4.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:4762ceb1"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_95a1a29a.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:48788257"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a54b0762.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:49a52a1f"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_7deb6175.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:4a0ad5df"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_402f4dab.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:4a2125c9"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_3f1cf40d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:4d7b87b4"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_966d550d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:4d7e7fb1"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_12f4a662.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:54209016"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_88ed4c56.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:5966851b"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_1f887c16.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:624a6f7b"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_5063ced6.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:62b2da67"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_b7fecad9.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:64918c57"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a76262c0.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:6536e859"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_8c335ef8.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:65503aed"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_e1fe6851.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:65bdc5bd"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_6d588d01.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:66a960c2"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_5e90c99d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:6a5eab65"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_9ec69f25.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:6e9793bb"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_c0177415.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:7030c3ef"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_715c3767.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:70daaf15"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_b3cb841a.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:73cc8e3d"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a48c02ad.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:7666f1dd"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_41633522.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:76678fce"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_008749a3.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:77060d3f"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_b0cbd3b7.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:791b2705"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_262ce21d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:79657996"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_21b64b02.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:79920f4f"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_eca4d664.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:7cd6f087"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_6ac7a077.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:822cab1b"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_2e4f3b1e.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:85d02f4e"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a82e8595.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:861fc25c"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_b4737280.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:8690e156"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_bbfada25.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:886fbcc0"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_034142fc.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:89df28b0"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_adb277f0.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:8a045703"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_9a88bcd8.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:8a92d729"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_5c2e06ff.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:8c538040"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_4d87161a.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:8e86d933"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_5fb21fc2.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:9445c454"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_bfcf274a.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:99f25b0b"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_14ff68bc.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:a0ae7afd"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_6c4b91ac.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:a3f16148"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_5cdaeb4e.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:a5b97e5d"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_68f9ea07.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:a6efe62e"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_f1eebc29.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:a7174ac8"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_f56acc95.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:ac57cec0"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_38e9493e.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:aeaa4491"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_45399765.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:b1e83db3"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_09ea258d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:b2204a2a"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_f0cd40f0.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:b6b24681"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_45752672.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:b75e8964"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_d14db934.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:c0ca608e"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_f5a0f1ec.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:c1297b75"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_267af708.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:c13dafa5"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_9d1dfe03.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:c25586f0"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_7b0cb350.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:c46518ee"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_e0f0a5ba.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:c8059fbe"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_125d2d66.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:cd506522"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_cd0d4038.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:d11cec7a"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a3822f82.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:d1218777"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_647d340b.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:d3aff197"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_44f22c8c.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:d7dfab40"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_ad40dbe3.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:d8f20d24"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_833010ba.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:e453bdcb"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_5dd8538d.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:ec98cca5"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_7a7c7317.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:ed9e1dea"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_35184316.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:eff57aeb"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_1405c985.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:f0f0f306"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_ca8256ba.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:f1286edc"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_36519f40.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:f213bccb"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_7c6390e3.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:f91380bf"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_1c88a00a.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:f9517438"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_a948b6a4.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:f9a77b19"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_678948e7.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1201_aeab52:fd9d0a09"
+programa = "suelo1201_aeab52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_d2c2e5e1.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcai_fe5e48f6.ktx2", "tcas_34e7019d.ktx2", "baldosac_fbc9dcd7.ktx2", "baldosan_8429937a.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1210_d6c7e0:76f7b181"
+programa = "suelo1210_d6c7e0"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_fb9a3bf6.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1210_d6c7e0:f614cf4d"
+programa = "suelo1210_d6c7e0"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_fb9a3bf6.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "nada_95c31b0c.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelo1220_c6567e:5960186c"
+programa = "suelo1220_c6567e"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["map_fb9a3bf6.ktx2", "ttono_8a3424b6.ktx2", "tnoise_31e8f2fa.ktx2", "hay_a09d7bd8.ktx2", "tcamc_3f77a118.ktx2", "tcamm_7d374b51.ktx2", "troca_9287e4cc.ktx2", "tcanto_9c5a5c76.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uNight = 5, uWet = 6 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [-1500.0, -900.0, 0.000364964, 0.000555556], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_097690:4a1b3261"
+programa = "suelto_097690"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.5], [0.25, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_209fab:4f493dad"
+programa = "suelto_209fab"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 1.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [42.0, 135.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_244981:0cabf8e4"
+programa = "suelto_244981"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_db306a26.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.4, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_244981:3c637eb0"
+programa = "suelto_244981"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_7309b6cd.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.7], [0.0, 0.4, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_244981:ecb17ba8"
+programa = "suelto_244981"
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_a8e15b04.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.45, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_2acb52:de2ca13f"
+programa = "suelto_2acb52"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = []
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.8], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_352a0c:3fba5f2d"
+programa = "suelto_352a0c"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[0.814847, 0.760525, 0.62396, 0.42], [0.0, 0.0, 0.0, 0.12], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_4189d2:aee54a85"
+programa = "suelto_4189d2"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = { uNight = 63 }
+numeros = [[0.693872, 0.597202, 0.381326, 1.0], [0.0, 0.0, 0.0, 0.5], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.693872, 0.597202, 0.381326, 1.0], [2.2, 1.28497, 0.559135, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_4189d2:c2375804"
+programa = "suelto_4189d2"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = { uNight = 63 }
+numeros = [[0.62, 0.4, 0.13, 1.0], [0.0, 0.0, 0.0, 0.35], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.62, 0.4, 0.13, 1.0], [3.2, 2.112, 0.96, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_43535c:604b76e7"
+programa = "suelto_43535c"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.95], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_441c53:db6236ac"
+programa = "suelto_441c53"
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [2.2, 1.2, 0.25, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_4c9b2a:4fba3326"
+programa = "suelto_4c9b2a"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[0.806952, 0.791298, 0.730461, 1.0], [0.0, 0.0, 0.0, 0.35], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_56358c:4ea00988"
+programa = "suelto_56358c"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_590e21:56cd6e9a"
+programa = "suelto_590e21"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[0.814847, 0.791298, 0.715694, 1.0], [0.0, 0.0, 0.0, 0.3], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_591f8e:8b7bbced"
+programa = "suelto_591f8e"
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = ["troca_9287e4cc.ktx2"]
+capas = []
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.92], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_6bbddb:d48597f1"
+programa = "suelto_6bbddb"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = ["bcatic_6d75f457.ktx2"]
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_a1fda8:dbf92025"
+programa = "suelto_a1fda8"
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 0.0
+texturas = ["twave_1cf0bf0f.ktx2"]
+capas = []
+cambia = { uNight = 4, uCielo = 5 }
+numeros = [[0.0109601, 0.0231534, 0.0137021, 0.95], [0.0, 0.0, 0.0, 0.05], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_a4ce42:ff2960bb"
+programa = "suelto_a4ce42"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+texturas = []
+capas = []
+cambia = { uNight = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_b3a083:8634dee5"
+programa = "suelto_b3a083"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_c0eda4:0ab75d99"
+programa = "suelto_c0eda4"
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[0.346704, 0.456411, 0.434154, 0.22], [0.0, 0.0, 0.0, 0.04], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_c26594:a197f8b2"
+programa = "suelto_c26594"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = ["map_73dcf765.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.35], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_c6b9c4:c28d71a8"
+programa = "suelto_c6b9c4"
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[0.25, 0.24, 0.22, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_d24938:65792ed0"
+programa = "suelto_d24938"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 2.0
+texturas = ["map_c7fad9a9.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.7], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_d24938:cecd55a7"
+programa = "suelto_d24938"
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 2.0
+texturas = ["map_8c2d7da8.ktx2"]
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.8], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:suelto_f517c8:e66a4ee0"
+programa = "suelto_f517c8"
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+texturas = []
+capas = []
+cambia = {  }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.85], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
+
+[[material]]
+nombre = "pucela:zahorra4_565269:1eeb8011"
+programa = "zahorra4_565269"
+modo = "macizo"
+dos_caras = true
+sombra = false
+pega = 2.0
+texturas = ["tnoise_31e8f2fa.ktx2"]
+capas = ["tcol_ebd802f4.ktx2", "tnrm_21235efd.ktx2"]
+cambia = { uWet = 4 }
+numeros = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0], [256.0, -59.0, 0.0, 2520.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]

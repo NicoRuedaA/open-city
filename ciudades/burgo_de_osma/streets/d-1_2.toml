@@ -1,0 +1,29 @@
+# Calles de El Burgo de Osma (distrito -1, 2). Las escribe un programa (LEEME.md) con las de Pucela
+# (© colaboradores de OpenStreetMap, ODbL).
+
+hidden = true    # el suelo lo traen los modelos
+
+center_lines = [[0, 0, 0, 0]]
+
+[[node]]
+id = "borde-288"
+at = [-256, 546.89]
+
+[[node]]
+id = "borde-288b"
+at = [-197.16, 512]
+
+[[street]]
+name = "Calle de Daniel García Moral (4)"
+through = ["borde-288", "borde-288b"]
+stop_before = [3.0, 3.0]
+lanes = [1.45]
+speed = 5.5
+
+[[block]]
+name = "Manzana 1"
+corners = [[-256, 553.34, 0, 0], [-251.5, 549.7, 0, 0], [-187.22, 512, 0, 0], [0, 512, 0, 0], [0, 768, 0, 0], [-256, 768, 0, 0]]
+
+[[block]]
+name = "Manzana 2"
+corners = [[-206.99, 512, 0, 0], [-256, 540.74, 0, 0], [-256, 512, 0, 0]]

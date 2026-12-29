@@ -1,0 +1,6 @@
+# Por dónde pasea la gente (distrito -1, 2). Lo escribe un programa (LEEME.md).
+
+[[route]]
+name = "Calle Tenerías"
+walkers = 2
+points = [[-124.62, 570.12], [-124.62, 566.38], [-124.12, 565.88], [-86.62, 549.62], [-124.12, 565.88], [-124.62, 566.38]]
