@@ -283,7 +283,7 @@ fn pursue(
                     bank.play(&mut commands, Clip::Punch, 0.7, if ride.is_some() { 0.7 } else { 0.92 });
                 }
                 if ride.is_none() && to.length() < REACH_M && (pt.translation.y - t.translation.y).abs() < 1.6 {
-                    hurt.write(PlayerHurt { damage: DAMAGE, cause: "puñetazo" });
+                    hurt.write(PlayerHurt { damage: DAMAGE, cause: "puñetazo", source: Some(t.translation) });
                 }
             }
         }

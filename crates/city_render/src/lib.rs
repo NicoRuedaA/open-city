@@ -27,6 +27,7 @@ pub mod scenic;
 pub mod rubble;
 pub mod reflections;
 pub mod speed_blur;
+pub mod feel_postfx;
 pub(crate) mod shape;
 pub mod water;
 pub mod weather;
@@ -86,6 +87,8 @@ impl Plugin for CityRenderPlugin {
             );
             bevy::asset::embedded_asset!(app, "speed_blur.wesl");
             app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<speed_blur::SpeedBlur>::default());
+            bevy::asset::embedded_asset!(app, "feel_postfx.wesl");
+            app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<feel_postfx::FeelPostFx>::default());
             bevy::asset::embedded_asset!(app, "glass.wesl");
             app.add_plugins(MaterialPlugin::<glass::GlassMaterial>::default()).add_systems(Update, glass::dress_glass.after(facade_materials::dress_facades));
             app.add_plugins(MaterialPlugin::<clear_glass::ClearGlass>::default())

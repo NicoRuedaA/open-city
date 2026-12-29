@@ -67,6 +67,10 @@ mod start_tests {
 }
 
 fn main() {
+    // CEF lanza subprocesos reejecutando el binario: hay que salir antes de
+    // abrir la ciudad, la ventana o el audio (en macOS se usa el bundle aparte).
+    #[cfg(all(feature = "web", not(target_os = "macos")))]
+    bevy_cef::prelude::early_exit_if_subprocess();
     // Antes que nada: casi todo lo demás pregunta a la ciudad.
     let notes = city::open();
     let rb_bench = city_app::rocketbox::bench_count().is_some();
@@ -156,8 +160,10 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin), (city_app::shake::ShakePlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin), (city_app::shake::ShakePlugin, city_app::feel::FeelPlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
     }
+    #[cfg(feature = "web")]
+    app.add_plugins(city_app::snail_wheel::SnailWheelPlugin);
     app.add_systems(Startup, move || {
         info!("ciudad: {} ({})", city::current().file.name, city::current().root.display());
         notes.iter().for_each(|n| warn!("{n}"));

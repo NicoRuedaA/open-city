@@ -48,6 +48,9 @@ pub mod savegame;
 pub mod seat;
 pub mod settings;
 pub mod shake;
+pub mod feel;
+#[cfg(feature = "web")]
+pub mod snail_wheel;
 pub mod shop;
 pub mod sound;
 pub mod player;
@@ -75,6 +78,7 @@ pub mod prueba_interiores;
 pub mod prueba_flotan;
 pub mod prueba_reglas;
 pub mod prueba_turista;
+pub mod prueba_feel;
 pub mod traffic;
 pub mod train;
 pub mod wall_marks;

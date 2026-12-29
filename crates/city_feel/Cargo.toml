@@ -1,0 +1,10 @@
+[package]
+name = "city_feel"
+description = "Game feel: trauma de cámara, hitstop, cámara lenta, muelles, curvas, feedbacks temporizados, haptics, post-FX y ondas de choque (sin Bevy)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true

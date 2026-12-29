@@ -57,7 +57,7 @@ pub struct PanelAbierto(pub bool);
 pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
-    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa() || crate::prueba_calle::activa() || crate::prueba_aura::activa() || crate::prueba_turista::activa() || crate::prueba_coches::activa() || crate::prueba_cuestas::activa() || crate::prueba_interiores::activa()
+    std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa() || crate::prueba_calle::activa() || crate::prueba_aura::activa() || crate::prueba_turista::activa() || crate::prueba_coches::activa() || crate::prueba_cuestas::activa() || crate::prueba_interiores::activa() || crate::prueba_feel::activa()
 }
 
 /// Prueba corta del retardo entre la luz de la explosión y la rotura.
@@ -257,6 +257,8 @@ impl Plugin for DiagPlugin {
         } else if crate::prueba_turista::activa() {
             // En `First`: lo que se pulsa llega al juego como lo que manda la ventana.
             app.init_resource::<crate::prueba_turista::Prueba>().add_systems(First, crate::prueba_turista::probar);
+        } else if crate::prueba_feel::activa() {
+            app.init_resource::<crate::prueba_feel::Prueba>().add_systems(First, crate::prueba_feel::probar);
         } else if crate::prueba_calle::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_calle::Calle>()
