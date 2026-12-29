@@ -81,17 +81,22 @@ impl Flat {
 
     fn spawn(self, b: &mut Builder, material: &Handle<StandardMaterial>) {
         if !self.pos.is_empty() {
-            b.piece(self.mesh(), material, Transform::default());
+            b.relief_piece(self.plain_mesh(), material, Transform::default());
         }
     }
 
     fn mesh(self) -> Mesh {
+        with_tangents(self.plain_mesh())
+    }
+
+    /// Sin tangentes.
+    fn plain_mesh(self) -> Mesh {
         let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.pos);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uv);
         mesh.insert_indices(Indices::U32(self.idx));
-        mesh.with_generated_tangents().expect("malla con normales y UV")
+        mesh
     }
 }
 

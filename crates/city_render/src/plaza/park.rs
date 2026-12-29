@@ -173,58 +173,75 @@ impl Blades {
         }
     }
 
-    fn spawn(self, b: &mut Builder, center: Vec3, material: &Handle<StandardMaterial>) {
+    fn mesh(self) -> Option<Mesh> {
         if self.pos.is_empty() {
-            return;
+            return None;
         }
-        let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        Some(Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col);
-        b.commands.spawn((
-            PlazaPiece,
-            Mesh3d(b.meshes.add(mesh)),
-            MeshMaterial3d(material.clone()),
-            Transform::from_translation(center),
-            NotShadowCaster,
-            VisibilityRange { start_margin: 0.0..0.0, end_margin: BLADES_FAR_M, use_aabb: false },
-        ));
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col))
+    }
+}
+
+/// Un trozo de parque ya hecho, por poner.
+pub(super) enum Grown {
+    Ground(Mesh, Transform),
+    /// Briznas y su centro.
+    Blades(Mesh, Vec3),
+}
+
+impl Grown {
+    pub(super) fn plant(self, commands: &mut Commands, meshes: &mut Assets<Mesh>, blades: &Handle<StandardMaterial>) {
+        match self {
+            Self::Ground(mesh, tf) => commands.spawn((PlazaPiece, LawnGround, Mesh3d(meshes.add(mesh)), tf)),
+            Self::Blades(mesh, center) => commands.spawn((
+                PlazaPiece,
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(blades.clone()),
+                Transform::from_translation(center),
+                NotShadowCaster,
+                VisibilityRange { start_margin: 0.0..0.0, end_margin: BLADES_FAR_M, use_aabb: false },
+            )),
+        };
     }
 }
 
 /// Se ven por las dos caras, pero siempre con la luz de arriba, como el suelo.
-fn blade_material(b: &mut Builder) -> Handle<StandardMaterial> {
-    b.materials.add(StandardMaterial { perceptual_roughness: 0.75, reflectance: 0.25, cull_mode: None, ..default() })
+pub(super) fn blade_material(materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial { perceptual_roughness: 0.75, reflectance: 0.25, cull_mode: None, ..default() })
 }
 
-/// Suelo del parque. Va después de plantar: la tierra asoma al pie de los
-/// árboles.
-pub(super) fn park(b: &mut Builder, park: &Park) {
-    let trees: Vec<P> = b.trees.iter().copied().filter(|t| within(park.ground, Vec2::from(*t))).collect();
-    let (mesh, tf) = b.on_slope(ground_mesh(park, &trees), Transform::default());
-    let mesh = b.meshes.add(mesh);
-    b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), tf));
-
-    let material = blade_material(b);
+/// Suelo del parque y sus briznas. Va después de plantar: la tierra asoma al pie de los árboles (`trees`). Son
+/// decenas de miles de puntos: en plena partida se hace en otro hilo.
+pub(super) fn grow(park: &Park, trees: &[P], city: &City, openings: &[[Point; 4]]) -> Vec<Grown> {
+    let trees: Vec<P> = trees.iter().copied().filter(|t| within(park.ground, Vec2::from(*t))).collect();
+    let mesh = ground_mesh(park, &trees);
+    let mesh = match &city.relief {
+        Some(relief) => crate::drape::drape(&mesh, Transform::default(), relief, openings),
+        None => mesh,
+    };
+    let mut out = vec![Grown::Ground(boxed(mesh), Transform::default())];
     for [x0, z0, x1, z1] in park.lawns.iter().copied() {
         let (nx, nz) = (((x1 - x0) / PATCH_M).round() as i32, ((z1 - z0) / PATCH_M).round() as i32);
         let size = Vec2::new((x1 - x0) / nx as f32, (z1 - z0) / nz as f32);
         for (i, j) in (0..nx).flat_map(|i| (0..nz).map(move |j| (i, j))) {
             let corner = Vec2::new(x0, z0) + size * Vec2::new(i as f32, j as f32);
             let center = corner + size / 2.0;
-            let base = b.city.ground(center.x, center.y);
+            let base = city.ground(center.x, center.y);
             let mut r = Rng::at(corner, 7);
             let mut blades = Blades::default();
             for _ in 0..(size.x * size.y * BLADES_M2) as usize {
                 let p = corner + size * Vec2::new(r.next(), r.next());
                 if let Some(tall) = park.blade_height(p, &trees, &mut r) {
                     let at = p - center;
-                    blades.push(&mut r, Vec3::new(at.x, b.city.ground(p.x, p.y) - base, at.y), tall, park.dryness(p));
+                    blades.push(&mut r, Vec3::new(at.x, city.ground(p.x, p.y) - base, at.y), tall, park.dryness(p));
                 }
             }
-            blades.spawn(b, Vec3::new(center.x, base + TOP_Y, center.y), &material);
+            out.extend(blades.mesh().map(|m| Grown::Blades(boxed(m), Vec3::new(center.x, base + TOP_Y, center.y))));
         }
     }
+    out
 }
 
 /// Césped de un tramo de mediana: malla ya recortada y su eje de briznas.
@@ -232,7 +249,7 @@ pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P, (
     let (mesh, tf) = b.on_slope(mesh, Transform::default());
     let mesh = b.meshes.add(mesh);
     b.commands.spawn((PlazaPiece, LawnGround, Mesh3d(mesh), tf));
-    let material = blade_material(b);
+    let material = blade_material(b.materials);
     let n = ((x1 - x0) / PATCH_M).ceil() as i32;
     let step = (x1 - x0) / n as f32;
     for i in 0..n {
@@ -247,7 +264,9 @@ pub(super) fn strip(b: &mut Builder, mesh: Mesh, axis: impl Fn(f32, f32) -> P, (
             let tall = r.range(0.035, 0.060);
             blades.push(&mut r, Vec3::new(p.x, b.city.ground(at.x, at.y) - base, p.y), tall, 0.2);
         }
-        blades.spawn(b, Vec3::new(center.x, base + y, center.y), &material);
+        if let Some(mesh) = blades.mesh() {
+            Grown::Blades(mesh, Vec3::new(center.x, base + y, center.y)).plant(b.commands, b.meshes, &material);
+        }
     }
 }
 

@@ -272,8 +272,23 @@ struct Builder<'a, 'w, 's> {
     later: Option<Vec<Draped>>,
 }
 
-/// Malla por tender, con su material y su sitio.
-type Draped = (Mesh, Handle<StandardMaterial>, Transform);
+fn with_tangents(mesh: Mesh) -> Mesh {
+    mesh.with_generated_tangents().expect("malla con normales y UV")
+}
+
+/// Con su caja ya calculada: si no, la saca el juego al ponerla, en el hilo principal.
+fn boxed(mut mesh: Mesh) -> Mesh {
+    if let Some(bevy::mesh::VertexAttributeValues::Float32x3(all)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        && let Some(first) = all.first()
+    {
+        let (lo, hi) = all.iter().fold((Vec3::from(*first), Vec3::from(*first)), |(lo, hi), p| (lo.min(Vec3::from(*p)), hi.max(Vec3::from(*p))));
+        mesh.final_aabb = Some(bevy::shape::Aabb3d { min: lo.into(), max: hi.into() });
+    }
+    mesh
+}
+
+/// Malla por acabar en otro hilo, con su material y su sitio, y si hay que ponerle tangentes.
+type Draped = (Mesh, Handle<StandardMaterial>, Transform, bool);
 
 impl Builder<'_, '_, '_> {
     fn sign(&mut self, name: &str) -> Handle<StandardMaterial> {
@@ -385,7 +400,7 @@ impl Builder<'_, '_, '_> {
     fn piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
         let draped = self.group.is_none() && self.rigid.is_none() && self.city.relief.is_some();
         if draped && let Some(later) = &mut self.later {
-            return later.push((mesh, material.clone(), tf));
+            return later.push((mesh, material.clone(), tf, false));
         }
         let (mesh, tf) = self.on_slope(mesh, tf);
         let e = self.commands.spawn((
@@ -397,6 +412,15 @@ impl Builder<'_, '_, '_> {
         if !draped {
             self.adopt(e, tf);
         }
+    }
+
+    /// Pieza para un material con relieve: la malla necesita tangentes, y sacarlas de un suelo grande lleva su
+    /// tiempo. En plena partida, en otro hilo.
+    fn relief_piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
+        if self.group.is_none() && self.rigid.is_none() && let Some(later) = &mut self.later {
+            return later.push((mesh, material.clone(), tf, true));
+        }
+        self.piece(with_tangents(mesh), material, tf);
     }
 
     /// Trozo de rótulo: enseña de `u.0` a `u.1` de la textura.
@@ -470,8 +494,7 @@ impl Builder<'_, '_, '_> {
 
     /// Prisma para materiales con relieve: la malla lleva tangentes.
     fn prism_relief(&mut self, pts: &[(f32, f32)], top: f32, thickness: f32, material: &Handle<StandardMaterial>) {
-        let mesh = Self::prism_mesh(pts, top, thickness).with_generated_tangents().expect("malla con normales y UV");
-        self.piece(mesh, material, Transform::default());
+        self.relief_piece(Self::prism_mesh(pts, top, thickness), material, Transform::default());
     }
 
     fn prism_mesh(pts: &[(f32, f32)], top: f32, thickness: f32) -> Mesh {

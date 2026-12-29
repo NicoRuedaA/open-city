@@ -217,6 +217,13 @@ fn silhouette(city: &City, zone: &city::Zone, layout: &Layout) -> Mesh {
     s.into_mesh()
 }
 
+/// El parque número `n` de un distrito.
+fn nth_park(city: &City, zone: usize, n: usize) -> Option<park::Park<'_>> {
+    let Piece::Park { ground, lawns, promenade, paths, path_width, no_grass, bald, dry } = city.zones[zone].pieces().filter(|p| matches!(p, Piece::Park { .. })).nth(n)? else { return None };
+    let paths = paths.iter().map(|w| w.iter().map(|p| Vec2::from(*p)).collect()).collect();
+    Some(park::Park { ground: *ground, lawns, promenade: *promenade, paths, path_width: *path_width, no_grass, bald, dry })
+}
+
 /// Un distrito a medio montar.
 pub struct Work {
     pub zone: usize,
@@ -227,13 +234,19 @@ pub struct Work {
     /// Lo que se tiende sobre la cuesta va aparte, en otro hilo. Lo pide quien monta en plena partida.
     aside: bool,
     later: Vec<Draped>,
-    draping: Option<Task<Vec<(Mesh, Handle<StandardMaterial>)>>>,
-    draped: Vec<(Mesh, Handle<StandardMaterial>)>,
+    draping: Option<Task<Vec<(Mesh, Handle<StandardMaterial>, Transform)>>>,
+    draped: Vec<(Mesh, Handle<StandardMaterial>, Transform)>,
+    /// Los parques, que también se hacen aparte, y sus trozos por poner.
+    growing: Vec<Task<Vec<park::Grown>>>,
+    grown: Vec<park::Grown>,
+    blades: Option<Handle<StandardMaterial>>,
+    /// Ya se ha pedido todo: solo queda recoger.
+    all_asked: bool,
 }
 
 impl Work {
     pub fn new(city: &City, zone: usize) -> Self {
-        Self { zone, graph: LaneGraph::of(&city.zones[zone]), trees: Vec::new(), next: 0, aside: false, later: Vec::new(), draping: None, draped: Vec::new() }
+        Self { zone, graph: LaneGraph::of(&city.zones[zone]), trees: Vec::new(), next: 0, aside: false, later: Vec::new(), draping: None, draped: Vec::new(), growing: Vec::new(), grown: Vec::new(), blades: None, all_asked: false }
     }
 
     /// Lo más lento, en otro hilo. Solo con la ciudad en marcha ([`city::current`]).
@@ -282,14 +295,18 @@ impl Work {
         }
         next -= zone.pieces().count();
         // Al final: la hierba clarea al pie de los árboles.
-        let parks: Vec<&Piece> = zone.pieces().filter(|p| matches!(p, Piece::Park { .. })).collect();
-        if let Some(Piece::Park { ground, lawns, promenade, paths, path_width, no_grass, bald, dry }) = parks.get(next) {
-            let paths = paths.iter().map(|w| w.iter().map(|p| Vec2::from(*p)).collect()).collect();
-            let plan = park::Park { ground: *ground, lawns, promenade: *promenade, paths, path_width: *path_width, no_grass, bald, dry };
-            kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| park::park(b, &plan));
+        let parks = zone.pieces().filter(|p| matches!(p, Piece::Park { .. })).count();
+        if next < parks {
+            let blades = self.blades.get_or_insert_with(|| park::blade_material(materials)).clone();
+            if self.aside {
+                let (zone, trees, openings) = (self.zone, self.trees.clone(), kit.openings.clone());
+                self.growing.push(AsyncComputeTaskPool::get().spawn(async move { nth_park(city::current(), zone, next).map_or(Vec::new(), |p| park::grow(&p, &trees, city::current(), &openings)) }));
+            } else if let Some(plan) = nth_park(city, self.zone, next) {
+                park::grow(&plan, &self.trees, city, &kit.openings).into_iter().for_each(|g| g.plant(commands, meshes, &blades));
+            }
             return false;
         }
-        next -= parks.len();
+        next -= parks;
         if next == 0 {
             if let Some(map) = &zone.streets {
                 let graph = std::mem::take(&mut self.graph);
@@ -301,13 +318,20 @@ impl Work {
             }
             return false;
         }
+        self.all_asked = true;
         // Lo tendido aparte llega cuando llega, y se pone malla a malla.
         if !self.later.is_empty() {
             let todo = std::mem::take(&mut self.later);
             let (relief, holes) = (&city::current().relief, kit.openings.clone());
             self.draping = Some(AsyncComputeTaskPool::get().spawn(async move {
-                let drape = |(mesh, material, tf): Draped| Some((crate::drape::drape(&mesh, tf, relief.as_ref()?, &holes), material));
-                todo.into_iter().filter_map(drape).collect()
+                let finish = |(mesh, material, tf, tangents): Draped| {
+                    let mesh = if tangents { with_tangents(mesh) } else { mesh };
+                    match relief {
+                        Some(relief) => (boxed(crate::drape::drape(&mesh, tf, relief, &holes)), material, Transform::default()),
+                        None => (boxed(mesh), material, tf),
+                    }
+                };
+                todo.into_iter().map(finish).collect()
             }));
         }
         if let Some(task) = &mut self.draping {
@@ -316,14 +340,28 @@ impl Work {
                 None => return false,
             }
         }
-        if let Some((mesh, material)) = self.draped.pop() {
-            commands.spawn((PlazaPiece, Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::default()));
+        for mut task in std::mem::take(&mut self.growing) {
+            match check_ready(&mut task) {
+                Some(done) => self.grown.extend(done),
+                None => self.growing.push(task),
+            }
+        }
+        if let (Some(g), Some(blades)) = (self.grown.pop(), &self.blades) {
+            g.plant(commands, meshes, blades);
+            return false;
+        }
+        if !self.growing.is_empty() {
+            return false;
+        }
+        if let Some((mesh, material, tf)) = self.draped.pop() {
+            commands.spawn((PlazaPiece, Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), tf));
         }
         self.draped.is_empty()
     }
 
     /// Está esperando a otro hilo: por ahora no hay nada que hacer.
     pub fn waiting(&self) -> bool {
-        self.draping.as_ref().is_some_and(|t| !t.is_finished())
+        let growing = self.grown.is_empty() && !self.growing.is_empty() && self.growing.iter().all(|t| !t.is_finished());
+        self.draping.as_ref().is_some_and(|t| !t.is_finished()) || (growing && self.all_asked)
     }
 }
