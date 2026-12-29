@@ -1,4 +1,4 @@
-//! Lo que car-editor añade a la conducción. Las pruebas de la conducción están en `crates/city_app/tests/f1_vehicle.rs`.
+//! Lo que car-editor añade a la conducción. Las pruebas de la conducción están en `crates/city_app/tests/f1_vehicle.rs`, en open-city.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;

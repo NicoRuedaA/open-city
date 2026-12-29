@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW X1 de la Ertzaintza"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "ertzaintza", "normal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW X1 · U11 sDrive18d · base de 2023"
+
+[conductor]
+cadera = [-0.418, -0.067, 0.019]
+espalda = 0.22
+techo = 0.817
+volante = [-0.418, 0.141, -0.502]
+radio_volante = 0.168
+subida_volante = [0.0, 0.15, -0.077]
+pedales = [-0.299, -0.715]

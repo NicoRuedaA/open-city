@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "KGM Rexton de Tráfico"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "guardia_civil", "alto"]
+frecuencia = 4
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», KGM Rexton, 2026"
+
+[conductor]
+cadera = [-0.444, 0.013, 0.019]
+espalda = 0.22
+techo = 0.978
+volante = [-0.444, 0.302, -0.502]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.278, -0.715]

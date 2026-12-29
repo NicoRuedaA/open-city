@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Autobús de pista Cobus"
+conduce_como = "camion"
+etiquetas = ["trabajo", "autobus", "aeropuerto"]
+frecuencia = 0
+colores = ["#edf0ee"]
+punta_kmh = 50
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Contrac COBUS 3000"
+
+[conductor]
+cadera = [-1.031, 0.228, -5.929]
+espalda = 0.22
+techo = 1.919
+volante = [-1.031, 0.439, -6.315]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.031, -6.329]

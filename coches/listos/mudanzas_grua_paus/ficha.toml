@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Furgón con grúa de mudanzas Paus"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mudanzas", "remolque"]
+frecuencia = 0
+colores = ["#233348"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Paus City Star 37 WH-M"
+
+[conductor]
+cadera = [-0.508, 0.401, -1.997]
+espalda = 0.22
+techo = 1.366
+volante = [-0.508, 0.474, -2.376]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.228, -2.641]

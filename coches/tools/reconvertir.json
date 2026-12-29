@@ -1,4 +1,244 @@
 {
+ "aeropuerto_agua": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_asistencia": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_bomberos": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6,
+  "suelo": true
+ },
+ "aeropuerto_cargadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "aeropuerto_catering": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_cinta": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_cisterna": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_deshielo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_equipajes": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "aeropuerto_remolcador": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_remolcador_phoenix": {
+  "escala": 0.9949848942598186,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "aeropuerto_sigame": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "agricola_corvus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "agricola_cosechadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_abonadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_alpacas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_arado": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_autostack": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_binadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_empacadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_encintadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_henificador": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_monograno": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_orugas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "agricola_fendt_rastrillo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_rotoempacadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_sembradora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_tolva": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_fendt_vinedo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_mezcladora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_motocultor": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "agricola_patatas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_picadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_pulverizador": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_remolacha": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "agricola_remolacha_maus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_segadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_telescopica": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "agricola_tractor": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "agricola_vendimiadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "agricola_vervaet": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3,
+  "suelo": true
+ },
  "ambulancia_boxer": {
   "escala": 1.0,
   "rotulado": true,
@@ -69,12 +309,189 @@
   "rotulado": true,
   "ruedas": 4
  },
+ "asistencia_sprinter": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "audi_tt_rs": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_aeropuerto": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "autobus_articulado": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "autobus_biarticulado": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "autobus_castrosua": {
+  "escala": 0.9897520661157025,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_castrosua_magnus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "autobus_con_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "autobus_escolar": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_karsan_atak": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_karsan_jest": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_pegaso_6420": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_torsus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_turistico": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autobus_unvi_s20": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "autocar_irizar": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6,
+  "suelo": true
+ },
+ "autocar_unvi_dos_pisos": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6,
+  "suelo": true
+ },
+ "autoescuela_ibiza": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "barredora_citycat": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "barredora_dulevo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "barredora_swingo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "barredora_tenax": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "bentley_derby": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
  },
+ "bici_bh_bolero": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_bicimad": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_bmx": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_brompton": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_gazelle": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_orbea": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_triban": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "bici_urban_arrow": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
  "biscuter": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "bmw_m2": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "bmw_m3_gtr": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "bmw_z4": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "buggy_polaris": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -85,6 +502,11 @@
   "ruedas": 4
  },
  "camion_avia_4000": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_baldeo": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -124,7 +546,22 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "camion_bomberos_midlum": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "camion_bomberos_rural": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_bomberos_ume": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_bomberos_unimog": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -149,7 +586,23 @@
   "rotulado": false,
   "ruedas": 6
  },
+ "camion_ebro_comida": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "camion_fuso_canter": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_gondola_excavadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6,
+  "suelo": true
+ },
+ "camion_grua_ume": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -164,10 +617,64 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "camion_limpieza_grua": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
  "camion_man_frigorifico": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 6
+ },
+ "camion_mercadona": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "camion_mercadona_reparto": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_mercadona_scania": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "camion_mercadona_tgl": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_mercadona_tgm": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camion_mercadona_trailer_electrico": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "camion_mercadona_trailer_iveco": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "camion_mercadona_trailer_scania": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "camion_mercadona_trailer_volvo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
  },
  "camion_mercedes_actros": {
   "escala": 1.0,
@@ -213,6 +720,106 @@
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 6
+ },
+ "camper_benivan": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_caddy_california": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_california_61": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_california_t4": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_citroen_jumper": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_ford_courier": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_ford_nugget": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_grand_california": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_hymer": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_iveco_daily": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_man_tge": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_marco_polo_bremer": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_mercedes_eqv": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_nissan_nv300": {
+  "escala": 0.9897275274166757,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_peugeot_traveller": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_renault_trafic": {
+  "escala": 0.989825689514096,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_toyota_proace": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_viano_marco_polo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_volkswagen_t2": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "camper_volkswagen_t3": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
  },
  "chevrolet_3100": {
   "escala": 1.0,
@@ -274,6 +881,11 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "coche_golf": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "conservacion_duster": {
   "escala": 1.0,
   "rotulado": true,
@@ -289,14 +901,65 @@
   "rotulado": true,
   "ruedas": 4
  },
+ "correos_kangoo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "cuadriciclo_clement": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "dacia_duster": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
  },
+ "dacia_duster_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
  "dacia_sandero": {
   "escala": 1.0,
   "rotulado": false,
+  "ruedas": 4
+ },
+ "emergencias_amarok": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "ertzaintza_leon": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "ertzaintza_patrol": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "ertzaintza_renault_21": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "ertzaintza_transporter": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "ertzaintza_x1": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "evacuacion_pathfinder": {
+  "escala": 1.0,
+  "rotulado": true,
   "ruedas": 4
  },
  "ferrari_250_gt": {
@@ -314,7 +977,17 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "ferrari_f40": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "fiat_500": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "fiat_ducato": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -325,6 +998,26 @@
   "ruedas": 4
  },
  "fiat_punto": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "foral_land_cruiser": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "foral_x3": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "ford_aspire": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "ford_bronco": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -344,8 +1037,30 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "ford_focus_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "ford_mustang": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "ford_ranger": {
   "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "ford_ranger_portacoches": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "ford_ranger_raptor": {
+  "escala": 0.9875565890705786,
   "rotulado": false,
   "ruedas": 4
  },
@@ -353,6 +1068,123 @@
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
+ },
+ "ford_transit": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "forestal_defender": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_duster": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_hilux": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_jimny": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_l200": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_land_cruiser_corto": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_ranger": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "forestal_terrano": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "funebre_bergadana": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "furgon_blindado": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "furgon_mercadona_maxus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "grua_barreiros": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "grua_dmax": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "grua_dos_pisos": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6,
+  "suelo": true
+ },
+ "grua_hilux": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "grua_iveco": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "grua_iveco_arrastre": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "grua_movano": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "grua_pesada": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "grua_pesada_volvo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 8,
+  "suelo": true
+ },
+ "grua_renault_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
  },
  "guardia_civil_ateca": {
   "escala": 1.0,
@@ -384,6 +1216,12 @@
   "rotulado": true,
   "ruedas": 4
  },
+ "helados_ape": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3,
+  "suelo": true
+ },
  "hispano_capella": {
   "escala": 1.0,
   "rotulado": false,
@@ -404,7 +1242,17 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "hispano_suiza_carmen": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "hispano_t56": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "honda_civic_type_r": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -414,7 +1262,17 @@
   "rotulado": false,
   "ruedas": 2
  },
+ "hummer_h3": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "hyundai_tucson": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "ineos_grenadier": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -429,12 +1287,47 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "iveco_daily": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "jaguar_e_type": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
  },
+ "jeep_cherokee": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "jeep_gladiator": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "jeep_grand_cherokee": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "jeep_renegade": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "jeep_wrangler": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "jeep_wrangler_largo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "kart_sodi": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -449,6 +1342,59 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "lamborghini_aventador": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "land_rover_defender_90": {
+  "escala": 0.997451401729049,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "land_rover_defender_svx": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "land_rover_discovery": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "limpieza_ape": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3,
+  "suelo": true
+ },
+ "limpieza_carro": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "limpieza_carro_electrico": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "limpieza_daily": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "limpieza_goupil": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "limpieza_porter": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "local_aldaia_2008": {
   "escala": 1.0,
   "rotulado": true,
@@ -459,7 +1405,27 @@
   "rotulado": true,
   "ruedas": 4
  },
+ "local_barcelona_picasso": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "local_barcelona_prius": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
  "local_castilleja_3008": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "local_madrid_i3": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "local_madrid_outlander": {
   "escala": 1.0,
   "rotulado": true,
   "ruedas": 4
@@ -494,6 +1460,11 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "mazda_mx5": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "mercedes_300_sl": {
   "escala": 1.0,
   "rotulado": false,
@@ -504,12 +1475,259 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "mercedes_g_63": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mercedes_vito": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "mercedes_x": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
  },
+ "militar_aavp7": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "militar_alacran": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "militar_anibal": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "militar_bmr": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "militar_centauro": {
+  "escala": 0.9902877589680367,
+  "rotulado": false,
+  "ruedas": 8
+ },
+ "militar_dragon": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 8,
+  "suelo": true
+ },
+ "militar_falcata": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "militar_leopardo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 14,
+  "suelo": true
+ },
+ "militar_lince": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "militar_m109": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 14,
+  "suelo": true
+ },
+ "militar_neton": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "militar_pizarro": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 14,
+  "suelo": true
+ },
+ "militar_rg31": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "militar_vamtac": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "militar_vempar": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "militar_vlpd": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_ambulancia": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mina_bomberos": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mina_camion_articulado": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_cargadora_electrica": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_cinta": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_criba": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_dragalina": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_dumper_gigante": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6,
+  "suelo": true
+ },
+ "mina_empernador": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_grua_ferroviaria": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3,
+  "suelo": true
+ },
+ "mina_hormigonera": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mina_jumbo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_lanzadera": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mina_machacadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_minador_continuo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_minadora_superficie": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 24,
+  "suelo": true
+ },
+ "mina_motoniveladora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mina_pala_cables": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_pala_cat": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_pala_ruedas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_perforadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_personal": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mina_robot_hormigon": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "mina_rozadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "mina_saneadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
  "mitsubishi_l200": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mitsubishi_montero": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -534,7 +1752,589 @@
   "rotulado": false,
   "ruedas": 1
  },
+ "mossos_arona": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "mossos_crafter": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "mossos_exeo": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "mossos_kuga": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "mossos_ranger": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "mossos_tarraco": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "moto_aprilia_pegaso_650": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_aprilia_rs_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_benelli_velvet_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_bmw_f_650_gs": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_bmw_r_1200_gs": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_bmw_r_60_2_con_steib_s500": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_correos": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_daelim_daystar_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_gas_gas_enducross_ec_250": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_gilera_xr1_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_guzzi_california_iii_1000": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_harley_davidson_xlh_883_sportster": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_cb_250_two_fifty": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_cb_500": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_cb_600_f_hornet": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_cbr_600_f_f4": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_cbr_900_rr_fireblade_sc44": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_cmx_250_c_rebel": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_fes_250_foresight": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_nt_650_v_deauville": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_ps_125i_passion": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_ses_125_dylan": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_sh_100_scoopy": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_sh_125i_scoopy": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_sh_150_scoopy": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_sh_300i_scoopy": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_sh_75_scoopy": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_sj_100_bali_ex": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_honda_vt_750_c2_shadow": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_jawa_350_tipo_638": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_jawa_350_tipo_638_con_velorex_562": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_kawasaki_z750": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_kymco_grand_dink_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_lambretta_125_a_de_eibar_con_sidecar": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_morini_350_kanguro_x3": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_125_de_faro_bajo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_125_n_con_sidecar_de_taller": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_motovespa_125_primavera_t3": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_125_s_biplaza": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_125_sl": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_150_s_con_sidecar_soles": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_motovespa_150_s_primera_serie": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_150_s_segunda_serie": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_160_electronic": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_160_gti": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_p_200_e_ds": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_pk_75_junior": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_t5_sport_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_vespino_alx": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_vespino_gl": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_motovespa_vespino_l": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_boxer_primera_serie": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_bravo_pv_50": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_ciao_9t": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_free_50": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_grillo_50_v": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_hexagon_lx_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_liberty_125_4t": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_nrg_mc2_dd_50": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_sfera_75": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_si_50_variatore": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_skipper_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_typhoon_50": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_vespa_cosa_2_200": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_vespino_f_18_ae": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_x8_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_piaggio_zip_50_disco": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_policia_bmw_c": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_policia_bmw_rt": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_policia_kawasaki": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_sanglas_350_4_con_sidecar_de_turismo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_suzuki_an_400_burgman": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_suzuki_gs_500_e": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_suzuki_gsr_600": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_suzuki_gz_250_marauder": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_suzuki_uh_125_burgman": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_ural_tourist_650_con_sidecar": {
+  "escala": 0.9976068255452262,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_vespa_150_vl2t_con_sidecar_piaggio_lusso": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "moto_vespa_et4_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_vespa_lx_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_vespa_px_200_e_iris": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_vespa_px_200_time_2000": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_vespa_tx_200_ae": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_cygnus_x_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_fz6_s2_fazer": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_fzs_600_fazer": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_majesty_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_sr_250_special": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_tmax_500": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_x_max_125": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_x_max_250": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_xc_125_f_cygnus_f": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_xt_600_e": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_xv_250_virago_s": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_xvs_650_a_drag_star_classic": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_yp_250_d_majesty_dx": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_yzf_r1": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "moto_yamaha_yzf_r6": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
+ "mudanzas_agilo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mudanzas_canter": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mudanzas_city_floh": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mudanzas_city_truck": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "mudanzas_daily": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mudanzas_escalera_bocker": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mudanzas_escalera_klaas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mudanzas_escalera_paus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mudanzas_grua_klaas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "mudanzas_grua_paus": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
  "nissan_navara": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "nissan_patrol": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -548,6 +2348,221 @@
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
+ },
+ "nissan_skyline_r34": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "nissan_trade": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "nissan_vanette": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_alimentador": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_autohormigonera": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_baches": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_balizamiento": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_bobcat": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_bomba_hormigon": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "obra_bulldozer": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_carretilla": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_compactador_neumaticos": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 8,
+  "suelo": true
+ },
+ "obra_cuba_agua": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "obra_cuba_riego": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "obra_dumper": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_dumper_articulado": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "obra_encofradora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_excavadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_excavadora_orugas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_extendedora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_fratasadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "obra_fresadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 16,
+  "suelo": true
+ },
+ "obra_grua_liebherr": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 6
+ },
+ "obra_grua_torre_movil": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 8,
+  "suelo": true
+ },
+ "obra_hincapostes": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_manitou": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_miniexcavadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_minigrua": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_motoniveladora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "obra_pala_cargadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "obra_pilotadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 12,
+  "suelo": true
+ },
+ "obra_pintarrayas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_plataforma": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_portacontenedores": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "obra_recicladora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "obra_retroexcavadora": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "obra_rodillo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3,
+  "suelo": true
+ },
+ "obra_rodillo_tandem": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2,
+  "suelo": true
+ },
+ "obra_tijera": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
  },
  "opel_astra": {
   "escala": 1.0,
@@ -684,6 +2699,11 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "peugeot_205_gti": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "peugeot_206": {
   "escala": 1.0,
   "rotulado": false,
@@ -744,6 +2764,41 @@
   "rotulado": true,
   "ruedas": 4
  },
+ "porsche_cayenne": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "porsche_taycan": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "puesto_mando_sprinter": {
+  "escala": 1.0,
+  "rotulado": true,
+  "ruedas": 4
+ },
+ "quad_can_am": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "quad_yamaha": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "range_rover_evoque_cabrio": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "range_rover_sport": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "renault_4_tl": {
   "escala": 1.0,
   "rotulado": false,
@@ -779,6 +2834,16 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "renault_clio_rs": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "renault_kangoo": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "renault_laguna": {
   "escala": 1.0,
   "rotulado": false,
@@ -790,6 +2855,17 @@
   "ruedas": 4
  },
  "renault_megane_iii": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "renault_megane_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "renault_trafic": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -884,6 +2960,12 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "seat_ateca_caravana": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
  "seat_cordoba": {
   "escala": 1.0,
   "rotulado": false,
@@ -904,14 +2986,30 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "seat_leon_cupra_r": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "seat_leon_iii": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
  },
+ "seat_leon_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
  "seat_toledo": {
   "escala": 1.0,
   "rotulado": false,
+  "ruedas": 4
+ },
+ "seprona_land_cruiser": {
+  "escala": 1.0,
+  "rotulado": true,
   "ruedas": 4
  },
  "simca_1000": {
@@ -929,6 +3027,12 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "skoda_octavia_piraguas": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
  "ssangyong_actyon": {
   "escala": 1.0,
   "rotulado": false,
@@ -939,12 +3043,78 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "suzuki_jimny": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_barcelona_caddy": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_bilbao_corolla": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_granada_logan": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_madrid_seat_1500": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_malaga_niro": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_sevilla_prius": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "taxi_valencia_octavia": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "tesla_model_3": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "toyota_corolla_taxi": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
  },
+ "toyota_gr_yaris": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
  "toyota_hilux": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "toyota_hilux_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
+ "toyota_land_cruiser_250": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "toyota_supra": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
@@ -958,6 +3128,16 @@
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 2
+ },
+ "triciclo_bonet": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
+ },
+ "triciclo_van_raam": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 3
  },
  "volkswagen_amarok": {
   "escala": 0.9959251559251561,
@@ -974,6 +3154,17 @@
   "rotulado": false,
   "ruedas": 4
  },
+ "volkswagen_golf_gti": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "volkswagen_golf_moto": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
+ },
  "volkswagen_golf_vii": {
   "escala": 1.0,
   "rotulado": false,
@@ -983,6 +3174,12 @@
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
+ },
+ "volkswagen_passat_remolque": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4,
+  "suelo": true
  },
  "volkswagen_polo": {
   "escala": 1.0,
@@ -995,6 +3192,11 @@
   "ruedas": 4
  },
  "volkswagen_t2_caja": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "volkswagen_transporter": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4

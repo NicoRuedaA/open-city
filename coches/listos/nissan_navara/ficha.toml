@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Nissan Navara"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "camioneta"]
+frecuencia = 5
+colores = ["#ad623d", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Nissan NP300 Navara King Cab Acenta, 2016"
+
+[conductor]
+cadera = [-0.381, 0.049, -0.365]
+espalda = 0.22
+techo = 0.98
+volante = [-0.472, 0.382, -0.656]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -0.921]

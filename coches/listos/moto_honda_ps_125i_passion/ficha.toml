@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda PS 125i Passion"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#c8c5bc"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda PS 125i Passion"
+
+[montado]
+cadera = [0.0, 0.124, 0.097]
+pies = [[-0.096, -0.51, -0.144], [0.096, -0.51, -0.144]]
+sentado = true
+manos = [[-0.296, 0.308, -0.337], [0.296, 0.308, -0.337]]

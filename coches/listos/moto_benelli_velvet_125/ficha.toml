@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Benelli Velvet 125"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#33327a"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Benelli Velvet 125"
+
+[montado]
+cadera = [0.0, 0.127, 0.098]
+pies = [[-0.152, -0.494, -0.149], [0.152, -0.494, -0.149]]
+sentado = true
+manos = [[-0.301, 0.293, -0.365], [0.301, 0.293, -0.365]]

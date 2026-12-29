@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Renault Kangoo"
+conduce_como = "todoterreno"
+etiquetas = ["familiar"]
+frecuencia = 8
+colores = ["#e6c050", "blanco", "gris", "azul"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Renault Kangoo I 1.9 dTi"
+
+[conductor]
+cadera = [-0.381, -0.08, -0.107]
+espalda = 0.22
+techo = 1.011
+volante = [-0.381, 0.204, -0.616]
+radio_volante = 0.19
+subida_volante = [0.0, 0.174, -0.077]
+pedales = [-0.316, -0.812]

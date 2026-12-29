@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Go-Ped Super X-Ped"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#951b26"]
+punta_kmh = 35
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Go-Ped Super X-Ped, 2001"
+
+[montado]
+cadera = [0.0, 0.287, 0.054]
+pies = [[-0.039, -0.633, -0.09], [0.039, -0.633, 0.077]]
+sentado = false
+manos = [[-0.129, 0.207, -0.269], [0.129, 0.207, -0.269]]

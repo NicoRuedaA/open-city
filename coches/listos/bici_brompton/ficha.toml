@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta plegable Brompton"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 2
+colores = ["#1f4c3f"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta plegable · Brompton C Line Explore"
+
+[montado]
+cadera = [0.0, 0.349, 0.31]
+pies = [[-0.153, -0.452, -0.082], [0.153, -0.452, 0.258]]
+sentado = true
+manos = [[-0.197, 0.271, -0.31], [0.197, 0.271, -0.31]]

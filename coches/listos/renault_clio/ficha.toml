@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault Clio"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 9
+colores = ["#991425", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Clio II 1.2, 1998"
+
+[conductor]
+cadera = [-0.345, -0.159, 0.008]
+espalda = 0.22
+techo = 0.625
+volante = [-0.376, 0.07, -0.501]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.697]

@@ -6,7 +6,7 @@ Está en desarrollo: [qué hay y qué falta](#qué-hay-hoy).
 
 ## Jugar
 
-Hacen falta [Rust](https://rustup.rs), Git con [Git LFS](https://git-lfs.com) (descarga los modelos, las texturas y el sonido: unos 620 MB) y una tarjeta gráfica con los controladores al día. Los paquetes de cada sistema están en [ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md); Blender, uv y Claude Code, que también salen ahí, no se necesitan para jugar.
+Hacen falta [Rust](https://rustup.rs), Git con [Git LFS](https://git-lfs.com) (descarga los modelos, las texturas y el sonido: unos 620 MB, más 1,6 GB de coches, que en disco ocupan unos 7 GB) y una tarjeta gráfica con los controladores al día. Los paquetes de cada sistema están en [ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md); Blender, uv y Claude Code, que también salen ahí, no se necesitan para jugar.
 
 ```bash
 git clone https://github.com/NicoRuedaA/open-city.git
@@ -84,7 +84,7 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | `crates/city_types` | Tipos básicos compartidos |
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
 | `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
-| `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/README.md)). Aparte del espacio de Cargo y con otra licencia |
+| `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/fabrica/README.md)). Aparte del espacio de Cargo y con otra licencia |
 | `ciudades/`, `minijuegos/`, `prensa/`, `assets/` | Contenido |
 | `tools/` | Programas para preparar modelos y texturas |
 

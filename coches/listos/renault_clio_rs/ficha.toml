@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Renault Clio RS"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 4
+colores = ["#26539d", "blanco", "rojo"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Renault Clio III Renault Sport 2.0 16V · 2008"
+
+[conductor]
+cadera = [-0.351, -0.194, 0.117]
+espalda = 0.22
+techo = 0.684
+volante = [-0.4, 0.075, -0.404]
+radio_volante = 0.175
+subida_volante = [0.0, 0.161, -0.07]
+pedales = [-0.415, -0.617]

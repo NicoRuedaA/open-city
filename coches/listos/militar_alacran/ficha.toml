@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Carro de recuperación Alacrán"
+conduce_como = "camion"
+etiquetas = ["militar", "orugas"]
+frecuencia = 0
+colores = ["#616946"]
+punta_kmh = 60
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Alacrán CZ 10/25 E"
+
+[conductor]
+cadera = [-0.495, 0.307, -0.667]
+espalda = 0.22
+techo = 1.213
+volante = [-0.495, 0.518, -1.02]
+radio_volante = 0.188
+subida_volante = [0.0, 0.146, -0.12]
+pedales = [0.048, -1.067]

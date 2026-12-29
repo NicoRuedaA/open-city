@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Monorrueda D’Harlingue de 1917"
+conduce_como = "patinete"
+etiquetas = ["monorrueda", "historico", "gasolina"]
+frecuencia = 1
+colores = ["#8c4c1d"]
+punta_kmh = 45
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Monorrueda D’Harlingue 1917, 1917"
+
+[montado]
+cadera = [0.0, 0.439, 0.592]
+pies = [[-0.151, -0.308, 0.179], [0.151, -0.308, 0.179]]
+sentado = true
+manos = [[-0.189, 0.622, 0.018], [0.165, 0.622, 0.018]]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Carro de barrendero"
+conduce_como = "patinete"
+etiquetas = ["trabajo", "limpieza", "empujado"]
+frecuencia = 0
+colores = ["#e3e5e5"]
+punta_kmh = 6
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Feniks · carro de dos cubos"
+
+[montado]
+cadera = [0.0, 0.18, 1.072]
+pies = [[-0.1, -0.75, 0.892], [0.1, -0.75, 1.252]]
+sentado = false
+manos = [[-0.193, 0.284, 0.613], [0.193, 0.284, 0.613]]

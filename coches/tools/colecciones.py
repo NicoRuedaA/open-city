@@ -1,9 +1,9 @@
 """Pasa a coches del juego las colecciones «Coches 3D» (España 2000 y 2010-2020, Históricos, Lujo, Servicios,
-Ambulancias, Camiones y camionetas, y Patinetes y monorruedas).
-Guía: `docs/COCHES.md`.
+Ambulancias, Camiones y camionetas, y Patinetes y monorruedas) y una selección de «Vehículos 3D de España».
+Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md.
 
-    OC_KTX_BIN=<KTX-Software>/bin python3 coches/tools/colecciones.py <carpeta descomprimida> \
-        [--salida coches/listos] [--solo seat_ibiza renault_clio] [--a-la-vez 4]
+    OC_KTX_BIN=<KTX-Software>/bin python3 tools/colecciones.py <carpeta descomprimida> \
+        [--salida listos] [--solo seat_ibiza renault_clio] [--a-la-vez 4]
 
 Cada modelo trae puertas, motor y maletero de verdad (medio millón de triángulos). De ahí a `convierte.py`:
 - se parte de su segundo nivel de detalle y se tira lo que no se ve desde fuera ni por las lunas;
@@ -12,14 +12,21 @@ Cada modelo trae puertas, motor y maletero de verdad (medio millón de triángul
 - los rótulos de las patrullas van a una sola lámina, y las luces del puente, a dos piezas `sirena`;
 - la ficha sale de COCHES y el puesto de conducción, de los puntos que trae cada modelo.
 
-Los camiones se quedan sin remolque: el juego no sabe articular. De cada ambulancia, que trae varios rótulos, se
+Los camiones de esas colecciones se quedan sin remolque. De cada ambulancia, que trae varios rótulos, se
 usa el que dice COCHES. En patinetes y monorruedas, los puntos dicen dónde van pies, manos y cadera.
 
 Los que no dan la talla (`city_tools validate coches`) no se convierten: se dice por qué. A los que se pasan por
 menos de un ENCOGE se les quita ese poco. Una carpeta que ya
 existe no se toca, salvo con `--rehacer`. Son modelos de marcas reales de procedencia sin documentar: su
 licencia es `privado` y no van en git.
+
+Los de «Vehículos 3D de España» (https://github.com/Cdevida/vehiculos-3D-espa-a) están en ESPANA y en `espana.csv`, y su
+licencia es CC BY 4.0. Cada serie nombra los puntos del conductor a su manera: PUNTOS dice dónde buscarlos. Las motos,
+las bicicletas y los quads van como los patinetes, con su propio empuje y su peso (`conduccion.toml`).
+
+Los de `espana_grandes.csv` no caben en las medidas del juego o llevan remolque, orugas o articulación: `conjunto.py`.
 """
+import csv
 import json
 import math
 import os
@@ -37,6 +44,10 @@ ENCOGE = 0.015
 # Triángulos de cerca: por fuera, lo que se ve por las lunas, los bajos y una rueda.
 PRESUPUESTO = dict(fuera=46000, dentro=17000, bajos=2000, rueda=4500)
 PRESUPUESTO_PATINETE = dict(fuera=22000, dentro=500, bajos=1500, rueda=4500)
+# Los que están hechos con otro de la colección, que conserva su código en los nombres.
+PREFIJOS = {"GR10": ["CM02"], "GH09": ["PU14"], "GH10": ["PU15"]}
+PRESUPUESTO_PARTE = dict(fuera=26000, dentro=2500, bajos=1500, rueda=3000)
+PRESUPUESTO_MOTO = dict(fuera=40000, dentro=1000, bajos=1500, rueda=5000)
 # La rueda de la Órbita mide 2 m y es casi todo el vehículo: con 4.500 se le abren cortes.
 RUEDA_GRANDE = {"monorrueda_orbita": 20000}
 # Aligerar quita a todos los materiales por igual. En el Avia las botellas gastan el presupuesto y los
@@ -141,7 +152,7 @@ COCHES = {
     "10": ("renault_4cv", historico("Renault 4CV", "utilitario", 1)),
     "11": ("seat_1400", historico("SEAT 1400", "berlina", 1, "lujo", colores=["negro"])),
     "12": ("biscuter", historico("Biscúter 100", "utilitario", 1)),
-    # Faltan el 13 (triciclo Bonet) y el 14 (cuadriciclo Clément): llevan manillar y esperan a las motos.
+    # El 13 (triciclo Bonet) y el 14 (cuadriciclo Clément) llevan manillar: van como los patinetes, en `espana.csv`.
     "15": ("hispano_suiza", historico("Hispano-Suiza Alfonso XIII", "utilitario", 1, "lujo", colores=[])),
     "16": ("ford_t", historico("Ford T", "utilitario", 1, colores=[])),
     "17": ("renault_4_tl", historico("Renault 4 TL", "utilitario", 3)),
@@ -200,7 +211,7 @@ COCHES = {
     "L18": ("cadillac_fleetwood", clasico("Cadillac Fleetwood 75", "berlina")),
     "L19": ("jaguar_e_type", clasico("Jaguar E-Type", "deportivo", "rapido")),
     "L20": ("rolls_camargue", clasico("Rolls-Royce Camargue", "berlina")),
-    # Con `policia`, las demás etiquetas dicen con cuántas estrellas sale (docs/COCHES.md, apartado 4).
+    # Con `policia`, las demás etiquetas dicen con cuántas estrellas sale (https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md, apartado 4).
     "S01": ("policia_sprinter_uip", servicio("Furgón de la UIP", "todoterreno", 3, "policia", "nacional", "pesado")),
     "S02": ("policia_vito_upr", servicio("Furgoneta de la UPR", "todoterreno", 4, "policia", "nacional", "pesado")),
     "S03": ("policia_vidoc", servicio("Oficina móvil del DNI", "todoterreno", 1, "policia", "nacional", "pesado")),
@@ -311,18 +322,102 @@ COCHES = {
     "X02": ("monorrueda_orbita", patinete("Monorrueda Órbita 02", 1, 60, "monorrueda")),
 }
 
+# Selección de «Vehículos 3D de España», de Cdevida: los que caben en lo que admite el juego y no repiten.
+ESPANA = {
+    "DP01": ("peugeot_205_gti", dict(moderno("Peugeot 205 GTI", "deportivo", 3, "rapido", "viejo"), colores=["blanco", "negro"])),
+    "DP02": ("mazda_mx5", dict(moderno("Mazda MX-5", "deportivo", 3, "rapido"), colores=["rojo", "blanco"])),
+    "DP03": ("seat_leon_cupra_r", dict(moderno("SEAT León Cupra R", "deportivo", 4, "rapido"), colores=["rojo", "negro"])),
+    "DP04": ("renault_clio_rs", dict(moderno("Renault Clio RS", "deportivo", 4, "rapido"), colores=["blanco", "rojo"])),
+    "DP06": ("toyota_gr_yaris", dict(moderno("Toyota GR Yaris", "deportivo", 3, "rapido"), colores=["rojo", "negro"])),
+    "DP08": ("bmw_m2", dict(moderno("BMW M2", "deportivo", 2, "rapido", "lujo"), colores=["negro", "blanco"])),
+    "DP09": ("ford_mustang", dict(moderno("Ford Mustang GT", "deportivo", 2, "rapido"), colores=["rojo", "negro"])),
+    "DP10": ("toyota_supra", dict(moderno("Toyota GR Supra", "deportivo", 2, "rapido"), colores=["rojo", "blanco"])),
+    "DP12": ("bmw_z4", dict(moderno("BMW Z4", "deportivo", 2, "rapido", "lujo"), colores=["blanco", "negro"])),
+    "DP13": ("porsche_taycan", dict(moderno("Porsche Taycan Turbo S", "deportivo", 2, "rapido", "lujo"), colores=["blanco", "negro"])),
+    "DP14": ("ferrari_f40", dict(moderno("Ferrari F40", "deportivo", 1, "rapido", "lujo"), colores=[])),
+    "DP15": ("lamborghini_aventador", dict(moderno("Lamborghini Aventador", "deportivo", 1, "rapido", "lujo"), colores=["blanco", "negro"])),
+    "EC01": ("bmw_m3_gtr", dict(moderno("BMW M3 GTR", "deportivo", 1, "rapido"), colores=[])),
+    "EC03": ("nissan_skyline_r34", dict(moderno("Nissan Skyline GT-R R34", "deportivo", 1, "rapido"), colores=["blanco", "gris"])),
+    "PL02": ("mossos_tarraco", servicio("SEAT Tarraco de los Mossos", "todoterreno", 1, "policia", "mossos", "normal")),
+    "PL04": ("mossos_ranger", servicio("Ford Ranger de los Mossos", "todoterreno", 1, "policia", "mossos", "alto")),
+    "PL05": ("mossos_crafter", servicio("Furgón de los Mossos", "todoterreno", 1, "policia", "mossos", "pesado")),
+    "PL09": ("ertzaintza_renault_21", servicio("Renault 21 de la Ertzaintza", "berlina", 1, "policia", "ertzaintza", "normal")),
+    "PL10": ("ertzaintza_patrol", servicio("Nissan Patrol de la Ertzaintza", "todoterreno", 1, "policia", "ertzaintza", "alto")),
+    "PL11": ("ertzaintza_x1", servicio("BMW X1 de la Ertzaintza", "todoterreno", 1, "policia", "ertzaintza", "normal")),
+    "PL12": ("foral_x3", servicio("BMW X3 de la Policía Foral", "todoterreno", 1, "policia", "foral", "potente")),
+    "PL15": ("local_madrid_outlander", servicio("Policía Municipal de Madrid", "todoterreno", 1, "policia", "local", "madrid", "normal")),
+    "PL16": ("local_madrid_i3", servicio("BMW i3 de la Policía Municipal de Madrid", "utilitario", 1, "policia", "local", "madrid", "normal")),
+    "PL18": ("local_barcelona_picasso", servicio("Guardia Urbana de Barcelona", "berlina", 1, "policia", "local", "barcelona", "normal")),
+    "TX02": ("taxi_barcelona_caddy", dict(moderno("Taxi de Barcelona", "todoterreno", 2, "trabajo", "taxi", "barcelona"), colores=[])),
+    "TX08": ("tesla_model_3", moderno("Tesla Model 3", "berlina", 5)),
+    "TX09": ("autoescuela_ibiza", dict(moderno("SEAT Ibiza de autoescuela", "utilitario", 3, "trabajo", "autoescuela"), colores=[])),
+    "TX10": ("correos_kangoo", dict(moderno("Furgoneta de Correos", "todoterreno", 4, "trabajo", "correos"), colores=[])),
+    "TX12": ("funebre_bergadana", dict(moderno("Coche fúnebre", "berlina", 1, "trabajo", "lujo"), colores=[])),
+    "TX13": ("camion_ebro_comida", camion("Ebro de los bocadillos", 1, "viejo", "comida", punta=80)),
+    "FO09": ("camion_bomberos_unimog", camion("Unimog de bomberos forestales", 1, "bomberos")),
+    "FO11": ("forestal_defender", servicio("Land Rover Defender del INFOCA", "todoterreno", 1, "trabajo", "forestal")),
+    "FO13": ("camion_bomberos_ume", camion("Autobomba de la UME", 1, "bomberos", "ume")),
+    "FO14": ("camion_grua_ume", camion("Grúa Luna de la UME", 1, "ume", punta=75)),
+    "ME07": ("camion_mercadona", camion("Camión de Mercadona", 3, "supermercado")),
+    "ME09": ("camion_mercadona_reparto", camion("Reparto a domicilio de Mercadona", 4, "supermercado", punta=110)),
+    "BU03": ("autobus_escolar", camion("Autobús escolar", 2, "autobus")),
+    "BU06": ("autobus_turistico", camion("Autobús turístico descubierto", 1, "autobus", punta=70)),
+    "BU07": ("autobus_pegaso_6420", camion("Pegaso 6420 de Barcelona", 1, "autobus", "viejo", "historico", punta=70)),
+}
+# El resto de los que admite el juego, uno por línea. En `colores`, «-» es que va rotulado y no se tiñe.
+with open(Path(__file__).with_name("espana.csv"), newline="") as f:
+    for row in csv.DictReader(f):
+        cfg = dict(nombre=row["nombre"], clase=row["clase"], frecuencia=int(row["frecuencia"]), etiquetas=tuple(row["etiquetas"].split()))
+        cfg["colores"] = None if row["colores"] == "-" else row["colores"].split()
+        ESPANA[row["codigo"]] = (row["carpeta"], cfg | (dict(punta=int(row["punta_kmh"])) if row["punta_kmh"] else {}))
+# Los que se salen de lo corriente, para car-editor. El juego aún no los sabe llevar: `frecuencia` 0.
+GRANDES = {}
+with open(Path(__file__).with_name("espana_grandes.csv"), newline="") as f:
+    for row in csv.DictReader(f):
+        GRANDES[row["codigo"]] = row
+        cfg = dict(nombre=row["nombre"], clase=row["clase"], frecuencia=0, etiquetas=tuple(row["etiquetas"].split()), kg=row["kg"])
+        cfg["colores"] = None if row["colores"] == "-" else row["colores"].split()
+        ESPANA[row["codigo"]] = (row["carpeta"], cfg | (dict(punta=int(row["punta_kmh"])) if row["punta_kmh"] else {}))
+COCHES |= ESPANA
+# Su segundo nivel de detalle trae por error los rótulos de la Guardia Civil: se parte del primero.
+PRIMER_NIVEL = ("mossos_ranger",)
+
+# Los que no tienen `Esmalte`: el material que hace de chapa.
+SIN_ESMALTE = {"AP01": "Piel", "AP02": "Piel", "AP04": "Piel", "LV05": "Azul", "LV06": "Panel", "LV07": "Rojo", "LV11": "Panel", "LV12": "Panel"}
+# De camuflaje: el dibujo se repite por toda la chapa y la lona.
+CAMUFLADO, CAMUFLAJE = ("militar_vamtac",), ("Esmalte", "Lona")
+# Cómo llama cada serie a la cadera de quien conduce, a sus ojos, al volante, y a sus pies y manos (izquierdos).
+PUNTOS = dict(
+    cadera=("Pelvis_DI", "Pelvis_D01", "Pelvis_Conductor", "D01", "Pelvis_DC", "Conductor", "Piloto", "Cabina", "RutaI"),
+    ojos=("Ojos_D01", "CAM_Ojos_D01", "Ojos_Conductor", "Ojos_Cabina", "CAM_Ojos_Cabina", "Vista_Cabina", "Ojos_RutaI", "Vista_D01", "Ojos_DC", "CAM_Conductor"),
+    volante=("Volante", "Volante_D01", "Volante_Cabina", "Volante_RutaI"),
+    pie=("Pie_I", "Pie_D01_I", "Pie_D01I", "Pie_DII"),
+    mano=("Puno_I", "Mano_D01_I", "Mano_D01_180"),
+)
+# El suyo derecho.
+DERECHO = {"Pie_I": "Pie_D", "Pie_D01_I": "Pie_D01_D", "Puno_I": "Puno_D", "Mano_D01_I": "Mano_D01_D", "Mano_D01_180": "Mano_D01_0"}
+# De la cadera a los ojos, sentado (m). Donde hay menos es que el punto es la cadera; donde hay más, el asiento.
+TORSO = 0.62
+# Quien va en la cesta va de pie: no se pone a nadie.
+SIN_CONDUCTOR = ("obra_plataforma", "obra_tijera")
+
 PINTURA = ("Esmalte", "Interior_chapa", "Reverso")
 VIDRIO = ("Cristal", "Vidrio_")
 # Lo que alumbra. El espejo que hay detrás no: brillaría también de día.
-FARO = ("Luz_cruce", "Luz_carretera", "Carretera")
+FARO = ("Luz_cruce", "Luz_carretera", "Carretera", "Luz_cortas", "Luz_largas", "Foco_corto", "Foco_largo")
+# Resplandores que el modelo enseña al encender: aquí taparían la luz.
+APAGADO = ("Emisor_", "Destello")
+# La manguera de carga: el autor la enseña solo al enchufarlo.
+ENCHUFE = re.compile(r"(Conectar|Enchufar)_|Cable_(Carga|Traccion|Parcela)")
 # Lo que recubre el vinilo de una ambulancia.
 RECUBRE = ("Vinilo", "Luna_vinilada")
 # La monorrueda de 1917 no tiene chapa: hace de pintura esto.
 MADERA = "Barniz"
 RUEDAS = ("Rueda_DI", "Rueda_DD", "Rueda_TI", "Rueda_TD", "Rueda_delantera", "Rueda_trasera", "Rueda_trasera_I", "Rueda_trasera_D", "Rueda_unica", "Rueda_I", "Rueda_D", "Corona")
+RUEDA_ESPANA = re.compile(r"Rueda_([DT][ID]|TC|(Delantera|Trasera)(_[ID])?|Lateral|([A-Z][a-z]*)?\d[ID])")
 # De noche van siempre encendidos: solo la luz de posición, no la de freno.
-PILOTO = ("Posicion",)
-CALCA = ("Grafica_", "Esfera_", "Escala_", "Caratula_")
+PILOTO = ("Posicion", "Luz_posicion", "Foco_posicion")
+CALCA = ("Grafica_", "Esfera_", "Escala_", "Caratula_", "Rotulo_")
 # Casillas para dibujos en la lámina de `convierte.py`: si hay más, los menores se quedan en su color medio.
 DIBUJOS = 15
 # Vinilos sueltos sobre la chapa: van como los letreros, algo por fuera y sin aligerar.
@@ -343,18 +438,36 @@ def ficha(cfg, src, seat):
     f = {**f, "pintura": src["esmalte"] if src["sin_esmalte"] else f.get("pintura") or src["esmalte"]}
     punta = f"punta_kmh = {cfg['punta']}\n" if "punta" in cfg else ""
     colores = ["propio"] if cfg["colores"] is None else ["#" + f["pintura"], *cfg["colores"]]
-    return f"""# Hecha por coches/tools/colecciones.py. Guía: docs/COCHES.md
+    origin, year = "Colección «Coches 3D»", f", {f['anio']}" if f.get("anio") else ""
+    author, licence = f"Sin documentar ({origin[0].lower()}{origin[1:]})", '"privado"   # marca real y procedencia sin documentar: no se puede repartir'
+    if src["espana"]:
+        origin, author = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a", "Cdevida (Vehículos 3D de España)"
+        licence = '"CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción'
+    return f"""# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
 nombre = {json.dumps(cfg["nombre"], ensure_ascii=False)}
 conduce_como = "{cfg["clase"]}"
 etiquetas = {json.dumps(list(cfg["etiquetas"]), ensure_ascii=False)}
 frecuencia = {cfg["frecuencia"]}
 colores = {json.dumps(colores)}
-{punta}autor = "Sin documentar (colección «Coches 3D»)"
-licencia = "privado"   # marca real y procedencia sin documentar: no se puede repartir
-procedencia = {json.dumps(f"Colección «Coches 3D», {f['modelo']}, {f['anio']}", ensure_ascii=False)}
+{punta}autor = {json.dumps(author, ensure_ascii=False)}
+licencia = {licence}
+procedencia = {json.dumps(f"{origin}, {f['modelo']}{year}", ensure_ascii=False)}
+""" + (f"\n[{'montado' if cfg['clase'] == 'patinete' else 'conductor'}]\n{seat}\n" if seat else "")
 
-[{"montado" if cfg["clase"] == "patinete" else "conductor"}]
-{seat}
+
+def conduccion(cfg):
+    """Empuje, agarre, freno y peso (con quien la lleva) de una moto, un quad o un kart, según lo que corre."""
+    top = cfg["punta"]
+    push, grip, weight = next(v for limit, *v in ((50, 2.5, 0.9, 140), (115, 3.8, 0.95, 200), (165, 5.5, 1.05, 260), (205, 7.0, 1.15, 290), (999, 9.0, 1.3, 290)) if top <= limit)
+    if "bicicleta" in cfg["etiquetas"]:
+        push, grip, weight = 1.6, 0.9, 90
+    if "sidecar" in cfg["etiquetas"] or "quad" in cfg["etiquetas"]:
+        weight += 90
+    return f"""# Hecho por tools/colecciones.py. Solo lo que cambia respecto a su clase.
+empuje = {push}
+freno = {6.0 if top <= 50 else 9.0}
+agarre = {grip}
+masa_kg = {cfg.get("kg") or weight}.0
 """
 
 
@@ -368,20 +481,40 @@ def rotulo(material):
     return key if key in ROTULOS else None
 
 
-def one(folder, name, out, work):
+def datos(folder):
+    """La ficha de un modelo. A los de ESPANA se les deja solo lo que se usa igual que en los demás."""
+    src = json.loads((folder / "Ficha.json").read_text())
+    code = folder.name.split("_")[0]
+    if code not in ESPANA:
+        return src | dict(espana=False)
+    f = src.get("ficha") if isinstance(src.get("ficha"), dict) else {}
+    axles = src.get("ejes") if isinstance(src.get("ejes"), list) else []
+    # «TX02 · Eurotaxi de Barcelona · Volkswagen Caddy» y «Ferrari F40 · 1987»: el código sobra.
+    model = re.sub(r"^[A-Z]{2}\d\d · ", "", f.get("modelo") or src.get("modelo") or f.get("nombre") or src["nombre"])
+    model = re.sub(r"^[A-Z]{2}\d\d_", "", model).replace("_", " ")
+    return dict(espana=True, codigo=code, ficha=dict(modelo=model), ejes=[a for a in axles if "nombre" in a])
+
+
+def one(folder, name, out, work, part=0, store=None):
+    """Un coche; o, de los de `espana_grandes.csv`, una de sus partes. Lo que tienen en común se deja en `store`."""
     import bpy
     import numpy as np
     from mathutils import Matrix, Vector
     from mathutils.bvhtree import BVHTree
 
+    import conjunto
     import convierte as cv
 
-    src, scale = json.loads((folder / "Ficha.json").read_text()), shrink(folder)
+    big = GRANDES.get(folder.name.split("_")[0])
+    label = f"{name}/remolque{part}" if part else name
+    src, scale = datos(folder), shrink(folder)
     cfg = next(c for n, c in COCHES.values() if n == name)
-    glb = next(folder.glob("*_LOD1.glb"))
+    glb = next(folder.glob("*_LOD0.glb" if name in PRIMER_NIVEL else "*_LOD1.glb"))
     rides = cfg["clase"] == "patinete"
-    budget = PRESUPUESTO_PATINETE if rides else PRESUPUESTO
-    budget = budget | dict(rueda=RUEDA_GRANDE.get(name, budget["rueda"]))
+    budget = (PRESUPUESTO_MOTO if src["espana"] else PRESUPUESTO_PATINETE) if rides else PRESUPUESTO
+    budget = PRESUPUESTO_PARTE if part else budget | dict(rueda=RUEDA_GRANDE.get(name, budget["rueda"]))
+    if big:
+        glb = conjunto.prepara(glb, [big["codigo"], *PREFIJOS.get(big["codigo"], [])], work / f"{name}-{part}.glb")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(glb))
     bpy.context.view_layer.update()
@@ -389,14 +522,30 @@ def one(folder, name, out, work):
     doc = json.loads(head[20:20 + int.from_bytes(head[12:16], "little")])
 
     # Los camiones llevan el número del modelo delante de cada nombre: `CM16_Volante`.
-    plain_name = lambda n: re.sub(r"^(CM|PU)\d\d_", "", n)
+    # Los taxis dicen `Rueda_DelanteraI`, y no `Rueda_DI`.
+    plain_name = lambda n: re.sub(r"^Rueda_([DT])(?:elant|ras)era([ID])$", r"Rueda_\1\2", re.sub(r"^[A-Z]{2}\d\d_" if src["espana"] else r"^(CM|PU)\d\d_", "", n))
+    if big:
+        plain_name = lambda n: n
     for ob in list(bpy.data.objects):
         ob.name = plain_name(ob.name)
     for n in doc["nodes"]:
         n["name"] = plain_name(n["name"])
+    # El Defender lleva la carrocería de otra serie: `Auto_Techo` es su `Techo`.
+    taken = {m["name"] for m in doc["materials"]}
+    for m in doc["materials"]:
+        short = m["name"].removeprefix("Auto_")
+        if short != m["name"] and short not in taken:
+            if m["name"] in bpy.data.materials:
+                bpy.data.materials[m["name"]].name = short
+            m["name"] = short
+    skin = SIN_ESMALTE.get(folder.name.split("_")[0])
+    if skin:
+        bpy.data.materials[skin].name = "Esmalte"
+        next(m for m in doc["materials"] if m["name"] == skin)["name"] = "Esmalte"
     axles = "Rueda_Eje_1_I" in bpy.data.objects
     hitch = bpy.data.objects.get("Articulacion")
-    if hitch:
+    split = conjunto.Reparto(bpy, conjunto.partes(big)) if big else None
+    if hitch and not big:
         # Con el remolque se van sus mangueras.
         loose = [hitch, *(o for o in bpy.data.objects if o.name.startswith(("Conexiones", "Conector_")))]
         gone = {o.name for h in loose for o in [h, *h.children_recursive]}
@@ -411,10 +560,11 @@ def one(folder, name, out, work):
     # Sitio de cada pieza, para los que no traen sus puntos en la ficha.
     nodes = {o.name: list(o.matrix_world.translation) for o in bpy.data.objects}
     clear = {m["name"] for m in doc["materials"] if m.get("alphaMode") == "BLEND" or m["name"].startswith(VIDRIO)}
+    camo = name in CAMUFLADO
     looks = {}
     for m in doc["materials"]:
         # Los demás rótulos de una ambulancia (`Vinilo__MC1_C`): no se usan, y Blender ni los carga.
-        if "__" in m["name"]:
+        if "rotulo" in cfg and "__" in m["name"]:
             continue
         pbr = m.get("pbrMetallicRoughness", {})
         rgba, metal, rough = np.array(pbr.get("baseColorFactor", [1, 1, 1, 1.0])), pbr.get("metallicFactor", 1.0), pbr.get("roughnessFactor", 1.0)
@@ -425,7 +575,7 @@ def one(folder, name, out, work):
         if "metallicRoughnessTexture" in pbr:
             px = mean(pbr["metallicRoughnessTexture"])[1]
             rough, metal = rough * float(px[:, 1].mean()), metal * float(px[:, 2].mean())
-        looks[m["name"]] = dict(rgba=rgba, metal=metal, rough=rough, img=img if m["name"].startswith(CALCA) or rotulo(m["name"]) else None)
+        looks[m["name"]] = dict(rgba=rgba, metal=metal, rough=rough, img=img if m["name"].startswith(CALCA) or rotulo(m["name"]) or (camo and m["name"] in CAMUFLAJE) else None)
 
     wrapped = wrap_of(doc, cfg["rotulo"]) if "rotulo" in cfg else None
     if wrapped:
@@ -438,10 +588,17 @@ def one(folder, name, out, work):
     enamel = looks[PINTURA[0] if PINTURA[0] in looks else MADERA]["rgba"][:3]
     src["esmalte"] = "".join(f"{round(float(c) * 255):02x}" for c in cv.encoded(enamel))
     src["sin_esmalte"] = "Esmalte" not in looks
-    lettered = list(RECUBRE) if wrapped else [m for m in looks if rotulo(m)]
+    lettered = list(RECUBRE) if wrapped else list(CAMUFLAJE) if camo else [m for m in looks if rotulo(m)]
     drawn = set()
 
+    # Lo que se arrastra lleva sus colores, no los que se elijan para el coche.
+    plain_part = part and not split.parts[part - 1]["pintado"] and not lettered
+
     def kind_of(material, front):
+        if material == "_chapa":
+            return "pintura"
+        if plain_part and material.startswith((*PINTURA, "Techo")):
+            return "resto"
         if lettered and (material in lettered or material == "Techo"):
             return "pintura"
         if material == "Luz_taxi":
@@ -459,9 +616,11 @@ def one(folder, name, out, work):
         return "resto"
 
     def wheel_of(ob):
+        if big:
+            return split.wheel.get(ob.name)
         while ob:
             # En una camioneta, `Rueda_delantera` es un adorno; las suyas van por ejes.
-            if re.fullmatch(r"Rueda_Eje_\d_[ID]", ob.name) if axles else ob.name in RUEDAS:
+            if re.fullmatch(r"Rueda_Eje_\d_[ID]", ob.name) if axles else (RUEDA_ESPANA.fullmatch(ob.name) if src["espana"] else ob.name in RUEDAS):
                 return ob.name
             ob = ob.parent
         return None
@@ -469,16 +628,27 @@ def one(folder, name, out, work):
     # Todo en una lista de triángulos: sitio, normal, UV y material, por rueda o carrocería.
     soup = {}
     for ob in bpy.data.objects:
+        if src["espana"] and ENCHUFE.match(ob.name):
+            continue
         # Lo guardado o plegado viene encogido a nada.
-        if ob.type != "MESH" or not len(ob.data.polygons) or abs(ob.matrix_world.determinant()) < 1e-12:
+        if ob.type != "MESH" or not len(ob.data.polygons) or abs(ob.matrix_world.determinant()) < 1e-9:
             continue
         pos, nor, uv, mats = cv.corners(ob, ob.data, Matrix.Identity(4))
         names = np.array([s.material.name for s in ob.material_slots])
+        lit = np.char.startswith(names[mats].astype(str), APAGADO[0]) | np.char.startswith(names[mats].astype(str), APAGADO[1])
+        if lit.any():
+            pos, nor, uv, mats = (a[~lit] for a in (pos, nor, uv, mats))
+        if big and not (part == 0 and ob.name in split.kind):
+            mine = split.mine(ob.name, part, pos)
+            pos, nor, uv, mats = (a[mine] for a in (pos, nor, uv, mats))
+        if not len(pos):
+            continue
         # El dorsal del Ferrari 250 viene del revés por la derecha.
         u, side = uv - uv[:, :1], names[mats] == "Grafica_Dorsal"
         mirrored = side & (u[:, 1, 0] * u[:, 2, 1] < u[:, 1, 1] * u[:, 2, 0])
         uv[mirrored, :, 0] = 1 - uv[mirrored, :, 0]
-        soup.setdefault(wheel_of(ob) or "carroceria", []).append((pos, nor, uv, names[mats]))
+        aside = split.kind.get(ob.name) if big else None
+        soup.setdefault(aside[1] if aside else wheel_of(ob) or "carroceria", []).append((pos, nor, uv, names[mats]))
     soup = {k: tuple(np.concatenate(a) for a in zip(*v)) for k, v in soup.items()}
     if name == "camion_pegaso_cisterna":
         looks["Deposito"] = looks["Satin"]
@@ -558,10 +728,22 @@ def one(folder, name, out, work):
             sel = mat == m
             one = tuple(a[sel] for a in part[:3])
             if ratio < 0.98 and sel.sum() > 60 and not m.startswith((*CALCA, *FARO, *VINILO, "Reflector", *ENTEROS.get(name, ()))):
-                one = cv.simplify(one, ratio, wrapped is not None and m in RECUBRE)
+                one = cv.simplify(one, ratio, (wrapped is not None and m in RECUBRE) or (camo and m in CAMUFLAJE))
             out.append((*one, np.full(len(one[0]), m)))
         return tuple(np.concatenate(a) for a in zip(*out))
 
+    if big:
+        if not part:
+            store["orugas"] = conjunto.orugas(split, soup, looks, lighten, bpy.data.objects)
+            store["fuelles"] = conjunto.fuelles(split, soup, looks)
+        soup = {k: v for k, v in soup.items() if k == "carroceria" or k in split.wheel.values()}
+        wheels_n = len(soup) - 1
+        if not wheels_n:
+            # `convierte.py` pide ruedas: dos dados escondidos dentro del vehículo.
+            lo, hi = soup["carroceria"][0].reshape(-1, 3).min(axis=0), soup["carroceria"][0].reshape(-1, 3).max(axis=0)
+            for side, y in (("I", -0.1), ("D", 0.1)):
+                soup[f"Rueda_fantasma_{side}"] = conjunto.dado([(lo[0] + hi[0]) / 2, y, lo[2] + 0.3 * (hi[2] - lo[2])], soup["carroceria"][3][0])
+        budget = budget | dict(rueda=int(min(budget["rueda"], max(900, 60000 / max(wheels_n, 1)))))
     body = soup["carroceria"]
     glass = np.isin(body[3], sorted(clear))
     # Un dibujo pegado no tapa el panel de detrás: alrededor de las letras es transparente.
@@ -584,9 +766,16 @@ def one(folder, name, out, work):
     # sitios solo interesa dónde están.
     spot = {k: (w[0].reshape(-1, 3).min(axis=0) + w[0].reshape(-1, 3).max(axis=0)) / 2 for k, w in soup.items() if k != "carroceria"}
     double = {f"Rueda_{e['nombre']}_{s}" for e in src.get("ejes", []) if e.get("gemelas") for s in "ID"}
-    if rides and len({round(p[0], 2) for p in spot.values()}) > 1:
+    high = {k: float(np.ptp(soup[k][0][..., 2])) for k in spot}
+    if src["espana"] and not rides and not big:
+        # Una carretilla: las de delante, mayores que las de atrás.
+        first = high[min(spot, key=lambda k: spot[k][0])]
+        double |= {k for k in spot if abs(high[k] / first - 1) > 0.05}
+    if big:
+        double = split.second & set(spot)
+    elif rides and len({round(p[0], 2) for p in spot.values()}) > 1:
         double = {k for k, p in spot.items() if p[0] > 0}
-    right = lambda names: min(names, key=lambda k: (round(spot[k][0], 2), -spot[k][1]))
+    right = lambda names: min(names, key=lambda k: (spot[k][1] < -0.05, round(spot[k][0], 2), -spot[k][1]))
     chosen = {right(set(spot) - double)} | ({right(double & set(spot))} if double & set(spot) else set())
     # Mirando a −X, la derecha es +Y. La que va sola en el centro vale por las dos.
     assert all(spot[k][1] > -0.05 for k in chosen), f"rueda del lado que no es: {chosen}"
@@ -594,7 +783,12 @@ def one(folder, name, out, work):
     for k, w in soup.items():
         if k != "carroceria":
             wheels[k] = lighten(turned(w, seen(w[0], tree(w[0]), above + below, np.ones(len(w[0]), bool), True)), budget["rueda"]) if k in chosen else w
-    print(f"## {name}: de {len(body[0])} triángulos se ven {(outside != 0).sum()} por fuera, {(inside != 0).sum()} por las lunas y {(under != 0).sum()} por debajo; quedan {[len(p[0]) for p in parts]} y {[len(wheels[k][0]) for k in chosen]} de rueda")
+    if not np.isin([kind_of(m, True) for m in np.unique(shell[3])], "pintura").any():
+        # Sin chapa que pintar: una mota, que `convierte.py` la pide.
+        looks["_chapa"] = dict(rgba=np.array([*enamel, 1.0]), metal=0.3, rough=0.3, img=None)
+        mote = shell[0][0, 0] + np.array([[[0, 0, 0], [1e-3, 0, 0], [0, 1e-3, 0]]])
+        shell = tuple(np.concatenate([a, b.astype(a.dtype) if a.dtype.kind == "f" else b]) for a, b in zip(shell, (mote, np.tile([0.0, 0.0, 1.0], (1, 3, 1)), np.zeros((1, 3, 2)), np.array(["_chapa"]))))
+    print(f"## {label}: de {len(body[0])} triángulos se ven {(outside != 0).sum()} por fuera, {(inside != 0).sum()} por las lunas y {(under != 0).sum()} por debajo; quedan {[len(p[0]) for p in parts]} y {[len(wheels[k][0]) for k in chosen]} de rueda")
 
     area = {}
     for pos, _, _, mat in [shell, *(wheels[k] for k in chosen)]:
@@ -612,13 +806,13 @@ def one(folder, name, out, work):
         bpy.data.objects.remove(ob)
     made, plain = {}, {}
     sheet = np.ones((LAMINA, LAMINA, 4), np.float32)
-    places = {m: (0, 0, LAMINA, LAMINA - LISO) if wrapped else ROTULOS[rotulo(m)] for m in lettered}
-    for m in lettered[:1] if wrapped else lettered:
+    places = {m: (0, 0, LAMINA, LAMINA - LISO) if wrapped or camo else ROTULOS[rotulo(m)] for m in lettered}
+    for m in lettered[:1] if wrapped or camo else lettered:
         x, y, w, h = places[m]
         # Un borde repetido, para que de lejos no se mezcle con el de al lado.
         sheet[y:y + h, x:x + w] = np.pad(cv.pixels(wrapped["lamina"] if wrapped else looks[m]["img"], (w - 8, h - 8)), ((4, 4), (4, 4), (0, 0)), "edge")
-    for i, m in enumerate(m for m in looks if m.startswith(PINTURA) or m == "Techo"):
-        x, y = (i * LISO, LAMINA - LISO) if wrapped else (LISOS[0] + i % 4 * LISO, LISOS[1] + i // 4 * LISO)
+    for i, m in enumerate(m for m in looks if (m.startswith(PINTURA) or m == "Techo") and not (camo and m in lettered)):
+        x, y = (i * LISO, LAMINA - LISO) if wrapped or camo else (LISOS[0] + i % 4 * LISO, LISOS[1] + i // 4 * LISO)
         sheet[y:y + LISO, x:x + LISO, :3] = cv.encoded(looks[m]["rgba"][:3])
         plain[m] = ((x + LISO / 2) / LAMINA, (y + LISO / 2) / LAMINA)
     if lettered:
@@ -683,19 +877,60 @@ def one(folder, name, out, work):
         build("sirena", tuple(a[lamps] for a in shell))
     build("carroceria", tuple(a[~lamps] for a in shell))
     for k, w in wheels.items():
-        build(k.lower().replace("rueda", "rueda2", 1) if k in double else "rueda_" + k.lower(), w)
+        build("rueda2_" + k.lower() if big and k in double else k.lower().replace("rueda", "rueda2", 1) if k in double else "rueda_" + k.lower(), w)
     work.mkdir(parents=True, exist_ok=True)
-    blend = work / f"{name}.blend"
+    blend = work / f"{label.replace('/', '-')}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), copy=True)
 
-    game = lambda p: [round(float(p[1]) * scale, 3), round(float(p[2]) * scale + cv.GROUND_Y, 3), round(float(p[0] - middle) * scale, 3)]
-    dest = out / name
+    # Un sidecar o una rueda de más a un lado mueven el centro.
+    aside = float(np.mean([p[1] for p in spot.values()]))
+    aside = aside if abs(aside) > 0.02 else 0.0
+    game = lambda p: [round(float(p[1] - aside) * scale, 3), round(float(p[2]) * scale + cv.GROUND_Y, 3), round(float(p[0] - middle) * scale, 3)]
+    dest = out / label
+    setup = dict(own=True, scale=scale, wheels=len(wheels), paint="tal cual" if lettered else None, atlas=1024) | (dict(floor=0.0) if big else {})
+    if big:
+        full = shell[0].reshape(-1, 3)
+        store.setdefault("partes", []).append(dict(medio=float(middle), lado=aside, caja=(full.min(axis=0), full.max(axis=0)), ruedas=[split.box[w] for w in split.wheels(part)]))
+        store["corte"] = split.parts
+    if part:
+        cv.convert(label, setup, blend, out)
+        (dest / "ficha.toml").unlink()
+        return
 
     def finish(seat):
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "ficha.toml").write_text(ficha(cfg, src, seat))
-        cv.convert(name, dict(own=True, scale=scale, wheels=len(wheels), paint="tal cual" if lettered else None, atlas=1024), blend, out)
+        if rides and src["espana"]:
+            (dest / "conduccion.toml").write_text(conduccion(cfg))
+        cv.convert(name, setup, blend, out)
 
+    spot_of = lambda what: next((k for k in PUNTOS[what] if k in nodes), None)
+    if src["espana"]:
+        # La cadera de quien va sentado, medida desde los ojos: unas series dan la cadera y otras el asiento.
+        key = next((k for k in (f"Pelvis_{src['codigo']}_D01",) if k in nodes), None) or spot_of("cadera")
+        sit = list(nodes[key]) if key else [0, 0, 0]
+        if key and "Pelvis" not in key:
+            eyes = nodes.get(spot_of("ojos"))
+            sit[2] += min(max(eyes[2] - sit[2] - TORSO, 0), 0.1) if eyes else 0.08
+    if name in SIN_CONDUCTOR or (big and not rides and sit[2] < 0.3):
+        return finish({})
+    if rides and big:
+        # Se lleva a pie, empujando: la cadera, a su altura y detrás de los mangos.
+        grips = [nodes[k] for k in ("Mano_mango_I", "Mano_mango_D") if k in nodes]
+        behind = max(shell[0][..., 0].max(), 0) + 0.3
+        grips = grips or [[behind - 0.36, y, 1.0] for y in (-0.24, 0.24)]
+        return finish(dict(cadera=game([behind + 0.1, 0, 0.93]), pies=[game([behind + 0.1 + x, y, 0.0]) for x, y in ((-0.18, -0.1), (0.18, 0.1))], sentado=False, manos=[game(p) for p in grips]))
+    if rides and src["espana"]:
+        feet, hands = spot_of("pie"), spot_of("mano")
+        # La de Correos y los históricos no dicen dónde van los pies.
+        feet = [nodes[feet], nodes[DERECHO[feet]]] if feet else [[sit[0] - 0.42, sit[1] + y, sit[2] - 0.45] for y in (-0.14, 0.14)]
+        if not hands and "Manillar" in nodes:
+            bar = nodes["Manillar"]
+            reach = max(bar[0], sit[0] - 0.55)
+            hands = [[reach, bar[1] + y, max(bar[2], sit[2] + 0.12)] for y in (-0.27, 0.27)]
+        else:
+            hands = [nodes[hands], nodes[DERECHO[hands]]]
+        return finish(dict(cadera=game(sit), pies=[game(p) for p in feet], sentado=True, manos=[game(p) for p in hands]))
     if rides:
         seat = dict(cadera=game(nodes["IK_Pelvis"]), pies=[game(nodes["IK_Pie_I"]), game(nodes["IK_Pie_D"])], sentado=nodes["IK_Pelvis"][2] - nodes["IK_Pie_I"][2] < 0.85)
         if "IK_Mano_I" in nodes:
@@ -710,6 +945,15 @@ def one(folder, name, out, work):
         points.update({k: nodes[k] for k in ("Volante", "Conductor")})
         points["Pie_Freno"] = [nodes["Freno"][0] + 0.08, nodes["Freno"][1], nodes["Freno"][2] - 0.12]
         axes["Volante"] = src["nodos"]["Volante"]["eje"]
+    if src["espana"]:
+        points["Conductor"] = sit
+        # La tapabaches y la Bobcat van con palancas: las manos, a su altura.
+        points["Volante"] = nodes.get(spot_of("volante")) or [sit[0] - 0.42, sit[1], sit[2] + 0.2]
+        axes.setdefault("Volante", [0.891, 0.454, 0.0])
+        if "Pie_Freno" in nodes or "Pie_D01I" in nodes:
+            points["Pie_Freno"] = nodes.get("Pie_Freno") or nodes["Pie_D01I"]
+        elif "Freno" in nodes:
+            points["Pie_Freno"] = [nodes["Freno"][0] + 0.08, nodes["Freno"][1], nodes["Freno"][2] - 0.12]
     axes.update({p["nombre"]: p.get("eje") for p in src.get("pivotes", [])})
     axes.update({k: v.get("eje") for k, v in src.get("mecanismos", {}).items()})
     if isinstance(src.get("acceso"), list):
@@ -718,7 +962,8 @@ def one(folder, name, out, work):
         points["Pelvis_DI"] = min((a["cadera"] for a in src["acceso"]), key=lambda c: (abs(c[1] - nodes["Volante"][1]) > 0.15, c[0]))
     hip = next(points[k] for k in ("Pelvis_DI", "Conductor") if k in points)
     ax, ay = axes["Volante"][0], axes["Volante"][1]
-    rim = wheel_size(glb_bounds(doc, "Volante_partes")) * scale
+    rim = next((b for k in PUNTOS["volante"] for b in (glb_bounds(doc, k + "_partes"), glb_bounds(doc, k)) if b), None)
+    rim = (wheel_size(rim) if rim else 0.18) * scale
     foot = points.get("Pie_Freno")
     if foot is None:
         pedal = glb_bounds(doc, "Pedal_freno_partes")
@@ -759,6 +1004,12 @@ def wrap_of(doc, code):
 
 def measures(folder):
     """Largo, ancho y alto con todo puesto, si la ficha los trae; si no, los de catálogo."""
+    code = folder.name.split("_")[0]
+    if code in ESPANA:
+        file = folder.parents[1] / "Vistas" / "medidas.json"
+        sizes = json.loads(file.read_text()) if file.exists() else {}
+        if code in sizes:
+            return dict(zip(("largo", "ancho", "alto"), sizes[code]["x_y_z_m"]))
     src = json.loads((folder / "Ficha.json").read_text())
     levels = src.get("niveles", {})
     if any("Remolque" in k for k in src.get("nodos", {})):
@@ -777,6 +1028,8 @@ def limits(folder):
 
 def shrink(folder):
     """Escala: 1, o lo justo para que quepa uno que se pasa por muy poco."""
+    if folder.name.split("_")[0] in GRANDES:
+        return 1.0
     size = measures(folder)
     over = max((size[k] / top for k, (_, top) in limits(folder).items() if k in size), default=1)
     return 0.998 / over if 1 < over <= 1 + ENCOGE else 1.0
@@ -784,7 +1037,7 @@ def shrink(folder):
 
 def glb_bounds(doc, name):
     """Caja de una pieza en sus propios ejes (Y arriba), o nada si no está."""
-    node = next((n for n in doc["nodes"] if n.get("name") == name and "mesh" in n), None)
+    node = next((n for n in doc["nodes"] if re.fullmatch(name + r"(_\d+)?", n.get("name", "")) and "mesh" in n), None)
     if node is None:
         return None
     acc = [doc["accessors"][p["attributes"]["POSITION"]] for p in doc["meshes"][node["mesh"]]["primitives"]]
@@ -804,7 +1057,7 @@ def main():
 
     cli = argparse.ArgumentParser(prog="colecciones.py")
     cli.add_argument("coleccion", type=Path)
-    cli.add_argument("--salida", type=Path, default=Path("coches/listos"))
+    cli.add_argument("--salida", type=Path, default=HERE.parent / "listos")
     cli.add_argument("--solo", nargs="*", default=[])
     cli.add_argument("--a-la-vez", type=int, default=4)
     cli.add_argument("--trabajo", type=Path, default=Path(".cache/coches-colecciones"))
@@ -816,7 +1069,7 @@ def main():
         if key not in COCHES or (a.solo and COCHES[key][0] not in a.solo):
             continue
         name, size, scale = COCHES[key][0], measures(file.parent), shrink(file.parent)
-        wrong = [f"{size[k]:.2f} m de {k}" for k, (lo, hi) in limits(file.parent).items() if k in size and not lo <= size[k] * scale <= hi]
+        wrong = [f"{size[k]:.2f} m de {k}" for k, (lo, hi) in limits(file.parent).items() if key not in GRANDES and k in size and not lo <= size[k] * scale <= hi]
         if wrong:
             print(f"-- {name}: aparte, mide {' y '.join(wrong)}")
         elif (a.salida / name).exists() and not a.rehacer:
@@ -845,6 +1098,14 @@ if __name__ == "__main__":
     if "--uno" in sys.argv:
         sys.path.insert(0, str(HERE))
         folder, name, out, work = sys.argv[sys.argv.index("--uno") + 1:]
-        one(Path(folder), name, Path(out), Path(work))
+        big = GRANDES.get(Path(folder).name.split("_")[0])
+        store = {}
+        for part in range(1 + (len(big["partes"].split()) if big else 0)):
+            one(Path(folder), name, Path(out), Path(work), part, store)
+        if big:
+            import conjunto
+            import convierte
+
+            conjunto.escribe(Path(out) / name, big, store["corte"], store["partes"], store, convierte)
     else:
         main()

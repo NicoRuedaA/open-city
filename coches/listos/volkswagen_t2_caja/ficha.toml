@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Volkswagen T2 de caja"
+conduce_como = "todoterreno"
+etiquetas = ["viejo", "historico", "trabajo", "camioneta"]
+frecuencia = 2
+colores = ["#f19039", "crema"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Volkswagen T2b Pritschenwagen, 1977"
+
+[conductor]
+cadera = [-0.437, 0.351, -1.212]
+espalda = 0.22
+techo = 1.026
+volante = [-0.437, 0.458, -1.503]
+radio_volante = 0.186
+subida_volante = [0.0, 0.102, -0.155]
+pedales = [0.101, -1.768]

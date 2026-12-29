@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Encofradora de bordillos Wirtgen"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra", "orugas"]
+frecuencia = 0
+colores = ["#e0e2da"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Wirtgen SP 25i · molde lateral"
+
+[conductor]
+cadera = [0.41, 1.808, 0.084]
+espalda = 0.22
+techo = 2.993
+volante = [0.41, 2.008, -0.336]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [1.528, -0.536]

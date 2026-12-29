@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SEAT Ateca"
+conduce_como = "todoterreno"
+etiquetas = ["familiar"]
+frecuencia = 7
+colores = ["#c66523", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SEAT Ateca, 2017"
+
+[conductor]
+cadera = [-0.417, -0.067, 0.075]
+espalda = 0.22
+techo = 0.776
+volante = [-0.417, 0.22, -0.446]
+radio_volante = 0.187
+subida_volante = [0.0, 0.167, -0.085]
+pedales = [-0.299, -0.659]

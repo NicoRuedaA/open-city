@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Minicargadora Bobcat"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#edece5"]
+punta_kmh = 12
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bobcat S450"
+
+[conductor]
+cadera = [0.0, 0.582, 0.403]
+espalda = 0.22
+techo = 1.09
+volante = [0.0, 0.782, -0.017]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [0.302, -0.217]

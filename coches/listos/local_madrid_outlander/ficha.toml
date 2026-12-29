@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Policía Municipal de Madrid"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "local", "madrid", "normal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mitsubishi Outlander PHEV · PHEV Motion · 2019"
+
+[conductor]
+cadera = [-0.408, -0.067, 0.029]
+espalda = 0.22
+techo = 0.863
+volante = [-0.408, 0.22, -0.492]
+radio_volante = 0.185
+subida_volante = [0.0, 0.165, -0.084]
+pedales = [-0.299, -0.705]

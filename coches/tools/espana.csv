@@ -1,0 +1,262 @@
+codigo,carpeta,nombre,clase,frecuencia,punta_kmh,etiquetas,colores
+13,triciclo_bonet,Triciclo Bonet de 1890,patinete,1,25,historico viejo,
+14,cuadriciclo_clement,Cuadriciclo Clément de 1900,patinete,1,35,historico viejo,
+A01,moto_vespa_px_200_time_2000,Vespa PX 200 Time 2000,patinete,3,100,moto scooter,
+A02,moto_yamaha_xv_250_virago_s,Yamaha XV 250 Virago S,patinete,3,135,moto custom,
+A03,moto_suzuki_gz_250_marauder,Suzuki GZ 250 Marauder,patinete,3,135,moto custom,
+A04,moto_honda_cbr_900_rr_fireblade_sc44,Honda CBR 900 RR FireBlade SC44,patinete,3,255,moto deportiva rapido,
+A05,moto_yamaha_yzf_r6,Yamaha YZF-R6,patinete,3,255,moto deportiva rapido,
+A06,moto_gas_gas_enducross_ec_250,Gas Gas Enducross EC 250,patinete,3,135,moto enduro,
+A07,moto_honda_sj_100_bali_ex,Honda SJ 100 Bali EX,patinete,3,100,moto scooter,
+A08,moto_honda_cb_500,Honda CB 500,patinete,3,185,moto carretera,
+A09,moto_yamaha_xt_600_e,Yamaha XT 600 E,patinete,3,155,moto trail,
+A10,moto_yamaha_fzs_600_fazer,Yamaha FZS 600 Fazer,patinete,3,220,moto carretera rapido,
+A11,moto_yamaha_xc_125_f_cygnus_f,Yamaha XC 125 F Cygnus F,patinete,3,110,moto scooter,
+A12,moto_aprilia_pegaso_650,Aprilia Pegaso 650,patinete,3,170,moto trail,
+A13,moto_honda_fes_250_foresight,Honda FES 250 Foresight,patinete,3,135,moto scooter,
+A14,moto_honda_nt_650_v_deauville,Honda NT 650 V Deauville,patinete,3,185,moto turismo,
+A15,moto_yamaha_yp_250_d_majesty_dx,Yamaha YP 250 D Majesty DX,patinete,3,135,moto scooter,
+A16,moto_honda_cmx_250_c_rebel,Honda CMX 250 C Rebel,patinete,3,135,moto custom,
+A17,moto_honda_vt_750_c2_shadow,Honda VT 750 C2 Shadow,patinete,3,170,moto custom,
+A18,moto_yamaha_xvs_650_a_drag_star_classic,Yamaha XVS 650 A Drag Star Classic,patinete,3,155,moto custom,
+A19,moto_yamaha_yzf_r1,Yamaha YZF-R1,patinete,3,255,moto deportiva rapido,
+A20,moto_harley_davidson_xlh_883_sportster,Harley-Davidson XLH 883 Sportster,patinete,3,170,moto custom,
+A21,moto_aprilia_rs_125,Aprilia RS 125,patinete,3,155,moto deportiva,
+AG02,agricola_tractor,Tractor Antonio Carraro,utilitario,0,40,trabajo agricola,
+AG28,agricola_telescopica,Manipuladora agrícola Bobcat,todoterreno,0,40,trabajo agricola,
+AG30,agricola_corvus,Todoterreno agrícola Corvus,todoterreno,0,65,trabajo agricola,
+AP01,aeropuerto_remolcador,Remolcador de aviones con barra,camion,0,30,trabajo aeropuerto,
+AP02,aeropuerto_remolcador_phoenix,Remolcador de aviones Goldhofer,camion,0,30,trabajo aeropuerto,
+AP04,aeropuerto_cinta,Cinta de equipajes,camion,0,30,trabajo aeropuerto,
+AP06,aeropuerto_catering,Camión de comidas de avión,camion,0,60,trabajo aeropuerto,
+AP07,aeropuerto_cisterna,Cisterna de combustible de avión,camion,0,60,trabajo aeropuerto,
+AP08,aeropuerto_deshielo,Camión de deshielo de aviones,camion,0,60,trabajo aeropuerto,
+AP10,aeropuerto_sigame,Dacia Duster «Sígame» de aeropuerto,todoterreno,0,,trabajo aeropuerto,
+AP11,aeropuerto_asistencia,Camión elevador de pasajeros,camion,0,60,trabajo aeropuerto,
+AP12,aeropuerto_agua,Camión de agua potable de avión,camion,0,30,trabajo aeropuerto,
+BI01,bici_triban,Bicicleta de carretera Triban,patinete,2,35,bicicleta,
+BI02,bici_orbea,Bicicleta de montaña Orbea Alma,patinete,2,30,bicicleta,
+BI03,bici_bh_bolero,Bicicleta BH Bolero,patinete,2,25,bicicleta,
+BI04,bici_brompton,Bicicleta plegable Brompton,patinete,2,25,bicicleta,
+BI05,bici_gazelle,Bicicleta eléctrica Gazelle,patinete,2,25,bicicleta,
+BI06,bici_urban_arrow,Bicicleta de carga Urban Arrow,patinete,2,25,bicicleta,
+BI07,bici_bicimad,Bicicleta de BiciMAD,patinete,2,25,bicicleta madrid,
+BI08,bici_bmx,BMX Wethepeople Arcade,patinete,1,25,bicicleta,
+BI09,quad_yamaha,Quad Yamaha YFM700R,patinete,1,110,quad,
+BI10,quad_can_am,Quad Can-Am Outlander,patinete,1,100,quad,
+BI11,buggy_polaris,Buggy Polaris RZR,todoterreno,0,125,buggy,
+BI12,kart_sodi,Kart Sodi RT10,patinete,0,70,kart,
+BI13,coche_golf,Coche de golf Club Car,utilitario,0,25,golf,
+BI14,triciclo_van_raam,Triciclo de paseo Van Raam,patinete,0,15,bicicleta,
+BU01,autobus_karsan_jest,Microbús Karsan e-JEST,camion,2,70,trabajo autobus,
+BU02,autobus_unvi_s20,Minibús UNVI S20,camion,2,100,trabajo autobus,
+BU04,autobus_karsan_atak,Autobús Karsan e-ATAK,camion,2,70,trabajo autobus,
+BU05,autobus_torsus,Autobús todoterreno Torsus Praetorian,camion,0,100,trabajo autobus,
+BU08,autobus_castrosua,Autobús urbano Castrosua New City,camion,3,70,trabajo autobus,
+CP01,camper_volkswagen_t2,Volkswagen T2 Westfalia,todoterreno,1,105,camper viejo historico,
+CP02,camper_volkswagen_t3,Volkswagen T3 Westfalia Joker,todoterreno,1,115,camper viejo,
+CP03,camper_marco_polo_bremer,Mercedes-Benz Marco Polo Bremer,camion,1,120,camper viejo,
+CP04,camper_california_t4,Volkswagen California T4,todoterreno,1,,camper,
+CP05,camper_viano_marco_polo,Mercedes-Benz Viano Marco Polo,todoterreno,1,,camper,blanco gris
+CP06,camper_citroen_jumper,Citroën Jumper camper,camion,1,140,camper,blanco
+CP07,camper_man_tge,MAN TGE 4×4 camper,camion,1,140,camper,blanco
+CP08,camper_grand_california,Volkswagen Grand California,camion,1,140,camper,
+CP09,camper_california_61,Volkswagen California 6.1 Ocean,todoterreno,2,,camper,
+CP10,camper_iveco_daily,Iveco Daily camper,camion,1,130,camper,blanco
+CP11,camper_nissan_nv300,Nissan NV300 camper,todoterreno,1,,camper,blanco gris
+CP12,camper_caddy_california,Volkswagen Caddy California,todoterreno,2,,camper,blanco gris
+CP13,camper_renault_trafic,Renault Trafic SpaceNomad,todoterreno,1,,camper,blanco gris
+CP14,camper_toyota_proace,Toyota Proace camper,todoterreno,1,,camper,blanco gris
+CP15,camper_peugeot_traveller,Peugeot Traveller camper,todoterreno,1,,camper,blanco gris
+CP16,camper_ford_nugget,Ford Transit Custom Nugget,camion,1,150,camper,blanco gris
+CP17,camper_mercedes_eqv,Mercedes-Benz EQV camper,todoterreno,1,,camper,blanco gris
+CP18,camper_ford_courier,Ford Tourneo Courier camper,todoterreno,1,,camper,blanco gris
+CP19,camper_benivan,Benimar Benivan,camion,1,140,camper,blanco
+CP20,camper_hymer,Hymer Grand Canyon S,camion,1,140,camper,
+DP05,volkswagen_golf_gti,Volkswagen Golf GTI,deportivo,4,,rapido,blanco negro
+DP07,honda_civic_type_r,Honda Civic Type R,deportivo,2,,rapido,blanco negro
+DP11,audi_tt_rs,Audi TT RS,deportivo,2,,rapido lujo,blanco negro
+DP16,hispano_suiza_carmen,Hispano Suiza Carmen,deportivo,1,,rapido lujo,
+EC02,ford_aspire,Ford Aspire,utilitario,3,,,blanco rojo
+F02,renault_kangoo,Renault Kangoo,todoterreno,8,,familiar,blanco gris azul
+F05,nissan_vanette,Nissan Vanette,todoterreno,4,,trabajo,blanco
+F06,ford_transit,Ford Transit,camion,5,135,trabajo furgoneta,blanco
+F07,volkswagen_transporter,Volkswagen Transporter T4,todoterreno,5,,trabajo,blanco azul
+F08,mercedes_vito,Mercedes-Benz Vito,todoterreno,6,,trabajo,blanco gris
+F09,renault_trafic,Renault Trafic,todoterreno,4,,trabajo viejo,blanco
+F10,nissan_trade,Nissan Trade,todoterreno,4,,trabajo viejo,blanco
+F11,fiat_ducato,Fiat Ducato,camion,5,130,trabajo furgoneta,blanco
+F12,iveco_daily,Iveco Daily,camion,5,130,trabajo furgoneta,blanco
+FO01,forestal_hilux,Toyota Hilux de patrulla forestal,todoterreno,1,,trabajo forestal,-
+FO02,forestal_terrano,Nissan Terrano II forestal,todoterreno,1,,trabajo forestal,-
+FO03,forestal_l200,Mitsubishi L200 forestal,todoterreno,1,,trabajo forestal,-
+FO04,forestal_duster,Dacia Duster de vigilancia forestal,todoterreno,1,,trabajo forestal,-
+FO05,forestal_jimny,Suzuki Jimny de guardas forestales,todoterreno,1,,trabajo forestal,-
+FO06,forestal_land_cruiser_corto,Toyota Land Cruiser corto de ribera,todoterreno,1,,trabajo forestal,-
+FO07,seprona_land_cruiser,Toyota Land Cruiser del SEPRONA,todoterreno,1,,trabajo forestal seprona,-
+FO08,forestal_ranger,Ford Ranger de primera intervención,todoterreno,1,,trabajo forestal,-
+FO10,camion_bomberos_midlum,Renault Midlum de bomberos forestales,camion,1,,trabajo bomberos,
+FO12,puesto_mando_sprinter,Puesto de mando avanzado,camion,1,130,trabajo emergencias,-
+FO15,evacuacion_pathfinder,Nissan Pathfinder de evacuación,todoterreno,1,,trabajo emergencias,-
+FO16,emergencias_amarok,Volkswagen Amarok de emergencias,todoterreno,1,,trabajo emergencias,-
+GR04,grua_movano,Grúa Opel Movano con coche,camion,2,110,trabajo grua,
+GR05,grua_iveco,Grúa Iveco de plataforma con coche,camion,2,100,trabajo grua,
+GR08,grua_pesada,Grúa pesada de auxilio,camion,1,90,trabajo grua,
+LV01,limpieza_goupil,Goupil G4 de limpieza,utilitario,1,50,trabajo limpieza,
+LV03,limpieza_porter,Piaggio Porter de limpieza,todoterreno,2,100,trabajo limpieza,
+LV04,camion_limpieza_grua,Camión de limpieza con grúa,camion,1,,trabajo limpieza,
+LV05,barredora_swingo,Barredora Schmidt Swingo,utilitario,1,40,trabajo limpieza,
+LV06,barredora_citycat,Barredora Bucher CityCat,utilitario,1,40,trabajo limpieza,
+LV07,barredora_tenax,Barredora eléctrica Tenax,utilitario,1,30,trabajo limpieza,
+LV08,barredora_dulevo,Barredora Dulevo 6000,camion,1,50,trabajo limpieza,
+LV09,limpieza_daily,Iveco Daily de limpieza a presión,camion,1,110,trabajo limpieza,
+LV10,camion_baldeo,Camión de baldeo Feniks,camion,1,80,trabajo limpieza,
+M01,moto_honda_sh_125i_scoopy,Honda SH 125i Scoopy,patinete,3,110,moto scooter,
+M02,moto_suzuki_uh_125_burgman,Suzuki UH 125 Burgman,patinete,3,110,moto scooter,
+M03,moto_yamaha_sr_250_special,Yamaha SR 250 Special,patinete,3,135,moto carretera,
+M04,moto_yamaha_x_max_250,Yamaha X-Max 250,patinete,3,135,moto scooter,
+M05,moto_yamaha_x_max_125,Yamaha X-Max 125,patinete,3,110,moto scooter,
+M06,moto_kymco_grand_dink_125,Kymco Grand Dink 125,patinete,3,110,moto scooter,
+M07,moto_piaggio_liberty_125_4t,Piaggio Liberty 125 4T,patinete,3,110,moto scooter,
+M08,moto_honda_cbr_600_f_f4,Honda CBR 600 F F4,patinete,3,240,moto deportiva rapido,
+M09,moto_honda_ses_125_dylan,Honda SES 125 Dylan,patinete,3,110,moto scooter,
+M10,moto_yamaha_cygnus_x_125,Yamaha Cygnus X 125,patinete,3,110,moto scooter,
+M11,moto_yamaha_fz6_s2_fazer,Yamaha FZ6 S2 Fazer,patinete,3,220,moto carretera rapido,
+M12,moto_kawasaki_z750,Kawasaki Z750,patinete,3,220,moto carretera rapido,
+M13,moto_suzuki_gsr_600,Suzuki GSR 600,patinete,3,220,moto carretera rapido,
+M14,moto_honda_ps_125i_passion,Honda PS 125i Passion,patinete,3,110,moto scooter,
+M15,moto_honda_sh_100_scoopy,Honda SH 100 Scoopy,patinete,3,100,moto scooter,
+M16,moto_honda_cb_600_f_hornet,Honda CB 600 F Hornet,patinete,3,220,moto carretera rapido,
+M17,moto_honda_sh_150_scoopy,Honda SH 150 Scoopy,patinete,3,135,moto scooter,
+M18,moto_vespa_lx_125,Vespa LX 125,patinete,3,110,moto scooter,
+M19,moto_yamaha_tmax_500,Yamaha TMAX 500,patinete,3,170,moto scooter,
+M20,moto_daelim_daystar_125,Daelim Daystar 125,patinete,3,110,moto custom,
+M21,moto_honda_cb_250_two_fifty,Honda CB 250 Two Fifty,patinete,3,135,moto carretera,
+M22,moto_honda_sh_75_scoopy,Honda SH 75 Scoopy,patinete,3,85,moto scooter,
+M23,moto_yamaha_majesty_125,Yamaha Majesty 125,patinete,3,110,moto scooter,
+M24,moto_suzuki_gs_500_e,Suzuki GS 500 E,patinete,3,185,moto carretera,
+M25,moto_suzuki_an_400_burgman,Suzuki AN 400 Burgman,patinete,3,155,moto scooter,
+M26,moto_vespa_px_200_e_iris,Vespa PX 200 E Iris,patinete,3,100,moto scooter,
+M27,moto_bmw_f_650_gs,BMW F 650 GS,patinete,3,170,moto trail,
+M28,moto_bmw_r_1200_gs,BMW R 1200 GS,patinete,3,205,moto trail,
+M29,moto_honda_sh_300i_scoopy,Honda SH 300i Scoopy,patinete,3,155,moto scooter,
+M30,moto_piaggio_x8_125,Piaggio X8 125,patinete,3,110,moto scooter,
+ME05,camion_mercadona_tgl,MAN TGL de Mercadona,camion,3,,trabajo supermercado,
+ME06,camion_mercadona_tgm,MAN TGM de Mercadona,camion,3,,trabajo supermercado,
+ME08,camion_mercadona_scania,Scania eléctrico de Mercadona,camion,3,,trabajo supermercado,
+ME10,furgon_mercadona_maxus,Maxus eléctrico de Mercadona,camion,3,100,trabajo supermercado,
+MI19,mina_motoniveladora,Motoniveladora de galería,camion,0,25,trabajo mina,
+MI21,mina_hormigonera,Hormigonera de mina,camion,0,25,trabajo mina,
+MI23,mina_personal,Transporte de mineros,camion,0,25,trabajo mina,
+MI24,mina_bomberos,Autobomba de mina,camion,0,25,trabajo mina bomberos,
+MI25,mina_ambulancia,Ambulancia de mina,camion,0,25,trabajo mina,
+MT01,militar_vamtac,URO VAMTAC,camion,0,135,militar,-
+MT02,militar_anibal,Santana Aníbal militar,todoterreno,0,130,militar,
+MT03,militar_neton,Netón MK2,todoterreno,0,130,militar,
+MT04,militar_falcata,Falcata,todoterreno,0,120,militar,
+MT05,militar_lince,Iveco Lince,camion,0,130,militar,
+MT06,militar_rg31,RG-31,camion,0,100,militar,
+MT07,militar_bmr,BMR 6×6,camion,0,100,militar,
+MT09,militar_centauro,Centauro 8×8,camion,0,100,militar,
+MT13,militar_vempar,Iveco VEMPAR,camion,0,90,militar,
+MU06,mudanzas_city_floh,Camión escalera de mudanzas Paus,camion,1,100,trabajo mudanzas,
+MU07,mudanzas_agilo,Camión escalera de mudanzas Böcker,camion,1,100,trabajo mudanzas,
+MU08,mudanzas_city_truck,Camión escalera de mudanzas grande,camion,1,90,trabajo mudanzas,
+N01,moto_motovespa_vespino_l,Motovespa Vespino L,patinete,1,45,moto ciclomotor viejo historico,
+N02,moto_motovespa_vespino_gl,Motovespa Vespino GL,patinete,1,45,moto ciclomotor viejo historico,
+N03,moto_motovespa_vespino_alx,Motovespa Vespino ALX,patinete,3,45,moto ciclomotor,
+N04,moto_piaggio_vespino_f_18_ae,Piaggio Vespino F-18 AE,patinete,3,45,moto ciclomotor,
+OC01,obra_balizamiento,Camión de balizamiento,camion,0,80,trabajo obra,
+OC08,obra_cuba_agua,Camión cuba de agua de obra,camion,1,80,trabajo obra,
+OC12,obra_cuba_riego,Camión de riego asfáltico,camion,1,80,trabajo obra,
+OC18,obra_pintarrayas,Máquina de pintar carreteras,todoterreno,0,15,trabajo obra,
+OC19,obra_hincapostes,Camión hincapostes,camion,0,80,trabajo obra,
+OC20,obra_baches,Máquina tapabaches JCB,camion,0,40,trabajo obra,
+OV03,obra_excavadora,Excavadora de ruedas Volvo,camion,0,35,trabajo obra,
+OV04,obra_bobcat,Minicargadora Bobcat,utilitario,0,12,trabajo obra,
+OV05,obra_dumper,Dúmper de obra AUSA,camion,0,25,trabajo obra,
+OV06,obra_portacontenedores,Camión portacontenedores de obra,camion,2,90,trabajo obra,
+OV08,obra_autohormigonera,Autohormigonera Carmix,camion,0,25,trabajo obra,
+OV10,obra_bomba_hormigon,Camión bomba de hormigón,camion,1,85,trabajo obra,
+OV11,obra_grua_liebherr,Grúa autopropulsada Liebherr,camion,0,80,trabajo obra,
+OV14,obra_manitou,Manipulador telescópico Manitou,camion,0,25,trabajo obra,
+OV15,obra_carretilla,Carretilla elevadora AUSA,utilitario,0,25,trabajo obra,
+OV16,obra_plataforma,Plataforma elevadora Haulotte,todoterreno,0,7,trabajo obra,
+P01,moto_piaggio_ciao_9t,Piaggio Ciao 9T,patinete,1,45,moto ciclomotor viejo historico,
+P02,moto_piaggio_boxer_primera_serie,Piaggio Boxer primera serie,patinete,1,45,moto ciclomotor viejo historico,
+P03,moto_piaggio_bravo_pv_50,Piaggio Bravo PV 50,patinete,3,45,moto ciclomotor,
+P04,moto_piaggio_si_50_variatore,Piaggio Sì 50 Variatore,patinete,3,45,moto ciclomotor,
+P05,moto_piaggio_grillo_50_v,Piaggio Grillo 50 V,patinete,3,45,moto ciclomotor,
+P06,moto_piaggio_sfera_75,Piaggio Sfera 75,patinete,3,85,moto scooter,
+P07,moto_piaggio_skipper_125,Piaggio Skipper 125,patinete,3,110,moto scooter,
+P08,moto_piaggio_typhoon_50,Piaggio Typhoon 50,patinete,3,45,moto scooter,
+P09,moto_piaggio_zip_50_disco,Piaggio Zip 50 Disco,patinete,3,45,moto scooter,
+P10,moto_piaggio_hexagon_lx_125,Piaggio Hexagon LX 125,patinete,3,110,moto scooter,
+P11,moto_piaggio_nrg_mc2_dd_50,Piaggio NRG MC2 DD 50,patinete,3,45,moto scooter,
+P12,moto_piaggio_free_50,Piaggio Free 50,patinete,3,45,moto scooter,
+PL01,mossos_arona,SEAT Arona de los Mossos,todoterreno,1,,policia mossos normal,-
+PL03,mossos_exeo,SEAT Exeo de los Mossos,berlina,1,,policia mossos normal,-
+PL06,mossos_kuga,Ford Kuga de los Mossos,todoterreno,1,,policia mossos normal,-
+PL07,ertzaintza_leon,SEAT León de la Ertzaintza,berlina,1,,policia ertzaintza normal,-
+PL08,ertzaintza_transporter,Furgoneta de la Ertzaintza,todoterreno,1,,policia ertzaintza pesado,-
+PL13,foral_land_cruiser,Land Cruiser de la Policía Foral,todoterreno,1,,policia foral alto,-
+PL14,moto_policia_kawasaki,Kawasaki 1400 GTR de la Policía Canaria,patinete,1,240,moto,
+PL17,local_barcelona_prius,Prius de la Guardia Urbana,berlina,1,,policia local barcelona normal,-
+PL19,moto_policia_bmw_c,BMW C evolution de Guàrdia Urbana de Barcelona,patinete,1,120,moto,
+PL20,moto_policia_bmw_rt,BMW R 1250 RT de la Guardia Civil,patinete,1,225,moto,
+R01,moto_benelli_velvet_125,Benelli Velvet 125,patinete,3,110,moto scooter,
+R02,moto_gilera_xr1_125,Gilera XR1 125,patinete,3,130,moto trail,
+R03,moto_guzzi_california_iii_1000,Moto Guzzi California III 1000,patinete,3,185,moto turismo,
+R04,moto_jawa_350_tipo_638,Jawa 350 tipo 638,patinete,3,135,moto carretera,
+R05,moto_morini_350_kanguro_x3,Moto Morini 350 Kanguro X3,patinete,3,135,moto trail,
+S01,moto_vespa_150_vl2t_con_sidecar_piaggio_lusso,Vespa 150 VL2T con sidecar Piaggio Lusso,patinete,1,85,moto scooter sidecar viejo historico,
+S02,moto_motovespa_125_n_con_sidecar_de_taller,Motovespa 125 N con sidecar de taller,patinete,1,75,moto scooter sidecar viejo historico,
+S03,moto_motovespa_150_s_con_sidecar_soles,Motovespa 150 S con sidecar Soles,patinete,1,85,moto scooter sidecar viejo historico,
+S04,moto_lambretta_125_a_de_eibar_con_sidecar,Lambretta 125 A de Eibar con sidecar,patinete,1,75,moto scooter sidecar viejo historico,
+S05,moto_sanglas_350_4_con_sidecar_de_turismo,Sanglas 350/4 con sidecar de turismo,patinete,1,120,moto carretera sidecar viejo historico,
+S06,moto_bmw_r_60_2_con_steib_s500,BMW R 60/2 con Steib S500,patinete,1,135,moto carretera sidecar viejo historico,
+S07,moto_jawa_350_tipo_638_con_velorex_562,Jawa 350 tipo 638 con Velorex 562,patinete,1,135,moto carretera sidecar,
+S08,moto_ural_tourist_650_con_sidecar,Ural Tourist 650 con sidecar,patinete,1,135,moto carretera sidecar,
+TT01,ford_ranger_raptor,Ford Ranger Raptor,todoterreno,2,,camioneta,negro blanco
+TT02,jeep_wrangler,Jeep Wrangler Rubicon,todoterreno,3,,,negro blanco
+TT03,range_rover_sport,Range Rover Sport SVR,todoterreno,2,,rapido lujo,negro blanco
+TT04,ford_bronco,Ford Bronco Badlands,todoterreno,1,,,negro blanco
+TT05,suzuki_jimny,Suzuki Jimny,todoterreno,4,,,blanco gris
+TT06,land_rover_defender_90,Land Rover Defender 90 V8,todoterreno,2,,lujo,negro blanco
+TT07,mercedes_g_63,Mercedes-AMG G 63,todoterreno,2,,rapido lujo,negro blanco
+TT08,ineos_grenadier,INEOS Grenadier,todoterreno,1,,,negro blanco
+TT09,toyota_land_cruiser_250,Toyota Land Cruiser 250,todoterreno,3,,,negro blanco
+TT10,jeep_wrangler_largo,Jeep Wrangler 4xe largo,todoterreno,2,,,negro blanco
+TT11,jeep_cherokee,Jeep Cherokee XJ,todoterreno,2,,viejo,negro blanco
+TT12,nissan_patrol,Nissan Patrol,todoterreno,4,,,blanco gris
+TT13,mitsubishi_montero,Mitsubishi Montero,todoterreno,4,,,blanco gris
+TT14,hummer_h3,Hummer H3,todoterreno,1,,,negro blanco
+TT15,land_rover_defender_svx,Land Rover Defender SVX descapotable,todoterreno,1,,,
+TT16,porsche_cayenne,Porsche Cayenne GTS,todoterreno,3,,rapido lujo,negro blanco
+TT17,jeep_grand_cherokee,Jeep Grand Cherokee Trackhawk,todoterreno,2,,rapido,negro blanco
+TT18,jeep_renegade,Jeep Renegade Trailhawk,todoterreno,4,,,negro blanco
+TT19,range_rover_evoque_cabrio,Range Rover Evoque descapotable,todoterreno,1,,lujo,negro blanco
+TT20,land_rover_discovery,Land Rover Discovery 3,todoterreno,3,,,negro gris
+TX01,taxi_madrid_seat_1500,Taxi histórico de Madrid,berlina,1,,trabajo taxi madrid viejo historico,
+TX03,taxi_sevilla_prius,Taxi de Sevilla,berlina,1,,trabajo taxi sevilla,
+TX04,taxi_valencia_octavia,Taxi de Valencia,berlina,1,,trabajo taxi valencia,
+TX05,taxi_bilbao_corolla,Taxi de Bilbao,berlina,1,,trabajo taxi bilbao,
+TX06,taxi_malaga_niro,Taxi de Málaga,todoterreno,1,,trabajo taxi malaga,
+TX07,taxi_granada_logan,Taxi de Granada,berlina,1,,trabajo taxi granada,
+TX11,moto_correos,Moto eléctrica de Correos,patinete,3,80,moto trabajo correos,
+TX14,furgon_blindado,Furgón blindado,camion,1,120,trabajo blindado,
+TX15,asistencia_sprinter,Taller de asistencia en carretera,camion,2,130,trabajo taller,
+V01,moto_motovespa_125_de_faro_bajo,Motovespa 125 de faro bajo,patinete,1,70,moto scooter viejo historico,
+V02,moto_motovespa_125_s_biplaza,Motovespa 125 S biplaza,patinete,1,75,moto scooter viejo historico,
+V03,moto_motovespa_150_s_primera_serie,Motovespa 150 S primera serie,patinete,1,85,moto scooter viejo historico,
+V04,moto_motovespa_150_s_segunda_serie,Motovespa 150 S segunda serie,patinete,1,85,moto scooter viejo historico,
+V05,moto_motovespa_160_electronic,Motovespa 160 Electronic,patinete,1,100,moto scooter viejo historico,
+V06,moto_motovespa_160_gti,Motovespa 160 GTI,patinete,1,100,moto scooter viejo historico,
+V07,moto_motovespa_125_sl,Motovespa 125 SL,patinete,1,85,moto scooter viejo historico,
+V08,moto_motovespa_125_primavera_t3,Motovespa 125 Primavera T3,patinete,1,100,moto scooter viejo historico,
+V09,moto_motovespa_p_200_e_ds,Motovespa P 200 E DS,patinete,1,100,moto scooter viejo historico,
+V10,moto_motovespa_pk_75_junior,Motovespa PK 75 Junior,patinete,3,85,moto scooter,
+V11,moto_motovespa_t5_sport_125,Motovespa T5 Sport 125,patinete,3,100,moto scooter,
+V12,moto_vespa_tx_200_ae,Vespa TX 200 AE,patinete,3,100,moto scooter,
+V13,moto_piaggio_vespa_cosa_2_200,Piaggio Vespa Cosa 2 200,patinete,3,100,moto scooter,
+V14,moto_vespa_et4_125,Vespa ET4 125,patinete,3,110,moto scooter,

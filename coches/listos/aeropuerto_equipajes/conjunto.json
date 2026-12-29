@@ -1,0 +1,31 @@
+{
+ "remolques": [
+  {
+   "carpeta": "remolque1",
+   "de": 0,
+   "enganche": [0.0, -0.415, 1.4739],
+   "aqui": [0.0, -0.415, -1.9005],
+   "gira": false,
+   "tope": 60.0,
+   "pintado": false
+  },
+  {
+   "carpeta": "remolque2",
+   "de": 0,
+   "enganche": [0.0, -0.415, 5.2749],
+   "aqui": [0.0, -0.415, -1.9005],
+   "gira": false,
+   "tope": 60.0,
+   "pintado": false
+  },
+  {
+   "carpeta": "remolque3",
+   "de": 0,
+   "enganche": [0.0, -0.415, 9.0759],
+   "aqui": [0.0, -0.415, -1.9005],
+   "gira": false,
+   "tope": 60.0,
+   "pintado": false
+  }
+ ]
+}

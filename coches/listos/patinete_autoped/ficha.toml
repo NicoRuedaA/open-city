@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Autoped de 1918"
+conduce_como = "patinete"
+etiquetas = ["historico", "gasolina"]
+frecuencia = 1
+colores = ["#252623"]
+punta_kmh = 32
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Autoped de Nueva York, 1918"
+
+[montado]
+cadera = [0.0, 0.319, 0.068]
+pies = [[-0.055, -0.601, 0.011], [0.055, -0.601, 0.011]]
+sentado = false
+manos = [[-0.194, 0.406, -0.235], [0.194, 0.406, -0.235]]

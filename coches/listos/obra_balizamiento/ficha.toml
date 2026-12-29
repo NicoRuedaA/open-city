@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Camión de balizamiento"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#f2f2ed"]
+punta_kmh = 80
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Sistema Matinsa de balizamiento lateral"
+
+[conductor]
+cadera = [-0.623, 0.936, -2.574]
+espalda = 0.22
+techo = 2.316
+volante = [-0.623, 1.424, -2.952]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.566, -3.218]

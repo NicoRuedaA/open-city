@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Transporte de dos ruedas Nexo"
+conduce_como = "patinete"
+etiquetas = ["monorrueda"]
+frecuencia = 4
+colores = ["#d3d9d4", "negro"]
+punta_kmh = 20
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Nexo · Transporte con manillar, Contemporáneo"
+
+[montado]
+cadera = [0.0, 0.377, 0.031]
+pies = [[-0.113, -0.532, 0.041], [0.113, -0.532, 0.041]]
+sentado = false
+manos = [[-0.205, 0.492, -0.025], [0.205, 0.492, -0.025]]

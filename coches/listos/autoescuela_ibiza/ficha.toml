@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "SEAT Ibiza de autoescuela"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "autoescuela"]
+frecuencia = 3
+colores = ["#f0f0e9"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Autoescuela de doble mando · SEAT Ibiza 1.0 TSI 95 CV Reference"
+
+[conductor]
+cadera = [-0.446, -0.236, -0.157]
+espalda = 0.22
+techo = 0.643
+volante = [-0.463, 0.062, -0.576]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.516, -0.777]

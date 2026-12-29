@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Miniexcavadora Bobcat"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra", "orugas"]
+frecuencia = 0
+colores = ["#f2f1e6"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bobcat E10z"
+
+[conductor]
+cadera = [0.0, 0.45, 0.637]
+espalda = 0.22
+techo = 1.635
+volante = [0.0, 0.65, 0.217]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [0.17, 0.017]

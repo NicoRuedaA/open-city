@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Hormigonera de mina"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina"]
+frecuencia = 0
+colores = ["#d6ba4a"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Hormigonera de bajo perfil para interior · Normet Utimec LF 700 Transmixer"
+
+[conductor]
+cadera = [0.0, 0.755, -4.13]
+espalda = 0.22
+techo = 1.749
+volante = [0.0, 0.886, -4.582]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [0.475, -4.75]

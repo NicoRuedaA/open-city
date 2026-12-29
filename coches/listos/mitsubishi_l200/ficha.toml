@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mitsubishi L200"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "camioneta"]
+frecuencia = 5
+colores = ["#bfc3c5", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mitsubishi L200 Club Cab 220 DI-D M-Pro, 2020"
+
+[conductor]
+cadera = [-0.363, 0.049, -0.463]
+espalda = 0.22
+techo = 0.918
+volante = [-0.463, 0.357, -0.754]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -1.019]

@@ -1,5 +1,5 @@
-//! Comprobación 9: los coches de `coches/listos` (docs/COCHES.md). No van en git: se miran los que
-//! tenga cada uno, para saber por qué no sale uno o si se puede repartir.
+//! Comprobación 9: los coches de `coches/listos` (docs/COCHES.md): por qué no sale
+//! uno y con qué licencia va.
 
 use crate::{glb, Report, Status};
 use city_proto::cars::{car_dirs, read_groups, Car, Drives, Garage, PRIVATE};
@@ -25,9 +25,13 @@ const CAR: Limits = Limits { width: [1.1, 2.4], height: [0.9, 3.0], length: [2.3
 const TRUCK: Limits = Limits { width: [1.8, 3.3], height: [1.8, 4.2], length: [4.5, 12.0], wheels: 4..=12, radius: [0.25, 0.7] };
 /// Del hoverboard a la monorrueda de 1917, que va dentro de su rueda.
 const SCOOTER: Limits = Limits { width: [0.2, 1.7], height: [0.2, 2.2], length: [0.2, 3.7], wheels: 1..=4, radius: [0.05, 1.1] };
+/// Los que no salen a la calle (`frecuencia = 0`): no tienen que caber en ella. La dragalina mide 121 m con su pluma, y las
+/// ruedas de una oruga van ocultas.
+const PARKED: Limits = Limits { width: [0.2, 50.0], height: [0.2, 80.0], length: [0.2, 130.0], wheels: 1..=64, radius: [0.01, 3.0] };
 
-fn limits(drives: Drives) -> Limits {
-    match drives {
+fn limits(car: &Car) -> Limits {
+    match car.file.drives {
+        _ if car.file.frequency == 0 => PARKED,
         Drives::Camion => TRUCK,
         Drives::Patinete => SCOOTER,
         _ => CAR,
@@ -50,8 +54,9 @@ pub fn check(root: &Path, r: &mut Report) {
             Ok(car) => {
                 let problems = problems(&folder, &car);
                 if problems.is_empty() {
-                    let share = if car.file.license == PRIVATE { "; solo para este ordenador: no se puede repartir" } else { "; se puede repartir" };
-                    r.add(&id, 9, Status::Ok, format!("«{}» puede circular{share}", car.file.name));
+                    let share = if car.file.license == PRIVATE { "; licencia privada: hace falta permiso de su autor" } else { "; se puede repartir" };
+                    let street = if car.file.frequency == 0 { "no sale a la calle (`frecuencia = 0`)" } else { "puede circular" };
+                    r.add(&id, 9, Status::Ok, format!("«{}» {street}{share}", car.file.name));
                     garage.cars.push(car.into());
                 }
                 problems.into_iter().for_each(|p| r.add(&id, 9, Status::Error, p));
@@ -83,7 +88,7 @@ fn problems(dir: &Path, car: &Car) -> Vec<String> {
             out.push(format!("falta la textura {t}.ktx2 (o .png)"));
         }
     }
-    let own = limits(car.file.drives);
+    let own = limits(car);
     let (mut wheels, mut twins) = (Vec::new(), 0);
     match std::fs::read_to_string(dir.join("coche.json")).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string())) {
         Ok(v) => {
@@ -163,6 +168,16 @@ mod tests {
         assert!(super::shape(&meshes([0.95, 0.7, 2.1])[..5], &CAR, &[], MESHES)[0].contains("convierte.py"));
         // Una monorrueda: el armazón es pequeño y la rueda, de dos metros.
         assert!(super::shape(&meshes([0.2, 0.3, 0.4]), &SCOOTER, &[([0.0, 0.3, 0.0], 1.05)], MESHES).is_empty());
+    }
+
+    #[test]
+    fn only_what_drives_around_has_to_fit_in_the_streets() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches/tools/fichas/patrulla");
+        let mut car = Car::read(&dir).unwrap();
+        car.file.frequency = 1;
+        assert!(!shape(&meshes([1.8, 2.0, 9.0]), &limits(&car), &[], MESHES).is_empty());
+        car.file.frequency = 0;
+        assert!(shape(&meshes([1.8, 2.0, 9.0]), &limits(&car), &[], MESHES).is_empty());
     }
 
     #[test]

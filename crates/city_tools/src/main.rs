@@ -365,6 +365,19 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
          propios del proyecto, generados por código (`city_render::plaza`, \
          `city_app::traffic`), licencia CC0-1.0.\n",
     );
+    if root.join("coches/tools/espana.csv").exists() {
+        s.push_str(
+            "\n## Coches con modelo propio\n\n\
+             200 son de @NecesitaTu (https://x.com/NecesitaTu), de su colección \
+             «Coches 3D», y se publican con su permiso. No llevan licencia libre: \
+             para usarlos en otro sitio hay que pedírselo. Los otros 417 salen de \
+             «Vehículos 3D de España», por Cdevida \
+             (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y se han \
+             modificado: aligerados, con tres niveles de detalle y con su ficha de \
+             conducción. El autor y la licencia de cada uno están en \
+             `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.\n",
+        );
+    }
     if root.join("assets/materials/hero/manifiesto.json").exists() {
         s.push_str(
             "\n## Materiales héroe de la Plaça d'Espanya (CC0)\n\n\

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Cadillac Fleetwood 75"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#161a1e"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Cadillac Fleetwood Seventy-Five Limousine, 1970"
+
+[conductor]
+cadera = [-0.471, -0.167, -0.685]
+espalda = 0.22
+techo = 0.665
+volante = [-0.471, 0.009, -1.143]
+radio_volante = 0.191
+subida_volante = [0.0, 0.181, -0.059]
+pedales = [-0.372, -1.57]

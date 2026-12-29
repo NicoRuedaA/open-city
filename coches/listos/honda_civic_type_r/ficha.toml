@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda Civic Type R"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 2
+colores = ["#f1edd7", "blanco", "negro"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda Civic Type R FL5 · 2023"
+
+[conductor]
+cadera = [-0.42, -0.194, -0.03]
+espalda = 0.22
+techo = 0.591
+volante = [-0.428, 0.075, -0.551]
+radio_volante = 0.184
+subida_volante = [0.0, 0.169, -0.074]
+pedales = [-0.415, -0.764]

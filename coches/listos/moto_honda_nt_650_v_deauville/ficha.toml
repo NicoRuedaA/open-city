@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda NT 650 V Deauville"
+conduce_como = "patinete"
+etiquetas = ["moto", "turismo"]
+frecuencia = 3
+colores = ["#b2a791"]
+punta_kmh = 185
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda NT 650 V Deauville"
+
+[montado]
+cadera = [0.0, 0.119, 0.053]
+pies = [[-0.213, -0.424, -0.055], [0.213, -0.424, -0.055]]
+sentado = true
+manos = [[-0.324, 0.276, -0.388], [0.324, 0.276, -0.388]]

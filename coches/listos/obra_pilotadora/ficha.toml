@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Perforadora de pilotes Liebherr"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra", "orugas"]
+frecuencia = 0
+colores = ["#fbc92f"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Liebherr LB 25 unplugged"
+
+[conductor]
+cadera = [-1.031, 1.713, -0.599]
+espalda = 0.22
+techo = 2.898
+volante = [-1.031, 1.913, -1.019]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [1.433, -1.219]

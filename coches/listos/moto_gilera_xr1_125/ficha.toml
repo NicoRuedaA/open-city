@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Gilera XR1 125"
+conduce_como = "patinete"
+etiquetas = ["moto", "trail"]
+frecuencia = 3
+colores = ["#1c4297"]
+punta_kmh = 130
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Gilera XR1 125"
+
+[montado]
+cadera = [0.0, 0.189, 0.13]
+pies = [[-0.192, -0.388, 0.043], [0.192, -0.388, 0.043]]
+sentado = true
+manos = [[-0.344, 0.349, -0.283], [0.344, 0.349, -0.283]]

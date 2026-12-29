@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Dragalina caminante gigante"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina", "gigante"]
+frecuencia = 0
+colores = ["#ddad3d"]
+punta_kmh = 5
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Dragalina caminante de descubierta · Komatsu P&H 9020XPC"
+
+[conductor]
+cadera = [-10.385, 8.27, 30.724]
+espalda = 0.22
+techo = 10.034
+volante = [-10.385, 8.47, 30.304]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [7.99, 30.104]

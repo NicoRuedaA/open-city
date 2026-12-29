@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bulldozer Cat D8"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra", "orugas"]
+frecuencia = 0
+colores = ["#fbaf0e"]
+punta_kmh = 11
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Cat D8 · hoja SU"
+
+[conductor]
+cadera = [0.0, 1.785, 1.041]
+espalda = 0.22
+techo = 2.807
+volante = [0.0, 1.985, 0.621]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [1.505, 0.421]

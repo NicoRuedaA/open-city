@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Taxi de Barcelona"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "taxi", "barcelona"]
+frecuencia = 2
+colores = ["#111214"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Eurotaxi de Barcelona · Volkswagen Caddy Maxi 5 · ARC"
+
+[conductor]
+cadera = [-0.463, -0.01, -0.494]
+espalda = 0.22
+techo = 0.954
+volante = [-0.463, 0.288, -0.913]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.29, -1.114]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa T5 Sport 125"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#d12124"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa T5 Sport 125"
+
+[montado]
+cadera = [0.0, 0.112, 0.197]
+pies = [[-0.136, -0.554, -0.187], [0.136, -0.554, -0.187]]
+sentado = true
+manos = [[-0.276, 0.258, -0.367], [0.276, 0.258, -0.367]]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ferrari 250 GT Tour de France"
+conduce_como = "deportivo"
+etiquetas = ["viejo", "historico", "lujo", "rapido"]
+frecuencia = 1
+colores = ["#c6c6bf"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Ferrari 250 GT Berlinetta Competizione Tour de France, 1956"
+
+[conductor]
+cadera = [-0.311, -0.293, 0.232]
+espalda = 0.22
+techo = 0.479
+volante = [-0.337, -0.093, -0.187]
+radio_volante = 0.191
+subida_volante = [0.0, 0.181, -0.059]
+pedales = [-0.431, -0.614]

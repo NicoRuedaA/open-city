@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Krupp Motorroller de 1919"
+conduce_como = "patinete"
+etiquetas = ["historico", "gasolina"]
+frecuencia = 1
+colores = ["#1d2023"]
+punta_kmh = 32
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Krupp Motorroller, 1919"
+
+[montado]
+cadera = [0.0, 0.203, 0.292]
+pies = [[-0.072, -0.607, -0.043], [0.072, -0.607, -0.043]]
+sentado = true
+manos = [[-0.2, 0.366, -0.219], [0.2, 0.366, -0.219]]

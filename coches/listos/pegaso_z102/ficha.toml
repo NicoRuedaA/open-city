@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Pegaso Z-102"
+conduce_como = "deportivo"
+etiquetas = ["viejo", "historico", "lujo", "rapido"]
+frecuencia = 1
+colores = ["#82b64b"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Pegaso Z-102 3.2 Berlinetta Touring, 1954"
+
+[conductor]
+cadera = [-0.303, -0.293, 0.602]
+espalda = 0.22
+techo = 0.542
+volante = [-0.34, -0.02, 0.183]
+radio_volante = 0.209
+subida_volante = [0.0, 0.199, -0.065]
+pedales = [-0.431, -0.244]

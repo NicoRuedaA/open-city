@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Biscúter 100"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 1
+colores = ["#bbc0c1", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Biscúter 100 · Zapatilla, 1954"
+
+[conductor]
+cadera = [-0.223, -0.244, 0.161]
+espalda = 0.22
+techo = 0.941
+volante = [-0.223, -0.06, -0.1]
+radio_volante = 0.172
+subida_volante = [0.0, 0.136, -0.105]
+pedales = [-0.381, -0.279]

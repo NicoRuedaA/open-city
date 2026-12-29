@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Camión de limpieza con grúa"
+conduce_como = "camion"
+etiquetas = ["trabajo", "limpieza"]
+frecuencia = 1
+colores = ["#edece7"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Renault Trucks · Palfinger"
+
+[conductor]
+cadera = [-0.68, 0.97, -3.001]
+espalda = 0.22
+techo = 2.172
+volante = [-0.68, 1.181, -3.387]
+radio_volante = 0.186
+subida_volante = [0.0, 0.144, -0.118]
+pedales = [0.711, -3.401]

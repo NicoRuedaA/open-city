@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ambulancia Renault Master IV"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "ambulancia", "castilla_la_mancha"]
+frecuencia = 1
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Master IV, 2025"
+
+[conductor]
+cadera = [-0.539, 0.189, -0.989]
+espalda = 0.22
+techo = 1.942
+volante = [-0.539, 0.479, -1.52]
+radio_volante = 0.178
+subida_volante = [0.0, 0.163, -0.071]
+pedales = [-0.132, -1.732]

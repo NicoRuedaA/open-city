@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Sanglas 350/4 con sidecar de turismo"
+conduce_como = "patinete"
+etiquetas = ["moto", "carretera", "sidecar", "viejo", "historico"]
+frecuencia = 1
+colores = ["#111218"]
+punta_kmh = 120
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Sanglas 350/4 con sidecar de turismo"
+
+[montado]
+cadera = [-0.358, 0.079, 0.185]
+pies = [[-0.557, -0.433, -0.004], [-0.159, -0.433, -0.004]]
+sentado = true
+manos = [[-0.659, 0.27, -0.373], [-0.057, 0.27, -0.373]]

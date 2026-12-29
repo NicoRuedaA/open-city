@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta de carretera Triban"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 2
+colores = ["#7e96a8"]
+punta_kmh = 35
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta de carretera · Triban RC 120 Disc"
+
+[montado]
+cadera = [0.0, 0.248, 0.255]
+pies = [[-0.153, -0.458, -0.118], [0.153, -0.458, 0.222]]
+sentado = true
+manos = [[-0.193, 0.176, -0.495], [0.193, 0.176, -0.495]]

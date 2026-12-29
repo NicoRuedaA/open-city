@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Minibús UNVI S20"
+conduce_como = "camion"
+etiquetas = ["trabajo", "autobus"]
+frecuencia = 2
+colores = ["#edede5"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, UNVI S20 Iveco Vendal PMR"
+
+[conductor]
+cadera = [-0.571, 0.678, -1.842]
+espalda = 0.22
+techo = 1.939
+volante = [-0.571, 0.889, -2.228]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [0.419, -2.242]

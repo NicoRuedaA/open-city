@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault K hormigonera"
+conduce_como = "camion"
+etiquetas = ["trabajo"]
+frecuencia = 4
+colores = ["#eeece5"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Trucks K 380 hormigonera, 2015"
+
+[conductor]
+cadera = [-0.627, 0.914, -3.297]
+espalda = 0.22
+techo = 2.256
+volante = [-0.627, 1.364, -3.676]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.578, -3.941]

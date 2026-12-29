@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen T2 Westfalia"
+conduce_como = "todoterreno"
+etiquetas = ["camper", "viejo", "historico"]
+frecuencia = 1
+colores = ["#d19121"]
+punta_kmh = 105
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen T2 Westfalia Madrid SO 72/5"
+
+[conductor]
+cadera = [-0.384, 0.172, -1.191]
+espalda = 0.22
+techo = 1.171
+volante = [-0.504, 0.383, -1.577]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.087, -1.591]

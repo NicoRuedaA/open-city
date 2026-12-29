@@ -1,6 +1,6 @@
 //! Coches con modelo propio (`coches/tools/convierte.py`): los que haya en
 //! `coches/listos/`, cada uno en su carpeta (docs/COCHES.md, [`city_proto::cars`]).
-//! No van en git: donde falten salen los coches de [`crate::car`].
+//! Donde falten salen los coches de [`crate::car`].
 //!
 //! Tres niveles de detalle por distancia. Todas las piezas, menos las ruedas,
 //! comparten origen: así se abollan juntas (`city_app::dents`).

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Land Rover Santana 88"
+conduce_como = "todoterreno"
+etiquetas = ["viejo", "historico", "trabajo"]
+frecuencia = 2
+colores = ["#556846", "crema"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Land Rover Santana 88 · Serie IIA, 1965"
+
+[conductor]
+cadera = [-0.368, 0.026, 0.08]
+espalda = 0.22
+techo = 1.169
+volante = [-0.368, 0.341, -0.199]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.111, -0.378]

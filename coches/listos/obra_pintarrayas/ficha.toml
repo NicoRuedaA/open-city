@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Máquina de pintar carreteras"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#f4c032"]
+punta_kmh = 15
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Borum BM 2000 SP"
+
+[conductor]
+cadera = [-0.223, 0.701, -0.486]
+espalda = 0.22
+techo = 1.886
+volante = [-0.223, 0.832, -0.938]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [0.421, -1.106]

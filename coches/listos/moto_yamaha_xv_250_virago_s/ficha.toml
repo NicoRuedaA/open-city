@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha XV 250 Virago S"
+conduce_como = "patinete"
+etiquetas = ["moto", "custom"]
+frecuencia = 3
+colores = ["#88141f"]
+punta_kmh = 135
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha XV 250 Virago S"
+
+[montado]
+cadera = [0.0, 0.017, 0.126]
+pies = [[-0.226, -0.452, -0.199], [0.226, -0.452, -0.199]]
+sentado = true
+manos = [[-0.322, 0.307, -0.253], [0.322, 0.307, -0.253]]

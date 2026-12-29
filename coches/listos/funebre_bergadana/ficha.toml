@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Coche fúnebre"
+conduce_como = "berlina"
+etiquetas = ["trabajo", "lujo"]
+frecuencia = 1
+colores = ["#26292c"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Coche fúnebre · Bergadana Stylo · Mercedes-Benz Clase E 213"
+
+[conductor]
+cadera = [-0.463, -0.192, -0.618]
+espalda = 0.22
+techo = 0.735
+volante = [-0.463, 0.106, -1.037]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.472, -1.238]

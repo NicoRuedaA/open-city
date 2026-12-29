@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa 125 S biplaza"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "viejo", "historico"]
+frecuencia = 1
+colores = ["#889ba7"]
+punta_kmh = 75
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa 125 S biplaza"
+
+[montado]
+cadera = [0.0, 0.089, 0.199]
+pies = [[-0.136, -0.554, -0.185], [0.136, -0.554, -0.185]]
+sentado = true
+manos = [[-0.266, 0.251, -0.361], [0.266, 0.251, -0.361]]

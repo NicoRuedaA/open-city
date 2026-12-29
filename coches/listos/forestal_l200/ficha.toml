@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Mitsubishi L200 forestal"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "forestal"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Inspección de caminos · Mitsubishi L200 Kaiteki"
+
+[conductor]
+cadera = [-0.399, 0.181, -0.487]
+espalda = 0.22
+techo = 0.978
+volante = [-0.428, 0.392, -0.873]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.184, -0.827]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën Xantia"
+conduce_como = "berlina"
+etiquetas = ["familiar"]
+frecuencia = 6
+colores = ["#17483a", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën Xantia 2.0 HDi, 1999"
+
+[conductor]
+cadera = [-0.401, -0.159, -0.021]
+espalda = 0.22
+techo = 0.609
+volante = [-0.402, 0.052, -0.53]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.726]

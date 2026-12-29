@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Volkswagen Caddy"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "camioneta", "viejo"]
+frecuencia = 3
+colores = ["#b32625", "blanco"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Volkswagen Caddy I 1.6 D, 1985"
+
+[conductor]
+cadera = [-0.348, -0.051, -0.21]
+espalda = 0.22
+techo = 0.568
+volante = [-0.416, 0.126, -0.501]
+radio_volante = 0.186
+subida_volante = [0.0, 0.163, -0.089]
+pedales = [-0.301, -0.766]

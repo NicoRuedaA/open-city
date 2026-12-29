@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Autoescala de bomberos"
+conduce_como = "camion"
+etiquetas = ["trabajo", "bomberos"]
+frecuencia = 1
+colores = ["#c82020"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Iveco Eurocargo 160 E32 Magirus M32L-AS, 2024"
+
+[conductor]
+cadera = [-0.627, 0.658, -2.42]
+espalda = 0.22
+techo = 1.636
+volante = [-0.627, 0.831, -2.799]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.418, -3.064]

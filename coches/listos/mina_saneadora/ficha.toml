@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Saneadora de galería"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina"]
+frecuencia = 0
+colores = ["#cab143"]
+punta_kmh = 15
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Saneadora mecanizada de bóveda · Normet Scamec LC 095 A"
+
+[conductor]
+cadera = [-0.503, 0.825, 3.388]
+espalda = 0.22
+techo = 1.479
+volante = [-0.503, 1.025, 2.968]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [0.545, 2.768]

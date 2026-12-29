@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Bicicleta de carga Urban Arrow"
+conduce_como = "patinete"
+etiquetas = ["bicicleta"]
+frecuencia = 2
+colores = ["#e9d29d"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bicicleta de carga · Urban Arrow Family Performance CX"
+
+[montado]
+cadera = [0.0, 0.28, 0.683]
+pies = [[-0.153, -0.458, 0.322], [0.153, -0.458, 0.662]]
+sentado = true
+manos = [[-0.285, 0.317, 0.392], [0.285, 0.317, 0.392]]

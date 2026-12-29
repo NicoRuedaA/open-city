@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen Amarok de emergencias"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "emergencias"]
+frecuencia = 1
+colores = ["propio"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Intervención rápida y logística · Volkswagen Amarok 2.0 TDI"
+
+[conductor]
+cadera = [-0.428, 0.22, -0.346]
+espalda = 0.22
+techo = 1.042
+volante = [-0.428, 0.431, -0.732]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.145, -0.686]

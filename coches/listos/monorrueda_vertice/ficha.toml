@@ -1,0 +1,15 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Monociclo eléctrico Vértice"
+conduce_como = "patinete"
+etiquetas = ["monorrueda"]
+frecuencia = 5
+colores = ["#a72e22", "negro"]
+punta_kmh = 35
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Vértice · Monociclo eléctrico, Contemporáneo"
+
+[montado]
+cadera = [0.0, 0.321, 0.007]
+pies = [[-0.185, -0.601, 0.0], [0.185, -0.601, 0.0]]
+sentado = false

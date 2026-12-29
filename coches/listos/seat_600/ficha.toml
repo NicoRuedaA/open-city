@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SEAT 600 D"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 2
+colores = ["#89bed6", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SEAT 600 D · primera serie, 1965"
+
+[conductor]
+cadera = [-0.204, -0.26, -0.046]
+espalda = 0.22
+techo = 0.618
+volante = [-0.293, 0.038, -0.307]
+radio_volante = 0.177
+subida_volante = [0.0, 0.14, -0.108]
+pedales = [-0.397, -0.485]

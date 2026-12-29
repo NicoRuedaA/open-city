@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ferrari 275 NART Spider"
+conduce_como = "deportivo"
+etiquetas = ["viejo", "historico", "lujo", "rapido"]
+frecuencia = 1
+colores = ["#4a5056"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Ferrari 275 GTS/4 NART Spider Scaglietti, 1968"
+
+[conductor]
+cadera = [-0.288, -0.293, 0.554]
+espalda = 0.22
+techo = 0.433
+volante = [-0.341, -0.138, 0.136]
+radio_volante = 0.191
+subida_volante = [0.0, 0.181, -0.059]
+pedales = [-0.431, -0.291]

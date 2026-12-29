@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Rolls-Royce Phantom II"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#16392d"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Rolls-Royce Phantom II S Continental Martin & King, 1932"
+
+[conductor]
+cadera = [0.246, -0.109, 0.102]
+espalda = 0.22
+techo = 0.891
+volante = [0.366, 0.249, -0.277]
+radio_volante = 0.222
+subida_volante = [0.0, 0.199, -0.097]
+pedales = [-0.314, -0.704]

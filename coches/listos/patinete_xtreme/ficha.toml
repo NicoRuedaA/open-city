@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "X-Treme XG-499"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#a4acb5"]
+punta_kmh = 45
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», X-Treme XG-499, 2009–2010"
+
+[montado]
+cadera = [0.0, 0.139, 0.347]
+pies = [[-0.058, -0.583, -0.176], [0.058, -0.583, -0.176]]
+sentado = true
+manos = [[-0.181, 0.347, -0.315], [0.181, 0.347, -0.315]]

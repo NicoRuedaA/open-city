@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW M3 GTR"
+conduce_como = "deportivo"
+etiquetas = ["rapido"]
+frecuencia = 1
+colores = ["#bbbfc2"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW M3 GTR E46 · versión de calle · 2001"
+
+[conductor]
+cadera = [-0.346, -0.194, 0.077]
+espalda = 0.22
+techo = 0.553
+volante = [-0.404, 0.075, -0.444]
+radio_volante = 0.186
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.415, -0.657]

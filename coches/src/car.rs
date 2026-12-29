@@ -2,6 +2,7 @@
 //! con lo que se edita.
 
 use crate::cars::paint;
+use crate::convoy::{inertia, rehang, Boxes, Extra, Towed};
 use crate::dents::{unbend, Dent, Dents, OwnMesh};
 use crate::models::{mirrored, range_of, Detail, Garage, Look, Piece, Wheel, HEAD, ORIGIN_M, PIECES, TAIL};
 use crate::track::{facing, Loose};
@@ -41,6 +42,8 @@ pub struct Current {
     pub index: usize,
     pub entity: Option<Entity>,
     pub look: Option<Look>,
+    /// Lo que lleva enganchado, y sus orugas.
+    pub extra: Extra,
     /// Color de la chapa que se ve.
     pub tint: [f32; 3],
     /// Todo cargado; o no se ha podido.
@@ -66,13 +69,17 @@ struct Hits {
 
 pub struct CarPlugin;
 
+/// Cuando el coche ya está puesto y movido.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Placed;
+
 impl Plugin for CarPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Order>()
             .add_message::<Notice>()
             .init_resource::<Current>()
             .add_systems(FixedPreUpdate, exact_pose)
-            .add_systems(Update, (obey, place, watch_load, follow_edits, crash, wheels, lean, detail, lamps).chain());
+            .add_systems(Update, (obey, place, watch_load, follow_edits, crash, wheels, lean, detail, lamps).chain().in_set(Placed));
     }
 }
 
@@ -86,6 +93,8 @@ pub fn exact_pose(mut cars: Query<(&Position, &Rotation, &mut GlobalTransform), 
 
 /// Lo más que se inclina un patinete (rad).
 const MOST_LEAN: f32 = 0.42;
+/// Lo más que separan sus ruedas del centro los que se inclinan (m).
+const NARROW_M: f32 = 0.2;
 /// Impacto mínimo (m/s) que abolla, y tiempo (s) tras un contacto en el que un frenazo cuenta como golpe.
 const DENT_MIN_MS: f32 = 3.5;
 const HIT_WINDOW_S: f32 = 0.12;
@@ -109,7 +118,7 @@ fn obey(
     mut notice: MessageWriter<Notice>,
     assets: Res<AssetServer>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    cars: Query<&Transform, With<TestCar>>,
+    cars: Query<(&Transform, &VehicleSpec), With<TestCar>>,
     (children, own): (Query<&Children>, Query<&OwnMesh>),
     mut loose: Query<(&Loose, &mut Transform, &mut Position, &mut Rotation, &mut LinearVelocity, &mut AngularVelocity), (Without<Vehicle>, Without<TestCar>)>,
 ) {
@@ -144,6 +153,11 @@ fn obey(
                         for file in [Some("coche.glb"), Some(m.images.0.as_str()), Some(m.images.1.as_str()), m.images.2.as_deref()].into_iter().flatten() {
                             assets.reload(format!("{}://{id}/{file}", car_files::SOURCE));
                         }
+                        for (l, m) in garage.cars[i].convoy.links.iter().zip(&garage.cars[i].parts) {
+                            for file in [Some("coche.glb"), Some(m.images.0.as_str()), Some(m.images.1.as_str()), m.images.2.as_deref()].into_iter().flatten() {
+                                assets.reload(format!("{}://{id}/{}/{file}", car_files::SOURCE, l.folder));
+                            }
+                        }
                         pick = Some(i);
                     }
                     Err(e) => drop(notice.write(Notice(format!("No se puede leer el modelo: {e}")))),
@@ -157,12 +171,12 @@ fn obey(
     let entry = &garage.cars[i];
     let (stock, spec) = (entry.stock(), entry.spec());
     // Donde estaba el otro y mirando igual, para poder compararlos.
-    let at = current.entity.and_then(|e| cars.get(e).ok()).map_or(Transform::IDENTITY, |t| {
+    let at = current.entity.and_then(|e| cars.get(e).ok()).map_or(Transform::IDENTITY, |(t, _)| {
         let f = t.rotation * Vec3::NEG_Z;
         Transform::from_translation(t.translation).with_rotation(Quat::from_rotation_y((-f.x).atan2(-f.z)))
     });
     // Desde el aire o encima de algo se busca el suelo al asentarse: se deja caer unos centímetros.
-    let ground = current.entity.and_then(|e| cars.get(e).ok()).map_or(0.0, |t| (t.translation.y - ORIGIN_M - 0.3).max(0.0));
+    let ground = current.entity.and_then(|e| cars.get(e).ok()).map_or(0.0, |(t, was)| (t.translation.y - was.rest_y_m.max(ORIGIN_M) - 0.3).max(0.0));
     if let Some(e) = current.entity.take() {
         commands.entity(e).despawn();
     }
@@ -170,13 +184,20 @@ fn obey(
         current.tint = first_tint(&entry.file.paints);
     }
     let look = Look::load(&entry.id, &entry.model, current.tint, &assets, &mut materials);
+    let extra = Extra::load(entry, current.tint, &assets, &mut materials);
     let car = commands
         .spawn((Name::new(entry.id.clone()), TestCar, Hits::default(), spec.body(), TransformInterpolation, Transform { translation: at.translation.with_y(ground + spec.rest_y_m + 0.02), ..at }, Visibility::default()))
         .with_children(|p| {
-            p.spawn((Chassis::default(), Transform::default(), Visibility::default())).with_children(|p| look.spawn(p, &entry.model, raise(&stock)));
+            p.spawn((Chassis::default(), Transform::default(), Visibility::default())).with_children(|p| {
+                look.spawn(p, &entry.model, raise(&stock));
+                extra.spawn(p, entry, raise(&stock));
+            });
         })
         .id();
-    *current = Current { index: i, entity: Some(car), look: Some(look), tint: current.tint, ready: false, failed: false };
+    if !entry.convoy.is_plain() {
+        commands.entity(car).insert((Boxes::default(), inertia(&spec)));
+    }
+    *current = Current { index: i, entity: Some(car), look: Some(look), extra, tint: current.tint, ready: false, failed: false };
 }
 
 fn place(mut orders: MessageReader<Order>, mut cars: Query<(&VehicleSpec, &mut Transform, &mut Position, &mut Rotation, &mut LinearVelocity, &mut AngularVelocity, &mut Vehicle, &mut Hits)>) {
@@ -201,7 +222,9 @@ fn watch_load(mut current: ResMut<Current>, assets: Res<AssetServer>, garage: Re
     if current.ready || current.failed {
         return;
     }
-    match current.look.as_ref().map(|l| l.loaded(&assets)) {
+    // Falla si falla algo; está si está todo.
+    let extra = current.extra.loaded(&assets);
+    match current.look.as_ref().map(|l| Some(l.loaded(&assets)? && extra?)) {
         Some(Some(true)) => current.ready = true,
         Some(None) => {
             current.failed = true;
@@ -217,22 +240,29 @@ fn follow_edits(
     mut commands: Commands,
     garage: Res<Garage>,
     current: Res<Current>,
-    mut cars: Query<(Entity, &mut VehicleSpec, &mut Mass, &mut CenterOfMass, &mut Collider, &Children), With<TestCar>>,
+    mut cars: Query<(Entity, &mut VehicleSpec, &mut Mass, &mut CenterOfMass, &mut Collider, Option<&mut Boxes>, &Children), With<TestCar>>,
     chassis: Query<(), With<Chassis>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut shown: Local<Option<(Entity, f32)>>,
 ) {
     let (Some(entry), Some(look)) = (garage.cars.get(current.index), &current.look) else { return };
     let color = Color::srgb(current.tint[0], current.tint[1], current.tint[2]);
-    if materials.get(&look.paint).is_some_and(|m| m.base_color != color)
-        && let Some(mut m) = materials.get_mut(&look.paint)
-    {
-        m.base_color = color;
+    let painted = entry.convoy.links.iter().zip(&current.extra.looks).filter(|(l, _)| l.painted).map(|(_, look)| &look.paint);
+    for paint in painted.chain([&look.paint]) {
+        if materials.get(paint).is_some_and(|m| m.base_color != color)
+            && let Some(mut m) = materials.get_mut(paint)
+        {
+            m.base_color = color;
+        }
     }
     let (stock, want) = (entry.stock(), entry.spec());
-    for (e, mut spec, mut mass, mut center, mut collider, children) in &mut cars {
+    for (e, mut spec, mut mass, mut center, mut collider, boxes, children) in &mut cars {
         if *spec != want {
-            if spec.size_m != want.size_m {
+            // Con varias cajas, las rehace `convoy`.
+            if let Some(mut boxes) = boxes {
+                boxes.0.clear();
+                commands.entity(e).insert(inertia(&want));
+            } else if spec.size_m != want.size_m {
                 *collider = Collider::cuboid(want.size_m.x, want.size_m.y, want.size_m.z);
             }
             mass.0 = want.mass_kg;
@@ -244,7 +274,7 @@ fn follow_edits(
         let was = shown.filter(|(old, _)| *old == e).map_or(up, |s| s.1);
         if (was - up).abs() > 1e-4 {
             for c in children.iter().filter(|c| chassis.contains(*c)) {
-                commands.entity(c).despawn_children().with_children(|p| look.spawn(p, &entry.model, up));
+                rehang(&mut commands, c, look, &current.extra, entry, up);
             }
         }
         *shown = Some((e, up));
@@ -252,7 +282,7 @@ fn follow_edits(
 }
 
 /// Las ruedas ruedan, giran con el volante y suben y bajan con la suspensión.
-fn wheels(time: Res<Time>, garage: Res<Garage>, current: Res<Current>, cars: Query<(&Vehicle, &VehicleSpec, &VehicleIntent)>, mut wheels: Query<(&mut Wheel, &mut Transform)>, mut drop: Local<[f32; 4]>) {
+fn wheels(time: Res<Time>, garage: Res<Garage>, current: Res<Current>, cars: Query<(&Vehicle, &VehicleSpec, &VehicleIntent)>, mut wheels: Query<(&mut Wheel, &mut Transform, &ChildOf)>, towed: Query<&Towed>, mut drop: Local<[f32; 4]>) {
     let Some((entry, (v, spec, intent))) = garage.cars.get(current.index).zip(current.entity.and_then(|e| cars.get(e).ok())) else { return };
     let stock = entry.stock();
     let dt = time.delta_secs();
@@ -264,7 +294,14 @@ fn wheels(time: Res<Time>, garage: Res<Garage>, current: Res<Current>, cars: Que
     }
     let (front, rear) = (spec.anchors[0].z, spec.anchors[2].z);
     let rides = spec.is_scooter();
-    for (mut w, mut t) in &mut wheels {
+    let bends = entry.convoy.bends();
+    for (mut w, mut t, parent) in &mut wheels {
+        // Las de un remolque solo ruedan.
+        if let Ok(part) = towed.get(parent.parent()) {
+            w.rolled = (w.rolled + part.speed * dt / w.radius.max(0.05)).rem_euclid(std::f32::consts::TAU);
+            t.rotation = Quat::from_rotation_x(-w.rolled) * mirrored(w.at.x);
+            continue;
+        }
         let locked = intent.handbrake && w.at.z > 0.0;
         if !locked {
             w.rolled = (w.rolled + v.speed_ms * dt / w.radius.max(0.05)).rem_euclid(std::f32::consts::TAU);
@@ -273,16 +310,18 @@ fn wheels(time: Res<Time>, garage: Res<Garage>, current: Res<Current>, cars: Que
         let side = (w.at.x > 0.0) as usize;
         let back = ((w.at.z - front) / (rear - front).max(0.1)).clamp(0.0, 1.0);
         let up = if rides { 0.0 } else { drop[side] + (drop[side + 2] - drop[side]) * back };
-        let turn = if !rides && entry.model.steers(w.index) { Quat::from_rotation_y(v.steer_angle) } else { Quat::IDENTITY };
+        let turn = if !rides && !bends && entry.model.steers(w.index) && !entry.convoy.on_belt(w.at) { Quat::from_rotation_y(v.steer_angle) } else { Quat::IDENTITY };
         t.translation = w.at + Vec3::Y * up;
         t.rotation = turn * Quat::from_rotation_x(-w.rolled) * mirrored(w.at.x);
     }
 }
 
-fn lean(time: Res<Time>, cars: Query<(&Vehicle, &VehicleSpec, &AngularVelocity)>, mut chassis: Query<(&mut Chassis, &mut Transform, &ChildOf)>) {
+fn lean(time: Res<Time>, garage: Res<Garage>, current: Res<Current>, cars: Query<(&Vehicle, &VehicleSpec, &AngularVelocity)>, mut chassis: Query<(&mut Chassis, &mut Transform, &ChildOf)>) {
+    // Con ruedas a los lados (un quad, un triciclo, un carro) no se inclina.
+    let narrow = garage.cars.get(current.index).is_some_and(|c| c.model.half_track() < NARROW_M);
     for (mut c, mut t, parent) in &mut chassis {
         let Ok((v, spec, w)) = cars.get(parent.parent()) else { continue };
-        let want = if spec.is_scooter() { (v.speed_ms * w.y / 9.81).atan().clamp(-MOST_LEAN, MOST_LEAN) } else { 0.0 };
+        let want = if narrow && spec.is_scooter() { (v.speed_ms * w.y / 9.81).atan().clamp(-MOST_LEAN, MOST_LEAN) } else { 0.0 };
         c.lean += (want - c.lean) * (1.0 - (-6.0 * time.delta_secs()).exp());
         // Alrededor del suelo, no del centro.
         let turn = Quat::from_rotation_z(c.lean);
@@ -292,12 +331,13 @@ fn lean(time: Res<Time>, cars: Query<(&Vehicle, &VehicleSpec, &AngularVelocity)>
 }
 
 /// Qué nivel de detalle y qué piezas se ven.
-fn detail(mut commands: Commands, view: Res<View>, new: Query<(), Added<Detail>>, mut pieces: Query<(Entity, &Detail, &Piece, &mut Visibility)>) {
+fn detail(mut commands: Commands, view: Res<View>, garage: Res<Garage>, current: Res<Current>, new: Query<(), Added<Detail>>, mut pieces: Query<(Entity, &Detail, &Piece, &mut Visibility)>) {
     if !view.is_changed() && new.is_empty() {
         return;
     }
+    let far = garage.cars.get(current.index).map_or(1.0, |c| c.sight());
     for (e, level, piece, mut seen) in &mut pieces {
-        let (range, on) = range_of(*level, view.detail);
+        let (range, on) = range_of(*level, view.detail, far);
         let hidden = PIECES.iter().position(|p| *p == piece.0).is_some_and(|i| view.hidden[i]);
         commands.entity(e).insert(range);
         *seen = if on && !hidden { Visibility::Inherited } else { Visibility::Hidden };

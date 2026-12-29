@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Barredora Bucher CityCat"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "limpieza"]
+frecuencia = 1
+colores = ["#e3e5e5"]
+punta_kmh = 40
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Bucher CityCat V20"
+
+[conductor]
+cadera = [-0.299, 0.296, -0.558]
+espalda = 0.22
+techo = 1.106
+volante = [0.285, 0.507, -0.949]
+radio_volante = 0.163
+subida_volante = [0.0, 0.126, -0.104]
+pedales = [0.037, -0.962]

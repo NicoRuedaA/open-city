@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Vespa ET4 125"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#343a78"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Vespa ET4 125"
+
+[montado]
+cadera = [0.0, 0.114, 0.138]
+pies = [[-0.134, -0.53, -0.116], [0.134, -0.53, -0.116]]
+sentado = true
+manos = [[-0.279, 0.272, -0.318], [0.279, 0.272, -0.318]]

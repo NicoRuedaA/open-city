@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "MAN eTGM frigorífico"
+conduce_como = "camion"
+etiquetas = ["trabajo"]
+frecuencia = 5
+colores = ["#eef0ed"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», MAN eTGM 360 frigorífico, 2019"
+
+[conductor]
+cadera = [-0.627, 0.792, -3.621]
+espalda = 0.22
+techo = 2.036
+volante = [-0.627, 1.144, -4.0]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.456, -4.265]

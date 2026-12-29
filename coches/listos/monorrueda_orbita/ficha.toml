@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Monorrueda Órbita 02"
+conduce_como = "patinete"
+etiquetas = ["monorrueda"]
+frecuencia = 1
+colores = ["#d6dfe0"]
+punta_kmh = 60
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Órbita 02, Concepto contemporáneo"
+
+[montado]
+cadera = [0.0, 0.26, 0.334]
+pies = [[-0.173, -0.256, -0.262], [0.173, -0.256, -0.262]]
+sentado = true
+manos = [[-0.201, 0.456, -0.171], [0.201, 0.456, -0.171]]

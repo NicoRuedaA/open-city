@@ -156,6 +156,7 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 ### Santander (`santander`)
 Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
 
+
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
@@ -169,6 +170,10 @@ Las marquesinas de setas, los bancos, las farolas, el reloj-barómetro, la estat
 ## Props y vehículos procedurales
 
 El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quiosco y edificios de la plaza) y los coches del tráfico salvo el taxi son modelos procedurales propios del proyecto, generados por código (`city_render::plaza`, `city_app::traffic`), licencia CC0-1.0.
+
+## Coches con modelo propio
+
+200 son de @NecesitaTu (https://x.com/NecesitaTu), de su colección «Coches 3D», y se publican con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo. Los otros 417 salen de «Vehículos 3D de España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción. El autor y la licencia de cada uno están en `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 

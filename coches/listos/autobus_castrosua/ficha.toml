@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Autobús urbano Castrosua New City"
+conduce_como = "camion"
+etiquetas = ["trabajo", "autobus"]
+frecuencia = 3
+colores = ["#e1e9e7"]
+punta_kmh = 70
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Castrosua New City GNC"
+
+[conductor]
+cadera = [-0.798, 0.218, -4.918]
+espalda = 0.22
+techo = 1.966
+volante = [-0.798, 0.427, -5.3]
+radio_volante = 0.184
+subida_volante = [0.0, 0.161, -0.09]
+pedales = [-0.038, -5.314]

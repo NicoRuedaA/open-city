@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault ZOE"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 5
+colores = ["#129cba", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault ZOE R135, 2020"
+
+[conductor]
+cadera = [-0.389, -0.134, 0.098]
+espalda = 0.22
+techo = 0.76
+volante = [-0.405, 0.153, -0.423]
+radio_volante = 0.187
+subida_volante = [0.0, 0.171, -0.075]
+pedales = [-0.366, -0.636]

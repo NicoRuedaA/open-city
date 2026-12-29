@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Remolcador de aviones con barra"
+conduce_como = "camion"
+etiquetas = ["trabajo", "aeropuerto"]
+frecuencia = 0
+colores = ["#edede5"]
+punta_kmh = 30
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, TLD-TMX-150"
+
+[conductor]
+cadera = [-0.44, 0.255, -4.144]
+espalda = 0.22
+techo = 1.264
+volante = [-0.44, 0.428, -4.549]
+radio_volante = 0.174
+subida_volante = [0.0, 0.118, -0.128]
+pedales = [-0.11, -4.484]

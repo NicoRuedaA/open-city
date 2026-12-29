@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Suzuki Jimny"
+conduce_como = "todoterreno"
+etiquetas = []
+frecuencia = 4
+colores = ["#b7cf2c", "blanco", "gris"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Suzuki Jimny 1.5 JLX"
+
+[conductor]
+cadera = [-0.338, 0.086, 0.01]
+espalda = 0.22
+techo = 0.917
+volante = [-0.458, 0.297, -0.376]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.173, -0.39]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Opel Astra"
+conduce_como = "berlina"
+etiquetas = []
+frecuencia = 7
+colores = ["#192e50", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Opel Astra G 1.6 16V, 1999"
+
+[conductor]
+cadera = [-0.382, -0.159, -0.043]
+espalda = 0.22
+techo = 0.63
+volante = [-0.391, 0.102, -0.552]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.748]

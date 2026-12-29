@@ -1,0 +1,6 @@
+# Los coches y sus fotos van en Git normal, no en LFS: son 5,6 GB, y dos descargas del
+# proyecto al mes pasarían de los 10 GiB de LFS que GitHub incluye. Comprimidos por Git se quedan en 1,6 GB.
+*.glb -filter -diff -merge -text
+*.ktx2 -filter -diff -merge -text
+*.png -filter -diff -merge -text
+*.jpg -diff -merge -text

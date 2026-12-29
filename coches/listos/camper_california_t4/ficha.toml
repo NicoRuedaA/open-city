@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen California T4"
+conduce_como = "todoterreno"
+etiquetas = ["camper"]
+frecuencia = 1
+colores = ["#dbdbd5"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen T4 California Exclusive 2.5 TDI"
+
+[conductor]
+cadera = [-0.46, 0.157, -0.918]
+espalda = 0.22
+techo = 1.099
+volante = [-0.504, 0.368, -1.304]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.102, -1.318]

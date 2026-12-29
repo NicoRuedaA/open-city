@@ -55,7 +55,7 @@ ciudades/<ciudad>/parcels/d0_0_m01_01/
 - En parcelas `Imported` (docs/PLAN_IMPORTAR_MAPA.md) la carpeta contiene solo `manifest.toml`: `[source] kind = "imported"` con semilla, versión del generador, lugar, origen lon/lat, giro aplicado y un `[[source.buildings]]` por volumen (referencia catastral, plantas, uso, año y polígono de huella en metros locales). La escribe `city_tools import` desde el Catastro INSPIRE BU; la geometría la genera `city_procgen` y se valida con las mismas comprobaciones y presupuestos por clase de tamaño. La licencia es `CC-BY-4.0` por la atribución de los datos (docs/FUENTES_Y_LICENCIAS.md).
 
 ## 4. Control de Versiones y Binarios
-- **Git LFS obligatorio** para `.glb`, `.ktx2`, `.png`, `.ogg` y `.wav`.
+- **Git LFS obligatorio** para `.glb`, `.ktx2`, `.png`, `.ogg` y `.wav`, salvo en `coches/`, que va en Git normal para no agotar la cuota de LFS (`coches/.gitattributes`).
 - En CI (GitHub Actions) se descarga de LFS (`git lfs pull --include=...`) solo lo modificado en cada PR, para preservar la cuota de ancho de banda del repositorio.
 - El `ParcelId` se calcula a partir de las coordenadas de `manifest.toml` (documento 03 §2). Cada parcela vive en su propia carpeta, de modo que dos colaboradores no editan los mismos archivos.
 

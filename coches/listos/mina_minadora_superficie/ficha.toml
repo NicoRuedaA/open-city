@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Minadora de superficie Wirtgen"
+conduce_como = "camion"
+etiquetas = ["trabajo", "mina", "orugas", "gigante"]
+frecuencia = 0
+colores = ["#deded5"]
+punta_kmh = 8
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Minadora de superficie de corte continuo · Wirtgen 280 SMi"
+
+[conductor]
+cadera = [-0.99, 1.895, -9.559]
+espalda = 0.22
+techo = 3.459
+volante = [-0.99, 2.026, -10.011]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [1.615, -10.179]

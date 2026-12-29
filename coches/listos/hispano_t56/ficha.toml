@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Hispano-Suiza T56 Bis"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#1d314a"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Hispano-Suiza T56 Bis Berline de Voyage Fiol, 1933"
+
+[conductor]
+cadera = [0.254, -0.124, -0.131]
+espalda = 0.22
+techo = 0.873
+volante = [0.374, 0.248, -0.417]
+radio_volante = 0.222
+subida_volante = [0.0, 0.199, -0.097]
+pedales = [-0.329, -0.844]

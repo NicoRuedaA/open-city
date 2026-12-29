@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW F 650 GS"
+conduce_como = "patinete"
+etiquetas = ["moto", "trail"]
+frecuencia = 3
+colores = ["#c21824"]
+punta_kmh = 170
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW F 650 GS monocilíndrica"
+
+[montado]
+cadera = [0.0, 0.089, 0.087]
+pies = [[-0.192, -0.388, -0.0], [0.192, -0.388, -0.0]]
+sentado = true
+manos = [[-0.369, 0.325, -0.326], [0.369, 0.325, -0.326]]

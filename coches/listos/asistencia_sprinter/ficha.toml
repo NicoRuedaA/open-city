@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Taller de asistencia en carretera"
+conduce_como = "camion"
+etiquetas = ["trabajo", "taller"]
+frecuencia = 2
+colores = ["#e9eae6"]
+punta_kmh = 130
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Taller de asistencia en carretera · Mercedes-Benz Sprinter 311 CDI L2H2"
+
+[conductor]
+cadera = [-0.493, 0.283, -0.872]
+espalda = 0.22
+techo = 1.803
+volante = [-0.493, 0.511, -1.291]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [0.003, -1.492]

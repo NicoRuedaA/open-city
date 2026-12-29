@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Peugeot Partner"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo"]
+frecuencia = 8
+colores = ["#edeae2", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Peugeot Partner I 1.9 D, 1999"
+
+[conductor]
+cadera = [-0.394, -0.08, -0.092]
+espalda = 0.22
+techo = 1.001
+volante = [-0.394, 0.213, -0.601]
+radio_volante = 0.19
+subida_volante = [0.0, 0.174, -0.077]
+pedales = [-0.316, -0.797]

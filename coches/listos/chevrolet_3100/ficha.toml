@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Chevrolet 3100"
+conduce_como = "todoterreno"
+etiquetas = ["viejo", "historico", "trabajo", "camioneta"]
+frecuencia = 1
+colores = ["#78b9d1"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Chevrolet 3100 Stepside, 1955"
+
+[conductor]
+cadera = [-0.375, 0.061, -0.174]
+espalda = 0.22
+techo = 0.951
+volante = [-0.469, 0.452, -0.465]
+radio_volante = 0.186
+subida_volante = [0.0, 0.163, -0.089]
+pedales = [-0.189, -0.73]

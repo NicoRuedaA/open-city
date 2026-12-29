@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Fiat 500"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 7
+colores = ["#eee5d0", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Fiat 500 Lounge, 2019"
+
+[conductor]
+cadera = [-0.317, -0.155, 0.061]
+espalda = 0.22
+techo = 0.691
+volante = [-0.369, 0.132, -0.46]
+radio_volante = 0.176
+subida_volante = [0.0, 0.162, -0.07]
+pedales = [-0.387, -0.673]

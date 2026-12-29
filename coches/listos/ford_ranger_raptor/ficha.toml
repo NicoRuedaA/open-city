@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Ford Ranger Raptor"
+conduce_como = "todoterreno"
+etiquetas = ["camioneta"]
+frecuencia = 2
+colores = ["#d34a28", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Ford Ranger Raptor 3.0 V6 EcoBoost"
+
+[conductor]
+cadera = [-0.498, 0.209, -0.385]
+espalda = 0.22
+techo = 1.097
+volante = [-0.498, 0.417, -0.767]
+radio_volante = 0.184
+subida_volante = [0.0, 0.16, -0.09]
+pedales = [-0.047, -0.78]

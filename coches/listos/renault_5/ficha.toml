@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault 5"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 3
+colores = ["#c5442e", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault 5 950 · FASA, 1973"
+
+[conductor]
+cadera = [-0.304, -0.26, -0.082]
+espalda = 0.22
+techo = 0.613
+volante = [-0.33, 0.031, -0.361]
+radio_volante = 0.195
+subida_volante = [0.0, 0.154, -0.119]
+pedales = [-0.397, -0.539]

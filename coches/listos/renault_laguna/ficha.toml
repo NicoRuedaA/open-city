@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault Laguna"
+conduce_como = "berlina"
+etiquetas = ["familiar"]
+frecuencia = 6
+colores = ["#738b9b", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Laguna I 1.9 dTi, 1999"
+
+[conductor]
+cadera = [-0.401, -0.159, -0.023]
+espalda = 0.22
+techo = 0.634
+volante = [-0.401, 0.075, -0.532]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.728]

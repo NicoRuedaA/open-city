@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SsangYong Musso"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "camioneta"]
+frecuencia = 3
+colores = ["#1b4936", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SsangYong Musso Sports D22 DTR Pro, 2023"
+
+[conductor]
+cadera = [-0.43, 0.047, -0.412]
+espalda = 0.22
+techo = 0.931
+volante = [-0.498, 0.409, -0.702]
+radio_volante = 0.192
+subida_volante = [0.0, 0.168, -0.092]
+pedales = [-0.202, -0.966]

@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Taxi de Granada"
+conduce_como = "berlina"
+etiquetas = ["trabajo", "taxi", "granada"]
+frecuencia = 1
+colores = ["#f0f0eb"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Taxi de Granada · Dacia Logan MCV"
+
+[conductor]
+cadera = [-0.429, -0.113, -0.306]
+espalda = 0.22
+techo = 0.685
+volante = [-0.457, 0.115, -0.725]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.393, -0.926]

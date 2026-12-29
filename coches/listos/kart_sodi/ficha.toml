@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Kart Sodi RT10"
+conduce_como = "patinete"
+etiquetas = ["kart"]
+frecuencia = 0
+colores = ["#cf3125"]
+punta_kmh = 70
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Kart de alquiler · SODI RT10 GX270"
+
+[montado]
+cadera = [0.0, -0.455, 0.177]
+pies = [[-0.163, -0.51, -0.548], [0.163, -0.51, -0.548]]
+sentado = true
+manos = [[-0.135, -0.199, -0.162], [0.135, -0.217, -0.15]]

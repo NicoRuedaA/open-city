@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SEAT Ibiza IV"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 9
+colores = ["#77bade", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SEAT Ibiza IV, 2010"
+
+[conductor]
+cadera = [-0.35, -0.155, 0.105]
+espalda = 0.22
+techo = 0.646
+volante = [-0.383, 0.132, -0.416]
+radio_volante = 0.178
+subida_volante = [0.0, 0.164, -0.071]
+pedales = [-0.387, -0.629]

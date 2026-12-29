@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Excavadora de orugas Volvo"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra", "orugas"]
+frecuencia = 0
+colores = ["#ebab1a"]
+punta_kmh = 6
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volvo EC300"
+
+[conductor]
+cadera = [-0.892, 1.353, 1.848]
+espalda = 0.22
+techo = 2.417
+volante = [-0.892, 1.553, 1.428]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [1.073, 1.228]

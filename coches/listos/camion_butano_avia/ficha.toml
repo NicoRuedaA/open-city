@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Avia del butano"
+conduce_como = "camion"
+etiquetas = ["trabajo", "viejo", "historico", "butano"]
+frecuencia = 1
+colores = ["#eb5a0e"]
+punta_kmh = 80
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Avia 7000 de reparto de butano, 1975"
+
+[conductor]
+cadera = [-0.497, 0.684, -1.961]
+espalda = 0.22
+techo = 1.631
+volante = [-0.534, 0.92, -2.34]
+radio_volante = 0.212
+subida_volante = [0.0, 0.117, -0.177]
+pedales = [0.434, -2.605]

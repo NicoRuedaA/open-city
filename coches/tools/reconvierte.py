@@ -24,5 +24,5 @@ else:
         wheels=wheels or known.get("ruedas", 4),
         paint="tal cual" if known.get("rotulado", True) else None,
         atlas=known.get("atlas", 1024),
-    )
+    ) | ({"floor": 0.0} if known.get("suelo") else {})
     convierte.convert(name, cfg, Path(blend), Path(out))

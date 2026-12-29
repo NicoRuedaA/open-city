@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Range Rover Sport SVR"
+conduce_como = "todoterreno"
+etiquetas = ["rapido", "lujo"]
+frecuencia = 2
+colores = ["#12599d", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Range Rover Sport SVR 5.0 V8 S/C"
+
+[conductor]
+cadera = [-0.503, 0.106, -0.207]
+espalda = 0.22
+techo = 0.984
+volante = [-0.504, 0.317, -0.593]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.153, -0.607]

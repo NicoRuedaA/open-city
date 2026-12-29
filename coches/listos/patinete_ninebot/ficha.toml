@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Segway Ninebot MAX"
+conduce_como = "patinete"
+etiquetas = []
+frecuencia = 8
+colores = ["#393d40"]
+punta_kmh = 25
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Segway Ninebot MAX G30, 2019"
+
+[montado]
+cadera = [0.0, 0.337, 0.084]
+pies = [[-0.035, -0.583, -0.06], [0.035, -0.583, 0.107]]
+sentado = false
+manos = [[-0.176, 0.414, -0.256], [0.176, 0.414, -0.256]]

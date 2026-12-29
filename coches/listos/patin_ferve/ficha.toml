@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "FERVE Fervepatín"
+conduce_como = "patinete"
+etiquetas = ["historico"]
+frecuencia = 1
+colores = ["#c32119"]
+punta_kmh = 12
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», FERVE Fervepatín, 1968–1969"
+
+[montado]
+cadera = [0.0, 0.298, 0.296]
+pies = [[-0.089, -0.595, 0.281], [0.089, -0.595, 0.281]]
+sentado = false
+manos = [[-0.204, 0.281, -0.023], [0.204, 0.281, -0.023]]

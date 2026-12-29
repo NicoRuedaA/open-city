@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën AZU de la panadería"
+conduce_como = "todoterreno"
+etiquetas = ["viejo", "historico", "trabajo"]
+frecuencia = 1
+colores = ["#c4c6c1"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën AZU · Panadería Soler, 1959"
+
+[conductor]
+cadera = [-0.18, -0.178, -0.175]
+espalda = 0.22
+techo = 0.796
+volante = [-0.261, 0.178, -0.445]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.315, -0.632]

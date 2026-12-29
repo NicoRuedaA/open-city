@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda CB 500"
+conduce_como = "patinete"
+etiquetas = ["moto", "carretera"]
+frecuencia = 3
+colores = ["#124382"]
+punta_kmh = 185
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda CB 500"
+
+[montado]
+cadera = [0.0, 0.084, 0.059]
+pies = [[-0.213, -0.424, -0.049], [0.213, -0.424, -0.049]]
+sentado = true
+manos = [[-0.287, 0.224, -0.382], [0.287, 0.224, -0.382]]

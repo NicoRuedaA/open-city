@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Barredora eléctrica Tenax"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "limpieza"]
+frecuencia = 1
+colores = ["#bc2122"]
+punta_kmh = 30
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Tenax Electra 2.0 evos+"
+
+[conductor]
+cadera = [-0.303, 0.276, -0.509]
+espalda = 0.22
+techo = 1.087
+volante = [0.303, 0.487, -0.895]
+radio_volante = 0.163
+subida_volante = [0.0, 0.126, -0.104]
+pedales = [0.017, -0.909]

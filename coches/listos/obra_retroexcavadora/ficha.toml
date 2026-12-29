@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Retroexcavadora JCB 3CX"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 0
+colores = ["#fbb409"]
+punta_kmh = 40
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, JCB 3CX PLUS"
+
+[conductor]
+cadera = [0.0, 0.937, 0.53]
+espalda = 0.22
+techo = 2.093
+volante = [0.0, 1.137, 0.11]
+radio_volante = 0.18
+subida_volante = [0.0, 0.16, -0.082]
+pedales = [0.657, -0.09]

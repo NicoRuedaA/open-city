@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Zipper"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#282932"]
+punta_kmh = 45
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Zipper VHG05, Sin fecha"
+
+[montado]
+cadera = [0.0, 0.105, 0.243]
+pies = [[-0.05, -0.618, -0.09], [0.05, -0.618, -0.09]]
+sentado = true
+manos = [[-0.186, 0.314, -0.22], [0.186, 0.314, -0.22]]

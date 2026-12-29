@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Vendimiadora Pellenc"
+conduce_como = "camion"
+etiquetas = ["trabajo", "agricola"]
+frecuencia = 0
+colores = ["#667b3f"]
+punta_kmh = 25
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, PELLENC OPTIMUM"
+
+[conductor]
+cadera = [-0.703, 2.195, -1.905]
+espalda = 0.22
+techo = 3.189
+volante = [-0.703, 2.326, -2.357]
+radio_volante = 0.179
+subida_volante = [0.0, 0.159, -0.081]
+pedales = [1.915, -2.525]

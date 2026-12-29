@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault 4L"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 2
+colores = ["#abc0ae", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault 4L · FASA, 1964"
+
+[conductor]
+cadera = [-0.254, -0.204, -0.113]
+espalda = 0.22
+techo = 0.76
+volante = [-0.312, 0.103, -0.392]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.341, -0.57]

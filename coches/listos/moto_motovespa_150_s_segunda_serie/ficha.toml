@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Motovespa 150 S segunda serie"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "viejo", "historico"]
+frecuencia = 1
+colores = ["#84b1cb"]
+punta_kmh = 85
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Motovespa 150 S segunda serie"
+
+[montado]
+cadera = [0.0, 0.099, 0.212]
+pies = [[-0.136, -0.554, -0.172], [0.136, -0.554, -0.172]]
+sentado = true
+manos = [[-0.274, 0.267, -0.351], [0.274, 0.267, -0.351]]

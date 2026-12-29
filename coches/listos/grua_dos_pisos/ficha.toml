@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Grúa DAF de dos pisos con dos coches"
+conduce_como = "camion"
+etiquetas = ["trabajo", "grua"]
+frecuencia = 0
+colores = ["#1d4b81"]
+punta_kmh = 90
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, DAF · FOIMA F2PDT"
+
+[conductor]
+cadera = [-0.627, 0.808, -3.844]
+espalda = 0.22
+techo = 2.175
+volante = [-0.627, 1.283, -4.223]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.438, -4.488]

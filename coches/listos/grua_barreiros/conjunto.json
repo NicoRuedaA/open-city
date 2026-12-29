@@ -1,0 +1,27 @@
+{
+ "masa_kg": 9000.0,
+ "apoyos": {
+  "via": 1.89,
+  "delante": -1.9437,
+  "detras": 1.9963,
+  "radio": 0.486
+ },
+ "caja": {
+  "ancho": 2.337,
+  "alto": 3.406,
+  "delante": -3.7427,
+  "detras": 3.7427,
+  "suelo": 0.42
+ },
+ "remolques": [
+  {
+   "carpeta": "remolque1",
+   "de": 0,
+   "enganche": [0.0, 0.404, 2.9323],
+   "aqui": [0.0, 0.404, -2.2828],
+   "gira": false,
+   "tope": 50.0,
+   "pintado": false
+  }
+ ]
+}

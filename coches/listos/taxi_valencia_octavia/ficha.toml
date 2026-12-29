@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Taxi de Valencia"
+conduce_como = "berlina"
+etiquetas = ["trabajo", "taxi", "valencia"]
+frecuencia = 1
+colores = ["#f2f2ee"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Taxi de Valencia · Škoda Octavia Ambition 2.0 TDI 115 CV"
+
+[conductor]
+cadera = [-0.463, -0.148, -0.124]
+espalda = 0.22
+techo = 0.664
+volante = [-0.463, 0.08, -0.543]
+radio_volante = 0.183
+subida_volante = [0.0, 0.163, -0.083]
+pedales = [-0.428, -0.744]

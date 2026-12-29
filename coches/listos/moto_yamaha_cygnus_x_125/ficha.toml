@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Yamaha Cygnus X 125"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#343840"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Yamaha Cygnus X 125"
+
+[montado]
+cadera = [0.0, 0.094, 0.112]
+pies = [[-0.091, -0.51, -0.135], [0.091, -0.51, -0.135]]
+sentado = true
+manos = [[-0.286, 0.274, -0.337], [0.286, 0.274, -0.337]]

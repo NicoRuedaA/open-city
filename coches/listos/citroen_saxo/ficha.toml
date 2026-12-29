@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën Saxo"
+conduce_como = "utilitario"
+etiquetas = []
+frecuencia = 7
+colores = ["#eeede7", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën Saxo 1.4, 2000"
+
+[conductor]
+cadera = [-0.33, -0.159, 0.039]
+espalda = 0.22
+techo = 0.572
+volante = [-0.371, 0.038, -0.47]
+radio_volante = 0.184
+subida_volante = [0.0, 0.168, -0.075]
+pedales = [-0.363, -0.666]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Jaguar E-Type"
+conduce_como = "deportivo"
+etiquetas = ["viejo", "historico", "lujo", "rapido"]
+frecuencia = 1
+colores = ["#124638"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Jaguar E-Type 4.2 Roadster Serie 2, 1970"
+
+[conductor]
+cadera = [-0.308, -0.293, 0.663]
+espalda = 0.22
+techo = 0.394
+volante = [-0.327, -0.138, 0.328]
+radio_volante = 0.191
+subida_volante = [0.0, 0.181, -0.059]
+pedales = [-0.431, -0.099]

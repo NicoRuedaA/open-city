@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Jeep Grand Cherokee Trackhawk"
+conduce_como = "todoterreno"
+etiquetas = ["rapido"]
+frecuencia = 2
+colores = ["#952434", "negro", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Jeep Grand Cherokee Trackhawk 6.2 V8"
+
+[conductor]
+cadera = [-0.434, 0.074, -0.246]
+espalda = 0.22
+techo = 0.933
+volante = [-0.504, 0.285, -0.632]
+radio_volante = 0.186
+subida_volante = [0.0, 0.162, -0.091]
+pedales = [-0.185, -0.646]

@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "SEAT 1500 taxi"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "trabajo"]
+frecuencia = 1
+colores = ["#15191c"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», SEAT 1500 bifaro · taxi de Barcelona, 1969"
+
+[conductor]
+cadera = [-0.354, -0.229, -0.353]
+espalda = 0.22
+techo = 0.652
+volante = [-0.354, 0.106, -0.632]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.366, -0.81]

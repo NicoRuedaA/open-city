@@ -1,0 +1,13 @@
+{
+ "remolques": [
+  {
+   "carpeta": "remolque1",
+   "de": 0,
+   "enganche": [0.0, -0.3, 2.5879],
+   "aqui": [0.0, -0.3, -3.041],
+   "gira": false,
+   "tope": 65.0,
+   "pintado": false
+  }
+ ]
+}

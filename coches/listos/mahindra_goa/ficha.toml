@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mahindra Goa Pik Up"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "camioneta"]
+frecuencia = 2
+colores = ["#efefe9", "blanco", "gris", "azul", "antracita"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mahindra Goa Pik Up Plus S6, 2019"
+
+[conductor]
+cadera = [-0.366, 0.049, -0.403]
+espalda = 0.22
+techo = 0.998
+volante = [-0.464, 0.396, -0.694]
+radio_volante = 0.192
+subida_volante = [0.0, 0.169, -0.092]
+pedales = [-0.201, -0.959]

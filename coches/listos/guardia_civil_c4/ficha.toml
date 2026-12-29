@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Citroën C4 de la Guardia Civil"
+conduce_como = "berlina"
+etiquetas = ["policia", "guardia_civil", "normal"]
+frecuencia = 4
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Citroën Grand C4 SpaceTourer, 2022"
+
+[conductor]
+cadera = [-0.414, -0.134, 0.013]
+espalda = 0.22
+techo = 0.809
+volante = [-0.414, 0.153, -0.508]
+radio_volante = 0.185
+subida_volante = [0.0, 0.17, -0.074]
+pedales = [-0.366, -0.721]

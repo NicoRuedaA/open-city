@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Pegaso Europa del pescado"
+conduce_como = "camion"
+etiquetas = ["trabajo", "viejo", "historico"]
+frecuencia = 1
+colores = ["#1b6193"]
+punta_kmh = 80
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Pegaso 1065 ALP Europa, 1970"
+
+[conductor]
+cadera = [-0.618, 0.77, -3.389]
+espalda = 0.22
+techo = 1.921
+volante = [-0.618, 1.21, -3.768]
+radio_volante = 0.212
+subida_volante = [0.0, 0.117, -0.177]
+pedales = [0.52, -4.033]

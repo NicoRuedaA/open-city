@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Furgoneta de la UPR"
+conduce_como = "todoterreno"
+etiquetas = ["policia", "nacional", "pesado"]
+frecuencia = 4
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz Vito Tourer, 2024"
+
+[conductor]
+cadera = [-0.447, 0.038, -0.44]
+espalda = 0.22
+techo = 1.074
+volante = [-0.447, 0.325, -0.966]
+radio_volante = 0.185
+subida_volante = [0.0, 0.169, -0.074]
+pedales = [-0.293, -1.176]

@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Kawasaki Z750"
+conduce_como = "patinete"
+etiquetas = ["moto", "carretera", "rapido"]
+frecuencia = 3
+colores = ["#74b812"]
+punta_kmh = 220
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Kawasaki Z750"
+
+[montado]
+cadera = [0.0, 0.124, 0.103]
+pies = [[-0.213, -0.424, -0.005], [0.213, -0.424, -0.005]]
+sentado = true
+manos = [[-0.292, 0.219, -0.371], [0.292, 0.219, -0.371]]

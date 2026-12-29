@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Harley-Davidson XLH 883 Sportster"
+conduce_como = "patinete"
+etiquetas = ["moto", "custom"]
+frecuencia = 3
+colores = ["#151518"]
+punta_kmh = 170
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Harley-Davidson XLH 883 Sportster"
+
+[montado]
+cadera = [0.0, 0.062, 0.098]
+pies = [[-0.209, -0.439, -0.107], [0.209, -0.439, -0.107]]
+sentado = true
+manos = [[-0.328, 0.251, -0.33], [0.328, 0.251, -0.33]]

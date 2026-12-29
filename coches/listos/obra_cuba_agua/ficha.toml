@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Camión cuba de agua de obra"
+conduce_como = "camion"
+etiquetas = ["trabajo", "obra"]
+frecuencia = 1
+colores = ["#eff1eb"]
+punta_kmh = 80
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Renault Trucks C 6×4 · cuba de obra"
+
+[conductor]
+cadera = [-0.627, 0.948, -3.29]
+espalda = 0.22
+techo = 2.276
+volante = [-0.627, 1.384, -3.669]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.578, -3.934]

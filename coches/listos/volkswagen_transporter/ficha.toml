@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Volkswagen Transporter T4"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo"]
+frecuencia = 5
+colores = ["#b9231f", "blanco", "azul"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Transporter T4 1.9 TD"
+
+[conductor]
+cadera = [-0.464, 0.111, -0.529]
+espalda = 0.22
+techo = 1.158
+volante = [-0.464, 0.315, -1.038]
+radio_volante = 0.19
+subida_volante = [0.0, 0.162, -0.1]
+pedales = [-0.149, -1.234]

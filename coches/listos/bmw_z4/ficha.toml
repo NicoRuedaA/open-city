@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "BMW Z4"
+conduce_como = "deportivo"
+etiquetas = ["rapido", "lujo"]
+frecuencia = 2
+colores = ["#922e2f", "blanco", "negro"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, BMW Z4 M40i Steptronic · 2019"
+
+[conductor]
+cadera = [-0.391, -0.216, 0.463]
+espalda = 0.22
+techo = 0.509
+volante = [-0.422, -0.026, -0.058]
+radio_volante = 0.167
+subida_volante = [0.0, 0.153, -0.067]
+pedales = [-0.437, -0.271]

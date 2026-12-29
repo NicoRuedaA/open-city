@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Ambulancia Fiat Ducato"
+conduce_como = "todoterreno"
+etiquetas = ["trabajo", "ambulancia", "madrid"]
+frecuencia = 1
+colores = ["propio"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Fiat Ducato, 2024"
+
+[conductor]
+cadera = [-0.529, 0.181, -0.938]
+espalda = 0.22
+techo = 1.883
+volante = [-0.533, 0.393, -1.471]
+radio_volante = 0.168
+subida_volante = [0.0, 0.154, -0.067]
+pedales = [-0.142, -1.684]

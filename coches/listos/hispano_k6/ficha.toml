@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Hispano-Suiza K6"
+conduce_como = "berlina"
+etiquetas = ["viejo", "historico", "lujo"]
+frecuencia = 1
+colores = ["#2a1e2c"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Hispano-Suiza K6 Limusina Vanvooren, 1936"
+
+[conductor]
+cadera = [0.25, -0.132, -0.069]
+espalda = 0.22
+techo = 0.849
+volante = [0.368, 0.228, -0.364]
+radio_volante = 0.219
+subida_volante = [0.0, 0.197, -0.096]
+pedales = [-0.335, -0.786]

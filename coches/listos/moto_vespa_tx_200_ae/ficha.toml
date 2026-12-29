@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Vespa TX 200 AE"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#6a1933"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Vespa TX 200 AE"
+
+[montado]
+cadera = [0.0, 0.114, 0.191]
+pies = [[-0.136, -0.554, -0.193], [0.136, -0.554, -0.193]]
+sentado = true
+manos = [[-0.281, 0.259, -0.375], [0.281, 0.259, -0.375]]

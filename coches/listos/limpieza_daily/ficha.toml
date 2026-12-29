@@ -1,0 +1,19 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Iveco Daily de limpieza a presión"
+conduce_como = "camion"
+etiquetas = ["trabajo", "limpieza"]
+frecuencia = 1
+colores = ["#7fd5c2"]
+punta_kmh = 110
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Iveco Daily · Surtruck Eco-Cleaning"
+
+[conductor]
+cadera = [-0.511, 0.327, -0.994]
+espalda = 0.22
+techo = 1.827
+volante = [-0.581, 0.538, -1.38]
+radio_volante = 0.186
+subida_volante = [0.0, 0.144, -0.118]
+pedales = [0.068, -1.394]

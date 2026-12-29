@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Renault 4CV"
+conduce_como = "utilitario"
+etiquetas = ["viejo", "historico"]
+frecuencia = 1
+colores = ["#d5b987", "crema", "gris"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault 4CV · Valladolid, 1953"
+
+[conductor]
+cadera = [-0.178, -0.26, -0.012]
+espalda = 0.22
+techo = 0.689
+volante = [-0.271, 0.088, -0.291]
+radio_volante = 0.192
+subida_volante = [0.0, 0.152, -0.117]
+pedales = [-0.397, -0.469]

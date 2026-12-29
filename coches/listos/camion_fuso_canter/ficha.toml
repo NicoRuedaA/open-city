@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "FUSO Canter de la biblioteca"
+conduce_como = "camion"
+etiquetas = ["trabajo"]
+frecuencia = 3
+colores = ["#122d5c"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», FUSO Canter Eco Hybrid 7C15, 2017"
+
+[conductor]
+cadera = [-0.51, 0.428, -2.103]
+espalda = 0.22
+techo = 1.406
+volante = [-0.51, 0.601, -2.482]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.226, -2.747]

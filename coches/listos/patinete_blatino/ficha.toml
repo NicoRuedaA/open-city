@@ -1,0 +1,16 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Blata Blatino"
+conduce_como = "patinete"
+etiquetas = ["gasolina"]
+frecuencia = 2
+colores = ["#242935"]
+punta_kmh = 45
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Blata Blatino Scooter, 2007"
+
+[montado]
+cadera = [0.0, 0.324, 0.029]
+pies = [[-0.04, -0.596, -0.115], [0.04, -0.596, 0.052]]
+sentado = false
+manos = [[-0.151, 0.309, -0.204], [0.151, 0.309, -0.204]]

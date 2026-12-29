@@ -1,0 +1,19 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Camión de la basura eléctrico"
+conduce_como = "camion"
+etiquetas = ["trabajo", "basura"]
+frecuencia = 3
+colores = ["#ecefe9"]
+punta_kmh = 90
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Renault Trucks D Wide Z.E. recolector, 2020"
+
+[conductor]
+cadera = [-0.627, 0.832, -3.359]
+espalda = 0.22
+techo = 2.006
+volante = [-0.627, 1.114, -3.738]
+radio_volante = 0.218
+subida_volante = [0.0, 0.12, -0.182]
+pedales = [0.496, -4.003]

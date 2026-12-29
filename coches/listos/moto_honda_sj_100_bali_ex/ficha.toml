@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Honda SJ 100 Bali EX"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter"]
+frecuencia = 3
+colores = ["#11413c"]
+punta_kmh = 100
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Honda SJ 100 Bali EX"
+
+[montado]
+cadera = [0.0, 0.084, 0.119]
+pies = [[-0.087, -0.51, -0.13], [0.087, -0.51, -0.13]]
+sentado = true
+manos = [[-0.264, 0.26, -0.359], [0.264, 0.26, -0.359]]

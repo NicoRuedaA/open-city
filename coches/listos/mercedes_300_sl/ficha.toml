@@ -1,0 +1,18 @@
+# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+nombre = "Mercedes-Benz 300 SL"
+conduce_como = "deportivo"
+etiquetas = ["viejo", "historico", "lujo", "rapido"]
+frecuencia = 1
+colores = ["#c2c7ca"]
+autor = "@NecesitaTu (colección «Coches 3D»)"
+licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
+procedencia = "Colección «Coches 3D», Mercedes-Benz 300 SL Alas de Gaviota, 1956"
+
+[conductor]
+cadera = [-0.346, -0.293, 0.351]
+espalda = 0.22
+techo = 0.491
+volante = [-0.36, -0.08, -0.068]
+radio_volante = 0.191
+subida_volante = [0.0, 0.181, -0.059]
+pedales = [-0.431, -0.495]

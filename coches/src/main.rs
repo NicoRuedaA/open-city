@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowMode, WindowResolution};
 use car_editor::car::{Current, Order};
 use car_editor::models::Garage;
-use car_editor::{blender, camera, car, controls, dents, effects, meter, panel, root, script, track, vehicle, view, PHOTOS};
+use car_editor::{blender, camera, car, controls, convoy, dents, effects, meter, panel, root, script, track, vehicle, view, PHOTOS};
 use std::path::PathBuf;
 
 fn main() {
@@ -22,16 +22,16 @@ fn main() {
     };
     let files = |dir: &str| AssetSourceBuilder::platform_default(&root().join(dir).to_string_lossy(), None);
     let exit = App::new()
-        // Antes que los del motor, que ya no admite más. Lo demás (el cielo) es del juego.
+        // Antes que los del motor, que ya no admite más. Lo demás (el cielo) va en `assets/`.
         .register_asset_source(car_files::SOURCE, files("listos"))
         .register_asset_source(PHOTOS, files(PHOTOS))
         // Tras un tirón se va un instante a cámara lenta en vez de encadenar pasos de física.
         .insert_resource(Time::<Virtual>::from_max_delta(std::time::Duration::from_millis(50)))
         .insert_resource(Garage::read(&root().join("listos")))
         // Cerrar pasa por el panel, que pregunta si queda algo sin guardar.
-        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), close_when_requested: false, ..default() }).set(AssetPlugin { file_path: root().join("../assets").to_string_lossy().into_owned(), ..default() }))
+        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), close_when_requested: false, ..default() }).set(AssetPlugin { file_path: car_editor::assets().to_string_lossy().into_owned(), ..default() }))
         .add_plugins((PhysicsPlugins::default(), vehicle::VehiclePlugin, track::TrackPlugin))
-        .add_plugins((panel::PanelPlugin, camera::CameraPlugin, car::CarPlugin, dents::DentsPlugin, view::ViewPlugin, controls::ControlsPlugin, meter::MeterPlugin, blender::BlenderPlugin, effects::EffectsPlugin, script::ScriptPlugin))
+        .add_plugins((panel::PanelPlugin, camera::CameraPlugin, car::CarPlugin, convoy::ConvoyPlugin, dents::DentsPlugin, view::ViewPlugin, controls::ControlsPlugin, meter::MeterPlugin, blender::BlenderPlugin, effects::EffectsPlugin, script::ScriptPlugin))
         .add_systems(Startup, first)
         .add_systems(Update, remember)
         .run();
