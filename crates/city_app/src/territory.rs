@@ -141,7 +141,12 @@ fn chunk_of(h: &House) -> (i32, i32) {
 
 /// Hace una tesela. Corre fuera del hilo principal.
 fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result<Made, String> {
-    let tile = territory.tile(id)?;
+    let mut tile = territory.tile(id)?;
+    // Las rampas de los túneles se abren en el suelo.
+    let holes = territory.openings(id);
+    if !holes.is_empty() {
+        tile.open(&holes);
+    }
     let relief = territory.relief(id).ok_or_else(|| format!("la tesela {id:?} no tiene alturas"))?;
     let slope = Slope::new(&relief, 1);
     let height = |x: f32, z: f32| slope.height(x, z);
@@ -190,8 +195,13 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
                 })
                 .collect();
             let shore = ground::seabed(&tile, &relief);
-            out.bodies.push(city_physics::tile_ground(shore.as_ref().map_or(&relief, |s| &s.0)));
-            let (points, faces) = ground::raised(&tile, &slope, shore.as_ref().map(|s| s.1.as_slice()));
+            let (points, faces) = if holes.is_empty() {
+                out.bodies.push(city_physics::tile_ground(shore.as_ref().map_or(&relief, |s| &s.0)));
+                ground::raised(&tile, &slope, shore.as_ref().map(|s| s.1.as_slice()))
+            } else {
+                // Con un hueco, el suelo se pisa por sus triángulos y no por la rejilla, que lo taparía.
+                ground::raised(&tile, &slope, Some(&vec![true; relief.heights.len().pow(2)]))
+            };
             out.bodies.extend(city_physics::sheet(points, faces).map(|c| (c, Vec3::ZERO)));
             // Fuera del mapa no hay suelo que pisar: ahí se para todo.
             out.bodies.extend(ends.iter().map(|[x, z]| {
@@ -373,7 +383,7 @@ impl Plugin for TerritoryPlugin {
         let by_hand = crate::city::current().zones.iter().map(|z| (z.coord.x, z.coord.z)).collect();
         app.insert_resource(Outskirts { territory, slots: HashMap::new(), entering: VecDeque::new(), leaving: Vec::new(), lots: BTreeMap::new(), dropped: Vec::new(), far: HashMap::new(), by_hand, looked_from: None });
         app.add_systems(Startup, prepare)
-            .add_systems(PostStartup, first_ground)
+            .add_systems(PostStartup, (first_ground, bridges))
             .add_systems(Update, (choose, collect, enter, far_relief, rebuild_shells).chain())
             .init_resource::<Atlas>()
             .add_systems(Update, (houses, light_lamps, map).after(rebuild_shells))
@@ -390,6 +400,24 @@ fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materia
     for _ in 0..LIGHTS {
         let pole = commands.spawn((Name::new("farola encendida"), LampSpot, Transform::from_xyz(0.0, -500.0, 0.0), Visibility::default())).id();
         city_render::weather::hang_light(&mut commands, pole, Vec3::Y * 7.4, 1_500_000.0, 32.0);
+    }
+}
+
+/// Los puentes están siempre: son pocos y se ven de lejos.
+fn bridges(out: Res<Outskirts>, mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, skins: Res<Skins>) {
+    let decks = &out.territory.decks;
+    for (at, layers) in city_render::territory::decks::chunks(decks) {
+        let root = commands.spawn((Name::new("puentes"), Transform::from_translation(at), Visibility::default())).id();
+        for l in layers {
+            dress(&mut commands, &mut meshes, &skins, root, l, true);
+        }
+    }
+    for d in &decks.list {
+        let (points, faces) = city_render::territory::decks::floor(d, decks.thickness);
+        let blocks = city_physics::solid_blocks(&city_render::territory::decks::blocks(d, decks.thickness));
+        for c in city_physics::sheet(points, faces).into_iter().chain(blocks) {
+            commands.spawn((Name::new("ground"), RigidBody::Static, c, Transform::default()));
+        }
     }
 }
 

@@ -205,6 +205,7 @@ mod tests {
             twin: 0,
             module: [3, 4],
             base: 21.5,
+            look: None,
             volumes: vec![Volume { floors: 4, outline: vec![[50.0, 60.0], [62.0, 60.0], [62.0, 72.0], [50.0, 72.0]], faces: vec![Faces::Street, Faces::Neighbour, Faces::Open, Faces::Neighbour] }],
         }
     }

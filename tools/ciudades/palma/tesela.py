@@ -49,6 +49,10 @@ def suelos(t, g):
     mar = une([p for c, p in t["cubierta"] if c in (515, 516)])
     if not mar.is_empty:
         pone(sup.AGUA, menos(mar, privado))
+    # Los muelles son de hormigón y no tienen árboles: lo que asoma en el vuelo son grúas, barcos y contenedores.
+    puerto = une(t["puertos"])
+    if not puerto.is_empty:
+        puerto = menos(puerto, une([p for c, p in t["cubierta"] if 511 <= c <= 523]))
     if not t["ciudad"].is_empty:
         publico = menos(junto(t["ciudad"], queda), privado)
         if not calzada.is_empty:
@@ -59,6 +63,7 @@ def suelos(t, g):
             pone(sup.JARDIN, menos(junto(verde, publico), borde))
         pone(sup.LOSAS, menos(junto(t["estrechas"], publico), solo(calzada.buffer(2.5, quad_segs=2)) if not calzada.is_empty else calzada))
         pone(sup.ACERA, publico)
+        pone(sup.PISTA, puerto)
         for clase, s in t["parcelas"]:
             if clase is not None:
                 pone(clase, s)
@@ -72,6 +77,7 @@ def suelos(t, g):
                 if codigo in sup.COBERTURA:
                     pone(sup.COBERTURA[codigo], junto(s, libres))
         pone(sup.PATIO, privado)
+    pone(sup.PISTA, puerto)
     pone(sup.GRAVA, t["caminos"])
     for codigo, s in t["cubierta"]:
         pone(sup.COBERTURA.get(codigo, sup.PASTO), s)
@@ -166,7 +172,7 @@ def mobiliario(calles):
     """Farolas, coches aparcados, contenedores, bancos y señales de todo el término: (tipo, x, z, rumbo, variante)."""
     salida = []
     for c in calles:
-        if not c.asfalto or not c.urbana or not c.coches:
+        if not c.asfalto or not c.urbana or not c.coches or c.alto or c.tunel:
             continue
         l, total = c.linea, c.linea.length
         d0, d1 = c.para[0] + 0.8, total - c.para[1] - 0.8

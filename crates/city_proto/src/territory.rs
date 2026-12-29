@@ -5,8 +5,10 @@
 //! Las alturas y la red de calles se cargan al abrir la ciudad; lo demás, tesela a tesela, cuando el
 //! jugador se acerca ([`Territory::tile`]). Una tesela mide lo mismo que un distrito y se numera igual.
 
+use crate::decks::{Deck, Decks, Pier, Sheet};
 use crate::manifest::{DetailedFacade, FacadeStyle, FacadeTone, ImportedBuilding, ManifestSize, ManifestSource, ParcelManifest};
 use crate::relief::Relief;
+use crate::underpass::{carve, Tunnel, Underpass};
 use city_types::{DistrictCoord, Facing, ModuleCoord, ParcelId, ParcelPlacement, DISTRICT_SIZE_MODULES};
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
@@ -146,6 +148,32 @@ pub enum Faces {
     Street,
 }
 
+/// Cómo es un edificio que se reconoce.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LandmarkStyle {
+    /// Contrafuertes, ventanas en punta, almenas y, si tiene nave, rosetón y arbotantes.
+    Gothic,
+    /// Muro liso con pocos huecos y patio de arcos.
+    Castle,
+    /// Lo mismo, con almenas.
+    Palace,
+    /// Cristaleras corridas entre bandas claras.
+    Terminal,
+    /// Nave de chapa.
+    Shed,
+    Stadium,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Landmark {
+    pub style: LandmarkStyle,
+    /// Metros por planta de las que dice el Catastro.
+    pub storey: f32,
+    /// Lo mínimo que mide cada cuerpo (m).
+    pub least: f32,
+}
+
 /// Cuerpo de un edificio: su planta (antihoraria en x, z; metros desde la esquina de la tesela).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Volume {
@@ -172,6 +200,8 @@ pub struct House {
     pub twin: u8,
     /// Altura del piso bajo.
     pub base: f32,
+    /// Los que tienen fachada propia.
+    pub look: Option<Landmark>,
     pub volumes: Vec<Volume>,
 }
 
@@ -414,6 +444,7 @@ impl Tile {
                 module,
                 twin,
                 base,
+                look: None,
                 volumes,
             });
         }
@@ -440,6 +471,35 @@ impl Tile {
             return Err(format!("sobran {} bytes", b.0.len()));
         }
         Ok(out)
+    }
+}
+
+impl Tile {
+    /// Le quita al suelo unos huecos convexos, y con ellos lo que tuvieran plantado.
+    pub fn open(&mut self, holes: &[[[f32; 2]; 4]]) {
+        for p in &mut self.patches {
+            let (mut points, mut triangles) = (Vec::new(), Vec::new());
+            for t in p.triangles.chunks_exact(3) {
+                let tri = [t[0], t[1], t[2]].map(|i| p.points[i as usize]);
+                let mix = |a: &[f32; 2], b: &[f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                for piece in carve(&tri, holes, |q| *q, mix).unwrap_or_else(|| vec![tri.to_vec()]) {
+                    let first = points.len() as u32;
+                    triangles.extend((2..piece.len() as u32).flat_map(|k| [first, first + k - 1, first + k]));
+                    points.extend(piece);
+                }
+            }
+            (p.points, p.triangles) = (points, triangles);
+        }
+        let inside = |p: &[f32; 2]| {
+            holes.iter().any(|h| {
+                let side = |k: usize| { let (a, b) = (h[k], h[(k + 1) % 4]); (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) };
+                (0..4).all(|k| side(k) >= 0.0) || (0..4).all(|k| side(k) <= 0.0)
+            })
+        };
+        self.trees.retain(|t| !inside(&t.at));
+        self.props.retain(|p| !inside(&p.at));
+        self.walls.retain(|w| !inside(&w.from) && !inside(&w.to));
+        self.kerbs.retain(|k| !inside(&k[0]) && !inside(&k[1]));
     }
 }
 
@@ -506,6 +566,8 @@ pub struct RoadEdge {
     pub from: u32,
     pub to: u32,
     pub urban: bool,
+    /// Pasa por debajo de un puente o por un túnel.
+    pub below: bool,
     /// Límite (m/s).
     pub speed: f32,
     /// Metros antes de cada nudo a los que para el coche.
@@ -527,14 +589,14 @@ pub struct Roads {
 impl Roads {
     fn read(raw: &[u8]) -> Result<Self, String> {
         let mut b = Bytes(raw);
-        if b.u8()? != 1 {
+        if !(1..=2).contains(&b.u8()?) {
             return Err("es de otro formato".into());
         }
         let nodes = (0..b.u32()?).map(|_| Ok(RoadNode { at: [b.f32()?, b.f32()?], lights: b.u8()? != 0 })).collect::<Result<Vec<_>, String>>()?;
         let mut edges = Vec::new();
         for _ in 0..b.u32()? {
             let (from, to) = (b.u32()?, b.u32()?);
-            let (forth, back, urban) = (b.u8()?, b.u8()?, b.u8()? != 0);
+            let (forth, back, flags) = (b.u8()?, b.u8()?, b.u8()?);
             let (speed, stop, sides) = (b.f32()?, [b.f32()?, b.f32()?], [b.f32()?, b.f32()?]);
             let mut lanes = |n: u8| (0..n).map(|_| b.f32()).collect::<Result<Vec<_>, _>>();
             let (forth, back) = (lanes(forth)?, lanes(back)?);
@@ -542,10 +604,47 @@ impl Roads {
             if from as usize >= nodes.len() || to as usize >= nodes.len() || line.len() < 2 {
                 return Err("un tramo de calle no tiene sus dos puntas".into());
             }
-            edges.push(RoadEdge { from, to, urban, speed, stop, sides, forth, back, line });
+            edges.push(RoadEdge { from, to, urban: flags & 1 != 0, below: flags & 2 != 0, speed, stop, sides, forth, back, line });
         }
         Ok(Self { nodes, edges })
     }
+}
+
+/// Lee `puentes.zst`.
+fn read_decks(raw: &[u8]) -> Result<Decks, String> {
+    let mut b = Bytes(raw);
+    if b.u8()? != 1 {
+        return Err("es de otro formato".into());
+    }
+    let thickness = b.f32()?;
+    let mut list = Vec::new();
+    for _ in 0..b.u32()? {
+        let mut deck = Deck { rail: b.u8()? != 0, ..Default::default() };
+        for sheet in [&mut deck.road, &mut deck.edge, &mut deck.paint] {
+            let (points, faces) = (b.u32()?, b.u32()?);
+            *sheet = Sheet {
+                points: (0..points).map(|_| Ok([b.f32()?, b.f32()?, b.f32()?])).collect::<Result<_, String>>()?,
+                faces: (0..faces).map(|_| Ok([b.u32()?, b.u32()?, b.u32()?])).collect::<Result<_, String>>()?,
+            };
+            if sheet.faces.iter().flatten().any(|i| *i >= points) {
+                return Err("un triángulo no tiene sus tres puntas".into());
+            }
+        }
+        for lines in [&mut deck.parapets, &mut deck.mouths] {
+            *lines = (0..b.u32()?).map(|_| Ok([[b.f32()?, b.f32()?, b.f32()?], [b.f32()?, b.f32()?, b.f32()?]])).collect::<Result<_, String>>()?;
+        }
+        deck.piers = (0..b.u32()?).map(|_| Ok(Pier { at: [b.f32()?, b.f32()?], from: b.f32()?, to: b.f32()?, across: [b.f32()?, b.f32()?], half: b.f32()? })).collect::<Result<_, String>>()?;
+        list.push(deck);
+    }
+    Ok(Decks::new(thickness, list))
+}
+
+/// `tuneles.toml`.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tunnels {
+    #[serde(default, rename = "underpass")]
+    list: Vec<Underpass>,
 }
 
 /// Dónde está guardada una tesela.
@@ -565,6 +664,10 @@ pub struct Territory {
     heights: HashMap<TileId, Heights>,
     pub far: Far,
     pub roads: Roads,
+    pub decks: Decks,
+    pub tunnels: Vec<Tunnel>,
+    /// Edificios con fachada propia, por su referencia catastral.
+    pub landmarks: HashMap<String, Landmark>,
 }
 
 /// Dos territorios son iguales si salen de la misma carpeta con las mismas teselas.
@@ -631,7 +734,16 @@ impl Territory {
         }
         let far = Far::read(&unpack(&file("lejos.zst")?)?).map_err(wrong("lejos.zst"))?;
         let roads = Roads::read(&unpack(&file("viario.zst")?)?).map_err(wrong("viario.zst"))?;
-        Ok(Some(Self { root: root.to_path_buf(), bases: Default::default(), slots, heights, far, roads }))
+        // Un municipio puede no tener ni puentes ni túneles.
+        let has = |name: &str| root.join(name).is_file();
+        let decks = if has("puentes.zst") { read_decks(&unpack(&file("puentes.zst")?)?).map_err(wrong("puentes.zst"))? } else { Decks::default() };
+        let tunnels = if has("tuneles.toml") {
+            let text = String::from_utf8(file("tuneles.toml")?).map_err(|e| format!("territorio/tuneles.toml: {e}"))?;
+            toml::from_str::<Tunnels>(&text).map_err(|e| format!("territorio/tuneles.toml: {e}"))?.list.into_iter().map(Tunnel::new).collect()
+        } else {
+            Vec::new()
+        };
+        Ok(Some(Self { root: root.to_path_buf(), bases: Default::default(), slots, heights, far, roads, decks, tunnels, landmarks: HashMap::new() }))
     }
 
     /// Apunta a qué altura se apoya la casa de una parcela, o la olvida.
@@ -666,10 +778,23 @@ impl Territory {
             f.read_exact(&mut raw)?;
             Ok(raw)
         };
-        read().map_err(|e| e.to_string()).and_then(|raw| Tile::read(&unpack(&raw)?)).map_err(|e| format!("{}, tesela {id:?}: {e}", path.display()))
+        let mut tile = read().map_err(|e| e.to_string()).and_then(|raw| Tile::read(&unpack(&raw)?)).map_err(|e| format!("{}, tesela {id:?}: {e}", path.display()))?;
+        for h in &mut tile.houses {
+            h.look = self.landmarks.get(&h.reference).copied();
+            // Por dentro no hay nada suyo que enseñar.
+            h.open &= h.look.is_none();
+        }
+        Ok(tile)
     }
 
-    /// Altura del suelo: la de la calzada. Donde no hay tesela, la del relieve lejano.
+    /// Lo que abren en una tesela las bocas de los túneles, en metros desde su esquina.
+    pub fn openings(&self, id: TileId) -> Vec<[[f32; 2]; 4]> {
+        let o = [id.0 as f32 * TILE_M, id.1 as f32 * TILE_M];
+        let all = self.tunnels.iter().flat_map(Tunnel::openings).map(|q| q.map(|p| [p[0] - o[0], p[1] - o[1]]));
+        all.filter(|q| (0..2).all(|k| q.iter().any(|p| p[k] > 0.0) && q.iter().any(|p| p[k] < TILE_M))).collect()
+    }
+
+    /// Altura del suelo, sin contar los puentes: la de la calzada. Donde no hay tesela, la del relieve lejano.
     pub fn height(&self, x: f32, z: f32) -> f32 {
         let id = tile_at(x, z);
         let Some(h) = self.heights.get(&id) else { return self.far.height(x, z) };
@@ -707,7 +832,7 @@ mod tests {
             let outline = vec![[34.0, 66.0], [46.0, 66.0], [46.0, 78.0], [34.0, 78.0]];
             let side = street;
             let faces = (0..4).map(|i| if i == side { Faces::Street } else { Faces::Open }).collect();
-            let h = House { reference: "X".into(), use_: 0, year: 1960, style: Some(FacadeStyle::Balcones), tone: FacadeTone::Crema, open: true, ruin: false, module: [2, 4], twin: 0, base: 3.0, volumes: vec![Volume { floors: 3, outline: outline.clone(), faces }] };
+            let h = House { reference: "X".into(), use_: 0, year: 1960, style: Some(FacadeStyle::Balcones), tone: FacadeTone::Crema, open: true, ruin: false, module: [2, 4], twin: 0, base: 3.0, look: None, volumes: vec![Volume { floors: 3, outline: outline.clone(), faces }] };
             assert_eq!(h.facing(), facing);
             let ManifestSource::Imported { buildings, .. } = h.manifest((-3, 5)).source else { panic!() };
             let (s, c) = facing.yaw_degrees().to_radians().sin_cos();
@@ -737,7 +862,7 @@ mod tests {
     fn heights_match_the_loose_grid() {
         let cm: Vec<u16> = (0..POINTS * POINTS).map(|k| ((k * 37 % 101) + k / POINTS) as u16).collect();
         let far = Far { at: [-512.0, -512.0], cell: 512.0, size: (3, 3), heights: vec![3.0; 9], surface: vec![Surface::Grass; 9] };
-        let t = Territory { root: PathBuf::new(), bases: Default::default(), slots: HashMap::new(), heights: HashMap::from([((-1, 2), Heights { base: 12.5, cm: cm.into() })]), far, roads: Roads::default() };
+        let t = Territory { root: PathBuf::new(), decks: Default::default(), tunnels: Default::default(), landmarks: Default::default(), bases: Default::default(), slots: HashMap::new(), heights: HashMap::from([((-1, 2), Heights { base: 12.5, cm: cm.into() })]), far, roads: Roads::default() };
         let relief = t.relief((-1, 2)).unwrap();
         for k in 0..400 {
             let (x, z) = (-256.0 + (k as f32 * 7.31) % 256.0, 512.0 + (k as f32 * 3.77) % 256.0);

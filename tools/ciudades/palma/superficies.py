@@ -74,12 +74,16 @@ def trocea(g, nivel=5, caja=None):
     return {k: v for c in ((x0, z0, xm, zm), (xm, z0, x1, zm), (x0, zm, xm, z1), (xm, zm, x1, z1)) for k, v in trocea(p, nivel - 1, c).items()}
 
 
-def globales(calles, dentro, casas):
+def globales(calles, dentro, casas, tableros=None):
     """Calzada de todo el término, espacio privado y paseos alrededor de cada manzana."""
+    calles = [c for c in calles if not c.alto and not c.tunel]
     con = [c for c in calles if c.asfalto and (c.coches or not c.urbana)]
     calzada = shapely.union_all([cinta(c) for c in con])
     # Esquinas redondeadas: radio de 4 m en los cruces.
     calzada = calzada.buffer(4.0, quad_segs=4).buffer(-4.0, quad_segs=4)
+    if tableros is not None:
+        # Bajo un puente solo está la calle de abajo.
+        calzada = calzada.difference(tableros)
     casa = shapely.union_all([c["g"] for c in casas])
     calzada = solo(calzada.difference(casa.buffer(0.9, join_style="mitre", mitre_limit=2)))
     caja = shapely.box(*marco.PLAZA)
@@ -158,7 +162,7 @@ def marcas(calles, sitios):
             if c.asfalto:
                 grado[n] += 1
                 ancho[n] = max(ancho[n], c.izq, c.der)
-    blanca, puestos = [], {}
+    todas, puestos = [], {}
 
     def cabe(p):
         """Un paso encima de otro no se pinta."""
@@ -170,6 +174,10 @@ def marcas(calles, sitios):
 
     for c in calles:
         c.para, c.pasos = [0.0, 0.0], [False, False]
+        # La de un puente va en su tablero, y la de un túnel la pinta el juego.
+        c.pintura = blanca = []
+        if not c.alto and not c.tunel:
+            todas.append(blanca)
         if not c.asfalto or not c.coches:
             continue
         l, total = c.linea, c.linea.length
@@ -231,7 +239,7 @@ def marcas(calles, sitios):
                 p = lateral(l, lado)
                 if p is not None:
                     blanca += discontinua(p, 1.0, 1.0, 0.10, d0 + 1, min(d1, p.length) - 1)
-    return [p for p in blanca if p.is_valid and not p.is_empty]
+    return [p for l in todas for p in l if p.is_valid and not p.is_empty]
 
 
 def triangula(g, x0, z0):

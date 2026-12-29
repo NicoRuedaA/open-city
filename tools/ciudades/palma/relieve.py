@@ -23,8 +23,9 @@ def recorte(suelo, tx, tz, margen=M):
     return np.asarray(suelo[np.ix_(i, j)], float)
 
 
-def allana(want, tx, tz, calles, bases):
-    """calles: [(línea, media anchura, con coches)]; bases: superficies que van a una sola cota."""
+def allana(want, tx, tz, calles, bases, puentes=None):
+    """calles: [(línea, media anchura, con coches)]; bases: superficies que van a una sola cota;
+    puentes: sitios cerca de los que el terreno puede dar un escalón, porque ahí lo tapa un tablero."""
     n = want.shape[0]
     x0, z0 = tx * 256 - M * CELDA, tz * 256 - M * CELDA
     xs = x0 + np.arange(n) * CELDA
@@ -44,9 +45,16 @@ def allana(want, tx, tz, calles, bases):
         rhs.append(np.broadcast_to(derecha, m) * peso)
         cuenta += m
 
-    pon([idx.ravel()], [1.0], want.ravel(), 1.0)
+    obra = np.zeros((n, n), bool)
+    if puentes is not None and len(puentes):
+        for px, pz in puentes:
+            obra |= np.hypot(gx - px, gz - pz) < 60
+    pon([idx.ravel()], [1.0], want.ravel(), np.where(obra, 3.0, 1.0).ravel())
     for a, b, c in ((idx[:, :-2], idx[:, 1:-1], idx[:, 2:]), (idx[:-2], idx[1:-1], idx[2:])):
-        pon([a.ravel(), b.ravel(), c.ravel()], [1.0, -2.0, 1.0], 0.0, 5.0)
+        a, b, c = a.ravel(), b.ravel(), c.ravel()
+        h = want.ravel()
+        quiebro = obra.ravel()[b] & (np.abs(h[a] - 2 * h[b] + h[c]) > 0.7)
+        pon([a, b, c], [1.0, -2.0, 1.0], 0.0, np.where(quiebro, 0.15, 5.0))
     limita = []
     if calles:
         medio = shapely.points((gx[:-1, :-1] + CELDA / 2).ravel(), (gz[:-1, :-1] + CELDA / 2).ravel())
@@ -56,6 +64,12 @@ def allana(want, tx, tz, calles, bases):
         (k, cual), d = arbol.query_nearest(medio, max_distance=float(medias.max()), return_distance=True, all_matches=False)
         bien = d <= medias[cual]
         k, cual = k[bien], cual[bien]
+        if len(k) and puentes is not None and len(puentes):
+            # Donde una calle acaba en un puente, su asfalto no sigue por el aire.
+            s = shapely.line_locate_point(lineas[cual], medio[k])
+            corta = np.array([c[3] if len(c) > 3 else (False, False) for c in calles])[cual]
+            bien = ~((corta[:, 0] & (s <= 1e-6)) | (corta[:, 1] & (s >= shapely.length(lineas[cual]) - 1e-6)))
+            k, cual = k[bien], cual[bien]
         if len(k):
             l = lineas[cual]
             s = shapely.line_locate_point(l, medio[k])

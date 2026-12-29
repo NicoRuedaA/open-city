@@ -226,7 +226,7 @@ def quita_plaza(calles):
     return fuera
 
 
-def todas(datos, zona):
+def todas(datos, zona, puentes=None):
     ign = datos["ign"]
     calles = quita_plaza(lee(ign, zona))
     dentro, publicas = privadas(datos)
@@ -244,5 +244,9 @@ def todas(datos, zona):
     libre = mide(calles, [g for _, g in dentro])
     for c, l, u in zip(calles, libre, urbana):
         reparte(c, l, bool(u) and c.forma != "freeway")
+    if puentes:
+        # Lo que pasa por un tablero o por un túnel es otro tramo.
+        calles = puentes(calles)
+        medio = shapely.line_interpolate_point(np.array([c.linea for c in calles]), 0.5, normalized=True)
     sitios = nudos(calles)
     return calles, sitios, dentro, publicas, medio

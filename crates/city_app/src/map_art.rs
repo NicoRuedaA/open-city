@@ -385,6 +385,7 @@ mod tests {
             twin: 0,
             module: [0, 0],
             base: 0.0,
+            look: None,
             volumes: vec![Volume { floors: 2, outline: square(100.0, 100.0, 20.0), faces: vec![] }],
         };
         let tile = Tile { patches: vec![Patch { surface: Surface::Road, points: square(0.0, 0.0, 200.0), triangles: vec![0, 1, 2, 0, 2, 3] }], houses: vec![house], ..Tile::default() };

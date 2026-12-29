@@ -20,7 +20,7 @@
 
 use crate::manifest::{FacadeStyle, FacadeTone};
 use crate::relief::Relief;
-use crate::territory::Territory;
+use crate::territory::{Landmark, LandmarkStyle, Territory};
 use crate::rooms::{self, Rooms};
 use crate::underpass::{Dip, Tunnel, Underpass};
 use city_types::{DistrictCoord, DISTRICT_SIZE_M};
@@ -311,6 +311,29 @@ pub struct Extent {
     /// Sitios con chapa en el minimapa.
     #[serde(default, rename = "place")]
     pub places: Vec<Place>,
+    /// Edificios con fachada propia.
+    #[serde(default, rename = "landmark")]
+    pub landmarks: Vec<LandmarkFile>,
+}
+
+/// Edificio que se reconoce: en vez de la fachada del generador lleva una de su estilo.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandmarkFile {
+    pub name: String,
+    /// Referencias catastrales, como salen en las teselas.
+    pub references: Vec<String>,
+    pub style: LandmarkStyle,
+    /// Metros por planta.
+    #[serde(default = "storey")]
+    pub storey: f32,
+    /// Lo mínimo que mide cada cuerpo (m).
+    #[serde(default)]
+    pub least: f32,
+}
+
+fn storey() -> f32 {
+    3.2
 }
 
 /// Final de una calle dibujada a mano que continúa en el territorio.
@@ -1176,13 +1199,15 @@ impl City {
     /// que ocupan un sitio que ya es de verdad (`without`) se quitan.
     pub fn whole(mut self) -> Result<Self, String> {
         let dir = self.root.join("territorio");
-        let Some(territory) = Territory::open(&dir)? else { return Ok(self) };
+        let Some(mut territory) = Territory::open(&dir)? else { return Ok(self) };
         let extent: Extent = read(&dir.join("municipio.toml"))?.ok_or("falta territorio/municipio.toml")?;
         self.relief = read(&dir.join("relief.toml"))?;
         self.zones.retain(|z| !extent.without.contains(&[z.coord.x, z.coord.z]));
         self.networks = networks(&self.zones, &self.file.links);
         self.file.districts.retain(|d| !extent.without.contains(&d.at));
         (self.file.sea, self.file.car, self.file.skyline, self.file.map) = (extent.sea.clone(), extent.car.clone(), None, None);
+        territory.landmarks = extent.landmarks.iter().flat_map(|l| l.references.iter().map(|r| (r.clone(), Landmark { style: l.style, storey: l.storey, least: l.least }))).collect();
+        self.tunnels.extend(territory.tunnels.iter().cloned());
         self.territory = Some(Arc::new(territory));
         self.extent = Some(extent);
         match self.problems().into_iter().next() {
@@ -1236,14 +1261,15 @@ impl City {
         self.tunnels.iter().flat_map(Tunnel::openings).chain(self.rooms.iter().map(|r| r.corners)).collect()
     }
 
-    /// Altura del suelo sin contar los pasos inferiores. Dentro de una casa, la de su planta baja.
-    fn surface(&self, x: f32, z: f32) -> f32 {
+    /// Altura del suelo sin contar los pasos inferiores: la de lo que hay más arriba, también un puente.
+    /// Dentro de una casa, la de su planta baja.
+    pub fn surface(&self, x: f32, z: f32) -> f32 {
         if let Some(r) = self.room_at(x, z) {
             return r.floors[0];
         }
         match (&self.relief, &self.territory) {
             (Some(r), t) if t.is_none() || r.contains(x, z) => r.height(x, z),
-            (_, Some(t)) => t.height(x, z),
+            (_, Some(t)) => t.decks.top(x, z).map_or_else(|| t.height(x, z), |s| s.y),
             _ => 0.0,
         }
     }
@@ -1296,7 +1322,19 @@ impl City {
 
     /// Paso inferior que hay en el punto, al aire o bajo el suelo.
     pub fn dip(&self, x: f32, z: f32) -> Option<Dip> {
-        self.tunnels.iter().find_map(|t| t.dip(x, z))
+        self.tunnels.iter().find_map(|t| t.dip(x, z)).or_else(|| self.under_deck(x, z))
+    }
+
+    /// Lo que hay bajo un puente, si se cabe de pie: el suelo u otro puente más bajo.
+    fn under_deck(&self, x: f32, z: f32) -> Option<Dip> {
+        const STAND_M: f32 = 2.1;
+        /// Lo que se aparta de las pilas quien pasa por debajo: van fuera de la calzada.
+        const ROOM_M: f32 = 10.0;
+        let t = self.territory.as_ref()?;
+        let over = t.decks.top(x, z)?;
+        let (floor, slope) = t.decks.next(x, over.y, z).map_or_else(|| (t.height(x, z), t.slope(x, z)), |s| (s.y, s.slope));
+        let ceiling = over.y - t.decks.thickness;
+        (ceiling - floor > STAND_M).then_some(Dip { floor, slope, ceiling: Some(ceiling), room: ROOM_M })
     }
 
     /// Altura del suelo en el punto: la de las aceras. Siempre 0 en una ciudad llana. En la rampa de un
@@ -1335,7 +1373,7 @@ impl City {
             Some(Dip { slope, ceiling: None, .. }) => slope,
             _ => match (&self.relief, &self.territory) {
                 (Some(r), t) if t.is_none() || r.contains(x, z) => r.slope(x, z),
-                (_, Some(t)) => t.slope(x, z),
+                (_, Some(t)) => t.decks.top(x, z).map_or_else(|| t.slope(x, z), |s| s.slope),
                 _ => [0.0; 2],
             },
         }

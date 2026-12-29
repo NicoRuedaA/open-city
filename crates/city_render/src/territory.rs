@@ -4,6 +4,7 @@
 //! Todo sale en metros desde la esquina de su tesela y con la altura de verdad: quien lo coloca solo
 //! tiene que llevarlo a esa esquina.
 
+pub mod decks;
 pub mod ground;
 pub mod props;
 pub mod shells;

@@ -123,7 +123,7 @@ fn connect(lanes: &mut Vec<Lane>, ix: u16, from: LaneId, to: LaneId) {
         _ => TURN_LIMIT_MS,
     };
     let mut lane = Lane::new(lanes.len() as u32, LaneKind::Connector { intersection: ix }, curve((p, d), (q, e)), speed);
-    (lane.next_lanes, lane.from) = (vec![to], Some(from));
+    (lane.next_lanes, lane.from, lane.below) = (vec![to], Some(from), a.below && b.below);
     let id = lane.id;
     lanes.push(lane);
     lanes[from.0 as usize].next_lanes.push(id);
@@ -246,7 +246,7 @@ pub(super) fn join(out: &mut LaneGraph, roads: &Roads, exits: Vec<OpenEnd>) {
         let offs = if r.back { &e.back } else { &e.forth };
         for (k, pts) in r.lanes {
             let mut lane = Lane::new(out.lanes.len() as u32, LaneKind::Road, pts, e.speed);
-            lane.room = room(e, offs[k], r.back);
+            (lane.room, lane.below) = (room(e, offs[k], r.back), e.below);
             let tip = |s: f32| {
                 let (at, heading) = lane.pose_at(s);
                 Tip { lane: lane.id, edge: r.edge, back: r.back, k, of: offs.len(), at, heading }
@@ -389,7 +389,7 @@ mod tests {
     use city_proto::territory::RoadNode;
 
     fn edge(from: u32, to: u32, line: Vec<[f32; 2]>, forth: Vec<f32>, back: Vec<f32>) -> RoadEdge {
-        RoadEdge { from, to, urban: true, speed: 11.0, stop: [5.0, 5.0], sides: [4.0, 4.0], forth, back, line }
+        RoadEdge { from, to, urban: true, below: false, speed: 11.0, stop: [5.0, 5.0], sides: [4.0, 4.0], forth, back, line }
     }
 
     /// Cruce en cruz de dos calles de dos sentidos, con las cuatro puntas sin salida.

@@ -2,6 +2,7 @@
 
 pub mod budgets;
 pub mod city;
+pub mod decks;
 pub mod delta_io;
 pub mod district;
 pub mod manifest;

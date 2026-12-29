@@ -203,7 +203,7 @@ fn setup(
     city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials, city);
     // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
     let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
-    city_physics::spawn_ground_within(&mut commands, city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows, city.territory.is_some());
+    city_physics::spawn_ground_within(&mut commands, city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows, city.territory.as_deref());
     for (c, size, rot) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
     }

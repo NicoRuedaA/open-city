@@ -31,6 +31,7 @@ import calles as vias  # noqa: E402
 import casas as edif  # noqa: E402
 import marco  # noqa: E402
 import mosaico  # noqa: E402
+import puentes  # noqa: E402
 import relieve  # noqa: E402
 import superficies as sup  # noqa: E402
 import tesela  # noqa: E402
@@ -83,19 +84,36 @@ def patio(ref, g, suyas):
     return sup.PATIO
 
 
-def prepara(datos):
+def prepara(datos, ign_dir, trabajo):
     t = time.time()
     zona = max(shapely.get_parts(datos["ign"]["termino"]), key=lambda g: g.area)
     casco = shapely.Polygon(marco.al_juego(np.array(CASCO, float)))
-    c, sitios, dentro, _, _ = vias.todas(datos, zona)
-    t = dice(f"calles: {len(c)}", t)
+    # El relieve con los puentes abiertos: el del IGN los tapa.
+    suelo = np.load(trabajo / "suelo.npy")
+    trenes = [vias.Calle(f"{i}/{k}", shapely.simplify(l, 0.15), "tren", False, "", 1, False, izq=1.9, der=1.9)
+              for i, _, g in datos["ign"].get("railwaylink", ()) if zona.intersects(g) for k, l in enumerate(shapely.get_parts(shapely.force_2d(g)))]
+    obra = None
+
+    def abre(calles):
+        nonlocal obra
+        nuevas, via_tren, obra = puentes.aplica(calles, trenes, ign_dir, suelo)
+        obra.trenes = via_tren
+        return nuevas
+
+    c, sitios, dentro, _, _ = vias.todas(datos, zona, abre)
+    np.save(trabajo / "abierto.npy", suelo)
+    del suelo
+    print("\n".join(obra.informe), flush=True)
+    t = dice(f"calles: {len(c)}; tramos por el aire: {len(obra.altas)}, túneles: {len(obra.tuneles)}", t)
     k = edif.todas(datos, zona, casco)
     modulos = edif.parcelas(k)
     altos = edif.a_su_alto(k, lambda q: alturas.alto(E["raster"], "edi", q))
     t = dice(f"edificios: {len(k)}, parcelas: {len(modulos)}, con la altura medida: {altos}", t)
-    g = sup.globales(c, dentro, k)
+    g = sup.globales(c, dentro, k, puentes.quita(c + obra.trenes, obra.altas))
     marcas = sup.marcas(c, sitios)
-    vueltas = sup.paseos(g)
+    # La vuelta a la manzana no baja por el talud de un puente.
+    placas = shapely.union_all([a.placa for a in obra.altas]) if obra.altas else shapely.Polygon()
+    vueltas = sup.paseos(g | {"calzada": sup.solo(shapely.union(g["calzada"], placas))})
     cosas = tesela.mobiliario(c)
     t = dice(f"superficies; marcas: {len(marcas)}, paseos: {len(vueltas)}, mobiliario: {len(cosas)}", t)
     # Cada casa, a su tesela: la de su módulo.
@@ -117,11 +135,14 @@ def prepara(datos):
         por_ref.setdefault(q["ref"].split(".")[0], []).append(q)
     ign = datos["ign"]
     pistas = [(sup.PISTA, g_) for n in ("runwayarea", "taxiwayarea", "apronarea") for _, _, g_ in ign.get(n, ())]
-    pistas += [(sup.VIA, g_.buffer(1.7, cap_style="flat")) for _, p, g_ in ign.get("railwaylink", ()) if "under" not in str(p).lower()]
+    puertos = [g_ for _, _, g_ in ign.get("portarea", ())]
+    pistas += [(sup.VIA, l.buffer(1.7, cap_style="flat")) for l in obra.vias]
     cubierta = [(int(str(p["landcoverobservation_class"]).split("/")[-1]), g_ if g_.is_valid else shapely.make_valid(g_)) for _, p, g_ in ign.get("landcoverunit", ())]
     parcelas = [(patio(r, g_, por_ref.get(r, [])), g_) for r, g_ in dentro if not r.startswith("07")]
     E.update(
-        zona=zona, calles=c, sitios=sitios, casas=k, bases=bases,
+        zona=zona, calles=c, sitios=sitios, casas=k, bases=bases, obra=obra, puentes=obra.sitios,
+        t_tableros=en_teselas([a.placa for a in obra.altas], [a.placa for a in obra.altas]),
+        puntas={tuple(np.round(q, 1)) for a in obra.altas for q in (a.linea.coords[0], a.linea.coords[-1])},
         capas={n: sup.trocea(g[n]) for n in ("calzada", "estrechas", "caminos", "urbano", "ciudad")},
         t_calles=en_teselas(c, [q.linea.buffer(12) for q in c]),
         t_bases=en_teselas(bases, [b.buffer(34) for b in bases]),
@@ -131,6 +152,7 @@ def prepara(datos):
         t_parcelas=en_teselas(parcelas, [q[1] for q in parcelas]),
         t_rusticas=en_teselas([q for q in dentro if q[0].startswith("07")], [q[1] for q in dentro if q[0].startswith("07")]),
         t_pistas=en_teselas(pistas, [q[1] for q in pistas]),
+        t_puertos=en_teselas(puertos, puertos),
         t_piscinas=en_teselas([q[1] for q in datos["piscinas"]], [q[1] for q in datos["piscinas"]]),
     )
     E["t_casas"], E["t_cosas"], E["t_vueltas"], E["t_portales"] = {}, {}, {}, {}
@@ -167,13 +189,16 @@ def uno(q):
     """Primera pasada: el suelo de una tesela con su margen."""
     real = relieve.recorte(E["suelo"], *q)
     cerca = {id(c): c for a in (-1, 0, 1) for b in (-1, 0, 1) for c in E["t_calles"].get((q[0] + a, q[1] + b), ())}
-    cs = [(c.linea, max(c.izq, c.der) + (2.5 if c.urbana else 0.5), c.coches) for c in cerca.values() if c.asfalto]
+    cs = [(c.linea, max(c.izq, c.der) + (2.5 if c.urbana else 0.5), c.coches, [tuple(np.round(p, 1)) in E["puntas"] for p in (c.linea.coords[0], c.linea.coords[-1])])
+          for c in cerca.values() if c.asfalto and not c.alto and not c.tunel]
     bs = E["t_bases"].get(q, [])
     if abs(q[0] - LA_PLAZA[0]) <= 1 and abs(q[1] - LA_PLAZA[1]) <= 1:
         cs, bs = cs + E["plaza"][0], bs + E["plaza"][1]
     if not cs and not bs:
         return q, real.astype(np.float32)
-    return q, relieve.allana(real, *q, cs, bs).astype(np.float32)
+    centro = np.array(q) * T + T / 2
+    obras = [p for p in E["puentes"] if np.abs(p - centro).max() < T / 2 + 100]
+    return q, relieve.allana(real, *q, cs, bs, obras).astype(np.float32)
 
 
 def alturas_en(p):
@@ -229,7 +254,7 @@ def dos(q):
     es_plaza = q == LA_PLAZA
     t = {n: E["capas"][n].get(q, vacia) for n in ("calzada", "estrechas", "caminos", "urbano", "ciudad")}
     t.update(en=q, plaza=es_plaza, mar=float(np.median(h)) < 0.3)
-    for n in ("cubierta", "parcelas", "rusticas", "pistas", "piscinas", "marcas", "portales"):
+    for n in ("cubierta", "parcelas", "rusticas", "pistas", "puertos", "piscinas", "marcas", "portales"):
         t[n] = E["t_" + n].get(q, [])
     caja = shapely.box(q[0] * T, q[1] * T, q[0] * T + T, q[1] * T + T)
     huellas = E["t_huellas"].get(q, [])
@@ -257,6 +282,14 @@ def dos(q):
         arbolado = tesela.arboles(t, capas, E["vegetacion"])
         cosas = [c for c in E["t_cosas"].get(q, [])]
         paredes = tesela.muros(t, capas, caja)
+        encima = E["t_tableros"].get(q)
+        if encima:
+            # Nada que asome por un tablero.
+            encima = shapely.union_all(encima).buffer(1.2)
+            x, z = q[0] * T, q[1] * T
+            arbolado = [a for a in arbolado if not shapely.contains_xy(encima, a[0] + x, a[1] + z)]
+            cosas = [c for c in cosas if not shapely.contains_xy(encima, c[1], c[2])]
+            paredes = [p for p in paredes if not encima.intersects(shapely.LineString([(p[2] + x, p[3] + z), (p[4] + x, p[5] + z)]))]
     crudo = tesela.escribe(t, capas, lista, arbolado, cosas, paredes, E["t_vueltas"].get(q, []))
     cuenta = np.array([len(lista), len(arbolado), len(cosas), len(paredes)])
     return q, zstandard.ZstdCompressor(level=17).compress(crudo), len(crudo), cuenta, orilla
@@ -302,7 +335,7 @@ def viario(calles, sitios):
             llegan.setdefault(n, []).append(c)
     # Semáforo donde una avenida o calle principal corta a otra calle.
     luz = {n for n, l in llegan.items() if len(l) >= 3 and all(c.urbana for c in l) and any(c.forma == "dualCarriageway" for c in l) and any(c.forma == "singleCarriageway" for c in l) and not any(c.forma in ("roundabout", "slipRoad") for c in l)}
-    s = [struct.pack("<BI", 1, len(usados))]
+    s = [struct.pack("<BI", 2, len(usados))]
     s += [struct.pack("<ffB", *sitios[n], n in luz) for n in usados]
     s.append(struct.pack("<I", len(con)))
     for c in con:
@@ -320,7 +353,7 @@ def viario(calles, sitios):
             centro = min(0.0, der - ancho * c.carriles / 2)
             ida, vuelta = [centro + ancho * (k - (c.carriles - 1) / 2) for k in range(c.carriles)], []
         v = np.asarray(shapely.simplify(c.linea, 0.3).coords)
-        s.append(struct.pack("<IIBBBfffff", nuevo[c.nudos[0]], nuevo[c.nudos[1]], len(ida), len(vuelta), c.urbana, c.velocidad, c.para[0], c.para[1], c.izq, c.der))
+        s.append(struct.pack("<IIBBBfffff", nuevo[c.nudos[0]], nuevo[c.nudos[1]], len(ida), len(vuelta), c.urbana + 2 * c.bajo, c.velocidad, c.para[0], c.para[1], c.izq, c.der))
         s.append(struct.pack(f"<{len(ida) + len(vuelta)}f", *ida, *vuelta))
         s.append(struct.pack("<H", len(v)) + v.astype("<f4").tobytes())
     return b"".join(s), len(con), len(usados), len(luz)
@@ -362,14 +395,14 @@ def main():
         with (trabajo / "datos.pickle").open("rb") as f:
             datos = pickle.load(f)
         E["raster"] = datos_dir / "raster"
-        lista = prepara(datos)
+        lista = prepara(datos, datos_dir / "ign" if (datos_dir / "ign").is_dir() else datos_dir, trabajo)
         del datos
         with guardado.open("wb") as f:
             pickle.dump((lista, E), f, protocol=5)
     if solo:
         lista = [q for q in lista if solo[0] <= q[0] < solo[2] and solo[1] <= q[1] < solo[3]]
     E["plaza"] = plaza(ciudad)
-    E["suelo"] = np.load(trabajo / "suelo.npy", mmap_mode="r")
+    E["suelo"] = np.load(trabajo / "abierto.npy", mmap_mode="r")
     E["vegetacion"] = np.load(trabajo / "vegetacion.npy", mmap_mode="r")
     varios = get_context("fork")
     t = time.time()
@@ -412,6 +445,10 @@ def main():
     comprime = zstandard.ZstdCompressor(level=17).compress
     (destino / "viario.zst").write_bytes(comprime(red))
     (destino / "lejos.zst").write_bytes(comprime(lejos()))
+    tableros = puentes.tableros(E["obra"], E["calles"] + E["obra"].trenes, h)
+    (destino / "puentes.zst").write_bytes(comprime(puentes.escribe(tableros)))
+    (destino / "tuneles.toml").write_text(puentes.pasos(E["obra"], h))
+    print(f"tableros: {len(tableros)}, pilas: {sum(len(q['pilas']) for q in tableros)}, túneles: {len(E['obra'].tuneles)}", flush=True)
     print(f"viario: {n} tramos, {nudos} nudos, {luces} con semáforo", flush=True)
     i, j = int((LA_PLAZA[1] * T - mosaico.Z0) / 2), int((LA_PLAZA[0] * T - mosaico.X0) / 2)
     filas = ",\n".join("    [" + ", ".join(f"{v:.2f}" for v in f) + "]" for f in h[i : i + 129, j : j + 129])
