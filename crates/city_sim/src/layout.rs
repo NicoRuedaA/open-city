@@ -3,6 +3,7 @@
 //! ciudades (`city_tools validate`), así que los dos ven lo mismo.
 
 use crate::traffic::{Lane, LaneGraph, LaneKind};
+use city_proto::bridge::{Gate, Run, Span, DRIVE_UNDER_M, WALK_UNDER_M};
 use city_proto::city::{Avenue, Block, City, Piece, Rect, WalkRoute, Zone};
 use city_types::ParcelPlacement;
 use glam::Vec2;
@@ -32,6 +33,8 @@ pub struct Layout {
     /// Contornos de los huecos del suelo.
     pub hollows: Vec<Vec<Vec2>>,
     pub avenue: Option<Avenue>,
+    /// Los puentes de la ciudad. Como los huecos, valen en todos los distritos.
+    pub spans: Vec<Span>,
 }
 
 impl Layout {
@@ -40,7 +43,10 @@ impl Layout {
     pub fn all(city: &City) -> Vec<Self> {
         let mut out: Vec<Self> = city.zones.iter().map(Self::new).collect();
         let hollows: Vec<Vec<Vec2>> = out.iter().flat_map(|l| l.hollows.iter().cloned()).collect();
-        out.iter_mut().for_each(|l| l.hollows.clone_from(&hollows));
+        for l in &mut out {
+            l.hollows.clone_from(&hollows);
+            l.spans.clone_from(&city.spans);
+        }
         out
     }
 
@@ -176,6 +182,10 @@ impl Layout {
 
     /// Por qué no se puede plantar nada en `p`, con `margin` metros de separación del bordillo.
     pub fn blocked(&self, p: Vec2, margin: f32) -> Option<&'static str> {
+        // Lo que se pone en un puente va encima: solo cabe en su acera.
+        if let Some(deck) = self.spans.iter().find_map(|s| s.deck(p.x, p.y)) {
+            return (deck.room > 0.0).then_some("la calzada del puente");
+        }
         if self.rails.iter().any(|(a, b)| to_segment(p, *a, *b) < RAIL_M) {
             return Some("las vías");
         }
@@ -208,15 +218,54 @@ impl Layout {
             || self.avenue.as_ref().is_some_and(|a| (p.y - self.axis(p.x)).abs() < a.half_width + SLACK_M && a.crossings.iter().any(|x| (p.x - x).abs() < a.crossing_half + SLACK_M))
     }
 
+    /// Primer sitio en el que un paseo se topa con un puente: por encima se va por la acera y se sale por
+    /// los extremos; por debajo hay que caber. Y qué trozos del paseo van por encima.
+    fn over(&self, path: &[Vec2]) -> (Vec<[f32; 2]>, Option<(Vec2, &'static str)>) {
+        // Lo que se deja pisar la calzada, para entrar y salir de la acera.
+        const SLACK_M: f32 = 0.3;
+        let points: Vec<[f32; 2]> = path.iter().map(|p| (*p).into()).collect();
+        let (mut spans, mut wrong) = (Vec::new(), None);
+        for s in &self.spans {
+            for run in s.runs(&points) {
+                let under = run.is_under().unwrap_or(false);
+                if !under {
+                    spans.push(run.span);
+                }
+                let steps = ((run.span[1] - run.span[0]) / 0.5).ceil().max(1.0) as usize;
+                let bad = (0..=steps).map(|k| along(path, run.span[0] + (run.span[1] - run.span[0]) * k as f32 / steps as f32)).find_map(|p| {
+                    let deck = s.deck(p.x, p.y)?;
+                    let what = match deck.underside {
+                        _ if run.gates.contains(&Gate::Ramp) => Some("un lado de la rampa del puente, que es maciza,"),
+                        _ if under && run.gates.contains(&Gate::End) => Some("la barandilla del puente"),
+                        Some(_) if under && s.to_pier(p.into()) < 0.3 => Some("una pila del puente"),
+                        None if under => Some("un lado de la rampa del puente, que es maciza,"),
+                        _ if !under && s.plan.walkway > 0.0 && deck.room > SLACK_M => Some("la calzada del puente"),
+                        _ => None,
+                    };
+                    Some((p, what?))
+                });
+                wrong = wrong.or(bad);
+            }
+        }
+        (spans, wrong)
+    }
+
     /// Primer sitio por el que un paseo no debería pasar.
     fn astray(&self, route: &WalkRoute) -> Option<(Vec2, &'static str)> {
-        let points: Vec<Vec2> = match &route.ring {
-            Some(r) => (0..24).map(|i| Vec2::from(r.center) + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 24.0) * Vec2::from(r.radii)).collect(),
-            None => route.points.iter().map(|p| Vec2::from(*p)).collect(),
-        };
+        let points = steps_of(route);
+        let closed: Vec<Vec2> = points.iter().chain(points.first()).copied().collect();
+        let (over, wrong) = self.over(&closed);
+        if wrong.is_some() {
+            return wrong;
+        }
+        let mut done = 0.0;
         sides(&points).find_map(|(a, b)| {
-            let steps = (a.distance(b) / 0.5).ceil().max(1.0);
-            (0..steps as usize).map(|k| a.lerp(b, k as f32 / steps)).find_map(|p| {
+            let long = a.distance(b);
+            let steps = (long / 0.5).ceil().max(1.0);
+            let from = done;
+            done += long;
+            let on_deck = |k: usize| over.iter().any(|[s, e]| (s - 0.3..=e + 0.3).contains(&(from + long * k as f32 / steps)));
+            (0..steps as usize).filter(|k| !on_deck(*k)).map(|k| a.lerp(b, k as f32 / steps)).find_map(|p| {
                 if self.ponds.iter().any(|c| ((p - *c) / POND_HALF).length_squared() < 1.0) {
                     Some((p, "el estanque"))
                 } else if self.in_hollow(p, 0.0) {
@@ -249,11 +298,38 @@ impl Layout {
         }
         let graph = LaneGraph::of(zone);
         let kerbs: Vec<Vec<Vec2>> = self.blocks.iter().cloned().chain(self.islands()).collect();
+        // Qué trozos de cada carril van por un puente, y sus fallos.
+        let mut over: Vec<Vec<[f32; 2]>> = vec![Vec::new(); graph.lanes.len()];
+        for span in &self.spans {
+            for (lane, runs) in graph.lanes.iter().zip(graph.runs(span)) {
+                for (run, under) in runs {
+                    if let Some(p) = clash(span, lane, &run, under) {
+                        out.push(p);
+                    }
+                    if !under {
+                        over[lane.id.0 as usize].push(run.span);
+                    }
+                }
+            }
+        }
         // Los que van por debajo del suelo no tienen bordillos: los mira el revisor de ciudades.
         for lane in graph.lanes.iter().filter(|l| !l.below) {
+            let over = &over[lane.id.0 as usize];
+            let wet = (0..=(lane.length / 0.5) as usize).map(|k| k as f32 * 0.5).filter(|s| !over.iter().any(|[a, b]| (a - 0.3..=b + 0.3).contains(s)));
+            if let Some(p) = wet.map(|s| Vec2::from(lane.pose_at(s).0)).find(|p| self.in_hollow(*p, 0.0)) {
+                out.push(format!("un carril cae en un hueco del suelo en ({:.1}, {:.1}): hace falta un puente (`[[bridge]]`)", p.x, p.y));
+            }
+            let below = |p: Vec2| self.spans.iter().any(|s| s.deck(p.x, p.y).is_some_and(|d| d.underside.is_some()));
+            let point = |k: usize| k as f32 * 0.5;
+            if !over.is_empty() && (0..=(lane.length / 0.5) as usize).map(point).any(|s| !over.iter().any(|[a, b]| (a - 0.3..=b + 0.3).contains(&s)) && below(lane.pose_at(s).0.into())) {
+                let (p, _) = lane.pose_at(over[0][0]);
+                out.push(format!("un carril pasa por encima de un puente y por debajo de otro en ({:.1}, {:.1}): pon un nudo entre los dos", p[0], p[1]));
+            }
             // En los giros se deja que la rueda roce el bordillo.
             let need = if lane.kind == LaneKind::Road { 0.95 } else { 0.7 };
+            // En un puente no hay bordillos de manzana: los de debajo no cuentan.
             let worst = (0..=(lane.length / 0.5) as usize)
+                .filter(|k| !over.iter().any(|[a, b]| (*a..=*b).contains(&(*k as f32 * 0.5))))
                 .map(|k| Vec2::from(lane.pose_at(k as f32 * 0.5).0))
                 .flat_map(|p| kerbs.iter().map(move |o| (depth(p, o), p)))
                 .min_by(|a, b| a.0.total_cmp(&b.0));
@@ -273,6 +349,89 @@ impl Layout {
             }
         }
         out
+    }
+}
+
+/// Punto a `s` metros del principio de un camino.
+fn along(path: &[Vec2], mut s: f32) -> Vec2 {
+    for w in path.windows(2) {
+        let long = w[0].distance(w[1]);
+        if s <= long {
+            return w[0].lerp(w[1], s / long.max(1e-6));
+        }
+        s -= long;
+    }
+    path.last().copied().unwrap_or_default()
+}
+
+/// Lo que ocupa medio coche a cada lado de su carril, con algo de holgura (m).
+const HALF_LANE_M: f32 = 1.1;
+
+/// Por qué no puede pasar un carril por un puente o por debajo de él.
+fn clash(span: &Span, lane: &Lane, run: &Run, under: bool) -> Option<String> {
+    let name = &span.plan.name;
+    let at = |s: f32| lane.pose_at(s).0;
+    let here = |p: [f32; 2]| format!("en ({:.1}, {:.1})", p[0], p[1]);
+    for (gate, s) in run.gates.iter().zip(run.span) {
+        if *gate == Gate::Ramp {
+            return Some(format!("un carril choca con la rampa del puente «{name}», que es maciza, {}: alarga lo que queda abierto (`open`) o aparta la calle", here(at(s))));
+        }
+        if under && *gate == Gate::End {
+            return Some(format!("un carril entra en el puente «{name}» por un extremo y se sale por la barandilla, {}", here(at(s))));
+        }
+    }
+    let steps = (((run.span[1] - run.span[0]) / 0.5).ceil() as usize).max(1);
+    let points = (0..=steps).map(|k| at(run.span[0] + (run.span[1] - run.span[0]) * k as f32 / steps as f32));
+    if under {
+        let near = points.map(|p| (span.to_pier(p), p)).min_by(|a, b| a.0.total_cmp(&b.0))?;
+        return (near.0 < HALF_LANE_M).then(|| format!("un carril pasa a {:.2} m de una pila del puente «{name}» {}; como poco, 1,1", near.0, here(near.1)));
+    }
+    let tight = points.filter_map(|p| Some((span.deck(p[0], p[1])?.room, p))).min_by(|a, b| a.0.total_cmp(&b.0))?;
+    (tight.0 < HALF_LANE_M).then(|| format!("un carril pasa a {:.2} m de la acera o la barandilla del puente «{name}» {}; como poco, 1,1", tight.0, here(tight.1)))
+}
+
+/// Lo que queda libre bajo un puente en cada sitio por el que pasa algo: `soil` da la altura del suelo.
+/// Los fallos, por distritos.
+pub fn headroom(city: &City, zone: &Zone) -> Vec<String> {
+    let graph = LaneGraph::of(zone);
+    let mut out = Vec::new();
+    for span in &city.spans {
+        let name = &span.plan.name;
+        let mut check = |points: &mut dyn Iterator<Item = [f32; 2]>, need: f32, who: &str| {
+            let gap = |p: [f32; 2]| Some((span.deck(p[0], p[1])?.underside? - city.soil(p[0], p[1]), p));
+            if let Some((room, p)) = points.filter_map(gap).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|g| g.0 < need) {
+                out.push(format!("bajo el puente «{name}» quedan {room:.2} m para {who} en ({:.1}, {:.1}); como poco, {need:.1}", p[0], p[1]).replace("poco, 3.6", "poco, 3,6").replace("poco, 2.2", "poco, 2,2"));
+            }
+        };
+        let step = |run: &Run| {
+            let [a, b] = run.span;
+            let n = (((b - a) / 0.5).ceil() as usize).max(1);
+            (0..=n).map(move |k| a + (b - a) * k as f32 / n as f32)
+        };
+        for (lane, runs) in graph.lanes.iter().zip(graph.runs(span)) {
+            for (run, _) in runs.iter().filter(|(r, under)| *under && r.gates.iter().all(|g| matches!(g, Gate::Side | Gate::Inside))) {
+                check(&mut step(run).map(|s| lane.pose_at(s).0), DRIVE_UNDER_M, "los coches");
+            }
+        }
+        for route in &zone.crowd.routes {
+            let path = steps_of(route);
+            let points: Vec<[f32; 2]> = path.iter().chain(path.first()).map(|p| (*p).into()).collect();
+            let line: Vec<Vec2> = points.iter().map(|p| Vec2::from(*p)).collect();
+            for run in span.runs(&points).iter().filter(|r| r.is_under() == Some(true)) {
+                check(&mut step(run).map(|s| along(&line, s).into()), WALK_UNDER_M, &format!("el paseo «{}»", route.name));
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Puntos de un paseo, también si es un óvalo.
+fn steps_of(route: &WalkRoute) -> Vec<Vec2> {
+    match &route.ring {
+        Some(r) => (0..24).map(|i| Vec2::from(r.center) + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 24.0) * Vec2::from(r.radii)).collect(),
+        None => route.points.iter().map(|p| Vec2::from(*p)).collect(),
     }
 }
 

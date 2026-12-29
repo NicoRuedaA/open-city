@@ -1,0 +1,16 @@
+# Por los puentes y por debajo.
+
+[[route]]
+name = "Vuelta por el Puente del Río"
+walkers = 5
+points = [[100.0, 59.0], [156.0, 59.0], [156.0, 69.0], [100.0, 69.0]]
+
+[[route]]
+name = "Paso elevado, ida y vuelta"
+walkers = 4
+points = [[8.0, 197.0], [184.0, 197.0]]
+
+[[route]]
+name = "Por debajo del paso elevado"
+walkers = 4
+points = [[67.0, 90.0], [67.0, 240.0], [90.0, 240.0], [90.0, 90.0]]

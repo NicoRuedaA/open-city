@@ -526,13 +526,13 @@ fn step_traffic(
         sim.above.clear();
         sim.under.clear();
     }
-    // `y`: donde hay un paso inferior, dice si estorba arriba o abajo.
+    // `y`: donde hay dos alturas, dice si estorba arriba o abajo.
     let mut push = |o: Obstacle, y: f32| {
         let [x, z] = o.pos;
-        let ceiling = city.dip(x, z).and_then(|d| d.ceiling);
+        let split = city.split(x, z);
         for (i, [x0, z0, x1, z1]) in areas.iter().enumerate() {
             if (x0 - x).max(x - x1).max(0.0).hypot((z0 - z).max(z - z1).max(0.0)) < 35.0 {
-                match ceiling {
+                match split {
                     None => obstacles[i].push(o),
                     Some(c) if y < c => traffic.0[i].under.push(o),
                     Some(_) => traffic.0[i].above.push(o),

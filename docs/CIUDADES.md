@@ -124,6 +124,7 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[[link]]` | Une una calle con la de otro distrito (más abajo) | `from`, `to`: cada uno, `{ district = [0, 0], node = "…" }` |
 | `[[bus_line]]` | Línea de autobús, ida y vuelta | `name`, `buses` (cuántos van a la vez), `stops` (nombres de parada, en orden; de la última se vuelve a la primera) |
 | `[[underpass]]` | Paso inferior: una calle que va por debajo del suelo (más abajo) | `name`, `axis`, `half_width`, `covered`, `clearance` (`walkway`, `barrier`) |
+| `[[bridge]]` | Puente por el que se circula, sobre un río u otra calle (más abajo) | `name`, `axis`, `half_width` (`walkway`, `open`, `thickness`, `piers`, `parapet`, `finish`, `railing`, `hidden`) |
 | `[sea]` | Mar alrededor, hasta el horizonte. No se pone con `[skyline]`: el fondo lo dibujas tú | `level`: altura del agua, bajo cero (`-3.6`) |
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
 
@@ -156,6 +157,36 @@ barrier = true          # muro bajo entre los dos sentidos
 - Para que pasen coches, dibuja una calle en `streets/` con los mismos puntos y `below = true`.
 - La ciudad necesita `relief.toml`, aunque sea llana. Las rampas acaban a la altura del suelo y suben como mucho un 20 %.
 - Entre el techo y el suelo de encima tienen que quedar 0,3 m.
+
+### Puentes: `[[bridge]]`
+```toml
+[[bridge]]
+name = "Paso elevado"
+axis = [[14.0, 192.0, 0.0], [40.0, 192.0, 4.7], [148.0, 192.0, 4.7], [174.0, 192.0, 0.0]]   # x, z y altura de la calzada
+half_width = 6.0        # del centro a cada barandilla
+walkway = 2.0           # acera a cada lado; sin ella, todo es calzada
+open = [1, 2]           # se pasa por debajo del punto 1 al 2 (se cuenta desde 0); lo demás son rampas macizas
+piers = [34.0, 58.0]    # pilas, a tantos metros del principio
+```
+- El juego hace el tablero, la calzada, las aceras, las barandillas y las pilas. La calle de encima se dibuja en `streets/` como cualquier otra: si entra por un extremo del puente, va por arriba.
+- **La calle que lo cruza de lado pasa por debajo**, sin tener que decir nada (`below` es solo para `[[underpass]]`). Hacen falta 3,6 m libres para los coches y 2,2 para la gente. Los paseos de `crowd/` van igual: por los extremos, arriba; de lado, abajo.
+- El puente empieza y acaba a la altura del suelo, en toda su anchura (como mucho, 8 cm de diferencia). Las cuestas, hasta el 20 %.
+- **De orilla a orilla**, deja fuera `open` y mete cada extremo medio metro o más en su orilla. **Sobre una calle**, pon rampas y `open`.
+- Una curva o un lomo suave se hacen con varios puntos seguidos.
+- Los carriles pasan a 1,1 m o más de la acera, de la barandilla y de las pilas.
+- Bancos, farolas y edificios colocados donde hay puente van **encima**, y en su calzada no se ponen. Para algo de debajo, un `model` con `absolute = true`. Los `strip`, `paving` y `floor` se quedan siempre abajo: el pretil de una orilla sigue bajo el puente.
+- En cada sitio caben dos alturas: ni un puente sobre otro ni sobre un paso inferior.
+
+| Campo opcional | Qué hace | Si no se pone |
+| :--- | :--- | :--- |
+| `thickness` | Grueso del tablero | 0,8 m |
+| `parapet` | Alto de la barandilla; como poco, 0,9 | 1 m |
+| `finish` | Material de tablero, rampas y pilas (los de `scenery/`) | `stone` |
+| `railing` | Barandilla de barrotes de ese material, por ejemplo `"iron"` | Pretil macizo |
+| `hidden` | El juego pone solo el tablero que se pisa. El aspecto y las cajas (`solid`) de la barandilla los trae un `model`: sin ellas, la gente se cae | El juego lo dibuja y lo cierra |
+
+Los arcos, las torres o los cables de un puente concreto se hacen con un `model` sin `solid`: lo que se pisa y con lo que se choca sigue siendo el `[[bridge]]`. Si el modelo trae el puente entero, con sus pretiles y apartaderos, usa `hidden = true`. Los policías a pie cruzan un `[[hollow]]` por el puente que menos rodeo dé. Hay una ciudad pequeña para probar en `tools/ciudades/prueba_puentes`:
+`OC_CIUDADES=tools/ciudades OC_CIUDAD=prueba_puentes cargo run --release -p city_app`.
 
 ## 5. `streets/`: calles, aceras y carriles
 Se dibuja como un mapa de metro: primero los puntos y luego las líneas que los unen.
@@ -286,7 +317,7 @@ pieces = [
 | :--- | :--- | :--- |
 | `floor` | Suelo rectangular | `area`, `top`, `thickness`, `finish` |
 | `paving` | Suelo con la forma que quieras | `corners`, `top`, `thickness`, `finish` |
-| `strip` | Franja recta. Si mide más de 0,3 m de alto (un pretil, el tablero de un puente), para a la gente y a los coches | `from`, `to`, `width`, `y`, `height`, `finish` |
+| `strip` | Franja recta. Si mide más de 0,3 m de alto (un pretil, el tablero de un puente), para a la gente y a los coches. Un puente por el que se circula es un `[[bridge]]` (apartado 4) | `from`, `to`, `width`, `y`, `height`, `finish` |
 | `block` | Bloque macizo | `center` y `size` (`[x, altura, z]`), `finish` |
 
 **Agua, banderas y luces**
@@ -455,6 +486,11 @@ Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra
 | «los dos sentidos se pisan» | `lanes` y `lanes_back` empiezan demasiado cerca del centro |
 | «pasa por paradas que no existen o que no están unidas por calles» | Un nombre de `stops` no está en ningún `[[bus_stop]]`, o falta un `[[link]]` entre dos distritos |
 | «el techo asoma del suelo» | El paso inferior va poco hondo en ese punto. Baja `axis` o acorta `covered` |
+| «el puente «x»: … queda un escalón» | El primer o el último punto de `axis` no está a la altura del suelo, o el suelo está ladeado ahí. Iguala uno a otro |
+| «el suelo asoma … por encima de la calzada» | `relief.toml` sube más que el puente en ese punto. Sube `axis` o mueve el extremo |
+| «un carril cae en un hueco del suelo» | La calle cruza un `[[hollow]]` sin puente |
+| «un carril choca con la rampa del puente» | La calle de debajo pasa por la parte maciza. Alarga `open` o apártala |
+| «bajo el puente «x» quedan…» | No cabe quien pasa por debajo. Sube el puente o haz más fino el tablero |
 | «no se cabe en…» | En una casa de `rooms.toml`, una caja `solid` corta el paso entre la calle y el último piso. Muévela, o cambia `aisle` y `landing` |
 | «está dentro de un edificio» | El comienzo o una tienda ha quedado dentro de una pared |
 
@@ -478,7 +514,7 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 
 ## 13. Lo que todavía no se puede hacer
 - Casas de `parcels/` puestas en una cuesta. Con modelos propios sí se puede (`rooms.toml`), si la acera es llana delante de la puerta.
-- Puentes por los que se conduce. Los túneles sí, con `[[underpass]]`.
+- Cruces dentro de un puente: el tablero es una sola calle, de punta a punta. Tampoco dos puentes uno encima de otro.
 - Romper una casa de `rooms.toml`, o que la gente de la calle entre en ella.
 - Más de un distrito `grid` por ciudad.
 - Avenidas con `[avenue]` (setos, pasos y rayado) de norte a sur; solo de oeste a este. Sin adornos, valen dos calles de un sentido (apartado 5).

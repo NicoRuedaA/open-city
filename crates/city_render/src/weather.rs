@@ -211,6 +211,10 @@ pub fn spawn_street_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, 
                 let (along, side) = (Vec3::new(d[0], 0.0, d[1]), Vec3::new(-d[1], 0.0, d[0]));
                 let at = Vec3::new(p[0], y, p[1]) + side * (r(i, 1) * 2.6 - 1.0);
                 s += 9.0 + 16.0 * r(i, 3);
+                // En un puente el agua se va, y debajo no llueve.
+                if city.deck(at.x, at.z).is_some() {
+                    continue;
+                }
                 let [east, south] = city.slope(at.x, at.z);
                 // En una cuesta el agua no se para.
                 if Vec2::new(east, south).length() < PUDDLE_SLOPE {

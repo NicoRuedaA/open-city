@@ -13,7 +13,7 @@ const PAINT_DROP_M: f32 = 0.052;
 const LIGHTS_M: f32 = 15.0;
 
 #[derive(Default)]
-struct Sheet {
+pub(super) struct Sheet {
     pos: Vec<[f32; 3]>,
     nor: Vec<[f32; 3]>,
     uv: Vec<[f32; 2]>,
@@ -23,7 +23,7 @@ struct Sheet {
 impl Sheet {
     /// Cara de cuatro esquinas que mira hacia el lado contrario a `inside`. La textura va en metros de
     /// mundo: `tile` por vuelta.
-    fn face(&mut self, mut p: [Vec3; 4], inside: Vec3, tile: f32) {
+    pub(super) fn face(&mut self, mut p: [Vec3; 4], inside: Vec3, tile: f32) {
         let mut n = (p[2] - p[0]).cross(p[3] - p[1]);
         if n.length_squared() < 1e-9 {
             return;
@@ -43,7 +43,7 @@ impl Sheet {
         self.idx.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
     }
 
-    fn spawn(self, b: &mut Builder, name: &str, material: Handle<StandardMaterial>) {
+    pub(super) fn spawn(self, b: &mut Builder, name: &str, material: Handle<StandardMaterial>) {
         if self.pos.is_empty() {
             return;
         }

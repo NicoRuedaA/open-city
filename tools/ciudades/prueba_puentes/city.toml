@@ -1,0 +1,50 @@
+# Ciudad para probar los puentes (docs/CIUDADES.md, «Puentes»). No sale en el menú: se abre con
+#   OC_CIUDADES=tools/ciudades OC_CIUDAD=prueba_puentes cargo run --release -p city_app
+#
+#        x 60          río, x 110 a 146      x 196
+#          │                  ≈                │
+#  z 64  ──┼──── Norte ═══ Puente del Río ═════┼──
+#          │                  ≈                │
+#  z 192 ══╪═══ Elevada (paso elevado) ════════┤     pasa sobre Poniente y sobre el río
+#          │                  ≈                │
+#
+# La usa crates/city_app/tests/puentes.rs: si cambias medidas, mira ahí.
+
+format = 1
+name = "Prueba de puentes"
+description = "Un río, un puente de orilla a orilla y un paso elevado sobre una calle."
+authors = ["javierabad01 (Pucela)"]
+license = "CC0-1.0"
+provenance = "Inventada para probar el motor"
+
+[start]
+at = [84.0, 71.0]
+look_at = [128.0, 62.0]
+
+[car]
+at = [90.0, 66.0]
+towards = [70.0, 66.0]
+
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 14
+
+# De orilla a orilla, con un poco de lomo: sin rampas, se pasa por debajo de todo él.
+[[bridge]]
+name = "Puente del Río"
+axis = [[106.0, 64.0, 0.0], [116.0, 64.0, 0.45], [128.0, 64.0, 0.7], [140.0, 64.0, 0.45], [150.0, 64.0, 0.0]]
+half_width = 6.0
+walkway = 2.0
+piers = [22.0]
+
+# Sube al 18 %, pasa sobre una calle y sobre el río y vuelve a bajar.
+[[bridge]]
+name = "Paso elevado"
+axis = [[14.0, 192.0, 0.0], [40.0, 192.0, 4.7], [148.0, 192.0, 4.7], [174.0, 192.0, 0.0]]
+half_width = 6.0
+walkway = 2.0
+open = [1, 2]
+piers = [34.0, 58.0, 86.0, 114.0]
+finish = "pavement"
+railing = "iron"

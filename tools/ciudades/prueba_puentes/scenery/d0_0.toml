@@ -1,0 +1,35 @@
+# El río, sus pretiles y cuatro cosas para tener referencias.
+
+[[hollow]]
+corners = [[110.0, 0.0], [146.0, 0.0], [146.0, 256.0], [110.0, 256.0]]
+floor = -5.0
+wall = "stone"
+
+[[group]]
+name = "Río"
+pieces = [
+    { kind = "water", corners = [[110.0, 0.0], [146.0, 0.0], [146.0, 256.0], [110.0, 256.0]], y = -3.4, look = "river" },
+    { kind = "strip", from = [109.7, 0.0], to = [109.7, 57.4], width = 0.4, y = 0.5, height = 1.0, finish = "stone" },
+    { kind = "strip", from = [146.3, 0.0], to = [146.3, 57.4], width = 0.4, y = 0.5, height = 1.0, finish = "stone" },
+    { kind = "strip", from = [109.7, 70.6], to = [109.7, 256.0], width = 0.4, y = 0.5, height = 1.0, finish = "stone" },
+    { kind = "strip", from = [146.3, 70.6], to = [146.3, 256.0], width = 0.4, y = 0.5, height = 1.0, finish = "stone" },
+]
+
+[[group]]
+name = "En los puentes: van a la altura del tablero"
+pieces = [
+    { kind = "lamp", at = [128.0, 58.7] },
+    { kind = "lamp", at = [128.0, 69.3] },
+    { kind = "lamp", at = [94.0, 187.0] },
+]
+
+[[group]]
+name = "Paseos"
+pieces = [
+    { kind = "bench", at = [90.0, 74.0], yaw_deg = 180.0 },
+    { kind = "lamp", at = [70.0, 90.0] },
+    { kind = "lamp", at = [70.0, 150.0] },
+    { kind = "lamp", at = [160.0, 74.0] },
+    { kind = "building", at = [28.0, 28.0], size = [24.0, 20.0], height = 13.0, style = "balcones", tone = "ocre", detailed = ["south", "east"] },
+    { kind = "building", at = [228.0, 150.0], size = [24.0, 40.0], height = 16.0, style = "balcones", tone = "crema", detailed = ["west"] },
+]

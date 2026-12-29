@@ -5,6 +5,7 @@
 //! gira de verdad.
 
 use super::*;
+use city_proto::bridge::{Run, Span};
 use city_proto::city::{Avenue, Stain as Spot, StainKind, Street, Wear};
 use city_sim::hollow::{cut, triangulate};
 use city_sim::layout::{inside, Crossing, Layout, POND_HALF};
@@ -82,6 +83,25 @@ impl Flat {
     fn spawn(self, b: &mut Builder, material: &Handle<StandardMaterial>) {
         if !self.pos.is_empty() {
             b.relief_piece(self.plain_mesh(), material, Transform::default());
+        }
+    }
+
+    /// Lo mismo, para lo que se pinta en una calle que pasa por un puente: ahí va en el tablero.
+    fn spawn_over(self, b: &mut Builder, material: &Handle<StandardMaterial>) {
+        if self.pos.is_empty() || b.city.spans.is_empty() {
+            return self.spawn(b, material);
+        }
+        let (mesh, spans) = (self.mesh(), &b.city.spans);
+        let decks: Vec<_> = spans.iter().flat_map(|s| s.sections().map(|i| s.quad(i, 0.0))).collect();
+        let (rest, up) = (crate::drape::cut(&mesh, &decks), crate::drape::onto(&mesh, spans));
+        if rest.count_vertices() > 0 {
+            b.piece(rest, material, Transform::default());
+        }
+        if let Some(up) = up {
+            // Ya va a su altura.
+            let before = b.rigid.replace(0.0);
+            b.piece(up, material, Transform::default());
+            b.rigid = before;
         }
     }
 
@@ -207,7 +227,7 @@ pub(super) fn streets(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     }
     stone.spawn(b, &b.pal.bordillo.clone());
 
-    patches(b, &map.wear.clone().unwrap_or_else(|| worn(graph)));
+    patches(b, &map.wear.clone().unwrap_or_else(|| worn(graph, &b.city.spans)));
     markings(b, map, graph);
     tactile(b);
 }
@@ -239,8 +259,9 @@ fn median_planting(b: &mut Builder, [x0, x1]: [f32; 2], median: f32) {
 
 /// Desgaste de las calles que no traen el suyo: remiendos, tapas y manchas a lo largo de cada
 /// carril, más aceite donde los coches esperan.
-fn worn(graph: &LaneGraph) -> Wear {
+fn worn(graph: &LaneGraph, spans: &[Span]) -> Wear {
     let mut w = Wear::default();
+    let over = over(graph, spans);
     let mut n = 0;
     for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road && !l.below) {
         let mut s = 5.0;
@@ -251,6 +272,12 @@ fn worn(graph: &LaneGraph) -> Wear {
             let (p, d) = (Vec2::from(p), Vec2::from(d));
             let side = d.perp() * (r(2.0) - 0.5) * 1.6;
             let at = p + side;
+            let next = s + 7.0 + r(1.0) * 6.0;
+            // Un tablero no tiene tapas ni remiendos, y debajo no se verían.
+            if over[lane.id.0 as usize] && on_deck(spans, at) {
+                s = next;
+                continue;
+            }
             if n % 2 == 0 {
                 let list = if n % 3 == 0 { &mut w.light } else { &mut w.dark };
                 list.push([at.x, at.y, d.x, d.y, 2.0 + r(3.0) * 6.0, 0.9 + r(4.0) * 1.1, (n % 4) as f32]);
@@ -266,7 +293,7 @@ fn worn(graph: &LaneGraph) -> Wear {
             if n % 2 == 1 {
                 spot(StainKind::Crack, 4.0, 2.0 + r(26.0) * 1.2);
             }
-            s += 7.0 + r(1.0) * 6.0;
+            s = next;
         }
         if lane.signal.is_some() {
             let (p, d) = lane.pose_at(lane.length - 3.0);
@@ -274,6 +301,21 @@ fn worn(graph: &LaneGraph) -> Wear {
         }
     }
     w
+}
+
+/// Carriles que pasan por encima de algún puente.
+fn over(graph: &LaneGraph, spans: &[Span]) -> Vec<bool> {
+    let mut out = vec![false; graph.lanes.len()];
+    for span in spans {
+        for (lane, runs) in out.iter_mut().zip(graph.runs(span)) {
+            *lane |= runs.iter().any(|(_, under)| !under);
+        }
+    }
+    out
+}
+
+fn on_deck(spans: &[Span], p: Vec2) -> bool {
+    spans.iter().any(|s| s.deck(p.x, p.y).is_some())
 }
 
 /// Azar estable para la pieza `i`.
@@ -350,7 +392,7 @@ fn grime_spots(l: &Layout, area: Rect, n: usize, seed: f32, r: f32) -> Vec<P> {
 pub(super) fn grime(b: &mut Builder, map: &StreetMap, graph: &LaneGraph, amount: Option<&Grime>) {
     let l = b.layout;
     let mut dirt = Flat::default();
-    for s in &map.wear.clone().unwrap_or_else(|| worn(graph)).stains {
+    for s in &map.wear.clone().unwrap_or_else(|| worn(graph, &b.city.spans)).stains {
         let (stain, lift) = match s.kind {
             StainKind::Oil => (Stain::Oil, 0.0),
             StainKind::Crack => (Stain::Crack, -0.001),
@@ -475,9 +517,13 @@ fn avenue_markings(l: &Layout, a: &Avenue, lanes: &[f32], white: &mut Flat) {
 
 fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     let l = b.layout;
-    let mut white = Flat::default();
-    let mut yellow = Flat::default();
-    let mut bus = Flat::default();
+    // Lo de las calles que pasan por un puente va aparte (`*_up`): se pinta en el tablero.
+    let (mut white, mut white_up) = (Flat::default(), Flat::default());
+    let (mut yellow, mut yellow_up) = (Flat::default(), Flat::default());
+    let (mut bus, mut bus_up) = (Flat::default(), Flat::default());
+    let spans = &b.city.spans;
+    let over = over(graph, spans);
+    let climbs = |a: Vec2, c: Vec2| spans.iter().any(|s| s.runs(&[a.into(), c.into()]).iter().map(Run::is_under).any(|u| u != Some(true)));
     let wide = l.avenue.as_ref().and_then(|a| map.street(&a.street)).map_or(&[][..], |i| &map.streets[i].lanes);
     if let Some(a) = &l.avenue {
         avenue_markings(l, a, wide, &mut white);
@@ -493,7 +539,8 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
 
     // Ejes de las calles de un carril por sentido.
     for [x0, z0, x1, z1] in map.center_lines.iter().copied() {
-        dashes(&mut white, Vec2::new(x0, z0), Vec2::new(x1, z1));
+        let (a, c) = (Vec2::new(x0, z0), Vec2::new(x1, z1));
+        dashes(if climbs(a, c) { &mut white_up } else { &mut white }, a, c);
     }
     if map.center_lines.is_empty() {
         for s in map.streets.iter().filter(|s| s.is_even() && s.lanes.len() == 1) {
@@ -501,7 +548,7 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
                 if let (Some(a), Some(c)) = (map.node(&w[0]), map.node(&w[1])) {
                     let (a, c) = (Vec2::from(map.nodes[a].at), Vec2::from(map.nodes[c].at));
                     let d = (c - a).normalize();
-                    dashes(&mut white, a + d * t[0], c - d * t[1]);
+                    dashes(if climbs(a, c) { &mut white_up } else { &mut white }, a + d * t[0], c - d * t[1]);
                 }
             }
         }
@@ -517,7 +564,7 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
             for k in s.lanes.windows(2) {
                 for side in [-1.0f32, 1.0] {
                     let off = d.perp() * side * (k[0] + k[1]) / 2.0;
-                    dashes(&mut white, a + d * t[0] + off, c - d * t[1] + off);
+                    dashes(if climbs(a, c) { &mut white_up } else { &mut white }, a + d * t[0] + off, c - d * t[1] + off);
                 }
             }
         }
@@ -531,11 +578,12 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
             let d = (c - a).normalize();
             for (off, solid) in lane_lines(s).into_iter().filter(|(_, solid)| *solid || s.one_way || s.lanes.len() > 1 || map.center_lines.is_empty()) {
                 let (a, c) = (a + d * t[0] + d.perp() * off, c - d * t[1] + d.perp() * off);
+                let flat = if climbs(a, c) { &mut white_up } else { &mut white };
                 if solid {
                     let mid = (a + c) / 2.0;
-                    white.bar((mid.x, mid.y), d, a.distance(c), 0.12, PAINT_Y, 3.0);
+                    flat.bar((mid.x, mid.y), d, a.distance(c), 0.12, PAINT_Y, 3.0);
                 } else {
-                    dashes(&mut white, a, c);
+                    dashes(flat, a, c);
                 }
             }
         }
@@ -543,8 +591,9 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
 
     // Lo que depende del tráfico: detención, flechas y paradas.
     for lane in graph.lanes.iter().filter(|l| l.kind == LaneKind::Road) {
+        let white = if over[lane.id.0 as usize] { &mut white_up } else { &mut white };
         if lane.gives_way.is_some() {
-            give_way(&mut white, lane);
+            give_way(white, lane);
         }
         let avenue_lane = l.on_avenue(lane) && wide.len() > 1;
         let (p, d) = lane.pose_at(lane.length);
@@ -562,11 +611,11 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
                 .filter(|l| matches!(l.kind, LaneKind::Connector { .. }))
                 .map(|l| d.perp_dot(Vec2::from(l.pose_at(l.length).1)))
                 .collect();
-            arrow(&mut white, p - d * 5.5, d, &turns);
+            arrow(white, p - d * 5.5, d, &turns);
         }
         if lane.arrows && !lane.below {
             for (at, d, turns) in lane_arrows(l, graph, lane) {
-                arrow(&mut white, at, d, &turns);
+                arrow(white, at, d, &turns);
             }
         }
     }
@@ -577,6 +626,7 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     }
     for stop in &graph.bus_stops {
         let lane = graph.lane(stop.lane);
+        let (bus, yellow) = if over[lane.id.0 as usize] { (&mut bus_up, &mut yellow_up) } else { (&mut bus, &mut yellow) };
         let (_, d) = lane.pose_at(stop.s);
         let d = Vec2::from(d);
         let near = |x: f32, margin: f32| l.on_avenue(lane) && l.interrupted(x, margin);
@@ -598,6 +648,9 @@ fn markings(b: &mut Builder, map: &StreetMap, graph: &LaneGraph) {
     white.spawn(b, &b.pal.pintura[0].clone());
     yellow.spawn(b, &b.pal.pintura[1].clone());
     bus.spawn(b, &b.pal.pintura_bus.clone());
+    white_up.spawn_over(b, &b.pal.pintura[0].clone());
+    yellow_up.spawn_over(b, &b.pal.pintura[1].clone());
+    bus_up.spawn_over(b, &b.pal.pintura_bus.clone());
 }
 
 /// Rayas a lo largo de una calle de un sentido o con carriles distintos en cada uno: metros a la derecha

@@ -17,10 +17,11 @@
 //! El motor no sabe nada de ninguna ciudad: todo sale de aquí. La ciudad en marcha se elige al
 //! arrancar y no cambia hasta que se cierra el juego ([`current`]).
 
+use crate::bridge::{Bridge, Deck, Span};
 use crate::manifest::{FacadeStyle, FacadeTone};
 use crate::relief::Relief;
 use crate::rooms::{self, Rooms};
-use crate::underpass::{Dip, Tunnel, Underpass};
+use crate::underpass::{crossing, far, Dip, Tunnel, Underpass};
 use city_types::{DistrictCoord, DISTRICT_SIZE_M};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -103,6 +104,9 @@ pub struct CityFile {
     /// Calles que pasan por debajo del suelo ([`crate::underpass`]).
     #[serde(default, rename = "underpass")]
     pub underpasses: Vec<Underpass>,
+    /// Calles que pasan por encima de un río o de otra calle ([`crate::bridge`]).
+    #[serde(default, rename = "bridge")]
+    pub bridges: Vec<Bridge>,
     /// Calles que siguen de un distrito a otro.
     #[serde(default, rename = "link")]
     pub links: Vec<Link>,
@@ -1081,10 +1085,21 @@ pub struct City {
     pub relief: Option<Relief>,
     /// Los de `file.underpasses`, con sus cuentas hechas.
     pub tunnels: Vec<Tunnel>,
+    /// Los de `file.bridges`, igual.
+    pub spans: Vec<Span>,
     /// Casas con interior del decorado ([`crate::rooms`]).
     pub rooms: Vec<rooms::Room>,
     /// Distritos que comparten red de tráfico, de menor a mayor. Sin enlaces, uno por red.
     pub networks: Vec<Vec<usize>>,
+}
+
+/// ¿Está el punto dentro del contorno?
+fn within(outline: &[Point], p: Point) -> bool {
+    edges(outline).filter(|[a, b]| (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])).count() % 2 == 1
+}
+
+fn edges(outline: &[Point]) -> impl Iterator<Item = [Point; 2]> + '_ {
+    (0..outline.len()).map(|i| [outline[i], outline[(i + 1) % outline.len()]])
 }
 
 /// Junta los distritos que se tocan por algún enlace. Uno sin calles va con la red del más cercano que las
@@ -1156,9 +1171,10 @@ impl City {
         }
         let relief = read(&root.join("relief.toml"))?;
         let tunnels = file.underpasses.iter().cloned().map(Tunnel::new).collect();
+        let spans = file.bridges.iter().cloned().map(Span::new).collect();
         let networks = networks(&zones, &file.links);
         let rooms = read::<Rooms>(&root.join("rooms.toml"))?.unwrap_or_default().rooms;
-        Ok(Self { id, root: root.to_path_buf(), file, zones, relief, tunnels, rooms, networks })
+        Ok(Self { id, root: root.to_path_buf(), file, zones, relief, tunnels, spans, rooms, networks })
     }
 
     /// Casa del decorado en la que cae el punto.
@@ -1167,9 +1183,14 @@ impl City {
     }
 
     /// Camino a pie de `from` a `to` donde no hay mapa de aceras: recto, salvo que en las casas se entra
-    /// por la puerta y se sube por la escalera, y a los pasos inferiores se baja por la rampa.
+    /// por la puerta y se sube por la escalera, a los pasos inferiores se baja por la rampa y los ríos se
+    /// cruzan por un puente.
     pub fn way(&self, from: [f32; 3], to: [f32; 3]) -> Vec<[f32; 3]> {
         let mut chain = rooms::way(&self.rooms, from, to);
+        if !self.spans.is_empty() {
+            let legs: Vec<_> = chain.windows(2).map(|leg| (self.bridges_between(leg[0], leg[1], 3), leg[1])).collect();
+            chain = std::iter::once(from).chain(legs.into_iter().flat_map(|(over, end)| over.into_iter().chain([end]))).collect();
+        }
         for t in &self.tunnels {
             let mut out = vec![from];
             for leg in chain.windows(2) {
@@ -1178,26 +1199,71 @@ impl City {
             }
             chain = out;
         }
+        for s in &self.spans {
+            let mut out = vec![from];
+            for leg in chain.windows(2) {
+                out.extend(s.way().detour(leg[0], leg[1]).into_iter().map(|([x, z], up)| [x, s.deck(x, z).filter(|_| up).map_or_else(|| self.soil(x, z), |d| d.floor), z]));
+                out.push(leg[1]);
+            }
+            chain = out;
+        }
         chain
     }
 
-    /// Un puesto junto a `center`: `spot`, o más cerca si hay por medio el muro de un paso inferior.
-    pub fn beside(&self, center: [f32; 3], spot: [f32; 3]) -> [f32; 3] {
-        let at = |k: f32| std::array::from_fn(|i| center[i] + (spot[i] - center[i]) * k);
-        [spot, at(0.75), at(0.5), at(0.25)].into_iter().find(|p| self.tunnels.iter().all(|t| t.together(center, *p))).unwrap_or(center)
+    fn hollows(&self) -> impl Iterator<Item = &Hollow> {
+        self.zones.iter().flat_map(|z| &z.scenery.hollows)
     }
 
-    /// `p`, o el sitio más a mano en el que se cabe si cae en un muro de un paso inferior.
+    /// Los puentes que hay que pasar para ir de `a` a `b` si queda un río por medio. Con más de uno, el
+    /// de menos rodeo. `more`: cuántos ríos seguidos se miran.
+    fn bridges_between(&self, a: [f32; 3], b: [f32; 3], more: usize) -> Vec<[f32; 3]> {
+        let flat = |p: [f32; 3]| [p[0], p[2]];
+        let wet = |p: Point, q: Point| self.hollows().any(|h| edges(&h.corners).any(|e| crossing(e, [p, q]).is_some()));
+        let (p, q) = (flat(a), flat(b));
+        // Quien ya está en un puente sale por él, y quien está en el río no lo tiene por medio.
+        let apart = |p: [f32; 3]| self.spans.iter().any(|s| s.holds(p)) || self.hollows().any(|h| within(&h.corners, flat(p)));
+        if more == 0 || !wet(p, q) || apart(a) || apart(b) {
+            return Vec::new();
+        }
+        let long = |way: &[[f32; 3]]| way.windows(2).map(|w| far(flat(w[0]), flat(w[1]))).sum::<f32>();
+        let ways = self.spans.iter().flat_map(|s| [s.crossing(false), s.crossing(true)]).filter(|w| w.windows(2).any(|l| wet(flat(l[0]), flat(l[1]))));
+        let around = |w: &Vec<[f32; 3]>| far(p, flat(w[0])) + long(w) + far(flat(w[w.len() - 1]), q);
+        let Some(way) = ways.min_by(|v, w| around(v).total_cmp(&around(w))) else { return Vec::new() };
+        let (first, last) = (way[0], way[way.len() - 1]);
+        // Los extremos están un paso dentro del tablero: se mira desde la orilla.
+        let shore = |inner: [f32; 3], next: [f32; 3]| {
+            let k = 1.5 / far(flat(inner), flat(next)).max(1e-3);
+            std::array::from_fn(|i| inner[i] + (inner[i] - next[i]) * k)
+        };
+        let mut out = self.bridges_between(a, shore(first, way[1]), more - 1);
+        out.extend_from_slice(&way);
+        out.extend(self.bridges_between(shore(last, way[way.len() - 2]), b, more - 1));
+        out
+    }
+
+    /// Los caminos de los pasos inferiores y de los puentes, cada uno con sus muros.
+    fn ways(&self) -> impl Iterator<Item = &Tunnel> {
+        self.tunnels.iter().chain(self.spans.iter().map(Span::way))
+    }
+
+    /// Un puesto junto a `center`: `spot`, o más cerca si hay por medio el muro de un paso inferior o de un puente.
+    pub fn beside(&self, center: [f32; 3], spot: [f32; 3]) -> [f32; 3] {
+        let at = |k: f32| std::array::from_fn(|i| center[i] + (spot[i] - center[i]) * k);
+        [spot, at(0.75), at(0.5), at(0.25)].into_iter().find(|p| self.ways().all(|t| t.together(center, *p))).unwrap_or(center)
+    }
+
+    /// `p`, o el sitio más a mano en el que se cabe si cae en un muro de un paso inferior o de un puente.
     pub fn open_spot(&self, p: [f32; 3]) -> [f32; 3] {
-        self.tunnels.iter().fold(p, |p, t| {
+        self.ways().fold(p, |p, t| {
             let [x, z] = t.free([p[0], p[2]], t.holds(p));
             [x, p[1], z]
         })
     }
 
-    /// Dónde acaba alguien a quien empujan de `from` a `to`: los muros de un paso inferior le paran.
+    /// Dónde acaba alguien a quien empujan de `from` a `to`: los muros de un paso inferior y las barandillas de un puente le
+    /// paran.
     pub fn pushed(&self, from: [f32; 3], to: [f32; 3]) -> [f32; 3] {
-        if self.tunnels.iter().any(|t| t.stops(from, to)) { from } else { to }
+        if self.ways().any(|t| t.stops(from, to)) { from } else { to }
     }
 
     /// Trozos sin acera ni terreno, vistos desde arriba: las rampas de los pasos inferiores y las
@@ -1206,7 +1272,7 @@ impl City {
         self.tunnels.iter().flat_map(Tunnel::openings).chain(self.rooms.iter().map(|r| r.corners)).collect()
     }
 
-    /// Altura del suelo sin contar los pasos inferiores. Dentro de una casa, la de su planta baja.
+    /// Altura del suelo sin contar los pasos inferiores ni los puentes. Dentro de una casa, la de su planta baja.
     fn surface(&self, x: f32, z: f32) -> f32 {
         if let Some(r) = self.room_at(x, z) {
             return r.floors[0];
@@ -1218,7 +1284,7 @@ impl City {
     pub fn parcel_base(&self, p: &city_types::ParcelPlacement) -> f32 {
         let (c, half) = (p.center_m(), p.size.meters() as f32 / 2.0);
         let (s, k) = p.facing.yaw_degrees().to_radians().sin_cos();
-        self.ground(c[0] as f32 - half * s, c[1] as f32 - half * k)
+        self.soil(c[0] as f32 - half * s, c[1] as f32 - half * k)
     }
 
     /// Cajas que paran a la gente y a los coches en una franja de más de [`SOLID_STRIP_M`] de alto (un
@@ -1236,7 +1302,7 @@ impl City {
         (0..n as u32)
             .map(|k| {
                 let (a, b) = (at(k as f32 / n), at((k + 1) as f32 / n));
-                let (ya, yb) = (self.ground(a[0], a[1]), self.ground(b[0], b[1]));
+                let (ya, yb) = (self.soil(a[0], a[1]), self.soil(b[0], b[1]));
                 let center = [(a[0] + b[0]) / 2.0, y + (ya + yb) / 2.0, (a[1] + b[1]) / 2.0];
                 (center, [(long / n).hypot(yb - ya), *height, *width], (-d[1]).atan2(d[0]), (yb - ya).atan2(long / n))
             })
@@ -1247,7 +1313,7 @@ impl City {
     /// porque no sigue las cuestas; la de una fuente, desde el suelo.
     pub fn water_level(&self, corners: &[Point], y: f32, look: WaterLook) -> f32 {
         match (look, corners.first()) {
-            (WaterLook::Fountain, Some([x, z])) => y + self.ground(*x, *z),
+            (WaterLook::Fountain, Some([x, z])) => y + self.soil(*x, *z),
             _ => y,
         }
     }
@@ -1257,23 +1323,48 @@ impl City {
         self.tunnels.iter().find_map(|t| t.dip(x, z))
     }
 
+    /// Puente que hay en el punto, visto desde arriba.
+    pub fn deck(&self, x: f32, z: f32) -> Option<Deck> {
+        self.spans.iter().find_map(|s| s.deck(x, z))
+    }
+
     /// Altura del suelo en el punto: la de las aceras. Siempre 0 en una ciudad llana. En la rampa de un
-    /// paso inferior es la de la rampa; donde va cubierto, la de lo que tiene encima.
+    /// paso inferior es la de la rampa; donde va cubierto, la de lo que tiene encima. En un puente, la del
+    /// tablero.
     pub fn ground(&self, x: f32, z: f32) -> f32 {
+        self.deck(x, z).map_or_else(|| self.soil(x, z), |d| d.floor)
+    }
+
+    /// Como [`Self::ground`], sin contar los puentes: lo que tienen debajo.
+    pub fn soil(&self, x: f32, z: f32) -> f32 {
         match self.dip(x, z) {
             Some(Dip { floor, ceiling: None, .. }) => floor,
             _ => self.surface(x, z),
         }
     }
 
-    /// Altura del suelo para quien va por debajo donde se pueda ([`Street::below`]).
-    pub fn ground_below(&self, x: f32, z: f32) -> f32 {
-        self.dip(x, z).map_or_else(|| self.surface(x, z), |d| d.floor)
+    /// Como [`Self::soil`], y en un hueco (un río, un foso), la de su fondo.
+    pub fn bed(&self, x: f32, z: f32) -> f32 {
+        self.hollows().find(|h| within(&h.corners, [x, z])).map_or_else(|| self.soil(x, z), |h| h.floor)
     }
 
-    /// ¿Está a la altura `y` dentro de un paso inferior, con el techo encima?
+    /// Altura del suelo para quien va por debajo donde se pueda ([`Street::below`]).
+    pub fn ground_below(&self, x: f32, z: f32) -> f32 {
+        match self.deck(x, z) {
+            Some(Deck { floor, underside: None, .. }) => floor,
+            _ => self.dip(x, z).map_or_else(|| self.surface(x, z), |d| d.floor),
+        }
+    }
+
+    /// Altura que separa los dos niveles donde los hay: el techo de un paso inferior, o la cara de abajo de
+    /// un puente.
+    pub fn split(&self, x: f32, z: f32) -> Option<f32> {
+        self.deck(x, z).and_then(|d| d.underside).or_else(|| self.dip(x, z)?.ceiling)
+    }
+
+    /// ¿Está a la altura `y` por debajo, dentro de un paso inferior con el techo encima o bajo un puente?
     pub fn is_below(&self, x: f32, y: f32, z: f32) -> bool {
-        self.dip(x, z).and_then(|d| d.ceiling).is_some_and(|c| y < c)
+        self.split(x, z).is_some_and(|c| y < c)
     }
 
     /// Altura del suelo que tiene debajo algo que está a la altura `y`.
@@ -1286,6 +1377,10 @@ impl City {
 
     /// Lo que sube el suelo por metro hacia el este y hacia el sur.
     pub fn slope(&self, x: f32, z: f32) -> [f32; 2] {
+        self.deck(x, z).map_or_else(|| self.soil_slope(x, z), |d| d.slope)
+    }
+
+    fn soil_slope(&self, x: f32, z: f32) -> [f32; 2] {
         if self.room_at(x, z).is_some() {
             return [0.0; 2];
         }
@@ -1297,9 +1392,12 @@ impl City {
 
     /// Como [`Self::slope`], del suelo que tiene debajo algo que está a la altura `y`.
     pub fn slope_near(&self, x: f32, y: f32, z: f32) -> [f32; 2] {
+        if let Some(d) = self.deck(x, z).filter(|d| d.underside.is_none_or(|c| y >= c)) {
+            return d.slope;
+        }
         match self.dip(x, z) {
             Some(d) if d.ceiling.is_none_or(|c| y < c) => d.slope,
-            _ => self.slope(x, z),
+            _ => self.soil_slope(x, z),
         }
     }
 
@@ -1369,6 +1467,17 @@ impl City {
                 continue;
             }
             out.extend(t.problems(|x, z| self.surface(x, z)).into_iter().map(|p| format!("city.toml: el paso inferior «{who}»: {p}")));
+        }
+        for (i, s) in self.spans.iter().enumerate() {
+            let who = &s.plan.name;
+            out.extend(s.problems(|x, z| self.soil(x, z), |x, z| self.bed(x, z)).into_iter().map(|p| format!("city.toml: el puente «{who}»: {p}")));
+            // Dos alturas en un punto, y no tres.
+            if let Some(o) = self.spans[..i].iter().find(|o| s.overlaps(o) || o.overlaps(s)) {
+                out.push(format!("city.toml: el puente «{who}» se cruza con «{}»: en cada sitio caben dos alturas", o.plan.name));
+            }
+            if s.sections().flat_map(|k| s.samples(k, s.plan.half_width)).any(|(p, _)| self.dip(p[0], p[1]).is_some() || self.room_at(p[0], p[1]).is_some()) {
+                out.push(format!("city.toml: el puente «{who}» pisa un paso inferior o una casa de `rooms.toml`: en cada sitio caben dos alturas"));
+            }
         }
         for l in &self.file.links {
             let end = |e: &LinkEnd| -> Result<(Point, &Street), String> {
@@ -1850,6 +1959,36 @@ mod tests {
         assert!(slot[0] > 80.0 && slot[0] < 86.0, "{slot:?}");
         city.relief = None;
         assert!(city.joints()[0].contains("necesita `relief.toml`"));
+    }
+
+    /// Un puente sobre un río en una ciudad llana: por encima se pisa el tablero, por debajo sigue lo que
+    /// había, y a pie se cruza por él aunque quede a un lado.
+    #[test]
+    fn a_bridge_has_two_grounds_and_is_the_way_over_the_river() {
+        let mut city = City::load(&cities_dir().join(FALLBACK)).unwrap();
+        city.zones[0].scenery.hollows = vec![Hollow { corners: vec![[45.0, -300.0], [75.0, -300.0], [75.0, 300.0], [45.0, 300.0]], floor: -4.0, wall: Finish::Stone }];
+        city.spans = vec![Span::new(crate::bridge::tests::hump())];
+        assert_eq!(city.joints(), Vec::<String>::new());
+        assert_eq!((city.ground(60.0, 0.0), city.ground_below(60.0, 0.0), city.soil(60.0, 0.0), city.bed(60.0, 0.0)), (6.0, 0.0, 0.0, -4.0));
+        assert!((city.ground(20.0, 0.0) - 3.0).abs() < 1e-4 && (city.ground_below(20.0, 0.0) - 3.0).abs() < 1e-4, "la rampa es maciza");
+        assert_eq!((city.ground_near(60.0, 6.9, 0.0), city.ground_near(60.0, 0.9, 0.0)), (6.0, 0.0));
+        assert!(city.is_below(60.0, 0.9, 0.0) && !city.is_below(60.0, 6.0, 0.0) && !city.is_below(20.0, 0.9, 0.0));
+        assert_eq!((city.slope_near(20.0, 3.0, 0.0)[0] > 0.1, city.slope_near(60.0, 0.0, 0.0)), (true, [0.0; 2]));
+        // De orilla a orilla, lejos del puente.
+        for (from, to) in [([30.0, 0.0, 80.0], [100.0, 0.0, 90.0]), ([100.0, 0.0, 90.0], [30.0, 0.0, 80.0])] {
+            let way = city.way(from, to);
+            assert!(way.iter().any(|p| p[1] > 5.9) && way[0] == from && way[way.len() - 1] == to, "{way:?}");
+            for w in way.windows(2) {
+                for k in 0..=40 {
+                    let p: [f32; 3] = std::array::from_fn(|i| w[0][i] + (w[1][i] - w[0][i]) * k as f32 / 40.0);
+                    assert!(!(45.0..75.0).contains(&p[0]) || p[1] > 4.0, "se cae al río en {p:?}: {way:?}");
+                }
+            }
+        }
+        assert_eq!(city.way([30.0, 0.0, 80.0], [20.0, 0.0, -90.0]).len(), 4, "en la misma orilla solo se rodea la rampa");
+        assert_eq!(city.pushed([60.0, 6.0, 5.0], [60.0, 6.0, 6.5]), [60.0, 6.0, 5.0], "la barandilla para");
+        city.spans.push(Span::new(Bridge { axis: vec![[60.0, -60.0, 0.0], [60.0, 60.0, 0.0]], ..crate::bridge::tests::plain() }));
+        assert!(city.joints().iter().any(|p| p.contains("se cruza con")));
     }
 
     /// Los enlaces juntan distritos en una red; sin ellos, cada uno va por su cuenta.

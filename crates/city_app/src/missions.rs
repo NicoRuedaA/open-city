@@ -163,7 +163,13 @@ fn kerbs(graph: &LaneGraph) -> Vec<(Vec3, Vec3)> {
         for i in 1..(l.length / 12.0) as i32 {
             let (c, d) = l.pose_at(i as f32 * 12.0);
             let (dir, right) = (Vec3::new(d[0], 0.0, d[1]), Vec3::new(-d[1], 0.0, d[0]));
-            out.push((city::on_ground(Vec3::new(c[0], 0.0, c[1]) + right * (l.room[1] + 2.3), 0.0), dir));
+            let center = Vec3::new(c[0], 0.0, c[1]);
+            let at = center + right * (l.room[1] + 2.3);
+            // Junto a un puente no hay bordillo: está el aire, el río o la calle de debajo.
+            if [center, at, at + right * 1.5].iter().any(|p| city::current().deck(p.x, p.z).is_some()) {
+                continue;
+            }
+            out.push((city::on_ground(at, 0.0), dir));
         }
     }
     out

@@ -7,7 +7,7 @@ use crate::{Report, Status};
 use city_proto::city::{City, Piece, LICENSES};
 use city_proto::relief::{Relief, MAX_STREET_SLOPE};
 use city_proto::ManifestSource;
-use city_sim::layout::{footprint, inside, to_segment, Layout};
+use city_sim::layout::{footprint, headroom, inside, to_segment, Layout};
 use city_sim::traffic::{LaneGraph, LaneId};
 use city_types::DISTRICT_SIZE_M;
 use std::path::Path;
@@ -76,7 +76,7 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
     let layouts = Layout::all(city);
     for (zone, layout) in city.zones.iter().zip(&layouts) {
         let name = format!("d{}_{}.toml", zone.coord.x, zone.coord.z);
-        out.extend(layout.problems(zone).into_iter().map(|p| format!("{name}: {p}")));
+        out.extend(layout.problems(zone).into_iter().chain(headroom(city, zone)).map(|p| format!("{name}: {p}")));
         for lane in LaneGraph::of(zone).lanes.iter().filter(|l| l.below) {
             // A la vista de los muros: por donde no hay paso, la calle ya va por el suelo.
             let tight = (0..=(lane.length / 0.5) as i32).map(|k| lane.pose_at(k as f32 * 0.5).0).filter_map(|p| Some((city.dip(p[0], p[1])?.room, p))).min_by(|a, b| a.0.total_cmp(&b.0));
@@ -100,7 +100,7 @@ fn problems(city: &City, parcels: &[Loaded]) -> Vec<String> {
     let stores = f.stores.iter().map(|s| (format!("el puesto «{}»", s.name), s.at));
     let doors = f.doors.iter().map(|d| (format!("la puerta de «{}»", d.name), [d.outside.at[0], d.outside.at[2]]));
     for (what, at) in spots.into_iter().filter_map(|(w, at)| Some((w.to_string(), at?))).chain(stores).chain(doors) {
-        if layouts.iter().any(|l| l.in_hollow(at.into(), 0.0)) {
+        if city.deck(at[0], at[1]).is_none() && layouts.iter().any(|l| l.in_hollow(at.into(), 0.0)) {
             out.push(format!("city.toml: {what} cae en un hueco del suelo"));
         }
         if let Some((folder, ..)) = buildings.iter().find(|b| inside(&b.2, at.into())) {
@@ -185,14 +185,22 @@ fn slopes(city: &City, relief: &Relief) -> Vec<String> {
             out.push(format!("relief.toml: no llega a cubrir el distrito {name}"));
             continue;
         }
-        // Una sola queja por distrito, la del sitio peor.
-        let steepest = LaneGraph::of(zone)
+        // Una sola queja por distrito, la del sitio peor. En los puentes manda la cuesta de su tablero.
+        let graph = LaneGraph::of(zone);
+        let mut over = vec![Vec::new(); graph.lanes.len()];
+        for span in &city.spans {
+            for (k, runs) in graph.runs(span).into_iter().enumerate() {
+                over[k].extend(runs.into_iter().filter(|(_, under)| !under).map(|(r, _)| r.span));
+            }
+        }
+        let steepest = graph
             .lanes
             .iter()
             .filter(|l| !l.below)
             .flat_map(|l| {
-                (0..=(l.length / 2.0) as i32).map(|i| {
-                    let (p, d) = l.pose_at(i as f32 * 2.0);
+                let over = &over[l.id.0 as usize];
+                (0..=(l.length / 2.0) as i32).map(|i| i as f32 * 2.0).filter(|s| !over.iter().any(|[a, b]| (a - 1.4..=b + 1.4).contains(s))).map(|s| {
+                    let (p, d) = l.pose_at(s);
                     // Entre los dos ejes de un coche.
                     let end = |s: f32| relief.height(p[0] + d[0] * s, p[1] + d[1] * s);
                     ((end(1.35) - end(-1.35)).abs() / 2.7, p)
@@ -285,6 +293,35 @@ mod tests {
             m.streets[s].stop_before.pop();
         });
         assert_eq!(round, "");
+    }
+
+    /// La ciudad de los puentes está bien, y lo que no encaja en ella se explica.
+    #[test]
+    fn bridges_are_checked() {
+        let bridges = || City::read(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/ciudades/prueba_puentes"))).unwrap();
+        let spoil = |f: &dyn Fn(&mut City)| {
+            let mut city = bridges();
+            f(&mut city);
+            city.spans = city.file.bridges.iter().cloned().map(city_proto::bridge::Span::new).collect();
+            problems(&city, &[]).join("\n")
+        };
+        assert_eq!(spoil(&|_| ()), "");
+        let high = |c: &mut City, y: f32| c.file.bridges[1].axis[1..3].iter_mut().for_each(|p| p[2] = y);
+        let says = |f: &dyn Fn(&mut City), what: &str| {
+            let said = spoil(f);
+            assert!(said.contains(what), "«{what}» no está en «{said}»");
+        };
+        says(&|c| drop(c.file.bridges.remove(0)), "un carril cae en un hueco del suelo");
+        says(&|c| high(c, 4.2), "quedan 3.40 m para los coches");
+        says(&|c| high(c, 6.0), "cuesta del 23 %");
+        says(&|c| { c.file.bridges[1].axis[1][0] = 70.0; c.file.bridges[1].piers.clear() }, "un carril choca con la rampa");
+        says(&|c| c.file.bridges[1].piers.push(47.0), "de una pila del puente");
+        says(&|c| c.file.bridges[1].walkway = 3.5, "un carril pasa a 0.50 m de la acera");
+        says(&|c| c.file.bridges[0].axis[4][2] = 0.2, "queda un escalón");
+        // Y lo que se coloca o se pasea por donde no se debe.
+        says(&|c| c.zones[0].crowd.routes[1].points = vec![[8.0, 191.0], [184.0, 191.0]], "pasa por la calzada del puente");
+        says(&|c| c.zones[0].crowd.routes[2].points[..2].iter_mut().for_each(|p| p[0] = 72.0), "una pila del puente");
+        says(&|c| c.zones[0].scenery.groups[1].pieces.push(Piece::Lamp { at: [128.0, 64.0] }), "cae en la calzada del puente");
     }
 
     /// Los descuidos de siempre, cada uno con su explicación.

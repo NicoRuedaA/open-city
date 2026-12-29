@@ -157,6 +157,9 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
     // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
     let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
     city_physics::spawn_ground(commands, city.plain(2000.0), city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows);
+    for span in &city.spans {
+        commands.spawn(city_physics::bridge(span, &|x, z| city.bed(x, z)));
+    }
     spawn_raised(commands, raised);
 }
 

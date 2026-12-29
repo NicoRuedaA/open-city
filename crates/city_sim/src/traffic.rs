@@ -24,10 +24,13 @@
 //! - **Glorietas** (RD 1428/2003, art. 57.1.c: pasa antes quien ya va por la vía circular): un anillo
 //!   de un carril con una salida y una entrada por brazo. Quien llega espera en la línea hasta tener
 //!   hueco, y dentro cada uno guarda la distancia con quien se incorpora por delante de él.
+//! - **Puentes:** un carril que entra por un extremo del tablero va por encima, y el que lo cruza de lado,
+//!   por debajo ([`LaneGraph::runs`]). Desde ahí es como en un paso inferior.
 //! - **Pasos inferiores:** los carriles de una calle `below` van por debajo del suelo donde hay techo;
 //!   lo que está encima no les estorba, ni al revés ([`TrafficSim::above`], [`TrafficSim::under`]).
 //! - **Determinismo:** paso fijo, orden de vehículos fijo, ChaCha8 con semilla; solo +, −, ×, ÷ y √.
 
+use city_proto::bridge::{Gate, Run, Span};
 use city_proto::city::{City, StreetMap, Zone};
 use city_types::{DistrictCoord, ROAD_INDICES, DISTRICT_SIZE_M, MODULE_SIZE_M};
 use rand_chacha::rand_core::{Rng, SeedableRng};
@@ -69,8 +72,10 @@ pub struct Lane {
     pub room: [f32; 2],
     /// Va por un paso inferior: donde lo hay, por debajo del suelo.
     pub below: bool,
-    /// Tramo (s inicial y final) que va bajo techo.
-    pub roof: Option<[f32; 2]>,
+    /// Tramos (s inicial y final) que van bajo techo: en un paso inferior o por debajo de un puente.
+    pub roof: Vec<[f32; 2]>,
+    /// Tramos que van por encima de otra altura: sobre un paso inferior o por un puente.
+    pub over: Vec<[f32; 2]>,
     /// Trozo del anillo de una glorieta: por dónde sigue el anillo.
     pub ring: Option<LaneId>,
     /// Llega a una glorieta: trozo del anillo al que se entra. Quien ya va por él pasa antes.
@@ -95,7 +100,7 @@ impl Lane {
             cum.push(cum.last().unwrap() + d);
         }
         let length = *cum.last().unwrap();
-        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, prev: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] }, below: false, roof: None, ring: None, gives_way: None, unmarked: false, one_way: false, arrows: false, wary: false, passable: true }
+        Self { id: LaneId(id), kind, waypoints, cum, length, next_lanes: Vec::new(), speed_limit, signal: None, from: None, prev: None, keep_clear: Vec::new(), room: if kind == LaneKind::Road { [6.4, 1.4] } else { [3.0, 1.4] }, below: false, roof: Vec::new(), over: Vec::new(), ring: None, gives_way: None, unmarked: false, one_way: false, arrows: false, wary: false, passable: true }
     }
 
     /// Como [`Self::nearest`], para algo que está bajo el suelo (`under`) o encima de él: lo que queda
@@ -103,8 +108,27 @@ impl Lane {
     pub fn nearest_from(&self, p: [f32; 2], under: bool) -> (f32, f32) {
         const OTHER_LEVEL_M: f32 = 1000.0;
         let (s, d) = self.nearest(p);
-        let roofed = self.roof.is_some_and(|[a, b]| (a..=b).contains(&s));
-        (s, if roofed == under { d } else { d + OTHER_LEVEL_M })
+        (s, if self.is_roofed(s) == under { d } else { d + OTHER_LEVEL_M })
+    }
+
+    /// ¿Va bajo techo a `s` metros del principio?
+    pub fn is_roofed(&self, s: f32) -> bool {
+        self.roof.iter().any(|[a, b]| (*a..=*b).contains(&s))
+    }
+
+    /// ¿Es de la altura de abajo quien va por aquí y está en `p`, aunque se haya apartado del eje?
+    pub fn is_lower(&self, p: [f32; 2]) -> bool {
+        /// Al sesgo, un coche apartado llega al borde del puente antes o después que su carril.
+        const ASIDE_M: f32 = 8.0;
+        self.below || (!self.roof.is_empty() && {
+            let s = self.nearest(p).0;
+            self.roof.iter().any(|[a, b]| (a - ASIDE_M..=b + ASIDE_M).contains(&s))
+        })
+    }
+
+    /// ¿Va en algún sitio por la altura de abajo?
+    pub fn goes_under(&self) -> bool {
+        self.below || !self.roof.is_empty()
     }
 
     /// Lo más cerca que pasa de `p`: distancia desde el inicio y hasta `p` (m).
@@ -279,17 +303,73 @@ impl LaneGraph {
                 }
             }
         }
-        for l in out.lanes.iter_mut().filter(|l| l.below) {
+        out.level(city);
+        link_back(&mut out.lanes);
+        out.conflicts = compute_conflicts(&mut out.lanes);
+        out
+    }
+
+    /// Apunta por qué altura va cada carril donde hay dos: en los pasos inferiores, según su calle; en los
+    /// puentes, según por dónde entra.
+    fn level(&mut self, city: &City) {
+        for l in &mut self.lanes {
             let roofed = |s: &f32| {
                 let p = l.pose_at(*s).0;
                 city.dip(p[0], p[1]).is_some_and(|d| d.ceiling.is_some())
             };
-            let mut under = (0..=l.length.ceil() as i32).map(|s| s as f32).filter(roofed);
-            l.roof = under.next().map(|first| [first, under.last().unwrap_or(first)]);
+            let mut covered = (0..=l.length.ceil() as i32).map(|s| s as f32).filter(roofed);
+            let found = covered.next().map(|first| [first, covered.next_back().unwrap_or(first)]);
+            if l.below { &mut l.roof } else { &mut l.over }.extend(found);
         }
-        link_back(&mut out.lanes);
-        out.conflicts = compute_conflicts(&mut out.lanes);
-        out
+        for span in &city.spans {
+            for (k, runs) in self.runs(span).into_iter().enumerate() {
+                for (run, under) in runs {
+                    // Por debajo solo hay sitio en lo que no es rampa.
+                    let lane = &self.lanes[k];
+                    let open = |s: &f32| {
+                        let p = lane.pose_at(*s).0;
+                        span.deck(p[0], p[1]).is_some_and(|d| d.underside.is_some())
+                    };
+                    let steps = (((run.span[1] - run.span[0]) / 0.5).ceil() as usize).max(1);
+                    let mut inside = (0..=steps).map(|i| run.span[0] + (run.span[1] - run.span[0]) * i as f32 / steps as f32).filter(open);
+                    let Some(first) = inside.next() else { continue };
+                    // Un pelo más, por el redondeo de los bordes.
+                    let part = [first - 0.05, inside.next_back().unwrap_or(first) + 0.05];
+                    if under { &mut self.lanes[k].roof } else { &mut self.lanes[k].over }.push(part);
+                }
+            }
+        }
+    }
+
+    /// Trozos de cada carril que caen en la planta de un puente, y si van por debajo. Los que empiezan y
+    /// acaban dentro (un cruce debajo del tablero, o el medio de un puente largo) van por donde los
+    /// carriles que los unen.
+    pub fn runs(&self, span: &Span) -> Vec<Vec<(Run, bool)>> {
+        let runs: Vec<Vec<Run>> = self.lanes.iter().map(|l| span.runs(&l.waypoints)).collect();
+        let mut known: Vec<Vec<Option<bool>>> = runs.iter().map(|r| r.iter().map(Run::is_under).collect()).collect();
+        loop {
+            let mut found = false;
+            for (k, lane) in self.lanes.iter().enumerate() {
+                for next in lane.next_lanes.iter().map(|n| n.0 as usize) {
+                    // El final de uno es el principio del otro.
+                    let (Some(a), Some(b)) = (runs[k].last(), runs[next].first()) else { continue };
+                    if a.gates[1] != Gate::Inside || b.gates[0] != Gate::Inside {
+                        continue;
+                    }
+                    let (last, side) = (runs[k].len() - 1, known[k][runs[k].len() - 1].or(known[next][0]));
+                    for (lane, run) in [(k, last), (next, 0)] {
+                        if known[lane][run].is_none() && side.is_some() {
+                            known[lane][run] = side;
+                            found = true;
+                        }
+                    }
+                }
+            }
+            if !found {
+                break;
+            }
+        }
+        runs.into_iter().zip(known).map(|(r, k)| r.into_iter().zip(k).map(|(r, k)| (r, k.unwrap_or(false))).collect()).collect()
     }
 
     /// Grafo del distrito: viales en las filas y columnas `ROAD_INDICES` (documento 03 §1.2).
@@ -2243,18 +2323,24 @@ impl TrafficSim {
         lateral.resize(self.vehicles.len(), 0.0);
         self.fixed.clear();
         // Los aparcados cuentan como obstáculos fijos para los demás.
-        let parked: Vec<Obstacle> = self
-            .vehicles
-            .iter()
-            .filter(|v| self.parked.contains(&v.id) && v.v < 0.1)
-            .flat_map(|v| self.footprint(v).map(|pos| Obstacle { pos, radius: v.width / 2.0, fixed: true }))
-            .collect();
-        let mix = |own: &[Obstacle]| -> std::borrow::Cow<[Obstacle]> {
+        let parked = |under: bool| -> Vec<Obstacle> {
+            self.vehicles
+                .iter()
+                .filter(|v| self.parked.contains(&v.id) && v.v < 0.1)
+                // Donde hay dos alturas, solo en la suya.
+                .filter(|v| {
+                    let lane = self.graph.lane(v.lane);
+                    if under { !lane.over.iter().any(|[a, b]| (*a..=*b).contains(&v.s)) } else { !lane.is_roofed(v.s) }
+                })
+                .flat_map(|v| self.footprint(v).map(|pos| Obstacle { pos, radius: v.width / 2.0, fixed: true }))
+                .collect()
+        };
+        let mix = |own: &[Obstacle], parked: Vec<Obstacle>| -> std::borrow::Cow<[Obstacle]> {
             if parked.is_empty() && own.is_empty() { obstacles.into() } else { obstacles.iter().chain(&parked).chain(own).copied().collect() }
         };
         // Por la superficie y por debajo.
-        let levels = [mix(&self.above), mix(&self.under)];
-        let seen = |me: &Vehicle, graph: &LaneGraph| -> &[Obstacle] { &levels[usize::from(graph.lane(me.lane).below)] };
+        let levels = [mix(&self.above, parked(false)), mix(&self.under, parked(true))];
+        let seen = |me: &Vehicle, graph: &LaneGraph| -> &[Obstacle] { &levels[usize::from(graph.lane(me.lane).goes_under())] };
         self.fixed.extend(levels.iter().flat_map(|l| l.iter()).filter(|o| o.fixed));
         let dodges = if self.fixed.is_empty() {
             Default::default()
@@ -2910,7 +2996,7 @@ mod tests {
                 let to = roads[(i * 7 + 3) % roads.len()];
                 let (a, dir) = from.pose_at(from.length * 0.4);
                 let b = to.pose_at(to.length * 0.6).0;
-                let under = |l: &Lane, s: f32| l.roof.is_some_and(|[p, q]| (p..=q).contains(&s));
+                let under = |l: &Lane, s: f32| l.is_roofed(s);
                 let (from_at, to_at) = ((a, under(from, from.length * 0.4)), (b, under(to, to.length * 0.6)));
                 let path = sim.road_route_from(from_at, dir, to_at, 5000.0).expect("hay camino");
                 let end = path.last().copied().unwrap_or(a);
@@ -3342,7 +3428,7 @@ mod tests {
         let mut graph = roundabout();
         let lane = graph.lanes.iter().find(|l| l.kind == LaneKind::Road && l.length > 70.0).unwrap().id;
         let l = &mut graph.lanes[lane.0 as usize];
-        (l.below, l.roof) = (true, Some([0.0, 60.0]));
+        (l.below, l.roof) = (true, vec![[0.0, 60.0]]);
         let (p, near) = (l.pose_at(40.0).0, l.pose_at(75.0).0);
         assert!(l.nearest_from(p, true).1 < 0.1 && l.nearest_from(p, false).1 > 500.0);
         assert!(l.nearest_from(near, false).1 < 0.1, "fuera del techo es la calle de siempre");

@@ -141,7 +141,7 @@ fn peor_tramo(traffic: &Traffic) -> Option<(Vec3, Vec3, f32)> {
 /// Un carril bajo techo: el punto de en medio, a la altura de su suelo, y hacia dónde va.
 fn bajo_techo(traffic: &Traffic) -> Option<(Vec3, Vec3)> {
     let lanes = traffic.0.iter().flat_map(|s| &s.graph.lanes);
-    let (lane, [a, b]) = lanes.filter_map(|l| Some((l, l.roof?))).max_by(|p, q| (p.1[1] - p.1[0]).total_cmp(&(q.1[1] - q.1[0])))?;
+    let (lane, [a, b]) = lanes.filter_map(|l| Some((l, l.roof.first().copied()?))).max_by(|p, q| (p.1[1] - p.1[0]).total_cmp(&(q.1[1] - q.1[0])))?;
     let (p, d) = lane.pose_at((a + b) / 2.0);
     Some((Vec3::new(p[0], city::current().ground_below(p[0], p[1]), p[1]), Vec3::new(d[0], 0.0, d[1])))
 }

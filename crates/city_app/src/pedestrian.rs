@@ -1038,7 +1038,11 @@ fn panic_tick(
             let target = Quat::from_rotation_y(away.x.atan2(away.z));
             t.rotation = t.rotation.slerp(target, (dt * 10.0).min(1.0));
         }
-        ped.flee = crowd_flee_step(ped.flee, away, dt, panic.crouching());
+        let flee = crowd_flee_step(ped.flee, away, dt, panic.crouching());
+        // Ni por encima de la barandilla de un puente.
+        if crate::city::pushed(t.translation, t.translation + flee - ped.flee) != t.translation || flee == ped.flee {
+            ped.flee = flee;
+        }
         // No huir por dentro de un coche (tráfico, patrullas, aparcados).
         let corrected = capsule_push(t.translation, &capsules);
         ped.flee += (corrected - t.translation).with_y(0.0);

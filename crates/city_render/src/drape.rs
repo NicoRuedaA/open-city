@@ -8,6 +8,7 @@
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
+use city_proto::bridge::Span;
 use city_proto::city::Point;
 use city_proto::relief::Relief;
 use city_proto::underpass::carve;
@@ -110,6 +111,40 @@ pub fn cut(mesh: &Mesh, holes: &[[Point; 4]]) -> Mesh {
     write(&points, index, kept)
 }
 
+/// Lo que cae de la malla en los puentes, subido a su tablero. `None` si no cae nada.
+pub fn onto(mesh: &Mesh, spans: &[Span]) -> Option<Mesh> {
+    let (triangles, kept) = read(mesh, Transform::default());
+    let (mut points, mut index): (Vec<V>, Vec<u32>) = (Vec::new(), Vec::new());
+    for (span, i) in spans.iter().flat_map(|s| s.sections().map(move |i| (s, i))) {
+        let quad = span.quad(i, 0.0).map(Vec2::from);
+        let turn = (0..4).map(|k| quad[k].perp_dot(quad[(k + 1) % 4])).sum::<f32>().signum();
+        for tri in &triangles {
+            let mut left = tri.to_vec();
+            let mut next = Vec::new();
+            for k in 0..4 {
+                let (a, b) = (quad[k], quad[(k + 1) % 4]);
+                clip(&left, |p| (b - a).perp_dot(p.xz() - a) * turn, &mut next);
+                std::mem::swap(&mut left, &mut next);
+            }
+            if left.len() < 3 {
+                continue;
+            }
+            let first = points.len() as u32;
+            index.extend((1..left.len() as u32 - 1).flat_map(|k| [first, first + k, first + k + 1]));
+            let middle = left.iter().map(|v| v.pos.xz()).sum::<Vec2>() / left.len() as f32;
+            let [east, south] = span.deck(middle.x, middle.y).map_or([0.0; 2], |d| d.slope);
+            points.extend(left.into_iter().map(|mut v| {
+                v.pos.y += span.level(i, [v.pos.x, v.pos.z]);
+                v.nor = Vec3::new(-east, 1.0, -south).normalize();
+                let t = v.tan.truncate();
+                v.tan = Vec3::new(t.x, t.y + east * t.x + south * t.z, t.z).normalize_or(Vec3::X).extend(v.tan.w);
+                v
+            }));
+        }
+    }
+    (!index.is_empty()).then(|| write(&points, index, kept))
+}
+
 /// La malla `mesh`, colocada con `tf` sobre un suelo llano, tendida sobre el relieve y sin lo que cae
 /// en las rampas de los pasos inferiores (`holes`). Sale en coordenadas de la ciudad.
 pub fn drape(mesh: &Mesh, tf: Transform, relief: &Relief, holes: &[[Point; 4]]) -> Mesh {
@@ -200,6 +235,24 @@ mod tests {
         for id in [Mesh::ATTRIBUTE_NORMAL, Mesh::ATTRIBUTE_UV_0, Mesh::ATTRIBUTE_TANGENT] {
             assert_eq!(out.attribute(id).unwrap().len(), out.count_vertices());
         }
+    }
+
+    /// La pintura de una calle que pasa por un puente sube con él, y fuera se queda como estaba.
+    #[test]
+    fn paint_climbs_the_bridge() {
+        use city_proto::{bridge::Bridge, city::Finish};
+        let axis = vec![[0.0, 0.0, 0.0], [10.0, 0.0, 2.0], [20.0, 0.0, 2.0]];
+        let plan = Bridge { name: "x".into(), axis, half_width: 3.0, walkway: 0.0, open: None, thickness: 0.8, piers: vec![], parapet: 1.0, finish: Finish::Stone, railing: None, hidden: false };
+        let spans = [Span::new(plan)];
+        let bar = Plane3d::default().mesh().size(40.0, 1.0).build().with_generated_tangents().unwrap();
+        let up = triangles(&onto(&bar, &spans).unwrap());
+        let area: f32 = up.iter().map(|[a, b, c]| (*b - *a).cross(*c - *a).y / 2.0).sum();
+        assert!((area - 20.0).abs() < 1e-2, "{area}");
+        assert!(up.iter().flatten().all(|p| (p.y - (p.x * 0.2).min(2.0)).abs() < 1e-3));
+        let quads: Vec<_> = spans[0].sections().map(|i| spans[0].quad(i, 0.0)).collect();
+        let rest: f32 = triangles(&cut(&bar, &quads)).iter().map(|[a, b, c]| (*b - *a).cross(*c - *a).y / 2.0).sum();
+        assert!((rest - 20.0).abs() < 1e-2);
+        assert!(onto(&bar.translated_by(Vec3::Z * 9.0), &spans).is_none());
     }
 
     /// Lo tendido no tapa las rampas, y del mar no queda nada dentro del hueco.

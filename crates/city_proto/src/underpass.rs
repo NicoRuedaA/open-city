@@ -61,7 +61,7 @@ pub struct Solid {
 }
 
 /// Grueso de los muros (m).
-const WALL_M: f32 = 0.4;
+pub(crate) const WALL_M: f32 = 0.4;
 /// Lo que asoman los pretiles por encima del suelo (m).
 const PARAPET_M: f32 = 0.9;
 /// Alto del bordillo de las aceras de servicio (m).
@@ -73,11 +73,21 @@ const BARRIER_M: [f32; 2] = [0.25, 0.8];
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tunnel {
     pub plan: Underpass,
+    /// Al revés: la calzada va por encima del suelo y el techo es lo que tiene debajo ([`crate::bridge`]).
+    over: bool,
+    /// Metros desde el principio a los que hay una pila, vista desde el suelo.
+    piers: Vec<f32>,
     /// Hacia la derecha en cada punto del eje, alargado para que los muros sigan rectos en las curvas.
     right: Vec<Point>,
     rect: [f32; 4],
     paths: Paths,
 }
+
+/// Acera de puente por la que ya se cabe a pie (m).
+const WALKWAY_USED_M: f32 = 0.9;
+/// Media anchura de una pila, en partes de la del tablero, y lo que mide a lo largo (m).
+pub(crate) const PIER_SHARE: f32 = 0.8;
+pub(crate) const PIER_M: f32 = 1.2;
 
 /// Por dónde se rodea a pie: los pretiles no se saltan, y de la calle a la calzada solo se pasa por las
 /// bocas. En las parejas, primero lo de arriba y luego lo de abajo.
@@ -94,15 +104,15 @@ struct Paths {
 }
 
 /// Lo que se aparta de un muro quien anda, y por dónde lo rodea (m).
-const CLEAR_M: f32 = 0.3;
+pub(crate) const CLEAR_M: f32 = 0.3;
 const ROUND_M: f32 = 0.5;
 
-fn far(a: Point, b: Point) -> f32 {
+pub(crate) fn far(a: Point, b: Point) -> f32 {
     dot(sub(a, b), sub(a, b)).sqrt()
 }
 
 /// Punto en el que se cortan dos segmentos.
-fn crossing([a, b]: [Point; 2], [p, q]: [Point; 2]) -> Option<Point> {
+pub(crate) fn crossing([a, b]: [Point; 2], [p, q]: [Point; 2]) -> Option<Point> {
     let cross = |u: Point, v: Point| u[0] * v[1] - u[1] * v[0];
     let (d, e, to) = (sub(b, a), sub(q, p), sub(p, a));
     let turn = cross(d, e);
@@ -110,19 +120,29 @@ fn crossing([a, b]: [Point; 2], [p, q]: [Point; 2]) -> Option<Point> {
     (turn != 0.0 && (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some([a[0] + d[0] * t, a[1] + d[1] * t])
 }
 
-fn sub(a: Point, b: Point) -> Point {
+pub(crate) fn sub(a: Point, b: Point) -> Point {
     [a[0] - b[0], a[1] - b[1]]
 }
 fn dot(a: Point, b: Point) -> f32 {
     a[0] * b[0] + a[1] * b[1]
 }
-fn unit(a: Point) -> Point {
+pub(crate) fn unit(a: Point) -> Point {
     let n = dot(a, a).sqrt().max(1e-6);
     [a[0] / n, a[1] / n]
 }
 
 impl Tunnel {
     pub fn new(plan: Underpass) -> Self {
+        Self::build(plan, false, Vec::new())
+    }
+
+    /// El camino que va por encima de un puente: `covered` es lo que tiene paso por debajo, que puede
+    /// llegar hasta los extremos, y `clearance`, lo que baja el tablero (negativo).
+    pub(crate) fn over(plan: Underpass, piers: Vec<f32>) -> Self {
+        Self::build(plan, true, piers)
+    }
+
+    fn build(plan: Underpass, over: bool, piers: Vec<f32>) -> Self {
         let n = plan.axis.len();
         let at = |i: usize| [plan.axis[i][0], plan.axis[i][1]];
         let dir = |i: usize| unit(sub(at(i + 1), at(i)));
@@ -137,7 +157,7 @@ impl Tunnel {
                 [-mid[1] * long, mid[0] * long]
             })
             .collect();
-        let mut out = Self { plan, right, rect: [f32::MAX, f32::MAX, f32::MIN, f32::MIN], paths: Paths::default() };
+        let mut out = Self { plan, over, piers, right, rect: [f32::MAX, f32::MAX, f32::MIN, f32::MIN], paths: Paths::default() };
         for i in 0..n {
             for side in [-1.0, 1.0] {
                 let p = out.edge(i, side * out.plan.half_width);
@@ -146,7 +166,7 @@ impl Tunnel {
         }
         // Mal puesto no hay por dónde pasar: lo cuenta `problems`.
         let [from, to] = out.plan.covered;
-        if from > 0 && from < to && to + 1 < n {
+        if from < to && if over { to < n } else { from > 0 && to + 1 < n } {
             out.paths = out.lay_paths();
         }
         out
@@ -164,7 +184,7 @@ impl Tunnel {
         };
         let mut out = Paths::default();
         // La mitad de un carril: por ahí se anda abajo.
-        let lane = (middle + half - plan.walkway) / 2.0;
+        let lane = if self.over && plan.walkway >= WALKWAY_USED_M { half - plan.walkway / 2.0 } else { (middle + half - plan.walkway) / 2.0 };
         for side in [-1.0, 1.0] {
             for i in self.sections() {
                 if !self.is_covered(i) {
@@ -185,8 +205,25 @@ impl Tunnel {
                 let back = if i == 0 { 1.0 } else if i == last { -1.0 } else { 0.0 };
                 out.nodes.push((at(i, side * lane, back * ROUND_M), true));
                 if i <= plan.covered[0] || i >= plan.covered[1] {
-                    let on = if i == plan.covered[0] { 1.0 } else if i == plan.covered[1] { -1.0 } else { -back };
-                    out.nodes.push((at(i, side * (half + WALL_M + ROUND_M), on * (WALL_M + ROUND_M)), false));
+                    let front = if i == plan.covered[0] { Some(1.0) } else if i == plan.covered[1] { Some(-1.0) } else { None };
+                    // Un puente sin rampas tiene ahí, a la vez, el estribo y la boca.
+                    let mouth = (front.is_none() || back != 0.0).then_some(-back);
+                    for on in front.into_iter().chain(mouth) {
+                        out.nodes.push((at(i, side * (half + WALL_M + ROUND_M), on * (WALL_M + ROUND_M)), false));
+                    }
+                }
+            }
+            for s in &self.piers {
+                let Some((i, t)) = self.station(*s) else { continue };
+                let (a, b, d) = (self.edge(i, 0.0), self.edge(i + 1, 0.0), self.heading(i));
+                let spot = |off: f32, on: f32| [a[0] + (b[0] - a[0]) * t - d[1] * off + d[0] * on, a[1] + (b[1] - a[1]) * t + d[0] * off + d[1] * on];
+                let (wide, deep) = (half * PIER_SHARE, PIER_M / 2.0);
+                for on in [-1.0, 1.0] {
+                    let (w, l) = (wide + CLEAR_M, on * (deep + CLEAR_M));
+                    // La mitad de cada lado de la pila: con el otro `side` se cierra la vuelta.
+                    out.walls[0].push([spot(0.0, l), spot(side * w, l)]);
+                    out.walls[0].push([spot(side * w, 0.0), spot(side * w, l)]);
+                    out.nodes.push((spot(side * (wide + ROUND_M), on * (deep + ROUND_M)), false));
                 }
             }
         }
@@ -217,9 +254,39 @@ impl Tunnel {
         out
     }
 
+    /// Hacia dónde va el tramo `i`.
+    pub(crate) fn heading(&self, i: usize) -> Point {
+        let ([x0, z0, _], [x1, z1, _]) = (self.plan.axis[i], self.plan.axis[i + 1]);
+        unit([x1 - x0, z1 - z0])
+    }
+
+    /// Tramo que hay a `s` metros del principio, y qué parte de él se lleva andada.
+    pub(crate) fn station(&self, mut s: f32) -> Option<(usize, f32)> {
+        self.sections().find_map(|i| {
+            let long = far(self.edge(i, 0.0), self.edge(i + 1, 0.0));
+            let here = (0.0..=long).contains(&s).then(|| (i, s / long.max(1e-6)));
+            s -= long;
+            here
+        })
+    }
+
+    /// Altura de la calzada del tramo `i` en `p`.
+    pub(crate) fn level(&self, i: usize, p: Point) -> f32 {
+        let (a, b) = (self.plan.axis[i], self.plan.axis[i + 1]);
+        let ahead = |r: Point| unit([r[1], -r[0]]);
+        let (from, to) = (dot(sub(p, [a[0], a[1]]), ahead(self.right[i])), dot(sub([b[0], b[1]], p), ahead(self.right[i + 1])));
+        a[2] + (b[2] - a[2]) * (from / (from + to).max(1e-6)).clamp(0.0, 1.0)
+    }
+
+    /// ¿Puede tocar la planta el segmento de `a` a `b`?
+    pub(crate) fn near(&self, a: Point, b: Point) -> bool {
+        let [x0, z0, x1, z1] = self.rect;
+        a[0].max(b[0]) >= x0 && a[0].min(b[0]) <= x1 && a[1].max(b[1]) >= z0 && a[1].min(b[1]) <= z1
+    }
+
     /// Tramo en el que cae el punto, `more` metros más ancho por cada lado: metros pasados desde el
     /// corte del principio y hasta el del final, y a la derecha del eje.
-    fn place(&self, p: Point, more: f32) -> Option<(usize, [f32; 2], f32)> {
+    pub(crate) fn place(&self, p: Point, more: f32) -> Option<(usize, [f32; 2], f32)> {
         let [x0, z0, x1, z1] = self.rect;
         if p[0] < x0 - more || p[0] > x1 + more || p[1] < z0 - more || p[1] > z1 + more {
             return None;
@@ -238,9 +305,9 @@ impl Tunnel {
         })
     }
 
-    /// ¿Está `p` en la calzada del paso, en una rampa o bajo techo?
+    /// ¿Está `p` en la calzada del paso, en una rampa o bajo techo? En un puente, ¿está arriba?
     pub fn holds(&self, p: [f32; 3]) -> bool {
-        self.dip(p[0], p[2]).is_some_and(|d| d.ceiling.is_none_or(|c| p[1] < c))
+        self.dip(p[0], p[2]).is_some_and(|d| d.ceiling.is_none_or(|c| (p[1] < c) != self.over))
     }
 
     /// El sitio libre más a mano de quien está pegado a un muro, o dentro de él.
@@ -308,7 +375,13 @@ impl Tunnel {
         let below = self.holds(to);
         let off = |p: [f32; 3]| self.place([p[0], p[2]], 0.0).map_or(0.0, |(.., off)| off);
         if below != self.holds(from) {
-            return true;
+            // De un puente se sale por los extremos, y se entra; por la barandilla, no.
+            let edges = |p: [f32; 3]| {
+                let (i, [on, left], off) = self.place([p[0], p[2]], 0.0)?;
+                let end = if i == 0 { on } else { f32::MAX }.min(if i + 1 == self.sections().end { left } else { f32::MAX });
+                Some(end > self.plan.half_width - off.abs())
+            };
+            return !self.over || edges(if below { to } else { from }).unwrap_or(true);
         }
         if below {
             let (was, is) = (off(from), off(to));

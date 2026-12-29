@@ -74,6 +74,7 @@ impl Kit {
                 dig(b, h);
             }
             underpass::underpasses(b);
+            bridge::bridges(b);
             for p in city.zones.iter().flat_map(|z| z.pieces()).filter(|p| !whole && always(p)) {
                 place(b, p);
             }

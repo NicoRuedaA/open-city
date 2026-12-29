@@ -144,13 +144,13 @@ pub fn sites_ahead(graph: &LaneGraph, from: Vec3, dir: Vec3) -> Vec<(f32, Site)>
             continue;
         }
         seen[id.0 as usize] = walked;
-        // En un paso inferior no se monta: los coches no tienen por dónde salir.
+        // En un paso inferior no se monta, ni en un puente: los coches no tienen por dónde salir.
         if l.kind == LaneKind::Road && !l.below {
             let mut s = CORNER_GAP_M;
             while s < l.length - CORNER_GAP_M {
                 let ahead = walked + s;
-                if (AHEAD_M.0..AHEAD_M.1).contains(&ahead) {
-                    let (c, d) = l.pose_at(s);
+                let (c, d) = l.pose_at(s);
+                if (AHEAD_M.0..AHEAD_M.1).contains(&ahead) && crate::city::current().deck(c[0], c[1]).is_none() {
                     let site = Site { at: Vec3::new(c[0], 0.0, c[1]), dir: Vec3::new(d[0], 0.0, d[1]), left: l.room[0] + 0.9, right: l.room[1] + 0.9 };
                     out.push((ahead, site));
                 }
