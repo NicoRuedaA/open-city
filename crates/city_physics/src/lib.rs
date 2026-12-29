@@ -79,10 +79,19 @@ const GROUND_BOTTOM_M: f32 = -60.0;
 /// se entra y sus huecos (contorno y altura del fondo).
 /// Sin cuestas: cuatro losas alrededor de los huecos y, en medio, un prisma por trozo.
 pub fn spawn_ground(commands: &mut Commands, relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)]) {
+    spawn_ground_within(commands, relief, tunnels, rooms, hollows, false);
+}
+
+/// Igual. Con un municipio alrededor (`outskirts`), la losa del fondo va por debajo de todo él.
+pub fn spawn_ground_within(commands: &mut Commands, relief: Option<&Relief>, tunnels: &[Tunnel], rooms: &[Room], hollows: &[(Vec<Vec2>, f32)], outskirts: bool) {
     use city_sim::hollow::{bounds, cut, frame, triangles};
     if let Some(relief) = relief {
         commands.spawn((hills(relief, tunnels, rooms, hollows), Pits(hollows.to_vec())));
-        commands.spawn(bedrock(relief, tunnels, hollows));
+        if outskirts {
+            commands.spawn(deep_bedrock());
+        } else {
+            commands.spawn(bedrock(relief, tunnels, hollows));
+        }
         for pit in pits(relief, hollows) {
             commands.spawn(pit);
         }
@@ -241,19 +250,58 @@ pub fn bedrock(relief: &Relief, tunnels: &[Tunnel], hollows: &[(Vec<Vec2>, f32)]
     (Name::new("fondo"), RigidBody::Static, Collider::cuboid(4000.0, 60.0, 4000.0), Transform::from_xyz(0.0, lowest - 32.0, 0.0))
 }
 
+/// El municipio de alrededor: su suelo se va poniendo y quitando por teselas ([`tile_ground`]).
+#[derive(Resource, Clone)]
+pub struct Outskirts(pub std::sync::Arc<city_proto::territory::Territory>);
+
+/// El suelo de una tesela, con el origen en su esquina: los mismos triángulos que se dibujan.
+pub fn tile_ground(relief: &Relief) -> (Collider, Vec3) {
+    use avian3d::parry::{math::Vector, shape::{HeightField, HeightFieldFlags, SharedShape}, utils::Array2};
+    let (w, h) = relief.size();
+    let heights = (0..w).flat_map(|j| relief.heights.iter().map(move |row| row[j])).collect();
+    let [x0, z0, x1, z1] = relief.rect();
+    let field = HeightField::with_flags(Array2::new(h, w, heights), Vector::new(x1 - x0, 1.0, z1 - z0), HeightFieldFlags::FIX_INTERNAL_EDGES);
+    (Collider::from(SharedShape::new(field)), Vec3::new((x1 - x0) / 2.0, 0.0, (z1 - z0) / 2.0))
+}
+
+/// Lámina de triángulos; `None` si no queda ninguno que sirva.
+pub fn sheet(points: Vec<Vec3>, mut faces: Vec<[u32; 3]>) -> Option<Collider> {
+    faces.retain(|f| {
+        let [a, b, c] = f.map(|i| points[i as usize]);
+        (b - a).cross(c - a).length_squared() > 1e-8
+    });
+    if faces.is_empty() {
+        return None;
+    }
+    Collider::try_trimesh_with_config(points, faces, TrimeshFlags::FIX_INTERNAL_EDGES).ok()
+}
+
+/// Losa bajo todo el municipio, por si algo cae donde aún no se ha puesto el suelo.
+pub fn deep_bedrock() -> impl Bundle {
+    (Name::new("fondo"), RigidBody::Static, Collider::cuboid(40_000.0, 60.0, 40_000.0), Transform::from_xyz(0.0, -90.0, 0.0))
+}
+
 /// Más hondo que esto (m) no se queda nada que se apoye en el suelo.
 const SUNK_M: f32 = 1.5;
 
 /// El relieve es una lámina sin grosor, no una losa: lo que la atraviese de un golpe muy fuerte
 /// vuelve arriba. Dentro de un paso inferior, el suelo es su calzada.
-fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, mut bodies: Query<(&RigidBody, &mut Position, &mut LinearVelocity), Without<Sleeping>>, mut tick: Local<u32>) {
+fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, outskirts: Option<Res<Outskirts>>, mut bodies: Query<(&RigidBody, &mut Position, &mut LinearVelocity), Without<Sleeping>>, mut tick: Local<u32>) {
     *tick += 1;
     if !tick.is_multiple_of(16) {
         return;
     }
     let Ok((Hills(relief, tunnels, rooms), pits)) = hills.single() else { return };
     for (body, mut at, mut v) in &mut bodies {
-        if *body != RigidBody::Dynamic || !relief.contains(at.x, at.z) {
+        if *body != RigidBody::Dynamic {
+            continue;
+        }
+        if !relief.contains(at.x, at.z) {
+            let Some(ground) = outskirts.as_ref().map(|o| o.0.height(at.x, at.z)) else { continue };
+            if at.y < ground - SUNK_M {
+                at.y = ground + 0.6;
+                v.0 = Vec3::ZERO;
+            }
             continue;
         }
         let dip = tunnels.iter().find_map(|t| t.dip(at.x, at.z)).filter(|d| d.ceiling.is_none_or(|c| at.y < c));

@@ -42,7 +42,12 @@ pub enum ApplyError {
 
 impl ParcelSim {
     pub fn from_manifest(m: &ParcelManifest, folder_name: &str) -> Result<Self, ParcelLoadError> {
-        let placement = m.validate(folder_name)?;
+        Self::build(m, m.validate(folder_name)?)
+    }
+
+    /// Igual, sin comprobar que la parcela cabe en la cuadrícula: las casas de un territorio
+    /// ([`city_proto::territory`]) están donde están de verdad.
+    pub fn build(m: &ParcelManifest, placement: ParcelPlacement) -> Result<Self, ParcelLoadError> {
         let mut graph = StructuralGraph::new(m.structural_nodes()?)?;
         let mut loose = Vec::new();
         if m.nodes.iter().any(|n| !n.boxes.is_empty()) {

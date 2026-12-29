@@ -9,6 +9,9 @@ use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{FacadeStyle, FacadeTone, ImportedBuilding, ManifestNode, ManifestPortal};
 
 mod palma;
+mod shell;
+
+pub use shell::{height_of, shell, ShellDetail};
 
 pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
 

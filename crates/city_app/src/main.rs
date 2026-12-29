@@ -130,7 +130,7 @@ fn main() {
         .add_plugins(PhysicsPlugins::default())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
-        .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin))
+        .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin, city_app::territory::TerritoryPlugin))
         .add_systems(Startup, setup)
         .insert_resource(AssetsRoot(assets_dir()))
         .insert_resource(CityRoot(city::current().root.clone()))
@@ -203,7 +203,7 @@ fn setup(
     city_render::weather::spawn_street_puddles(&mut commands, &mut meshes, &mut materials, city);
     // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
     let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
-    city_physics::spawn_ground(&mut commands, city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows);
+    city_physics::spawn_ground_within(&mut commands, city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows, city.territory.is_some());
     for (c, size, rot) in raised {
         commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
     }

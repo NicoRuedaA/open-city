@@ -1,0 +1,401 @@
+//! Las calles del resto del municipio ([`city_proto::territory::Roads`]) como red de carriles, unidas a
+//! las de los distritos dibujados a mano por los finales de calle que diga la ciudad
+//! ([`city_proto::city::Exit`]).
+
+use super::*;
+use city_proto::territory::{RoadEdge, Roads};
+use std::collections::{BTreeMap, HashMap};
+
+/// Hasta dónde se busca con qué seguir en un final de calle de un distrito (m).
+const EXIT_REACH_M: f32 = 40.0;
+
+fn sub(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+fn unit(v: [f32; 2]) -> [f32; 2] {
+    let n = v[0].hypot(v[1]).max(1e-6);
+    [v[0] / n, v[1] / n]
+}
+
+fn dot(a: [f32; 2], b: [f32; 2]) -> f32 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+/// Positivo si `b` queda a la derecha de `a` (x este, z sur).
+fn cross(a: [f32; 2], b: [f32; 2]) -> f32 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+/// La línea desplazada `off` metros a la derecha de su marcha y con las puntas recortadas. Si el recorte
+/// no dejara casi nada, se recorta menos.
+fn beside(line: &[[f32; 2]], off: f32, trim: [f32; 2]) -> Vec<[f32; 2]> {
+    let mut pts: Vec<[f32; 2]> = Vec::with_capacity(line.len());
+    for p in line {
+        if pts.last().is_none_or(|q| sub(*p, *q)[0].hypot(sub(*p, *q)[1]) > 0.05) {
+            pts.push(*p);
+        }
+    }
+    if pts.len() < 2 {
+        return Vec::new();
+    }
+    let dirs: Vec<[f32; 2]> = pts.windows(2).map(|w| unit(sub(w[1], w[0]))).collect();
+    let moved: Vec<[f32; 2]> = pts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let (a, b) = (dirs[i.saturating_sub(1)], dirs[i.min(dirs.len() - 1)]);
+            let right = [-(a[1] + b[1]), a[0] + b[0]];
+            // Bisectriz: en las esquinas se abre para guardar la distancia, sin pasarse.
+            let k = (off / (1.0 + dot(a, b)).max(0.6)).clamp(-2.0 * off.abs(), 2.0 * off.abs());
+            [p[0] + right[0] * k, p[1] + right[1] * k]
+        })
+        .collect();
+    let mut cum = vec![0.0f32];
+    for w in moved.windows(2) {
+        let d = sub(w[1], w[0]);
+        cum.push(cum[cum.len() - 1] + d[0].hypot(d[1]));
+    }
+    let long = cum[cum.len() - 1];
+    if long < 0.5 {
+        return Vec::new();
+    }
+    let k = (0.65 * long / (trim[0] + trim[1]).max(1e-3)).min(1.0);
+    let (from, to) = (trim[0] * k, long - trim[1] * k);
+    let at = |s: f32| {
+        let i = cum.iter().skip(1).position(|c| *c >= s).unwrap_or(cum.len() - 2);
+        let t = ((s - cum[i]) / (cum[i + 1] - cum[i]).max(1e-6)).clamp(0.0, 1.0);
+        [moved[i][0] + (moved[i + 1][0] - moved[i][0]) * t, moved[i][1] + (moved[i + 1][1] - moved[i][1]) * t]
+    };
+    let mut out = vec![at(from)];
+    out.extend(moved.iter().zip(&cum).filter(|(_, c)| **c > from + 0.3 && **c < to - 0.3).map(|(p, _)| *p));
+    out.push(at(to));
+    out
+}
+
+/// Punta de un carril en un nudo.
+#[derive(Debug, Clone, Copy)]
+struct Tip {
+    lane: LaneId,
+    edge: usize,
+    /// Sentido contrario al del tramo.
+    back: bool,
+    /// Carril, de dentro afuera, y cuántos hay en su sentido.
+    k: usize,
+    of: usize,
+    at: [f32; 2],
+    heading: [f32; 2],
+}
+
+/// Une dos puntas con una curva.
+fn curve(a: ([f32; 2], [f32; 2]), b: ([f32; 2], [f32; 2])) -> Vec<[f32; 2]> {
+    let ((p, d), (q, e)) = (a, b);
+    let turn = cross(d, e);
+    let gap = sub(q, p);
+    if turn.abs() < 0.12 && dot(d, e) > 0.0 && cross(d, gap).abs() < 0.6 {
+        return vec![p, q];
+    }
+    // El control, donde se cortan las dos rectas; si se cortan lejos o hacia atrás, a medio camino.
+    let long = gap[0].hypot(gap[1]);
+    let c = Some(cross(gap, e) / turn).filter(|t| turn.abs() > 0.05 && (0.0..1.5 * long).contains(t)).map(|t| [p[0] + d[0] * t, p[1] + d[1] * t]);
+    match c {
+        Some(c) => bezier(p, c, q, 8),
+        None => {
+            // En ese: sale recto y llega recto.
+            let (c1, c2) = ([p[0] + d[0] * long * 0.35, p[1] + d[1] * long * 0.35], [q[0] - e[0] * long * 0.35, q[1] - e[1] * long * 0.35]);
+            let mid = [(c1[0] + c2[0]) / 2.0, (c1[1] + c2[1]) / 2.0];
+            let mut out = bezier(p, c1, mid, 5);
+            out.extend(bezier(mid, c2, q, 5).into_iter().skip(1));
+            out
+        }
+    }
+}
+
+fn connect(lanes: &mut Vec<Lane>, ix: u16, from: LaneId, to: LaneId) {
+    let (a, b) = (&lanes[from.0 as usize], &lanes[to.0 as usize]);
+    let (p, d) = a.pose_at(a.length);
+    let (q, e) = b.pose_at(0.0);
+    let speed = match dot(d, e) {
+        c if c > 0.96 => a.speed_limit.min(b.speed_limit),
+        c if c > 0.75 => a.speed_limit.min(b.speed_limit).min(8.5),
+        _ => TURN_LIMIT_MS,
+    };
+    let mut lane = Lane::new(lanes.len() as u32, LaneKind::Connector { intersection: ix }, curve((p, d), (q, e)), speed);
+    (lane.next_lanes, lane.from) = (vec![to], Some(from));
+    let id = lane.id;
+    lanes.push(lane);
+    lanes[from.0 as usize].next_lanes.push(id);
+}
+
+fn turn_back(lanes: &mut Vec<Lane>, from: LaneId, to: LaneId) {
+    let (a, b) = (&lanes[from.0 as usize], &lanes[to.0 as usize]);
+    let (p, d) = a.pose_at(a.length);
+    let mut lane = Lane::new(lanes.len() as u32, LaneKind::UTurn, uturn_arc(p, b.pose_at(0.0).0, d), 4.0);
+    (lane.next_lanes, lane.from) = (vec![to], Some(from));
+    let id = lane.id;
+    lanes.push(lane);
+    lanes[from.0 as usize].next_lanes.push(id);
+}
+
+/// Sitio a izquierda y derecha de un carril para rodear algo parado.
+fn room(e: &RoadEdge, off: f32, back: bool) -> [f32; 2] {
+    let (left, right) = if back { (e.sides[1], e.sides[0]) } else { (e.sides[0], e.sides[1]) };
+    [(left + off - 1.1).clamp(0.0, 6.4), (right - off - 1.1).clamp(0.0, 1.4)]
+}
+
+/// A cuáles de `outs` se pasa desde `i`.
+fn ways(i: &Tip, outs: &[Tip]) -> Vec<LaneId> {
+    let others: Vec<&Tip> = outs.iter().filter(|o| o.edge != i.edge).collect();
+    let mut go = Vec::new();
+    for o in &others {
+        let (c, side) = (dot(i.heading, o.heading), cross(i.heading, o.heading));
+        let allowed = if c > 0.75 {
+            // De frente, cada uno por el suyo; si se estrecha, los que sobran se juntan con el de fuera.
+            o.k == i.k.min(o.of - 1)
+        } else if c < -0.85 {
+            false
+        } else if side > 0.0 {
+            i.k + 1 == i.of && o.k + 1 == o.of
+        } else {
+            i.k == 0 && o.k == 0
+        };
+        if allowed {
+            go.push(o.lane);
+        }
+    }
+    if go.is_empty() {
+        // Un carril que solo servía para girar donde no hay giro: por donde menos doble.
+        let best = others.iter().max_by(|a, b| dot(i.heading, a.heading).total_cmp(&dot(i.heading, b.heading)));
+        go.extend(best.filter(|o| dot(i.heading, o.heading) > -0.95).map(|o| o.lane));
+    }
+    go
+}
+
+/// Añade a `out` las calles del municipio y las une a los finales de calle `exits`.
+pub(super) fn join(out: &mut LaneGraph, roads: &Roads, exits: Vec<OpenEnd>) {
+    let n = roads.nodes.len();
+    let (mut ins, mut outs): (Vec<Vec<Tip>>, Vec<Vec<Tip>>) = (vec![Vec::new(); n], vec![Vec::new(); n]);
+    for (i, e) in roads.edges.iter().enumerate() {
+        let reversed: Vec<[f32; 2]> = e.line.iter().rev().copied().collect();
+        for (back, offs) in [(false, &e.forth), (true, &e.back)] {
+            let (line, trim, from, to) = if back { (&reversed, [e.stop[1], e.stop[0]], e.to, e.from) } else { (&e.line, e.stop, e.from, e.to) };
+            for (k, off) in offs.iter().enumerate() {
+                let pts = beside(line, *off, trim);
+                if pts.len() < 2 {
+                    continue;
+                }
+                let mut lane = Lane::new(out.lanes.len() as u32, LaneKind::Road, pts, e.speed);
+                lane.room = room(e, *off, back);
+                let tip = |s: f32| {
+                    let (at, heading) = lane.pose_at(s);
+                    Tip { lane: lane.id, edge: i, back, k, of: offs.len(), at, heading }
+                };
+                outs[from as usize].push(tip(0.0));
+                ins[to as usize].push(tip(lane.length));
+                out.lanes.push(lane);
+            }
+        }
+    }
+    let mut taken = vec![false; n];
+    for exit in &exits {
+        let center = out.intersections[exit.intersection as usize].center;
+        let near: Vec<usize> = (0..n).filter(|i| dot(sub(roads.nodes[*i].at, center), sub(roads.nodes[*i].at, center)) < EXIT_REACH_M * EXIT_REACH_M).collect();
+        // Lo que se desvía y lo lejos que cae cuentan los dos.
+        let cost = |a: ([f32; 2], [f32; 2]), b: ([f32; 2], [f32; 2])| {
+            let gap = sub(b.0, a.0);
+            let (ahead, turn) = (dot(gap, a.1), dot(a.1, b.1));
+            (ahead > -1.0 && turn > 0.3).then(|| ahead + 3.0 * cross(a.1, gap).abs() + 20.0 * (1.0 - turn))
+        };
+        for (_, id) in &exit.incoming {
+            let l = &out.lanes[id.0 as usize];
+            let end = l.pose_at(l.length);
+            let next = near.iter().flat_map(|i| outs[*i].iter().map(move |t| (*i, t))).filter_map(|(i, t)| Some((cost(end, (t.at, t.heading))?, i, t.lane))).min_by(|a, b| a.0.total_cmp(&b.0));
+            match next {
+                Some((_, node, lane)) => {
+                    taken[node] = true;
+                    connect(&mut out.lanes, exit.intersection, *id, lane);
+                }
+                // La calle de verdad solo viene: se da la vuelta.
+                None => {
+                    if let Some((_, back)) = exit.outgoing.first() {
+                        turn_back(&mut out.lanes, *id, *back);
+                    }
+                }
+            }
+        }
+        for node in near {
+            for t in ins[node].clone() {
+                let best = exit.outgoing.iter().filter_map(|(_, o)| Some((cost((t.at, t.heading), out.lanes[o.0 as usize].pose_at(0.0))?, *o))).min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, lane)) = best {
+                    taken[node] = true;
+                    connect(&mut out.lanes, exit.intersection, t.lane, lane);
+                }
+            }
+        }
+    }
+    for (node, place) in roads.nodes.iter().enumerate() {
+        if ins[node].is_empty() {
+            continue;
+        }
+        let ix = out.intersections.len() as u16;
+        let mut inter = Intersection { center: place.at, approaches: Vec::new(), signalized: false };
+        let mut groups: BTreeMap<(usize, bool), u8> = BTreeMap::new();
+        for t in &ins[node] {
+            groups.entry((t.edge, t.back)).or_insert(0);
+        }
+        if place.lights && groups.len() > 1 && !taken[node] {
+            inter.signalized = true;
+            for (g, slot) in groups.values_mut().enumerate() {
+                *slot = g as u8;
+            }
+            for (edge, back) in groups.keys() {
+                inter.approaches.extend(ins[node].iter().find(|t| t.edge == *edge && t.back == *back).map(|t| t.lane));
+            }
+        }
+        out.intersections.push(inter);
+        let signalized = out.intersections[ix as usize].signalized;
+        for t in &ins[node] {
+            if signalized {
+                out.lanes[t.lane.0 as usize].signal = Some((ix, groups[&(t.edge, t.back)]));
+            }
+            if taken[node] && !out.lanes[t.lane.0 as usize].next_lanes.is_empty() {
+                continue;
+            }
+            let go = ways(t, &outs[node]);
+            if go.is_empty() {
+                // Fondo de saco.
+                if let Some(o) = outs[node].iter().filter(|o| o.edge == t.edge).min_by_key(|o| o.k.abs_diff(t.k)) {
+                    turn_back(&mut out.lanes, t.lane, o.lane);
+                }
+            }
+            for lane in go {
+                connect(&mut out.lanes, ix, t.lane, lane);
+            }
+        }
+    }
+}
+
+/// Carriles por cuadros, para no recorrer los de todo un municipio cada vez que se busca uno.
+#[derive(Debug, Clone)]
+pub(super) struct Quarters(HashMap<(i32, i32), Vec<u32>>);
+
+const QUARTER_M: f32 = 48.0;
+/// Por debajo de esto (carriles) se miran todos.
+const FEW: usize = 6000;
+
+impl Quarters {
+    pub fn new(lanes: &[Lane]) -> Option<Self> {
+        if lanes.len() < FEW {
+            return None;
+        }
+        let mut cells: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+        for l in lanes {
+            let n = (l.length / 12.0).ceil().max(1.0) as i32;
+            for i in 0..=n {
+                let p = l.pose_at(l.length * i as f32 / n as f32).0;
+                let list = cells.entry(Self::cell(p)).or_default();
+                if list.last() != Some(&l.id.0) {
+                    list.push(l.id.0);
+                }
+            }
+        }
+        Some(Self(cells))
+    }
+
+    fn cell(p: [f32; 2]) -> (i32, i32) {
+        ((p[0] / QUARTER_M).floor() as i32, (p[1] / QUARTER_M).floor() as i32)
+    }
+
+    /// Los carriles que pasan a menos de `r` de `p` y alguno más, por orden.
+    pub fn around(&self, p: [f32; 2], r: f32) -> Vec<LaneId> {
+        let r = r + 8.0;
+        let (lo, hi) = (Self::cell([p[0] - r, p[1] - r]), Self::cell([p[0] + r, p[1] + r]));
+        let mut out: Vec<LaneId> = (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).filter_map(move |z| self.0.get(&(x, z)))).flatten().map(|l| LaneId(*l)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use city_proto::territory::RoadNode;
+
+    fn edge(from: u32, to: u32, line: Vec<[f32; 2]>, forth: Vec<f32>, back: Vec<f32>) -> RoadEdge {
+        RoadEdge { from, to, urban: true, speed: 11.0, stop: [5.0, 5.0], sides: [4.0, 4.0], forth, back, line }
+    }
+
+    /// Cruce en cruz de dos calles de dos sentidos, con las cuatro puntas sin salida.
+    fn crossing(lights: bool) -> Roads {
+        let ends = [[0.0, 0.0], [-80.0, 0.0], [80.0, 0.0], [0.0, -80.0], [0.0, 80.0]];
+        Roads {
+            nodes: ends.iter().enumerate().map(|(i, at)| RoadNode { at: *at, lights: lights && i == 0 }).collect(),
+            edges: (1..5).map(|i| edge(0, i, vec![[0.0, 0.0], ends[i as usize]], vec![1.8], vec![1.8])).collect(),
+        }
+    }
+
+    fn graph(roads: &Roads) -> LaneGraph {
+        let mut g = LaneGraph { lanes: Vec::new(), intersections: Vec::new(), conflicts: Vec::new(), bus_stops: Vec::new() };
+        join(&mut g, roads, Vec::new());
+        link_back(&mut g.lanes);
+        g.conflicts = compute_conflicts(&mut g.lanes);
+        g
+    }
+
+    #[test]
+    fn a_real_crossing_drives_on_the_right_and_leads_everywhere() {
+        let g = graph(&crossing(true));
+        let roads: Vec<&Lane> = g.lanes.iter().filter(|l| l.kind == LaneKind::Road).collect();
+        assert_eq!(roads.len(), 8);
+        // Hacia el este se va por el sur del eje (la z crece hacia el sur).
+        let east = roads.iter().find(|l| l.pose_at(1.0).1[0] > 0.9 && l.waypoints[0][0] > 0.0).unwrap();
+        assert!((east.waypoints[0][1] - 1.8).abs() < 1e-3);
+        for l in &roads {
+            let to_middle = l.signal.is_some();
+            assert_eq!(l.next_lanes.len(), if to_middle { 3 } else { 1 }, "{:?}", l.waypoints);
+            for n in &l.next_lanes {
+                let n = g.lane(*n);
+                let (a, b) = (l.waypoints[l.waypoints.len() - 1], n.waypoints[0]);
+                assert!((a[0] - b[0]).hypot(a[1] - b[1]) < 1e-3);
+            }
+        }
+        assert_eq!(g.intersections.iter().filter(|i| i.signalized).map(|i| i.approaches.len()).collect::<Vec<_>>(), [4]);
+    }
+
+    #[test]
+    fn cars_flow_through_real_crossings_without_hitting() {
+        for lights in [false, true] {
+            let mut sim = TrafficSim::new(graph(&crossing(lights)), 6, 11);
+            let start: Vec<LaneId> = sim.vehicles.iter().map(|v| v.lane).collect();
+            for t in 0..6000 {
+                sim.step(1.0 / 64.0, &[]);
+                assert!(sim.collisions().is_empty(), "con semáforo {lights}, paso {t}");
+            }
+            assert!(sim.vehicles.iter().zip(start).any(|(v, l)| v.lane != l));
+        }
+    }
+
+    #[test]
+    fn lanes_keep_their_distance_in_bends_and_leave_something_between_close_nodes() {
+        let line = [[0.0, 0.0], [30.0, 0.0], [30.0, 30.0]];
+        let out = beside(&line, 2.0, [0.0, 0.0]);
+        assert!((out[1][0] - 28.0).abs() < 1e-3 && (out[1][1] - 2.0).abs() < 1e-3, "{out:?}");
+        let short = beside(&[[0.0, 0.0], [6.0, 0.0]], 1.5, [5.0, 5.0]);
+        assert!(short[1][0] - short[0][0] > 2.0, "{short:?}");
+    }
+
+    #[test]
+    fn the_quarters_find_the_same_lane() {
+        let g = graph(&crossing(false));
+        let q = Quarters::new(&g.lanes);
+        assert!(q.is_none(), "en una red pequeña no hacen falta");
+        let mut cells = Quarters(HashMap::new());
+        for l in &g.lanes {
+            for w in 0..=(l.length / 6.0) as i32 {
+                cells.0.entry(Quarters::cell(l.pose_at(w as f32 * 6.0).0)).or_default().push(l.id.0);
+            }
+        }
+        assert!(cells.around([40.0, 3.0], 5.0).iter().any(|l| g.lane(*l).nearest([40.0, 3.0]).1 < 1.3));
+    }
+}

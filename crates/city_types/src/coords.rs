@@ -28,6 +28,9 @@ pub struct ChunkCoord {
 
 /// Módulo de 16 m dentro de su distrito. Rango 0..=15 en cada eje,
 /// con origen en la esquina de x y z mínimos del distrito (noroeste).
+///
+/// Las casas de un territorio pueden ser varias en el mismo: la segunda lleva `mx + 16`, la tercera
+/// `mx + 32`… Cambia su identificador, no su sitio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ModuleCoord {
@@ -79,7 +82,7 @@ impl DistrictCoord {
     pub const fn chunk_of_module(self, m: ModuleCoord) -> ChunkCoord {
         let base = self.min_chunk();
         ChunkCoord {
-            x: base.x + (m.mx / MODULES_PER_CHUNK) as i32,
+            x: base.x + (m.mx % DISTRICT_SIZE_MODULES / MODULES_PER_CHUNK) as i32,
             z: base.z + (m.mz / MODULES_PER_CHUNK) as i32,
         }
     }

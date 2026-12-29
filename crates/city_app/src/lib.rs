@@ -75,6 +75,7 @@ pub mod prueba_interiores;
 pub mod prueba_flotan;
 pub mod prueba_reglas;
 pub mod prueba_turista;
+pub mod territory;
 pub mod traffic;
 pub mod train;
 pub mod wall_marks;

@@ -9,6 +9,7 @@ pub mod relief;
 pub mod rooms;
 pub mod save_io;
 pub mod songs;
+pub mod territory;
 pub mod underpass;
 
 pub use budgets::*;

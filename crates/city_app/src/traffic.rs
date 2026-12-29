@@ -12,6 +12,7 @@
 //! CC0); el resto de coches sigue procedural CC0 (ver CREDITS.md).
 
 use avian3d::prelude::*;
+use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
 use crate::driving::Character;
 use crate::parcel::AssetsRoot;
@@ -84,7 +85,7 @@ impl Plugin for TrafficPlugin {
         app.init_resource::<TrafficConfig>()
             .add_systems(Startup, spawn_traffic)
             .add_systems(FixedUpdate, step_traffic.run_if(crate::diag::ia_encendida))
-            .add_systems(Update, (update_lamps, clear_jams.run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
+            .add_systems(Update, (update_lamps, (clear_jams, keep_around).run_if(crate::diag::ia_encendida)).run_if(crate::hud::not_paused));
     }
 }
 
@@ -291,7 +292,12 @@ fn spawn_traffic(
     for (i, network) in city.networks.iter().enumerate() {
         let zones = || network.iter().map(|z| &city.zones[*z]);
         let count = zones().map(|z| cfg.count.filter(|_| !z.is_free()).unwrap_or(z.cars)).sum();
-        let mut sim = TrafficSim::new(LaneGraph::network(city, i), count, cfg.seed.wrapping_add(i as u64));
+        let (graph, seed) = (LaneGraph::network(city, i), cfg.seed.wrapping_add(i as u64));
+        // En un municipio entero los coches van alrededor de quien juega ([`keep_around`]).
+        let mut sim = match city.extent.as_ref().filter(|_| i == 0) {
+            Some(e) => TrafficSim::around(graph, e.cars, seed, Some((city.file.start.at, AROUND_M))),
+            None => TrafficSim::new(graph, count, seed),
+        };
         for near in zones().filter_map(|z| z.streets.as_ref()?.taxi) {
             taxis.extend(add_taxi(&mut sim, near).map(|id| (i, id)));
         }
@@ -424,8 +430,11 @@ fn spawn_traffic(
                 let side = [-d[1], d[0]];
                 let off = lamp_offset(&sim.graph, l, crate::city::is_free(Vec3::new(p[0], 0.0, p[1])));
                 let base = crate::city::spot([p[0] + side[0] * off, p[1] + side[1] * off], 0.0);
-                commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5)));
+                // En un municipio hay cientos: de lejos no se ven.
+                let seen = VisibilityRange::abrupt(0.0, 260.0);
+                commands.spawn((Mesh3d(pole.clone()), MeshMaterial3d(pole_mat.clone()), Transform::from_translation(base + Vec3::Y * 1.5), seen.clone()));
                 commands.spawn((
+                    seen.clone(),
                     Mesh3d(housing.clone()),
                     MeshMaterial3d(pole_mat.clone()),
                     Transform::from_translation(base + Vec3::Y * 3.15)
@@ -433,6 +442,7 @@ fn spawn_traffic(
                 ));
                 for (color, y) in [(2u8, 3.48f32), (1, 3.15), (0, 2.82)] {
                     commands.spawn((
+                        seen.clone(),
                         SignalLamp { sim: sim_idx, intersection: ix, approach: ap as u8, color },
                         Mesh3d(lamp.clone()),
                         MeshMaterial3d(lamp_mats[3].clone()),
@@ -582,6 +592,31 @@ fn clear_jams(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic
         if sim.waiting_s(id) > STUCK_S && unseen(cam, t.translation) && (own || sim.index_of(id).is_some_and(|i| sim.vehicles[i].length < crate::driving::BUS_HALF_M * 2.0)) && sim.relocate(id, at, 70.0) {
             return;
         }
+    }
+}
+
+/// Radio en que se reparten los coches de un municipio (m), y a partir de cuál se traen de vuelta.
+const AROUND_M: f32 = 260.0;
+const ASTRAY_M: f32 = 330.0;
+
+/// En un municipio, el coche que se queda lejos vuelve a salir en otra calle cerca de quien juega, donde
+/// no se le ve aparecer.
+fn keep_around(time: Res<Time>, mut wait: Local<f32>, mut traffic: ResMut<Traffic>, buses: Res<Buses>, player: Query<&Transform, With<PlayerCharacter>>, cars: Query<(&AiCar, &Transform), (Without<crate::police::PoliceCar>, Without<PlayerCharacter>)>) {
+    *wait -= time.delta_secs();
+    let Ok(player) = player.single() else { return };
+    if *wait > 0.0 || crate::city::current().extent.is_none() {
+        return;
+    }
+    *wait = 0.2;
+    let at = player.translation;
+    let mut astray: Vec<_> = cars
+        .iter()
+        .filter(|(c, t)| t.translation.xz().distance(at.xz()) > ASTRAY_M && !buses.0.iter().any(|b| b.sim == c.sim && b.id == c.id as u32))
+        .map(|(c, t)| (t.translation.distance_squared(at), c.sim, c.id as u32))
+        .collect();
+    astray.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (_, sim, id) in astray.into_iter().take(3) {
+        traffic.0[sim].relocate(id, [at.x, at.z], 140.0);
     }
 }
 

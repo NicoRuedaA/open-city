@@ -1,6 +1,6 @@
 # Fuentes de datos externos y licencias (fase 0 del plan de importación)
 
-Estado a 2026-12-28. Este documento fija qué datos externos pueden entrar en Open City y con
+Estado a 2026-12-29. Este documento fija qué datos externos pueden entrar en Open City y con
 qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_MAPA.md).
 
 ## Qué entra y qué no
@@ -11,6 +11,9 @@ qué atribución. Lo genera la fase 0 de [PLAN_IMPORTAR_MAPA.md](PLAN_IMPORTAR_M
 | Ortofoto IGN/PNOA | Solo referencia visual: importador y trazado de calles de la plaza (isletas, pasos y marcas; ver [PLAZA_FASE1.md](PLAZA_FASE1.md)) y de las calles, suelos, río y árboles de Murcia | CC BY 4.0 con atribución al IGN | Referencia; no se distribuye |
 | murcia3d, de mazarzycki (NubeCode) | Edificios, Catedral por fuera y por dentro, casa, fuentes de la Glorieta, embarcadero y barcas de `ciudades/murcia`, sacados con `tools/ciudades/murcia`. Plantas del Catastro; nada de sus calles, comercios, árboles ni arriates, que salen de OpenStreetMap | Permiso de su autor para usarlo en Open City, confirmado por Nico el 2026-12-27; el 2026-12-28 confirma que ya lo tiene. El repositorio no trae licencia | **Sí** |
 | murcia-3d, de Fedeparg | Iglesias de San Bartolomé y San Lorenzo de `ciudades/murcia`, exportadas a `.glb` por su autor y entregadas el 2026-12-28. Nada de su carpeta `app/data`, que lleva OpenStreetMap y alturas de uso no comercial | Unlicense (código y modelos propios) | **Sí**, sin `app/data` |
+| Catastro INSPIRE BU, CP y AD, municipio 07040 (D. G. del Catastro) | Edificios, parcelas y direcciones de todo el término de Palma (`ciudades/palma/territorio`), bajados el 2026-12-28 | Datos no protegidos reutilizables con atribución a la Dirección General del Catastro | **Sí** |
+| IGR de transportes, SIOSE de Alta Resolución, hidrografía y costa (IGN) | Calles, vías de tren, aeropuerto, puerto, ocupación del suelo y línea de costa de Palma, de `api-features.idee.es` | CC BY 4.0: «Obra derivada de IGR-RT y SIOSE AR CC-BY 4.0 scne.es» | **Sí** |
+| MDT02 y MDSnV2,5 (IGN) | Altura del suelo y de la vegetación de Palma, de los servicios WCS del IGN | CC BY 4.0: «Obra derivada de MDT02 y MDSnV2,5 CC-BY 4.0 scne.es» | **Sí** |
 | CartoCiudad (IGN) | Nombres de las calles de Murcia | CC BY 4.0 con atribución al IGN | **Sí** |
 | murcia-calle-a-calle, de antroc | Nada hasta que comparta su material | Pendiente | **No** |
 | OpenStreetMap | Mapas de las ciudades que lo digan en su `city.toml` | ODbL 1.0: hay que citar a sus colaboradores y compartir igual los datos derivados. La ciudad que lo usa se publica entera como `ODbL-1.0`, aparte del código y de las demás ciudades | **Sí**, desde el 2026-12-28 (decisión de Nico) |

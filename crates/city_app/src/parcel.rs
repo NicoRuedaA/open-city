@@ -39,8 +39,10 @@ pub fn spawn_parcel_from(commands: &mut Commands, assets: &AssetServer, parcel: 
             Visibility::default(),
         ))
         .id();
+    // Las casas del territorio traen su propia fuente ([`crate::territory::HOUSES`]).
+    let dir = if dir.contains("://") { dir.to_owned() } else { format!("{}://{dir}", city_render::plaza::CITY_SOURCE) };
     for layer in ParcelLayer::ALL {
-        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("{}://{dir}/{}", city_render::plaza::CITY_SOURCE, layer.file_name())));
+        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("{dir}/{}", layer.file_name())));
         let mut e = commands.spawn((
             Name::new(layer.file_name()),
             ParcelLayerRoot { parcel: parcel.id, layer },
@@ -85,6 +87,11 @@ pub fn build_catalog(city_root: &std::path::Path) -> city_stream::ParcelCatalog 
     dirs.sort_by_key(|d| d.file_name());
     for d in dirs {
         let folder = d.file_name().to_string_lossy().into_owned();
+        // Con el municipio entero, los distritos a mano que se quitan se llevan sus parcelas.
+        let gone = city_types::parse_parcel_folder_name(&folder).is_some_and(|(d, _)| crate::city::current().extent.as_ref().is_some_and(|e| e.without.contains(&[d.x, d.z])));
+        if gone {
+            continue;
+        }
         let Ok(text) = std::fs::read_to_string(d.path().join("manifest.toml")) else { continue };
         match catalog_entry(city_root, &folder, &text) {
             Ok(entry) => {

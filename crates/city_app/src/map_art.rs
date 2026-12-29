@@ -23,6 +23,7 @@ const ROOF: Rgb = [244, 244, 238];
 const EDGE: Rgb = [176, 176, 170];
 const WATER: Rgb = [74, 132, 168];
 const RAIL: Rgb = [104, 84, 66];
+const SAND: Rgb = [206, 190, 146];
 
 struct Canvas {
     area: Rect,
@@ -34,6 +35,12 @@ impl Canvas {
     fn new(area: Rect) -> Self {
         let size = [((area[2] - area[0]) * SCALE) as usize, ((area[3] - area[1]) * SCALE) as usize];
         Self { area, size, pixels: vec![WILD; size[0] * size[1]] }
+    }
+
+    /// El color de un punto, si cae en el dibujo.
+    fn at(&self, p: Vec2) -> Option<Rgb> {
+        let q = (p - Vec2::new(self.area[0], self.area[1])) * SCALE;
+        (q.x >= 0.0 && q.y >= 0.0 && q.x < self.size[0] as f32 && q.y < self.size[1] as f32).then(|| self.pixels[q.y as usize * self.size[0] + q.x as usize])
     }
 
     /// Pinta los puntos de `around` que cumplen `is_in`.
@@ -204,6 +211,133 @@ fn parcels(c: &mut Canvas, city: &City) {
     }
 }
 
+/// Píxeles por metro y por lado del dibujo de una tesela del territorio.
+const CHART_SCALE: f32 = 1.5;
+const CHART_PX: usize = (DISTRICT_SIZE_M * CHART_SCALE) as usize;
+
+/// Una tesela del territorio, vista desde arriba.
+pub struct Chart(Vec<Rgb>);
+
+/// Pinta una tesela: calzadas, aceras, verde, agua y tejados, con los colores de las ciudades a mano.
+pub fn chart(tile: &city_proto::territory::Tile) -> Chart {
+    use city_proto::territory::Surface as S;
+    let mut c = Chart(vec![if tile.sea { WATER } else { WILD }; CHART_PX * CHART_PX]);
+    for patch in &tile.patches {
+        let color = match patch.surface {
+            S::Road | S::Runway => ROAD,
+            S::Sidewalk | S::Flagstone | S::Kerb | S::Yard | S::Lot | S::Gravel => WALK,
+            S::Garden | S::Grass => LAWN,
+            S::Forest => PARK,
+            S::Sand => SAND,
+            S::Rail => RAIL,
+            S::Pool | S::Sea => WATER,
+            S::Field | S::Scrub | S::Rock => WILD,
+            // Las marcas de la calzada no se ven a esta escala.
+            S::Paint | S::YellowPaint => continue,
+        };
+        for t in patch.triangles.chunks_exact(3) {
+            c.triangle([t[0], t[1], t[2]].map(|i| Vec2::from(patch.points[i as usize]) * CHART_SCALE), color);
+        }
+    }
+    for v in tile.houses.iter().flat_map(|h| &h.volumes) {
+        c.roof(&v.outline.iter().map(|p| Vec2::from(*p) * CHART_SCALE).collect::<Vec<_>>());
+    }
+    c
+}
+
+impl Chart {
+    fn triangle(&mut self, [a, b, c]: [Vec2; 3], color: Rgb) {
+        let (lo, hi) = (a.min(b).min(c), a.max(b).max(c));
+        let cell = |v: f32| (v.max(0.0) as usize).min(CHART_PX);
+        let area = (b - a).perp_dot(c - a);
+        if area.abs() < 1e-6 {
+            return;
+        }
+        for z in cell(lo.y)..cell(hi.y + 1.0) {
+            for x in cell(lo.x)..cell(hi.x + 1.0) {
+                let p = Vec2::new(x as f32 + 0.5, z as f32 + 0.5);
+                let side = |a: Vec2, b: Vec2| (b - a).perp_dot(p - a) * area.signum();
+                if side(a, b) >= 0.0 && side(b, c) >= 0.0 && side(c, a) >= 0.0 {
+                    self.0[z * CHART_PX + x] = color;
+                }
+            }
+        }
+    }
+
+    fn roof(&mut self, points: &[Vec2]) {
+        let around = bounds(points, 0.0);
+        let cell = |v: f32| (v.max(0.0) as usize).min(CHART_PX);
+        for z in cell(around[1])..cell(around[3] + 1.0) {
+            for x in cell(around[0])..cell(around[2] + 1.0) {
+                let p = Vec2::new(x as f32 + 0.5, z as f32 + 0.5);
+                if inside(points, p) {
+                    let near = points.iter().zip(points.iter().cycle().skip(1)).any(|(a, b)| to_segment(p, *a, *b) < 1.1);
+                    self.0[z * CHART_PX + x] = if near { EDGE } else { ROOF };
+                }
+            }
+        }
+    }
+}
+
+type TileId = (i32, i32);
+
+/// El dibujo del minimapa en el territorio: las teselas de alrededor, junto a lo dibujado a mano.
+#[derive(bevy::prelude::Resource, Default)]
+pub struct Atlas {
+    by_hand: Option<std::sync::Arc<Canvas>>,
+    /// Tesela del centro y qué teselas de alrededor lleva pintadas.
+    shown: Option<(TileId, u16)>,
+    making: Option<((TileId, u16), bevy::tasks::Task<(Image, Rect)>)>,
+}
+
+impl Atlas {
+    /// Lo rehace, en otro hilo, si alrededor de `center` hay algo que no lleva.
+    pub fn update(&mut self, center: TileId, chart: impl Fn(TileId) -> Option<std::sync::Arc<Chart>>, images: &mut bevy::prelude::Assets<Image>, materials: &mut bevy::prelude::Assets<crate::minimap::MapMaterial>) {
+        use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool};
+        if let Some((key, task)) = &mut self.making {
+            let Some((image, area)) = block_on(poll_once(task)) else { return };
+            self.shown = Some(*key);
+            self.making = None;
+            let Some(id) = materials.ids().next() else {
+                // El minimapa aún no está puesto.
+                self.shown = None;
+                return;
+            };
+            if let Some(mut m) = materials.get_mut(id) {
+                m.show(images.add(image), area);
+            }
+        }
+        let ids: [TileId; 9] = std::array::from_fn(|k| (center.0 + k as i32 % 3 - 1, center.1 + k as i32 / 3 - 1));
+        let charts = ids.map(&chart);
+        let key = (center, charts.iter().enumerate().fold(0u16, |bits, (k, c)| bits | (c.is_some() as u16) << k));
+        // Hasta que no está la del centro no hay nada nuevo que enseñar.
+        if self.shown == Some(key) || (self.shown.is_some_and(|(c, bits)| c == center && bits & key.1 == key.1)) {
+            return;
+        }
+        let by_hand = self.by_hand.get_or_insert_with(|| std::sync::Arc::new(draw(crate::city::current()))).clone();
+        self.making = Some((key, AsyncComputeTaskPool::get().spawn(async move { compose(ids[0], &charts, &by_hand) })));
+    }
+}
+
+/// Junta nueve teselas, la primera la del noroeste. Donde no hay, va lo dibujado a mano.
+fn compose(corner: TileId, charts: &[Option<std::sync::Arc<Chart>>; 9], by_hand: &Canvas) -> (Image, Rect) {
+    let n = CHART_PX * 3;
+    let from = Vec2::new(corner.0 as f32, corner.1 as f32) * DISTRICT_SIZE_M;
+    let mut data = Vec::with_capacity(n * n * 4);
+    for z in 0..n {
+        for x in 0..n {
+            let color = match &charts[z / CHART_PX * 3 + x / CHART_PX] {
+                Some(c) => c.0[z % CHART_PX * CHART_PX + x % CHART_PX],
+                None => by_hand.at(from + Vec2::new(x as f32 + 0.5, z as f32 + 0.5) / CHART_SCALE).unwrap_or(WILD),
+            };
+            data.extend([color[0], color[1], color[2], 255]);
+        }
+    }
+    let size = Extent3d { width: n as u32, height: n as u32, depth_or_array_layers: 1 };
+    let area = [from.x, from.y, from.x + DISTRICT_SIZE_M * 3.0, from.y + DISTRICT_SIZE_M * 3.0];
+    (Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD), area)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,5 +367,40 @@ mod tests {
             let share = |color: Rgb| pixels.iter().filter(|p| near(p, color)).count() as f32 / pixels.len() as f32;
             assert!(share(ROAD) > 0.05 && share(WALK) > 0.05 && share(ROOF) > 0.1, "{id}: {} {} {}", share(ROAD), share(WALK), share(ROOF));
         }
+    }
+
+    /// Un cuadrado de calzada y una casa encima salen donde están, y alrededor se ve lo dibujado a mano.
+    #[test]
+    fn a_tile_is_drawn_in_its_place() {
+        use city_proto::territory::{House, Patch, Surface, Tile, Volume};
+        let square = |x: f32, z: f32, w: f32| vec![[x, z], [x + w, z], [x + w, z + w], [x, z + w]];
+        let house = House {
+            reference: "X".into(),
+            use_: 1,
+            year: 0,
+            style: None,
+            tone: city_proto::FacadeTone::Crema,
+            open: false,
+            ruin: false,
+            twin: 0,
+            module: [0, 0],
+            base: 0.0,
+            volumes: vec![Volume { floors: 2, outline: square(100.0, 100.0, 20.0), faces: vec![] }],
+        };
+        let tile = Tile { patches: vec![Patch { surface: Surface::Road, points: square(0.0, 0.0, 200.0), triangles: vec![0, 1, 2, 0, 2, 3] }], houses: vec![house], ..Tile::default() };
+        let c = std::sync::Arc::new(chart(&tile));
+        let px = |x: f32, z: f32| c.0[(z * CHART_SCALE) as usize * CHART_PX + (x * CHART_SCALE) as usize];
+        assert_eq!((px(50.0, 50.0), px(110.0, 110.0), px(230.0, 50.0)), (ROAD, ROOF, WILD));
+        let mut hand = Canvas::new([0.0, 0.0, 64.0, 64.0]);
+        hand.rect([0.0, 0.0, 64.0, 64.0], WATER);
+        let mut charts: [Option<std::sync::Arc<Chart>>; 9] = Default::default();
+        charts[4] = Some(c.clone());
+        let (image, area) = compose((4, 4), &charts, &hand);
+        assert_eq!(area, [1024.0, 1024.0, 1792.0, 1792.0]);
+        let data = image.data.unwrap();
+        let k = ((256.0 + 110.0) * CHART_SCALE) as usize;
+        assert_eq!(data[(k * CHART_PX * 3 + k) * 4..][..3], ROOF);
+        let (image, _) = compose((0, 0), &charts, &hand);
+        assert_eq!(image.data.unwrap()[..3], WATER);
     }
 }

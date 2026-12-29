@@ -209,7 +209,7 @@ impl ParcelPlacement {
         let o = self.district.min_chunk().origin_m();
         let m = MODULE_SIZE_M as f64;
         let half = self.size.meters() as f64 / 2.0;
-        [o[0] + self.module.mx as f64 * m + half, o[1] + self.module.mz as f64 * m + half]
+        [o[0] + (self.module.mx % DISTRICT_SIZE_MODULES) as f64 * m + half, o[1] + self.module.mz as f64 * m + half]
     }
 
     /// Módulos ocupados (mz, mx ascendente).

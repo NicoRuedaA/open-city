@@ -86,7 +86,7 @@ Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Direcc
 | `d1_0_m01_03` | Proyecto Open City, Dirección General del Catastro (datos de planta y pisos) | CC-BY-4.0 | Planta y pisos del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; interior y fachada generados por city_procgen; sin datos OpenStreetMap |
 
 ### Palma (`palma`)
-Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; huellas de los edificios del Catastro (CREDITS.md).
+Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de la vista aérea; edificios del Catastro; relieve, calles y suelo del municipio, del IGN (CC-BY 4.0 scne.es) (CREDITS.md).
 
 | Parcela | Autores | Licencia | Procedencia |
 | :--- | :--- | :--- | :--- |
@@ -159,6 +159,7 @@ Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap.
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
+- Término municipal de Palma (`ciudades/palma/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.
 - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico
