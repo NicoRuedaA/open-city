@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use bevy::asset::AssetPlugin;
 use city_app::config::SimConfig;
 use city_app::city::{self, assets_dir, spot, CityFilesPlugin};
-use city_app::parcel::{apply_streaming, build_catalog, on_world_instance_ready, AssetsRoot, CityRoot, ParcelRoots};
+use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, CityRoot, ParcelRoots};
 use city_app::settings::{Settings, SettingsPlugin};
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
@@ -125,9 +125,9 @@ fn main() {
                 .set(AssetPlugin { file_path: assets_dir().to_string_lossy().into_owned(), ..default() }),
             city_app::hud::spanish_font,
         ))
-        .add_observer(on_world_instance_ready)
+        .add_plugins(city_app::layers::LayersPlugin)
         .add_systems(Update, (report_contract, auto_screenshot))
-        .add_plugins(PhysicsPlugins::default())
+        .add_plugins(city_physics::physics_plugins())
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
         .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin, city_app::territory::TerritoryPlugin))

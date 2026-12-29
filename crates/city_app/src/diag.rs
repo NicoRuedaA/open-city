@@ -286,6 +286,8 @@ impl Plugin for DiagPlugin {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_municipio::Municipio>()
                 .add_systems(Update, crate::prueba_municipio::probar.before(crate::player::player_input));
+            #[cfg(feature = "perfil")]
+            app.add_systems(Last, crate::prueba_municipio::apuntar);
         } else if crate::prueba_cuestas::activa() {
             app.insert_resource(EscenaPrueba)
                 .init_resource::<crate::prueba_cuestas::Cuestas>()

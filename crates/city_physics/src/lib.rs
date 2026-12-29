@@ -1,10 +1,12 @@
 //! Integración con Avian3D 0.8.0 (documento 02 §4).
 
+mod body_size;
 pub mod character;
 pub mod debris;
 pub mod fracture;
 mod still;
 
+pub use body_size::physics_plugins;
 pub use car_driving::{tuning, vehicle};
 
 use avian3d::prelude::*;

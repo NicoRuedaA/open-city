@@ -22,6 +22,7 @@ pub mod driving;
 pub mod film;
 pub mod furniture;
 pub mod hud;
+pub mod layers;
 pub mod look;
 pub mod map_art;
 pub mod marker;

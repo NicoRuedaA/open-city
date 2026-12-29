@@ -22,11 +22,12 @@ use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
 use city_physics::character::PlayerCharacter;
 use city_procgen::imported::ShellDetail;
 use city_proto::territory::{tile_at, House, Planted, Prop, Territory, Tile, TileId, WallKind, TILE_M};
+use city_render::batch::Batches;
 use city_render::lawn::LawnMaterial;
 use city_render::territory::ground::{self, Slope};
 use city_render::territory::{props, shells, trees, Layer, Skin, Skins};
 use city_sim::ParcelSim;
-use city_stream::{CatalogEntry, LayerReady, LoadedParcels, ParcelCatalog, ParcelLayer, ParcelLayerRoot, ParcelStateCache, UnloadParcel, ViewerPos};
+use city_stream::{CatalogEntry, LayerPart, LayerReady, LoadedParcels, ParcelCatalog, ParcelLayer, ParcelLayerRoot, ParcelStateCache, UnloadParcel, ViewerPos};
 use city_types::{ParcelId, ParcelPlacement};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
@@ -779,7 +780,8 @@ fn houses(
     time: Res<Time>,
     cam: Query<&Transform, With<MainCamera>>,
     player: Query<&Transform, (With<PlayerCharacter>, Without<MainCamera>)>,
-    ready: Query<&ParcelLayerRoot, With<LayerReady>>,
+    ready: Query<&ParcelLayerRoot, (With<LayerReady>, Without<LayerPart>)>,
+    apart: Query<&ParcelLayerRoot, Without<Batches>>,
     loaded: Res<LoadedParcels>,
     mut catalog: ResMut<ParcelCatalog>,
     mut cache: ResMut<ParcelStateCache>,
@@ -803,6 +805,10 @@ fn houses(
     let mut full: BTreeMap<ParcelId, usize> = BTreeMap::new();
     for r in &ready {
         *full.entry(r.parcel).or_default() += 1;
+    }
+    // Hasta que su fachada no está unida no se ve: la cáscara sigue puesta mientras tanto.
+    for r in apart.iter().filter(|r| matches!(r.layer, ParcelLayer::Lod0 | ParcelLayer::Lod1)) {
+        full.remove(&r.parcel);
     }
     let mut finished = Vec::new();
     for (id, lot) in &mut out.lots {

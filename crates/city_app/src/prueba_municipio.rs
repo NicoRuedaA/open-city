@@ -88,6 +88,39 @@ pub struct Municipio {
     bad: u32,
     #[cfg(feature = "perfil")]
     hitches: String,
+    /// Lo que entró en los últimos fotogramas.
+    #[cfg(feature = "perfil")]
+    came: std::collections::VecDeque<String>,
+}
+
+/// Apunta qué entra en cada fotograma, para explicar los tirones.
+#[cfg(feature = "perfil")]
+#[allow(clippy::type_complexity)]
+pub fn apuntar(
+    mut c: ResMut<Municipio>,
+    assets: Res<AssetServer>,
+    meshes: Res<Assets<Mesh>>,
+    mut events: MessageReader<AssetEvent<Mesh>>,
+    mut files: MessageReader<AssetEvent<bevy::gltf::Gltf>>,
+    new: (Query<(), Added<Mesh3d>>, Query<(), Added<avian3d::prelude::Collider>>, Query<&city_stream::ParcelLayerRoot, Added<city_stream::LayerReady>>),
+) {
+    let (mut n, mut bytes, mut gone) = (0, 0, 0);
+    for e in events.read() {
+        match e {
+            AssetEvent::Added { id } | AssetEvent::Modified { id } => {
+                n += 1;
+                bytes += meshes.get(*id).map_or(0, |m| m.get_vertex_buffer_size());
+            }
+            AssetEvent::Removed { .. } => gone += 1,
+            _ => {}
+        }
+    }
+    let files: Vec<String> = files.read().filter_map(|e| if let AssetEvent::Added { id } = e { assets.get_path(*id).map(|p| p.path().iter().rev().take(2).map(|s| s.to_string_lossy()).collect::<Vec<_>>().join("<")) } else { None }).collect();
+    let layers: Vec<&str> = new.2.iter().map(|l| l.layer.file_name()).collect();
+    c.came.push_back(format!("    entra: {n} mallas de {} KB, salen {gone}; {} piezas a la vista, {} cuerpos; archivos {files:?}; capas {layers:?}", bytes / 1024, new.0.iter().count(), new.1.iter().count()));
+    if c.came.len() > 3 {
+        c.came.pop_front();
+    }
 }
 
 impl Municipio {
@@ -185,10 +218,14 @@ pub fn probar(
     #[cfg(feature = "perfil")]
     if let Some(h) = crate::perfil::fotograma(real.delta_secs_f64() * 1000.0, 40.0)
         && c.step == Step::Drive
-        && c.hitches.len() < 9000
+        && c.hitches.len() < 30000
     {
         c.hitches += &h;
         c.hitches.push('\n');
+        for l in &c.came {
+            c.hitches += l;
+            c.hitches.push('\n');
+        }
     }
     // Lo lleva la prueba: ni cae ni empuja a nadie.
     speed.0 = Vec3::ZERO;

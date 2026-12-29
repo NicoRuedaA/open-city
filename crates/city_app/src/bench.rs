@@ -122,7 +122,7 @@ fn drive_bench(
     time: Res<Time<Real>>,
     catalog: Res<ParcelCatalog>,
     parcels: Res<LoadedParcels>,
-    ready: Query<&ParcelLayerRoot, With<LayerReady>>,
+    ready: Query<&ParcelLayerRoot, (With<LayerReady>, Without<city_stream::LayerPart>)>,
     mut cam: Query<(&mut MainCamera, &mut Transform)>,
     mut mode: ResMut<CameraMode>,
     mut doors: MessageWriter<ToggleDoor>,

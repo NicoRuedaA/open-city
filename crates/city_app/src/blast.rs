@@ -231,12 +231,13 @@ fn boxes_collider(boxes: &[PropBox]) -> Option<Collider> {
 
 fn setup_props(mut commands: Commands, q: Query<(Entity, &Breakable), Added<Breakable>>) {
     for (e, b) in &q {
+        // `try_`: un mueble cuyo suelo ya no está se quita en el mismo fotograma en que aparece.
         let mut c = commands.entity(e);
-        c.insert(Vida::new(b.kind.max_hp()));
+        c.try_insert(Vida::new(b.kind.max_hp()));
         if b.solid && let Some(col) = boxes_collider(&b.boxes) {
-            c.insert((RigidBody::Static, col));
+            c.try_insert((RigidBody::Static, col));
             if b.kind == PropKind::Hedge {
-                c.insert(CollisionLayers::new(FOLIAGE, LayerMask::ALL));
+                c.try_insert(CollisionLayers::new(FOLIAGE, LayerMask::ALL));
             }
         }
     }
@@ -1247,6 +1248,18 @@ fn hit_people(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Al cargar una partida, el mueble del piso que ya no está se quita según aparece.
+    #[test]
+    fn furniture_that_goes_as_it_arrives_does_not_stop_the_game() {
+        let mut app = App::new();
+        let quita = |mut c: Commands, q: Query<Entity, With<Breakable>>| q.iter().for_each(|e| c.entity(e).despawn());
+        app.add_systems(Update, (quita, setup_props).chain_ignore_deferred());
+        let caja = PropBox { center: Vec3::ZERO, size: Vec3::ONE, rot: Quat::IDENTITY };
+        app.world_mut().spawn(Breakable::new(PropKind::Furniture, 1.0, vec![caja]));
+        app.update();
+        assert_eq!(app.world_mut().query::<&Breakable>().iter(app.world()).count(), 0);
+    }
 
     #[test]
     fn only_what_lies_down_is_slowed() {

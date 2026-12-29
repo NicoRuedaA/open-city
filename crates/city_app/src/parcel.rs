@@ -1,10 +1,8 @@
 //! Instanciación de una parcela a partir de sus `.glb` (documento 04 §3).
 
-use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
-use bevy::world_serialization::WorldInstanceReady;
 use city_sim::ParcelSim;
-use city_stream::{LayerReady, ParcelBounds, ParcelLayer, ParcelLayerRoot, ViewerPos};
+use city_stream::{ParcelBounds, ParcelLayer, ParcelLayerRoot, ViewerPos};
 use city_types::*;
 use std::collections::VecDeque;
 
@@ -42,28 +40,16 @@ pub fn spawn_parcel_from(commands: &mut Commands, assets: &AssetServer, parcel: 
     // Las casas del territorio traen su propia fuente ([`crate::territory::HOUSES`]).
     let dir = if dir.contains("://") { dir.to_owned() } else { format!("{}://{dir}", city_render::plaza::CITY_SOURCE) };
     for layer in ParcelLayer::ALL {
-        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(format!("{dir}/{}", layer.file_name())));
-        let mut e = commands.spawn((
+        commands.spawn((
             Name::new(layer.file_name()),
             ParcelLayerRoot { parcel: parcel.id, layer },
-            WorldAssetRoot(scene),
+            crate::layers::load_layer(assets, format!("{dir}/{}", layer.file_name())),
             Transform::default(),
             Visibility::default(),
             ChildOf(root),
         ));
-        if layer == ParcelLayer::Collision {
-            e.insert(city_physics::collision_layer_components());
-        }
     }
     root
-}
-
-/// Marca [`LayerReady`] cuando la instancia del `.glb` está completa.
-pub fn on_world_instance_ready(ev: On<WorldInstanceReady>, mut commands: Commands, roots: Query<&ParcelLayerRoot>) {
-    if let Ok(r) = roots.get(ev.entity) {
-        info!("capa lista: {:?} {}", r.parcel, r.layer.file_name());
-        commands.entity(ev.entity).insert(LayerReady);
-    }
 }
 
 /// Entidad raíz de cada parcela instanciada.
@@ -285,15 +271,30 @@ pub fn retire_parcel(commands: &mut Commands, root: Entity) {
     });
 }
 
-/// Elimina las parcelas retiradas cuya capa de colisión ya no tiene construcción pendiente.
+/// Piezas que se eliminan por fotograma.
+const GONE_PER_FRAME: usize = 800;
+
+/// Elimina, trozo a trozo, las parcelas retiradas cuya capa de colisión ya no tiene construcción pendiente.
 pub fn despawn_retired(
     mut commands: Commands,
-    retired: Query<(Entity, &Children), With<Retired>>,
+    retired: Query<(Entity, Option<&Children>), With<Retired>>,
     pending: Query<(), With<avian3d::prelude::ColliderConstructorHierarchy>>,
+    kids: Query<&Children>,
 ) {
+    let mut left = GONE_PER_FRAME as isize;
     for (root, children) in &retired {
-        if children.iter().all(|c| !pending.contains(c)) {
-            commands.entity(root).despawn();
+        let parts = children.map_or(&[][..], |c| c);
+        if parts.iter().any(|c| pending.contains(*c)) {
+            continue;
         }
+        for part in parts {
+            if left <= 0 {
+                return;
+            }
+            // Cada pieza lleva un par de mallas debajo.
+            left -= 1 + 3 * kids.get(*part).map_or(0, |k| k.len()) as isize;
+            commands.entity(*part).despawn();
+        }
+        commands.entity(root).despawn();
     }
 }
