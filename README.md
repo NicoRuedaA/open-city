@@ -1,6 +1,6 @@
 # Open City
 
-Juego de ciudad en mundo abierto, de código abierto, hecho con Rust y Bevy. Se recorre a pie o en coche, con policía, encargos, edificios que se derrumban e interiores a los que se entra desde la calle sin pantalla de carga. Cualquiera puede añadir su ciudad, sus coches o sus canciones sin programar.
+Juego de ciudad en mundo abierto, de código abierto, hecho con Rust y Bevy. Se recorre a pie o en coche, con policía, encargos, edificios que se derrumban e interiores a los que se entra desde la calle sin pantalla de carga. Cualquiera puede añadir su ciudad, sus coches, sus canciones o su periódico sin programar.
 
 Está en desarrollo: [qué hay y qué falta](#qué-hay-hoy).
 
@@ -24,7 +24,7 @@ La primera vez tarda, porque compila el juego entero. Se abre en Palma. Para ir 
 | :--- | :--- |
 | W A S D o flechas, ratón | Andar y mirar |
 | Mayús / Espacio | Correr / saltar |
-| E | Abrir, comprar, aceptar |
+| E | Abrir, comprar, leer, aceptar |
 | F | Subir a un vehículo o bajar |
 | Clic izquierdo | Puñetazo; apuntando, disparar |
 | Clic derecho o R | Apuntar; de cerca, atracar |
@@ -53,6 +53,7 @@ Siempre: **Esc** pausa, **F5** guarda, **F9** carga y **F11** pone la pantalla c
 | **Destrucción** | Los edificios por parcelas pierden muros y se derrumban. En los de relleno solo se rompen las fachadas preparadas para ello |
 | **Minijuegos** | Uno, de ritmo: «Farmear aura» |
 | **Modo turista** | Recorrer la ciudad a pie o con cámara libre (V), sin policía, armas ni daño, y sin tocar la partida |
+| **Prensa** | Quioscos con periódicos de verdad, que se descargan al abrirlos |
 | **Partidas** | Se guardan por separado para cada ciudad |
 | **Multijugador** | Previsto, sin empezar |
 
@@ -65,6 +66,7 @@ La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pe
 | Una ciudad | Copiar `ciudades/ejemplo` y cambiarla: [CIUDADES.md](docs/CIUDADES.md) | `cargo run -p city_tools -- validate mi_ciudad` |
 | Un coche | Soltar su carpeta en `coches/listos`: [COCHES.md](docs/COCHES.md). Para verlo, conducirlo y ajustarlo, `coches/abrir.sh` | `cargo run -p city_tools -- validate coches --all` |
 | Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo run -p city_tools -- validate minijuegos --all` |
+| Un periódico | Decir en un archivo de texto de dónde se descarga: [prensa/LEEME.md](prensa/LEEME.md) | `cargo run -p city_tools -- validate prensa --all` |
 
 ## Programar
 
@@ -78,12 +80,12 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | `crates/city_sim` | Estructura de los edificios, daños, tráfico, rutas de la gente y testigos |
 | `crates/city_stream` | Carga y descarga de zonas y niveles de detalle |
 | `crates/city_procgen` | Generador de edificios |
-| `crates/city_proto` | Formatos de ciudades, parcelas, canciones y partidas |
+| `crates/city_proto` | Formatos de ciudades, parcelas, canciones, periódicos y partidas |
 | `crates/city_types` | Tipos básicos compartidos |
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
 | `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
 | `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/README.md)). Aparte del espacio de Cargo y con otra licencia |
-| `ciudades/`, `minijuegos/`, `assets/` | Contenido |
+| `ciudades/`, `minijuegos/`, `prensa/`, `assets/` | Contenido |
 | `tools/` | Programas para preparar modelos y texturas |
 
 Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2 (personaje), y rerecast 0.5.1 con polyanya 0.18.0 (rutas de la gente). Las versiones están fijadas en [Cargo.toml](Cargo.toml), y la de Rust, en [rust-toolchain.toml](rust-toolchain.toml).

@@ -55,6 +55,10 @@ ruzstd = "=0.9.1"
 rerecast = "=0.5.1"
 polyanya = { version = "=0.18.0", default-features = false, features = ["recast"] }
 glam = "0.33"
+# Prensa (prensa/LEEME.md): descargar el periódico, leer sus fotos y abrir el enlace en el navegador.
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "gzip"] }
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+webbrowser = "=1.2.9"
 
 [profile.dev]
 opt-level = 1

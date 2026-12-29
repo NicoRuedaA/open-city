@@ -204,8 +204,8 @@ fn throw_punch(
     }
     own.guard_s -= dt;
     arms.stance = if own.guard_s > 0.0 { Stance::Guard } else { Stance::Rest };
-    // En un minijuego tampoco se lleva el arma en la mano.
-    let stowed = *mode == CameraMode::Minigame || arms.weight > 0.25 && !aiming.0;
+    // En un minijuego o leyendo tampoco se lleva el arma en la mano.
+    let stowed = matches!(*mode, CameraMode::Minigame | CameraMode::Reading) || arms.weight > 0.25 && !aiming.0;
     if grip.stowed != stowed {
         grip.stowed = stowed;
     }

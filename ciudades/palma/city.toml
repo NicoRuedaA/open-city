@@ -35,11 +35,12 @@ garage = [474.0, 121.0]
 # Acera sur de la plaza, cerca de donde se empieza.
 guns = [402.0, 238.0]
 
-# Puesto con dependiente: se puede atracar.
+# Puesto con dependiente: se puede atracar. Con `press`, es un quiosco y se leen los periódicos de prensa/.
 [[store]]
 name = "Quiosco de la plaza"
 at = [413.0, 225.0]
 towards = [407.0, 220.0]
+press = true
 
 [jobs]
 delivery = [358.0, 200.0]

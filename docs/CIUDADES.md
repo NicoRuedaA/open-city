@@ -114,7 +114,7 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | :--- | :--- | :--- |
 | `[car]` | Coche aparcado para empezar | `at`, `towards` (hacia dónde apunta el morro) |
 | `[shops]` | Taller (se entra en coche) y armería (a pie) | `garage`, `guns` |
-| `[[store]]` | Puesto con dependiente, que se puede atracar | `name`, `at` (el mostrador), `towards` (hacia dónde mira el dependiente). Deja 2 m libres delante y uno detrás |
+| `[[store]]` | Puesto con dependiente, que se puede atracar | `name`, `at` (el mostrador), `towards` (hacia dónde mira el dependiente). Deja 2 m libres delante y uno detrás. Con `press = true` es un quiosco, donde se leen los periódicos de `prensa/` ([guía](../prensa/LEEME.md)) |
 | `[jobs]` | Encargos de reparto y de aguantar a la policía | `delivery`, `survive` |
 | `[jobs.race]` | Contrarreloj | `at`, `lap` (aros en orden, en el mismo distrito que la salida) |
 | `[show]` | Combate de baile con público | `at`, `open` (dirección por la que se llega) |
