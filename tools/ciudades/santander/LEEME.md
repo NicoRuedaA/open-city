@@ -5,6 +5,7 @@
 | Qué | De dónde |
 | :--- | :--- |
 | Calles, edificios, costa, árboles y alturas | [vuela-santander-mapas](https://github.com/diegoctal/vuela-santander-mapas) (versión `63bdc05`), con datos de OpenStreetMap (ODbL) |
+| Alto de las casas | Medido con láser: MDSnE 2,5 m del IGN (CC-BY 4.0 scne.es). `alturas.py` lo apunta en `alturas.json`. De 13.509 casas salen 9.045; las demás siguen con la estimación del mapa, por número de plantas |
 | Cuestas y montes | El mismo proyecto, a partir de MDT05 y MDT25 (CC-BY 4.0 scne.es) |
 | Cuestas junto a la Catedral | MDT05 del IGN, un punto cada 5 m (CC-BY 4.0 scne.es). El recorte está en `catedral_mdt05.json` |
 | Glorieta, Paseo de Pereda al este de ella, muros y escaleras de la Catedral y rampas del túnel, en planta | Medidos en la ortofoto PNOA (CC-BY 4.0 scne.es) |
@@ -28,6 +29,7 @@ Tarda alrededor de un minuto y siempre sale igual.
 | :--- | :--- |
 | `genera.py` | Todo: calles, casas, monumentos, paredes que paran, jardines, fondo y minimapa |
 | `trazado/d*.toml` | Calles con tráfico, seguidas a mano sobre el mapa. `genera.py` les añade aceras y asfalto |
+| `alturas.py` | Mide el alto de las casas. Solo hace falta repetirlo si cambia el mapa |
 | `relieve.py` | El suelo con cuestas por el que se anda y se conduce |
 | `catedral.py` | Lo que rodea la Catedral: la calle Somorrostro, la plaza alta, la escalinata, las gradas y los muros. También abre el paso bajo la torre |
 | `interiores.py` | Las casas en las que se entra: la puerta, la tienda, la escalera y el piso |
@@ -47,7 +49,7 @@ Tarda alrededor de un minuto y siempre sale igual.
 - En una casa en cuesta, las ventanas van a la misma altura en toda la fachada y cada escaparate arranca de su trozo de acera.
 
 ## Casas en las que se entra
-Se entra en 66 de las 135 casas del centro, y 64 tienen además el piso de encima. `interiores.py` busca, en cada casa, un escaparate con la acera llana delante y sitio detrás para la tienda.
+Se entra en 67 de las 135 casas del centro, y 65 tienen además el piso de encima. `interiores.py` busca, en cada casa, un escaparate con la acera llana delante y sitio detrás para la tienda.
 
 - **Por fuera no cambia nada.** De la fachada solo se quita la hoja de una puerta de cristal que ya estaba pintada. Todos los demás triángulos son los mismos.
 - Las ventanas de dentro están donde las pintadas por fuera, y por ellas se ve la calle.

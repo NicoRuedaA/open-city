@@ -682,11 +682,16 @@ def cielo(tmp):
     clip = 4.0
     big = cube_dirs(1024)
     faces = []
+
+    def shoulder(v):
+        """Lo más claro se comprime en vez de cortarse: cerca del sol quedan nubes y no una mancha blanca."""
+        return np.where(v < 0.35, v, 0.35 + 0.6 * (1 - np.exp((0.35 - v) / 0.9)))
+
     haze = sample(np.stack([np.cos(np.linspace(0, 6.28, 64)), np.full(64, 0.02), np.sin(np.linspace(0, 6.28, 64))], -1), 8).mean(0) / unit
     for f in range(6):
         c = sample(big[f], 1) / unit
         k = np.clip(-big[f][..., 1:2] / 0.03 + 0.3, 0, 1)
-        faces.append(to_srgb((c * (1 - k) + haze * k) / clip))
+        faces.append(to_srgb(shoulder((c * (1 - k) + haze * k) / clip)))
     bc7("cielo_fondo", faces, True, tmp)
 
     flat, fw, fd = env.reshape(-1, 3), wgt.reshape(-1), d.reshape(-1, 3)

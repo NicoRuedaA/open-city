@@ -7,7 +7,7 @@ name = "Santander"
 description = "Los Jardines de Pereda, el Centro Botín, la Catedral y el Paseo, con la bahía y toda la ciudad alrededor."
 authors = ["Proyecto Open City", "Vuela Santander (diegoctal)", "Colaboradores de OpenStreetMap"]
 license = "ODbL-1.0"
-provenance = "© colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios"
+provenance = "© colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25, MDSnE2,5 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios"
 
 # En el muelle, con la Grúa de Piedra y la bahía delante.
 [start]

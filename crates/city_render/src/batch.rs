@@ -74,10 +74,10 @@ impl Buf {
             Some(VertexAttributeValues::Float32x2(uv)) => self.uv.extend(uv),
             _ => self.uv.extend(std::iter::repeat_n([0.0; 2], pos.len())),
         }
-        match mesh.attribute(Mesh::ATTRIBUTE_COLOR) {
-            Some(VertexAttributeValues::Float32x4(color)) => {
+        match crate::drape::vertex_colors(mesh) {
+            Some(color) => {
                 self.color.resize(base as usize, [1.0; 4]);
-                self.color.extend(color);
+                self.color.extend(color.iter());
             }
             _ if !self.color.is_empty() => self.color.resize(self.pos.len(), [1.0; 4]),
             _ => {}

@@ -1014,7 +1014,7 @@ fn place(b: &mut Builder, piece: &Piece) {
         Piece::Model { scale, hide_beyond, backdrop, solid, bob, .. } => {
             let Some((file, tf)) = districts::model_place(b.city, piece) else { return };
             let scene = b.assets.load(bevy::gltf::GltfAssetLabel::Scene(0).from_asset(format!("{CITY_SOURCE}://models/{file}")));
-            let mut e = b.commands.spawn((Name::new(format!("modelo {file}")), WorldAssetRoot(scene), tf, Visibility::default()));
+            let mut e = b.commands.spawn((Name::new(format!("modelo {file}")), crate::weathered::CityModel, WorldAssetRoot(scene), tf, Visibility::default()));
             if *hide_beyond > 0.0 || *backdrop {
                 e.insert(crate::scenic::Scenic { hide_beyond: *hide_beyond, backdrop: *backdrop });
             }

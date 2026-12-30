@@ -10,6 +10,53 @@ Nico el 2026-12-24 (de colores planos a acabado de gran producción).
 | Sombras finas | `ContactShadows` | `OC_CONTACTO=0` |
 | Desenfoque de movimiento | `MotionBlur`, poco a pie y más conduciendo | `OC_DESENFOQUE=0` |
 | Reflejos | `ScreenSpaceReflections` con nuestro cálculo (`reflections.wesl`) | `OC_REFLEJOS=0` |
+| Luz de cada rincón | Calculada antes, por distritos (`light_bake.rs`, `skylight.rs`) | `OC_LUZ=0` |
+| Desgaste | Junta, brillo desigual y suciedad en los modelos de cualquier ciudad (`weathered.rs`) | `OC_DESGASTE=0` |
+
+## Luz de cada rincón
+
+El motor da la misma luz de cielo a una plaza que al fondo de un arco. Aquí cada distrito lleva una rejilla, un
+punto cada 2 m, con el cielo que de verdad se ve desde ahí y el sol que rebota en lo de alrededor, con su color.
+
+- **Se calcula una vez por ciudad**: `OC_HORNEAR=1 OC_CIUDAD=murcia ./target/release/open-city` abre la ciudad, la
+  calcula y sale. Tarda unos 20 s por distrito. Queda en `ciudades/<ciudad>/generated/luz/`, que no va al repositorio.
+- Para calcularla se montan todos los distritos de la ciudad a la vez, aunque jugando solo estén los cercanos. Las
+  casas pintadas por programa (las de El Burgo de Osma) cuentan con un color medio.
+- **Sin calcular, se ve como siempre.** Hay que repetirlo al cambiar edificios o la dirección del sol.
+- La tarjeta gráfica tiene dos versiones de cada dibujo, con rejillas de luz y sin ellas. Para que no las prepare
+  otra vez a media partida (faltaban paredes unos segundos), siempre hay una rejilla de un milímetro y sin luz
+  delante de la cámara (`keep_anchor`).
+- Sigue a la hora y a las nubes. De noche queda solo la parte del cielo: la luna no rebota.
+- El ojo se acostumbra a la sombra y la cámara del juego no, así que las sombras cerradas se aclaran un poco (`EYE`).
+- **No se entera de los derribos**: donde cae un edificio queda la luz que había.
+- Lo que está dentro de un coche o a menos de 2 m de una esquina no tiene más detalle que ese: de eso se ocupa la
+  sombra de contacto.
+
+## Desgaste
+
+`Kind::of` reconoce de qué es una pieza por el nombre de su material (`ladrillo`, `teja`, `piedra`, `sillar`,
+`revoco`, `fachada`, `losa`, `asfalto`…). No usa texturas nuevas: el dibujo se calcula en metros del mundo. Un modelo
+con otros nombres se queda como venía, y los materiales pintados por programa (`painted.rs`) también.
+
+Todos los materiales van en las tablas compartidas del motor (`bindless`). Con uno suelto por material, Murcia perdía
+3 ms por fotograma. En `weathered.wesl` la textura del suelo se pide por su número: si se pasa como parámetro a una
+función, el controlador de NVIDIA (615.78) tarda más de un minuto en prepararla y el juego no llega a pintar.
+
+## Lo que cuestan la luz y el desgaste
+
+Medido el 2026-12-29 a 1920 × 1080, al menos dos veces cada uno, alternando con la versión de antes:
+
+| Ciudad | Fotograma normal, antes | Después |
+| :--- | :--- | :--- |
+| Murcia | 14,7 ms | 15,1–15,4 ms |
+| Feria | 8,7 ms | 9,2–9,3 ms |
+| Santander | 10,0–13,7 ms | 10,1–10,5 ms |
+| Palma | 19,6–19,9 ms | 19,6–22,5 ms |
+
+## Comparar antes y después
+
+`tools/comparar/comparar.py` saca las mismas vistas con dos versiones del juego y hace una página para pasar de una a
+otra, con la foto de verdad debajo si la hay. Las vistas están en `tools/comparar/vistas.json`.
 
 ## Noche y lluvia
 

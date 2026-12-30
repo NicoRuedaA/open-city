@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Iguala Open City con sus dos módulos. Los tres repositorios van en la misma carpeta.
+# Iguala Open City con sus tres módulos. Los cuatro repositorios van en la misma carpeta.
 #
-#   npcs/    es npc-generator: se trabaja allí y se trae aquí.
-#   coches/  es car-editor: se copia de donde haya cambiado, aquí o allí. Si ha cambiado en los dos, para.
+#   npcs/           es npc-generator: se trabaja allí y se trae aquí.
+#   reconstructor/  es city-reconstruction, de Rubén Moyano, sin sus ejemplos. Se trae el `main` de nuestra copia:
+#                   lo nuevo de su autor no entra hasta que se junta allí (reconstructor/LEEME.md).
+#   coches/         es car-editor: se copia de donde haya cambiado, aquí o allí. Si ha cambiado en los dos, para.
 #
 # Uso:  tools/sincronizar.sh
 # Copia lo que está en `main` y crea un commit donde haga falta. No sube nada.
@@ -10,10 +12,8 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
 game=$PWD npcs=$(dirname "$PWD")/npc-generator cars=$(dirname "$PWD")/car-editor
+rebuild=$(dirname "$PWD")/city-reconstruction
 
-# Lo único de npcs/ que no es de npc-generator.
-apart=(fabrica fabrica.sh abrir.sh .gitattributes)
-theirs=(npcs "${apart[@]/#/:!npcs/}")
 # Lo que coches/ y car-editor tienen en común. Lo demás (Cargo.toml, guía, licencias) es de cada uno.
 own=(abrir.sh ficha conduccion efectos src tests tools docs listos miniaturas fotos)
 # Lo del juego que car-editor necesita para compilarse suelto: el humo está en city_render.
@@ -36,26 +36,41 @@ drop() { # carpeta. Borra los archivos que llegan por la entrada, y las carpetas
     (cd "$1" && xargs -d '\n' -r rm -f <"$tmp/dropped")
     (cd "$1" && sed -n 's|/[^/]*$||p' "$tmp/dropped" | sort -u | xargs -d '\n' -r rmdir -p --ignore-fail-on-non-empty 2>/dev/null) || true
 }
+bring() { # carpeta de aquí, su repositorio. En `apart`, lo que solo está aquí; en `skip`, lo que no se trae.
+    local name theirs last
+    name=$(basename "$2")
+    theirs=("$1" "${apart[@]/#/:!$1/}")
+    [ -z "$(git -C "$2" ls-tree main -- "${apart[@]}")" ] || die "$name tiene ahora archivos que chocan con: ${apart[*]}"
+    last=$(git log -1 --format=%h main -- "${theirs[@]}")
+    [ -z "$last" ] || git log -1 --format=%B "$last" | grep -q "^$name: " ||
+        die "$name se ha cambiado en $1/: lleva antes ese cambio a su repositorio ($(git log -1 --format='%h %s' "$last"))."
+    git -c core.quotePath=off ls-files -- "${theirs[@]}" | drop .
+    mkdir -p "$1"
+    git -C "$2" archive -o "$tmp/brought.tar" main -- . "${skip[@]/#/:!}"
+    tar -xf "$tmp/brought.tar" -C "$1" --no-same-owner
+    tar --quoting-style=literal -tf "$tmp/brought.tar" | grep -v '/$' | sed "s|^|$1/|" |
+        save "$game" "chore($1): lo último de $name
+
+$name: $(head_of "$2")" "${theirs[@]}"
+}
 list() { git -C "$1" -c core.quotePath=off ls-tree -r "$2" -- "${@:3}" | cut -d' ' -f3-; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git config --get filter.lfs.clean >/dev/null || die "Falta Git LFS: git lfs install --local"
-ready "$game" npcs coches "${crates[@]}"
+ready "$game" npcs reconstructor coches "${crates[@]}"
 ready "$npcs"
+ready "$rebuild"
 ready "$cars" "${own[@]}" crates Cargo.toml Cargo.lock
 start_game=$(head_of "$game") start_cars=$(head_of "$cars")
 
 # --- npc-generator -> npcs/
-[ -z "$(git -C "$npcs" ls-tree main -- "${apart[@]}")" ] || die "npc-generator tiene ahora archivos que chocan con: ${apart[*]}"
-git log -1 --format=%B main -- "${theirs[@]}" | grep -q '^npc-generator: ' ||
-    die "El generador se ha cambiado en npcs/: lleva antes ese cambio a npc-generator ($(git log -1 --format='%h %s' main -- "${theirs[@]}"))."
-git -c core.quotePath=off ls-files -- "${theirs[@]}" | drop .
-git -C "$npcs" archive main | tar -x -C npcs --no-same-owner
-git -C "$npcs" -c core.quotePath=off ls-tree -r --name-only main | sed 's|^|npcs/|' |
-    save "$game" "chore(npcs): lo último de npc-generator
+apart=(fabrica fabrica.sh abrir.sh .gitattributes) skip=()
+bring npcs "$npcs"
 
-npc-generator: $(head_of "$npcs")" "${theirs[@]}"
+# --- city-reconstruction -> reconstructor/. Los ejemplos son 91 MB de Albacete, y esas pruebas los necesitan.
+apart=(LEEME.md) skip=(examples tests/feria.test.mjs tests/open-city.test.mjs tests/zonas.test.mjs)
+bring reconstructor "$rebuild"
 
 # --- coches/ <-> car-editor. El último commit de car-editor con «Open-City:» dice cuándo quedaron iguales.
 mark=$(git -C "$cars" log -1 --format=%H --grep='^Open-City: ' main)
@@ -109,3 +124,7 @@ report() { # repositorio, versión de antes
 }
 report "$game" "$start_game"
 report "$cars" "$start_cars"
+if git -C "$rebuild" fetch -q upstream 2>/dev/null; then
+    new=$(git -C "$rebuild" rev-list --count main..upstream/main)
+    [ "$new" = 0 ] || echo "city-reconstruction: su autor tiene $new cambios nuevos. Para verlos: git -C $rebuild log -p main..upstream/main"
+fi

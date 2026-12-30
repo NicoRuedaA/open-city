@@ -511,6 +511,14 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
         );
     }
     s.push_str(&press::credits(root));
+    if root.join("reconstructor/LICENSE").exists() {
+        s.push_str(
+            "\n## Reconstructor\n\n\
+             `reconstructor/` es [City Reconstruction](https://github.com/rubmoyanop/city-reconstruction), \
+             de Rubén Moyano, licencia MIT (Copyright (c) 2026 Rubén Moyano); texto íntegro en \
+             `reconstructor/LICENSE`. Las fotos y mapas de su guía llevan sus créditos en `reconstructor/docs/`.\n",
+        );
+    }
     match std::fs::write(root.join(out), s) {
         Ok(()) => {
             println!("{}: {} parcelas", root.join(out).display(), entries.len());

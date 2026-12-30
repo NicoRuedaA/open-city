@@ -48,6 +48,11 @@ impl Yard {
 /// Primero, quien juega: al volante es el coche, porque su cuerpo se queda donde subió. Luego, la cámara.
 #[allow(clippy::type_complexity)]
 fn look_around(mut districts: ResMut<Districts>, driving: Option<Res<Driving>>, all: Query<&Transform>, player: Query<Entity, With<city_physics::character::PlayerCharacter>>, cam: Query<Entity, With<crate::player::MainCamera>>) {
+    // La luz de cada rincón se calcula con la ciudad entera delante.
+    if city_render::skylight::baking() {
+        districts.eyes = city::current().zones.iter().map(|z| z.rect()).map(|r| [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0]).collect();
+        return;
+    }
     let me = driving.and_then(|d| d.0).filter(|car| all.contains(*car)).or(player.iter().next());
     let eyes: Vec<[f32; 2]> = me.into_iter().chain(&cam).filter_map(|e| all.get(e).ok()).map(|t| [t.translation.x, t.translation.z]).collect();
     if !eyes.is_empty() {

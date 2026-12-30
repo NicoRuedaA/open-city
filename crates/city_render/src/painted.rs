@@ -264,7 +264,7 @@ struct Ready {
 }
 
 #[derive(Resource, Default)]
-struct Wardrobe {
+pub(crate) struct Wardrobe {
     all: HashMap<String, Ready>,
     /// Los que cambian con la luz, y por cuál se va.
     live: Vec<String>,
@@ -397,9 +397,9 @@ fn prepare(mut source: ResMut<Source>, mut wardrobe: ResMut<Wardrobe>, assets: R
     }
 }
 
-type Fresh<'w, 's> = Query<'w, 's, (Entity, &'static GltfMaterialName), Added<GltfMaterialName>>;
+pub(crate) type Fresh<'w, 's> = Query<'w, 's, (Entity, &'static GltfMaterialName), Added<GltfMaterialName>>;
 
-fn dress(mut commands: Commands, wardrobe: Res<Wardrobe>, fresh: Fresh) {
+pub(crate) fn dress(mut commands: Commands, wardrobe: Res<Wardrobe>, fresh: Fresh) {
     for (e, material) in &fresh {
         let Some(ready) = wardrobe.all.get(&material.0) else { continue };
         let mut e = commands.entity(e);
@@ -468,6 +468,13 @@ fn light_up(mut wardrobe: ResMut<Wardrobe>, mut materials: ResMut<Assets<Painted
         m.numbers.all[2].z = amb.night.max(amb.clouds);
         // Bombillas y letreros: el color y la luz de noche van en los sitios 61 y 62.
         m.numbers.all[2].w = amb.night;
+    }
+}
+
+impl PaintedMaterial {
+    /// Cómo deja pasar la luz, y si se ve por las dos caras.
+    pub(crate) fn surface(&self) -> (AlphaMode, bool) {
+        (self.mode, self.key.two_sided)
     }
 }
 
