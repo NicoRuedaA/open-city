@@ -65,6 +65,71 @@ def readable_colors(src, dst):
     pack(dst, g, blob)
 
 
+def erase(path, gone):
+    """Quita de un modelo, ya copiado, los rótulos de marcas: los triángulos y también sus datos.
+
+    `gone`: por cada material, `None` si se va entero, o la caja (mínimo, máximo), en metros del modelo,
+    de la que se quitan sus triángulos. Si algo de la lista no aparece, se para.
+    """
+    b = path.read_bytes()
+    n = struct.unpack("<I", b[12:16])[0]
+    g, blob = json.loads(b[20:20 + n]), b[28 + n:]
+
+    def read(k):
+        a = g["accessors"][k]
+        v = g["bufferViews"][a["bufferView"]]
+        kind = np.dtype({5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}[a["componentType"]])
+        size = {"VEC4": 4, "VEC3": 3, "VEC2": 2, "SCALAR": 1}[a["type"]]
+        at, step = v.get("byteOffset", 0) + a.get("byteOffset", 0), v.get("byteStride") or kind.itemsize * size
+        return np.ndarray((a["count"], size), kind, blob, at, (step, kind.itemsize)).copy()
+
+    names, found = [m["name"] for m in g["materials"]], dict.fromkeys(gone, 0)
+    out, views, acc, copied = bytearray(), [], [], {}
+
+    def put(k, d=None):
+        """Escribe los datos `d` con el formato del accesor `k`; sin `d`, los suyos, una sola vez."""
+        if d is None and k in copied:
+            return copied[k]
+        old, whole = g["accessors"][k], d is None
+        d = read(k) if whole else d
+        out.extend(b"\0" * (-len(out) % 4))
+        view = {"buffer": 0, "byteOffset": len(out), "byteLength": d.nbytes}
+        views.append(view | {x: y for x, y in g["bufferViews"][old["bufferView"]].items() if x == "target"})
+        out.extend(d.tobytes())
+        a = {x: y for x, y in old.items() if x not in ("byteOffset", "min", "max")} | {"bufferView": len(views) - 1, "count": len(d)}
+        acc.append(a | ({"min": d.min(0).tolist(), "max": d.max(0).tolist()} if "min" in old else {}))
+        if whole:
+            copied[k] = len(acc) - 1
+        return len(acc) - 1
+
+    for m in g["meshes"]:
+        left = []
+        for p in m["primitives"]:
+            name, at, used = names[p["material"]], p["attributes"], None
+            if name in gone:
+                tri = read(p["indices"])
+                q = read(at["POSITION"])[tri.reshape(-1, 3)]
+                off = np.full(len(q), True) if gone[name] is None else ((q >= gone[name][0]) & (q <= gone[name][1])).all((1, 2))
+                found[name] += int(off.sum())
+                if off.all():
+                    continue
+                if off.any():
+                    used, new = np.unique(tri.reshape(-1, 3)[~off], return_inverse=True)
+            # Dos trozos pueden compartir la lista de índices: el que cambia estrena la suya.
+            p["attributes"] = {x: put(k, None if used is None else read(k)[used]) for x, k in at.items()}
+            p["indices"] = put(p["indices"], None if used is None else new.reshape(-1, 1).astype(tri.dtype))
+            left.append(p)
+        m["primitives"] = left
+    if not all(found.values()):
+        raise SystemExit(f"{path.name}: no están los rótulos que hay que quitar: {found}")
+    kept = sorted({p["material"] for m in g["meshes"] for p in m["primitives"]})
+    for p in (p for m in g["meshes"] for p in m["primitives"]):
+        p["material"] = kept.index(p["material"])
+    g |= {"materials": [g["materials"][k] for k in kept], "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(out)}]}
+    pack(path, g, out)
+    print(f"{path.name}: rótulos fuera, {found}")
+
+
 def recut(src, dst, gone, made):
     """Copia un modelo sin lo que cae dentro de los volúmenes `gone` y con las caras `made`.
 
