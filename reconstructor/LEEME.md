@@ -31,4 +31,4 @@ Los ejemplos (`examples/`, 91 MB de Albacete) y las tres pruebas que los usan. P
 
 Lo nuevo de su autor no entra solo. `sincronizar.sh` avisa si hay algo; después de mirarlo, se acepta con `git -C ../city-reconstruction merge upstream/main` y se vuelve a sincronizar. En una copia recién bajada, antes hay que decirle cuál es el original: `git -C ../city-reconstruction remote add upstream https://github.com/rubmoyanop/city-reconstruction`.
 
-Hoy lleva tres cosas nuestras que aún no están en el original ([PR 1](https://github.com/rubmoyanop/city-reconstruction/pull/1)): medir sin descargas grandes (`--mds`), comparar carpetas y un arreglo en la captura de Street View.
+Hoy no hay diferencias con el original. Rubén aceptó el 2026-12-30 lo que habíamos añadido ([PR 1](https://github.com/rubmoyanop/city-reconstruction/pull/1)): medir sin descargas grandes (`--mds`), comparar carpetas y un arreglo en la captura de Street View.
