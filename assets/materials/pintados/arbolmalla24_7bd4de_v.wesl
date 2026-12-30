@@ -182,6 +182,8 @@ fn main_1() {
 struct Sal {
   @builtin(position) pos: vec4<f32>,
   @location(0) wp: vec4<f32>,
+  @if(MOTION_VECTOR_PREPASS)
+  @location(14) wa: vec4<f32>,
   @location(1) wn: vec3<f32>,
   @location(2) vL: vec2<f32>,
   @location(3) vU: vec2<f32>,
@@ -224,8 +226,10 @@ fn vertex(v: Ent) -> Sal {
   let ficha = unpack4x8unorm(mesh_functions::get_tag(v.ii));
   color = color * ficha.rgb * 1.3;
   aL = ficha.a;
+  if (view.clip_from_view[3][3] == 1.0) { uOjo = mp[3].xyz + vec3<f32>(0.0, select(0.0, global.U_DE[4].x, view.clip_from_view[0][0] < 0.02), 0.0); }
   vert_main();
   o.wp = m * vec4<f32>(PosM, 1.0);
+  @if(MOTION_VECTOR_PREPASS) { uTime = globals.time - globals.delta_time; vert_main(); o.wa = m * vec4<f32>(PosM, 1.0); }
   o.wn = mesh_functions::mesh_normal_local_to_world(v.a_normal.xyz, v.ii);
   o.pos = position_world_to_clip(o.wp.xyz);
   o.vL = vL;
