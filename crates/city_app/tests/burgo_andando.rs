@@ -54,7 +54,7 @@ fn go(app: &mut App, to: Vec2, seconds: f64) -> Vec3 {
         feet = tf.translation - Vec3::Y * FLOAT_HEIGHT_M;
         let gap = to - feet.xz();
         let there = gap.length() < 0.2;
-        *i = MoveIntent { direction: if there { Vec3::ZERO } else { Vec3::new(gap.x, 0.0, gap.y).normalize() }, run: false, jump: false };
+        *i = MoveIntent { direction: if there { Vec3::ZERO } else { Vec3::new(gap.x, 0.0, gap.y).normalize() }, run: false, jump: false, crouch: false };
         app.update();
         if there && seconds > 1.0 {
             break;
