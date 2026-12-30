@@ -1,6 +1,6 @@
-//! Radio del coche: se enciende al subir, Q cambia de emisora, X pasa de canción
-//! y al bajar se apaga. Las emisoras «emiten» según la hora del ordenador, se escuchen o no:
-//! al sintonizar, la canción ya va por la mitad.
+//! Radio del coche: al subir está apagada; Q la enciende y cambia de emisora,
+//! X pasa de canción y al bajar se apaga. Las emisoras «emiten» según la hora del
+//! ordenador, se escuchen o no: al sintonizar, la canción ya va por la mitad.
 //!
 //! Emisoras: `assets/radio/emisoras.json` (`tools/radio/importa.py`, música CC0)
 //! y «Mi música», con lo que haya en `assets/radio/mia/` (mp3, ogg, flac, wav o
@@ -75,8 +75,6 @@ pub struct Radio {
     stations: Vec<Station>,
     /// Emisora puesta; `None`, apagada.
     tuned: Option<usize>,
-    /// El jugador ya ha elegido: deja de mandar el tipo de coche.
-    chosen: bool,
     /// Coche en el que está sonando.
     car: Option<Entity>,
     on_air: Arc<OnAir>,
@@ -88,7 +86,6 @@ pub struct Radio {
 
 impl Radio {
     fn next(&mut self) {
-        self.chosen = true;
         self.tuned = match self.tuned {
             None if !self.stations.is_empty() => Some(0),
             Some(i) if i + 1 < self.stations.len() => Some(i + 1),
@@ -97,17 +94,6 @@ impl Radio {
     }
     fn find(&self, id: &str) -> Option<usize> {
         self.stations.iter().position(|s| s.id == id)
-    }
-}
-
-/// Emisora que trae puesta un coche, según su carácter.
-fn factory_station(spec: &VehicleSpec) -> &'static str {
-    // Por el nombre: las medidas son las de cada modelo.
-    match spec.name {
-        n if n == VehicleSpec::SPORT.name => "nit",
-        n if n == VehicleSpec::SUV.name || n == VehicleSpec::TRUCK.name => "ferro",
-        n if n == VehicleSpec::COMPACT.name => "terrat",
-        _ => "passeig",
     }
 }
 
@@ -322,7 +308,6 @@ fn load(root: Option<Res<AssetsRoot>>, mut radio: ResMut<Radio>) {
     radio.stations = read_stations(&root.join("radio"));
     if let Ok(id) = std::env::var("OC_RADIO") {
         radio.tuned = radio.find(&id);
-        radio.chosen = true;
     }
 }
 
@@ -365,13 +350,10 @@ fn tune(
         commands.entity(e).despawn();
     }
     radio.car = now;
-    let Some((_, (spec, _))) = car else {
+    let Some((_, _)) = car else {
         radio.shown_s = 0.0;
         return;
     };
-    if entered && !radio.chosen {
-        radio.tuned = radio.find(factory_station(spec)).or(Some(0));
-    }
     if pressed {
         radio.next();
     }
@@ -382,10 +364,10 @@ fn tune(
         radio.stations[i].ahead = ahead_for(&radio.stations[i].songs, song, clock_s());
     }
     radio.shown_s = SHOWN_S;
+    let Some(i) = radio.tuned else { return };
     if let Some(bank) = &bank {
         bank.play_tuning(&mut commands);
     }
-    let Some(i) = radio.tuned else { return };
     let station = radio.stations[i].clone();
     let from = if station.id == MINE { radio.mine_at } else { schedule(&station.songs, clock_s() + station.ahead) };
     let on_air = Arc::new(OnAir { song: AtomicUsize::new(from.0), frames: AtomicU64::new((from.1 * RATE as f32) as u64) });
@@ -640,7 +622,6 @@ mod tests {
         assert_eq!(r.tuned, None);
         r.next();
         assert_eq!(r.tuned, Some(0));
-        assert!(r.chosen);
     }
 
     #[test]
@@ -671,11 +652,13 @@ mod tests {
         let state = |s: (Option<String>, usize, Arc<OnAir>)| (s.0.unwrap_or("-".into()), s.1);
         // A pie, Q no hace nada.
         assert_eq!(state(step(None, true)), ("-".into(), 0));
-        // Cada coche trae la suya mientras no se elige.
-        assert_eq!(state(step(Some(sport), false)), ("nit".into(), 1));
+        // Al subir a un coche la radio está apagada: no suena hasta pulsar Q.
+        assert_eq!(state(step(Some(sport), false)), ("-".into(), 0));
         assert_eq!(step(None, false).1, 0);
-        assert_eq!(state(step(Some(suv), false)), ("ferro".into(), 1));
-        // Q pasa a la siguiente, sin dejar dos sonando.
+        assert_eq!(state(step(Some(suv), false)), ("-".into(), 0));
+        // Q enciende la primera emisora y pasa a la siguiente, sin dejar dos sonando.
+        assert_eq!(state(step(Some(suv), true)), ("nit".into(), 1));
+        assert_eq!(state(step(Some(suv), true)), ("ferro".into(), 1));
         let mine = step(Some(suv), true);
         mine.2.song.store(1, Ordering::Relaxed);
         mine.2.frames.store(20 * RATE as u64, Ordering::Relaxed);
