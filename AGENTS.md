@@ -48,6 +48,7 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 - **Lo que entra tiene licencia y procedencia** en [docs/FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md). Nada de marcas reales, de otros juegos ni de Google.
 - **`CREDITS.md` se genera**: `cargo run -p city_tools -- credits`. Lo escrito a mano se pierde.
 - **`coches/`, `npcs/` y `reconstructor/` tienen su propio repositorio**: todo cambio va también allí, en una PR (apartado siguiente).
+- **La lista de vehículos, siempre al día**: si cambia algún coche de `coches/listos/`, `python3 coches/tools/lista.py` en el mismo commit.
 - Modelos, imágenes y sonido van por Git LFS. No subas `generated/`, `.cache/` ni `reconstructor/data/`.
 - Documentación en español, con frases cortas y sin jerga. Commits con el formato `feat(zona): …`, también en español.
 

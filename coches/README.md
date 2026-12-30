@@ -83,7 +83,7 @@ Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, gu
 
 | Carpeta | Qué hay | ¿En git? |
 | :--- | :--- | :--- |
-| `listos/` | Los 617 coches, listos para el juego y para car-editor | Sí |
+| `listos/` | Los [617 coches](docs/vehiculos.md), listos para el juego y para car-editor | Sí |
 | `modelos/` | Los `.blend`: `1_original` (como venían) y `2_aligerado` (los que se editan) | No |
 | `miniaturas/` | Las fotos de la lista | Sí |
 | `fotos/` | Las de la guía de car-editor | Sí |
@@ -115,6 +115,7 @@ El tráfico y la gente no van aquí: son otro módulo.
 - `cargo test --release -p car-editor -p car_driving -p car_effects -p car_files` pasa las pruebas de esta carpeta. Las del coche completo están en `crates/city_app/tests/f1_vehicle.rs`.
 - `CE_GUION="coche seat_ibiza; tecla KeyW 3; foto /tmp/a.png"` lo maneja sin manos y sin abrir ventana. Las órdenes están en `src/script.rs`. No suena por los altavoces, salvo con `CE_SONIDO=1`.
 - `CE_GUION=miniaturas` rehace las fotos de la lista.
+- `python3 coches/tools/lista.py` rehace [docs/vehiculos.md](docs/vehiculos.md), la lista de todos. Con `--comprobar` solo dice si está al día.
 
 ## Licencias
 
