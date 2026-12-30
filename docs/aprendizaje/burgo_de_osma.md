@@ -2,7 +2,7 @@
 
 Fecha: 30/12/2026
 
-El Burgo de Osma (Soria) sale de Pucela, un juego web propio de Javier Abad. Se hizo en dos partes: primero, levantar el pueblo en Pucela con datos públicos y comparando cada casa con su foto; después, traerlo a Open City. Se parece a [Murcia](murcia.md), porque también hay un programa que construye la ciudad en el navegador. Hay una diferencia grande: casi ninguna casa lleva una foto por fachada. Un programa de la tarjeta gráfica pinta el revoco, las ventanas, las persianas y las luces a partir de unos números.
+El Burgo de Osma (Soria) sale de un juego web propio de Javier Abad (aquí, «el juego web»). Se hizo en dos partes: primero, levantar el pueblo allí con datos públicos y comparando cada casa con su foto; después, traerlo a Open City. Se parece a [Murcia](murcia.md), porque también hay un programa que construye la ciudad en el navegador. Hay una diferencia grande: casi ninguna casa lleva una foto por fachada. Un programa de la tarjeta gráfica pinta el revoco, las ventanas, las persianas y las luces a partir de unos números.
 
 Si quieres hacer un pueblo que se parezca al de verdad, lee el [apartado 3](#3-cómo-se-hizo-el-pueblo). Si ya tienes la ciudad en otro juego, ve al [apartado 4](#4-cómo-se-trajo-a-open-city).
 
@@ -17,7 +17,7 @@ Si quieres hacer un pueblo que se parezca al de verdad, lee el [apartado 3](#3-c
 8. [Para hacer otro pueblo así](#8-para-hacer-otro-pueblo-así)
 9. [Pendiente y por confirmar](#9-pendiente-y-por-confirmar)
 
-Los créditos y lo que es supuesto están en [`ciudades/burgo_de_osma/LEEME.md`](../../ciudades/burgo_de_osma/LEEME.md). Los programas que fabrican la ciudad dependen de Pucela y no están en este repositorio. Aquí se cuenta el método y el porqué.
+Los créditos y lo que es supuesto están en [`ciudades/burgo_de_osma/LEEME.md`](../../ciudades/burgo_de_osma/LEEME.md). Los programas que fabrican la ciudad dependen del juego web y no están en este repositorio. Aquí se cuenta el método y el porqué.
 
 ## 1. Resultado y fuentes
 
@@ -25,7 +25,7 @@ El pueblo entero a tamaño real, en 49 cuadrados de 256 × 256 m: el casco con s
 
 | Fuente | Qué se usa | Condiciones |
 | --- | --- | --- |
-| Pucela | Casas, monumentos, muralla, puentes, mobiliario y tiendas de nombre inventado | Proyecto propio |
+| El juego web de Javier Abad | Casas, monumentos, muralla, puentes, mobiliario y tiendas de nombre inventado | Proyecto propio |
 | OpenStreetMap | Calles, caminos y parte de los árboles | ODbL: por eso la ciudad entera es `ODbL-1.0` |
 | Catastro | Planta y número de pisos de cada edificio | Reutilizable citando a la D. G. del Catastro |
 | Catastro, fotos de fachada | Solo mirar y medir | No están en el proyecto: no está claro que se puedan publicar, y salen personas y matrículas |
@@ -41,13 +41,13 @@ El pueblo entero a tamaño real, en 49 cuadrados de 256 × 256 m: el casco con s
 
 | Parte | Qué se hizo | Motivo |
 | --- | --- | --- |
-| Casas, monumentos y mobiliario | Se sacan de Pucela | Es lo más valioso |
+| Casas, monumentos y mobiliario | Se sacan del juego web | Es lo más valioso |
 | Programas que pintan las fachadas | Se traducen al lenguaje del juego | Se conservan las habitaciones tras el cristal y las ventanas de noche |
-| Suelo que se ve | El de Pucela | Lleva el empedrado y las rayas medidas |
+| Suelo que se ve | El del juego web | Lleva el empedrado y las rayas medidas |
 | Relieve | Las mismas alturas, en las mismas esquinas y sin suavizar | Las casas se hicieron sobre él: así ni flotan ni se hunden |
 | Calles por las que se circula | Se adaptan, y no se dibujan (`hidden`) | El tráfico necesita su propia red; el dibujo ya viene en el modelo |
-| Choques | Las paredes de Pucela, una caja por pared | Dejan pasar por debajo lo que empieza en alto, como un soportal |
-| 25 fachadas de monumentos | Se dibujan de nuevo por programa | En Pucela llevan fotos CC BY-SA, que se dejaron fuera |
+| Choques | Las paredes del juego web, una caja por pared | Dejan pasar por debajo lo que empieza en alto, como un soportal |
+| 25 fachadas de monumentos | Se dibujan de nuevo por programa | En el juego web llevan fotos CC BY-SA, que se dejaron fuera |
 | Peatones, tráfico y encargos | Nuevos | Dependen de cómo funciona Open City |
 
 ## 3. Cómo se hizo el pueblo
@@ -70,7 +70,7 @@ El pueblo entero a tamaño real, en 49 cuadrados de 256 × 256 m: el casco con s
 
 ```mermaid
 flowchart TB
-  A["<b>Pucela</b><br/>Construye el pueblo en un navegador sin ventana"]
+  A["<b>El juego web</b><br/>Construye el pueblo en un navegador sin ventana"]
   B["<b>Lo que se pisa</b><br/>Relieve, calles, choques y paseos"]
   C["<b>Lo que se ve</b><br/>Modelos, texturas y programas de pintado"]
   D["<b>ciudades/burgo_de_osma</b>"]
@@ -87,7 +87,7 @@ flowchart TB
 5. **Traducir los programas de pintado.** Los convierte `naga`, el traductor que usa el propio motor. Los números de cada material van aparte, en una tabla.
 6. **Quitar lo que no se puede publicar.** Las 25 fachadas con foto CC BY-SA se cambian por dibujo propio. El programa se niega a seguir si queda alguna.
 7. **Comprimir.** Los modelos grandes ocupan la quinta parte con zstd. La ciudad pesa 326 MB.
-8. **Comparar los dos juegos.** 21 sitios, de día y de noche, con la misma cámara en Pucela y en Open City.
+8. **Comparar los dos juegos.** 21 sitios, de día y de noche, con la misma cámara en el juego web y en Open City.
 
 Se empezó por el casco, en cuatro cuadrados. El resto se añadió cuando ese ya se veía y se recorría bien.
 

@@ -9,4 +9,4 @@ Programas de la tarjeta gráfica que pintan una superficie sin necesitar una fot
 
 Los usa cualquier ciudad que los pida en su `materiales/materiales.toml` ([guía](../../../docs/CIUDADES.md), apartado 9). El código que los pone está en `crates/city_render/src/painted.rs`.
 
-**De dónde salen:** de Pucela, el juego web de Javier Abad, traducidos por un programa. Llegaron con `ciudades/burgo_de_osma`. Su autor los deja aquí con licencia Apache 2.0 (confirmado el 2026-12-30).
+**De dónde salen:** del juego web de Javier Abad, traducidos por un programa. Llegaron con `ciudades/burgo_de_osma`. Su autor los deja aquí con licencia Apache 2.0 (confirmado el 2026-12-30).
