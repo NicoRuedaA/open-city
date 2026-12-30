@@ -27,7 +27,7 @@ Todo desde `reconstructor/`. Lo que se descarga y se genera queda en `data/`, qu
 Los ejemplos (`examples/`, 91 MB de Albacete) y las tres pruebas que los usan. Por eso no funcionan `npm run feria`, `npm run visor` ni `npm run lidar -- --muestra`, y fallan los enlaces de su guía que llevan a ellos. Están en su repositorio.
 
 ## Ponerlo al día
-**No se cambia nada en esta carpeta, salvo este LEEME.** Los cambios se hacen en [nuestra copia](https://github.com/NicoRuedaA/city-reconstruction), al lado de open-city, y `tools/sincronizar.sh` trae su rama `main`.
+**No se cambia nada en esta carpeta, salvo este LEEME.** Los cambios se hacen en [nuestra copia](https://github.com/NicoRuedaA/city-reconstruction), al lado de open-city, y `tools/sincronizar.sh` trae su rama `main`. Cada cambio se manda además como PR al [original](https://github.com/rubmoyanop/city-reconstruction).
 
 Lo nuevo de su autor no entra solo. `sincronizar.sh` avisa si hay algo; después de mirarlo, se acepta con `git -C ../city-reconstruction merge upstream/main` y se vuelve a sincronizar. En una copia recién bajada, antes hay que decirle cuál es el original: `git -C ../city-reconstruction remote add upstream https://github.com/rubmoyanop/city-reconstruction`.
 

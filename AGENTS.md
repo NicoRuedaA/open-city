@@ -47,9 +47,32 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 - **Todo modelo hecho por un programa se puede rehacer.** Cambia el programa, no solo su resultado.
 - **Lo que entra tiene licencia y procedencia** en [docs/FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md). Nada de marcas reales, de otros juegos ni de Google.
 - **`CREDITS.md` se genera**: `cargo run -p city_tools -- credits`. Lo escrito a mano se pierde.
-- **`npcs/` y `reconstructor/` vienen de otros repositorios.** Se cambian allí y se traen con `tools/sincronizar.sh`; aquí solo se edita `reconstructor/LEEME.md`.
+- **`coches/`, `npcs/` y `reconstructor/` tienen su propio repositorio**: todo cambio va también allí, en una PR (apartado siguiente).
 - Modelos, imágenes y sonido van por Git LFS. No subas `generated/`, `.cache/` ni `reconstructor/data/`.
 - Documentación en español, con frases cortas y sin jerga. Commits con el formato `feat(zona): …`, también en español.
+
+## Módulos con repositorio propio
+
+**Todo cambio en estas carpetas se manda como PR a su repositorio**, para que no se quede atrás. Sin esa PR, el cambio no está terminado.
+
+| Carpeta | PR a | Dónde se hace el cambio |
+| :--- | :--- | :--- |
+| `coches/` | [NicoRuedaA/car-editor](https://github.com/NicoRuedaA/car-editor) | Aquí o allí, pero no en los dos a la vez |
+| `npcs/` | [NicoRuedaA/npc-generator](https://github.com/NicoRuedaA/npc-generator) | Allí |
+| `reconstructor/` | [rubmoyanop/city-reconstruction](https://github.com/rubmoyanop/city-reconstruction) | En [nuestra copia](https://github.com/NicoRuedaA/city-reconstruction) |
+
+Los repositorios van en la misma carpeta que open-city. `tools/sincronizar.sh` iguala las copias que hay en el ordenador, siempre con lo que está en `main`; ni sube nada ni abre la PR.
+
+1. **Cambio hecho en el otro repositorio**: rama nueva, pruebas y PR. Cuando esté en su `main`, se sincroniza. En `reconstructor/` no hace falta esperar a su autor: basta con juntar la rama en el `main` de nuestra copia.
+2. **Cambio hecho aquí, en `coches/`**: con el commit ya en `main`, se sincroniza. El script lo deja en el `main` local de car-editor; súbelo como rama y abre la PR:
+   ```bash
+   git -C ../car-editor push origin main:refs/heads/desde-open-city
+   gh pr create -R NicoRuedaA/car-editor --base main --head desde-open-city
+   ```
+   Al integrarla, con *Create a merge commit*, no con *squash*: el script busca ese commit para saber por dónde iba.
+3. Enlaza esa PR en la de open-city. No la integres sin permiso.
+
+**No van a ningún otro sitio**, porque solo existen aquí: `reconstructor/LEEME.md`; `fabrica/`, `fabrica.sh`, `abrir.sh` y `.gitattributes` de `npcs/`; y `README.md` y `Cargo.toml` de `coches/`. En cambio, car-editor lleva copia de `city_types`, `city_proto`, `city_procgen`, `city_sim`, `city_stream` y `city_render`: si cambian, también hay que igualarlo.
 
 ## Antes de dar algo por hecho
 

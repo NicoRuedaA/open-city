@@ -106,8 +106,18 @@ Quien trabaje con una IA tiene sus instrucciones en [AGENTS.md](AGENTS.md), y la
 
 [`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. [Palma](docs/aprendizaje/palma.md) se hizo desde cero y trae los pasos para hacer otra; [Murcia](docs/aprendizaje/murcia.md) y [Santander](docs/aprendizaje/santander.md) explican cómo traer mapas de otras personas a nuestro motor.
 
+## Proyectos que lleva dentro
+
+Tres carpetas son proyectos con su propio repositorio. Lo que se cambia en ellas se manda también allí ([cómo](AGENTS.md#módulos-con-repositorio-propio)).
+
+| Carpeta | Proyecto | Autor y licencia | Fuentes |
+| :--- | :--- | :--- | :--- |
+| `coches/` | [car-editor](https://github.com/NicoRuedaA/car-editor) | NicoRuedaA. Código, MIT o Apache-2.0 | 200 coches de [@NecesitaTu](https://x.com/NecesitaTu), con su permiso y **sin licencia libre**. 417 de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), de Cdevida, CC BY 4.0, modificados ([detalle](coches/README.md#licencias)) |
+| `npcs/` | [npc-generator](https://github.com/NicoRuedaA/npc-generator) | NicoRuedaA. [GPL-2.0](npcs/LICENSE) | Cabeza y cuerpo de Google GNM, piel de Lee Perry-Smith, movimientos de Microsoft Rocketbox y complementos de MakeHuman, entre otras ([lista completa](npcs/README.md#credits)) |
+| `reconstructor/` | [city-reconstruction](https://github.com/rubmoyanop/city-reconstruction) | Rubén Moyano. [MIT](reconstructor/LICENSE) | Catastro, IGN y OpenStreetMap, que consulta para medir. Los créditos de sus fotos están en [`reconstructor/docs/`](reconstructor/docs) |
+
 ## Licencias
 
-- **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use. **Menos `npcs/`, que es [GPL-2.0](npcs/LICENSE)**: el juego no lo enlaza, solo lee los modelos que deja hechos.
+- **Código:** [MIT](LICENSE-MIT) o [Apache-2.0](LICENSE-APACHE), a elección de quien lo use. **Menos `npcs/`, que es [GPL-2.0](npcs/LICENSE)**: el juego no lo enlaza, solo lee los modelos que deja hechos. Y `reconstructor/`, que es solo [MIT](reconstructor/LICENSE).
 - **Ciudades y parcelas que se aporten:** `CC0-1.0` o `CC-BY-4.0`. Las ciudades hechas con OpenStreetMap van con `ODbL-1.0`.
 - **Modelos, texturas y sonido incluidos:** cada conjunto tiene la suya, y no todos se pueden reutilizar libremente. Los de `assets/meshy`, por ejemplo, dependen de las condiciones de Meshy. Antes de usar algo fuera del juego, consulta [FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md), [CREDITS.md](CREDITS.md) y el archivo de créditos o licencia de su carpeta.
