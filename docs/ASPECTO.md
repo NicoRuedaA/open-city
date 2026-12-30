@@ -100,7 +100,7 @@ Coste a pie, mirándolo (RTX 4060, 1920 × 1080, fotograma medio de dos partidas
 ## Alcanzados por una explosión
 
 A quien mata una explosión le quedan la ropa y la piel negras de hollín, con llamas un instante y humo durante
-cinco segundos (`city_app/src/charred.rs`). Vale para cualquiera de la calle, también para los del combate de
+cinco segundos (`gameplay/protagonista/src/charred.rs`). Vale para cualquiera de la calle, también para los del combate de
 aura, a los que además se les apaga el aura en el acto. Al levantarse o volver como otra persona, salen limpios.
 
 ## Andar por dentro de las casas
@@ -126,7 +126,7 @@ Al romperse, el cristal sigue siendo transparente, también cuando los trozos qu
 (`pile.rs`).
 
 Una luna de escaparate que atropella un coche se rompe cuando llega el morro, no antes: `ram_props`
-(`city_app/src/blast.rs`) le quita el choque con antelación, para que no lo pare, y `GivingWay` cuenta lo que falta.
+(`gameplay/protagonista/src/blast.rs`) le quita el choque con antelación, para que no lo pare, y `GivingWay` cuenta lo que falta.
 Se rompe en trozos de borde claro —de frente, el canto no se ve—, esquirlas y el marco en perfiles sueltos
 (`frame_bars`).
 

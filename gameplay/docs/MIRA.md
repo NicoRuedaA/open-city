@@ -62,7 +62,7 @@ su posición 0–7. `crosshair_style`: `dynamic`, `classic_static`, `hybrid`, `d
 
 ## Piezas
 
-- `crates/city_crosshair`: lógica pura sin Bevy (formas SDF, paleta, resolución
+- `gameplay/mira`: lógica pura sin Bevy (formas SDF, paleta, resolución
   `clamp(alto/1080, 0.5, 3)`, apertura, hitmarker, síntesis del tick y pruebas).
   Estilo por defecto: cruz fina de 4 brazos (`gap 2.5`, `arm_length 9`, `thickness 1.8`,
   sin punto central, borde oscuro `1.3`), tamaños en px de referencia a 1080 líneas.
@@ -70,17 +70,17 @@ su posición 0–7. `crosshair_style`: `dynamic`, `classic_static`, `hybrid`, `d
   y shader SDF (cruz, punto, anillo, estrella, chevrones, corchetes, borde crecido hacia
   fuera y trazos del hitmarker), con antialiasing de un píxel de pantalla pasado como
   uniforme (`1 / scale`), sin `fwidth()`.
-- `crates/city_app/src/crosshair.rs`: `CrosshairPlugin`, nodo único centrado con
+- `gameplay/protagonista/src/crosshair.rs`: `CrosshairPlugin`, nodo único centrado con
   `GlobalZIndex(100)`, lectura de `ShotFired`/`BulletHit`/`Punched`, velocidad del
   jugador, objetivo bajo la mira y ajustes; teclas `O`/`N` con `Notice`.
-- `crates/city_feel/src/scope.rs`: reglas puras de la mira: `ScopeSpec`, `ScopeState`,
+- `gameplay/sensaciones/src/scope.rs`: reglas puras de la mira: `ScopeSpec`, `ScopeState`,
   `ScopeFrame`, muelles armónicos exactos, FOV, sensibilidad, zoom, `should_be_scoped`,
   patada de disparo y pruebas.
 - `crates/city_render/src/rifle_scope.rs` + `rifle_scope.wesl`: componente
   `RifleScope` (`FullscreenMaterial`) con uniforms `a/b/c` y el shader de bisel,
   iris, lente, retícula y cruz roja; va después de `FeelPostFx` y antes de
   `tonemapping`, con modo `lite` en calidad Baja.
-- `crates/city_app/src/scope.rs`: `ScopePlugin` (`ScopeView`, `update_scope` antes de
+- `gameplay/protagonista/src/scope.rs`: `ScopePlugin` (`ScopeView`, `update_scope` antes de
   `player::third_person_camera` y después de `weapon::update_aiming`, `sync_scope` en
   PostUpdate que cuelga/quita `RifleScope` de la cámara). Reinicio duro al cambiar de
   arma o salir de la vista local.

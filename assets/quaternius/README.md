@@ -26,7 +26,7 @@ FBX/GLB, CC0).
 ## Convención y modificaciones
 
 Los GLB vienen con la boca hacia +X, arriba +Y y escala propia de
-autor; `city_app::weapon` los instancia con escala a metros (rifle
+autor; `gameplay::weapon` los instancia con escala a metros (rifle
 0,93 m, pistola 0,22 m, lanzamisiles 1,08 m adelgazado en Y/Z) y giro
 para mirar a −Z, alineados con los agarres IK existentes. Rifle y
 pistola van con los bytes originales; el lanzamisiles se recolorea en

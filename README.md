@@ -48,6 +48,7 @@ Para jugar basta con el primero. Todos se escriben en una consola abierta en la 
 | :--- | :--- |
 | **Jugar** | `cargo jugar` |
 | Ver, conducir y ajustar los coches | `cargo coches` |
+| Probar al protagonista sin ciudad: andar, armas, golpes, coche | `cargo gameplay` |
 | Crear y retocar personas | `npcs/abrir.sh` |
 | Comprobar que ciudades, coches, canciones y periódicos están bien | `cargo comprobar` |
 | Comprobar solo una ciudad | `cargo comprobar murcia` |
@@ -116,7 +117,7 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 
 | Carpeta | Qué contiene |
 | :--- | :--- |
-| `crates/city_app` | El juego: controles, menús, policía, encargos y sonido |
+| `crates/city_app` | El juego: menús, policía, tráfico, gente y encargos |
 | `crates/city_render` | Materiales, calles, decorado, tiempo y destrucción visible |
 | `crates/city_physics` | Personaje y escombros |
 | `crates/city_sim` | Estructura de los edificios, daños, tráfico, rutas de la gente y testigos |
@@ -124,10 +125,9 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | `crates/city_procgen` | Generador de edificios |
 | `crates/city_proto` | Formatos de ciudades, parcelas, canciones, periódicos y partidas |
 | `crates/city_types` | Tipos básicos compartidos |
-| `crates/city_feel` | Game feel: trauma, hitstop, cámara lenta, curvas, feedbacks, haptics y ondas de choque (sin Bevy) |
-| `crates/city_crosshair` | Mira CS:GO: estilos, apertura, hitmarker y tick sintetizado (sin Bevy) |
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
 | `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
+| [`gameplay/`](gameplay/README.md) | Lo que hace el protagonista: moverse, armas, golpes, coche, cámara, sensaciones y mira. Trae su campo de pruebas, sin ciudad |
 | `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/fabrica/README.md)). Aparte del espacio de Cargo y con otra licencia |
 | `reconstructor/` | Herramientas para copiar edificios de verdad: medir, modelar en Blender y comparar con fotos ([guía](reconstructor/LEEME.md)). El juego no las usa |
 | `ciudades/`, `minijuegos/`, `prensa/`, `assets/` | Contenido |
@@ -146,8 +146,8 @@ Quien trabaje con una IA tiene sus instrucciones en [AGENTS.md](AGENTS.md), y la
 - [Gobernanza y contribuciones](docs/05_GOBERNANZA_Y_CONTRIBUCIONES.md)
 - [Hoja de ruta](docs/06_HOJA_DE_RUTA.md) y [registro de decisiones](docs/DECISIONES_FASE1.md)
 - [Conducción](docs/CONDUCCION.md) y [aspecto visual](docs/ASPECTO.md)
-- [Game feel (`city_feel`)](docs/FEEL.md): sacudida, hitstop, cámara lenta, post-FX, conmoción, haptics y ondas de choque
-- [Mira CS:GO](docs/MIRA.md): cruz nativa con shader WESL, apertura dinámica, hitmarker y ajustes
+- [Game feel (`city_feel`)](gameplay/docs/FEEL.md): sacudida, hitstop, cámara lenta, post-FX, conmoción, haptics y ondas de choque
+- [Mira CS:GO](gameplay/docs/MIRA.md): cruz nativa con shader WESL, apertura dinámica, hitmarker y ajustes
 
 ### Aprendizaje
 

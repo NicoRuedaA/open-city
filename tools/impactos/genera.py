@@ -2,7 +2,7 @@
 uv run --with numpy --with pillow --with scipy python tools/impactos/genera.py assets/materials/impactos
 
 Una fila por superficie y cuatro variantes por fila, en el orden de `Surface` en
-`crates/city_app/src/bullet_marks.rs`. Hace falta KTX-Software (como npcs/fabrica)."""
+`gameplay/protagonista/src/bullet_marks.rs`. Hace falta KTX-Software (como npcs/fabrica)."""
 import os
 import subprocess
 import sys

@@ -1,7 +1,7 @@
 # Conducción arcade
 
 Estado a 2026-12-23. Código: `coches/conduccion/`, que comparten el juego y [car-editor](../coches/README.md): `vehicle` (fuerzas), `vehicle::handling` (reglas puras) y `tuning` (ajustes de cada coche);
-`city_app::boost` (cámara lenta, barras, llamas, estelas y bordes borrosos) y `city_app::crash` (choques con el tráfico).
+`gameplay::boost` (cámara lenta, barras, llamas, estelas y bordes borrosos) y `city_app::crash` (choques con el tráfico).
 Solo afecta a los coches que conduce el jugador; el tráfico y la policía siguen su propio modelo (`city_sim::traffic`).
 
 ## De dónde salen los valores
@@ -103,7 +103,7 @@ suspension_largo = 0.45
 - Lo que esté mal escrito se salta y se avisa en la consola; `validate coches --all` también lo dice.
 - Los nombres y los límites están en `coches/ficha/src/tuning.rs`, y lo que hace cada uno, en `coches/conduccion/src/tuning.rs`.
 
-En los coches cuya ficha dice dónde va el asiento se ve al protagonista al volante (`city_app/src/seat.rs`): caderas en el asiento,
+En los coches cuya ficha dice dónde va el asiento se ve al protagonista al volante (`gameplay/protagonista/src/seat.rs`): caderas en el asiento,
 pies en los pedales y manos en el aro, con las medidas de cada modelo. En los demás coches, el autobús y el tren las
 lunas son opacas y se oculta, como antes. Los coches del tráfico siguen sin nadie dentro.
 

@@ -5,8 +5,8 @@ Guía de las dos piezas de juego más "de sensación" de Open City. Las dos est�
 rodio) se encarga de aplicar esos valores. Esto permite probarlas numéricamente y reutilizarlas
 desde otro motor o desde un proyecto externo.
 
-Documentos hermanos, con más detalle de integración: [`docs/FEEL.md`](FEEL.md) y
-[`docs/MIRA.md`](MIRA.md).
+Documentos hermanos, con más detalle de integración: [`FEEL.md`](FEEL.md) y
+[`MIRA.md`](MIRA.md).
 
 ---
 
@@ -14,17 +14,17 @@ Documentos hermanos, con más detalle de integración: [`docs/FEEL.md`](FEEL.md)
 
 | Pieza | Crate / archivos | Dependencias | Responsabilidad |
 | --- | --- | --- | --- |
-| Núcleo de game feel | `crates/city_feel` | Solo `glam` | `FeelRuntime`: trauma², hitstop, cámara lenta, tono de audio, muelles, curvas, feedbacks temporizados, haptics y ondas de choque; `DriveCamera`: cámara de acción de conducción |
-| Adaptador Bevy de Feel | `crates/city_app/src/feel.rs`, `player.rs` | Bevy, Avian, `city_feel` | `FeelPlugin`, `Feel`, colección de eventos del juego, cámara (a pie, ADS y cámara de acción al conducir), post-FX, sonido, vibración y prueba `OC_PRUEBA=feel` |
+| Núcleo de game feel | `gameplay/sensaciones` | Solo `glam` | `FeelRuntime`: trauma², hitstop, cámara lenta, tono de audio, muelles, curvas, feedbacks temporizados, haptics y ondas de choque; `DriveCamera`: cámara de acción de conducción |
+| Adaptador Bevy de Feel | `gameplay/protagonista/src/feel.rs`, `player.rs` | Bevy, Avian, `city_feel` | `FeelPlugin`, `Feel`, colección de eventos del juego, cámara (a pie, ADS y cámara de acción al conducir), post-FX, sonido, vibración y prueba `OC_PRUEBA=feel` |
 | Post-FX de Feel | `crates/city_render/src/feel_postfx.{rs,wesl}` | `FullscreenMaterial` de Bevy | Shader de blur radial, aberración cromática, viñeta, flash y arco direccional |
-| Núcleo de la mira | `crates/city_crosshair` | Ninguna | Formas, paleta, apertura dinámica, hitmarker, resolución y síntesis del tick |
+| Núcleo de la mira | `gameplay/mira` | Ninguna | Formas, paleta, apertura dinámica, hitmarker, resolución y síntesis del tick |
 | Shader de la mira | `crates/city_render/src/reticle.{rs,wesl}` | `UiMaterial` de Bevy | `ReticleMaterial` + SDF WESL para cruz, punto, formas, borde e hitmarker |
-| Adaptador Bevy de la mira | `crates/city_app/src/crosshair.rs` | Bevy, Avian, `city_crosshair`, `city_render` | `CrosshairPlugin`: nodo UI único, visibilidad ADS, objetivos, hitmarker, tick, ajustes y teclas `O`/`N` |
+| Adaptador Bevy de la mira | `gameplay/protagonista/src/crosshair.rs` | Bevy, Avian, `city_crosshair`, `city_render` | `CrosshairPlugin`: nodo UI único, visibilidad ADS, objetivos, hitmarker, tick, ajustes y teclas `O`/`N` |
 | Ajustes y menú | `crates/city_app/src/settings.rs`, `menu.rs`, `menu_view.rs` | Bevy | Filas de Ajustes y persistencia en `ajustes.json` |
 | Prueba en juego de la mira | `crates/city_app/src/prueba_crosshair.rs` | Bevy | `OC_PRUEBA=crosshair`: comprueba el shader real y deja capturas/log |
-| Núcleo de la mira del francotirador | `crates/city_feel/src/scope.rs` | Solo `glam` | `ScopeSpec`, `ScopeState`, `ScopeFrame`, muelles armónicos, FOV/zoom/sensibilidad, `should_be_scoped` y patada de disparo |
+| Núcleo de la mira del francotirador | `gameplay/sensaciones/src/scope.rs` | Solo `glam` | `ScopeSpec`, `ScopeState`, `ScopeFrame`, muelles armónicos, FOV/zoom/sensibilidad, `should_be_scoped` y patada de disparo |
 | Shader del visor | `crates/city_render/src/rifle_scope.{rs,wesl}` | `FullscreenMaterial` de Bevy | `RifleScope` (uniforms `a/b/c`), bisel, iris, lente, retícula y cruz roja; modo `lite` en calidad Baja |
-| Plugin de la mira del francotirador | `crates/city_app/src/scope.rs` | Bevy, `city_feel`, `city_render` | `ScopePlugin`, `ScopeView`, `update_scope` y `sync_scope` |
+| Plugin de la mira del francotirador | `gameplay/protagonista/src/scope.rs` | Bevy, `city_feel`, `city_render` | `ScopePlugin`, `ScopeView`, `update_scope` y `sync_scope` |
 | Prueba del francotirador | `crates/city_app/src/prueba_scope.rs` | Bevy | `OC_PRUEBA=scope`: abrir/cerrar mira, zoom con rueda, disparo, viñetas y capturas |
 
 Idea clave: **ningún núcleo puro conoce Bevy, el reloj del sistema, ficheros ni variables de
@@ -168,7 +168,7 @@ cuenta. `unscaled_dt` se limita internamente a `0.05 s` para evitar saltos enorm
 
 ```toml
 [dependencies]
-city_feel = { path = "/home/master-potato/open-city/crates/city_feel" }
+city_feel = { path = "../open-city/gameplay/sensaciones" }
 glam = "0.33"
 ```
 
@@ -280,7 +280,7 @@ al cargar partida.
 
 ### 2.1 Piezas y filosofía
 
-- **`crates/city_crosshair`** (sin dependencias): toda la lógica de la mira en tipos puros.
+- **`gameplay/mira`** (sin dependencias): toda la lógica de la mira en tipos puros.
   No sabe nada de Bevy, de ventanas ni de ECS.
   - `ReticleStyle` define la forma (cruz, punto, anillo, estrella, chevrones, corchetes), `gap`,
     `arm_length`, `thickness`, `dot_radius`, borde, colores de relleno/objetivo/hitmarker y colores
@@ -295,7 +295,7 @@ al cargar partida.
   WESL que dibuja la forma por distancia con signo (SDF), sin texturas ni CEF. El antialiasing es
   de un píxel de pantalla usando `1 / scale` en el uniforme (sin `fwidth()`). El borde oscuro se
   crece hacia fuera y el hitmarker se dibuja en el mismo shader.
-- **`crates/city_app/src/crosshair.rs`**: `CrosshairPlugin` crea un único nodo centrado
+- **`gameplay/protagonista/src/crosshair.rs`**: `CrosshairPlugin` crea un único nodo centrado
   (`GlobalZIndex(100)`) y lo actualiza en `PostUpdate` antes de `UiSystems::Layout`.
 
 ### 2.2 Flujo por fotograma
@@ -445,7 +445,7 @@ dorada apuntando y cámara libre tapando la mira. Deja `logs/crosshair.txt` y
   tubo, lente con distorsión y aberración cromática, retícula negra dinámica y cruz roja central;
   se ordena después de `FeelPostFx` y antes de `tonemapping`. En calidad Baja usa el modo `lite`
   (menos muestras de blur).
-- **Plugin** (`city_app/src/scope.rs`): `ScopePlugin` lee `Aiming`, `GripState`, `Driving`,
+- **Plugin** (`gameplay/protagonista/src/scope.rs`): `ScopePlugin` lee `Aiming`, `GripState`, `Driving`,
   `CameraMode`, menú/pausa y la rueda; con el francotirador apuntando en tercera persona a pie
   activa `ScopeView`, aplica la rueda al zoom variable (9 pasos de 0,12 hasta 1,0), dispara la
   patada con `ShotFired` y avanza los muelles. `update_scope` va después de `weapon::update_aiming`
@@ -498,17 +498,17 @@ dorada apuntando y cámara libre tapando la mira. Deja `logs/crosshair.txt` y
 
 | Qué | Dónde |
 | --- | --- |
-| Núcleo puro de Feel | `crates/city_feel/src/{lib,runtime,spring,curves,feedbacks,haptics,blast,drive_cam}.rs` |
-| Documentación de Feel | `docs/FEEL.md` |
-| Integración Bevy de Feel | `crates/city_app/src/feel.rs`, `crates/city_render/src/feel_postfx.{rs,wesl}` |
-| Núcleo puro de la mira | `crates/city_crosshair/src/{lib,style,colors,spread,resolve,hit,tests}.rs` |
-| Documentación de la mira | `docs/MIRA.md` |
+| Núcleo puro de Feel | `gameplay/sensaciones/src/{lib,runtime,spring,curves,feedbacks,haptics,blast,drive_cam}.rs` |
+| Documentación de Feel | `FEEL.md` |
+| Integración Bevy de Feel | `gameplay/protagonista/src/feel.rs`, `crates/city_render/src/feel_postfx.{rs,wesl}` |
+| Núcleo puro de la mira | `gameplay/mira/src/{lib,style,colors,spread,resolve,hit,tests}.rs` |
+| Documentación de la mira | `MIRA.md` |
 | Shader de la mira | `crates/city_render/src/reticle.{rs,wesl}` |
-| Plugin de la mira | `crates/city_app/src/crosshair.rs` |
+| Plugin de la mira | `gameplay/protagonista/src/crosshair.rs` |
 | Prueba de la mira | `crates/city_app/src/prueba_crosshair.rs` |
-| Núcleo de la mira del francotirador | `crates/city_feel/src/scope.rs` |
+| Núcleo de la mira del francotirador | `gameplay/sensaciones/src/scope.rs` |
 | Shader y material del visor | `crates/city_render/src/rifle_scope.{rs,wesl}` |
-| Plugin de la mira del francotirador | `crates/city_app/src/scope.rs` |
+| Plugin de la mira del francotirador | `gameplay/protagonista/src/scope.rs` |
 | Prueba del francotirador | `crates/city_app/src/prueba_scope.rs` |
 | Ajustes | `crates/city_app/src/settings.rs`, `ajustes.json` (`camara_accion`, `camara_accion_intensidad`) |
 

@@ -156,6 +156,6 @@ Para más adelante, por decisión del usuario el 2026-12-29 y el 2026-12-30. La 
 - [ ] **Límite de detalle de los mapas.** Revisar cuántos triángulos se admiten por edificio y qué se hace con los que se pasan. En El Burgo de Osma son 93, con la Catedral a la cabeza (707.554), y aun así va fluido: o el límite se queda corto, o hay que aligerarlos.
 
 ## 13. Pendiente: el módulo de gameplay
-Pedido por el usuario el 2026-12-30: todo el gameplay en `gameplay/`, con su propia explanada de pruebas. Primero, lo que hace el protagonista (moverse, armas, golpes, cámara y sensaciones). Lo demás, más adelante:
+Pedido por el usuario el 2026-12-30. Lo que hace el protagonista ya está en [`gameplay/`](../gameplay/README.md), con su campo de pruebas. Falta:
 - [ ] **Las reglas de la ciudad.** Policía, estrellas, controles, misiones, tiendas, atracos, bandas y aura. Hoy dependen de las calles, el tráfico y la gente: antes de moverlas hay que separarlas, y pensar qué necesita la explanada para probarlas.
 - [ ] **Repositorio propio**, como car-editor y npc-generator, cuando el módulo funcione dentro de open-city.

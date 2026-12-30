@@ -11,6 +11,6 @@ uv run --with numpy --with pillow --with scipy python tools/impactos/genera.py a
 Con `--png` deja también los PNG, para verlas. Necesita KTX-Software, igual que
 `npcs/fabrica` (`OC_KTX_BIN`).
 
-El juego elige la fila en `crates/city_app/src/bullet_marks.rs` y amolda el
+El juego elige la fila en `gameplay/protagonista/src/bullet_marks.rs` y amolda el
 dibujo a la pieza en `crates/city_render/src/decal.rs`. Para verlo todo de una
 vez: `OC_PRUEBA=impactos`, que deja las fotos en `logs/`.

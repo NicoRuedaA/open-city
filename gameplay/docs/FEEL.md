@@ -61,9 +61,9 @@ Game feel unificado en Rust + Bevy sobre el núcleo puro `city_feel`, con un sol
 
 | Pieza | Dónde | Dependencias |
 | --- | --- | --- |
-| Núcleo puro (`FeelRuntime`, curvas, muelles, feedbacks, haptics, blast) | `crates/city_feel` | Solo `glam` (sin Bevy, sin estáticos globales) |
+| Núcleo puro (`FeelRuntime`, curvas, muelles, feedbacks, haptics, blast) | `gameplay/sensaciones` | Solo `glam` (sin Bevy, sin estáticos globales) |
 | Material de post-FX (`FeelPostFx`) | `crates/city_render/src/feel_postfx.rs` y `.wesl` | `FullscreenMaterial` de Bevy |
-| `FeelPlugin`, adaptación a Bevy/Avian, collectors y prueba | `crates/city_app/src/feel.rs` | Bevy, Avian, `city_feel` |
+| `FeelPlugin`, adaptación a Bevy/Avian, collectors y prueba | `gameplay/protagonista/src/feel.rs` | Bevy, Avian, `city_feel` |
 
 La cámara aplica sus offsets en `PostUpdate` (antes de `TransformSystems::Propagate`) restaurando
 primero la pose y FOV limpios del fotograma anterior, así `MainCamera.yaw/pitch` y el FOV base no
@@ -74,7 +74,7 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
 
 ## Cámara de acción al conducir
 
-- **Núcleo puro** (`crates/city_feel/src/drive_cam.rs`): `DriveCamera::step(&DriveCamInput) ->
+- **Núcleo puro** (`gameplay/sensaciones/src/drive_cam.rs`): `DriveCamera::step(&DriveCamInput) ->
   DriveCamFrame` con muelles `FloatSpring`; sin Bevy, determinista y reutilizable desde fuera.
   Escala distancias/altura con el tamaño del vehículo y la velocidad con `max_speed_ms`.
 - **FOV**: parte de 58° en reposo; sube con la velocidad normalizada, el gas/aceleración y el nitro

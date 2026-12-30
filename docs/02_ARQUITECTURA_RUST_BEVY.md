@@ -17,8 +17,6 @@ open-city/
 ├── Cargo.lock                 # Versionado
 ├── crates/
 │   ├── city_types/            # Tipos base, IDs deterministas, coordenadas, eventos (sin Bevy)
-│   ├── city_feel/             # Game feel: trauma, hitstop, cámara lenta, muelles, feedbacks y ondas (sin Bevy)
-│   ├── city_crosshair/        # Mira CS:GO: estilos, apertura, hitmarker y tick sintetizado (sin Bevy)
 │   ├── city_proto/            # Esquemas de serialización (TOML/bincode), manifiestos, registros de distrito
 │   ├── city_procgen/          # Generador procedural de interiores, determinista (sin Bevy)
 │   ├── city_sim/              # Lógica ECS pura: tráfico, IA peatonal, navegación, integridad estructural (DAG), daño
@@ -33,6 +31,12 @@ open-city/
 │   ├── conduccion/            # car_driving: cómo se conduce un coche
 │   ├── efectos/               # car_effects: cómo suena, el humo de las ruedas y las llamas del nitro
 │   └── listos/                # Una carpeta por coche
+├── gameplay/                  # Lo que hace el protagonista, y gameplay-lab, el programa para probarlo (gameplay/README.md)
+│   ├── protagonista/          # gameplay: moverse, cámara, armas, golpes, explosiones, coche, vida y figuras
+│   ├── sensaciones/           # city_feel: sacudidas, parones, cámara lenta, muelles y ondas (sin Bevy)
+│   ├── mira/                  # city_crosshair: la mira, su apertura y su aviso de acierto (sin Bevy)
+│   ├── src/                   # gameplay_lab: el campo de pruebas
+│   └── escenario/             # Su suelo llano, en el formato de las ciudades
 ├── npcs/                      # npc-generator: inventa personas; trae un editor. GPL-2.0 y fuera del workspace: el juego no usa su código
 │   └── fabrica/               # Las convierte en los modelos de assets/npcs (npcs/fabrica/README.md)
 ├── assets/
@@ -61,8 +65,10 @@ open-city/
 | 14 | `car-editor` | `car_files`, `car_driving`, `car_effects` | `bevy`, `avian3d`, `bevy_egui` |
 | 15 | `city_feel` | Ninguno | `glam`; sin Bevy |
 | 16 | `city_crosshair` | Ninguno | Ninguno; sin Bevy |
+| 17 | `gameplay` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `city_physics`, `city_render`, `car_effects`, `city_feel`, `city_crosshair` | `bevy`, `avian3d`, `rodio` |
+| 18 | `gameplay_lab` | `gameplay`, `city_types`, `city_proto`, `city_stream`, `city_physics`, `city_render`, `car_files` | `bevy`, `avian3d` |
 
-Del 11 al 14 están en `coches/`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
+Del 11 al 14 están en `coches/`, y del 15 al 18, en `gameplay/`. `gameplay` no conoce el juego: ni policía, ni tráfico, ni misiones, ni menús. Lo que necesita saber de ellos lo mira en sus propios tipos (`gameplay::{game, cars, persons, crime}`), que rellena `city_app`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
 
 `city_procgen` no depende de Bevy. Así `city_tools` puede ejecutar el generador en CI (documento 05) y `city_stream` puede usarlo en tiempo de carga sin romper las reglas 3, 5 y 9.
 
@@ -73,7 +79,7 @@ Del 11 al 14 están en `coches/`. `city_proto` y `city_physics` reexportan los d
 | Controlador de personaje | `city_physics` | `bevy-tnua` 0.33.2 + `bevy-tnua-avian3d` 0.13.2 (`avian3d ^0.8`, `bevy ^0.20`) | Fijada |
 | Vehículo | `car_driving` | Controlador propio de suspensión por *raycast* sobre cuerpos rígidos de Avian3D | Implementación propia |
 | Navegación | `city_sim` | Grafo jerárquico propio (documento 03 §7) sobre un *backend* de *NavMesh* intercambiable (`trait NavMeshBackend`): `rerecast` 0.5.1 + `polyanya` 0.18.0 | Fijada el 2026-12-18 por prueba comparativa (docs/PRUEBA_NAVMESH.md) |
-| Audio | `city_app`; el de los coches, `car_effects` | `bevy_audio` (incluido en Bevy 0.20) | Fijada |
+| Audio | `gameplay` y `city_app`; el de los coches, `car_effects` | `bevy_audio` (incluido en Bevy 0.20) | Fijada |
 | Red | `city_net` | `lightyear` + `lightyear_avian3d` 0.31.0 (`avian3d ^0.8`, Bevy `^0.20`) | Candidata; fijar al iniciar la Fase 4 |
 
 **Nota de navegación:** candidatas con versión para Bevy 0.20 en crates.io (consulta 2026-12-18):
