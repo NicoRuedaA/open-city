@@ -310,7 +310,7 @@ pub struct Outskirts {
     dropped: Vec<ParcelId>,
     /// Relieve lejano: por trozos, con las teselas que deja abiertas.
     far: HashMap<(i32, i32), (Option<Entity>, u16)>,
-    /// Teselas que no son del territorio (los distritos a mano): el relieve lejano tampoco las tapa.
+    /// Distritos a mano que ocupan el sitio de una tesela: el relieve lejano tampoco los tapa.
     by_hand: HashSet<TileId>,
     looked_from: Vec<[f32; 2]>,
 }
@@ -363,7 +363,7 @@ impl Plugin for TerritoryPlugin {
     fn build(&self, app: &mut App) {
         let Some(territory) = crate::city::current().territory.clone() else { return };
         app.insert_resource(city_physics::Outskirts(territory.clone()));
-        let by_hand = crate::city::current().zones.iter().map(|z| (z.coord.x, z.coord.z)).collect();
+        let by_hand = crate::city::current().zones.iter().map(|z| (z.coord.x, z.coord.z)).filter(|id| !territory.has(*id)).collect();
         app.insert_resource(Outskirts { territory, slots: HashMap::new(), entering: VecDeque::new(), leaving: Vec::new(), lots: BTreeMap::new(), dropped: Vec::new(), far: HashMap::new(), by_hand, looked_from: Vec::new() });
         app.add_systems(Startup, prepare)
             .add_systems(PostStartup, (first_ground, bridges))

@@ -1,6 +1,6 @@
 //! El municipio alrededor de los distritos dibujados a mano (`ciudades/<id>/territorio/`): suelo,
 //! calles, edificios, árboles y mobiliario de cientos de teselas de 256 m, sacados de datos oficiales
-//! por un programa (`tools/ciudades/palma/`, que explica el formato en su LEEME.md).
+//! por un programa (`tools/ciudades/municipio/`, que explica el formato en su LEEME.md).
 //!
 //! Las alturas y la red de calles se cargan al abrir la ciudad; lo demás, tesela a tesela, cuando el
 //! jugador se acerca ([`Territory::tile`]). Una tesela mide lo mismo que un distrito y se numera igual.

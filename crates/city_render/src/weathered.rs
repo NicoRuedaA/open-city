@@ -113,7 +113,7 @@ impl Kind {
 fn ground_map(city: &city_proto::city::City) -> (Image, Vec4) {
     const STEP: f32 = 4.0;
     let flat = || (vec![0.0f32], UVec2::ONE, Vec4::new(0.0, 0.0, STEP, 0.0));
-    let (heights, size, field) = if city.relief.is_none() || city.zones.is_empty() {
+    let (heights, size, field) = if city.is_flat() || city.zones.is_empty() {
         flat()
     } else {
         let corners = city.zones.iter().map(|z| Vec2::new(z.coord.x as f32, z.coord.z as f32) * 256.0);

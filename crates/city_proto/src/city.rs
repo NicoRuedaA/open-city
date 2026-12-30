@@ -1128,7 +1128,8 @@ impl Zone {
         self.kind == DistrictKind::Free
     }
 
-    /// Un distrito sin tráfico: `free` y con la lista de calles vacía.
+    /// Un distrito sin tráfico: `free` y con la lista de calles vacía. En un municipio puede ir encima de una
+    /// tesela, para ponerle lo que el programa no hace: monumentos, tiendas, encargos.
     pub fn is_quiet(&self) -> bool {
         self.streets.as_ref().is_some_and(|m| m.streets.is_empty())
     }
@@ -1380,6 +1381,11 @@ impl City {
         }
     }
 
+    /// Sin cuestas por ningún lado: el suelo está a 0.
+    pub fn is_flat(&self) -> bool {
+        self.relief.is_none() && self.territory.is_none()
+    }
+
     /// ¿Cae el punto en el territorio, fuera de los distritos dibujados a mano?
     pub fn in_territory(&self, x: f32, z: f32) -> bool {
         self.territory.is_some() && !self.relief.as_ref().is_some_and(|r| r.contains(x, z))
@@ -1586,7 +1592,7 @@ impl City {
         }
         for t in &self.tunnels {
             let who = &t.plan.name;
-            if self.relief.is_none() {
+            if self.relief.is_none() && self.territory.is_none() {
                 out.push(format!("city.toml: el paso inferior «{who}» necesita `relief.toml`, aunque sea llano"));
                 continue;
             }

@@ -948,7 +948,7 @@ fn walk(
     vehicles: Query<(&Transform, Option<&Collider>), (With<Vehicle>, Without<Pedestrian>, Without<RocketboxPed>, Without<Panic>)>,
 ) {
     let dt = time.delta_secs();
-    let hilly = crate::city::current().relief.is_some();
+    let hilly = !crate::city::current().is_flat();
     let capsules = collect_capsules(&ai_cars, &vehicles);
     for (e, mut p, mut t, panic) in &mut peds {
         // Nadie dentro de un coche, ni parado ni esperando ruta.
