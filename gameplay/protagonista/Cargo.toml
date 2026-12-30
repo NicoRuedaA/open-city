@@ -1,0 +1,27 @@
+[package]
+name = "gameplay"
+description = "Lo que hace el protagonista: andar, cámara, armas, golpes, explosiones y sensaciones. Lo usan el juego y el campo de pruebas."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avian3d.workspace = true
+bevy.workspace = true
+car_effects.workspace = true
+city_crosshair.workspace = true
+city_feel.workspace = true
+city_physics.workspace = true
+city_proto.workspace = true
+city_render.workspace = true
+city_sim.workspace = true
+city_stream.workspace = true
+city_types.workspace = true
+# La misma versión que usa bevy_audio: aquí se apagan los sonidos tras un estallido.
+rodio = { version = "=0.22.2", default-features = false }
+serde.workspace = true
+serde_json = "1"
+
+[dev-dependencies]
+bevy = { workspace = true, features = ["debug"] }

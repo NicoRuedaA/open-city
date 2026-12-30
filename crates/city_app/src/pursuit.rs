@@ -20,6 +20,7 @@
 //! Depuración declarada: `OC_PERSECUCION=1` escribe cada segundo a qué distancia
 //! y velocidad va cada patrulla.
 
+pub use gameplay::cars::{Pursuer};
 use crate::blast::{Burning, Wreck};
 use crate::driving::{spec_for, steal_car, StolenCar, VehicleDamage};
 use crate::hud::Wallet;
@@ -76,28 +77,6 @@ impl Role {
     pub fn pick(order: usize) -> Self {
         [Self::Ram, Self::Flank(-1), Self::Block, Self::Flank(1)][order % 4]
     }
-}
-
-/// Coche de la policía en persecución: físico y con conductor propio.
-#[derive(Component, Debug, Default)]
-pub struct Pursuer {
-    order: usize,
-    level: u8,
-    route: Vec<[f32; 2]>,
-    route_in_s: f32,
-    stuck_s: f32,
-    /// Marcha atrás para despegarse (s) y hacia dónde gira.
-    back_s: f32,
-    back_steer: f32,
-    /// Sin control tras un toque (s), con signo del giro.
-    spun_s: f32,
-    spin: f32,
-    ram_in_s: f32,
-    lost_s: f32,
-    flipped_s: f32,
-    /// Lo que queda para que perderla cuente como tuyo (s).
-    your_hit_s: f32,
-    pub out: bool,
 }
 
 /// Cómo va la huida.

@@ -27,26 +27,26 @@ use city_physics::character::{CharacterController, PlayerCharacter};
 use city_render::reticle::{ReticleMaterial, ReticleUniform};
 
 use crate::fists::Punched;
-use crate::hud::{is_paused, not_paused};
-use crate::menu::Menu;
-use crate::pedestrian::Pedestrian;
+use crate::game::{is_paused, not_paused};
+use crate::game::MenuOpen;
+use crate::persons::Pedestrian;
 use crate::player::{CameraMode, MainCamera, Notice};
-use crate::rocketbox::RocketboxPed;
-use crate::savegame::LoadGameRequest;
+use crate::persons::RocketboxPed;
+use crate::game::LoadGameRequest;
 use crate::settings::Settings;
-use crate::shop::Counter;
+use crate::game::Counter;
 use crate::sound::{MuffledClip, OneShotBaseSpeed, SoundBank, SynthClip};
-use crate::tourist::Tourist;
+use crate::game::Tourist;
 use crate::weapon::{Aiming, BulletHit, GripState, ShotFired, WeaponKind};
 
 /// Ganancia del tick de acierto sobre el volumen general (0..1).
-pub(crate) const HIT_TICK_GAIN: f32 = 0.55;
+pub const HIT_TICK_GAIN: f32 = 0.55;
 /// Sin `SoundBank` (pruebas) el tick suena a este volumen.
-pub(crate) const HIT_TICK_DEFAULT_GAIN: f32 = 0.4;
+pub const HIT_TICK_DEFAULT_GAIN: f32 = 0.4;
 /// Ventana (s) tras un disparo propio en la que un `BulletHit` cuenta como acierto suyo.
 const HIT_ATTRIBUTION_S: f64 = 0.35;
 /// Alcance (m) en el que un peatón bajo la línea de puntería tiñe la mira de enemigo.
-pub(crate) const ENEMY_IN_RANGE_M: f32 = 60.0;
+pub const ENEMY_IN_RANGE_M: f32 = 60.0;
 
 /// Nodo único de la mira en la UI.
 #[derive(Component)]
@@ -93,7 +93,7 @@ impl Default for CrosshairHitAudio {
 }
 
 /// Volumen del tick de acierto según `SoundBank` (respeta M, +/- y `OC_SOUND=0`).
-pub(crate) fn hit_tick_gain(bank: Option<&SoundBank>) -> f32 {
+pub fn hit_tick_gain(bank: Option<&SoundBank>) -> f32 {
     bank.map_or(HIT_TICK_DEFAULT_GAIN, |b| {
         let (master, muted) = b.volume();
         if muted || !b.is_enabled() {
@@ -304,8 +304,8 @@ struct CrosshairEnv<'w, 's> {
     aiming: Option<Res<'w, Aiming>>,
     grip: Option<Res<'w, GripState>>,
     scope: Option<Res<'w, crate::scope::ScopeView>>,
-    menu: Option<Res<'w, Menu>>,
-    paused: Option<Res<'w, crate::hud::Paused>>,
+    menu: Option<Res<'w, MenuOpen>>,
+    paused: Option<Res<'w, crate::game::Paused>>,
     camera_mode: Option<Res<'w, CameraMode>>,
     tourist: Option<Res<'w, Tourist>>,
     counter: Option<Res<'w, Counter>>,
@@ -373,7 +373,7 @@ fn update_crosshair(
 
     // Tapada por pausa/menú, captura limpia o una cámara que no es la del jugador.
     let suppressed = is_paused(&paused)
-        || menu.as_ref().is_some_and(|m| m.is_open())
+        || menu.as_ref().is_some_and(|m| m.0)
         || hide_hud()
         || camera_mode
             .as_ref()
@@ -548,7 +548,7 @@ mod tests {
     }
 
     fn spawn_person(app: &mut App) -> Entity {
-        use crate::pedestrian::{Pedestrian, Task};
+        use crate::persons::{Pedestrian, Task};
         let mut ped = Pedestrian::new(1, Task::Leave { sent: true }, 0.0);
         ped.pending = false;
         ped.placed = false;
@@ -587,7 +587,7 @@ mod tests {
             assert!((state.last_frame.gap - ReticleStyle::csgo().gap).abs() < 1e-4);
             assert_eq!(node_visibility(&mut app), Visibility::Inherited);
         }
-        app.insert_resource(crate::hud::Paused { active: true });
+        app.insert_resource(crate::game::Paused { active: true });
         app.update();
         {
             let state = app.world().resource::<CrosshairState>();
@@ -723,19 +723,19 @@ mod tests {
 
     #[test]
     fn target_colours_for_interactable_and_enemy_in_range() {
-        use crate::pedestrian::{Pedestrian, Task};
+        use crate::persons::{Pedestrian, Task};
         let mut app = app_with_crosshair();
         app.world_mut().resource_mut::<Aiming>().0 = true;
-        app.insert_resource(crate::shop::Counter::default());
+        app.insert_resource(crate::game::Counter::default());
         app.update();
         let style = ReticleStyle::csgo();
         assert_eq!(app.world().resource::<CrosshairState>().last_frame.fill, style.fill_color);
 
         // Algo con lo que interactuar (E): puerta, tienda, encargo o minijuego.
-        app.world_mut().resource_mut::<crate::shop::Counter>().door = true;
+        app.world_mut().resource_mut::<crate::game::Counter>().door = true;
         app.update();
         assert_eq!(app.world().resource::<CrosshairState>().last_frame.fill, style.interactable_color);
-        app.world_mut().resource_mut::<crate::shop::Counter>().door = false;
+        app.world_mut().resource_mut::<crate::game::Counter>().door = false;
 
         // Una persona delante de la cámara: color de enemigo en rango.
         let mut ped = Pedestrian::new(9, Task::Leave { sent: true }, 0.0);

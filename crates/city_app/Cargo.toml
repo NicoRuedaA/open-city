@@ -17,6 +17,7 @@ path = "src/main.rs"
 car_files.workspace = true
 car_effects.workspace = true
 city_types.workspace = true
+gameplay.workspace = true
 city_feel.workspace = true
 city_crosshair.workspace = true
 city_proto.workspace = true

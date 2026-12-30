@@ -11,12 +11,13 @@
 
 use crate::dents::{Dent, Dents, BLAST_RADIUS_M};
 use crate::driving::{Character, spec_for, steal_car, KnockedDown, VehicleDamage};
-use crate::pedestrian::Pedestrian;
-use crate::police::{Police, PoliceCar};
-use crate::rocketbox::RocketboxPed;
-use crate::traffic::{AiCar, Traffic};
-use crate::train::TrainCar;
-use crate::wanted::{Crime, CrimeKind};
+use crate::persons::Pedestrian;
+use crate::persons::Police;
+use crate::cars::PoliceCar;
+use crate::persons::RocketboxPed;
+use crate::cars::{AiCar, Traffic};
+use crate::cars::TrainCar;
+use crate::crime::{Crime, CrimeKind};
 use crate::weapon::{BulletHit, Explosion, ExplosionSet};
 use avian3d::dynamics::solver::islands::WakeBody;
 use avian3d::prelude::*;
@@ -83,7 +84,7 @@ fn noise(p: Vec3, i: u32) -> f32 {
 
 /// Mira si hay una pared entre la explosión y el objetivo.
 #[derive(bevy::ecs::system::SystemParam)]
-struct Cover<'w, 's> {
+pub struct Cover<'w, 's> {
     spatial: SpatialQuery<'w, 's>,
     walls: Query<'w, 's, (), With<StructCollider>>,
     bodies: Query<'w, 's, (&'static RigidBody, Option<&'static Breakable>)>,
@@ -122,7 +123,7 @@ pub struct Wreck(pub f32);
 
 /// Un coche en marcha se lleva por delante un objeto de la calle.
 #[derive(Message)]
-pub(crate) struct CarHit {
+pub struct CarHit {
     target: Entity,
     damage: f32,
     dir: Vec3,
@@ -131,7 +132,7 @@ pub(crate) struct CarHit {
 
 impl CarHit {
     /// Lo que le hace un coche a `vel` (m/s) a algo de esa clase; `None` si lo aguanta.
-    pub(crate) fn by_car(target: Entity, kind: PropKind, vel: Vec3) -> Option<Self> {
+    pub fn by_car(target: Entity, kind: PropKind, vel: Vec3) -> Option<Self> {
         let speed = vel.length();
         kind.ram_ms().filter(|v| speed >= *v)?;
         // Lo que se desplaza aguanta un golpe flojo; lo demás se suelta o se rompe.
@@ -219,7 +220,7 @@ impl Plugin for BlastPlugin {
                     settle,
                     thicken_falling,
                 )
-                    .run_if(crate::hud::not_paused),
+                    .run_if(crate::game::not_paused),
             );
     }
 }
@@ -245,7 +246,7 @@ fn setup_props(mut commands: Commands, q: Query<(Entity, &Breakable), Added<Brea
 }
 
 #[allow(clippy::type_complexity)]
-fn setup_people(mut commands: Commands, q: Query<Entity, (Or<(Added<Pedestrian>, Added<RocketboxPed>)>, Without<Vida>)>) {
+pub fn setup_people(mut commands: Commands, q: Query<Entity, (Or<(Added<Pedestrian>, Added<RocketboxPed>)>, Without<Vida>)>) {
     for e in &q {
         commands.entity(e).insert(Vida::new(100.0));
     }
@@ -449,7 +450,7 @@ fn break_landed_panels(
             // Su origen está en el pie: cuenta lo tumbado que va.
             (t.rotation * Vec3::Y).y < 0.3 || fall.0 > 3.0
         } else {
-            t.translation.y < crate::city::ground(t.translation) + 0.9 || (fall.0 > 0.6 && v.0.y > -1.0)
+            t.translation.y < crate::ground::ground(t.translation) + 0.9 || (fall.0 > 0.6 && v.0.y > -1.0)
         };
         if landed || fall.0 > 4.0 {
             hits.write(city_stream::RubbleHit {
@@ -535,7 +536,7 @@ fn fall_in_water(
 ) {
     use city_render::water::{Splash, LEVEL_M};
     let ponds = ponds.get_or_insert_with(|| {
-        let city = crate::city::current();
+        let city = crate::ground::current();
         let pieces = city.zones.iter().flat_map(|z| z.pieces());
         pieces
             .filter_map(|p| match p {
@@ -886,7 +887,7 @@ fn burst_leaves(commands: &mut Commands, t: &Transform, b: &Breakable, dir: Vec3
         let r = |k: u32| noise(t.translation, i * 11 + k);
         let local = (Vec3::new(r(0), r(1), r(2)) - 0.5) * bx.size;
         let pos = t.transform_point(bx.center + bx.rot * local);
-        let pos = pos.with_y(pos.y.max(crate::city::ground(pos) + 0.1));
+        let pos = pos.with_y(pos.y.max(crate::ground::ground(pos) + 0.1));
         let twig = i % 7 == 0;
         let out = (dir * 0.7 + (Vec3::new(r(3), r(4), r(5)) - 0.5) * 1.6 + Vec3::Y * 0.5) * (2.0 + speed.min(9.0)) * (0.4 + r(6));
         commands.spawn((
@@ -1168,7 +1169,7 @@ fn wrecks(
     for (e, t, mut w, mut dmg) in &mut q {
         w.0 += time.delta_secs();
         dmg.burnt_out = w.0 > WRECK_SMOKE_S;
-        if w.0 > TOWED_S && driving.0 != Some(e) && cam.single().is_ok_and(|c| crate::traffic::unseen(c, t.translation)) {
+        if w.0 > TOWED_S && driving.0 != Some(e) && cam.single().is_ok_and(|c| crate::cars::unseen(c, t.translation)) {
             commands.entity(e).despawn();
             return;
         }
@@ -1190,13 +1191,13 @@ fn wrecks(
 /// levantan. Los que sobreviven siguen en pie y huyen (`react_to_threats`).
 /// Herir a alguien es delito.
 #[allow(clippy::type_complexity)]
-fn hit_people(
+pub fn hit_people(
     mut commands: Commands,
     mut explosions: MessageReader<Explosion>,
     mut bullets: MessageReader<BulletHit>,
     cover: Cover,
     mut crimes: MessageWriter<Crime>,
-    mut q: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Option<&mut KnockedDown>, Has<Police>, Option<&crate::pedestrian::Launched>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<crate::pedestrian::Stunt>)>,
+    mut q: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Option<&mut KnockedDown>, Has<Police>, Option<&crate::persons::Launched>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<crate::persons::Stunt>)>,
 ) {
     let mut hits: Vec<(Entity, f32, Vec3, bool)> = Vec::new();
     for ex in explosions.read() {
@@ -1377,38 +1378,6 @@ mod tests {
             assert!((reach - size / 2.0).abs().max_element() < 0.06, "{reach} en {size}");
             assert!(bars.iter().all(|(_, bar)| bar.min_element() > 0.03));
         }
-    }
-
-    /// Los del combate de aura reciben lo mismo que cualquiera de la plaza.
-    #[test]
-    fn aura_fighters_are_hurt_like_anyone_else() {
-        use crate::aura::Fighter;
-        let hurt = |who: Option<Fighter>, zone: f32| {
-            let mut app = App::new();
-            app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()))
-                .init_resource::<crate::config::DestructionConfig>()
-                .add_message::<Explosion>()
-                .add_message::<BulletHit>()
-                .add_message::<Crime>()
-                .add_systems(Update, (setup_people, hit_people).chain());
-            app.finish();
-            let e = app.world_mut().spawn((RocketboxPed::standing(), Transform::default())).id();
-            if let Some(who) = who {
-                app.world_mut().entity_mut(e).insert(who);
-            }
-            app.update();
-            app.world_mut().write_message(BulletHit { pos: Vec3::Y, dir: Vec3::X, target: Some(e), damage: 10.0, zone });
-            app.update();
-            app.update();
-            let vida = app.world().get::<Vida>(e).unwrap();
-            assert!(vida.hp < vida.max);
-            (vida.hp, app.world().entity(e).contains::<KnockedDown>())
-        };
-        for zone in [1.0, 4.0] {
-            let usual = hurt(None, zone);
-            assert!(Fighter::BOTH.into_iter().all(|who| hurt(Some(who), zone) == usual));
-        }
-        assert!(hurt(Some(Fighter::Kid), 4.0).1, "con la vida a cero cae");
     }
 
     #[test]

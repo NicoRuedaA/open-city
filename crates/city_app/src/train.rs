@@ -1,6 +1,7 @@
 //! Tren: va y viene por la vía de la ciudad (`train` en `city.toml`). Si le pega una
 //! explosión frena y se queda parado en la vía; con daño de sobra, arde.
 
+pub use gameplay::cars::{TrainCar};
 use crate::blast::Wreck;
 use crate::driving::VehicleDamage;
 use avian3d::prelude::*;
@@ -32,14 +33,6 @@ fn pose(track: &Train, m: f32) -> (Vec3, Quat) {
     let (from, to) = (crate::city::spot(track.from, 1.7), crate::city::spot(track.to, 1.7));
     let dir = (to - from).normalize_or(Vec3::Z);
     (from + dir * m, Transform::default().looking_to(-dir, Vec3::Y).rotation)
-}
-
-/// Coche del tren, con su desplazamiento por la vía respecto al centro del convoy.
-#[derive(Component)]
-pub struct TrainCar {
-    offset: f32,
-    /// Vencido hacia un lado al quemarse (0 a 1).
-    lean: f32,
 }
 
 /// Por debajo de esta salud en algún coche, el tren ya no anda.

@@ -8,6 +8,7 @@
 //! La resolución interna no se toca: el paso final de Bevy 0.20 no amplía una imagen más pequeña
 //! (`MainPassResolutionOverride` solo sirve con DLSS).
 
+pub use gameplay::settings::{Quality};
 use crate::look;
 use crate::player::MainCamera;
 use bevy::anti_alias::{contrast_adaptive_sharpening::ContrastAdaptiveSharpening, fxaa::Fxaa, taa::TemporalAntiAliasing};
@@ -20,39 +21,6 @@ use bevy::render::camera::{MipBias, TemporalJitter};
 use bevy::render::{render_resource::PipelineCache, Render, RenderApp, RenderSystems};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Quality {
-    Low,
-    Medium,
-    #[default]
-    High,
-}
-
-impl Quality {
-    pub const ALL: [Quality; 3] = [Quality::Low, Quality::Medium, Quality::High];
-
-    /// Como se escribe en el archivo de ajustes y en `OC_CALIDAD`.
-    pub fn key(self) -> &'static str {
-        ["baja", "media", "alta"][self as usize]
-    }
-
-    pub fn from_key(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|q| q.key() == s)
-    }
-
-    pub fn label(self) -> &'static str {
-        ["Baja", "Media", "Alta"][self as usize]
-    }
-
-    pub fn describe(self) -> &'static str {
-        match self {
-            Quality::Low => "La más fluida: sin reflejos ni efectos, y sombras sencillas.",
-            Quality::Medium => "Sin reflejos ni desenfoque, y con sombras algo más cortas.",
-            Quality::High => "La imagen completa. Pide una tarjeta gráfica potente.",
-        }
-    }
-}
 
 /// Qué lleva puesto la cámara y cómo son las sombras del sol.
 #[derive(Debug, Clone, Copy, PartialEq)]

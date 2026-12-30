@@ -27,7 +27,7 @@ use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{Collapsing, RubbleHit};
 // Lo que suena de un coche y con qué se hacen los sonidos, compartido con car-editor.
 use car_effects::sound::{fade_ends, make_loop, synth_engine, synth_knock, synth_skid, synth_slam, Bump, CarVoice, Crashes};
-pub(crate) use car_effects::sound::{normalize, secs, OnePole, Rng, SynthClip, SAMPLE_RATE};
+pub use car_effects::sound::{normalize, secs, OnePole, Rng, SynthClip, SAMPLE_RATE};
 use rodio::source::BltFilter;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -878,7 +878,7 @@ pub struct SoundBank {
 }
 
 impl SoundBank {
-    #[cfg(test)]
+    /// Para las pruebas.
     pub fn silent() -> Self {
         Self { clips: Vec::new(), muffled: Vec::new(), cutoff_bits: default_cutoff(), feel_pitch: 1.0, master: 1.0, muted: true, enabled: true }
     }
@@ -1109,23 +1109,23 @@ fn siren_level(d: f32) -> f32 {
 #[allow(clippy::type_complexity)]
 fn outside_loops(
     time: Res<Time>,
-    paused: Option<Res<crate::hud::Paused>>,
+    paused: Option<Res<crate::game::Paused>>,
     bank: Res<SoundBank>,
     weather: Option<Res<city_render::weather::Ambience>>,
     slow: Option<Res<crate::boost::SlowMotion>>,
     cam: Query<&Transform, With<crate::player::MainCamera>>,
-    patrols: Query<(&Transform, Option<&crate::police::PoliceCar>), Or<(With<crate::police::PoliceCar>, With<crate::roadblock::Barricade>)>>,
+    patrols: Query<(&Transform, Option<&crate::cars::PoliceCar>), Or<(With<crate::cars::PoliceCar>, With<crate::cars::Barricade>)>>,
     mut siren: Query<&mut AudioSink, (With<SirenLoop>, Without<RainLoop>)>,
     mut rain: Query<&mut AudioSink, (With<RainLoop>, Without<SirenLoop>)>,
     mut now: Local<(f32, f32)>,
 ) {
-    let paused = crate::hud::is_paused(&paused);
+    let paused = crate::game::is_paused(&paused);
     let dt = if paused { 1.0 / 60.0 } else { time.delta_secs().min(0.05) };
     let gain = if paused { 0.0 } else { bank.gain() };
     let near = cam.single().map_or(f32::INFINITY, |c| {
         patrols
             .iter()
-            .filter(|(_, p)| p.is_some_and(|p| p.crew > 0 && matches!(p.state, crate::police::CarState::Responding | crate::police::CarState::Deployed)))
+            .filter(|(_, p)| p.is_some_and(|p| p.crew > 0 && matches!(p.state, crate::cars::CarState::Responding | crate::cars::CarState::Deployed)))
             .map(|(t, _)| t.translation.distance(c.translation))
             .fold(f32::INFINITY, f32::min)
     });
@@ -1218,7 +1218,7 @@ fn controls(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_loops(
     time: Res<Time>,
-    paused: Option<Res<crate::hud::Paused>>,
+    paused: Option<Res<crate::game::Paused>>,
     bank: Res<SoundBank>,
     driving: Res<Driving>,
     slow: Option<Res<crate::boost::SlowMotion>>,
@@ -1233,7 +1233,7 @@ fn update_loops(
 ) {
     // En pausa los bucles se apagan (el reloj virtual va a 0: se usa un
     // dt fijo para que el suavizado llegue a silencio).
-    let paused = crate::hud::is_paused(&paused);
+    let paused = crate::game::is_paused(&paused);
     let dt = if paused { 1.0 / 60.0 } else { time.delta_secs().min(0.05) };
     let gain = if paused { 0.0 } else { bank.gain() };
     let car = driving.0.and_then(|e| vehicles.get(e).ok());
@@ -1489,7 +1489,7 @@ struct RubbleState {
 #[allow(clippy::too_many_arguments)]
 fn rubble_sounds(
     time: Res<Time>,
-    paused: Option<Res<crate::hud::Paused>>,
+    paused: Option<Res<crate::game::Paused>>,
     cfg: Res<RubbleAudio>,
     bank: Res<SoundBank>,
     mut hits: MessageReader<RubbleHit>,
@@ -1498,7 +1498,7 @@ fn rubble_sounds(
     player: Query<&Transform, With<PlayerCharacter>>,
     mut rumble: Query<&mut AudioSink, With<RumbleLoop>>,
     mut commands: Commands,
-    test: Option<Res<crate::diag::EscenaPrueba>>,
+    test: Option<Res<crate::game::EscenaPrueba>>,
     mut st: Local<RubbleState>,
 ) {
     let st = &mut *st;
@@ -1537,7 +1537,7 @@ fn rubble_sounds(
     let rate = if want > st.level { 9.0 } else { 1.3 };
     st.level += (want - st.level) * (1.0 - (-dt * rate).exp());
     if let Ok(mut sink) = rumble.single_mut() {
-        let on = if crate::hud::is_paused(&paused) { 0.0 } else { bank.gain() };
+        let on = if crate::game::is_paused(&paused) { 0.0 } else { bank.gain() };
         sink.set_volume(Volume::Linear(st.level * cfg.rumble * on));
         sink.set_speed(0.85 + 0.25 * st.level);
     }

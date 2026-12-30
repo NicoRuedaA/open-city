@@ -7,7 +7,7 @@
 //! el volante.
 
 use crate::player::{Driving, PlayerVisualRoot};
-use crate::rocketbox::RocketboxAvatar;
+use crate::figures::RocketboxAvatar;
 use bevy::app::AnimationSystems;
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
@@ -73,6 +73,10 @@ const CROWN_M: f32 = 0.195;
 /// Manos por encima del centro del volante: las diez y diez, algo bajas (rad).
 const HANDS_AT: f32 = 0.30;
 
+/// Quien conduce se sienta. Lo que coloque el coche, antes.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SeatSet;
+
 pub struct SeatPlugin;
 
 impl Plugin for SeatPlugin {
@@ -81,7 +85,7 @@ impl Plugin for SeatPlugin {
             PostUpdate,
             (sit, sit_drivers).after(AnimationSystems)
                 .after(crate::driving::drive_demo)
-                .after(crate::film::direct)
+                .in_set(SeatSet)
                 .after(crate::player::smooth_player_facing)
                 .before(TransformSystems::Propagate),
         );
@@ -135,7 +139,7 @@ fn arc(from: Vec3, to: Vec3) -> Quat {
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-pub(crate) fn sit(
+pub fn sit(
     driving: Res<Driving>,
     cars: Query<&RealCar>,
     cabin: Query<(), Or<(With<CarGlass>, With<Leaning>)>>,
@@ -172,7 +176,7 @@ pub(crate) fn sit(
 #[allow(clippy::type_complexity)]
 fn sit_drivers(
     mut commands: Commands,
-    drivers: Query<(Entity, &crate::drivers::AtWheel, &RocketboxAvatar)>,
+    drivers: Query<(Entity, &crate::cars::AtWheel, &RocketboxAvatar)>,
     cars: Query<&RealCar>,
     cabin: Query<(), Or<(With<CarGlass>, With<Leaning>)>>,
     children: Query<&Children>,

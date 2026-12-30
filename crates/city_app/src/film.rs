@@ -23,6 +23,7 @@
 //! `a_compas` lo retrasa hasta que empiece un compás del combate de aura.
 //! Los demás ajustes del plano (`juego`) los pone `tools/trailer/rueda.py` al arrancarlo.
 
+pub use gameplay::game::{FireCue};
 use crate::aura::Show;
 use crate::player::{CameraMode, Driving, MainCamera};
 use crate::police::{CarVisual, Chase};
@@ -279,10 +280,6 @@ impl Shot {
     }
 }
 
-/// Aviso de que toca disparar. Solo está si el plano dice cuándo (`dispara`); si no, manda `OC_WEAPON_DEMO`.
-#[derive(Resource)]
-pub struct FireCue(pub bool);
-
 /// Un fotograma encargado.
 #[derive(Component)]
 struct Frame(u32);
@@ -362,7 +359,7 @@ impl Plugin for FilmPlugin {
         app.insert_resource(Film { shot, out, asked: 0, got: 0, rolling: false, pipe: None, writer: None, beat_s: 0.0, events: Vec::new(), noted: 0, steps: default() })
             .add_systems(Startup, |mut mode: ResMut<CameraMode>| *mode = CameraMode::Fly)
             // El teclado borra cada fotograma la orden de andar: hay que girar el cuerpo después de darla.
-            .add_systems(PostUpdate, (clear_set, sweep, ram_before, note_sounds, direct.after(crate::driving::drive_demo), crate::player::smooth_player_facing, roll).chain().before(crate::feel::apply_camera).before(TransformSystems::Propagate))
+            .add_systems(PostUpdate, (clear_set, sweep, ram_before, note_sounds, direct.after(crate::driving::drive_demo).before(crate::seat::SeatSet), crate::player::smooth_player_facing, roll).chain().before(crate::feel::apply_camera).before(TransformSystems::Propagate))
             .add_systems(PostUpdate, note_steps.after(TransformSystems::Propagate))
             .add_observer(keep);
     }

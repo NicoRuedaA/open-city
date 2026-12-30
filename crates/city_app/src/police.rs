@@ -54,13 +54,17 @@
 //!
 //! Depuración declarada: `OC_SIN_DETENCION=1` no detiene, para capturas.
 
+pub use gameplay::persons::{Police, DeadOfficer};
+pub use gameplay::cars::{CarState, PoliceCar};
+pub use gameplay::respawn::{RespawnPoint};
+pub use gameplay::cars::{AGENTS_PER_CAR};
 use crate::driving::KnockedDown;
 use crate::city;
 use crate::parcel::AssetsRoot;
 use city_render::breakable::Vida;
 use city_render::car_models::{RealCar, RealCars};
 use std::collections::HashMap;
-use crate::pedestrian::{foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
+use crate::pedestrian::{AsksWay, foot, release_door, NavRequest, NavService, Pedestrian, Task, HALF_HEIGHT};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::traffic::{AiCar, Traffic, CAR_HEIGHT};
 use crate::witness::{Alert, CooldownHold, WitnessConfig};
@@ -95,8 +99,6 @@ const ARREST_DY_M: f32 = 1.0;
 pub const SEE_PERIOD_S: f32 = 0.2;
 /// Desnivel máximo para ir hacia el jugador en línea recta (m); mayor, por la red peatonal.
 const DIRECT_CHASE_DY_M: f32 = 0.5;
-/// Agentes por coche (decisión 2.37; nivel N: N coches, 2N agentes, como en la decisión 2.35).
-pub const AGENTS_PER_CAR: u32 = 2;
 /// Velocidad de los agentes a pie (m/s), a la carrera. Provisional, aprobado el 2026-12-18
 /// (decisión 2.35).
 pub const POLICE_SPEED: f32 = 3.0;
@@ -180,10 +182,6 @@ const CAR_EYE_HEIGHT_M: f32 = 1.2;
 /// Periodo del destello de las luces (s). Detalle técnico.
 const FLASH_PERIOD_S: f32 = 0.25;
 
-/// Pies del jugador al reaparecer tras una detención.
-#[derive(Resource, Debug, Clone, Copy)]
-pub struct RespawnPoint(pub Vec3);
-
 /// Estado de la persecución.
 #[derive(Resource, Debug, Default)]
 pub struct Chase {
@@ -211,21 +209,6 @@ impl Chase {
     }
 }
 
-#[derive(Component, Debug, Default)]
-pub struct Police {
-    /// Ha llegado a la zona (ha bajado del coche o terminado su primera ruta) o ha visto al jugador.
-    pub arrived: bool,
-    /// Ve al jugador (última comprobación).
-    pub sees_player: bool,
-    /// Coche al que pertenece.
-    pub car: Option<Entity>,
-    /// Última posición asignada alrededor del sospechoso (pies), para no
-    /// repedir ruta de navegación cada fotograma.
-    slot: Option<[f32; 3]>,
-    /// Espera antes de repedir ruta a su posición (s).
-    repath_in: f32,
-}
-
 /// Parada este rato (s) y a esta distancia del sospechoso (m), la dotación baja y sigue a pie.
 const BLOCKED_S: f32 = 5.0;
 const ON_FOOT_M: f32 = 60.0;
@@ -235,50 +218,6 @@ const REINFORCE_S: f32 = 20.0;
 const MAX_PATROLS: usize = 9;
 /// Distancia a la que se retira una patrulla sin nadie vivo (m).
 const ABANDONED_M: f32 = 45.0;
-
-/// Fase de un coche de policía.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CarState {
-    /// En camino con la dotación a bordo (o persiguiendo al coche del jugador).
-    Responding,
-    /// Aparcado; la dotación busca a pie.
-    Deployed,
-    /// Esperando a que la dotación vuelva; después se va (`leave`) o vuelve a ponerse en camino.
-    Recalling { leave: bool },
-    /// Se va, sin sirena; desaparece fuera de la vista del jugador.
-    Leaving,
-}
-
-#[derive(Component, Debug)]
-pub struct PoliceCar {
-    /// Vehículo de la simulación de tráfico.
-    pub vehicle: u32,
-    /// Simulación en la que circula: 0 distrito, 1 plaza.
-    pub sim: usize,
-    pub state: CarState,
-    /// Agentes vivos de la dotación, a bordo o fuera. Sin nadie, el coche se queda donde está.
-    pub crew: u32,
-    /// Agentes que han bajado y aún no han vuelto.
-    pub crew_out: Vec<Entity>,
-    /// Ya no circula en el tráfico: es un coche físico (`crate::pursuit`).
-    pub physical: bool,
-    /// Destino fijado (x, z).
-    target: Option<[f32; 2]>,
-    /// Segundos esperando a que vuelva la dotación o, sin nadie vivo, desde la última baja.
-    recall_s: f32,
-}
-
-impl PoliceCar {
-    /// Recién salida hacia `target` (x, z) con la dotación completa.
-    pub fn sent(vehicle: u32, sim: usize, target: [f32; 2]) -> Self {
-        Self { vehicle, sim, state: CarState::Responding, crew: AGENTS_PER_CAR, crew_out: Vec::new(), physical: false, target: Some(target), recall_s: 0.0 }
-    }
-    /// Fuera de servicio: sin dotación, el coche se queda donde está y al rato sale el relevo.
-    pub fn put_out(&mut self) {
-        self.crew = 0;
-        self.recall_s = 0.0;
-    }
-}
 
 /// Luz del puente de luces. Las dos son azules y se turnan (`first`: la que abre).
 #[derive(Component)]
@@ -410,6 +349,7 @@ impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Notice>()
             .init_resource::<Chase>()
+            .add_systems(Update, crate::police_fire::open_fire.after(crate::weapon::fire).before(crate::weapon::step_projectiles).run_if(resource_exists::<crate::police_fire::PoliceFire>).run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida))
             .add_systems(Update, (casualties, dispatch, look_for_player, chase, position_agents, keep_apart, drive_cars, arrest.run_if(not(resource_exists::<crate::diag::EscenaPrueba>)).run_if(|| std::env::var_os("OC_SIN_DETENCION").is_none()), retire, flash).chain().run_if(crate::hud::not_paused).run_if(crate::diag::ia_encendida));
     }
 }
@@ -417,10 +357,6 @@ impl Plugin for PolicePlugin {
 fn searching(p: &Pedestrian) -> bool {
     matches!(p.task, Task::Search { .. })
 }
-
-/// Cuerpo de un agente muerto. Ya no es [`Police`]: ni ve, ni detiene, ni cuenta.
-#[derive(Component, Debug)]
-pub struct DeadOfficer;
 
 /// Bajas: el muerto sale de su dotación, y su patrulla no lo repone.
 #[allow(clippy::type_complexity)]
@@ -1314,7 +1250,6 @@ fn flash(
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

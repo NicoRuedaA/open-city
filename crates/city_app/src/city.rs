@@ -1,6 +1,8 @@
 //! La ciudad en marcha, para el resto del juego: en qué distrito cae cada punto, dónde están sus
 //! ficheros y cómo se cambia por otra (docs/CIUDADES.md). El formato es de `city_proto::city`.
 
+pub use gameplay::ground::{is_below, pushed, spot, ground, on_ground, up, tilt, parked, AXLE_M};
+pub use gameplay::ground::{zone, net};
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::prelude::*;
 use city_types::DistrictCoord;
@@ -8,21 +10,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use city_proto::city::{current, City, Point, Zone};
-
-/// Distrito en el que cae `p`, o el más cercano.
-pub fn zone(p: Vec3) -> usize {
-    current().nearest_zone([p.x, p.z])
-}
-
-/// Red de tráfico de `p`: su número en `Traffic`. Los distritos unidos por calles comparten red.
-pub fn net(p: Vec3) -> usize {
-    current().network_of(zone(p))
-}
-
-/// ¿Está `p` dentro de un paso inferior, con la calle encima, o bajo un puente?
-pub fn is_below(p: Vec3) -> bool {
-    current().is_below(p.x, p.y, p.z)
-}
 
 /// Metros en el plano de `a` a `b`. De un paso inferior a la calle de encima, o de debajo de un puente a su
 /// tablero, no se llega andando en línea recta: cuenta como lejos.
@@ -46,11 +33,6 @@ pub fn way(from: [f32; 3], to: [f32; 3]) -> Vec<[f32; 3]> {
     current().way(from, to)
 }
 
-/// Dónde acaba alguien a quien empujan ([`City::pushed`]).
-pub fn pushed(from: Vec3, to: Vec3) -> Vec3 {
-    current().pushed(from.to_array(), to.to_array()).into()
-}
-
 /// ¿Se ven, sin una pared de una casa del decorado por medio?
 pub fn in_sight(a: [f32; 3], b: [f32; 3]) -> bool {
     city_proto::rooms::in_sight(&current().rooms, a, b)
@@ -72,45 +54,6 @@ pub fn same_floor(spot: Vec3, foot: Vec3) -> bool {
 pub fn walk_district() -> DistrictCoord {
     current().grid().or(current().zones.first()).map_or(DistrictCoord::new(0, 0), |z| z.coord)
 }
-
-/// Punto del plano a `y` metros del suelo.
-pub fn spot(p: Point, y: f32) -> Vec3 {
-    Vec3::new(p[0], current().ground(p[0], p[1]) + y, p[1])
-}
-
-/// Altura del suelo de la ciudad bajo `p` (0 en una llana). No cuenta lo construido encima. La altura
-/// de `p` solo importa donde hay dos suelos: en un paso inferior y bajo un puente.
-pub fn ground(p: Vec3) -> f32 {
-    current().ground_near(p.x, p.y, p.z)
-}
-
-/// `p`, a `y` metros del suelo que tiene debajo.
-pub fn on_ground(p: Vec3, y: f32) -> Vec3 {
-    p.with_y(ground(p) + y)
-}
-
-/// Hacia dónde mira el suelo en `p`.
-pub fn up(p: Vec3) -> Vec3 {
-    let [east, south] = current().slope_near(p.x, p.y, p.z);
-    if east == 0.0 && south == 0.0 { Vec3::Y } else { Vec3::new(-east, 1.0, -south).normalize() }
-}
-
-/// Giro para tumbar sobre la cuesta algo hecho para un suelo llano.
-pub fn tilt(p: Vec3) -> Quat {
-    Quat::from_rotation_arc(Vec3::Y, up(p))
-}
-
-/// Algo largo que mira hacia `dir` (en el plano) con su origen a `y` metros del suelo, apoyado en
-/// la cuesta: el morro sube o baja con ella. `half` es lo que hay del centro a cada eje.
-pub fn parked(at: Vec3, dir: Vec3, y: f32, half: f32) -> Transform {
-    let dir = dir.with_y(0.0).normalize_or(Vec3::NEG_Z);
-    let (front, back) = (ground(at + dir * half), ground(at - dir * half));
-    let along = Vec3::new(dir.x, (front - back) / (2.0 * half), dir.z);
-    Transform::from_translation(at.with_y((front + back) / 2.0 + y)).looking_to(along, up(at))
-}
-
-/// Del centro de un coche a cada eje (m), para [`parked`].
-pub const AXLE_M: f32 = 1.35;
 
 /// Carpeta de lo que es del juego y no de una ciudad.
 pub fn assets_dir() -> PathBuf {

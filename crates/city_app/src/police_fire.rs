@@ -8,6 +8,7 @@
 //!
 //! La bala vuela y choca como las demás; aquí solo se decide cuándo sale y cuánto se desvía.
 
+pub use gameplay::weapon::{DAMAGE, DAMAGE_IN_CAR, PoliceFire};
 use crate::driving::KnockedDown;
 use crate::pedestrian::Pedestrian;
 use crate::people::{body, hits_body};
@@ -22,9 +23,6 @@ use city_physics::vehicle::Vehicle;
 
 /// Estrellas a partir de las que disparan.
 pub const MIN_LEVEL: u8 = 3;
-/// Vida que quita cada bala; dentro de un coche la chapa para casi todo.
-pub const DAMAGE: f32 = 8.0;
-pub const DAMAGE_IN_CAR: f32 = 3.0;
 const RANGE_M: f32 = 35.0;
 /// Tiempo apuntando antes del primer tiro (s): da margen para ponerse a cubierto.
 const REACTION_S: f32 = 0.9;
@@ -58,28 +56,6 @@ pub fn spread_m(distance_m: f32, speed: f32) -> f32 {
 pub struct Trigger {
     aimed_s: f32,
     since_shot_s: f32,
-}
-
-/// Tiros hechos y acertados, para las pruebas.
-#[derive(Resource, Debug, Default, Clone, Copy)]
-pub struct PoliceFire {
-    pub shots: u32,
-    pub hits: u32,
-    last: Option<(Vec3, Vec3)>,
-    wait_s: f32,
-    seed: u32,
-}
-
-impl PoliceFire {
-    /// Boca del arma y dirección de la bala que acaba de salir (para las fotos de prueba).
-    pub fn just_shot(&self) -> Option<(Vec3, Vec3)> {
-        self.last
-    }
-    /// Número entre 0 y 1; misma partida, mismos números.
-    fn roll(&mut self) -> f32 {
-        self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (self.seed >> 8) as f32 / (1 << 24) as f32
-    }
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]

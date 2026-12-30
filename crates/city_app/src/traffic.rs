@@ -11,6 +11,7 @@
 //! Pro con permiso comercial confirmado el 2026-12-19, `assets/meshy/`, no
 //! CC0); el resto de coches sigue procedural CC0 (ver CREDITS.md).
 
+pub use gameplay::cars::{Traffic, AiCar, unseen};
 use avian3d::prelude::*;
 use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
@@ -37,21 +38,6 @@ impl Default for TrafficConfig {
     fn default() -> Self {
         Self { count: None, seed: 42 }
     }
-}
-
-/// Una simulación por red de calles ([`crate::city::net`]).
-#[derive(Resource)]
-pub struct Traffic(pub Vec<TrafficSim>);
-
-/// Vehículo de una simulación que representa la entidad.
-#[derive(Component)]
-pub struct AiCar {
-    pub sim: usize,
-    pub id: usize,
-    /// Cota del origen de la entidad (centro del colisionador).
-    pub y: f32,
-    /// Se puede robar con F (MVP GTA): coches y taxi sí; bus y patrullas no.
-    pub stealable: bool,
 }
 
 #[derive(Component)]
@@ -658,14 +644,6 @@ fn step_traffic(
 /// Rectángulo que ocupa una red de calles.
 fn area(graph: &LaneGraph) -> [f32; 4] {
     graph.lanes.iter().flat_map(|l| &l.waypoints).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |[x0, z0, x1, z1], [x, z]| [x0.min(*x), z0.min(*z), x1.max(*x), z1.max(*z)])
-}
-
-/// Lejos y a la espalda de la cámara (o muy lejos): se puede quitar o mover
-/// algo sin que se note.
-pub fn unseen(cam: &Transform, p: Vec3) -> bool {
-    let to = p - cam.translation;
-    let d = to.length();
-    d > 130.0 || (d > 18.0 && cam.forward().dot(to / d.max(0.1)) < 0.3)
 }
 
 /// Más que la espera de cualquier semáforo.

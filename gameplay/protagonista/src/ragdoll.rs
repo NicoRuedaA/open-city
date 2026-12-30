@@ -13,7 +13,7 @@
 //! hacia los puntos.
 
 use crate::driving::KnockedDown;
-use crate::rocketbox::RocketboxAvatar;
+use crate::figures::RocketboxAvatar;
 use avian3d::prelude::{RigidBody, SpatialQuery, SpatialQueryFilter};
 use bevy::app::AnimationSystems;
 use bevy::prelude::*;
@@ -493,7 +493,7 @@ pub struct RagdollPlugin;
 
 impl Plugin for RagdollPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, (start, pose).chain().after(AnimationSystems).before(TransformSystems::Propagate).run_if(crate::hud::not_paused));
+        app.add_systems(PostUpdate, (start, pose).chain().after(AnimationSystems).before(TransformSystems::Propagate).run_if(crate::game::not_paused));
     }
 }
 
@@ -516,7 +516,7 @@ fn start(
     time: Res<Time>,
     mut pace: Local<Pace>,
     walking: Query<(Entity, &Transform), (With<RocketboxAvatar>, Without<KnockedDown>)>,
-    fallen: Query<(Entity, &KnockedDown, Option<&crate::pedestrian::Launched>), (With<RocketboxAvatar>, Without<Ragdoll>)>,
+    fallen: Query<(Entity, &KnockedDown, Option<&crate::persons::Launched>), (With<RocketboxAvatar>, Without<Ragdoll>)>,
     children: Query<&Children>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
@@ -562,7 +562,7 @@ fn start(
             below: SPINE.map(above),
             stiff: STIFF.map(|n| bones.get(n).and_then(|b| locals.get(*b).ok()).map_or(Quat::IDENTITY, |t| t.rotation)),
             bones,
-            ground: kd.ground_y() + kd.climbed(Vec3::ZERO) - crate::city::ground(Vec3::ZERO),
+            ground: kd.ground_y() + kd.climbed(Vec3::ZERO) - crate::ground::ground(Vec3::ZERO),
             left_s: 0.0,
             moving_s: 0.0,
             pushes: kd.push().0,
@@ -574,7 +574,7 @@ fn start(
 
 /// Lo que está a `y` metros del suelo de la calle bajo `p`.
 fn street(p: Vec3, y: f32) -> f32 {
-    crate::city::ground(p) + y
+    crate::ground::ground(p) + y
 }
 
 /// Suelo bajo cada punto (calzada, bordillo, escalón); sin nada debajo, a `ground` metros del de la

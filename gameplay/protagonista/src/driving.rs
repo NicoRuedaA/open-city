@@ -24,10 +24,10 @@
 //! con `OC_SCREENSHOT`/`OC_SHOT_TIME`; no es jugabilidad.
 
 use crate::dents::{Dent, Dents};
-use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
+use crate::persons::{Pedestrian, HALF_HEIGHT};
 use crate::player::{Driving, Notice};
-use crate::rocketbox::RocketboxPed;
-use crate::traffic::{AiCar, Traffic};
+use crate::persons::RocketboxPed;
+use crate::cars::{AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use car_effects::sound::Bump;
@@ -178,7 +178,7 @@ impl KnockedDown {
 
     /// Lo que ha subido o bajado el suelo de la calle desde donde cayó.
     pub fn climbed(&self, at: Vec3) -> f32 {
-        crate::city::ground(at) - crate::city::ground(self.start)
+        crate::ground::ground(at) - crate::ground::ground(self.start)
     }
 
     /// Otro golpe estando ya caído: tarda más en levantarse y, si es fuerte
@@ -224,9 +224,9 @@ impl Plugin for DrivingPlugin {
             .add_message::<Bump>()
             .add_systems(
                 Update,
-                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, car_effects::smoke::tyre_smoke).chain().run_if(crate::hud::not_paused),
+                (capture_parts, impact_damage, deform, cars_hit_people, scare_people, knocked_down, fleeing, smoke, car_effects::smoke::tyre_smoke).chain().run_if(crate::game::not_paused),
             )
-            .add_systems(PostUpdate, drive_demo.run_if(crate::hud::not_paused));
+            .add_systems(PostUpdate, drive_demo.run_if(crate::game::not_paused));
     }
 }
 
@@ -279,7 +279,7 @@ pub fn steal_car(
     let d = pose.1;
     sim.remove(id as u32);
     // Lo que hay del suelo a su origen, medido como lo pone el tráfico ([`crate::traffic::ride`]).
-    let y = t.translation.y - crate::city::parked(t.translation, t.rotation * Vec3::NEG_Z, 0.0, crate::city::AXLE_M).translation.y;
+    let y = t.translation.y - crate::ground::parked(t.translation, t.rotation * Vec3::NEG_Z, 0.0, crate::ground::AXLE_M).translation.y;
     let nt = t.with_translation(t.translation + Vec3::Y * (spec.rest_y_m - y));
     commands.entity(e).insert((
         StolenCar(spec.rest_y_m - y),
@@ -359,7 +359,7 @@ fn impact_damage(
     mut notice: MessageWriter<Notice>,
     driving: Res<Driving>,
     ai_cars: Query<(), With<AiCar>>,
-    mut crimes: MessageWriter<crate::wanted::Crime>,
+    mut crimes: MessageWriter<crate::crime::Crime>,
     mut commands: Commands,
     mut cars: Query<(Entity, &Transform, &mut VehicleDamage, &mut Vehicle, &LinearVelocity, &VehicleSpec)>,
     mut dents: Query<&mut Dents>,
@@ -370,7 +370,7 @@ fn impact_damage(
             let Ok((_, t, mut dmg, ..)) = cars.get_mut(e) else { continue };
             // Choque fuerte contra un coche del tráfico conduciendo: delito.
             if driving.0 == Some(e) && ai_cars.contains(other) && dmg.prev_vel.with_y(0.0).length() > 7.0 {
-                crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Collision, pos: t.translation });
+                crimes.write(crate::crime::Crime { kind: crate::crime::CrimeKind::Collision, pos: t.translation });
             }
             dmg.hit_s = HIT_WINDOW_S;
         }
@@ -555,12 +555,12 @@ fn cars_hit_people(
     driving: Res<Driving>,
     mut cars: Query<(Entity, &Transform, &mut LinearVelocity, &Collider, Has<AiCar>, Option<&mut VehicleDamage>), Or<(With<Vehicle>, With<AiCar>)>>,
     mut peds: Query<
-        (Entity, &Transform, Option<&mut Pedestrian>, &mut Vida, Option<&mut KnockedDown>, Has<HitCooldown>, Has<crate::police::Police>),
+        (Entity, &Transform, Option<&mut Pedestrian>, &mut Vida, Option<&mut KnockedDown>, Has<HitCooldown>, Has<crate::persons::Police>),
         (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<Vehicle>, Without<AiCar>),
     >,
     mut before: Local<std::collections::HashMap<Entity, Vec3>>,
     mut notice: MessageWriter<Notice>,
-    mut crimes: MessageWriter<crate::wanted::Crime>,
+    mut crimes: MessageWriter<crate::crime::Crime>,
 ) {
     let dt = time.delta_secs();
     if dt <= 0.0 {
@@ -583,7 +583,7 @@ fn cars_hit_people(
         let half = col.shape_scaled().as_cuboid().map_or(Vec2::new(0.9, 2.2), |c| Vec2::new(c.half_extents.x, c.half_extents.z))
             // Al peatón se le aparta del coche a esa distancia (`capsule_push`):
             // el morro tiene que llegar antes, o lo empujaría sin atropellarlo.
-            + Vec2::new(0.25, if ai { 0.25 } else { crate::pedestrian::VEHICLE_CLEARANCE_M + 0.2 });
+            + Vec2::new(0.25, if ai { 0.25 } else { crate::persons::VEHICLE_CLEARANCE_M + 0.2 });
         movers.push((e, Mover { at: t.translation, rot: t.rotation, vel, half, driven: driving.0 == Some(e), ai }));
     }
     before.retain(|e, _| cars.contains(*e));
@@ -594,7 +594,7 @@ fn cars_hit_people(
         }
         for (ce, m) in &movers {
             // Quien pasa por debajo de un puente no está delante del coche que va por él.
-            if m.at.distance_squared(t.translation) > 81.0 || !in_car_box(m.at, m.rot, t.translation.with_y(t.translation.y.max(m.at.y - 1.0)), m.half) || crate::city::is_below(m.at) != crate::city::is_below(t.translation) {
+            if m.at.distance_squared(t.translation) > 81.0 || !in_car_box(m.at, m.rot, t.translation.with_y(t.translation.y.max(m.at.y - 1.0)), m.half) || crate::ground::is_below(m.at) != crate::ground::is_below(t.translation) {
                 continue;
             }
             let speed = m.vel.length();
@@ -622,8 +622,8 @@ fn cars_hit_people(
             slowed.push((*ce, speed));
             if m.driven {
                 notice.write(Notice(if vida.hp <= 0.0 { "¡Atropello mortal!" } else { "¡Atropello!" }.into()));
-                crimes.write(crate::wanted::Crime {
-                    kind: if police { crate::wanted::CrimeKind::RunOverPolice } else { crate::wanted::CrimeKind::RunOver },
+                crimes.write(crate::crime::Crime {
+                    kind: if police { crate::crime::CrimeKind::RunOverPolice } else { crate::crime::CrimeKind::RunOver },
                     pos: t.translation,
                 });
             }
@@ -675,7 +675,7 @@ fn scare_people(
             continue;
         }
         let to_ped = t.translation - ct.translation;
-        if to_ped.with_y(0.0).length() > 9.0 || crate::city::is_below(ct.translation) != crate::city::is_below(t.translation) {
+        if to_ped.with_y(0.0).length() > 9.0 || crate::ground::is_below(ct.translation) != crate::ground::is_below(t.translation) {
             continue;
         }
         if car_hits_ped(ct.translation, ct.rotation, t.translation) {
@@ -687,7 +687,7 @@ fn scare_people(
             let away = (ct.rotation * Vec3::X) * if local.x >= 0.0 { 1.0 } else { -1.0 };
             if let Some(mut crowd) = crowd {
                 // Por encima de una barandilla no se salta.
-                if crowd.flee.length() < 0.5 && crate::city::pushed(t.translation, t.translation + away * 2.6) != t.translation {
+                if crowd.flee.length() < 0.5 && crate::ground::pushed(t.translation, t.translation + away * 2.6) != t.translation {
                     crowd.flee = away * 2.6;
                 }
             } else if let Some(mut ped) = ped {
@@ -720,7 +720,7 @@ fn knocked_down(
     spatial: Option<avian3d::prelude::SpatialQuery>,
     walls: Query<&RigidBody>,
     stains: Query<Entity, With<BloodStain>>,
-    mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Vida>, Has<crate::police::DeadOfficer>, Option<&Name>), (Without<Vehicle>, Without<PlayerCharacter>)>,
+    mut peds: Query<(Entity, &mut Transform, &mut KnockedDown, Option<&mut Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Vida>, Has<crate::persons::DeadOfficer>, Option<&Name>), (Without<Vehicle>, Without<PlayerCharacter>)>,
     cam: Query<&Transform, (With<crate::player::MainCamera>, Without<KnockedDown>)>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -763,7 +763,7 @@ fn knocked_down(
                     Name::new("sangre en el suelo"),
                     BloodStain,
                     city_render::destruction::Scorch { radius_m: 0.85, seed: (under.x * 97.0) as i32 as u32, strength: 0.8, color: [0.16, 0.01, 0.008] },
-                    Transform::from_xyz(under.x, kd.ground_y() + kd.climbed(under) + 0.02, under.z).with_rotation(crate::city::tilt(under) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                    Transform::from_xyz(under.x, kd.ground_y() + kd.climbed(under) + 0.02, under.z).with_rotation(crate::ground::tilt(under) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                     Visibility::default(),
                 ));
             }
@@ -775,11 +775,11 @@ fn knocked_down(
         // fuera de la vista, el policía desaparece y el civil vuelve como otra persona.
         if let Some(mut vida) = vida && vida.hp <= 0.0 {
             let near = player.single().is_ok_and(|p| p.translation.distance(t.translation) < 45.0);
-            if near || cam.single().is_ok_and(|c| !crate::traffic::unseen(c, t.translation)) {
+            if near || cam.single().is_ok_and(|c| !crate::cars::unseen(c, t.translation)) {
                 continue;
             }
             // También la pareja de policías que pasea por la plaza.
-            if officer || name.is_some_and(|n| crate::rocketbox::is_police(n)) {
+            if officer || name.is_some_and(|n| crate::figures::is_police(n)) {
                 commands.entity(e).despawn();
                 continue;
             }
@@ -840,7 +840,7 @@ fn fleeing(
 
 /// Piloto automático de capturas (`OC_DRIVE_DEMO=1`, ver cabecera del módulo).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn drive_demo(
+pub fn drive_demo(
     time: Res<Time>,
     mut commands: Commands,
     mut driving: ResMut<Driving>,
@@ -889,7 +889,7 @@ pub(crate) fn drive_demo(
     let Some(car_e) = driving.0 else { return };
     let Ok((ct, vehicle, mut intent, mut dmg)) = cars.get_mut(car_e) else { return };
     // Daño forzado al final de la secuencia para fotografiar el humo y el fuego.
-    if t > 13.0 && !*damaged && !crate::film::enabled() {
+    if t > 13.0 && !*damaged && std::env::var_os("OC_RODAJE").is_none() {
         *damaged = true;
         dmg.health = 0.15;
         dmg.stage = damage_stage(dmg.health);
@@ -902,8 +902,8 @@ pub(crate) fn drive_demo(
     // pasar: el coche robado ya va en su carril).
     let mut steer = 0.0;
     if let Some(traffic) = traffic.as_deref() {
-        let sim = &traffic.0[crate::city::net(ct.translation)];
-        if let Some((lane, s, _)) = sim.nearest_road_point_from([ct.translation.x, ct.translation.z], crate::city::is_below(ct.translation)) {
+        let sim = &traffic.0[crate::ground::net(ct.translation)];
+        if let Some((lane, s, _)) = sim.nearest_road_point_from([ct.translation.x, ct.translation.z], crate::ground::is_below(ct.translation)) {
             let lane = sim.graph.lane(lane);
             let (p, d) = lane.pose_at((s + 16.0).min(lane.length));
             let target = Vec3::new(p[0], ct.translation.y, p[1]);

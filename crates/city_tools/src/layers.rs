@@ -19,6 +19,9 @@ pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
         "city_render" => &["city_types", "city_proto", "city_sim", "city_stream", "car_files"],
         "city_net" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics"],
         "city_tools" => &["city_types", "city_proto", "city_procgen", "city_sim"],
+        // Lo del protagonista, sin ciudad: ni misiones, ni policía, ni tráfico por su cuenta.
+        "gameplay" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics", "city_render", "car_effects", "city_feel", "city_crosshair"],
+        "gameplay_lab" => &["gameplay", "city_types", "city_proto", "city_stream", "city_physics", "city_render", "car_files"],
         "city_app" => return Some(None),
         _ => return None,
     }))

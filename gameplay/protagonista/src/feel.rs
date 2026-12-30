@@ -37,8 +37,8 @@ use crate::boost::SlowMotion;
 use crate::fists::Punched;
 use crate::people::PlayerHurt;
 use crate::player::{Driving, MainCamera, Notice};
-use crate::quality::Quality;
-use crate::savegame::LoadGameRequest;
+use crate::settings::Quality;
+use crate::game::LoadGameRequest;
 use crate::shake::CameraShake;
 use crate::weapon::{BulletHit, Explosion, ShotFired, WeaponKind};
 
@@ -173,7 +173,7 @@ impl Plugin for FeelPlugin {
                     .after(crate::player::step_crouch)
                     .after(crate::weapon::update_aiming)
                     .after(crate::scope::update_scope)
-                    .run_if(crate::hud::not_paused),
+                    .run_if(crate::game::not_paused),
             )
             .add_systems(
                 PostUpdate,
@@ -191,7 +191,7 @@ impl Plugin for FeelPlugin {
                 Update,
                 apply_shock_physics
                     .after(step_feel)
-                    .run_if(crate::hud::not_paused),
+                    .run_if(crate::game::not_paused),
             );
         }
     }
@@ -258,7 +258,7 @@ fn collect_gameplay_cues(
     mut feel: ResMut<Feel>,
     shake: Option<Res<CameraShake>>,
     driving: Option<Res<Driving>>,
-    tourist: Option<Res<crate::tourist::Tourist>>,
+    tourist: Option<Res<crate::game::Tourist>>,
     cam: Query<(&Transform, Option<&Projection>), With<MainCamera>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     positions: Query<&Transform, Without<MainCamera>>,
@@ -602,7 +602,7 @@ pub struct CombatAudio {
 }
 
 /// Ganancia de los sonidos sintetizados de Feel (zumbido de conmoción): respeta M, +/- y OC_SOUND=0.
-pub(crate) fn feel_audio_gain(bank: Option<&crate::sound::SoundBank>) -> f32 {
+pub fn feel_audio_gain(bank: Option<&crate::sound::SoundBank>) -> f32 {
     bank.map_or(0.35, |b| {
         let (master, muted) = b.volume();
         if muted || !b.is_enabled() {
@@ -1041,7 +1041,7 @@ fn sync_sound_bank(feel: Res<Feel>, bank: Option<ResMut<crate::sound::SoundBank>
 // ------------------------------------------------------------------ cámara y post-FX
 
 #[derive(Clone, Copy)]
-pub(crate) struct AppliedCamera {
+pub struct AppliedCamera {
     rot: Quat,
     clean_rot: Quat,
     pos: Vec3,
@@ -1051,10 +1051,10 @@ pub(crate) struct AppliedCamera {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn apply_camera(
+pub fn apply_camera(
     feel: Res<Feel>,
     shake: Option<Res<CameraShake>>,
-    paused: Option<Res<crate::hud::Paused>>,
+    paused: Option<Res<crate::game::Paused>>,
     mut cam: Query<(&mut Transform, &mut Projection, &mut MainCamera), With<MainCamera>>,
     spatial: Option<SpatialQuery>,
     ignore: Query<
@@ -1062,7 +1062,7 @@ pub(crate) fn apply_camera(
         Or<(
             With<MainCamera>,
             With<city_physics::character::PlayerCharacter>,
-            With<crate::pedestrian::Pedestrian>,
+            With<crate::persons::Pedestrian>,
         )>,
     >,
     mut last: Local<Option<AppliedCamera>>,
@@ -1094,7 +1094,7 @@ pub(crate) fn apply_camera(
     t.translation = clean_pos;
     persp.fov = clean_fov;
 
-    let paused_now = crate::hud::is_paused(&paused);
+    let paused_now = crate::game::is_paused(&paused);
     if !feel.enabled || paused_now {
         // Mantener MainCamera coherente con la pose limpia que queda puesta.
         mc.yaw = clean_rot.to_euler(EulerRot::YXZ).0;
@@ -1206,13 +1206,13 @@ fn sync_postfx(
 
 fn apply_haptics(
     feel: Res<Feel>,
-    paused: Option<Res<crate::hud::Paused>>,
+    paused: Option<Res<crate::game::Paused>>,
     pads: Query<Entity, With<Gamepad>>,
     writer: Option<MessageWriter<GamepadRumbleRequest>>,
     mut was_active: Local<bool>,
 ) {
     let Some(mut writer) = writer else { return };
-    if crate::hud::is_paused(&paused) {
+    if crate::game::is_paused(&paused) {
         if *was_active {
             for pad in &pads {
                 writer.write(GamepadRumbleRequest::Stop { gamepad: pad });

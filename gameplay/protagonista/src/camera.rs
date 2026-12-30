@@ -2,9 +2,9 @@
 //! con la línea se colaban toldos y cantos, y saltaba al rozar una esquina.
 //! Lo fino (farolas, troncos, sombrillas) no la mueve: se vuelve transparente.
 
-use crate::pedestrian::Pedestrian;
+use crate::persons::Pedestrian;
 use crate::player::{CameraMode, MainCamera};
-use crate::rocketbox::RocketboxPed;
+use crate::persons::RocketboxPed;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
@@ -87,7 +87,7 @@ impl Obstacles<'_, '_> {
         let d = state.get_or_insert(free);
         *d += (free - *d) * (1.0 - (-dt * if free < *d { CLOSE_IN } else { PULL_OUT }).exp());
         // En una casa del decorado las paredes son finas: llegar poco a poco sería asomarse a la calle.
-        if crate::city::current().room_at(head.x, head.z).is_some() {
+        if crate::ground::current().room_at(head.x, head.z).is_some() {
             *d = d.min(free);
         }
         // Suave, pero nunca dentro de nada: se le vería el interior en negro.

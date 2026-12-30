@@ -12,6 +12,7 @@
 //! Depuración declarada: `OC_CONTROL="x,z"` monta uno en el carril más cercano a ese punto a los
 //! 2 s, sin persecución, para capturas.
 
+pub use gameplay::cars::{Barricade};
 use crate::driving::{StolenCar, VehicleDamage};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::police::{roadblock_groups, CarVisual, Chase};
@@ -46,10 +47,6 @@ const SPIKE_EVERY_M: f32 = 0.11;
 const FLAT_TOP: f32 = 80.0 / 3.6;
 const FLAT_GRIP: f32 = 0.55;
 const FLAT_DRIVE: f32 = 0.65;
-
-/// Pieza de un control: patrulla cruzada o banda de pinchos.
-#[derive(Component)]
-pub struct Barricade;
 
 /// Banda de pinchos a lo largo de su eje X local.
 #[derive(Component, Debug)]

@@ -11,7 +11,7 @@ use bevy::asset::AssetPlugin;
 use city_app::config::SimConfig;
 use city_app::city::{self, assets_dir, spot, CityFilesPlugin};
 use city_app::parcel::{apply_streaming, build_catalog, AssetsRoot, CityRoot, ParcelRoots};
-use city_app::settings::{Settings, SettingsPlugin};
+use city_app::settings::SettingsPlugin;
 use city_app::player::{CameraMode, MainCamera, Notice, PlayerPlugin, ToggleDoor};
 use city_physics::character::{spawn_player, CharacterPlugin, CharacterSchemeConfig};
 use city_proto::Budgets;
@@ -101,7 +101,7 @@ fn main() {
         // para ver el coste real jugando, sin cambiar resolución ni ventana.
         Window {
             title: "Open City".into(),
-            mode: Settings::load_for_window().window_mode(),
+            mode: city_app::settings::load_for_window().window_mode(),
             present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
                 bevy::window::PresentMode::AutoNoVsync
             } else {

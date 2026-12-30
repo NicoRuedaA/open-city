@@ -33,48 +33,27 @@
 //! 4 s; `OC_HUD_DEMO=save-test` guarda un estado A, lo cambia a B, carga
 //! y registra si vuelve A (prueba real de guardado/carga en el log).
 
+pub use gameplay::game::{Paused, not_paused, is_paused};
+pub use gameplay::health::{PlayerHealth, MAX_ARMOR, MAX_HEALTH};
+use gameplay::health::{HealthPlugin, HealthSet, PlayerDied};
 use crate::driving::VehicleDamage;
 use crate::missions::{BestLap, Mission};
 use crate::player::{Driving, MainCamera, Notice};
 use crate::digits::{spawn_digits, Digits};
 use crate::minimap::{spawn_minimap, MapMaterial};
-use crate::police::RespawnPoint;
 use crate::savegame::{LoadGameRequest, SaveGameRequest};
-use crate::traffic::AiCar;
-use crate::weapon::{Ammo, Explosion, GripState, WeaponKind, MAX_RESERVE};
+use crate::weapon::{Ammo, GripState, WeaponKind, MAX_RESERVE};
 use crate::witness::Alert;
-use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{handling::HandlingStyle, Vehicle, VehicleSpec};
 use std::collections::HashMap;
 
-pub const MAX_HEALTH: f32 = 100.0;
-pub const MAX_ARMOR: f32 = 100.0;
 /// Alto de ventana para el que están dadas las medidas (px).
 const DESIGN_HEIGHT: f32 = 1080.0;
 /// Margen a los bordes de la ventana (px).
 const MARGIN: f32 = 34.0;
-
-#[derive(Resource, Debug, Clone, Copy)]
-pub struct PlayerHealth {
-    pub hp: f32,
-    /// Chaleco: se gasta antes que la vida.
-    pub armor: f32,
-    /// Segundos desde el último daño (para regenerar y el velo rojo).
-    pub since_damage_s: f32,
-}
-
-impl Default for PlayerHealth {
-    fn default() -> Self {
-        Self {
-            hp: MAX_HEALTH,
-            armor: MAX_ARMOR,
-            since_damage_s: 99.0,
-        }
-    }
-}
 
 /// Dinero del jugador.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,41 +84,23 @@ impl Clock {
     }
 }
 
-/// Juego parado porque hay un menú abierto. Lo decide `crate::menu`.
-#[derive(Resource, Debug, Default, Clone, Copy)]
-pub struct Paused {
-    pub active: bool,
-}
-
-/// Condición para los sistemas de juego: no corren en pausa. Sin recurso
-/// (bench) no hay pausa y corren siempre.
-pub fn not_paused(paused: Option<Res<Paused>>) -> bool {
-    paused.is_none_or(|p| !p.active)
-}
-
-pub fn is_paused(paused: &Option<Res<Paused>>) -> bool {
-    paused.as_ref().is_some_and(|p| p.active)
-}
-
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<PlayerHealth>()
-            .init_resource::<Paused>()
+        app.init_resource::<Paused>()
             .init_resource::<Wallet>()
             .init_resource::<Clock>()
             .init_resource::<BestLap>()
             .init_resource::<crate::minigames::BestAura>()
             .init_resource::<Mission>()
-            .add_plugins((crate::digits::DigitsPlugin, crate::minimap::MinimapPlugin))
+            .add_plugins((HealthPlugin, crate::digits::DigitsPlugin, crate::minimap::MinimapPlugin))
             .add_message::<Notice>()
-            .add_message::<crate::people::PlayerHurt>()
             .add_systems(Startup, spawn_hud)
             .add_systems(
                 Update,
                 (
-                    health_system.after(crate::weapon::ExplosionSet).run_if(crate::tourist::playing),
+                    died.after(HealthSet),
                     hud_update,
                     scoreboard,
                     scale_ui,
@@ -178,12 +139,7 @@ pub struct GameplayHud;
 struct WeaponIcon;
 #[derive(Component)]
 struct DamageVignette;
-/// Fuente del juego: la Fira Mono completa en lugar del recorte que trae
-/// Bevy, que no tiene tildes ni eñes. Vale para todos los textos.
-pub fn spanish_font(app: &mut App) {
-    let font = Font::from_bytes(include_bytes!("../../../assets/fonts/FiraMono-Regular.ttf").to_vec());
-    let _ = app.world_mut().resource_mut::<Assets<Font>>().insert(AssetId::default(), font);
-}
+pub use gameplay::game::spanish_font;
 
 pub(crate) fn text_node(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
     (
@@ -276,157 +232,11 @@ fn spawn_hud(mut commands: Commands, assets: Res<AssetServer>, mut maps: ResMut<
 
 // ------------------------------------------------------------- vida y HUD
 
-/// Vida que quita caer desde `height_m`: nada hasta 5 m (10 m/s al llegar). Cuenta la altura y no
-/// la velocidad porque el controlador pega al personaje al suelo de un tirón al bajar un escalón.
-fn fall_damage(height_m: f32) -> f32 {
-    ((2.0 * 9.81 * height_m.max(0.0)).sqrt() - 10.0).max(0.0) * 7.0
-}
-
-/// Reparte el daño entre el chaleco y la vida: (chaleco, vida). De una caída
-/// no protege.
-fn split_damage(damage: f32, armor: f32, cause: &str) -> (f32, f32) {
-    let vest = if cause == "caída" { 0.0 } else { damage.min(armor) };
-    (vest, damage - vest)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn health_system(
-    time: Res<Time>,
-    mut health: ResMut<PlayerHealth>,
-    (mut explosions, mut hurts): (MessageReader<Explosion>, MessageReader<crate::people::PlayerHurt>),
-    mut driving: ResMut<Driving>,
-    (respawn, mut grace): (Option<Res<RespawnPoint>>, ResMut<crate::respawn::RespawnGrace>),
-    mut alert: ResMut<Alert>,
-    mut commands: Commands,
-    mut player: Query<
-        (
-            Entity,
-            &mut Transform,
-            &mut Visibility,
-            Option<&mut LinearVelocity>,
-        ),
-        With<PlayerCharacter>,
-    >,
-    cars: Query<&Transform, (With<Vehicle>, Without<PlayerCharacter>)>,
-    ai_cars: Query<(Entity, &Transform), (With<AiCar>, Without<PlayerCharacter>)>,
-    driven_damage: Query<&VehicleDamage>,
-    mut notice: MessageWriter<Notice>,
-    (mut prev_vy, mut fall_top): (Local<f32>, Local<f32>),
-    mut prev_ai: Local<HashMap<Entity, Vec3>>,
-    mut hit_cooldown: Local<f32>,
-    mut prev_car_health: Local<f32>,
-) {
-    let dt = time.delta_secs();
-    health.since_damage_s += dt;
-    *hit_cooldown = (*hit_cooldown - dt).max(0.0);
-    let Ok((pe, mut pt, mut vis, mut vel)) = player.single_mut() else {
-        return;
-    };
-    let center = driving
-        .0
-        .and_then(|e| cars.get(e).ok())
-        .map_or(pt.translation, |t| t.translation);
-    let mut damage = 0.0f32;
-    let mut cause = "";
-    for ex in explosions.read() {
-        let eff = ex.radius_m * 1.7;
-        let d = center.distance(ex.pos);
-        if d < eff {
-            let mut dmg = 65.0 * (1.0 - d / eff).powf(1.5);
-            if driving.0.is_some() {
-                dmg *= 0.35;
-            }
-            if dmg > damage {
-                damage = dmg;
-                cause = "explosión";
-            }
-        }
-    }
-    for h in hurts.read() {
-        if h.damage > damage {
-            damage = h.damage;
-            cause = h.cause;
-        }
-    }
-    // Caída: velocidad vertical fuerte que se corta de golpe (aterrizaje).
-    let vy = vel.as_deref().map_or(0.0, |v| v.y);
-    if vy > -0.5 && *prev_vy > -0.5 || driving.0.is_some() {
-        *fall_top = pt.translation.y;
-    }
-    if driving.0.is_none() && *prev_vy < -3.0 && vy > -3.0 {
-        let dmg = fall_damage(*fall_top - pt.translation.y).min(60.0);
-        if dmg > damage {
-            damage = dmg;
-            cause = "caída";
-        }
-    }
-    *prev_vy = vy;
-    // Atropello: coche del tráfico que te toca en marcha, a pie.
-    if driving.0.is_none() && *hit_cooldown <= 0.0 && dt > 0.0 {
-        for (e, t) in &ai_cars {
-            if let Some(prev) = prev_ai.get(&e) {
-                let speed = t.translation.with_y(0.0).distance(prev.with_y(0.0)) / dt;
-                let dist = t
-                    .translation
-                    .with_y(0.0)
-                    .distance(pt.translation.with_y(0.0));
-                if speed > 3.5 && dist < 1.8 && (t.translation.y - pt.translation.y).abs() < 1.6 {
-                    let dmg = ((speed - 2.0) * 4.0).min(45.0);
-                    if dmg > damage {
-                        damage = dmg;
-                        cause = "atropello";
-                    }
-                }
-            }
-        }
-    }
-    prev_ai.clear();
-    prev_ai.extend(ai_cars.iter().map(|(e, t)| (e, t.translation)));
-    // Choque conduciendo: caída brusca de la salud de la carrocería.
-    if let Some(dmg) = driving.0.and_then(|e| driven_damage.get(e).ok()) {
-        let drop = *prev_car_health - dmg.health;
-        if *prev_car_health > 0.0 && drop > 0.08 {
-            let d = (drop * 60.0).min(25.0);
-            if d > damage {
-                damage = d;
-                cause = "choque";
-            }
-        }
-        *prev_car_health = dmg.health;
-    } else {
-        *prev_car_health = 0.0;
-    }
-    if damage >= 1.0 {
-        let (vest, body) = split_damage(damage, health.armor, cause);
-        health.armor -= vest;
-        health.hp = (health.hp - body).max(0.0);
-        health.since_damage_s = 0.0;
-        *hit_cooldown = 1.2;
-        let left = if body > 0.0 { format!("Vida {:.0}", health.hp) } else { format!("Chaleco {:.0}", health.armor) };
-        notice.write(Notice(format!("{left} (daño por {cause})")));
-        info!("daño por {cause}: -{damage:.0}, chaleco {:.0}, vida {:.0}", health.armor, health.hp);
-    } else if health.since_damage_s > 7.0 && health.hp > 0.0 && health.hp < MAX_HEALTH {
-        health.hp = (health.hp + 5.0 * dt).min(MAX_HEALTH);
-    }
-    if health.hp <= 0.0 {
-        // Muerte: reapareces a pie en el arranque, alerta a 0.
-        let at = respawn.map_or_else(|| crate::city::spot(crate::city::current().file.start.at, 0.15), |r| r.0);
-        pt.translation = at + Vec3::Y * city_physics::character::FLOAT_HEIGHT_M;
-        grace.start();
-        if let Some(vel) = vel.as_deref_mut() {
-            vel.0 = Vec3::ZERO;
-        }
-        driving.0 = None;
-        *vis = Visibility::Inherited;
-        commands
-            .entity(pe)
-            .remove::<(RigidBodyDisabled, ColliderDisabled)>();
-        *health = PlayerHealth::default();
+/// Al morir se acaba la búsqueda.
+fn died(mut deaths: MessageReader<PlayerDied>, mut alert: ResMut<Alert>, mut notice: MessageWriter<Notice>) {
+    if deaths.read().count() > 0 {
         alert.0.clear();
-        notice.write(Notice(
-            "Has muerto: reapareces en la plaza, búsqueda terminada".into(),
-        ));
-        info!("jugador muerto: reaparece en ({:.0}, {:.0})", at.x, at.z);
+        notice.write(Notice("Has muerto: reapareces en la plaza, búsqueda terminada".into()));
     }
 }
 
@@ -647,20 +457,5 @@ mod tests {
         assert_eq!(Clock(6.0 * 3600.0 + 23.0 * 60.0).text(), "06:23 am");
         assert_eq!(Clock(12.0 * 3600.0).text(), "12:00 pm");
         assert_eq!(Clock::default().text(), "01:45 pm");
-    }
-
-    #[test]
-    fn the_vest_takes_the_hit_first_except_when_falling() {
-        assert_eq!(split_damage(30.0, 100.0, "disparo"), (30.0, 0.0));
-        assert_eq!(split_damage(30.0, 10.0, "explosión"), (10.0, 20.0));
-        assert_eq!(split_damage(30.0, 100.0, "caída"), (0.0, 30.0));
-    }
-
-    #[test]
-    fn only_real_falls_hurt() {
-        assert_eq!(fall_damage(0.8), 0.0, "bajar de un seto");
-        assert_eq!(fall_damage(4.0), 0.0);
-        assert!((10.0..25.0).contains(&fall_damage(8.0)));
-        assert!(fall_damage(20.0) > 60.0);
     }
 }

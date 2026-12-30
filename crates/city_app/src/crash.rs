@@ -3,6 +3,7 @@
 //! suelta y pasa a ser un coche físico más ligero que el que embiste, que sale
 //! girando y deja seguir. Cuando nadie mira, vuelve al tráfico.
 
+pub use gameplay::cars::{Knocked, restore};
 use crate::blast::{Burning, Wreck};
 use crate::driving::{spec_for, steal_car, Character, StolenCar, VehicleDamage};
 use crate::player::{Driving, MainCamera};
@@ -34,38 +35,6 @@ const KNOCK_MS: f32 = 2.5;
 const KNOCK_PATROL_MS: f32 = 8.0;
 /// Tiempo parado (s) antes de volver al tráfico, si no se le ve.
 const REJOIN_S: f32 = 12.0;
-
-/// Coche del tráfico sacado de su ruta por un choque.
-#[derive(Component, Debug)]
-pub struct Knocked {
-    sim: usize,
-    /// Cota y medidas que tenía en la simulación.
-    y: f32,
-    size: Vec3,
-    patrol: bool,
-    still_s: f32,
-    /// Dirección y velocidad del que viene, hasta que lo toca.
-    coming: Option<Vec3>,
-    /// Lo que queda de [`HEAVY_S`].
-    heavy_s: f32,
-}
-
-impl Knocked {
-    #[cfg(test)]
-    pub fn by(coming: Vec3) -> Self {
-        Self { sim: 0, y: 0.75, size: Vec3::ONE, patrol: false, still_s: 0.0, coming: Some(coming), heavy_s: 0.0 }
-    }
-
-    /// Velocidad del que lo embiste, si aún no lo ha tocado.
-    pub fn blow(&self) -> Vec3 {
-        self.coming.unwrap_or(Vec3::ZERO)
-    }
-}
-
-/// Devuelve al coche golpeado su peso y agarre: al subirse vuelve a ser normal.
-pub fn restore(commands: &mut Commands, e: Entity, spec: VehicleSpec) {
-    commands.entity(e).remove::<Knocked>().insert((spec, Mass(spec.mass_kg)));
-}
 
 pub struct CrashPlugin;
 

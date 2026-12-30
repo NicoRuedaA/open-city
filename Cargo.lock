@@ -2511,6 +2511,7 @@ dependencies = [
  "city_sim",
  "city_stream",
  "city_types",
+ "gameplay",
  "image",
  "rand_chacha",
  "rodio",
@@ -3521,6 +3522,26 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
+]
+
+[[package]]
+name = "gameplay"
+version = "0.1.0"
+dependencies = [
+ "avian3d",
+ "bevy",
+ "car_effects",
+ "city_crosshair",
+ "city_feel",
+ "city_physics",
+ "city_proto",
+ "city_render",
+ "city_sim",
+ "city_stream",
+ "city_types",
+ "rodio",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -6,10 +6,10 @@
 //! simulación y pasa a físico ([`crate::driving::steal_car`]).
 
 use crate::blast::Wreck;
-use crate::drivers::{Carjacked, Manned};
+use crate::cars::{Carjacked, Manned};
 use crate::driving::{spec_for, steal_car, VehicleDamage};
 use crate::player::{CameraMode, Driving, MainCamera, Notice};
-use crate::traffic::{AiCar, Traffic};
+use crate::cars::{AiCar, Traffic};
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::{PlayerCharacter, CAPSULE_RADIUS_M, CAPSULE_SEGMENT_M, FLOAT_HEIGHT_M};
@@ -72,12 +72,12 @@ pub fn enter_exit_vehicle(
     mut commands: Commands,
     mut traffic: Option<ResMut<Traffic>>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
-    vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>, (Has<crate::police::PoliceCar>, Has<crate::roadblock::Barricade>)), (With<Vehicle>, Without<PlayerCharacter>)>,
+    vehicles: Query<(Entity, &Transform, &Collider, &VehicleSpec, Option<&VehicleDamage>, Has<Wreck>, (Has<crate::cars::PoliceCar>, Has<crate::cars::Barricade>)), (With<Vehicle>, Without<PlayerCharacter>)>,
     ai_cars: Query<(Entity, &AiCar, &Transform, &Collider, Option<&crate::driving::Character>), Without<PlayerCharacter>>,
-    knocked: Query<(&Collider, Option<&crate::driving::Character>), With<crate::crash::Knocked>>,
+    knocked: Query<(&Collider, Option<&crate::driving::Character>), With<crate::cars::Knocked>>,
     mut cam: Query<&mut MainCamera>,
     mut notice: MessageWriter<Notice>,
-    (mut crimes, mut jacked, manned): (MessageWriter<crate::wanted::Crime>, MessageWriter<Carjacked>, Query<(), With<Manned>>),
+    (mut crimes, mut jacked, manned): (MessageWriter<crate::crime::Crime>, MessageWriter<Carjacked>, Query<(), With<Manned>>),
 ) {
     if *mode != CameraMode::ThirdPerson || !keys.just_pressed(KeyCode::KeyF) {
         return;
@@ -137,7 +137,7 @@ pub fn enter_exit_vehicle(
         }
     };
     if let Ok((col, who)) = knocked.get(v) {
-        crate::crash::restore(&mut commands, v, who.map_or_else(|| spec_for(col), |c| c.0));
+        crate::cars::restore(&mut commands, v, who.map_or_else(|| spec_for(col), |c| c.0));
     }
     // También de los que un choque ha sacado del tráfico.
     let stolen = stolen || manned.contains(v);
@@ -154,7 +154,7 @@ pub fn enter_exit_vehicle(
     *vis = Visibility::Hidden;
     commands.entity(pe).insert((RigidBodyDisabled, ColliderDisabled));
     if stolen {
-        crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Theft, pos: vt.translation });
+        crimes.write(crate::crime::Crime { kind: crate::crime::CrimeKind::Theft, pos: vt.translation });
     }
     let what = if stolen { "Robado" } else { "Conduciendo" };
     let nitro = if [VehicleSpec::SCOOTER.name, VehicleSpec::TRUCK.name].contains(&name) { "" } else { "Mayús nitro, " };
@@ -185,7 +185,7 @@ pub fn thrown_off(
     mut driving: ResMut<Driving>,
     mut player: Query<(Entity, &mut Transform, &mut Visibility), With<PlayerCharacter>>,
     rides: Query<(&Transform, &VehicleSpec, &LinearVelocity), (With<Vehicle>, Without<PlayerCharacter>)>,
-    health: Option<ResMut<crate::hud::PlayerHealth>>,
+    health: Option<ResMut<crate::health::PlayerHealth>>,
     mut before: Local<Option<(Entity, Vec3)>>,
     mut notice: MessageWriter<Notice>,
 ) {

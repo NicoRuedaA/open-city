@@ -60,3 +60,7 @@ pub fn settle(
         }
     }
 }
+
+/// Pies del jugador al reaparecer tras una detención.
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct RespawnPoint(pub Vec3);

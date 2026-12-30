@@ -41,10 +41,9 @@ use bevy::transform::TransformSystems;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_feel::FloatSpring;
 use city_physics::character::{PlayerCharacter, FLOAT_HEIGHT_M};
-use crate::pedestrian::Pedestrian;
+use crate::persons::Pedestrian;
 use crate::people::PlayerHurt;
-use crate::police_fire::{PoliceFire, DAMAGE, DAMAGE_IN_CAR};
-use crate::rocketbox::RocketboxPed;
+use crate::persons::RocketboxPed;
 use crate::bullet_marks::Impact;
 use city_render::decal::NoMarks;
 use city_render::destruction::{Puff, Scorch, Shockwave};
@@ -139,7 +138,7 @@ impl WeaponKind {
             Self::Sniper => 2.2,
         }
     }
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Self::Launcher => "Lanzamisiles (1)",
             Self::Rifle => "Rifle (2)",
@@ -298,8 +297,8 @@ impl WeaponKind {
 /// objetivos de mano y direcciones en espacio de la raíz visual, con
 /// pesos suavizados de apuntado y de agarre (transición al cambiar).
 /// Muelle del apuntado (peso del arma y transición de cámara).
-pub(crate) const AIM_SPRING_HZ: f32 = 5.0;
-pub(crate) const AIM_SPRING_DAMPING: f32 = 0.7;
+pub const AIM_SPRING_HZ: f32 = 5.0;
+pub const AIM_SPRING_DAMPING: f32 = 0.7;
 
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct GripState {
@@ -352,7 +351,7 @@ impl Default for GripState {
             loose: 0.0,
             carry: None,
             pitch: 0.0,
-            paunch: crate::rocketbox::cast().identities[crate::rocketbox::player_identity()].paunch,
+            paunch: crate::figures::cast().identities[crate::figures::player_identity()].paunch,
             sway: Vec3::ZERO,
             tip: Vec3::ZERO,
             demo: grip_demo().is_some(),
@@ -365,12 +364,12 @@ impl Default for GripState {
 
 impl GripState {
     /// Peso de apuntado ya suavizado por el muelle (0 a 1).
-    pub(crate) fn aim_weight(&self) -> f32 {
+    pub fn aim_weight(&self) -> f32 {
         self.aim_spring.value.clamp(0.0, 1.0)
     }
 
-    #[cfg(test)]
-    pub(crate) fn test_with_aim(aim: f32) -> Self {
+    /// Para las pruebas.
+    pub fn test_with_aim(aim: f32) -> Self {
         Self {
             aim_spring: FloatSpring::new(aim),
             ..Self::default()
@@ -506,10 +505,10 @@ impl Default for Ammo {
 }
 
 #[derive(Component)]
-pub(crate) struct WeaponGroup(WeaponKind);
+pub struct WeaponGroup(WeaponKind);
 
 #[derive(Component)]
-struct Projectile {
+pub struct Projectile {
     kind: WeaponKind,
     /// Llama del misil (hija), para el parpadeo en vuelo.
     flame: Option<Entity>,
@@ -568,7 +567,7 @@ impl SparkAssets {
 
     /// Chispas de una bala contra el metal.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn throw(&mut self, commands: &mut Commands, assets: &AssetServer, materials: &mut Assets<StandardMaterial>, rng: &mut FxRng, count: u32, at: Vec3, out: Vec3) {
+    pub fn throw(&mut self, commands: &mut Commands, assets: &AssetServer, materials: &mut Assets<StandardMaterial>, rng: &mut FxRng, count: u32, at: Vec3, out: Vec3) {
         let (mesh, mats) = self.get(|| assets.add(Cuboid::new(1.0, 1.0, 1.0).into()), materials);
         for _ in 0..count {
             let vel = (out + rng.dir() * 0.75).normalize_or(out) * rng.range(2.5, 8.0);
@@ -586,13 +585,13 @@ impl SparkAssets {
 }
 
 /// RNG determinista pequeño para el FX (misma explosión, mismo aspecto).
-pub(crate) struct FxRng(u32);
+pub struct FxRng(u32);
 impl FxRng {
-    pub(crate) fn at(p: Vec3) -> Self {
+    pub fn at(p: Vec3) -> Self {
         Self(((p.x * 311.0) as i32 ^ (p.y * 733.0) as i32 ^ (p.z * 97.0) as i32) as u32 | 1)
     }
 
-    pub(crate) fn f32(&mut self) -> f32 {
+    pub fn f32(&mut self) -> f32 {
         let mut x = if self.0 == 0 { 0x9e37_79b9 } else { self.0 };
         x ^= x << 13;
         x ^= x >> 17;
@@ -600,14 +599,14 @@ impl FxRng {
         self.0 = x;
         (x >> 8) as f32 / (1 << 24) as f32
     }
-    pub(crate) fn range(&mut self, lo: f32, hi: f32) -> f32 {
+    pub fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.f32()
     }
-    pub(crate) fn u32(&mut self) -> u32 {
+    pub fn u32(&mut self) -> u32 {
         let _ = self.f32();
         self.0
     }
-    pub(crate) fn dir(&mut self) -> Vec3 {
+    pub fn dir(&mut self) -> Vec3 {
         Vec3::new(
             self.range(-1.0, 1.0),
             self.range(-0.35, 1.0),
@@ -642,7 +641,6 @@ impl Plugin for WeaponPlugin {
                     attach_weapons,
                     update_aiming,
                     fire,
-                    crate::police_fire::open_fire.run_if(crate::diag::ia_encendida),
                     step_projectiles.in_set(ExplosionSet),
                     // Antes de que el golpe rompa lo que toca.
                     crate::bullet_marks::mark.in_set(ExplosionSet),
@@ -650,7 +648,7 @@ impl Plugin for WeaponPlugin {
                     demo_stats,
                 )
                     .chain()
-                    .run_if(crate::hud::not_paused),
+                    .run_if(crate::game::not_paused),
             )
             // IK de brazos y curl de dedos: después de que la animación
             // escriba los huesos y antes de propagar transformaciones.
@@ -731,7 +729,7 @@ fn attach_weapons(
     }
 }
 
-pub(crate) fn update_aiming(
+pub fn update_aiming(
     time: Res<Time>,
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -810,7 +808,7 @@ pub(crate) fn update_aiming(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fire(
+pub fn fire(
     mut demo_fired: Local<bool>,
     mut cooldown: Local<f32>,
     time: Res<Time>,
@@ -823,9 +821,9 @@ fn fire(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player: Query<(Entity, &Transform), With<PlayerCharacter>>,
     cam: Query<&Transform, With<MainCamera>>,
-    (grip, cue, bloom): (Res<GripState>, Option<Res<crate::film::FireCue>>, Option<Res<crate::feel::FeelBloom>>),
+    (grip, cue, bloom, scripted): (Res<GripState>, Option<Res<crate::game::FireCue>>, Option<Res<crate::feel::FeelBloom>>, Option<Res<crate::game::Scripted>>),
     mut ammo: ResMut<Ammo>,
-    (mut crimes, mut shots, mut notice): (MessageWriter<crate::wanted::Crime>, MessageWriter<ShotFired>, MessageWriter<Notice>),
+    (mut crimes, mut shots, mut notice): (MessageWriter<crate::crime::Crime>, MessageWriter<ShotFired>, MessageWriter<Notice>),
     people: Query<(&Transform, Option<&Pedestrian>), Or<(With<Pedestrian>, With<RocketboxPed>)>>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
@@ -838,7 +836,7 @@ fn fire(
         .is_ok_and(|c| c.grab_mode != CursorGrabMode::None);
     if !aiming.0
         || *cooldown > 0.0
-        || !(demo_fire || ((grabbed || crate::prueba_personas::activa()) && mouse.just_pressed(MouseButton::Left)))
+        || !(demo_fire || ((grabbed || scripted.is_some()) && mouse.just_pressed(MouseButton::Left)))
     {
         return;
     }
@@ -993,7 +991,7 @@ fn fire(
     }
     spawn_muzzle_fx(&mut commands, origin, dir, kind);
     shots.write(ShotFired { kind, from: None });
-    crimes.write(crate::wanted::Crime { kind: crate::wanted::CrimeKind::Shot, pos: pt.translation });
+    crimes.write(crate::crime::Crime { kind: crate::crime::CrimeKind::Shot, pos: pt.translation });
 }
 
 /// Fogonazo de boca (rifle/pistola) y rebufo trasero (lanzamisiles):
@@ -1110,7 +1108,7 @@ pub fn spawn_police_bullet(commands: &mut Commands, (mesh, material): &(Handle<M
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn step_projectiles(
+pub fn step_projectiles(
     time: Res<Time>,
     spatial: SpatialQuery,
     mut commands: Commands,
@@ -1180,7 +1178,7 @@ fn step_projectiles(
             }
         }
         let next = from + step;
-        let floor = crate::city::ground(next) + 0.16;
+        let floor = crate::ground::ground(next) + 0.16;
         if hit.is_none() && next.y <= floor {
             hit = Some(next.with_y(floor));
         }
@@ -1225,10 +1223,10 @@ fn step_projectiles(
                         &SpatialQueryFilter::from_excluded_entities([e]),
                     )
                 })
-                .map_or(crate::city::ground(scorch_xz), |h| pos.y + 6.0 - h.distance);
+                .map_or(crate::ground::ground(scorch_xz), |h| pos.y + 6.0 - h.distance);
             // Solo si el rayo llega al suelo de verdad: sobre un balcón
             // o escombro quedaba una mancha flotando a media altura.
-            if ground_y < crate::city::ground(scorch_xz) + 0.6 {
+            if ground_y < crate::ground::ground(scorch_xz) + 0.6 {
                 commands.spawn((
                     Name::new("quemado en el suelo"),
                     Scorch {
@@ -1239,7 +1237,7 @@ fn step_projectiles(
                         color: [0.035, 0.030, 0.026],
                     },
                     Transform::from_xyz(scorch_xz.x, ground_y + 0.03, scorch_xz.z)
-                        .with_rotation(crate::city::tilt(scorch_xz) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                        .with_rotation(crate::ground::tilt(scorch_xz) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                     Visibility::default(),
                 ));
             }
@@ -1292,7 +1290,7 @@ fn step_projectiles(
 /// humo oscuro que sube escalonada y se disipa en ~2 s, polvo radial y
 /// anillo de onda por el suelo. Sin esfera-sol y sin humo permanente:
 /// a los 4 s no queda nada en el aire.
-pub(crate) fn spawn_blast_fx(
+pub fn spawn_blast_fx(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
@@ -1431,8 +1429,8 @@ pub(crate) fn spawn_blast_fx(
     for (delay, life, radius, alpha) in [(0.0, 0.9, 16.0, 0.72), (0.14, 1.05, 12.0, 0.5)] {
         commands.spawn((
             Shockwave::new(delay, life, radius, alpha, [0.60, 0.52, 0.42]),
-            Transform::from_translation(crate::city::on_ground(pos, 0.14))
-                .with_rotation(crate::city::tilt(pos) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            Transform::from_translation(crate::ground::on_ground(pos, 0.14))
+                .with_rotation(crate::ground::tilt(pos) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
             Visibility::default(),
         ));
     }
@@ -1441,7 +1439,7 @@ pub(crate) fn spawn_blast_fx(
         let a = i as f32 / 18.0 * std::f32::consts::TAU + rng.range(-0.14, 0.14);
         let dir = Vec3::new(a.cos(), 0.0, a.sin());
         let (mut puff, tf) = Puff::dust(
-            crate::city::on_ground(pos + dir * 0.9, 0.5),
+            crate::ground::on_ground(pos + dir * 0.9, 0.5),
             dir * rng.range(4.5, 7.5) + Vec3::Y * 0.35,
             rng.range(1.6, 2.4),
             [0.68, 0.59, 0.48],
@@ -1509,7 +1507,7 @@ fn step_fx(
         spark.vel.y -= 9.8 * dt;
         spark.vel *= (-0.9 * dt).exp();
         t.translation += spark.vel * dt;
-        let floor = crate::city::ground(t.translation) + 0.03;
+        let floor = crate::ground::ground(t.translation) + 0.03;
         if t.translation.y < floor {
             t.translation.y = floor;
             spark.vel *= Vec3::new(0.6, -0.35, 0.6);
@@ -1715,7 +1713,7 @@ fn carried(grip: &mut GripState, body: &Body, run: f32, dt: f32) -> (Vec3, Quat)
 fn apply_grips(
     mut grip: ResMut<GripState>,
     driving: Res<Driving>,
-    visual: Query<(Entity, &crate::rocketbox::RocketboxAvatar), With<PlayerVisualRoot>>,
+    visual: Query<(Entity, &crate::figures::RocketboxAvatar), With<PlayerVisualRoot>>,
     weapons: Query<(Entity, &WeaponGroup)>,
     children: Query<&Children>,
     names: Query<&Name>,
@@ -1796,7 +1794,7 @@ impl Sidearm {
         let grip = GripState { kind: WeaponKind::Pistol, aim_spring: FloatSpring::new(0.0), grip_weight: 0.0, grips: [Vec3::ZERO; 2], hand_dirs: [Vec3::NEG_Z; 2], hand_ups: [Vec3::Y; 2], loose: 0.0, carry: None, pitch: 0.0, paunch, sway: Vec3::ZERO, tip: Vec3::ZERO, demo: false, unarmed: false, stowed: false, open: false };
         Self { drawn: false, aim: false, pitch: 0.0, recoil: 0.0, feet_y, grip, group: None }
     }
-    #[cfg(test)]
+    /// Para las pruebas.
     pub fn aiming(feet_y: f32) -> Self {
         let mut arm = Self::new(feet_y, 0.0);
         (arm.drawn, arm.aim) = (true, true);
@@ -1823,7 +1821,7 @@ fn hold_sidearms(
     time: Res<Time>,
     mut commands: Commands,
     assets: Option<Res<AssetServer>>,
-    mut agents: Query<(Entity, &mut Sidearm, Option<&crate::rocketbox::RocketboxAvatar>, Has<crate::driving::KnockedDown>), Without<PlayerVisualRoot>>,
+    mut agents: Query<(Entity, &mut Sidearm, Option<&crate::figures::RocketboxAvatar>, Has<crate::driving::KnockedDown>), Without<PlayerVisualRoot>>,
     children: Query<&Children>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
@@ -1882,7 +1880,7 @@ fn hold_sidearms(
 /// Lleva las dos manos a sitios fijos, como el aro de un volante. De cada una,
 /// la derecha primero: el sitio, hacia dónde van los nudillos y hacia dónde
 /// queda el índice, vistos desde la raíz del modelo.
-pub(crate) fn hold_fixed(
+pub fn hold_fixed(
     root: Entity,
     hands: [[Vec3; 3]; 2],
     paunch: f32,
@@ -1902,13 +1900,13 @@ pub(crate) fn hold_fixed(
 }
 
 /// Sitio, dirección de los nudillos y dirección del índice de cada mano (la derecha primero).
-pub(crate) type Hands = [[Vec3; 3]; 2];
+pub type Hands = [[Vec3; 3]; 2];
 
 /// Mueve los brazos de quien sea sobre la postura animada: puños, manos arriba. `chest` es lo que
 /// gira el pecho hacia un lado y lo que se echa atrás (rad); `hands` recibe el punto medio entre
 /// los hombros, con la persona mirando a −Z y los pies en el origen.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn move_arms(
+pub fn move_arms(
     root: Entity,
     base: (f32, Quat),
     hands: impl Fn(Vec3) -> Hands,
@@ -2295,5 +2293,32 @@ mod tests {
             bought.mag[WeaponKind::Sniper.index()] + bought.reserve[WeaponKind::Sniper.index()],
             15
         );
+    }
+}
+
+/// Vida que quita cada bala; dentro de un coche la chapa para casi todo.
+pub const DAMAGE: f32 = 8.0;
+
+pub const DAMAGE_IN_CAR: f32 = 3.0;
+
+/// Tiros hechos y acertados, para las pruebas.
+#[derive(Resource, Debug, Default, Clone, Copy)]
+pub struct PoliceFire {
+    pub shots: u32,
+    pub hits: u32,
+    pub last: Option<(Vec3, Vec3)>,
+    pub wait_s: f32,
+    pub seed: u32,
+}
+
+impl PoliceFire {
+    /// Boca del arma y dirección de la bala que acaba de salir (para las fotos de prueba).
+    pub fn just_shot(&self) -> Option<(Vec3, Vec3)> {
+        self.last
+    }
+    /// Número entre 0 y 1; misma partida, mismos números.
+    pub fn roll(&mut self) -> f32 {
+        self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.seed >> 8) as f32 / (1 << 24) as f32
     }
 }

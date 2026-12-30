@@ -21,10 +21,10 @@ use city_feel::{
 };
 use city_render::rifle_scope::RifleScope;
 
-use crate::hud::{Paused, is_paused};
-use crate::menu::Menu;
+use crate::game::{Paused, is_paused};
+use crate::game::MenuOpen;
 use crate::player::{CameraMode, Driving, MainCamera};
-use crate::quality::Quality;
+use crate::settings::Quality;
 use crate::settings::Settings;
 use crate::weapon::{Aiming, GripState, ShotFired, WeaponKind};
 
@@ -92,14 +92,14 @@ fn quality_tier(q: Option<Quality>) -> u32 {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn update_scope(
+pub fn update_scope(
     time: Res<Time<Real>>,
     mut view: ResMut<ScopeView>,
     aiming: Option<Res<Aiming>>,
     grip: Option<Res<GripState>>,
     driving: Option<Res<Driving>>,
     mode: Option<Res<CameraMode>>,
-    menu: Option<Res<Menu>>,
+    menu: Option<Res<MenuOpen>>,
     paused: Option<Res<Paused>>,
     mut wheel: MessageReader<MouseWheel>,
     mut shots: MessageReader<ShotFired>,
@@ -145,7 +145,7 @@ pub(crate) fn update_scope(
 
     let aiming_now = aiming.as_ref().is_some_and(|a| a.0);
     let has_firearm = grip.as_ref().is_some_and(|g| !g.unarmed && !g.stowed);
-    let modal = is_paused(&paused) || menu.as_ref().is_some_and(|m| m.is_open());
+    let modal = is_paused(&paused) || menu.as_ref().is_some_and(|m| m.0);
     let scoped = should_be_scoped(local_view, false, false, modal, has_firearm, spec.uses_scope, aiming_now);
 
     // Zoom variable con la rueda solo con la mira abierta.

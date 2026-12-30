@@ -3,13 +3,14 @@
 //! acera, y si le das un golpe fuerte se baja él. Lo que hace después lo dice su carácter
 //! (`crate::grudge`).
 
+pub use gameplay::cars::{Carjacked, AtWheel, Manned};
 use crate::blast::{Burning, Wreck};
 use crate::crash::Knocked;
 use crate::driving::KnockedDown;
 use crate::grudge::{temper, Grudge, Temper};
 use crate::pedestrian::{Busy, Pedestrian, Task, HALF_HEIGHT, WALK_SPEED};
 use crate::player::{Driving, MainCamera};
-use crate::rocketbox::{civilian_identity, RocketboxAvatar};
+use crate::rocketbox::{RocketboxAvatar};
 use crate::sound::{Clip, SoundBank};
 use crate::traffic::{unseen, AiCar, Traffic};
 use crate::voices::{Line, Say};
@@ -32,28 +33,6 @@ const GONE_S: f32 = 25.0;
 const CLIMB_OUT_S: f32 = 1.4;
 /// Lo que aguanta parado detrás del jugador antes de pitar (s).
 const PATIENCE_S: f32 = 1.6;
-
-/// Lleva a alguien al volante; la semilla dice quién es.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Manned(pub u64);
-
-impl Manned {
-    pub fn identity(self) -> usize {
-        civilian_identity(self.0 as usize)
-    }
-}
-
-/// Le han quitado el coche a su conductor.
-#[derive(Message, Debug, Clone, Copy)]
-pub struct Carjacked {
-    pub car: Entity,
-}
-
-/// Modelo de quien va sentado en `car`.
-#[derive(Component, Debug)]
-pub struct AtWheel {
-    pub car: Entity,
-}
 
 /// Se ha quedado sin coche: cuando no se le vea, desaparece.
 #[derive(Component, Debug, Default)]

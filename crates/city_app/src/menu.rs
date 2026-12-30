@@ -24,6 +24,7 @@ use crate::sound::SoundBank;
 use avian3d::prelude::{Physics, PhysicsTime};
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
+use gameplay::game::MenuOpen;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_crosshair::ReticleColors;
 use city_stream::{ActiveChunks, LayerTagged, LoadedParcels, ParcelCatalog, ParcelLayerRoot};
@@ -198,6 +199,7 @@ impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Menu>()
             .init_resource::<Paused>()
+            .init_resource::<MenuOpen>()
             .add_message::<crate::menu_view::Clicked>()
             .add_plugins(crate::menu_view::MenuViewPlugin)
             .add_systems(PreStartup, open_first)
@@ -454,7 +456,7 @@ fn slide(value: f32, change: Change, size: f32, range: RangeInclusive<f32>) -> f
 /// Para y suelta el tiempo y el ratón cuando se abre o se cierra el menú.
 fn freeze(
     menu: Res<Menu>,
-    mut paused: ResMut<Paused>,
+    (mut paused, mut open): (ResMut<Paused>, ResMut<MenuOpen>),
     mut was_open: Local<bool>,
     mut virtual_time: ResMut<Time<Virtual>>,
     mut physics_time: ResMut<Time<Physics>>,
@@ -472,6 +474,7 @@ fn freeze(
         }
         info!("{}", if stop { "menú abierto: juego parado" } else { "juego en marcha" });
     }
+    open.0 = menu.is_open();
     if *was_open != menu.is_open() {
         *was_open = menu.is_open();
         if let Ok(mut c) = cursor.single_mut() {

@@ -9,6 +9,7 @@
 //!
 //! `OC_TURISTA=1` entra directo, sin pantalla de inicio.
 
+pub use gameplay::game::{Tourist, playing};
 use crate::hud::{GameplayHud, PlayerHealth};
 use crate::marker::Blip;
 use crate::menu::{Menu, MenuInputSet, GLOBAL_KEYS};
@@ -16,15 +17,6 @@ use crate::minigames::Minigame;
 use crate::weapon::GripState;
 use crate::witness::Alert;
 use bevy::prelude::*;
-
-/// Presente mientras se pasea.
-#[derive(Resource, Debug, Default)]
-pub struct Tourist;
-
-/// Condición para lo que un turista no tiene.
-pub fn playing(tourist: Option<Res<Tourist>>) -> bool {
-    tourist.is_none()
-}
 
 /// Andar, abrir, cámara libre (con Q y E para bajar y subir) y pausa.
 const KEYS: [KeyCode; 16] = [

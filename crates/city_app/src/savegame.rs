@@ -10,6 +10,7 @@
 //! a pie junto al coche. No se guardan el mobiliario urbano roto, el tráfico, la gente, los
 //! impactos de bala ni el encargo en marcha.
 
+pub use gameplay::game::{LoadGameRequest};
 use crate::blast::Wreck;
 use crate::driving::VehicleDamage;
 use crate::hud::{Clock, PlayerHealth, Wallet, MAX_ARMOR, MAX_HEALTH};
@@ -34,8 +35,6 @@ use std::collections::BTreeMap;
 /// Petición de guardar o cargar, además de F5 y F9.
 #[derive(Message, Debug, Clone, Copy)]
 pub struct SaveGameRequest;
-#[derive(Message, Debug, Clone, Copy)]
-pub struct LoadGameRequest;
 
 /// Cómo ha acabado una petición, para los menús.
 #[derive(Message, Debug, Clone, PartialEq, Eq)]

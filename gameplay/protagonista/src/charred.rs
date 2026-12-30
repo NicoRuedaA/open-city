@@ -27,7 +27,7 @@ pub struct CharredPlugin;
 
 impl Plugin for CharredPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (blacken, smoke, wash).chain().run_if(crate::hud::not_paused));
+        app.add_systems(Update, (blacken, smoke, wash).chain().run_if(crate::game::not_paused));
     }
 }
 

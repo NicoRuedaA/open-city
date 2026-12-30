@@ -5,9 +5,9 @@
 //! les hace una bala, un coche o un cascote. La explosión está en `blast.rs`.
 
 use crate::driving::KnockedDown;
-use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
+use crate::persons::{Pedestrian, HALF_HEIGHT};
 use crate::player::Driving;
-use crate::rocketbox::RocketboxPed;
+use crate::persons::RocketboxPed;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use city_physics::character::PlayerCharacter;
@@ -91,7 +91,7 @@ pub struct PeoplePlugin;
 impl Plugin for PeoplePlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<PlayerHurt>()
-            .add_systems(Update, rubble_hits_people.run_if(crate::hud::not_paused));
+            .add_systems(Update, rubble_hits_people.run_if(crate::game::not_paused));
     }
 }
 
@@ -106,7 +106,7 @@ fn rubble_hits_people(
         (&Transform, &LinearVelocity, &Collider, Option<&Debris>, Option<&Mass>),
         (Or<(With<Debris>, With<FallingPiece>, With<Breakable>)>, Without<Sleeping>, Without<RigidBodyDisabled>),
     >,
-    mut people: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Has<KnockedDown>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<crate::pedestrian::Stunt>)>,
+    mut people: Query<(Entity, &Transform, &mut Vida, Option<&mut Pedestrian>, Has<KnockedDown>), (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<crate::persons::Stunt>)>,
     player: Query<&Transform, With<PlayerCharacter>>,
     mut hurt: MessageWriter<PlayerHurt>,
     mut wait: Local<HashMap<Entity, f32>>,

@@ -42,7 +42,7 @@ impl Plugin for BoostPlugin {
             .init_resource::<SlowMotion>()
             .init_resource::<HandlingStyle>()
             .add_systems(Startup, (spawn_gauges, starting_style))
-            .add_systems(Update, ((switch_style, slow_motion, announce).run_if(crate::hud::not_paused), show_gauges).chain())
+            .add_systems(Update, ((switch_style, slow_motion, announce).run_if(crate::game::not_paused), show_gauges).chain())
             // Con el coche y la cámara ya en su sitio de este fotograma.
             .add_systems(PostUpdate, edge_blur.before(TransformSystems::Propagate));
     }

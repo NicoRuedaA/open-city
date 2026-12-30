@@ -22,6 +22,7 @@
 //! peatones. Agacharse es un aplastado vertical del avatar (no hay clip de
 //! agachado en Rocketbox).
 
+pub use gameplay::persons::{HALF_HEIGHT, WALK_SPEED, CROUCH_S, PANIC_S, VEHICLE_CLEARANCE_M, Witnessing, Task, Pedestrian, Panic, Launched, Stunt};
 use crate::driving::KnockedDown;
 use crate::player::Driving;
 use crate::rocketbox::RocketboxPed;
@@ -47,8 +48,6 @@ use std::sync::Mutex;
 
 /// Agente peatonal (m): radio 0,3, altura 1,7, escalón 0,2 (decisión 2.29).
 pub const AGENT: NavAgent = NavAgent { radius: 0.3, height: 1.7, max_climb: 0.2 };
-/// Velocidad de paseo (m/s). Valor provisional.
-pub const WALK_SPEED: f32 = 1.3;
 /// Espera ante una puerta cerrada mientras se abre (s). Valor provisional de presentación.
 pub const DOOR_OPEN_WAIT_S: f32 = 0.5;
 /// Velocidad de huida de un civil en pánico (m/s). Provisional.
@@ -58,17 +57,12 @@ pub const PANIC_RUN_SPEED: f32 = 3.6;
 const SHOT_PANIC_RADIUS_M: f32 = 45.0;
 const EXPLOSION_PANIC_RADIUS_M: f32 = 70.0;
 const RUNOVER_PANIC_RADIUS_M: f32 = 28.0;
-const CROUCH_S: f32 = 1.4;
 /// Alto que queda agachado, frente a de pie: es lo que se puede tocar o acertar.
 const CROUCH_HEIGHT: f32 = 0.6;
-/// Tiempo en pánico tras la última amenaza (s); luego se calma.
-const PANIC_S: f32 = 12.0;
 /// Lo más lejos de su recorrido que huye la multitud, y a qué distancia del
 /// peligro se para (m).
 const CROWD_FLEE_M: f32 = 60.0;
 const SAFE_M: f32 = 50.0;
-/// Margen lateral al rodear un vehículo (m) sobre su semiancho.
-pub const VEHICLE_CLEARANCE_M: f32 = 0.35;
 
 #[derive(Resource, Clone, Copy)]
 pub struct PedestrianConfig {
@@ -392,167 +386,6 @@ pub fn run_worker(
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Witnessing {
-    pub event: u64,
-    pub pos: [f32; 3],
-    pub report_in_s: f32,
-}
-
-/// Qué hace el agente al terminar cada ruta.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Task {
-    /// Pasea: destino al azar (peatones).
-    Wander,
-    /// Busca alrededor de `center` (policía). `first`: la próxima ruta va directa a la zona.
-    Search { center: [f32; 3], radius_m: f32, first: bool },
-    /// Se retira a una acera (una sola ruta); al llegar queda inactivo (`done`) para que lo retiren.
-    Leave { sent: bool },
-    /// Vuelve a `to` (una sola ruta; agentes que suben a su coche); al llegar queda inactivo.
-    Return { to: [f32; 3], sent: bool },
-}
-
-#[derive(Component, Debug)]
-pub struct Pedestrian {
-    pub route: Vec<[f32; 3]>,
-    pub parcels: Vec<ParcelId>,
-    /// Cruces de puerta de la ruta (`DistrictRoute::doors`).
-    pub doors: Vec<(usize, ParcelId, u32)>,
-    /// Puerta que sujeta abierta y punto de la ruta en el que la suelta.
-    pub holding: Option<(ParcelId, u32, usize)>,
-    /// Espera ante una puerta que se está abriendo (s).
-    pub door_wait_s: f32,
-    /// Testigo de un evento: parado mirándolo hasta que avisa (`crate::witness`).
-    pub witness: Option<Witnessing>,
-    pub task: Task,
-    /// Velocidad (m/s).
-    pub speed: f32,
-    /// Retirada terminada (`Task::Leave`).
-    pub done: bool,
-    pub next: usize,
-    /// Esperando ruta del hilo de navegación.
-    pub pending: bool,
-    /// Aún no ha aparecido (sin posición).
-    pub placed: bool,
-    pub rest_s: f32,
-    seed: u64,
-}
-
-impl Pedestrian {
-    /// Tiene camino por delante.
-    pub fn moving(&self) -> bool {
-        !self.pending && self.next < self.route.len()
-    }
-
-    /// Agente sin colocar, a la espera de su primera ruta.
-    pub fn new(seed: u64, task: Task, speed: f32) -> Self {
-        Self {
-            route: Vec::new(),
-            parcels: Vec::new(),
-            doors: Vec::new(),
-            holding: None,
-            door_wait_s: 0.0,
-            witness: None,
-            task,
-            speed,
-            done: false,
-            next: 0,
-            pending: true,
-            placed: false,
-            rest_s: 0.0,
-            seed,
-        }
-    }
-
-    /// Petición de ruta según la tarea, desde `from` (o sin colocar). `None`: retirada terminada.
-    pub fn request(&mut self, ped: Entity, from: Option<[f32; 3]>) -> Option<NavRequest> {
-        let seed = self.next_seed();
-        match &mut self.task {
-            Task::Wander => Some(NavRequest::Wander { ped, from, seed }),
-            Task::Search { center, radius_m, first } => {
-                let r = NavRequest::Search { ped, from, center: *center, radius_m: *radius_m, first: *first, seed };
-                *first = false;
-                Some(r)
-            }
-            Task::Leave { sent: true } => None,
-            Task::Leave { sent } => {
-                *sent = true;
-                from.map(|from| NavRequest::ToStreet { ped, from, seed })
-            }
-            Task::Return { sent: true, .. } => None,
-            Task::Return { to, sent } => {
-                *sent = true;
-                from.map(|from| NavRequest::To { ped, from, to: *to })
-            }
-        }
-    }
-
-    fn next_seed(&mut self) -> u64 {
-        // SplitMix64 (Steele, Lea y Flood, 2014): semillas distintas por petición.
-        self.seed = self.seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.seed;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-}
-
-/// Civil en pánico: se agacha si la amenaza está muy cerca y huye
-/// alejándose de ella; al agotarse `t` sin nuevas amenazas se calma.
-/// Vale para peatones del distrito ([`Pedestrian`] `Wander`) y para la
-/// multitud de la plaza ([`RocketboxPed`]).
-#[derive(Component, Debug)]
-pub struct Panic {
-    /// Posición de la amenaza de la que huye.
-    pub threat: Vec3,
-    /// Tiempo que queda en pánico (s).
-    pub t: f32,
-    /// Tiempo que queda agachado (s).
-    pub crouch_s: f32,
-    /// Velocidad a restaurar al calmarse (distrito).
-    orig_speed: f32,
-    /// Aplastado vertical actual (1 = de pie).
-    squash: f32,
-    /// Amenaza para la que ya se pidió ruta de huida (distrito).
-    flee_sent_for: Option<Vec3>,
-    repath_in: f32,
-    /// Rumbo para rodear un muro (multitud de la plaza).
-    steer: Option<Vec3>,
-    steer_in: f32,
-    /// No tiene por dónde huir (multitud de la plaza).
-    cornered: bool,
-}
-
-impl Panic {
-    /// Encogido en el sitio: con el primer susto o acorralado.
-    pub fn crouching(&self) -> bool {
-        self.t > 0.0 && (self.crouch_s > 0.0 || self.cornered)
-    }
-
-    /// Lo vuelve a poner de pie, por si estaba encogido.
-    pub fn stand(&self, t: &mut Transform, feet_origin: bool) {
-        t.scale.y = 1.0;
-        if !feet_origin {
-            t.translation.y += HALF_HEIGHT * (1.0 - self.squash);
-        }
-    }
-
-    pub(crate) fn new(threat: Vec3, crouch: bool, orig_speed: f32) -> Self {
-        Self {
-            threat,
-            t: PANIC_S,
-            crouch_s: if crouch { CROUCH_S } else { 0.0 },
-            orig_speed: if orig_speed > 2.0 { WALK_SPEED } else { orig_speed },
-            squash: 1.0,
-            flee_sent_for: None,
-            repath_in: 0.0,
-            steer: None,
-            steer_in: 0.0,
-            cornered: false,
-        }
-    }
-}
-
 /// Dirección horizontal de huida: de la amenaza hacia `from`, con una
 /// desviación lateral por semilla para que la multitud no huya en fila.
 pub fn away_dir(from: Vec3, threat: Vec3, seed: u64) -> Vec3 {
@@ -626,6 +459,36 @@ fn collect_capsules(
             vehicle_capsule(t, l, w)
         })
         .collect()
+}
+
+/// Quien pide por dónde ir.
+pub trait AsksWay {
+    fn request(&mut self, ped: Entity, from: Option<[f32; 3]>) -> Option<NavRequest>;
+}
+
+impl AsksWay for Pedestrian {
+    /// Petición de ruta según la tarea, desde `from` (o sin colocar). `None`: retirada terminada.
+    fn request(&mut self, ped: Entity, from: Option<[f32; 3]>) -> Option<NavRequest> {
+        let seed = self.next_seed();
+        match &mut self.task {
+            Task::Wander => Some(NavRequest::Wander { ped, from, seed }),
+            Task::Search { center, radius_m, first } => {
+                let r = NavRequest::Search { ped, from, center: *center, radius_m: *radius_m, first: *first, seed };
+                *first = false;
+                Some(r)
+            }
+            Task::Leave { sent: true } => None,
+            Task::Leave { sent } => {
+                *sent = true;
+                from.map(|from| NavRequest::ToStreet { ped, from, seed })
+            }
+            Task::Return { sent: true, .. } => None,
+            Task::Return { to, sent } => {
+                *sent = true;
+                from.map(|from| NavRequest::To { ped, from, to: *to })
+            }
+        }
+    }
 }
 
 pub struct PedestrianPlugin;
@@ -743,8 +606,6 @@ fn sync_world_state(
         }
     }
 }
-
-pub const HALF_HEIGHT: f32 = 0.85;
 
 pub fn foot(t: &Transform) -> [f32; 3] {
     [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z]
@@ -917,19 +778,6 @@ pub struct Busy;
 /// No se asusta de nada. Solo al rodar (`OC_AURA=impasible`): los del combate de aura.
 #[derive(Component, Debug)]
 pub struct Fearless;
-
-/// Al primer estallido sale volando a esta velocidad (m/s) y dando vueltas, le llegue como le llegue la onda. Solo al
-/// rodar (`OC_AURA=voladores`).
-#[derive(Component, Debug)]
-pub struct Launched {
-    pub vel: Vec3,
-    /// Volteretas (rad/s).
-    pub spin: Vec3,
-}
-
-/// No le pasa nada. Solo al rodar (`OC_AURA=impasible`): los del combate de aura y su corro.
-#[derive(Component, Debug)]
-pub struct Stunt;
 
 /// Paso de huida de la multitud de la plaza sobre su desplazamiento
 /// `flee`: agachado no se mueve; corriendo, compensa el decaimiento

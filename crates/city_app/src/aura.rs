@@ -28,7 +28,7 @@ use city_render::aura::AuraMaterial;
 use std::collections::HashMap;
 
 /// Los que combaten, por su carpeta de `assets/npcs`.
-pub const KID: &str = "Chaval_67";
+pub use gameplay::figures::KID;
 pub const FURRY: &str = "Aqua_Paws";
 /// De cada uno al centro (m).
 const APART_M: f32 = 1.45;
@@ -71,6 +71,7 @@ pub(crate) const CYAN: Color = Color::srgb(0.10, 0.80, 1.0);
 
 /// Los dos contrincantes. Sirve de índice.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[require(gameplay::persons::Untouchable)]
 pub enum Fighter {
     Kid,
     Furry,
@@ -724,5 +725,42 @@ mod tests {
             assert!(places.iter().skip(i + 1).all(|other| other.distance(*at) > 1.2));
             assert!(Fighter::BOTH.iter().all(|who| who.place().distance(*at) > 2.0));
         }
+    }
+
+    /// Los del combate de aura reciben lo mismo que cualquiera de la plaza.
+    #[test]
+    fn aura_fighters_are_hurt_like_anyone_else() {
+        use crate::blast::{hit_people, setup_people};
+        use crate::driving::KnockedDown;
+        use crate::wanted::Crime;
+        use crate::weapon::{BulletHit, Explosion};
+        use avian3d::prelude::PhysicsPlugins;
+        use city_render::breakable::Vida;
+        let hurt = |who: Option<Fighter>, zone: f32| {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()))
+                .init_resource::<crate::config::DestructionConfig>()
+                .add_message::<Explosion>()
+                .add_message::<BulletHit>()
+                .add_message::<Crime>()
+                .add_systems(Update, (setup_people, hit_people).chain());
+            app.finish();
+            let e = app.world_mut().spawn((RocketboxPed::standing(), Transform::default())).id();
+            if let Some(who) = who {
+                app.world_mut().entity_mut(e).insert(who);
+            }
+            app.update();
+            app.world_mut().write_message(BulletHit { pos: Vec3::Y, dir: Vec3::X, target: Some(e), damage: 10.0, zone });
+            app.update();
+            app.update();
+            let vida = app.world().get::<Vida>(e).unwrap();
+            assert!(vida.hp < vida.max);
+            (vida.hp, app.world().entity(e).contains::<KnockedDown>())
+        };
+        for zone in [1.0, 4.0] {
+            let usual = hurt(None, zone);
+            assert!(Fighter::BOTH.into_iter().all(|who| hurt(Some(who), zone) == usual));
+        }
+        assert!(hurt(Some(Fighter::Kid), 4.0).1, "con la vida a cero cae");
     }
 }

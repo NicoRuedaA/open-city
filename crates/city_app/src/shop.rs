@@ -7,6 +7,7 @@
 //!
 //! Flechas para elegir y E para comprar. Con la policía viéndote no te atienden.
 
+pub use gameplay::game::{Shop, Counter};
 use crate::blast::Wreck;
 use crate::dents::{unbend, OwnMesh};
 use crate::driving::VehicleDamage;
@@ -27,33 +28,6 @@ const GUNS_TINT: Color = Color::srgb(1.0, 0.36, 0.28);
 const STOPPED_MS: f32 = 1.5;
 /// Niveles de cada mejora.
 pub const MAX_PART: u8 = 3;
-
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shop {
-    Garage,
-    Guns,
-}
-
-/// Quién se queda con la tecla E: la tienda en la que estás, el encargo que te ofrecen, un minijuego
-/// o un quiosco.
-#[derive(Resource, Debug, Default)]
-pub struct Counter {
-    pub shop: Option<Shop>,
-    pub offer: bool,
-    /// Un minijuego al que se puede entrar desde aquí (`crate::minigames`).
-    pub game: bool,
-    /// Una puerta de la ciudad (`crate::doors`).
-    pub door: bool,
-    /// Un quiosco con periódicos (`crate::press`).
-    pub press: bool,
-    row: usize,
-}
-
-impl Counter {
-    pub fn takes_e(&self) -> bool {
-        self.shop.is_some() || self.offer || self.game || self.door || self.press
-    }
-}
 
 /// Mejoras montadas en un coche, de 0 a [`MAX_PART`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

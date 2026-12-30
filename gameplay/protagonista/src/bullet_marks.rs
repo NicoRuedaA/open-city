@@ -6,8 +6,8 @@
 //! y desaparece con ella.
 
 use crate::blast::Wreck;
-use crate::traffic::AiCar;
-use crate::train::TrainCar;
+use crate::cars::AiCar;
+use crate::cars::TrainCar;
 use crate::weapon::{FxRng, SparkAssets};
 use bevy::asset::AssetPath;
 use bevy::gltf::GltfMaterialName;
@@ -141,7 +141,7 @@ struct Chip {
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct MarkAssets {
+pub struct MarkAssets {
     /// Marcas puestas, de la más vieja a la más nueva.
     placed: VecDeque<Entity>,
     sheet: Option<Handle<StandardMaterial>>,
@@ -181,7 +181,7 @@ impl Plugin for BulletMarksPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MarkAssets>().add_message::<Impact>().add_systems(
             Update,
-            (step_chips, clean_wrecks).run_if(crate::hud::not_paused),
+            (step_chips, clean_wrecks).run_if(crate::game::not_paused),
         );
     }
 }
@@ -234,7 +234,7 @@ type IsCar = Or<(With<AiCar>, With<Vehicle>, With<Wreck>, With<TrainCar>)>;
 
 /// Marca cada impacto y hace saltar lo que toque.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-pub(crate) fn mark(
+pub fn mark(
     mut commands: Commands,
     mut impacts: MessageReader<Impact>,
     visible: VisibleMeshes,
@@ -421,7 +421,7 @@ fn step_chips(time: Res<Time>, mut commands: Commands, mut chips: Query<(Entity,
         }
         c.vel.y -= 9.8 * dt;
         t.translation += c.vel * dt;
-        let floor = crate::city::ground(t.translation) + 0.02;
+        let floor = crate::ground::ground(t.translation) + 0.02;
         if t.translation.y < floor {
             t.translation.y = floor;
             c.vel *= Vec3::new(0.4, -0.25, 0.4);

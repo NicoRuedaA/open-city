@@ -36,10 +36,10 @@ const CAM_NITRO_M: f32 = 1.4;
 const CROUCH_CAMERA_DROP_M: f32 = 0.45;
 /// FOV dinámico a pie: empieza a sumar al pasar de esta velocidad horizontal (m/s)
 /// y llega al máximo a la de correr.
-pub(crate) const FOV_SPEED_START_MS: f32 = 1.8;
-pub(crate) const FOV_SPEED_FULL_MS: f32 = 5.0;
+pub const FOV_SPEED_START_MS: f32 = 1.8;
+pub const FOV_SPEED_FULL_MS: f32 = 5.0;
 /// Máximo que abre el FOV al correr (rad; 8°).
-pub(crate) const FOV_SPEED_BOOST_RAD: f32 = 8.0 * std::f32::consts::PI / 180.0;
+pub const FOV_SPEED_BOOST_RAD: f32 = 8.0 * std::f32::consts::PI / 180.0;
 
 /// Agachado a pie: `on` lo alterna la tecla C; `weight` suaviza 0..1 para la
 /// cámara, la animación y la viñeta.
@@ -97,7 +97,7 @@ impl Plugin for PlayerPlugin {
             .init_resource::<crate::respawn::RespawnGrace>()
             .add_message::<ToggleDoor>()
             .add_message::<Notice>()
-            .add_message::<crate::drivers::Carjacked>()
+            .add_message::<crate::cars::Carjacked>()
             .add_systems(Startup, spawn_notice_text)
             .add_systems(
                 Update,
@@ -114,7 +114,7 @@ impl Plugin for PlayerPlugin {
                     update_viewer,
                 )
                     .chain()
-                    .run_if(crate::hud::not_paused),
+                    .run_if(crate::game::not_paused),
             )
             .add_systems(PostUpdate, show_notices);
     }
@@ -155,10 +155,10 @@ pub fn player_input(
     driving: Res<Driving>,
     mut crouching: ResMut<Crouching>,
     slow: Option<Res<crate::boost::SlowMotion>>,
-    counter: Option<Res<crate::shop::Counter>>,
+    counter: Option<Res<crate::game::Counter>>,
     cam: Query<&MainCamera>,
     mut player: Query<&mut MoveIntent, With<PlayerCharacter>>,
-    mut vehicles: Query<(Entity, &mut VehicleIntent), Without<crate::pursuit::Pursuer>>,
+    mut vehicles: Query<(Entity, &mut VehicleIntent), Without<crate::cars::Pursuer>>,
 ) {
     let Ok(mut intent) = player.single_mut() else { return };
     let Ok(cam) = cam.single() else { return };
@@ -217,21 +217,21 @@ pub fn player_input(
 }
 
 /// Suaviza el peso de agachado hacia su objetivo (10 Hz, dt real).
-pub(crate) fn step_crouch(real: Option<Res<Time<Real>>>, time: Res<Time>, mut crouching: ResMut<Crouching>) {
+pub fn step_crouch(real: Option<Res<Time<Real>>>, time: Res<Time>, mut crouching: ResMut<Crouching>) {
     let dt = real.map_or_else(|| time.delta_secs(), |r| r.delta_secs()).clamp(0.0, 0.05);
     let target = f32::from(crouching.on);
     crouching.weight += (target - crouching.weight) * (1.0 - (-dt * 10.0).exp());
 }
 
 /// Cuánto baja el punto de mira de la cámara según el peso de agachado (m, ≤ 0).
-pub(crate) fn crouch_camera_offset(weight: f32) -> f32 {
+pub fn crouch_camera_offset(weight: f32) -> f32 {
     -CROUCH_CAMERA_DROP_M * weight.clamp(0.0, 1.0)
 }
 
 /// Grados de FOV que suma la velocidad horizontal a pie (estilo Destiny 2):
 /// 0 por debajo de `FOV_SPEED_START_MS`, rampa suave hasta `FOV_SPEED_BOOST_RAD`
 /// a `FOV_SPEED_FULL_MS`.
-pub(crate) fn speed_fov_boost_rad(speed_ms: f32) -> f32 {
+pub fn speed_fov_boost_rad(speed_ms: f32) -> f32 {
     let t = ((speed_ms - FOV_SPEED_START_MS) / (FOV_SPEED_FULL_MS - FOV_SPEED_START_MS)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t) * FOV_SPEED_BOOST_RAD
 }
@@ -249,7 +249,7 @@ fn wade_through_hedges(spatial: SpatialQuery, mut player: Query<(&Transform, &mu
 fn interact(
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<CameraMode>,
-    counter: Option<Res<crate::shop::Counter>>,
+    counter: Option<Res<crate::game::Counter>>,
     player: Query<&GlobalTransform, With<PlayerCharacter>>,
     frames: Query<(&PortalPart, &Children)>,
     prims: Query<(&Aabb, &GlobalTransform)>,
@@ -480,7 +480,7 @@ pub fn third_person_camera(
             let car_roll = car_right.y.atan2(car_up.y);
             let grounded = v.grounded.iter().any(|&g| g);
             let (ground_pitch, ground_roll) = if grounded {
-                let n = crate::city::up(vt.translation);
+                let n = crate::ground::up(vt.translation);
                 let fwd_h = Vec3::new(-heading_yaw.sin(), 0.0, -heading_yaw.cos());
                 let right_h = Vec3::new(heading_yaw.cos(), 0.0, -heading_yaw.sin());
                 let ny = n.y.max(0.25);
@@ -759,8 +759,8 @@ fn attach_player_visual(
         PlayerVisualRoot::default(),
         Transform::from_xyz(0.0, -FLOAT_HEIGHT_M, 0.0),
         Visibility::default(),
-        crate::rocketbox::RocketboxAvatar::new(
-            crate::rocketbox::player_identity(),
+        crate::figures::RocketboxAvatar::new(
+            crate::figures::player_identity(),
             0,
             0.0,
             std::f32::consts::PI,
@@ -774,7 +774,7 @@ fn attach_player_visual(
 /// Gira el modelo hacia la dirección de marcha con suavizado angular, para
 /// que los cambios de dirección no sean un corte seco. Compensa el giro del
 /// cuerpo físico (Tnua) para que el yaw visual sea el absoluto deseado.
-pub(crate) fn smooth_player_facing(
+pub fn smooth_player_facing(
     time: Res<Time>,
     driving: Res<Driving>,
     aiming: Res<crate::weapon::Aiming>,

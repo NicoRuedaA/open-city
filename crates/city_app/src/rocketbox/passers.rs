@@ -36,7 +36,7 @@ fn unit(rng: &mut ChaCha8Rng) -> f32 {
 pub(super) fn pass_by(
     time: Res<Time>,
     mut state: Local<State>,
-    assets: Res<RocketboxAssets>,
+    crowd: Res<Crowd>,
     outskirts: Option<Res<Outskirts>>,
     mut routes: ResMut<CrowdRoutes>,
     player: Query<&Transform, With<city_physics::character::PlayerCharacter>>,
@@ -46,7 +46,7 @@ pub(super) fn pass_by(
 ) {
     let (Some(outskirts), Some(extent)) = (outskirts, crate::city::current().extent.as_ref()) else { return };
     state.wait -= time.delta_secs();
-    if !assets.crowd_spawned || state.wait > 0.0 {
+    if !crowd.spawned || state.wait > 0.0 {
         return;
     }
     let (Ok(player), Ok(cam)) = (player.single(), cam.single()) else { return };

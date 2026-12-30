@@ -17,6 +17,7 @@
 //! En la escena el jugador no recibe daño ni puede ser detenido: si no, la
 //! alerta volvería a 0 y la medición no sería repetible.
 
+pub use gameplay::game::{EscenaPrueba};
 use crate::bench::FrameStats;
 use crate::hud::PlayerHealth;
 use crate::pedestrian::Pedestrian;
@@ -51,10 +52,6 @@ pub fn ia_encendida(a: Option<Res<Apagado>>) -> bool {
 /// El panel de depuración (F4) está abierto.
 #[derive(Resource, Default, Debug, Clone, Copy)]
 pub struct PanelAbierto(pub bool);
-
-/// Presente solo durante la escena de prueba.
-#[derive(Resource)]
-pub struct EscenaPrueba;
 
 pub fn prueba_activa() -> bool {
     std::env::var("OC_PRUEBA").is_ok_and(|v| v == "1") || prueba_retardo() || prueba_explosion() || prueba_derrumbe() || prueba_monumento() || prueba_paseo() || crate::prueba_personas::activa() || crate::prueba_reglas::activa() || crate::prueba_flotan::activa() || crate::prueba_camara::activa() || crate::prueba_bajas::activa() || crate::prueba_gestos::activa() || crate::prueba_guardado::activa() || crate::prueba_menus::activa() || crate::prueba_muertes::activa() || crate::prueba_impactos::activa() || crate::prueba_mapa::activa() || crate::prueba_protagonista::activa() || crate::prueba_calle::activa() || crate::prueba_aura::activa() || crate::prueba_turista::activa() || crate::prueba_prensa::activa() || crate::prueba_coches::activa() || crate::prueba_cuestas::activa() || crate::prueba_interiores::activa() || crate::prueba_barco::activa() || crate::prueba_municipio::activa() || crate::prueba_casas::activa() || crate::prueba_distritos::activa() || crate::prueba_feel::activa() || crate::prueba_crosshair::activa() || crate::prueba_scope::activa()
@@ -212,6 +209,9 @@ impl Plugin for DiagPlugin {
                 quitar_particulas.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )
             .add_systems(Last, (cerrar_fotograma, pintar_panel).chain());
+        if prueba_activa() {
+            app.init_resource::<gameplay::game::Scripted>();
+        }
         if std::env::var_os("OC_GENTE").is_some() {
             app.add_systems(Update, gente_cerca);
         }

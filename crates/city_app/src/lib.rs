@@ -1,25 +1,17 @@
 //! Ensamblaje de Open City (documento 02 §3, regla 10).
 
+// Lo del protagonista vive en su propio módulo (gameplay/README.md).
+pub use gameplay::{blast, boarding, boost, bullet_marks, camera, charred, config, crosshair, dents, driving, feel, fists, people, player, ragdoll, respawn, scope, seat, shake, sound, weapon};
+
 pub mod aura;
 pub mod bench;
-pub mod blast;
-pub mod charred;
 pub mod city;
-pub mod boost;
-pub mod boarding;
-pub mod bullet_marks;
-pub mod respawn;
-pub mod camera;
-pub mod config;
 pub mod crash;
-pub mod crosshair;
 pub mod diag;
 #[cfg(feature = "perfil")]
 pub mod perfil;
-pub mod dents;
 pub mod doors;
 pub mod digits;
-pub mod driving;
 pub mod film;
 pub mod furniture;
 pub mod hud;
@@ -36,29 +28,20 @@ pub mod modes;
 pub mod packed_files;
 pub mod parcel;
 pub mod pedestrian;
-pub mod people;
 pub mod police;
 pub mod police_fire;
 pub mod press;
 pub mod pursuit;
 pub mod quality;
 pub mod radio;
-pub mod ragdoll;
 pub mod roadblock;
 pub mod rocketbox;
 pub mod save_city;
 pub mod save_files;
 pub mod savegame;
-pub mod scope;
-pub mod seat;
 pub mod settings;
-pub mod shake;
-pub mod feel;
 pub mod shop;
-pub mod sound;
-pub mod player;
 pub mod drivers;
-pub mod fists;
 pub mod gpu_cache;
 pub mod grudge;
 pub mod stickup;
@@ -96,6 +79,5 @@ pub mod traffic;
 pub mod train;
 pub mod wall_marks;
 pub mod wanted;
-pub mod weapon;
 pub mod weather;
 pub mod witness;

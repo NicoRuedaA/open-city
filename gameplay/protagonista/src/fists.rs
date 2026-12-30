@@ -6,12 +6,13 @@
 //! las manos en alto (`crate::stickup`).
 
 use crate::driving::KnockedDown;
-use crate::pedestrian::{Pedestrian, Stunt};
+use crate::persons::{Pedestrian, Stunt};
 use crate::player::{CameraMode, Driving, PlayerVisualRoot};
-use crate::police::Police;
-use crate::rocketbox::{RocketboxAvatar, RocketboxPed};
+use crate::persons::Police;
+use crate::figures::RocketboxAvatar;
+use crate::persons::RocketboxPed;
 use crate::sound::{Clip, SoundBank};
-use crate::wanted::{Crime, CrimeKind};
+use crate::crime::{Crime, CrimeKind};
 use crate::weapon::{Aiming, GripState, Hands};
 use bevy::app::AnimationSystems;
 use bevy::prelude::*;
@@ -135,8 +136,8 @@ impl Plugin for FistsPlugin {
         app.init_resource::<PlayerFists>()
             .add_message::<Punched>()
             .add_message::<Crime>()
-            .add_systems(Update, (throw_punch, recover).chain().in_set(FistsSet).after(crate::weapon::ExplosionSet).run_if(crate::hud::not_paused))
-            .add_systems(PostUpdate, pose.after(AnimationSystems).after(crate::weapon::ArmsSet).before(TransformSystems::Propagate).run_if(crate::hud::not_paused));
+            .add_systems(Update, (throw_punch, recover).chain().in_set(FistsSet).after(crate::weapon::ExplosionSet).run_if(crate::game::not_paused))
+            .add_systems(PostUpdate, pose.after(AnimationSystems).after(crate::weapon::ArmsSet).before(TransformSystems::Propagate).run_if(crate::game::not_paused));
     }
 }
 
@@ -170,11 +171,11 @@ fn throw_punch(
     mut visual: Query<(Entity, &mut PlayerVisualRoot, Option<&mut Arms>)>,
     mut people: Query<
         (Entity, &mut Transform, &mut Vida, Option<&Pedestrian>, Option<&mut RocketboxPed>, Option<&mut Dazed>, Option<&mut Arms>, (Has<Police>, Option<&Name>)),
-        (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<KnockedDown>, Without<Stunt>, Without<crate::aura::Fighter>, Without<PlayerCharacter>, Without<PlayerVisualRoot>),
+        (Or<(With<Pedestrian>, With<RocketboxPed>)>, Without<KnockedDown>, Without<Stunt>, Without<crate::persons::Untouchable>, Without<PlayerCharacter>, Without<PlayerVisualRoot>),
     >,
     bank: Option<Res<SoundBank>>,
     (mut punched, mut crimes): (MessageWriter<Punched>, MessageWriter<Crime>),
-    tourist: Option<Res<crate::tourist::Tourist>>,
+    (tourist, scripted): (Option<Res<crate::game::Tourist>>, Option<Res<crate::game::Scripted>>),
 ) {
     let (Ok(at), Ok((root, mut looks, arms))) = (player.single(), visual.single_mut()) else { return };
     let Some(mut arms) = arms else {
@@ -190,7 +191,7 @@ fn throw_punch(
     let to = |t: &Transform| (t.translation - at.translation).with_y(0.0);
     // De pie a la misma altura: el origen de unos está en los pies y el de otros, en el centro.
     let level = |t: &Transform| (t.translation.y - at.translation.y).abs() < 1.6;
-    let grabbed = cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) || crate::diag::prueba_activa();
+    let grabbed = cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) || scripted.is_some();
     if free && grabbed && mouse.just_pressed(MouseButton::Left) && arms.punch() {
         own.guard_s = GUARD_S;
         own.lands_in = Some(HIT_S);
@@ -248,7 +249,7 @@ fn throw_punch(
     if let Some(bank) = &bank {
         bank.play(&mut commands, Clip::Punch, 0.75, 0.94 + 0.05 * hits as f32);
     }
-    let officer = police || name.is_some_and(|n| crate::rocketbox::is_police(n));
+    let officer = police || name.is_some_and(|n| crate::figures::is_police(n));
     crimes.write(Crime { kind: if officer { CrimeKind::AssaultPolice } else { CrimeKind::Brawl }, pos: at.translation });
     punched.write(Punched { who, floored });
 }
@@ -330,7 +331,7 @@ mod tests {
     }
 
     fn person(app: &mut App, at: Vec3) -> Entity {
-        let mut ped = Pedestrian::new(1, crate::pedestrian::Task::Wander, 1.3);
+        let mut ped = Pedestrian::new(1, crate::persons::Task::Wander, 1.3);
         ped.placed = true;
         app.world_mut().spawn((ped, Vida::new(100.0), Transform::from_translation(at))).id()
     }
