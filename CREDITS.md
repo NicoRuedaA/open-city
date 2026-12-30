@@ -71,7 +71,7 @@ Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
 | `d1_0_m10_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 
 ### Murcia (`murcia`)
-Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Dirección General del Catastro. Licencia CC-BY-4.0. Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad y las alturas del MDT05 (PNOA, CartoCiudad y MDT05 CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0).
+Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Dirección General del Catastro. Licencia CC-BY-4.0. Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad y las alturas del MDT05 y del MDSnE2,5 (PNOA, CartoCiudad, MDT05 y MDSnE2,5 CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0).
 
 | Parcela | Autores | Licencia | Procedencia |
 | :--- | :--- | :--- | :--- |
@@ -154,7 +154,7 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 | `d1_0_m14_09` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 
 ### Santander (`santander`)
-Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
+Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25, MDSnE2,5 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
 
 
 ## 3. Datos externos
