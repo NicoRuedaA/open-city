@@ -168,7 +168,7 @@ impl Script {
     fn step_at(&self, t: f32, at: Vec3) -> MoveIntent {
         let Some((_, to, run)) = self.walk.iter().rev().find(|w| t >= w.0 - 1e-4) else { return MoveIntent::default() };
         let way = (*to - at).with_y(0.0);
-        if way.length() < 0.25 { MoveIntent::default() } else { MoveIntent { direction: way.normalize(), run: *run, jump: false } }
+        if way.length() < 0.25 { MoveIntent::default() } else { MoveIntent { direction: way.normalize(), run: *run, jump: false, crouch: false } }
     }
 }
 

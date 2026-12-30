@@ -88,7 +88,7 @@ fn mira(mc: &mut MainCamera, ojo: &mut Transform) {
 /// El paseo del jugador, después de leer el teclado.
 pub fn andar(r: Res<Reglas>, mut q: Query<&mut MoveIntent, With<PlayerCharacter>>) {
     if let Ok(mut i) = q.single_mut() {
-        *i = MoveIntent { direction: r.andar, run: (15..=16).contains(&r.paso), jump: false };
+        *i = MoveIntent { direction: r.andar, run: (15..=16).contains(&r.paso), jump: false, crouch: false };
     }
 }
 

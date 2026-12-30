@@ -1437,7 +1437,7 @@ fn probar_paseo(
         st.1 = ahora;
     }
     let falta = Vec2::new(x, z) - t.translation.xz();
-    *intent = city_physics::character::MoveIntent { direction: Vec3::new(falta.x, 0.0, falta.y).normalize_or_zero(), run: true, jump: false };
+    *intent = city_physics::character::MoveIntent { direction: Vec3::new(falta.x, 0.0, falta.y).normalize_or_zero(), run: true, jump: false, crouch: false };
     let tarda = ahora - st.1 > LIMITE_S;
     if falta.length() < 0.8 || tarda {
         let _ = std::fs::create_dir_all("logs");

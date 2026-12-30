@@ -339,6 +339,11 @@ impl Default for GripState {
 }
 
 impl GripState {
+    /// Peso de apuntado ya suavizado por el muelle (0 a 1).
+    pub(crate) fn aim_weight(&self) -> f32 {
+        self.aim_spring.value.clamp(0.0, 1.0)
+    }
+
     /// Deja las manos en sus sitios del arma puesta en `pos` y girada `rot`.
     fn hold(&mut self, pos: Vec3, rot: Quat) {
         let kind = self.kind;

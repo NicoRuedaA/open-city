@@ -94,7 +94,7 @@ pub fn posar(
     (cam.yaw, cam.pitch) = (std::f32::consts::FRAC_PI_2, apunta.unwrap_or(0.0));
     // Un paso basta para que el que está quieto mire al frente.
     let mueve = anda || pasa < 0.1;
-    *intent = MoveIntent { direction: if mueve { Vec3::NEG_X } else { Vec3::ZERO }, run: corre, jump: false };
+    *intent = MoveIntent { direction: if mueve { Vec3::NEG_X } else { Vec3::ZERO }, run: corre, jump: false, crouch: false };
     if pasa > ESPERA_S + tira().1 * VISTAS.len() as f32 {
         (r.caso, r.desde, r.fotos) = (r.caso + 1, None, 0);
     }

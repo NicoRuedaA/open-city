@@ -461,7 +461,7 @@ fn hud_update(
     } else if driving.0.is_some() {
         "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar - Esc: pausa"
     } else {
-        "Clic izq.: golpear - Clic der. o R: apuntar (y clic izq.: disparar) - 1/2/3/4: arma o manos vacías - T: recargar - E: abrir o comprar - F: subir - Esc: pausa"
+        "Clic izq.: golpear - Clic der. o R: apuntar (y clic izq.: disparar) - C: agacharse - 1/2/3/4: arma o manos vacías - T: recargar - E: abrir o comprar - F: subir - Esc: pausa"
     };
     let wanted: [(&'static str, HudText, String); 2] = [
         ("speed", HudText::Speed, speed),
