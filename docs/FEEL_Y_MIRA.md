@@ -78,9 +78,11 @@ cuenta. `unscaled_dt` se limita internamente a `0.05 s` para evitar saltos enorm
    amortiguamiento y la rigidez están fijados al comportamiento del juego. Para pesos de apuntado
    (ADS) y del arma se usa `FloatSpring`, un muelle amortiguado en **forma cerrada** (exacto para
    cualquier `dt`, independiente de los FPS).
-5. **Haptics**: temporizador continuo + cola de pulsos programados; los pulsos programados tienen
-   prioridad sobre el zumbido continuo. Se aplican límites de frecuencia (25 ms global y mínimo por
-   cue) y atenuación por distancia.
+5. **Haptics**: temporizador continuo + cola de pulsos programados + rumor ambiente opcional
+   (`set_ambient_haptics`, p. ej. la vibración de alta velocidad); los pulsos programados tienen
+   prioridad y el rumor se mezcla por máximo sin taparlos. Se aplican límites de frecuencia (25 ms
+   global y mínimo por cue) y atenuación por distancia. En el juego los haptics se cortan en
+   pausa/menú.
 6. **Salida**: `FeelStepOutput` con los valores ya listos para el motor.
 
 ### 1.3 `FeelStepOutput`: qué devuelve y quién lo usa
@@ -122,19 +124,30 @@ cuenta. `unscaled_dt` se limita internamente a `0.05 s` para evitar saltos enorm
 - **Haptics** (`haptics.rs`): 22 cues (`HapticCue`: desde `UiHover`, `ShotLight`, `ShotHeavy`,
   `Impact`, `Explosion`, `PunchHit` hasta `LumenLevelUp`), tabla de especificaciones
   (`haptic_spec`), familias `Generic`, `PlayStation` y `Switch` (`build_pad_pattern`), pasos con
-  primitiva, retardo, duración, motores y escala. El límite global es 25 ms.
+  primitiva, retardo, duración, motores y escala. El límite global es 25 ms. Además de los pulsos,
+  `FeelRuntime::set_ambient_haptics` fija un rumor continuo suave (motor agudo y grave) que se
+  combina por máximo con los pulsos programados sin taparlos y respeta `configure_haptics`.
 - **Cámara de acción al conducir** (`drive_cam.rs`): `DriveCamera::step(&DriveCamInput) ->
   DriveCamFrame` con muelles `FloatSpring`. Sin Bevy ni estado global. Modela seguimiento con
   inercia (yaw con retardo y mirada sesgada en curva/derrape), FOV por velocidad + aceleración +
   nitro que se cierra al frenar, frenada de servicio que acerca la cámara al coche y endurece el
-  seguimiento (no con freno de mano ni en marcha atrás), altura/lateral/roll acotados, pulso breve
-  de vibración y FOV al cambiar de marcha (escalado por RPM/carga) y rumor de velocidad. La
-  intensidad se elige con `DriveCamIntensity` (`Soft`, `Normal`, `Marked`) y las vibraciones
-  respetan `shake_enabled`. La altura del foco (`focus_y_m`) lleva un **muelle vertical
-  independiente** (2,6 Hz, amortiguación 0,72, retraso máximo ±0,85 m) que absorbe badenes,
-  saltos y aterrizajes, y adapta la inclinación parcialmente a la pendiente del terreno y al
-  cabeceo/balanceo del coche (pitch 0,28·terreno + 0,20·coche; roll 0,16·terreno + 0,22·coche,
-  con topes). En el aire la pendiente del terreno no cuenta.
+  seguimiento (no con freno de mano ni en marcha atrás), altura/lateral/roll acotados y pulso breve
+  de vibración y FOV al cambiar de marcha (escalado por RPM/carga). La intensidad se elige con
+  `DriveCamIntensity` (`Soft`, `Normal`, `Marked`) y las vibraciones respetan `shake_enabled`.
+  El **rumor de alta velocidad** usa la envolvente `speed_rumble_envelope` (expuesta en
+  `DriveCamFrame::speed_rumble`): empieza al 50 % de la velocidad máxima del coche
+  (`SPEED_RUMBLE_START = 0,50`), sube con smoothstep hasta el máximo al 88 %
+  (`SPEED_RUMBLE_FULL = 0,88`) y es 0 por debajo y en el aire (`grounded = false`), se corta al
+  saltar y vuelve con suavidad al aterrizar. Se suma en pitch/roll/guiñada con capas no periódicas
+  (~23/31/43, 29/37/47 y 21/35 Hz con modulación lenta; pico Normal ≈ ±0,18° de pitch, ±0,13° de
+  roll y ±0,09° de guiñada, Suave ≈ ×0,6, Marcada ≈ ×1,3) y un micro-jitter vertical muy leve en
+  `focus_y_m` (~±5 mm), sin tapar cambios de marcha, derrape, baches ni aterrizajes. Se apaga con
+  `Sacudida` (`K` / ajuste / `OC_SACUDIDA=0`), Cámara de acción = No o `OC_FEEL=0`. La altura del
+  foco (`focus_y_m`) lleva además un **muelle vertical independiente** (2,6 Hz, amortiguación 0,72,
+  retraso máximo ±0,85 m) que absorbe badenes, saltos y aterrizajes, y adapta la inclinación
+  parcialmente a la pendiente del terreno y al cabeceo/balanceo del coche (pitch 0,28·terreno +
+  0,20·coche; roll 0,16·terreno + 0,22·coche, con topes). En el aire la pendiente del terreno no
+  cuenta.
 - **Explosión y ondas de choque** (`blast.rs` + `runtime.rs`):
   - `eval_sphere_blast_batch` calcula impulsos radiales con caída `t²` dentro de un radio y
     `compute_falloff` / `radius_falloff` / `probe_height_offsets` (`[0.15, 0.65, 1.25] m`) para
@@ -221,10 +234,13 @@ Rotura de dependencias si se quiere copiar fuera del repo o publicar:
   cargar partida, recibir peticiones, atajos de prueba, `step_feel`, aplicar el reloj y sincronizar
   `SoundBank`.
 - Sistemas de `PostUpdate`: aplicar cámara antes de propagar transforms, sincronizar el material
-  post-FX, zumbido de oído, aplicar haptics y sincronizar anillos de onda.
-- Controles y variables: `K`/`OC_SACUDIDA=0` (sacudida), `J` (recorre presets), `U` (onda de choque
-  física), `OC_FEEL=0` (apaga el paquete), `OC_FEEL_HAPTICS=0`, `OC_REDUCE_FLASHES=1`,
-  `OC_FEEL_BLOOM=0`, `OC_PRUEBA=feel OC_TITULO=0` (prueba automática en juego real).
+  post-FX, zumbido de oído, aplicar haptics (cortándolos en pausa/menú) y sincronizar anillos de
+  onda.
+- Controles y variables: `K`/`OC_SACUDIDA=0` (sacudida; también apaga el rumor de velocidad),
+  `J` (recorre presets), `U` (onda de choque física), `OC_FEEL=0` (apaga el paquete, incluido el
+  rumor), `OC_FEEL_HAPTICS=0` (apaga la vibración de mando, incluido el rumor continuo),
+  `OC_REDUCE_FLASHES=1`, `OC_FEEL_BLOOM=0`, `OC_PRUEBA=feel OC_TITULO=0` (prueba automática en
+  juego real).
 
 Cámara de acción en el juego: `player.rs` la usa en la rama de conducción de `third_person_camera`
 cuando `settings.action_camera` (y Feel) está activo; le pasa la altura del coche, su cabeceo y
@@ -237,11 +253,22 @@ clásica. Al apagarla se usa la cámara de conducción clásica. El FOV sostenid
 cámara de acción; Feel mantiene su trauma, blur radial y haptics de entrada, y añade un pulso corto
 de haptics al cambiar de marcha.
 
+El **rumor de alta velocidad del mando** usa la misma envolvente (`speed_rumble_envelope`) con un
+rumor continuo suave: motor agudo 0,12·envolvente y grave 0,07·envolvente (escalados por la
+intensidad ×0,6 Suave / ×1,3 Marcada; ~0,08–0,14 y ~0,04–0,08 en el pico). Solo está activo con
+Cámara de acción activa, coche en el suelo y haptics activados; respeta `OC_FEEL_HAPTICS=0`, el
+ajuste de haptics de Feel (`configure_haptics`) y la pausa/menú (`apply_haptics` envía `Stop`), y se
+mezcla por máximo con los pulsos de nitro/cambio/derrape/aterrizaje sin taparlos. Pruebas: en
+`city_app/Feel` la envolvente de haptics da 0 bajo el umbral, en el aire o con Cámara de acción =
+No, y positivo a alta velocidad; en `city_feel` se prueban umbral 50→88 %, progresión, intensidades,
+suelo/aire, sacudida, coches con distinta velocidad máxima y FPS.
+
 Cues conectados en el juego: disparos (retroceso, sacudida, FOV, haptics), explosiones (trauma,
 FOV, empuje radial, blur, flinch, conmoción), golpes, impactos de bala propios, daño recibido con
 origen (`PlayerHurt.source`), retroceso del arma con muelles, apuntado con `FloatSpring`,
-conducción (nitro, marchas, derrape, aterrizaje, baches, cámara lenta `C`), choques/piezas que
-caen, cámara interior barrida contra paredes y reset al cargar partida.
+conducción (nitro, marchas, derrape, aterrizaje, baches, rumor continuo de alta velocidad en cámara
+y mando, cámara lenta `C`), choques/piezas que caen, cámara interior barrida contra paredes y reset
+al cargar partida.
 
 ---
 
