@@ -212,6 +212,8 @@ pub struct CarLooks {
     plain: bool,
     /// Cambia en cada arranque: así van saliendo todos los modelos, también los raros.
     draw: usize,
+    /// El que pide `OC_DEMO_CAR`: lo lleva el primer coche de su clase, por raro que sea.
+    asked: Option<city_render::car_models::RealCar>,
 }
 
 impl CarLooks {
@@ -235,7 +237,8 @@ impl CarLooks {
     fn dress(&mut self, commands: &mut Commands, materials: &mut Assets<StandardMaterial>, e: Entity, model: city_render::car::CarModel, spec: VehicleSpec, look: CarLook, known: Option<&str>, moving: bool) -> VehicleSpec {
         let color = look.color % PAINTS.len();
         commands.entity(e).insert(CarLook { color, ..look });
-        let kind = known.and_then(|id| self.real.named(id)).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id.wrapping_add(self.draw)));
+        let asked = if moving { self.asked.take_if(|c| Some(c.0.file.drives) == drives(spec)) } else { None };
+        let kind = known.and_then(|id| self.real.named(id)).or(asked).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id.wrapping_add(self.draw)));
         let Some(kind) = kind.filter(|_| !self.plain) else {
             commands.entity(e).with_children(|p| self.kit.spawn(p, model, &self.paints[color], false));
             return spec;
@@ -334,6 +337,7 @@ fn spawn_traffic(
 
     let (real, notes) = RealCars::load(root.as_deref().map_or(std::path::Path::new("assets"), |r| &r.0), &crate::city::current().root, false, &assets, &mut materials);
     notes.iter().for_each(|n| warn!("{n}"));
+    let asked = std::env::var("OC_DEMO_CAR").ok().and_then(|id| real.named(&id));
     let mut looks = CarLooks {
         kit: city_render::car::CarKit::new(&mut meshes, &mut materials),
         real,
@@ -341,6 +345,7 @@ fn spawn_traffic(
         real_paint: default(),
         plain: std::env::var_os("OC_SIN_MODELOS").is_some(),
         draw: draw(),
+        asked,
     };
     looks.kit.note_lamps(&mut commands);
     for (sim_idx, sim) in sims.iter_mut().enumerate() {

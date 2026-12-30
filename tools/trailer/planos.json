@@ -65,7 +65,7 @@
   "bmw": {
     "desde": 10,
     "dura": 3.0,
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
     "coche": {"en": [332, 172.5], "rumbo": 96.6, "kmh": 110},
     "volante": [[0, 1, 0, 0, 1]],
     "camara": [
@@ -84,7 +84,7 @@
   "nitro": {
     "desde": 10,
     "dura": 2.0,
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
     "coche": {"en": [332, 172.5], "rumbo": 96.6, "kmh": 70},
     "volante": [[0, 1, 0, 0, 1]],
     "ritmo": [[0, 0.5]],
@@ -102,7 +102,7 @@
     "dura": 3.0,
     "coche": {"en": [402, 236], "rumbo": 270, "kmh": 70},
     "volante": [[0, 1, 0, 0, 0], [0.45, 1, 0.5, 0, 0], [0.65, 0.6, -1, 1, 0], [1.6, 1, -1, 0, 0]],
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
     "camara": [
       {"t": 0, "mira_en": "coche", "ojo": [372.2, 0.45, 240.4], "mira": [0, 0.1, 0], "fov": 20},
       {"t": 0.75, "mira_en": "coche", "ojo": [372.2, 0.45, 240.4], "mira": [0, 0.1, 0], "fov": 20},
@@ -179,7 +179,7 @@
   "horno": {
     "desde": 10,
     "dura": 4,
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0"},
     "coche": {"en": [378.7, 176], "rumbo": 0, "kmh": 85},
     "volante": [[0, 1, 0, 0, 1], [1.3, 0, 0, 1, 0]],
     "ritmo": [[0.75, 0.35], [2.6, 1]],
@@ -294,13 +294,13 @@
       {"t": 2.41, "en": "coche", "ojo": [-0.5, 2.5, 9.8], "mira": [0.2, 0.3, -3], "fov": 72, "paso": "corte"},
       {"t": 5, "en": "coche", "ojo": [-0.3, 2.2, 9.0], "mira": [0.2, 0.3, -3], "fov": 72}
     ],
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0", "OC_HORA": "22", "OC_LLUVIA": "1", "OC_FAROS": "0.1"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0", "OC_HORA": "22", "OC_LLUVIA": "1", "OC_FAROS": "0.1"},
     "despeja": [[330, 161.8, 350, 175.6], [350, 164.1, 370, 177.9], [370, 166.4, 390, 180.2], [390, 168.7, 410, 182.6], [410, 171.1, 430, 184.9], [430, 173.4, 450, 187.2], [450, 175.7, 470, 189.5], [470, 178.0, 490, 191.8], [490, 180.3, 510, 194.1], [510, 182.6, 530, 196.4]]
   },
   "pinchos": {
     "desde": 10,
     "dura": 3.0,
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0", "OC_HORA": "22", "OC_LLUVIA": "1", "OC_CONTROL": "362,174", "OC_FAROS": "0.3"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0", "OC_HORA": "22", "OC_LLUVIA": "1", "OC_CONTROL": "362,174", "OC_FAROS": "0.3"},
     "despeja": [
       [330, 161.8, 350, 175.6],
       [350, 164.1, 370, 177.9],
@@ -331,7 +331,7 @@
   "final": {
     "desde": 10,
     "dura": 4.0,
-    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw", "OC_SIN_DETENCION": "1", "OC_AURA": "0", "OC_HORA": "22", "OC_MISILES": "2.80;388,4.5,222;388,4.2,212|3.10;387.2,4.5,222;387.2,5.0,212|3.40;388.8,4.5,222;388.8,5.0,212|3.70;388,4.5,222;388,6.0,212", "OC_LLUVIA": "1"},
+    "juego": {"OC_DRIVE_DEMO": "1", "OC_DEMO_CAR": "bmw_m3_gtr", "OC_SIN_DETENCION": "1", "OC_AURA": "0", "OC_HORA": "22", "OC_MISILES": "2.80;388,4.5,222;388,4.2,212|3.10;387.2,4.5,222;387.2,5.0,212|3.40;388.8,4.5,222;388.8,5.0,212|3.70;388,4.5,222;388,6.0,212", "OC_LLUVIA": "1"},
     "coche": {"en": [368, 236.5], "rumbo": 90, "kmh": 60},
     "despeja": [[362, 229, 445, 244]],
     "volante": [[0, 0.6, 0, 0, 0]],

@@ -9,7 +9,7 @@ licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y 
 procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Nissan Skyline GT-R R34 (BNR34) V-Spec · 1999"
 
 [conductor]
-cadera = [-0.342, -0.194, 0.15]
+cadera = [0.342, -0.194, 0.15]   # a mano: lleva el volante a la derecha
 espalda = 0.22
 techo = 0.567
 volante = [0.404, 0.075, -0.371]

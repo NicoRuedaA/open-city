@@ -414,8 +414,10 @@ mod tests {
 
     #[test]
     fn the_driver_sits_with_hands_on_the_wheel_and_stands_up_again() {
-        // Las fichas de los coches que sabe convertir `coches/tools`.
-        let fichas = city_proto::cars::car_dirs(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches/tools/fichas"));
+        // Las fichas de los coches que sabe convertir `coches/tools`, y los que han sustituido a otros de ahí.
+        let coches = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../coches");
+        let mut fichas = city_proto::cars::car_dirs(&coches.join("tools/fichas"));
+        fichas.extend(["bmw_m3_gtr", "nissan_skyline_r34", "ford_aspire"].map(|c| coches.join("listos").join(c)));
         assert!(fichas.len() >= 10);
         for dir in fichas {
             let kind = RealCar(std::sync::Arc::new(city_proto::cars::Car::read(&dir).unwrap()));
@@ -441,7 +443,8 @@ mod tests {
                 let hand = seen[&format!("{s} Hand")];
                 assert!((hand.distance(c.wheel) - c.rim).abs() < 0.13, "{id}: mano {s} a {:.2} m del centro del volante", hand.distance(c.wheel));
                 let (bend, foot) = (seen[&format!("{s} Calf")], seen[&format!("{s} Foot")]);
-                assert!(bend.y > seen["Pelvis"].y && bend.z < seen["Pelvis"].z - 0.2, "{id}: rodilla {s} en {bend}");
+                // En los asientos altos la rodilla queda algo por debajo de la cadera.
+                assert!(bend.y > seen["Pelvis"].y - 0.03 && bend.z < seen["Pelvis"].z - 0.2, "{id}: rodilla {s} en {bend}");
                 assert!((foot.y - c.pedals.x).abs() < 0.06, "{id}: pie {s} en {foot}");
             }
             assert_eq!(*app.world().get::<Visibility>(player).unwrap(), Visibility::Inherited);

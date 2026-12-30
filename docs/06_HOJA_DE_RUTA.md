@@ -102,7 +102,10 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [ ] **Policía Local.** Ya hay de Murcia, San Pedro del Pinatar, Castilleja de la Cuesta y Aldaia (2026-12-27). Falta la de Palma, y que cada ciudad saque solo la suya.
 - [x] **Guardia Civil** (2026-12-27). Cuatro coches: SEAT Ateca, Citroën C4, Alfa Romeo Stelvio y KGM Rexton.
 - [ ] **TIB.** Autobuses interurbanos de Mallorca, además del de la EMT que ya circula.
-- [ ] **Renovar los coches de antes.** `bmw`, `skyline`, `aspire`, `pizza` y las seis patrullas se quedan como están por ahora. Más adelante se cambian por modelos nuevos pasados por el sistema de las colecciones ([COCHES.md](COCHES.md), apartado 5).
+- [ ] **Renovar los coches de antes.** Hechos el 2026-12-30: `bmw`, `skyline` y `aspire` son ahora `bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`. Faltan `pizza`, que no tiene sustituto, y las seis patrullas, que esperan a los dos puntos siguientes.
+- [ ] **Clasificar las patrullas.** Repasar una por una las etiquetas de las 34 publicadas (`normal`, `alto`, `pesado`, `potente`, `rapido`, `especial`) y qué sale con cada número de estrellas (`coches/listos/grupos.toml`). Hoy, con cinco estrellas solo pueden salir nueve furgones, entre ellos la oficina móvil del DNI; con cuatro, esos nueve y dos todoterrenos potentes.
+- [ ] **Patrullas rápidas.** Ninguna de las publicadas lleva `rapido` ni `especial`, las etiquetas de las persecuciones de cuatro y cinco estrellas. Buscar o preparar modelos con licencia que se pueda repartir.
+- [ ] **Conductores al lado contrario del volante.** `land_rover_defender_svx`, `barredora_citycat`, `barredora_dulevo`, `barredora_swingo` y `barredora_tenax` tienen el volante a la derecha y el asiento a la izquierda en su ficha. Se corrige cambiando de signo el primer número de `cadera`, como en `nissan_skyline_r34` (2026-12-30), y en `coches/tools/colecciones.py`, que lo volvería a poner mal si se rehacen.
 - [ ] Coches con licencia libre para repartir en un zip con cada versión.
 
 ## 8. Pendiente: que la ciudad responda
