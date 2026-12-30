@@ -1010,6 +1010,28 @@ mod tests {
     }
 
     #[test]
+    fn camera_fov_boost_off_with_scope_active() {
+        let mut app = camera_app();
+        let base = std::f32::consts::FRAC_PI_3;
+        set_speed(&mut app, Vec3::new(0.0, 0.0, -5.0));
+        run_frames(&mut app, (1.5 * HZ) as usize);
+        let (running, _) = camera_view(&mut app);
+        assert!(running > base + 0.1, "corriendo abre el FOV: {running}");
+
+        let scope_fov = 0.9_f32;
+        let mut scope = crate::scope::ScopeView::default();
+        scope.active = true;
+        scope.target_fov_rad = scope_fov;
+        app.insert_resource(scope);
+        run_frames(&mut app, (1.5 * HZ) as usize);
+        let (scoped, _) = camera_view(&mut app);
+        assert!(
+            (scoped - scope_fov).abs() < 0.02,
+            "con mira manda el FOV del visor, sin boost: {scoped}"
+        );
+    }
+
+    #[test]
     fn crouch_lowers_the_camera() {
         let mut app = camera_app();
         run_frames(&mut app, 30);

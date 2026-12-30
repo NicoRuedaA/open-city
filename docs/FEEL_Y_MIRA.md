@@ -22,6 +22,10 @@ Documentos hermanos, con más detalle de integración: [`docs/FEEL.md`](FEEL.md)
 | Adaptador Bevy de la mira | `crates/city_app/src/crosshair.rs` | Bevy, Avian, `city_crosshair`, `city_render` | `CrosshairPlugin`: nodo UI único, visibilidad ADS, objetivos, hitmarker, tick, ajustes y teclas `O`/`N` |
 | Ajustes y menú | `crates/city_app/src/settings.rs`, `menu.rs`, `menu_view.rs` | Bevy | Filas de Ajustes y persistencia en `ajustes.json` |
 | Prueba en juego de la mira | `crates/city_app/src/prueba_crosshair.rs` | Bevy | `OC_PRUEBA=crosshair`: comprueba el shader real y deja capturas/log |
+| Núcleo de la mira del francotirador | `crates/city_feel/src/scope.rs` | Solo `glam` | `ScopeSpec`, `ScopeState`, `ScopeFrame`, muelles armónicos, FOV/zoom/sensibilidad, `should_be_scoped` y patada de disparo |
+| Shader del visor | `crates/city_render/src/rifle_scope.{rs,wesl}` | `FullscreenMaterial` de Bevy | `RifleScope` (uniforms `a/b/c`), bisel, iris, lente, retícula y cruz roja; modo `lite` en calidad Baja |
+| Plugin de la mira del francotirador | `crates/city_app/src/scope.rs` | Bevy, `city_feel`, `city_render` | `ScopePlugin`, `ScopeView`, `update_scope` y `sync_scope` |
+| Prueba del francotirador | `crates/city_app/src/prueba_scope.rs` | Bevy | `OC_PRUEBA=scope`: abrir/cerrar mira, zoom con rueda, disparo, viñetas y capturas |
 
 Idea clave: **ningún núcleo puro conoce Bevy, el reloj del sistema, ficheros ni variables de
 entorno**. Todo entra por parámetros (`dt`, `CameraBasis`, eventos) y sale por valores.
@@ -305,7 +309,8 @@ al cargar partida.
    minijuego, o si `OC_HIDE_HUD` está definido. En modo turista no se procesan disparos ni golpes.
 3. **Estado del jugador y de la cámara**: lee `Aiming` (lo calcula el arma: ADS con clic derecho o
    `R`, o `GripState.demo`), `GripState` (arma en mano), velocidad horizontal y `airborne` del
-   `CharacterController`, y la cámara `MainCamera`.
+   `CharacterController`, `ScopeView` y la cámara `MainCamera`. Si `ScopeView.active` o
+   `ScopeView.frame.active` (mira abierta o cerrándose) la mira CS se oculta (`ReticleState.scoped`).
 4. **Objetivos**:
    - **Interactuable** (`interactable`): `Counter::takes_e()` activo (puerta, tienda, encargo,
      minijuego).
@@ -327,6 +332,7 @@ al cargar partida.
 
 - **Solo ADS**: la cruz se ve con `Aiming.0 = true` y el arma armada; en cadera está oculta. El nodo
   se enseña también mientras el hitmarker está vivo aunque la cruz esté oculta (`base_alpha = 0`).
+  Con la mira del francotirador abierta o cerrándose (`ReticleState.scoped`) también queda oculta.
 - **Hueco** (`gap`) = `style.gap` (2.5 px) + apertura; los brazos tienen
   `arm_length = max(9.0, gap + 6.0)`. El tope de apertura añadida es 24 px, así que el hueco máximo
   es 26.5 px de referencia.
@@ -379,6 +385,8 @@ puntería sale del centro.
 | --- | --- |
 | Clic derecho o `R` | Apuntar (ADS); la mira solo se ve así |
 | Clic izquierdo | Disparar: abre el hueco y, si acierta a una persona, marca hitmarker + tick |
+| `1`–`4` / `5` | Armas: lanzamisiles, rifle, pistola, francotirador / manos vacías |
+| Rueda | Zoom de cámara en cadera; con el francotirador apuntando, zoom del visor |
 | `O` | Siguiente color de la paleta (aviso en pantalla) |
 | `N` | Siguiente modo: Dinámica → Clásica fija → Híbrida → Solo punto |
 | Ajustes del menú | Color de la mira, borde oscuro y comportamiento (teclado o ratón) |
@@ -413,6 +421,42 @@ dorada apuntando y cámara libre tapando la mira. Deja `logs/crosshair.txt` y
 
 ---
 
+### 2.6 Mira de francotirador (`WeaponKind::Sniper`)
+
+- **Arma**: `WeaponKind::Sniper` (tecla `4`; `5` deja las manos vacías). Cargador de 5, recarga
+  2,2 s, cadencia 1,1 s, bala rápida (600 m/s, gravedad 0,8) y 72 de daño; reutiliza el modelo
+  `rifle` de Quaternius con poses/grips calcados del rifle. Dispersión base 0,04°, sonido propio
+  `Clip::Sniper`, icono `assets/ui/sniper.png`, 4 huecos en `Ammo` (compatibilidad al leer saves de
+  3 huecos, con el francotirador vacío) y compra en la armería (900 $ con 15 balas; 150 $ por 10).
+  `WeaponKind::scope_spec()` devuelve `Some(ScopeSpec::default())` solo para el francotirador.
+- **Reglas puras** (`city_feel::scope`, 13 tests): `ScopeSpec` (FOV amplio 60°, estrecho 28°,
+  radios 0,23/0,16, pluma 0,20, viñeta 1,0, paso de zoom 0,12, kick de iris 0,12, kick de cruz
+  0,75, muelle de cruz 240/16, `heavy=false`), `ScopeState` (iris, opacidad de viñeta, zoom,
+  escala de cruz, *eyebox* y muelles) y `ScopeFrame` (estado visible, radios, opacidad, eyebox,
+  defocus, iris, escala de cruz, `zoom_norm`, `target_fov_deg`, `hide_body`). Funciones:
+  `step_harmonic_spring` (analítica exacta), `exp_interp_to`, `target_fov`, `step_zoom`,
+  `look_sensitivity_scale` (`tan(cur/2)/tan(ref/2)` acotado), `should_be_scoped`,
+  `trigger_shot_kick` y `step_scope`. `ScopeView.active` es la condición lógica de apuntado;
+  `ScopeView.frame.active` es que el visor esté visible (aún cerrándose).
+- **Shader y material** (`city_render/src/rifle_scope.{rs,wesl}`): `RifleScope` es un
+  `FullscreenMaterial` con uniforms `a = (center.x, center.y, aspect, inner_radius)`,
+  `b = (outer_radius, vignette_opacity, eyebox_x, eyebox_y)` y
+  `c = (signed_defocus, iris, cross_scale, lite)`. Dibuja bisel negro, pupila/iris con resorte,
+  tubo, lente con distorsión y aberración cromática, retícula negra dinámica y cruz roja central;
+  se ordena después de `FeelPostFx` y antes de `tonemapping`. En calidad Baja usa el modo `lite`
+  (menos muestras de blur).
+- **Plugin** (`city_app/src/scope.rs`): `ScopePlugin` lee `Aiming`, `GripState`, `Driving`,
+  `CameraMode`, menú/pausa y la rueda; con el francotirador apuntando en tercera persona a pie
+  activa `ScopeView`, aplica la rueda al zoom variable (9 pasos de 0,12 hasta 1,0), dispara la
+  patada con `ShotFired` y avanza los muelles. `update_scope` va después de `weapon::update_aiming`
+  y antes de `player::third_person_camera`; `sync_scope` (PostUpdate) cuelga o quita `RifleScope`
+  de la `MainCamera`. Al cambiar de arma o salir de la vista local hace un reset duro.
+- **Cámara y cuerpo** (`player.rs`): con `ScopeView.active` el FOV de la cámara pasa a
+  `ScopeView.target_fov_rad`, la distancia es 2,2 y el hombro (0,75, 0,35); el giro del ratón se
+  multiplica por `look_sensitivity_scale(fov, wide_fov)`; la rueda no toca el zoom de cadera; y
+  `frame.hide_body` oculta `PlayerVisualRoot` mientras el iris siga abierto. La mira CS se oculta
+  con `ScopeView.active || frame.active` y la viñeta ADS de Feel se anula mientras `ScopeView.active`.
+
 ## 3. Cómo se conectan Feel y la mira
 
 - **Apuntado (ADS)**: `weapon.rs` y `player.rs` mueven el peso del arma y la transición de cámara
@@ -429,8 +473,24 @@ dorada apuntando y cámara libre tapando la mira. Deja `logs/crosshair.txt` y
   apagado, y se aclara al recuperarse.
 - **Ajustes y pausa**: el menú pausa el juego y oculta la mira; los ajustes de la mira
   (`settings.rs`) se guardan junto al resto en `ajustes.json`, sin tocar la configuración de Feel.
-- **Pruebas independientes**: `OC_PRUEBA=feel` y `OC_PRUEBA=crosshair` se pueden ejecutar por
-  separado; ambas dejan log y capturas en `logs/`.
+- **Viñeta ADS**: `GripState::aim_weight()` (muelle 5 Hz/0,7) alimenta
+  `FeelRuntime::set_ads_hold_modulation` con `ADS_VIGNETTE_STRENGTH = 0,14`; se desvanece sola al
+  soltar y se anula mientras `ScopeView.active` está activo. `step_feel` corre después de
+  `weapon::update_aiming` y `scope::update_scope`.
+- **Viñeta de agachado**: `player::Crouching { on, weight }` (C a pie; 1,2 m/s, sin salto,
+  cámara −0,45 m, clip `crouch`, se levanta al conducir o salir de tercera persona) →
+  `sync_stance_vignette` (después de `player::step_crouch`) escribe
+  `StanceVignette(weight * CROUCH_VIGNETTE)` con `CROUCH_VIGNETTE = 0,08` →
+  `FeelRuntime::set_stance_vignette`, que se suma a las demás viñetas.
+- **FOV dinámico a pie**: `speed_fov_boost_rad` (0 por debajo de 1,8 m/s, smoothstep hasta +8° a
+  5,0 m/s, solo horizontal) se suma al FOV base en `third_person_camera` si no se apunta ni se usa
+  la mira; el muelle de FOV lo suaviza. Conducir no cambia.
+- **Blur radial al aterrizar**: en `collect_driving_cues`, `harsh = ((impact − 3,5) / 8,5).clamp(0,1)`
+  con `impact = (-min_vy).clamp(1,5, 12,0)` lanza un `RadialBlur` de `0,30 · harsh` durante 0,3 s
+  (0 en aterrizajes suaves, 0,30 al máximo), si `Sacudida` y Feel están activos.
+- **Pruebas independientes**: `OC_PRUEBA=feel`, `OC_PRUEBA=crosshair` y `OC_PRUEBA=scope` se pueden
+  ejecutar por separado; dejan log y capturas en `logs/` (la de `scope` incluye
+  `logs/showcase-*.png` de mira, ADS, agachado y blur de aterrizaje).
 
 ---
 
@@ -446,8 +506,12 @@ dorada apuntando y cámara libre tapando la mira. Deja `logs/crosshair.txt` y
 | Shader de la mira | `crates/city_render/src/reticle.{rs,wesl}` |
 | Plugin de la mira | `crates/city_app/src/crosshair.rs` |
 | Prueba de la mira | `crates/city_app/src/prueba_crosshair.rs` |
+| Núcleo de la mira del francotirador | `crates/city_feel/src/scope.rs` |
+| Shader y material del visor | `crates/city_render/src/rifle_scope.{rs,wesl}` |
+| Plugin de la mira del francotirador | `crates/city_app/src/scope.rs` |
+| Prueba del francotirador | `crates/city_app/src/prueba_scope.rs` |
 | Ajustes | `crates/city_app/src/settings.rs`, `ajustes.json` (`camara_accion`, `camara_accion_intensidad`) |
 
 Verificación global del workspace (en la rama de la mira): `cargo test --release --workspace
---locked` pasa con 52 suites; `OC_PRUEBA=feel OC_TITULO=0` y `OC_PRUEBA=crosshair OC_TITULO=0`
-terminan con `RESULTADO: 0 fallos`.
+--locked` pasa con 52 suites; `OC_PRUEBA=feel OC_TITULO=0`, `OC_PRUEBA=crosshair OC_TITULO=0` y
+`OC_PRUEBA=scope OC_TITULO=0` terminan con `RESULTADO: 0 fallos`.

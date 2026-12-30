@@ -97,17 +97,13 @@ impl Default for FeelBloom {
     }
 }
 
-/// Viñeta de agacharse (0 a 1): la integración con el crouch de `player.rs` escribe
-/// `StanceVignette(weight * CROUCH_VIGNETTE)`.
+/// Viñeta de agacharse (0 a 1): `sync_stance_vignette` la escribe desde el peso de
+/// `player::Crouching` (`weight * CROUCH_VIGNETTE`).
 #[derive(Resource, Default, Clone, Copy, Debug)]
 pub struct StanceVignette(pub f32);
 
 /// Fuerza sutil de la viñeta de agacharse (~8 % de oscurecimiento en esquinas).
 pub const CROUCH_VIGNETTE: f32 = 0.08;
-
-/// Bandera de mira activa: la integración la rellenará desde `scope` (`AdsScopeFlag(scope.active)`).
-#[derive(Resource, Default, Clone, Copy, Debug)]
-pub struct AdsScopeFlag(pub bool);
 
 /// Fuerza sutil de la viñeta al apuntar (ADS), anulada mientras la mira está activa.
 pub const ADS_VIGNETTE_STRENGTH: f32 = 0.14;
@@ -155,7 +151,6 @@ impl Plugin for FeelPlugin {
         app.init_resource::<Feel>()
             .init_resource::<FeelBloom>()
             .init_resource::<StanceVignette>()
-            .init_resource::<AdsScopeFlag>()
             .init_resource::<CombatAudio>()
             .init_resource::<RecentExplosions>()
             .add_message::<TriggerFeelPreset>()
@@ -169,11 +164,15 @@ impl Plugin for FeelPlugin {
                     reset_on_load,
                     receive_requests,
                     test_hotkeys,
+                    sync_stance_vignette,
                     step_feel,
                     apply_clock,
                     sync_sound_bank,
                 )
                     .chain()
+                    .after(crate::player::step_crouch)
+                    .after(crate::weapon::update_aiming)
+                    .after(crate::scope::update_scope)
                     .run_if(crate::hud::not_paused),
             )
             .add_systems(
@@ -536,6 +535,16 @@ fn test_hotkeys(
     }
 }
 
+/// Pasa el peso de agachado (`player::Crouching`, 0..1) a la viñeta de postura.
+fn sync_stance_vignette(
+    crouch: Option<Res<crate::player::Crouching>>,
+    mut stance: ResMut<StanceVignette>,
+) {
+    if let Some(crouch) = crouch {
+        stance.0 = crouch.weight * CROUCH_VIGNETTE;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn step_feel(
     real: Res<Time<Real>>,
@@ -543,7 +552,7 @@ fn step_feel(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     stance: Option<Res<StanceVignette>>,
     grip: Option<Res<crate::weapon::GripState>>,
-    scope_flag: Option<Res<AdsScopeFlag>>,
+    scope: Option<Res<crate::scope::ScopeView>>,
     mut feel: ResMut<Feel>,
     mut bloom: ResMut<FeelBloom>,
     cam: Query<(&Transform, Option<&Projection>), With<MainCamera>>,
@@ -552,7 +561,7 @@ fn step_feel(
     feel.runtime
         .set_stance_vignette(stance.map_or(0.0, |s| s.0));
     let aim = grip.map(|g| g.aim_weight()).unwrap_or(0.0);
-    let scoped = scope_flag.is_some_and(|s| s.0);
+    let scoped = scope.is_some_and(|s| s.active);
     let vig = if scoped { 0.0 } else { ADS_VIGNETTE_STRENGTH };
     feel.runtime
         .set_ads_hold_modulation(aim, 1.0, vig, 0.0, 0.0);
@@ -1912,14 +1921,49 @@ mod tests {
         );
         assert!(app.world().get::<FeelPostFx>(e).is_some());
 
-        app.world_mut().insert_resource(AdsScopeFlag(true));
+        let mut scope = crate::scope::ScopeView::default();
+        scope.active = true;
+        app.world_mut().insert_resource(scope);
         app.update();
         assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
         assert!(app.world().get::<FeelPostFx>(e).is_none());
 
-        app.world_mut().insert_resource(AdsScopeFlag(false));
+        app.world_mut().insert_resource(crate::scope::ScopeView::default());
         app.world_mut()
             .insert_resource(crate::weapon::GripState::test_with_aim(0.0));
+        app.update();
+        assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
+        assert!(app.world().get::<FeelPostFx>(e).is_none());
+    }
+
+    #[test]
+    fn crouch_weight_feeds_stance_vignette() {
+        let mut app = app_with_feel();
+        let e = camera_entity(&mut app);
+        app.insert_resource(crate::player::Crouching {
+            on: true,
+            weight: 0.5,
+        });
+        app.update();
+        let wx = 0.5 * CROUCH_VIGNETTE;
+        let f = app.world().resource::<Feel>();
+        assert!(
+            (f.last.postfx.vignette - wx).abs() < 1e-3,
+            "mitad de agachado: {} vs {wx}",
+            f.last.postfx.vignette
+        );
+        assert!((app.world().resource::<StanceVignette>().0 - wx).abs() < 1e-6);
+        assert!(app.world().get::<FeelPostFx>(e).is_some());
+
+        app.world_mut().resource_mut::<crate::player::Crouching>().weight = 1.0;
+        app.update();
+        let full = app.world().resource::<Feel>().last.postfx.vignette;
+        assert!(
+            (full - CROUCH_VIGNETTE).abs() < 1e-3,
+            "agachado completo: {full}"
+        );
+
+        app.world_mut().resource_mut::<crate::player::Crouching>().weight = 0.0;
         app.update();
         assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
         assert!(app.world().get::<FeelPostFx>(e).is_none());

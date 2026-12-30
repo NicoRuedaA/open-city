@@ -163,7 +163,8 @@ cualquiera puede añadir más ([COCHES.md](COCHES.md)).
 - **Presentación:** cámara baja que mira hacia donde va el coche al derrapar y se abre con la velocidad; con el nitro el
   coche se adelanta, deja estelas rojas y echa dos chorros por el escape, azules en la boca y naranjas en la punta; los bordes se emborronan desde 80 km/h o con nitro (`speed_blur.wesl`); humo en
   las ruedas traseras; chispas en los golpes; el motor suena según vueltas y marchas. En pantalla sale el nombre del
-  coche; en cámara lenta, solo su barra.
+  coche; en cámara lenta, solo su barra. Un aterrizaje duro (caída de más de 3,5 m/s) añade desenfoque radial (0 a 0,30
+  según la dureza, 0,3 s) con `Sacudida` y Feel activos.
 
 ## Persecuciones
 

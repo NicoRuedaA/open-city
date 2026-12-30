@@ -94,11 +94,15 @@ su posición 0–7. `crosshair_style`: `dynamic`, `classic_static`, `hybrid`, `d
 cargo test --release -p city_crosshair
 cargo test --release -p city_app --lib crosshair
 OC_PRUEBA=crosshair OC_TITULO=0 ./target/release/open-city
+OC_PRUEBA=scope OC_TITULO=0 ./target/release/open-city
 ```
 
 La prueba en juego real deja `logs/crosshair.txt` y capturas `logs/crosshair-*.png`:
 oculta en cadera, apuntando en reposo, ráfaga con el hueco abierto, recuperación,
 acierto desde cadera, acierto a la cabeza apuntando y cámara libre tapándola.
+`OC_PRUEBA=scope` recorre la mira del francotirador (abrir/cerrar, zoom con rueda,
+disparo), oculta la mira CS mientras el visor está abierto y guarda `logs/scope.txt`,
+`logs/scope-*.png` y `logs/showcase-*.png`.
 
 El francotirador se compra en la armería (`900 $` con 15 balas; `10 balas de
 francotirador` por `150 $`) y las partidas antiguas de 3 huecos se cargan con el

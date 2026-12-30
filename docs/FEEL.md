@@ -23,6 +23,11 @@ Game feel unificado en Rust + Bevy sobre el núcleo puro `city_feel`, con un sol
   de Bevy: desenfoque radial por calidad (Baja/Media/Alta → 4/8/16 muestras), aberración cromática,
   viñeta, destello de impacto y arco direccional de daño. Se ordena después de `SpeedBlur` y antes
   de `tonemapping`, y solo se inserta en la cámara mientras algún efecto esté activo.
+- **Viñetas, FOV a pie y agacharse**: viñeta sutil al apuntar (0,14, `ADS_VIGNETTE_STRENGTH`; se
+  anula mientras la mira del francotirador está activa) y al agacharse (0,08, `CROUCH_VIGNETTE`,
+  escalada por el peso de `Crouching`). FOV dinámico a pie: +8° al correr (`speed_fov_boost_rad`,
+  rampa suave 1,8→5,0 m/s; sin boost apuntando o con la mira). El aterrizaje duro del coche añade
+  desenfoque radial proporcional a la dureza (0 a 0,30 desde 3,5 m/s, 0,3 s).
 - **Conmoción auditiva**: filtro paso bajo de corte vivo (`MuffledClip` + `LiveLowPass` sobre
   `BltFilter` de rodio) para los efectos del juego y motor/derrape/ambiente/sirena/lluvia, con curva
   `ConcussionMuffle` y recuperación automática. En reposo es bypass literal (no colorea el sonido).
@@ -118,10 +123,31 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
   `OC_CAMARA_ACCION=0` y `OC_CAMARA_INTENSIDAD=...`. Con `OC_FEEL=0` o la cámara apagada se usa la
   cámara de conducción clásica y no hay rumor de velocidad (ni en cámara ni en el mando).
 
+## Viñetas, FOV a pie y agacharse
+
+- **Viñeta ADS**: `weapon::GripState::aim_weight()` (muelle 5 Hz/0,7) alimenta
+  `set_ads_hold_modulation` con `ADS_VIGNETTE_STRENGTH = 0,14`; se desvanece sola al soltar y se
+  anula mientras `ScopeView.active` está activo (el visor dibuja su propia viñeta).
+- **Viñeta de agachado**: `player::Crouching { on, weight }` (C a pie, peso suavizado a 10 Hz) →
+  `sync_stance_vignette` escribe `StanceVignette(weight * CROUCH_VIGNETTE)` (`CROUCH_VIGNETTE =
+  0,08`) → `FeelRuntime::set_stance_vignette`; se suma a las viñetas transitorias por la regla de
+  merge existente y respeta `OC_FEEL=0`. Agachado: 1,2 m/s, sin salto, cámara −0,45 m y clip
+  `crouch` del protagonista; se levanta al conducir o salir de tercera persona.
+- **FOV dinámico a pie**: `speed_fov_boost_rad` (0 por debajo de 1,8 m/s, smoothstep hasta +8° a
+  5,0 m/s, solo velocidad horizontal) se suma al FOV base en `third_person_camera` si no se apunta,
+  no se apunta con el lanzamisiles y la mira no está activa; el muelle de FOV existente lo suaviza.
+  Conduciendo no cambia (`DriveCamera` y la clásica mantienen su FOV).
+- **Blur radial al aterrizar**: en `collect_driving_cues`, con `impact = (-min_vy).clamp(1,5,
+  12,0)` se calcula `harsh = ((impact − 3,5) / 8,5).clamp(0,1)`; si `harsh > 0` se lanza un
+  `RadialBlur` de `0,30 · harsh` durante 0,3 s: nada en aterrizajes suaves (< 3,5 m/s), ~0,15 a
+  mitad y 0,30 al máximo. Respeta `Sacudida`, `OC_FEEL=0` y la calidad (taps del shader).
+
 ## Controles y variables
 
 | Tecla o variable | Qué hace |
 | --- | --- |
+| `C` (a pie) | Agacharse: 1,2 m/s, sin correr ni saltar, cámara −0,45 m y viñeta de postura (~0,08); se levanta al conducir o en cámara libre |
+| `1`–`4` / `5` | Armas: lanzamisiles, rifle, pistola, francotirador (con mira) / manos vacías |
 | `K` / ajustes de sacudida / `OC_SACUDIDA=0` | Enciende o apaga la sacudida de cámara (unificado con `CameraShake`); también apaga el rumor de velocidad y su vibración de mando |
 | `J` | Recorre los presets de prueba (`heavy_hit`, `recoil`, `explosion`, `dash_blur`, `landing`, `heavy_shotgun`, `concussion`, `punch`, `shockwave`) con aviso en pantalla |
 | `U` | Lanza una onda de choque física con anillo 5 m delante del jugador |
@@ -132,6 +158,7 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
 | Ajustes → Cámara de acción / Intensidad | Enciende/apaga la cámara de acción y elige Suave/Normal/Marcada (la intensidad también escala el rumor de alta velocidad; apagada no hay rumor) |
 | `OC_CAMARA_ACCION=0`, `OC_CAMARA_INTENSIDAD=suave\|normal\|marcada` | Fija la cámara de acción para ese arranque |
 | `OC_PRUEBA=feel OC_TITULO=0` | Ejecuta la prueba automática completa: deja `logs/feel.txt` y `logs/feel-*.png` y sale |
+| `OC_PRUEBA=scope OC_TITULO=0` | Prueba la mira del francotirador, zoom, patada, viñetas ADS/agachado y blur radial; deja `logs/scope.txt`, `logs/scope-*.png` y `logs/showcase-*.png` y sale |
 
 Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, intensity }` y
 `TriggerFeelCue { cue }`, o directamente `ResMut<Feel>` llamando a sus métodos (`add_trauma`,
@@ -140,7 +167,9 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
 ## Cues conectados hoy en el juego
 
 - Disparos del jugador (`ShotFired` con `from = None`): retroceso, sacudida y FOV por arma
-  (pistola, rifle y lanzamisiles) más patrón de haptics; con cooldown para no saturar.
+  (pistola, rifle, lanzamisiles y francotirador) más patrón de haptics; con cooldown para no saturar.
+- Apuntado y postura: viñeta ADS sutil (0,14) que se cancela con la mira activa, y viñeta de
+  agachado (0,08) desde `Crouching.weight`; ambas se suman al resto de viñetas.
 - Explosiones (`Explosion`): trauma, FOV, empuje radial con desenfoque, giro/daño direccional y
   conmoción auditiva según cercanía (el daño estructural y físico de la explosión sigue en `blast.rs`).
 - Golpes del jugador (`Punched`): hitstop breve, trauma y haptics (más fuerte si tumba al objetivo).
@@ -156,7 +185,8 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
   interpolación lineal.
 - Conducción: golpe de nitro al arrancar (FOV + blur radial breve), microimpulso de cambio de marcha,
   vibración leve de neumáticos en derrape (`drift`), compresión de suspensión al aterrizar de un salto
-  (con `grounded` y velocidad vertical), golpes/baches (`Bump`), rumor continuo de alta velocidad
+  (con `grounded` y velocidad vertical; si la caída supera 3,5 m/s añade blur radial 0..0,30 según la
+  dureza), golpes/baches (`Bump`), rumor continuo de alta velocidad
   (cámara en la cámara de acción y haptics en el mando) y pulso de entrada de la cámara lenta `C`
   con curva `AnticipationDip`.
 - Choques del coche que conduces (`CollisionStart` por encima de 5 m/s, con cooldown) y piezas que caen:
@@ -179,3 +209,5 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
   y envolvente de haptics de alta velocidad (cero bajo el umbral, en el aire o sin cámara de acción;
   positivo a alta velocidad).
 - `OC_PRUEBA=feel OC_TITULO=0 ./target/release/open-city`: verificación en juego real con capturas.
+- `OC_PRUEBA=scope OC_TITULO=0 ./target/release/open-city`: verificación en juego real de la mira
+  del francotirador, zoom con rueda, patada de disparo, viñetas ADS/agachado y blur radial.

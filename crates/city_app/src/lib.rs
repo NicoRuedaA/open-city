@@ -87,6 +87,7 @@ pub mod prueba_feel;
 pub mod prueba_prensa;
 pub mod territory;
 pub mod prueba_crosshair;
+pub mod prueba_scope;
 pub mod traffic;
 pub mod train;
 pub mod wall_marks;

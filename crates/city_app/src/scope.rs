@@ -92,7 +92,7 @@ fn quality_tier(q: Option<Quality>) -> u32 {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn update_scope(
+pub(crate) fn update_scope(
     time: Res<Time<Real>>,
     mut view: ResMut<ScopeView>,
     aiming: Option<Res<Aiming>>,
