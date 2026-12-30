@@ -263,9 +263,24 @@ struct Ready {
     live: HashMap<String, usize>,
 }
 
+/// Una fila de la tabla y lo que dice de ella su programa.
+struct Waiting {
+    row: MaterialRow,
+    key: Key,
+    mode: AlphaMode,
+    shadow: bool,
+    live: HashMap<String, usize>,
+    trees: Option<usize>,
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct Wardrobe {
     all: HashMap<String, Ready>,
+    /// Los de la tabla que aún no ha pedido ningún modelo. Sus texturas no se cargan hasta entonces: las de una
+    /// ciudad grande no caben a la vez en memoria.
+    waiting: HashMap<String, Waiting>,
+    samplers: [Handle<Image>; 3],
+    textures: PathBuf,
     /// Los que cambian con la luz, y por cuál se va.
     live: Vec<String>,
     next: usize,
@@ -344,7 +359,7 @@ fn is_srgb_format(vk: u32) -> bool {
     matches!(vk, 43 | 132 | 134 | 136 | 138 | 146)
 }
 
-fn prepare(mut source: ResMut<Source>, mut wardrobe: ResMut<Wardrobe>, assets: Res<AssetServer>, mut images: ResMut<Assets<Image>>, mut materials: ResMut<Assets<PaintedMaterial>>) {
+fn prepare(mut source: ResMut<Source>, mut wardrobe: ResMut<Wardrobe>, assets: Res<AssetServer>, mut images: ResMut<Assets<Image>>) {
     let Some(table) = source.table.take() else { return };
     // Solo se cargan los sombreadores que la ciudad usa.
     let used: HashSet<&str> = table.materials.iter().map(|m| m.program.as_str()).collect();
@@ -356,52 +371,68 @@ fn prepare(mut source: ResMut<Source>, mut wardrobe: ResMut<Wardrobe>, assets: R
         attributes: p.attributes.iter().map(|a| attribute(a).unwrap_or_else(|| panic!("programas.toml: no hay ningún dato por vértice «{a}»"))).collect(),
     });
     let _ = PROGRAMS.set(all.collect());
-    let trees = detail().trees;
-    let [repeat, clamp, nearest] = [(ImageAddressMode::Repeat, ImageFilterMode::Linear), (ImageAddressMode::ClampToEdge, ImageFilterMode::Linear), (ImageAddressMode::ClampToEdge, ImageFilterMode::Nearest)].map(|(a, f)| images.add(sampler(a, f)));
+    wardrobe.textures.clone_from(&source.textures);
+    wardrobe.samplers = [(ImageAddressMode::Repeat, ImageFilterMode::Linear), (ImageAddressMode::ClampToEdge, ImageFilterMode::Linear), (ImageAddressMode::ClampToEdge, ImageFilterMode::Nearest)].map(|(a, f)| images.add(sampler(a, f)));
     for row in table.materials {
         let Some(&program) = index.get(&row.program) else {
             error!("materiales.toml: «{}» pide un sombreador que no está", row.name);
             continue;
         };
         let how = &rows[program as usize];
-        let mut all = [Vec4::ZERO; NUMBERS];
-        all.iter_mut().zip(&row.numbers).for_each(|(to, from)| *to = Vec4::from_array(*from));
-        if let Some(slot) = how.trees {
-            all[slot] = Vec4::new(trees.full, trees.light, 0.0, 0.0);
-        }
-        let pick = |list: &[String], k: usize| {
-            let file = list.get(k).filter(|f| !f.is_empty())?;
-            let srgb = holds_color(&source.textures.join(file));
-            Some(assets.load_builder().with_settings(move |s: &mut ImageLoaderSettings| s.is_srgb = srgb).load(AssetPath::from(format!("{CITY_SOURCE}://{FOLDER}/{file}"))))
-        };
-        let (t, a) = (|k| pick(&row.textures, k), |k| pick(&row.layered, k));
         let mode = match how.mode {
             Mode::Blend => AlphaMode::Blend,
             Mode::Cut => AlphaMode::Mask(0.5),
             Mode::Solid => AlphaMode::Opaque,
         };
-        let material = materials.add(PaintedMaterial {
-            key: Key { program, two_sided: how.two_sided, bias: how.bias as i8 },
-            mode,
-            numbers: Numbers { all },
-            repeat: repeat.clone(),
-            clamp: clamp.clone(),
-            nearest: nearest.clone(),
-            t0: t(0), t1: t(1), t2: t(2), t3: t(3), t4: t(4), t5: t(5), t6: t(6), t7: t(7), t8: t(8), t9: t(9), t10: t(10), t11: t(11), t12: t(12), t13: t(13),
-            a0: a(0), a1: a(1), a2: a(2), a3: a(3), a4: a(4),
-        });
-        if !how.live.is_empty() {
-            wardrobe.live.push(row.name.clone());
+        let key = Key { program, two_sided: how.two_sided, bias: how.bias as i8 };
+        let one = Waiting { key, mode, shadow: how.shadow && mode != AlphaMode::Blend, live: how.live.clone(), trees: how.trees, row };
+        wardrobe.waiting.insert(one.row.name.clone(), one);
+    }
+}
+
+impl Wardrobe {
+    /// El material de ese nombre; si es la primera vez que se pide, se hace y se cargan sus texturas.
+    fn get(&mut self, name: &str, assets: &AssetServer, materials: &mut Assets<PaintedMaterial>) -> Option<&Ready> {
+        if let Some(w) = self.waiting.remove(name) {
+            let mut all = [Vec4::ZERO; NUMBERS];
+            all.iter_mut().zip(&w.row.numbers).for_each(|(to, from)| *to = Vec4::from_array(*from));
+            if let Some(slot) = w.trees {
+                let trees = detail().trees;
+                all[slot] = Vec4::new(trees.full, trees.light, 0.0, 0.0);
+            }
+            let pick = |list: &[String], k: usize| {
+                let file = list.get(k).filter(|f| !f.is_empty())?;
+                let srgb = holds_color(&self.textures.join(file));
+                Some(assets.load_builder().with_settings(move |s: &mut ImageLoaderSettings| s.is_srgb = srgb).load(AssetPath::from(format!("{CITY_SOURCE}://{FOLDER}/{file}"))))
+            };
+            let (t, a) = (|k| pick(&w.row.textures, k), |k| pick(&w.row.layered, k));
+            let [repeat, clamp, nearest] = self.samplers.clone();
+            let material = materials.add(PaintedMaterial {
+                key: w.key,
+                mode: w.mode,
+                numbers: Numbers { all },
+                repeat,
+                clamp,
+                nearest,
+                t0: t(0), t1: t(1), t2: t(2), t3: t(3), t4: t(4), t5: t(5), t6: t(6), t7: t(7), t8: t(8), t9: t(9), t10: t(10), t11: t(11), t12: t(12), t13: t(13),
+                a0: a(0), a1: a(1), a2: a(2), a3: a(3), a4: a(4),
+            });
+            if !w.live.is_empty() {
+                // Se ponen al día del último al primero: este va el siguiente.
+                self.live.push(name.to_string());
+                self.next = self.live.len();
+            }
+            self.all.insert(name.to_string(), Ready { material, shadow: w.shadow, live: w.live });
         }
-        wardrobe.all.insert(row.name, Ready { material, shadow: how.shadow && mode != AlphaMode::Blend, live: how.live.clone() });
+        self.all.get(name)
     }
 }
 
 pub(crate) type Fresh<'w, 's> = Query<'w, 's, (Entity, &'static GltfMaterialName), Added<GltfMaterialName>>;
 
-pub(crate) fn dress(mut commands: Commands, wardrobe: Res<Wardrobe>, fresh: Fresh) {
+pub(crate) fn dress(mut commands: Commands, mut wardrobe: ResMut<Wardrobe>, assets: Res<AssetServer>, mut materials: ResMut<Assets<PaintedMaterial>>, fresh: Fresh) {
     for (e, material) in &fresh {
-        let Some(ready) = wardrobe.all.get(&material.0) else { continue };
+        let Some(ready) = wardrobe.get(&material.0, &assets, &mut materials) else { continue };
         let mut e = commands.entity(e);
         e.remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(ready.material.clone()));
         if !ready.shadow {
