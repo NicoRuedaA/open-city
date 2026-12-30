@@ -30,6 +30,13 @@ margen = 2
 
 [arboles]
 completo = 42
+ligero = 130         # solo en los que además tienen una lámina para verse de lejos
+
+[piezas]             # las de los modelos de cada ciudad, según lo que digan que son
+menudo = 90          # molduras, macetas
+pequeno = 150        # balcones, rejas
+mediano = 180
+grande = 260
 
 [muebles]            # los de dentro de las casas
 completo = 25

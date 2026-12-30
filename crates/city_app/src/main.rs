@@ -123,6 +123,7 @@ fn main() {
             DefaultPlugins
                 .set(WindowPlugin { primary_window: Some(window), ..default() })
                 .set(log_plugin())
+                .set(city_render::painted::gltf_plugin())
                 .set(AssetPlugin { file_path: assets_dir().to_string_lossy().into_owned(), ..default() }),
             city_app::hud::spanish_font,
         ))
@@ -132,6 +133,8 @@ fn main() {
         .add_plugins((CityStreamPlugin, city_physics::CityPhysicsPlugin, city_render::CityRenderPlugin))
         .add_plugins((CharacterPlugin, city_physics::vehicle::VehiclePlugin, PlayerPlugin, city_app::weapon::WeaponPlugin, city_app::sound::SoundPlugin::default(), city_app::radio::RadioPlugin, city_app::look::LookPlugin))
         .add_plugins((SettingsPlugin, city_app::quality::QualityPlugin, city_app::territory::TerritoryPlugin))
+        .add_plugins(city_render::painted::PaintedPlugin { city: city::current().root.clone(), to_sun: city_app::look::TO_SUN })
+        .add_systems(Update, (|clock: Res<city_app::hud::Clock>, mut hour: ResMut<city_render::painted::Hour>| hour.0 = clock.0 / 3600.0).run_if(resource_exists::<city_render::painted::Hour>.and_then(resource_exists::<city_app::hud::Clock>)))
         .insert_resource(city_app::districts::plan(player_start()))
         .add_plugins(city_app::districts::DistrictsPlugin)
         .add_systems(Startup, setup)

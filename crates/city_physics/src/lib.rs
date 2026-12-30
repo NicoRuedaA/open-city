@@ -14,6 +14,7 @@ use bevy::prelude::*;
 use city_proto::relief::Relief;
 use city_proto::rooms::Room;
 use city_proto::territory::Territory;
+use city_proto::bridge::Span;
 use city_proto::underpass::{carve, Tunnel};
 use city_stream::{door_open, CollapseFxSet, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
@@ -259,6 +260,13 @@ pub fn underpass(surface: &dyn Fn(f32, f32) -> f32, tunnel: &Tunnel) -> impl Bun
     let parts = tunnel.solids(surface).into_iter();
     let hulls = parts.filter_map(|s| Some((Vec3::ZERO, Quat::IDENTITY, Collider::convex_hull(&s.corners.map(Vec3::from))?))).collect();
     (Name::new("paso inferior"), RigidBody::Static, Collider::compound(hulls))
+}
+
+/// Tablero, rampas, barandillas y pilas de un puente. `bed`: altura de lo que tiene debajo en cada punto.
+pub fn bridge(span: &Span, bed: &dyn Fn(f32, f32) -> f32) -> impl Bundle + use<> {
+    let parts = span.solids(bed).into_iter().filter(|s| s.part.is_solid());
+    let hulls = parts.filter_map(|s| Some((Vec3::ZERO, Quat::IDENTITY, Collider::convex_hull(&s.corners.map(Vec3::from))?))).collect();
+    (Name::new("puente"), RigidBody::Static, Collider::compound(hulls))
 }
 
 /// Losa bajo el relieve y alrededor: nada cae para siempre.

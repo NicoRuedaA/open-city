@@ -1,0 +1,793 @@
+# El Burgo de Osma (Soria), el pueblo entero: el casco, Osma al otro lado del Ucero, La Serna, Santa Lucía, el ensanche
+# norte, la zona este y el polígono La Güera. De dónde sale cada cosa y cómo se rehace: LEEME.md, en esta carpeta.
+
+format = 1
+name = "El Burgo de Osma"
+description = "La villa episcopal entera, a tamaño real: el casco con su Catedral, Osma y su castillo al otro lado del Ucero, los ensanches y el polígono."
+authors = ["javierabad01 (Pucela)", "Colaboradores de OpenStreetMap"]
+license = "ODbL-1.0"
+provenance = "Calles, caminos y árboles: © colaboradores de OpenStreetMap (ODbL). Plantas y alturas de los edificios: Dirección General del Catastro. Terreno: Modelo Digital del Terreno del IGN; suelos, marcas y copas medidos sobre la ortofoto PNOA máxima actualidad (CC-BY 4.0 scne.es). Todo a través de Pucela, proyecto propio, con sus casas y monumentos hechos por código. Tiendas y encargos, inventados. Las fachadas de la Catedral, Santa Cristina, el Hospital de San Agustín y la Puerta de San Miguel llevan fotos de Wikimedia Commons de Zarateman (CC0), José Luis Filpo Cabana (CC BY 4.0) y M.Peinado (CC BY 2.0), retocadas; las demás portadas de monumentos son dibujo propio, con medidas tomadas mirando fotos CC BY-SA que no están en la ciudad. Lista completa: LEEME.md, en esta carpeta."
+
+# En la Plaza Mayor, mirando al Hospital de San Agustín.
+[start]
+at = [461.0, -42.0]
+look_at = [482.0, -36.0]
+
+# En la calle más cercana a la que llegan los coches.
+[car]
+at = [480.0, 62.0]
+towards = [476.0, 80.0]
+
+# >>> distritos
+[[district]]
+at = [-3, -3]
+kind = "free"
+cars = 1
+
+[[district]]
+at = [-2, -3]
+kind = "free"
+cars = 1
+
+[[district]]
+at = [-1, -3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [0, -3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [1, -3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [2, -3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [3, -3]
+kind = "free"
+cars = 3
+
+[[district]]
+at = [4, -3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-3, -2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-2, -2]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-1, -2]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [0, -2]
+kind = "free"
+cars = 1
+
+[[district]]
+at = [1, -2]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [2, -2]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [3, -2]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [4, -2]
+kind = "free"
+cars = 1
+
+[[district]]
+at = [-5, -1]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-4, -1]
+kind = "free"
+cars = 3
+
+[[district]]
+at = [-3, -1]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [-2, -1]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [-1, -1]
+kind = "free"
+cars = 3
+
+[[district]]
+at = [0, -1]
+kind = "free"
+cars = 12
+
+[[district]]
+at = [1, -1]
+kind = "free"
+cars = 12
+
+[[district]]
+at = [2, -1]
+kind = "free"
+cars = 6
+
+[[district]]
+at = [3, -1]
+kind = "free"
+cars = 6
+
+[[district]]
+at = [4, -1]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-5, 0]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-4, 0]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [-3, 0]
+kind = "free"
+cars = 6
+
+[[district]]
+at = [-2, 0]
+kind = "free"
+cars = 3
+
+[[district]]
+at = [-1, 0]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 6
+
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 7
+
+[[district]]
+at = [2, 0]
+kind = "free"
+cars = 6
+
+[[district]]
+at = [3, 0]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [4, 0]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-5, 1]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-4, 1]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-3, 1]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-2, 1]
+kind = "free"
+cars = 1
+
+[[district]]
+at = [-1, 1]
+kind = "free"
+cars = 5
+
+[[district]]
+at = [0, 1]
+kind = "free"
+cars = 3
+
+[[district]]
+at = [1, 1]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [2, 1]
+kind = "free"
+cars = 4
+
+[[district]]
+at = [3, 1]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-4, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-3, 2]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-2, 2]
+kind = "free"
+cars = 3
+
+[[district]]
+at = [-1, 2]
+kind = "free"
+cars = 0
+# <<< distritos
+
+# >>> enlaces
+[[link]]
+from = { district = [2, -1], node = "borde-3b" }
+to = { district = [2, -2], node = "borde-4" }
+
+[[link]]
+from = { district = [2, -2], node = "borde-6b" }
+to = { district = [3, -2], node = "borde-7" }
+
+[[link]]
+from = { district = [3, -2], node = "borde-8b" }
+to = { district = [3, -3], node = "borde-9" }
+
+[[link]]
+from = { district = [3, -3], node = "borde-11b" }
+to = { district = [4, -3], node = "borde-12" }
+
+[[link]]
+from = { district = [-2, 0], node = "borde-13b" }
+to = { district = [-1, 0], node = "borde-14" }
+
+[[link]]
+from = { district = [-1, 0], node = "borde-14b" }
+to = { district = [0, 0], node = "borde-15" }
+
+[[link]]
+from = { district = [0, -1], node = "borde-16b" }
+to = { district = [0, 0], node = "borde-17" }
+
+[[link]]
+from = { district = [1, -1], node = "borde-19b" }
+to = { district = [0, -1], node = "borde-20" }
+
+[[link]]
+from = { district = [-1, -1], node = "borde-21b" }
+to = { district = [-1, -2], node = "borde-22" }
+
+[[link]]
+from = { district = [-3, -3], node = "borde-25b" }
+to = { district = [-2, -3], node = "borde-26" }
+
+[[link]]
+from = { district = [-2, -3], node = "borde-26b" }
+to = { district = [-2, -2], node = "borde-27" }
+
+[[link]]
+from = { district = [2, -2], node = "borde-29b" }
+to = { district = [1, -1], node = "borde-30" }
+
+[[link]]
+from = { district = [1, -2], node = "borde-32b" }
+to = { district = [1, -1], node = "borde-33" }
+
+[[link]]
+from = { district = [1, -1], node = "borde-34b" }
+to = { district = [2, -1], node = "borde-35" }
+
+[[link]]
+from = { district = [2, -2], node = "borde-37b" }
+to = { district = [3, -2], node = "borde-38" }
+
+[[link]]
+from = { district = [3, -2], node = "borde-38b" }
+to = { district = [3, -1], node = "borde-39" }
+
+[[link]]
+from = { district = [2, -2], node = "borde-45b" }
+to = { district = [2, -1], node = "borde-46" }
+
+[[link]]
+from = { district = [1, -2], node = "borde-48b" }
+to = { district = [2, -2], node = "borde-49" }
+
+[[link]]
+from = { district = [1, 0], node = "borde-52b" }
+to = { district = [2, 1], node = "borde-53" }
+
+[[link]]
+from = { district = [0, 0], node = "borde-57b" }
+to = { district = [0, 1], node = "borde-58" }
+
+[[link]]
+from = { district = [0, 1], node = "borde-58b" }
+to = { district = [-1, 1], node = "borde-59" }
+
+[[link]]
+from = { district = [0, 0], node = "borde-60b" }
+to = { district = [0, 1], node = "borde-61" }
+
+[[link]]
+from = { district = [0, 1], node = "borde-61b" }
+to = { district = [-1, 1], node = "borde-62" }
+
+[[link]]
+from = { district = [2, 1], node = "borde-71b" }
+to = { district = [3, 1], node = "borde-72" }
+
+[[link]]
+from = { district = [3, 1], node = "borde-73b" }
+to = { district = [3, 0], node = "borde-74" }
+
+[[link]]
+from = { district = [1, 0], node = "borde-79b" }
+to = { district = [2, 0], node = "borde-80" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-80b" }
+to = { district = [2, -1], node = "borde-81" }
+
+[[link]]
+from = { district = [0, 0], node = "borde-87b" }
+to = { district = [0, 1], node = "borde-88" }
+
+[[link]]
+from = { district = [2, 1], node = "borde-89b" }
+to = { district = [2, 0], node = "borde-90" }
+
+[[link]]
+from = { district = [1, 0], node = "borde-91b" }
+to = { district = [2, 0], node = "borde-92" }
+
+[[link]]
+from = { district = [2, 1], node = "borde-95b" }
+to = { district = [2, 0], node = "borde-96" }
+
+[[link]]
+from = { district = [3, 1], node = "borde-98b" }
+to = { district = [3, 0], node = "borde-99" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-100b" }
+to = { district = [2, 1], node = "borde-101" }
+
+[[link]]
+from = { district = [-1, 1], node = "borde-103b" }
+to = { district = [-2, 1], node = "borde-104" }
+
+[[link]]
+from = { district = [-2, 1], node = "borde-105b" }
+to = { district = [-2, 0], node = "borde-106" }
+
+[[link]]
+from = { district = [-3, 0], node = "borde-108b" }
+to = { district = [-3, 1], node = "borde-109" }
+
+[[link]]
+from = { district = [-3, 1], node = "borde-112b" }
+to = { district = [-3, 2], node = "borde-113" }
+
+[[link]]
+from = { district = [-4, 1], node = "borde-115b" }
+to = { district = [-3, 1], node = "borde-116" }
+
+[[link]]
+from = { district = [-3, 1], node = "borde-118b" }
+to = { district = [-3, 0], node = "borde-119" }
+
+[[link]]
+from = { district = [-3, 1], node = "borde-120b" }
+to = { district = [-4, 1], node = "borde-121" }
+
+[[link]]
+from = { district = [-3, 0], node = "borde-124b" }
+to = { district = [-3, 1], node = "borde-125" }
+
+[[link]]
+from = { district = [-3, 1], node = "borde-125b" }
+to = { district = [-4, 1], node = "borde-126" }
+
+[[link]]
+from = { district = [-4, 1], node = "borde-135b" }
+to = { district = [-3, 1], node = "borde-136" }
+
+[[link]]
+from = { district = [-2, -2], node = "borde-140b" }
+to = { district = [-2, -1], node = "borde-141" }
+
+[[link]]
+from = { district = [-3, -1], node = "borde-144b" }
+to = { district = [-3, 0], node = "borde-145" }
+
+[[link]]
+from = { district = [-3, 0], node = "borde-146b" }
+to = { district = [-3, -1], node = "borde-147" }
+
+[[link]]
+from = { district = [-4, 0], node = "borde-156b" }
+to = { district = [-4, -1], node = "borde-157" }
+
+[[link]]
+from = { district = [-1, -2], node = "borde-174b" }
+to = { district = [-1, -1], node = "borde-175" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-176b" }
+to = { district = [2, -1], node = "borde-177" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-183b" }
+to = { district = [2, 0], node = "borde-184" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-187b" }
+to = { district = [2, -2], node = "borde-188" }
+
+[[link]]
+from = { district = [2, -2], node = "borde-190b" }
+to = { district = [1, -2], node = "borde-191" }
+
+[[link]]
+from = { district = [4, -2], node = "borde-192b" }
+to = { district = [3, -2], node = "borde-193" }
+
+[[link]]
+from = { district = [-1, -2], node = "borde-202b" }
+to = { district = [0, -2], node = "borde-203" }
+
+[[link]]
+from = { district = [0, -2], node = "borde-204b" }
+to = { district = [0, -1], node = "borde-205" }
+
+[[link]]
+from = { district = [-1, -2], node = "borde-206b" }
+to = { district = [0, -2], node = "borde-207" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-210b" }
+to = { district = [3, 0], node = "borde-211" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-213b" }
+to = { district = [2, 0], node = "borde-214" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-214b" }
+to = { district = [3, 0], node = "borde-215" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-217b" }
+to = { district = [3, -1], node = "borde-218" }
+
+[[link]]
+from = { district = [3, -1], node = "borde-219b" }
+to = { district = [4, -1], node = "borde-220" }
+
+[[link]]
+from = { district = [3, -2], node = "borde-232b" }
+to = { district = [4, -2], node = "borde-233" }
+
+[[link]]
+from = { district = [3, -2], node = "borde-236b" }
+to = { district = [4, -2], node = "borde-237" }
+
+[[link]]
+from = { district = [3, -3], node = "borde-242b" }
+to = { district = [4, -3], node = "borde-243" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-250b" }
+to = { district = [2, 0], node = "borde-251" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-253b" }
+to = { district = [1, 0], node = "borde-254" }
+
+[[link]]
+from = { district = [1, -1], node = "borde-256b" }
+to = { district = [0, -1], node = "borde-257" }
+
+[[link]]
+from = { district = [4, -1], node = "borde-261b" }
+to = { district = [3, -1], node = "borde-262" }
+
+[[link]]
+from = { district = [3, -1], node = "borde-264b" }
+to = { district = [2, -1], node = "borde-265" }
+
+[[link]]
+from = { district = [3, -2], node = "borde-270b" }
+to = { district = [3, -1], node = "borde-271" }
+
+[[link]]
+from = { district = [4, -2], node = "borde-272b" }
+to = { district = [4, -1], node = "borde-273" }
+
+[[link]]
+from = { district = [4, -1], node = "borde-273b" }
+to = { district = [3, -1], node = "borde-274" }
+
+[[link]]
+from = { district = [1, 0], node = "borde-275b" }
+to = { district = [2, 0], node = "borde-276" }
+
+[[link]]
+from = { district = [2, 0], node = "borde-279b" }
+to = { district = [3, 0], node = "borde-280" }
+
+[[link]]
+from = { district = [3, 0], node = "borde-282b" }
+to = { district = [4, 0], node = "borde-283" }
+
+[[link]]
+from = { district = [4, 0], node = "borde-283b" }
+to = { district = [3, 0], node = "borde-284" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-285b" }
+to = { district = [2, -2], node = "borde-286" }
+
+[[link]]
+from = { district = [-2, 2], node = "borde-287b" }
+to = { district = [-1, 2], node = "borde-288" }
+
+[[link]]
+from = { district = [-1, 2], node = "borde-288b" }
+to = { district = [-1, 1], node = "borde-289" }
+
+[[link]]
+from = { district = [-2, -1], node = "borde-295b" }
+to = { district = [-3, -1], node = "borde-296" }
+
+[[link]]
+from = { district = [-2, -1], node = "borde-307b" }
+to = { district = [-2, -2], node = "borde-308" }
+
+[[link]]
+from = { district = [-1, -2], node = "borde-311b" }
+to = { district = [0, -1], node = "borde-312" }
+
+[[link]]
+from = { district = [-1, 1], node = "borde-314b" }
+to = { district = [0, 1], node = "borde-315" }
+
+[[link]]
+from = { district = [0, 1], node = "borde-316b" }
+to = { district = [1, 0], node = "borde-317" }
+
+[[link]]
+from = { district = [2, -2], node = "borde-318b" }
+to = { district = [2, -1], node = "borde-319" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-320b" }
+to = { district = [3, -1], node = "borde-321" }
+
+[[link]]
+from = { district = [-4, -1], node = "borde-322b" }
+to = { district = [-3, -1], node = "borde-323" }
+
+[[link]]
+from = { district = [-3, -1], node = "borde-326b" }
+to = { district = [-3, 0], node = "borde-327" }
+
+[[link]]
+from = { district = [-4, 0], node = "borde-332b" }
+to = { district = [-4, 1], node = "borde-333" }
+
+[[link]]
+from = { district = [-4, -1], node = "borde-335b" }
+to = { district = [-3, -1], node = "borde-336" }
+
+[[link]]
+from = { district = [-3, -1], node = "borde-336b" }
+to = { district = [-3, 0], node = "borde-337" }
+
+[[link]]
+from = { district = [-5, 0], node = "borde-343b" }
+to = { district = [-4, 0], node = "borde-344" }
+
+[[link]]
+from = { district = [-4, 0], node = "borde-345b" }
+to = { district = [-5, 0], node = "borde-346" }
+
+[[link]]
+from = { district = [-3, 0], node = "borde-347b" }
+to = { district = [-2, 0], node = "borde-348" }
+
+[[link]]
+from = { district = [2, -1], node = "borde-353b" }
+to = { district = [1, -1], node = "borde-354" }
+
+[[link]]
+from = { district = [-3, -1], node = "borde-365b" }
+to = { district = [-4, -1], node = "borde-366" }
+
+[[link]]
+from = { district = [0, 0], node = "borde-371b" }
+to = { district = [-1, 0], node = "borde-372" }
+
+[[link]]
+from = { district = [-1, 0], node = "borde-372b" }
+to = { district = [-1, 1], node = "borde-373" }
+
+[[link]]
+from = { district = [-3, 2], node = "borde-375b" }
+to = { district = [-4, 2], node = "borde-376" }
+
+[[link]]
+from = { district = [-1, -1], node = "borde-380b" }
+to = { district = [-2, -1], node = "borde-381" }
+
+[[link]]
+from = { district = [-2, -1], node = "borde-382b" }
+to = { district = [-3, 0], node = "borde-383" }
+
+[[link]]
+from = { district = [-3, 0], node = "borde-388b" }
+to = { district = [-4, 0], node = "borde-389" }
+
+[[link]]
+from = { district = [-4, 0], node = "borde-392b" }
+to = { district = [-5, 1], node = "borde-393" }
+
+[[link]]
+from = { district = [1, -2], node = "borde-397b" }
+to = { district = [2, -2], node = "borde-398" }
+
+[[link]]
+from = { district = [4, -2], node = "borde-400b" }
+to = { district = [3, -2], node = "borde-401" }
+
+[[link]]
+from = { district = [-1, 1], node = "borde-403b" }
+to = { district = [-2, 1], node = "borde-404" }
+
+[[link]]
+from = { district = [-2, 1], node = "borde-404b" }
+to = { district = [-2, 2], node = "borde-405" }
+
+[[link]]
+from = { district = [-2, 2], node = "borde-405b" }
+to = { district = [-3, 2], node = "borde-406" }
+
+[[link]]
+from = { district = [0, -1], node = "borde-407b" }
+to = { district = [-1, -1], node = "borde-408" }
+
+[[link]]
+from = { district = [-2, -2], node = "borde-420b" }
+to = { district = [-1, -2], node = "borde-421" }
+
+[[link]]
+from = { district = [-1, -2], node = "borde-421b" }
+to = { district = [-1, -1], node = "borde-422" }
+
+[[link]]
+from = { district = [-3, -1], node = "borde-427b" }
+to = { district = [-3, 0], node = "borde-428" }
+
+[[link]]
+from = { district = [-2, 0], node = "borde-430b" }
+to = { district = [-1, 0], node = "borde-431" }
+
+[[link]]
+from = { district = [-1, 0], node = "borde-432b" }
+to = { district = [-1, 1], node = "borde-433" }
+
+[[link]]
+from = { district = [1, -2], node = "borde-436b" }
+to = { district = [1, -1], node = "borde-437" }
+# <<< enlaces
+
+[shops]
+garage = [300.0, -127.5]
+guns = [349.0, 8.0]
+
+[[store]]
+name = "Ultramarinos La Solana"
+at = [421.0, -28.0]
+towards = [424.0, -25.0]
+
+[[store]]
+name = "Horno del Cubo"
+at = [333.0, 46.0]
+towards = [336.0, 49.0]
+
+[jobs]
+delivery = [462.0, -26.0]
+survive = [232.0, 134.0]
+
+# En la plaza del Carmen, a un lado: en la Plaza Mayor tapaba el suelo justo donde se empieza.
+[show]
+at = [41.0, 196.0]
+open = [0.55, -0.83]
+
+[map]
+image = "mapa.png"
+area = [-1280.0, -768.0, 1280.0, 768.0]
+
+[[place]]
+icon = "monumento"
+at = [196.0, 92.0]
+
+[[place]]
+icon = "monumento"
+at = [468.0, -40.0]
+
+# >>> puentes
+[[bridge]]
+name = "Puente de la carretera de Valladolid"
+axis = [[173.85, -138.71, -1.51], [164.59, -139.83, -1.45], [155.32, -140.96, -1.41], [146.06, -142.09, -1.41], [136.79, -143.21, -1.45], [127.53, -144.34, -1.54], [118.26, -145.47, -1.65]]
+half_width = 3.95
+finish = "stone"
+hidden = true   # lo dibujan los modelos, y sus pretiles son cajas (`solid`)
+
+[[bridge]]
+name = "Puente de la Catedral"
+axis = [[9.47, 54.05, -5.0], [17.09, 57.43, -4.6], [24.71, 60.8, -4.21], [32.32, 64.18, -3.99], [39.94, 67.55, -3.99], [47.56, 70.93, -4.16], [55.18, 74.31, -4.41]]
+half_width = 2.40
+finish = "sandstone"
+hidden = true   # lo dibujan los modelos, y sus pretiles son cajas (`solid`)
+
+[[bridge]]
+name = "Puente de la variante sobre el Ucero"
+axis = [[-209.78, 458.73, -6.14], [-206.68, 462.43, -6.17], [-203.58, 466.14, -6.15], [-200.48, 469.85, -6.14], [-197.37, 473.56, -6.16], [-194.27, 477.27, -6.18], [-191.17, 480.97, -6.2]]
+half_width = 4.95
+finish = "stone"
+hidden = true   # lo dibujan los modelos, y sus pretiles son cajas (`solid`)
+
+[[bridge]]
+name = "Puente del Molino del Abión"
+axis = [[-289.54, 613.88, -6.56], [-287.26, 608.06, -6.66], [-284.98, 602.24, -6.75], [-283, 597.2, -6.86], [-281.31, 590.32, -7.04], [-279.82, 584.25, -7.24], [-278.34, 578.18, -7.45]]
+half_width = 3.20
+finish = "stone"
+hidden = true   # lo dibujan los modelos, y sus pretiles son cajas (`solid`)
+# <<< puentes

@@ -4,7 +4,6 @@
 use crate::weather::{Ambience, Bulbs};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::primitives::Aabb;
-use bevy::camera::visibility::VisibilityRange;
 use bevy::gltf::GltfMaterialName;
 use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexAttributeValues};
@@ -218,25 +217,11 @@ pub fn note_night_glow(
     }
 }
 
-/// Metros a los que deja de verse un nodo de un modelo, si su nombre lo dice: `rejas@150m`.
-fn reach(name: &str) -> Option<f32> {
-    name.rsplit_once('@')?.1.strip_suffix('m')?.parse().ok().filter(|m| *m > 0.0)
-}
-
-/// Esconde de lejos los nodos con distancia ([`reach`]) de los modelos recién puestos.
-fn hide_far_parts(mut commands: Commands, fresh: Query<(Entity, &ChildOf), Added<GltfMaterialName>>, names: Query<&Name>) {
-    for (e, parent) in &fresh {
-        if let Some(m) = names.get(parent.parent()).ok().and_then(|n| reach(n)) {
-            commands.entity(e).insert(VisibilityRange { start_margin: 0.0..0.0, end_margin: m..m + 10.0, use_aabb: true });
-        }
-    }
-}
-
 pub(crate) fn plugin(app: &mut App) {
     bevy::asset::embedded_asset!(app, "jets.wesl");
     app.add_plugins(MaterialPlugin::<JetWater>::default())
         .init_resource::<Bulbs>()
-        .add_systems(Update, (dress_jets, light_jets, wave_flags, float, hide_far_parts, note_night_glow.before(crate::weather::light_lamps)));
+        .add_systems(Update, (dress_jets, light_jets, wave_flags, float, note_night_glow.before(crate::weather::light_lamps)));
 }
 
 #[cfg(test)]
@@ -262,23 +247,6 @@ mod tests {
             }
         }
         assert_ne!(waved(Vec2::new(3.0, 2.0), 1.0, 0.5, 0.0), waved(Vec2::new(3.0, 2.0), 1.0, 0.5, 0.4));
-    }
-
-    #[test]
-    fn parts_with_a_distance_in_their_name_hide_from_afar() {
-        assert_eq!(reach("medio 0_1@280m"), Some(280.0));
-        for name in ["cuerpo 0_1", "ventanas@noche", "@m", "x@-3m"] {
-            assert_eq!(reach(name), None, "{name}");
-        }
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins).add_systems(Update, hide_far_parts);
-        let [near, always] = ["rejas@150m", "muro"].map(|n| {
-            let node = app.world_mut().spawn(Name::new(n)).id();
-            app.world_mut().spawn((GltfMaterialName("piedra".into()), ChildOf(node))).id()
-        });
-        app.update();
-        assert_eq!(app.world().get::<VisibilityRange>(near).unwrap().end_margin, 150.0..160.0);
-        assert!(app.world().get::<VisibilityRange>(always).is_none());
     }
 
     #[test]

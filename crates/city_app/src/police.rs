@@ -913,7 +913,7 @@ fn position_agents(
         let slot = Vec3::from_array(city::current().beside(suspect_foot.to_array(), slot.to_array()));
         let f = foot(&t);
         let dist_slot = Vec3::from_array(f).with_y(0.0).distance(slot.with_y(0.0));
-        if dist_slot < 0.35 {
+        if dist_slot < 0.35 && city::is_below(f.into()) == city::is_below(slot) {
             // En su puesto: quieto, mirando al sospechoso, sin pedir
             // búsqueda que le aleje.
             p.next = p.route.len();

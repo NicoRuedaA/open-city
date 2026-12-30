@@ -593,7 +593,8 @@ fn cars_hit_people(
             continue;
         }
         for (ce, m) in &movers {
-            if m.at.distance_squared(t.translation) > 81.0 || !in_car_box(m.at, m.rot, t.translation.with_y(t.translation.y.max(m.at.y - 1.0)), m.half) {
+            // Quien pasa por debajo de un puente no está delante del coche que va por él.
+            if m.at.distance_squared(t.translation) > 81.0 || !in_car_box(m.at, m.rot, t.translation.with_y(t.translation.y.max(m.at.y - 1.0)), m.half) || crate::city::is_below(m.at) != crate::city::is_below(t.translation) {
                 continue;
             }
             let speed = m.vel.length();
@@ -674,7 +675,7 @@ fn scare_people(
             continue;
         }
         let to_ped = t.translation - ct.translation;
-        if to_ped.with_y(0.0).length() > 9.0 {
+        if to_ped.with_y(0.0).length() > 9.0 || crate::city::is_below(ct.translation) != crate::city::is_below(t.translation) {
             continue;
         }
         if car_hits_ped(ct.translation, ct.rotation, t.translation) {
@@ -685,7 +686,8 @@ fn scare_people(
         if speed > SCARE_MIN_MS && local.z < -2.45 && local.z > -8.0 && local.x.abs() < 2.0 {
             let away = (ct.rotation * Vec3::X) * if local.x >= 0.0 { 1.0 } else { -1.0 };
             if let Some(mut crowd) = crowd {
-                if crowd.flee.length() < 0.5 {
+                // Por encima de una barandilla no se salta.
+                if crowd.flee.length() < 0.5 && crate::city::pushed(t.translation, t.translation + away * 2.6) != t.translation {
                     crowd.flee = away * 2.6;
                 }
             } else if let Some(mut ped) = ped {

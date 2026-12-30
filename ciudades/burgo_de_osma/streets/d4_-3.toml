@@ -1,0 +1,44 @@
+# Calles de El Burgo de Osma (distrito 4, -3). Las escribe un programa (LEEME.md) con las de Pucela
+# (© colaboradores de OpenStreetMap, ODbL).
+
+hidden = true    # el suelo lo traen los modelos
+
+center_lines = [[0, 0, 0, 0]]
+
+[[node]]
+id = "borde-243"
+at = [1024, -632.59]
+
+[[node]]
+id = "n253"
+at = [1051.3, -674]
+
+[[node]]
+id = "borde-12"
+at = [1024, -740.31]
+
+[[node]]
+id = "borde-12b"
+at = [1037.99, -762.5]
+
+[[street]]
+name = "Camino Manaderos (2)"
+through = ["borde-243", "n253"]
+stop_before = [3.0, 0.0]
+lanes = [2.05]
+speed = 7.0
+
+[[street]]
+name = "Calle Acosta (5)"
+through = ["borde-12", "borde-12b"]
+stop_before = [3.0, 0.0]
+lanes = [1.65]
+speed = 7.0
+
+[[block]]
+name = "Manzana 1"
+corners = [[1024, -624.42, 0, 0], [1055.06, -671.52, 0, 0], [1054.83, -671.86, 0, 0], [1055.37, -673.5, 0, 0], [1055.28, -675, 0, 0], [1054.55, -676.5, 0, 0], [1053.5, -677.46, 0, 0], [1052, -678.04, 0, 0], [1050.5, -678.02, 0, 0], [1049, -677.39, 0, 0], [1047.95, -676.41, 0, 0], [1047.54, -676.48, 0, 0], [1024, -640.78, 0, 0], [1024, -733.32, 0, 0], [1045.87, -768, 0, 0], [1280, -768, 0, 0], [1280, -512, 0, 0], [1024, -512, 0, 0]]
+
+[[block]]
+name = "Manzana 2"
+corners = [[1037.12, -768, 0, 0], [1024, -747.2, 0, 0], [1024, -768, 0, 0]]

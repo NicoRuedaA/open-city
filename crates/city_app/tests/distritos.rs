@@ -66,6 +66,11 @@ fn write_strip(root: &Path) {
         let mut s = format!("[grime]\narea = [{}, 2.0, {}, 254.0]\ndamp = 12\ngum = 12\ncracks = 12\nleaves = 12\n[[group]]\nname = \"Todo\"\npieces = [\n", x + 2.0, x + 254.0);
         writeln!(s, "{{ kind = \"building\", {}, size = [30.0, 20.0], height = 13.0, style = \"moderna\", tone = \"blanco\", detailed = [\"south\"] }},", at(60.0, 90.0)).unwrap();
         writeln!(s, "{{ kind = \"model\", file = \"caja_{i}.gltf\", {}, solid = [{{ center = [0.0, 4.0, 0.0], size = [8.0, 8.0, 8.0] }}] }},", at(60.0, 180.0)).unwrap();
+        // Para medir: modelos de verdad, los mismos en cada distrito.
+        for (k, file) in std::env::var("OC_MODELO").iter().flat_map(|v| v.split(',').enumerate().map(|(k, f)| (k, f.to_string())).collect::<Vec<_>>()) {
+            std::fs::copy(file, root.join(format!("models/pesado_{i}_{k}.glb"))).unwrap();
+            writeln!(s, "{{ kind = \"model\", file = \"pesado_{i}_{k}.glb\", {} }},", at(128.0, 128.0)).unwrap();
+        }
         writeln!(s, "{{ kind = \"park\", ground = [{}, 170.0, {}, 230.0], lawns = [[{}, 175.0, {}, 225.0]] }},", x + 160.0, x + 230.0, x + 165.0, x + 225.0).unwrap();
         for dx in [30.0, 80.0, 180.0, 230.0] {
             writeln!(s, "{{ kind = \"plane_tree\", {}, height = 8.0 }},\n{{ kind = \"lamp\", {} }},\n{{ kind = \"bench\", {} }},", at(dx, 121.0), at(dx + 6.0, 121.0), at(dx + 12.0, 119.5)).unwrap();
@@ -461,4 +466,137 @@ fn a_delivery_works_across_districts() {
     }
     assert!(is_awake(&app, city::zone(to)));
     assert!(app.world().resource::<Wallet>().0 > money, "no se cobra");
+}
+
+/// Lo que cuesta un distrito montado.
+#[derive(Default, Clone)]
+struct Cost {
+    entities: usize,
+    /// Mallas puestas, y cuántas parejas distintas de malla y material: lo que no se puede juntar.
+    draws: usize,
+    kinds: std::collections::HashSet<(AssetId<Mesh>, Option<AssetId<StandardMaterial>>)>,
+    /// De cerca, y de las versiones que solo se ven de lejos.
+    triangles: usize,
+    far: usize,
+    /// Choques fijos y luces.
+    solids: usize,
+    lights: usize,
+}
+
+/// Lista lo que cuesta cada distrito de una ciudad instalada y los diez peores, sin gráfica:
+/// `OC_CIUDAD=palma cargo test --release -p city_app --test distritos -- --ignored --nocapture what_each`.
+#[test]
+#[ignore = "no comprueba nada: es para medir"]
+fn what_each_district_costs() {
+    open();
+    let c = city::current();
+    let mut app = game(city::spot(c.file.start.at, 0.15));
+    let mut all: Vec<Option<Cost>> = vec![None; c.zones.len()];
+    let mut always = Cost::default();
+    while let Some(next) = all.iter().position(Option::is_none) {
+        let r = c.zones[next].rect();
+        jump(&mut app, city::spot([(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0], 0.15));
+        app.update();
+        settle(&mut app);
+        // Los modelos se leen aparte: hasta que dejan de llegar.
+        let (mut last, mut calm) = (0, 0);
+        while calm < 60 {
+            app.update();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            let now = app.world_mut().query::<&Mesh3d>().iter(app.world()).count();
+            calm = if now == last { calm + 1 } else { 0 };
+            last = now;
+        }
+        let awake: Vec<usize> = app.world().resource::<Districts>().awake().collect();
+        assert!(awake.contains(&next));
+        let w = app.world_mut();
+        let mut now = vec![Cost::default(); all.len()];
+        let mut common = Cost::default();
+        let things: Vec<Entity> = w.query_filtered::<Entity, With<GlobalTransform>>().iter(w).collect();
+        for e in things {
+            let mut root = e;
+            while let Some(up) = w.get::<ChildOf>(root) {
+                root = up.parent();
+            }
+            let own = w.get::<OfDistrict>(root).map(|d| d.0);
+            let cost = own.map_or(&mut common, |i| &mut now[i]);
+            cost.entities += 1;
+            cost.solids += usize::from(w.get::<Collider>(e).is_some() && w.get::<RigidBody>(root).is_none_or(|b| *b == RigidBody::Static));
+            cost.lights += usize::from(w.get::<PointLight>(e).is_some() || w.get::<SpotLight>(e).is_some());
+            let Some(mesh) = w.get::<Mesh3d>(e) else { continue };
+            let triangles = w.resource::<Assets<Mesh>>().get(&mesh.0).map_or(0, |m| m.indices().map_or(m.count_vertices(), |i| i.len()) / 3);
+            if w.get::<bevy::camera::visibility::VisibilityRange>(e).is_some_and(|r| r.start_margin.start > 0.0) {
+                cost.far += triangles;
+            } else {
+                cost.draws += 1;
+                cost.triangles += triangles;
+                cost.kinds.insert((mesh.0.id(), w.get::<MeshMaterial3d<StandardMaterial>>(e).map(|m| m.0.id())));
+            }
+        }
+        for i in awake {
+            all[i].get_or_insert_with(|| std::mem::take(&mut now[i]));
+        }
+        always = common;
+    }
+    let near = |i: usize| {
+        let r = c.zones[i].rect();
+        let mid = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
+        (0..c.zones.len()).filter(|k| { let r = c.zones[*k].rect(); city_stream::gap([r[0], r[1]], mid) <= city_proto::data::loading().squares.mid.on }).collect::<Vec<_>>()
+    };
+    // Lo peor que se llega a tener montado a la vez, a la distancia de siempre.
+    let worst = (0..all.len()).map(|i| {
+        let own: Vec<&Cost> = near(i).into_iter().map(|k| all[k].as_ref().unwrap()).collect();
+        (own.iter().map(|c| c.triangles).sum::<usize>(), own.iter().map(|c| c.draws).sum::<usize>(), own.iter().map(|c| c.entities).sum::<usize>(), own.len(), c.zones[i].coord)
+    }).max_by_key(|w| (w.1, w.0)).unwrap();
+    let row = |name: &str, c: &Cost| println!("| {name} | {} | {} | {} | {} | {} | {} | {} |", c.entities, c.draws, c.kinds.len(), c.triangles / 1000, c.far / 1000, c.solids, c.lights);
+    println!("\n{}: {} distritos\n", c.id, all.len());
+    println!("| Distrito | Entidades | Mallas puestas | Distintas | Miles de triángulos | De lejos | Choques | Luces |\n| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+    let mut all: Vec<(String, Cost)> = c.zones.iter().zip(all).map(|(z, c)| (format!("{}, {}", z.coord.x, z.coord.z), c.unwrap())).collect();
+    all.sort_by_key(|(_, c)| std::cmp::Reverse((c.kinds.len(), c.triangles)));
+    all.iter().take(10).for_each(|(n, c)| row(n, c));
+    let total = all.iter().fold(Cost::default(), |mut t, (_, c)| {
+        (t.entities, t.draws, t.triangles, t.far, t.solids, t.lights) = (t.entities + c.entities, t.draws + c.draws, t.triangles + c.triangles, t.far + c.far, t.solids + c.solids, t.lights + c.lights);
+        t.kinds.extend(&c.kinds);
+        t
+    });
+    row("Todos", &total);
+    row("Siempre", &always);
+    println!("\nLo más que se tiene montado a la vez, desde el distrito {}, {}: {} distritos, {} entidades, {} mallas y {} mil triángulos.", worst.4.x, worst.4.z, worst.3, worst.2, worst.1, worst.0 / 1000);
+}
+
+/// Lo que tarda un fotograma de lógica y física, sin dibujar, y lo que se nota al cruzar la ciudad. Con
+/// `OC_MODELO=<uno.glb,otro.glb>`, la tira lleva esos modelos en cada distrito.
+#[test]
+#[ignore = "no comprueba nada: es para medir"]
+fn how_long_a_frame_takes() {
+    open();
+    let [here, there] = ends();
+    let start = std::time::Instant::now();
+    let mut app = game(here);
+    settle(&mut app);
+    println!("abrir: {:.2} s", start.elapsed().as_secs_f32());
+    let frames = |app: &mut App, n: usize| {
+        let mut ms: Vec<f32> = (0..n).map(|_| { let t = std::time::Instant::now(); app.update(); t.elapsed().as_secs_f32() * 1e3 }).collect();
+        ms.sort_by(f32::total_cmp);
+        (ms[n / 2], ms[n * 99 / 100], ms[n - 1])
+    };
+    (0..200).for_each(|_| app.update());
+    println!("quieto (mediana, peor de cien y máximo, en ms): {:.2?}", frames(&mut app, 900));
+    // De punta a punta a 100 km/h, sin tocar el suelo.
+    let steps = (here.distance(there) / 28.0 * HZ as f32) as usize;
+    let mut ms = Vec::new();
+    for k in 0..steps {
+        jump(&mut app, here.lerp(there, k as f32 / steps as f32) + Vec3::Y * 30.0);
+        let t = std::time::Instant::now();
+        app.update();
+        ms.push(t.elapsed().as_secs_f32() * 1e3);
+    }
+    let whole: f32 = ms.iter().sum();
+    let mut slow: Vec<usize> = (0..steps).collect();
+    slow.sort_by(|a, b| ms[*b].total_cmp(&ms[*a]));
+    println!("los peores: {}", slow[..12.min(steps)].iter().map(|k| format!("{:.1} ms en el {k}", ms[*k])).collect::<Vec<_>>().join(", "));
+    ms.sort_by(f32::total_cmp);
+    println!("cruzándola, {steps} fotogramas: mediana {:.2}, peor de cien {:.2}, máximo {:.2}, {} de más de 8 ms; {:.1} s en total", ms[steps / 2], ms[steps * 99 / 100], ms[steps - 1], ms.iter().filter(|m| **m > 8.0).count(), whole / 1e3);
+    let w = app.world_mut();
+    println!("choques: {}, entidades: {}", w.query::<&Collider>().iter(w).count(), w.query::<()>().iter(w).count());
 }

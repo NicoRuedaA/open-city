@@ -80,7 +80,7 @@ pub(super) fn pass_by(
         if state.rng.next_u32().is_multiple_of(2) {
             pts.reverse();
         }
-        let route = Route { pts, pauses: Vec::new(), lift: city_proto::territory::KERB_M };
+        let route = Route { pts, pauses: Vec::new(), lift: city_proto::territory::KERB_M, under: Vec::new() };
         if route.total() < SHORT_M {
             continue;
         }
@@ -98,7 +98,7 @@ pub(super) fn pass_by(
         let slot = match used.iter().enumerate().skip(routes.by_hand).find(|(_, u)| !**u) {
             Some((i, _)) => i,
             None => {
-                routes.routes.push(Route { pts: Vec::new(), pauses: Vec::new(), lift: 0.0 });
+                routes.routes.push(Route { pts: Vec::new(), pauses: Vec::new(), lift: 0.0, under: Vec::new() });
                 used.push(false);
                 routes.routes.len() - 1
             }

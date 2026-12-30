@@ -10,3 +10,4 @@
 assets/pedestrians/*.bin filter=lfs diff=lfs merge=lfs -text
 ciudades/*/territorio/*.pal filter=lfs diff=lfs merge=lfs -text
 ciudades/*/territorio/*.zst filter=lfs diff=lfs merge=lfs -text
+ciudades/**/*.bin filter=lfs diff=lfs merge=lfs -text

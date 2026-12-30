@@ -32,6 +32,8 @@ struct Water {
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var waves_sampler: sampler;
 // x: 0 estanque, 1 fuente, 2 río; y: noche.
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<uniform> look: vec4<f32>;
+// Color propio de un río; con w = 0, el de siempre.
+@group(constants::MATERIAL_BIND_GROUP) @binding(104) var<uniform> tint: vec4<f32>;
 
 const DEPTH: f32 = 0.55;
 
@@ -92,7 +94,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         if (look.x > 1.5) {
             // Turbia: no se ve el fondo, solo manchas de verde.
             let mud = textureSample(waves, waves_sampler, p * 0.013 - vec2(0.0030, 0.0) * t).x;
-            color = vec3(0.075, 0.098, 0.055) * (0.75 + 0.5 * mud);
+            color = mix(vec3(0.075, 0.098, 0.055), tint.rgb, tint.w) * (0.75 + 0.5 * mud);
         } else if (look.x > 0.5) {
             let glow = 0.35 + 0.65 * net;
             color = color * 1.6 + vec3(0.030, 0.058, 0.050);

@@ -153,6 +153,15 @@ struct Route {
     pauses: Vec<(usize, f32, f32)>,
     /// Lo que se anda por encima del suelo de la ciudad: en el territorio, la altura de la acera.
     lift: f32,
+    /// Metros desde el principio entre los que pasa por debajo de un puente.
+    under: Vec<[f32; 2]>,
+}
+
+/// Por dónde pasa un paseo cerrado bajo los puentes: los que cruza de lado. Por los que entra por un
+/// extremo va por encima.
+fn under(spans: &[city_proto::bridge::Span], pts: &[(f32, f32)]) -> Vec<[f32; 2]> {
+    let path: Vec<[f32; 2]> = pts.iter().chain(pts.first()).map(|p| [p.0, p.1]).collect();
+    spans.iter().flat_map(|s| s.runs(&path)).filter(|r| r.is_under() == Some(true)).map(|r| r.span).collect()
 }
 
 impl Route {
@@ -182,7 +191,15 @@ impl Route {
         let l = self.seg_len(seg).max(1e-6);
         let t = (dist / l).clamp(0.0, 1.0);
         let yaw = (b.0 - a.0).atan2(b.1 - a.1);
-        (crate::city::spot([a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t], GROUND_Y + self.lift), yaw)
+        let at = [a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t];
+        let mut pos = crate::city::spot(at, GROUND_Y + self.lift);
+        if !self.under.is_empty() {
+            let done = (0..seg).map(|i| self.seg_len(i)).sum::<f32>() + dist;
+            if self.under.iter().any(|[from, to]| (*from..=*to).contains(&done)) {
+                pos.y = crate::city::current().ground_below(at[0], at[1]) + GROUND_Y;
+            }
+        }
+        (pos, yaw)
     }
 }
 
@@ -201,8 +218,8 @@ fn walks() -> impl Iterator<Item = &'static WalkRoute> {
 
 fn city_routes() -> Vec<Route> {
     walks()
-        .map(|w| Route {
-            pts: match &w.ring {
+        .map(|w| {
+            let pts: Vec<(f32, f32)> = match &w.ring {
                 // En sentido horario visto desde arriba: al sur se camina hacia el este.
                 Some(r) => (0..RING_POINTS)
                     .map(|i| {
@@ -211,9 +228,9 @@ fn city_routes() -> Vec<Route> {
                     })
                     .collect(),
                 None => w.points.iter().map(|p| (p[0], p[1])).collect(),
-            },
-            pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(),
-            lift: 0.0,
+            };
+            let under = under(&crate::city::current().spans, &pts);
+            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift: 0.0, under }
         })
         .collect()
 }
@@ -702,7 +719,7 @@ fn spawn_crowd(mut commands: Commands, mut state: ResMut<RocketboxAssets>, mut r
     if bench.is_none() && crate::aura::enabled() {
         let places = crate::aura::audience();
         let fighters = crate::aura::Fighter::BOTH;
-        routes.routes.push(Route { pts: places.iter().copied().chain(fighters.map(|who| who.place())).map(|at| (at.x, at.z)).collect(), pauses: vec![], lift: 0.0 });
+        routes.routes.push(Route { pts: places.iter().copied().chain(fighters.map(|who| who.place())).map(|at| (at.x, at.z)).collect(), pauses: vec![], lift: 0.0, under: vec![] });
         routes.by_hand += 1;
         let route = routes.by_hand - 1;
         for (k, who) in fighters.into_iter().enumerate() {
@@ -1170,6 +1187,17 @@ fn report_bench(count: usize, samples: &[f64], w: u32, h: u32, gpu: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// En la ciudad de los puentes, solo el paseo que los cruza de lado va por debajo, y dos veces.
+    #[test]
+    fn walks_go_over_and_under_the_bridges() {
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/ciudades/prueba_puentes"));
+        let city = city_proto::city::City::load(root).unwrap();
+        let below: Vec<_> = city.zones[0].crowd.routes.iter().map(|r| under(&city.spans, &r.points.iter().map(|p| (p[0], p[1])).collect::<Vec<_>>())).collect();
+        assert_eq!(below.iter().map(Vec::len).collect::<Vec<_>>(), [0, 0, 2]);
+        // De (67, 90) hacia el sur, el tablero va de z = 186 a z = 198.
+        assert!((below[2][0][0] - 96.0).abs() < 0.05 && (below[2][0][1] - 108.0).abs() < 0.05, "{below:?}");
+    }
 
     #[test]
     fn panicked_crowd_never_walks_past_the_shooter() {

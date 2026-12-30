@@ -21,6 +21,7 @@ use crate::breakable::{Breakable, PropBox, PropKind};
 use crate::facade_materials::{own_texture, polyhaven_texture};
 
 mod awnings;
+mod bridge;
 mod districts;
 mod facades;
 mod furniture;
@@ -277,8 +278,23 @@ struct Builder<'a, 'w, 's> {
 /// Lo que calcula una malla pesada, sin tocar el mundo.
 type Brew = Box<dyn FnOnce(&City) -> Mesh + Send>;
 
-/// Malla por tender, con su material y su sitio.
-type Draped = (Mesh, Handle<StandardMaterial>, Transform);
+fn with_tangents(mesh: Mesh) -> Mesh {
+    mesh.with_generated_tangents().expect("malla con normales y UV")
+}
+
+/// Con su caja ya calculada: si no, la saca el juego al ponerla, en el hilo principal.
+fn boxed(mut mesh: Mesh) -> Mesh {
+    if let Some(bevy::mesh::VertexAttributeValues::Float32x3(all)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        && let Some(first) = all.first()
+    {
+        let (lo, hi) = all.iter().fold((Vec3::from(*first), Vec3::from(*first)), |(lo, hi), p| (lo.min(Vec3::from(*p)), hi.max(Vec3::from(*p))));
+        mesh.final_aabb = Some(bevy::shape::Aabb3d { min: lo.into(), max: hi.into() });
+    }
+    mesh
+}
+
+/// Malla por acabar en otro hilo, con su material y su sitio, y si hay que ponerle tangentes.
+type Draped = (Mesh, Handle<StandardMaterial>, Transform, bool);
 
 impl Builder<'_, '_, '_> {
     /// Malla que tarda en hacerse: hojas, césped. Con un distrito montándose en plena partida se calcula
@@ -322,7 +338,7 @@ impl Builder<'_, '_, '_> {
 
     /// Lo que hay que subir algo que está en `at` para que se apoye en el suelo.
     fn lift(&self, at: Vec3) -> f32 {
-        self.rigid.unwrap_or_else(|| self.city.ground(at.x, at.z))
+        self.rigid.unwrap_or_else(|| self.city.soil(at.x, at.z))
     }
 
     /// Monta `f` de una pieza, a la altura del suelo en `at`.
@@ -410,7 +426,7 @@ impl Builder<'_, '_, '_> {
     fn piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
         let draped = self.group.is_none() && self.rigid.is_none() && self.city.relief.is_some();
         if draped && let Some(later) = &mut self.later {
-            return later.push((mesh, material.clone(), tf));
+            return later.push((mesh, material.clone(), tf, false));
         }
         let (mesh, tf) = self.on_slope(mesh, tf);
         let e = self.commands.spawn((
@@ -422,6 +438,15 @@ impl Builder<'_, '_, '_> {
         if !draped {
             self.adopt(e, tf);
         }
+    }
+
+    /// Pieza para un material con relieve: la malla necesita tangentes, y sacarlas de un suelo grande lleva su
+    /// tiempo. En plena partida, en otro hilo.
+    fn relief_piece(&mut self, mesh: Mesh, material: &Handle<StandardMaterial>, tf: Transform) {
+        if self.group.is_none() && self.rigid.is_none() && let Some(later) = &mut self.later {
+            return later.push((mesh, material.clone(), tf, true));
+        }
+        self.piece(with_tangents(mesh), material, tf);
     }
 
     /// Trozo de rótulo: enseña de `u.0` a `u.1` de la textura.
@@ -495,8 +520,7 @@ impl Builder<'_, '_, '_> {
 
     /// Prisma para materiales con relieve: la malla lleva tangentes.
     fn prism_relief(&mut self, pts: &[(f32, f32)], top: f32, thickness: f32, material: &Handle<StandardMaterial>) {
-        let mesh = Self::prism_mesh(pts, top, thickness).with_generated_tangents().expect("malla con normales y UV");
-        self.piece(mesh, material, Transform::default());
+        self.relief_piece(Self::prism_mesh(pts, top, thickness), material, Transform::default());
     }
 
     fn prism_mesh(pts: &[(f32, f32)], top: f32, thickness: f32) -> Mesh {
@@ -836,7 +860,7 @@ fn dig(b: &mut Builder, h: &city::Hollow) {
             let base = pos.len() as u32;
             for (t, top) in [(w[0], true), (w[1], true), (w[1], false), (w[0], false)] {
                 let c = p.lerp(q, t);
-                let y = if top { b.city.ground(c.x, c.y) } else { h.floor };
+                let y = if top { b.city.soil(c.x, c.y) } else { h.floor };
                 pos.push([c.x, y, c.y]);
                 nor.push([inward.x, 0.0, inward.y]);
                 uv.push([(run + len * t) / 4.0, -y / 4.0]);
@@ -953,12 +977,12 @@ fn place(b: &mut Builder, piece: &Piece) {
         Piece::Station { at: [x, z], sign } => halls::station(b, *x, *z, sign.as_deref()),
         Piece::RailTrack { from, to } => rail_track(b, *from, *to),
         Piece::RoofSign { at: [x, z], y, width, sign } => roof_sign(b, Vec3::new(*x, *y, *z), *width, sign),
-        Piece::Water { corners, y, look } => {
+        Piece::Water { corners, y, look, color } => {
             let pts: Vec<_> = corners.iter().map(|p| pair(*p)).collect();
             let level = b.city.water_level(corners, *y, *look);
             let mesh = Builder::prism_mesh(&pts, level, 0.05);
             let m = b.pal.piedra.clone();
-            let pool = crate::water::Pool { level, look: Some(*look) };
+            let pool = crate::water::Pool { level, look: Some(*look), color: *color };
             b.commands.spawn((PlazaPiece, Name::new("agua"), pool, Mesh3d(b.meshes.add(mesh)), MeshMaterial3d(m), Transform::default()));
         }
         Piece::Jets { streams } => {
@@ -1630,15 +1654,34 @@ mod obstacle_tests {
     struct Solids(Vec<(Vec3, Vec3, Quat)>);
 
     fn built(id: &str) -> App {
+        built_from(City::load(&cities_dir().join(id)).unwrap())
+    }
+
+    fn built_from(city: City) -> App {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, AssetPlugin::default(), bevy::mesh::MeshPlugin, bevy::image::ImagePlugin::default()))
             .init_asset::<StandardMaterial>()
             .init_asset::<bevy::world_serialization::WorldAsset>()
             .init_resource::<Solids>()
-            .insert_resource(Which(City::load(&cities_dir().join(id)).unwrap()))
+            .insert_resource(Which(city))
             .add_systems(Startup, build);
         app.update();
         app
+    }
+
+    /// Con `hidden` no se dibujan las calles, y lo demás del distrito sigue en su sitio.
+    #[test]
+    fn hidden_streets_are_not_drawn() {
+        let count = |hidden: bool| {
+            let mut city = City::load(&cities_dir().join("ejemplo")).unwrap();
+            city.zones.iter_mut().filter_map(|z| z.streets.as_mut()).for_each(|m| m.hidden = hidden);
+            let mut app = built_from(city);
+            let world = app.world_mut();
+            (world.query::<&Mesh3d>().iter(world).count(), world.query::<&Breakable>().iter(world).count())
+        };
+        let ((seen, props), (left, same)) = (count(false), count(true));
+        assert!(left < seen, "con `hidden` hay {left} mallas; sin él, {seen}");
+        assert_eq!(props, same);
     }
 
     /// Nada con choque en el recorrido de los coches: ni edificios, ni
@@ -1648,6 +1691,33 @@ mod obstacle_tests {
         for id in installed() {
             nothing_solid(&id, built(&id));
         }
+    }
+
+    /// La ciudad de los puentes se monta entera: tablero, rayas y farolas a su altura, y nada en medio de
+    /// los carriles, ni arriba ni abajo.
+    #[test]
+    fn bridges_are_drawn_where_they_are_stepped_on() {
+        let id = "../tools/ciudades/prueba_puentes";
+        let mut app = built(id);
+        let mut tops = std::collections::BTreeMap::<String, f32>::new();
+        let world = app.world_mut();
+        let pieces: Vec<(String, Handle<Mesh>)> = world.query::<(&Name, &Mesh3d)>().iter(world).map(|(n, m)| (n.to_string(), m.0.clone())).collect();
+        for (name, mesh) in pieces.into_iter().filter(|(n, _)| n.contains("puente")) {
+            let mesh = world.resource::<Assets<Mesh>>().get(&mesh).unwrap();
+            let top = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap().iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+            tops.entry(name).and_modify(|t| *t = t.max(top)).or_insert(top);
+        }
+        let near = |name: &str, y: f32| assert!(tops.get(name).is_some_and(|t| (t - y).abs() < 0.02), "{name} a {y}: {tops:?}");
+        near("calzada del puente", 4.7 - 0.06);
+        near("acera del puente", 4.7);
+        near("barandilla del puente", 5.7);
+        // Las farolas del puente, de pie en su acera.
+        let world = app.world_mut();
+        let lamps: Vec<Vec3> = world.query::<(&Breakable, &Transform)>().iter(world).map(|(_, t)| t.translation).collect();
+        for (x, z, y) in [(128.0, 58.7, 0.7), (94.0, 187.0, 4.7), (70.0, 150.0, 0.0)] {
+            assert!(lamps.iter().any(|p| p.xz().distance(Vec2::new(x, z)) < 0.3 && (p.y - y).abs() < 0.1), "farola en ({x}, {z}) a {y}: {lamps:?}");
+        }
+        nothing_solid("prueba_puentes", app);
     }
 
     fn nothing_solid(id: &str, mut app: App) {
@@ -1667,16 +1737,19 @@ mod obstacle_tests {
         let city = &app.world().resource::<Which>().0;
         let graphs: Vec<LaneGraph> = city.zones.iter().filter(|z| z.is_free()).map(LaneGraph::of).collect();
         let mut bad = std::collections::BTreeSet::new();
-        for lane in graphs.iter().flat_map(|g| &g.lanes) {
+        // Los que pasan bajo un puente.
+        let under = |g: &LaneGraph, k: usize| city.spans.iter().any(|s| g.runs(s)[k].iter().any(|r| r.1));
+        for (lane, under) in graphs.iter().flat_map(|g| g.lanes.iter().enumerate().map(|(k, l)| (l, under(g, k)))) {
             let clear = if lane.kind == LaneKind::Road { 1.0 } else { 0.9 };
             for k in 0..=(lane.length / 0.5) as usize {
                 let (p, _) = lane.pose_at(k as f32 * 0.5);
                 // Lo que hay encima de un túnel no estorba dentro.
-                let floor = if lane.below { city.ground_below(p[0], p[1]) } else { city.ground(p[0], p[1]) };
+                let floor = if lane.below || under { city.ground_below(p[0], p[1]) } else { city.ground(p[0], p[1]) };
                 for (name, c, size, rot) in &solids {
                     let q = rot.inverse() * (Vec3::new(p[0], c.y, p[1]) - *c);
                     let gap = Vec2::new((q.x.abs() - size.x / 2.0).max(0.0), (q.z.abs() - size.z / 2.0).max(0.0));
-                    if gap.length() < clear && c.y - size.y / 2.0 < floor + 3.0 {
+                    // Ni lo que queda debajo del puente por el que se va.
+                    if gap.length() < clear && c.y - size.y / 2.0 < floor + 3.0 && c.y + size.y / 2.0 > floor - 0.2 {
                         bad.insert(format!("{name} en ({:.1}, {:.1}), {:.1} x {:.1}", c.x, c.z, size.x, size.z));
                     }
                 }

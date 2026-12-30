@@ -18,6 +18,8 @@ pub mod jagged;
 pub mod pile;
 pub mod roots;
 pub mod meshy;
+mod model_parts;
+pub mod painted;
 pub mod plaza;
 pub mod polyhaven;
 pub mod district;
@@ -98,6 +100,7 @@ impl Plugin for CityRenderPlugin {
                 .add_systems(Update, (water::dress_pool, water::light_pools, water::splash).chain());
             weather::plugin(app);
             fountain::plugin(app);
+            model_parts::plugin(app);
             aura::plugin(app);
         }
         app.add_systems(

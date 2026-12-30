@@ -1,0 +1,105 @@
+# Calles de la ciudad de los puentes. Las que cruzan un puente se dibujan como cualquier otra.
+
+taxi = [84.0, 66.0]
+
+crossings = [
+    [98.0, 60.0, 102.0, 68.0],
+    [154.0, 60.0, 158.0, 68.0],
+]
+
+[[node]]
+id = "norte-oeste"
+at = [8.0, 64.0]
+
+[[node]]
+id = "norte-poniente"
+at = [60.0, 64.0]
+
+[[node]]
+id = "norte-levante"
+at = [196.0, 64.0]
+
+[[node]]
+id = "norte-este"
+at = [248.0, 64.0]
+
+[[node]]
+id = "poniente-norte"
+at = [60.0, 8.0]
+
+[[node]]
+id = "poniente-sur"
+at = [60.0, 248.0]
+
+[[node]]
+id = "levante-norte"
+at = [196.0, 8.0]
+
+[[node]]
+id = "levante-elevada"
+at = [196.0, 192.0]
+
+[[node]]
+id = "levante-sur"
+at = [196.0, 248.0]
+
+[[node]]
+id = "elevada-oeste"
+at = [8.0, 192.0]
+
+[[street]]
+name = "Norte"
+through = ["norte-oeste", "norte-poniente", "norte-levante", "norte-este"]
+stop_before = [0.0, 10.0, 10.0, 0.0]
+lanes = [2.0]
+speed = 11.0
+
+[[street]]
+name = "Elevada"
+through = ["elevada-oeste", "levante-elevada"]
+stop_before = [0.0, 10.0]
+lanes = [2.0]
+speed = 11.0
+
+[[street]]
+name = "Poniente"
+through = ["poniente-norte", "norte-poniente", "poniente-sur"]
+stop_before = [0.0, 10.0, 0.0]
+lanes = [2.0]
+speed = 9.0
+
+[[street]]
+name = "Levante"
+through = ["levante-norte", "norte-levante", "levante-elevada", "levante-sur"]
+stop_before = [0.0, 10.0, 10.0, 0.0]
+lanes = [2.0]
+speed = 9.0
+
+[[block]]
+name = "Noroeste"
+corners = [[0.0, 0.0, 0.0, 0.0], [56.0, 0.0, 0.0, 0.0], [56.0, 60.0, 4.0, 4.0], [0.0, 60.0, 0.0, 0.0]]
+
+[[block]]
+name = "Norte"
+corners = [[64.0, 0.0, 0.0, 0.0], [192.0, 0.0, 0.0, 0.0], [192.0, 60.0, 4.0, 4.0], [64.0, 60.0, 4.0, 4.0]]
+
+[[block]]
+name = "Nordeste"
+corners = [[200.0, 0.0, 0.0, 0.0], [256.0, 0.0, 0.0, 0.0], [256.0, 60.0, 0.0, 0.0], [200.0, 60.0, 4.0, 4.0]]
+
+[[block]]
+name = "Oeste"
+corners = [[0.0, 68.0, 0.0, 0.0], [56.0, 68.0, 4.0, 4.0], [56.0, 188.0, 0.0, 0.0], [0.0, 188.0, 0.0, 0.0]]
+
+[[block]]
+name = "Suroeste"
+corners = [[0.0, 196.0, 0.0, 0.0], [56.0, 196.0, 0.0, 0.0], [56.0, 256.0, 0.0, 0.0], [0.0, 256.0, 0.0, 0.0]]
+
+# La parte el río, y el paso elevado la cruza por encima: solo hay calzada donde acaba su rampa.
+[[block]]
+name = "Centro"
+corners = [[64.0, 68.0, 4.0, 4.0], [192.0, 68.0, 4.0, 4.0], [192.0, 188.0, 4.0, 4.0], [172.0, 188.0, 0.0, 0.0], [172.0, 196.0, 0.0, 0.0], [192.0, 196.0, 4.0, 4.0], [192.0, 256.0, 0.0, 0.0], [64.0, 256.0, 0.0, 0.0]]
+
+[[block]]
+name = "Este"
+corners = [[200.0, 68.0, 4.0, 4.0], [256.0, 68.0, 0.0, 0.0], [256.0, 256.0, 0.0, 0.0], [200.0, 256.0, 0.0, 0.0]]

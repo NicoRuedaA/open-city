@@ -127,6 +127,14 @@ fn draw(city: &City) -> Canvas {
         zone.pieces().for_each(|p| building(&mut c, p));
     }
     parcels(&mut c, city);
+    // Los puentes, por encima del río y de las calles que cruzan.
+    for span in &city.spans {
+        let road = span.plan.half_width - span.plan.walkway;
+        for i in span.sections() {
+            c.polygon(&span.quad(i, 0.0).map(Vec2::from), WALK);
+            c.polygon(&span.quad(i, road - span.plan.half_width).map(Vec2::from), ROAD);
+        }
+    }
     c
 }
 

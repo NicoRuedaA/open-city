@@ -1,0 +1,902 @@
+# Los programas que pintan los materiales con dibujo propio, y lo que el motor necesita saber de cada uno (LEEME.md).
+
+[[programa]]
+nombre = "arbolimp4_6fcd91"
+atributos = ["_PF4_0", "_PF4_1", "_PF3_0", "_PF3_1"]
+modo = "recorte"
+dos_caras = true
+sombra = false
+pega = 0.0
+cambia = { uSol = 4, uNight = 23 }
+arboles = 5
+
+[[programa]]
+nombre = "arbolmalla24_7bd4de"
+atributos = ["_PF1_0", "_PF4_0", "_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 5 }
+
+[[programa]]
+nombre = "bandtoros_1f0b53"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "boj1_bdee9d"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "bulto10_88b230"
+atributos = ["_PU4_0", "POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 4, uWet = 5, uHora = 7, uCasas = 8 }
+
+[[programa]]
+nombre = "burgo11arena_a02d81"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11bronce_ff01da"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11careado_4283b9"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11cristal_477c2d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11empedrado_3021c6"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11enrasado_a77ba3"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11flor_405d3c"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11guijarro_37d94b"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11hierro_452d64"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11ladrillo_539419"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11lejos_b743c1"
+atributos = ["_PN4_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11liso_085f83"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11lisoe_8a6db8"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11luna_983f13"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11madera_7da465"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11malla_d600cf"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11mampuesto_4083cf"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11panel_0cd629"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11persi_dbe73d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11pista_09a783"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11pizarra_1f3be2"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11plomo_43c305"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11porton_d0ad14"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11rayado_5104b7"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11rejuntado_88acdc"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11reticula_632d8d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11revoco_78989c"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11revocoe_c477cc"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11roca_50b694"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11sillar_709a5a"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11sillare_44e5f0"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11sillarejo_e52135"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11talla_200899"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11tapial_322d12"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11teja_e4b4dd"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11vidrio_04d728"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11viejo_26f009"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "burgo11visto_9a9fb4"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 6 }
+
+[[programa]]
+nombre = "cartel1_6331db"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "casasburgo_77686d"
+atributos = ["_PF1_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "cascada1_d9f8df"
+atributos = ["_PF4_0", "POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 2.0
+cambia = {}
+
+[[programa]]
+nombre = "fachada24_34a16c"
+atributos = ["_PU4_0", "_PU4_1", "_PU4_2", "_PU4_3", "_PU4_4", "_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uHora = 4, uCasas = 5, uNight = 6, uWet = 7, uSol = 8 }
+
+[[programa]]
+nombre = "firme4_525610"
+atributos = ["_PF4_0", "_PF4_1", "_PF4_2", "POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "foto41100c0_49c002"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "foto41120c0_c6994e"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "foto41120c0b_888e42"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "foto41120c131_7814bb"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "foto41120c205_e2c390"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "foto41120c4_5ace04"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "fuente_67c121"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "galva1_4920d7"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "granito2_5ece9d"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "granito2_da134c"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "maleza400true_f214fd"
+atributos = ["POSITION", "NORMAL"]
+modo = "recorte"
+dos_caras = true
+sombra = false
+pega = 1.0
+cambia = { uWet = 5 }
+
+[[programa]]
+nombre = "maleza410true_de7b59"
+atributos = ["POSITION", "NORMAL"]
+modo = "recorte"
+dos_caras = true
+sombra = false
+pega = 0.0
+cambia = { uWet = 5 }
+
+[[programa]]
+nombre = "maleza411true_df0335"
+atributos = ["POSITION", "NORMAL"]
+modo = "recorte"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uWet = 5 }
+
+[[programa]]
+nombre = "mobiliario3_8410eb"
+atributos = ["_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uWet = 4, uNight = 5 }
+
+[[programa]]
+nombre = "mobiliario3_bb17cf"
+atributos = ["_PF2_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uWet = 4, uNight = 5 }
+
+[[programa]]
+nombre = "naves4_1472c8"
+atributos = ["_PF1_0", "POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uHora = 4, uNight = 5 }
+
+[[programa]]
+nombre = "pegado2_bb2441"
+atributos = ["_PF4_0", "_PN4_0", "_PF2_0", "POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "pegado2_f8be3f"
+atributos = ["_PF4_0", "_PN4_0", "_PS4_0", "POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "peldaos1_c7b29a"
+atributos = ["_PF1_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = true
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "platanopodado2_cb9660"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "podado1_78872c"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "rocaburgo1_f13912"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "rotnave_44b294"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "seto1_97e6a1"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "seto1_d37ac8"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "suelo1200_da7ac5"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uNight = 5, uWet = 6 }
+
+[[programa]]
+nombre = "suelo1201_593dc2"
+atributos = ["_PF4_0", "_PF3_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uNight = 5, uWet = 6 }
+
+[[programa]]
+nombre = "suelo1201_aeab52"
+atributos = ["_PF4_0", "_PF3_0", "POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uNight = 5, uWet = 6 }
+
+[[programa]]
+nombre = "suelo1210_d6c7e0"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uNight = 5, uWet = 6 }
+
+[[programa]]
+nombre = "suelo1220_c6567e"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uNight = 5, uWet = 6 }
+
+[[programa]]
+nombre = "suelto_097690"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_209fab"
+atributos = ["_PF2_0", "POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 1.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "suelto_244981"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "recorte"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_2acb52"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_352a0c"
+atributos = ["POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_4189d2"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 63 }
+
+[[programa]]
+nombre = "suelto_43535c"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_441c53"
+atributos = ["POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_4c9b2a"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_56358c"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_590e21"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_591f8e"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uWet = 4 }
+
+[[programa]]
+nombre = "suelto_6bbddb"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "suelto_a1fda8"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 0.0
+cambia = { uNight = 4, uCielo = 5 }
+
+[[programa]]
+nombre = "suelto_a4ce42"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 0.0
+cambia = { uNight = 4 }
+
+[[programa]]
+nombre = "suelto_b3a083"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_c0eda4"
+atributos = ["POSITION", "NORMAL"]
+modo = "mezcla"
+dos_caras = true
+sombra = false
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_c26594"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_c6b9c4"
+atributos = ["POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = false
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_d24938"
+atributos = ["POSITION", "NORMAL", "TEXCOORD_0"]
+modo = "mezcla"
+dos_caras = false
+sombra = false
+pega = 2.0
+cambia = {}
+
+[[programa]]
+nombre = "suelto_f517c8"
+atributos = ["POSITION", "NORMAL", "COLOR_0"]
+modo = "macizo"
+dos_caras = true
+sombra = true
+pega = 0.0
+cambia = {}
+
+[[programa]]
+nombre = "zahorra4_565269"
+atributos = ["_PF1_0", "POSITION", "NORMAL"]
+modo = "macizo"
+dos_caras = true
+sombra = false
+pega = 2.0
+cambia = { uWet = 4 }

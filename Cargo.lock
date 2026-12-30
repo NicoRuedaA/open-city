@@ -2512,6 +2512,7 @@ dependencies = [
  "image",
  "rand_chacha",
  "rodio",
+ "ruzstd",
  "serde_json",
  "ureq",
  "webbrowser",
@@ -2566,7 +2567,9 @@ dependencies = [
  "city_sim",
  "city_stream",
  "city_types",
+ "serde",
  "serde_json",
+ "toml",
 ]
 
 [[package]]

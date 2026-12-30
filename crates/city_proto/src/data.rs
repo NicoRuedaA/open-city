@@ -53,6 +53,16 @@ pub struct Loading {
     pub cars: CarLoading,
     #[serde(rename = "gente")]
     pub people: PeopleLoading,
+    #[serde(rename = "subida")]
+    pub upload: Upload,
+}
+
+/// A qué ritmo pasan los modelos a la tarjeta gráfica.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Upload {
+    #[serde(rename = "megas_por_segundo")]
+    pub mb_per_s: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -99,6 +109,7 @@ impl Check for Loading {
         ordered("cuadrados", "completo", s.near.off, "ligero", s.mid.on)?;
         ordered("cuadrados", "ligero", s.mid.off, "bulto", s.far.on)?;
         positive("cuadrados.copas", &[s.crowns])?;
+        positive("subida.megas_por_segundo", &[self.upload.mb_per_s])?;
         let p = &self.people;
         positive("gente", &[p.from, p.to, p.off])?;
         ordered("gente", "cerca", p.from, "lejos", p.to)?;
@@ -125,7 +136,9 @@ pub struct Detail {
     #[serde(rename = "gente")]
     pub people: Steps,
     #[serde(rename = "arboles")]
-    pub trees: Full,
+    pub trees: Tiers,
+    #[serde(rename = "piezas")]
+    pub parts: Parts,
     #[serde(rename = "muebles")]
     pub indoors: Full,
     #[serde(rename = "setos")]
@@ -193,6 +206,20 @@ pub struct Fade {
     pub to: f32,
 }
 
+/// Hasta dónde se dibujan las piezas de los modelos de una ciudad, según su tamaño.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parts {
+    #[serde(rename = "menudo")]
+    pub tiny: f32,
+    #[serde(rename = "pequeno")]
+    pub small: f32,
+    #[serde(rename = "mediano")]
+    pub medium: f32,
+    #[serde(rename = "grande")]
+    pub large: f32,
+}
+
 /// Hasta dónde se dibuja lo de la calle.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -229,9 +256,13 @@ impl Check for Detail {
                 return Err(format!("{what}: «margen» ({}) es demasiado grande para lo que hay entre «completo» y «ligero»", s.slack));
             }
         }
-        positive("coches", &[self.cars.full, self.cars.light])?;
-        ordered("coches", "completo", self.cars.full, "ligero", self.cars.light)?;
-        for (what, v) in [("fachadas", self.facades.full), ("taxis", self.taxis.full), ("autobuses", self.buses.full), ("arboles", self.trees.full), ("muebles", self.indoors.full), ("setos", self.hedges.to), ("banderas", self.flags.to)] {
+        for (what, t) in [("coches", self.cars), ("arboles", self.trees)] {
+            positive(what, &[t.full, t.light])?;
+            ordered(what, "completo", t.full, "ligero", t.light)?;
+        }
+        let p = &self.parts;
+        positive("piezas", &[p.tiny, p.small, p.medium, p.large])?;
+        for (what, v) in [("fachadas", self.facades.full), ("taxis", self.taxis.full), ("autobuses", self.buses.full), ("muebles", self.indoors.full), ("setos", self.hedges.to), ("banderas", self.flags.to)] {
             positive(what, &[v])?;
         }
         positive("cesped", &[self.grass.from, self.grass.to])?;

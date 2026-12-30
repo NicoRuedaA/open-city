@@ -6,6 +6,7 @@ use crate::city;
 use crate::player::Driving;
 use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
+use bevy::render::render_asset::RenderAssetBytesPerFrame;
 use avian3d::prelude::{Collider, RigidBody};
 use city_render::plaza::{Kit, Work};
 use city_stream::{on_budget, put_to_sleep, DistrictAwake, Districts, OfDistrict};
@@ -23,7 +24,7 @@ pub struct DistrictsPlugin;
 
 impl Plugin for DistrictsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostStartup, wake).add_systems(Last, (look_around, put_to_sleep, wake).chain().after(crate::parcel::despawn_retired).run_if(resource_exists::<Yard>));
+        app.init_resource::<RenderAssetBytesPerFrame>().add_systems(Update, ration_uploads).add_systems(PostStartup, wake).add_systems(Last, (look_around, put_to_sleep, wake).chain().after(crate::parcel::despawn_retired).run_if(resource_exists::<Yard>));
     }
 }
 
@@ -144,12 +145,105 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
     // Suelo, con las cuestas de la ciudad o a cota 0, y aceras elevadas como cuerpos estáticos.
     let hollows: Vec<_> = city.zones.iter().flat_map(|z| &z.scenery.hollows).map(|h| (city_sim::hollow::outline(&h.corners), h.floor)).collect();
     city_physics::spawn_ground_within(commands, city.plain(2000.0), city.relief.as_ref(), &city.tunnels, &city.rooms, &hollows, city.territory.as_deref());
+    for span in &city.spans {
+        commands.spawn(city_physics::bridge(span, &|x, z| city.bed(x, z)));
+    }
     spawn_raised(commands, raised);
 }
 
-/// Aceras y demás cajas fijas (centro, tamaño, giro).
+/// Los modelos de un distrito llegan en plena partida: decenas de megas que no caben en un fotograma. El tope
+/// va por tiempo y no por fotograma: si no, en un ordenador lento la ciudad tardaría además más en llegar.
+/// Al arrancar no hay tope. Así llega antes lo primero que se ve y, sobre todo, Bevy da por subida desde el
+/// primer fotograma su textura de ruido: si se queda en la cola, el juego se cierra.
+fn ration_uploads(mut budget: ResMut<RenderAssetBytesPerFrame>, time: Res<Time<Real>>, mut frame: Local<u32>) {
+    *frame = frame.saturating_add(1);
+    let start = *frame <= FREE_FRAMES || time.elapsed_secs() < FREE_S;
+    budget.max_bytes = (!start).then(|| upload_bytes(time.delta_secs(), city_proto::data::loading().upload.mb_per_s));
+}
+
+/// Fotogramas y segundos del principio en los que se sube todo lo que haya.
+const FREE_FRAMES: u32 = 10;
+const FREE_S: f32 = 15.0;
+
+/// Lo que se sube a la gráfica en un fotograma que sigue a otro de `dt` segundos, como mucho y sin partir una
+/// malla. Tras un parón no se sube de golpe lo de todo el parón.
+fn upload_bytes(dt: f32, mb_per_s: f32) -> usize {
+    (dt.clamp(1.0 / 60.0, 0.1) * mb_per_s * 1024.0 * 1024.0) as usize
+}
+
+/// Lado de las casillas en las que se juntan las cajas fijas (m).
+const CELL_M: f32 = 32.0;
+
+/// Aceras y demás cajas fijas (centro, tamaño, giro). Las de cada casilla van en un solo cuerpo: una ciudad
+/// grande tiene decenas de miles, y así cuesta menos ponerlas, quitarlas y llevarlas.
 pub fn spawn_raised(commands: &mut Commands, raised: Vec<(Vec3, Vec3, Quat)>) {
-    for (c, size, rot) in raised {
-        commands.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(c).with_rotation(rot)));
+    let mut cells: std::collections::BTreeMap<(i32, i32), Vec<(Vec3, Vec3, Quat)>> = Default::default();
+    for one in raised {
+        cells.entry(((one.0.x / CELL_M).floor() as i32, (one.0.z / CELL_M).floor() as i32)).or_default().push(one);
+    }
+    for own in cells.into_values() {
+        // El origen, cerca: con las cajas lejos de él se pierde precisión.
+        let at = own[0].0;
+        let shape = if let [(_, size, _)] = own[..] { Collider::cuboid(size.x, size.y, size.z) } else { Collider::compound(own.iter().map(|(c, size, rot)| (*c - at, *rot, Collider::cuboid(size.x, size.y, size.z))).collect()) };
+        let turn = if own.len() == 1 { own[0].2 } else { Quat::IDENTITY };
+        commands.spawn((RigidBody::Static, shape, Transform::from_translation(at).with_rotation(turn)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lo que tarda en llegar un distrito no depende de lo rápido que vaya el ordenador.
+    #[test]
+    fn a_slow_computer_gets_the_city_as_fast() {
+        let per_second = |fps: f32| upload_bytes(1.0 / fps, 720.0) as f32 * fps / (1024.0 * 1024.0);
+        for fps in [10.0, 30.0, 60.0] {
+            assert!((per_second(fps) - 720.0).abs() < 1.0, "{fps}: {}", per_second(fps));
+        }
+        assert_eq!(upload_bytes(3.0, 720.0), upload_bytes(0.1, 720.0));
+    }
+
+    /// Juntas en casillas se choca igual que con las cajas sueltas: mismos rayos, mismas distancias.
+    #[test]
+    fn boxes_together_are_hit_like_loose_ones() {
+        use avian3d::prelude::{PhysicsPlugins, SpatialQuery, SpatialQueryFilter};
+        use bevy::ecs::system::RunSystemOnce;
+        // Una barriada cualquiera: cajas giradas de todos los tamaños, algunas a caballo de dos casillas.
+        let boxes: Vec<(Vec3, Vec3, Quat)> = (0..600).map(|k| {
+            let r = |n: u32| { let h = (k * 37u32 + n).wrapping_mul(0x9e37_79b9); ((h ^ (h >> 15)).wrapping_mul(0x85eb_ca6b) >> 8) as f32 / (u32::MAX >> 8) as f32 };
+            (Vec3::new(r(1) * 200.0 - 100.0, r(2) * 6.0, r(3) * 200.0 - 100.0), Vec3::new(0.2 + r(4) * 9.0, 0.2 + r(5) * 3.0, 0.2 + r(6) * 4.0), Quat::from_rotation_y(r(7) * 6.0) * Quat::from_rotation_z(r(8) * 0.5))
+        }).collect();
+        let hits = |loose: bool| {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, TransformPlugin, bevy::asset::AssetPlugin::default(), bevy::mesh::MeshPlugin, PhysicsPlugins::default()));
+            app.finish();
+            let own = boxes.clone();
+            app.world_mut().run_system_once(move |mut commands: Commands| {
+                if loose {
+                    own.iter().for_each(|b| spawn_raised(&mut commands, vec![*b]));
+                } else {
+                    spawn_raised(&mut commands, own.clone());
+                }
+            }).unwrap();
+            (0..3).for_each(|_| app.update());
+            let bodies = app.world_mut().query::<&Collider>().iter(app.world()).count();
+            let rays = app.world_mut().run_system_once(|s: SpatialQuery| {
+                let f = SpatialQueryFilter::default();
+                (0..1600).map(|k| {
+                    let at = Vec3::new((k % 40) as f32 * 5.0 - 98.0, 20.0, (k / 40) as f32 * 5.0 - 98.0);
+                    let down = s.cast_ray(at, Dir3::NEG_Y, 40.0, true, &f).map_or(-1.0, |h| h.distance);
+                    let along = s.cast_ray(at.with_y(1.5), Dir3::X, 60.0, true, &f).map_or(-1.0, |h| h.distance);
+                    [down, along]
+                }).collect::<Vec<_>>()
+            }).unwrap();
+            (bodies, rays)
+        };
+        let ((many, a), (few, b)) = (hits(true), hits(false));
+        assert!(many == 600 && few < 80, "{many} {few}");
+        assert!(a.iter().filter(|r| r[0] > 0.0).count() > 100);
+        for (a, b) in a.iter().zip(&b) {
+            assert!((a[0] - b[0]).abs() < 1e-2 && (a[1] - b[1]).abs() < 1e-2, "{a:?} y {b:?}");
+        }
     }
 }

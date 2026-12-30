@@ -1,0 +1,33 @@
+# Calles de El Burgo de Osma (distrito -4, 2). Las escribe un programa (LEEME.md) con las de Pucela
+# (© colaboradores de OpenStreetMap, ODbL).
+
+hidden = true    # el suelo lo traen los modelos
+
+center_lines = [[0, 0, 0, 0]]
+
+[[node]]
+id = "borde-376"
+at = [-768, 742.49]
+
+[[node]]
+id = "borde-376-1-0"
+at = [-780.94, 750.63]
+
+[[node]]
+id = "borde-376b"
+at = [-793.39, 762.5]
+
+[[street]]
+name = "Carretera del Burgo de Osma a Retortillo (8)"
+through = ["borde-376", "borde-376-1-0", "borde-376b"]
+stop_before = [3.0, 1.5, 0.0]
+lanes = [1.65]
+speed = 10.0
+
+[[block]]
+name = "Manzana 1"
+corners = [[-768, 738.17, 0, 0], [-782.96, 747.47, 0, 0], [-804.45, 768, 0, 0], [-1024, 768, 0, 0], [-1024, 512, 0, 0], [-873.06, 512, 0, 0], [-821.21, 550.49, 0, 0], [-820.5, 550.89, 0, 0], [-819.5, 551.1, 0, 0], [-818, 550.75, 0, 0], [-817, 549.89, 0, 0], [-816.43, 548.5, 0, 0], [-816.61, 547, 0, 0], [-817.5, 545.78, 0, 0], [-862.98, 512, 0, 0], [-768, 512, 0, 0]]
+
+[[block]]
+name = "Manzana 2"
+corners = [[-793.79, 768, 0, 0], [-778.42, 753.34, 0, 0], [-768, 746.87, 0, 0], [-768, 768, 0, 0]]

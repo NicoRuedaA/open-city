@@ -12,7 +12,7 @@ texto, se cambia el número, se guarda y se vuelve a abrir el juego. No hace fal
 Son tres sistemas independientes: cambiar uno no cambia los otros. Valen para todas las ciudades, y ninguna
 ciudad los puede cambiar.
 
-- Todas las distancias van en **metros**.
+- Todas las distancias van en **metros**. Lo demás dice su unidad en el nombre.
 - Lo que va detrás de `#` son notas: el juego no las lee.
 - `{ poner = 30, quitar = 34 }`: aparece a 30 m y no se va hasta los 34. Ese margen evita que parpadee si se está
   justo en el límite, así que `quitar` no puede ser menor que `poner`.

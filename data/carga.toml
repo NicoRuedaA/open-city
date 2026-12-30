@@ -16,3 +16,6 @@ aparcados = { poner = 26, quitar = 45 }      # el de adorno pasa a ser uno que s
 cerca = 32           # nadie aparece más cerca de quien juega
 lejos = 105          # ni más lejos
 quitar = 140
+
+[subida]                 # a qué ritmo pasan los modelos a la tarjeta gráfica
+megas_por_segundo = 720  # más: la ciudad llega antes, con más riesgo de tirones; menos, al revés

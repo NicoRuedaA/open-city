@@ -13,6 +13,10 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 
 ## 2. Ciudades
 
+### El Burgo de Osma (`burgo_de_osma`)
+javierabad01 (Pucela), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. Calles, caminos y árboles: © colaboradores de OpenStreetMap (ODbL). Plantas y alturas de los edificios: Dirección General del Catastro. Terreno: Modelo Digital del Terreno del IGN; suelos, marcas y copas medidos sobre la ortofoto PNOA máxima actualidad (CC-BY 4.0 scne.es). Todo a través de Pucela, proyecto propio, con sus casas y monumentos hechos por código. Tiendas y encargos, inventados. Las fachadas de la Catedral, Santa Cristina, el Hospital de San Agustín y la Puerta de San Miguel llevan fotos de Wikimedia Commons de Zarateman (CC0), José Luis Filpo Cabana (CC BY 4.0) y M.Peinado (CC BY 2.0), retocadas; las demás portadas de monumentos son dibujo propio, con medidas tomadas mirando fotos CC BY-SA que no están en la ciudad. Lista completa: LEEME.md, en esta carpeta.
+
+
 ### Ciudad de ejemplo (`ejemplo`)
 Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
 

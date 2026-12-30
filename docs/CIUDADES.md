@@ -42,6 +42,7 @@ Lo más cómodo es ir de poco en poco: un cambio, una prueba.
 | `parcels/d1_0_m04_06/` | Una casa en la que se entra | No |
 | `models/*.glb` | Modelos 3D propios | No |
 | `signs/*.png` | Dibujos de los rótulos | No |
+| `materiales/` | Materiales pintados y sus texturas (apartado 9) | No |
 | `territorio/` | Un municipio entero alrededor de los distritos (apartado 14) | No |
 | `coches.toml` | Qué coches circulan y cuáles usa la policía ([COCHES.md](COCHES.md)) | No |
 | `generated/` | La crea el juego. No se toca ni se envía | — |
@@ -126,8 +127,11 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[[link]]` | Une una calle con la de otro distrito (más abajo) | `from`, `to`: cada uno, `{ district = [0, 0], node = "…" }` |
 | `[[bus_line]]` | Línea de autobús, ida y vuelta | `name`, `buses` (cuántos van a la vez), `stops` (nombres de parada, en orden; de la última se vuelve a la primera) |
 | `[[underpass]]` | Paso inferior: una calle que va por debajo del suelo (más abajo) | `name`, `axis`, `half_width`, `covered`, `clearance` (`walkway`, `barrier`) |
+| `[[bridge]]` | Puente por el que se circula, sobre un río u otra calle (más abajo) | `name`, `axis`, `half_width` (`walkway`, `open`, `thickness`, `piers`, `parapet`, `finish`, `railing`, `hidden`) |
 | `[sea]` | Mar alrededor, hasta el horizonte. No se pone con `[skyline]`: el fondo lo dibujas tú | `level`: altura del agua, bajo cero (`-3.6`) |
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
+
+Sin `[sea]`, el juego pone alrededor una llanura hasta el horizonte. Si todos los distritos llevan `hidden = true` (apartado 5), no: el suelo de lejos también lo traen tus modelos.
 
 ### Calles que siguen en otro distrito: `[[link]]`
 Sin esto, los coches dan la vuelta al llegar al final de su distrito.
@@ -136,8 +140,9 @@ Sin esto, los coches dan la vuelta al llegar al final de su distrito.
 from = { district = [0, 0], node = "mayor-este" }
 to = { district = [1, 0], node = "mayor-oeste" }
 ```
-- Cada nudo tiene que ser el final de una sola calle. Las dos llevan los mismos `lanes`, y entre los nudos puede haber hasta 40 m: ese trozo lo recorren los coches solos.
+- Cada nudo tiene que ser el final de una sola calle. Las dos llevan los mismos carriles, y entre los nudos puede haber hasta 40 m: ese trozo lo recorren los coches solos.
 - La acera y el asfalto de ese trozo los pones tú, como en el resto.
+- Entre calles de un sentido, una tiene que llegar al enlace y la otra, salir de él.
 - Solo vale entre distritos `free`.
 
 ### Pasos inferiores: `[[underpass]]`
@@ -156,6 +161,36 @@ barrier = true          # muro bajo entre los dos sentidos
 - La ciudad necesita `relief.toml`, aunque sea llana. Las rampas acaban a la altura del suelo y suben como mucho un 20 %.
 - Entre el techo y el suelo de encima tienen que quedar 0,3 m.
 
+### Puentes: `[[bridge]]`
+```toml
+[[bridge]]
+name = "Paso elevado"
+axis = [[14.0, 192.0, 0.0], [40.0, 192.0, 4.7], [148.0, 192.0, 4.7], [174.0, 192.0, 0.0]]   # x, z y altura de la calzada
+half_width = 6.0        # del centro a cada barandilla
+walkway = 2.0           # acera a cada lado; sin ella, todo es calzada
+open = [1, 2]           # se pasa por debajo del punto 1 al 2 (se cuenta desde 0); lo demás son rampas macizas
+piers = [34.0, 58.0]    # pilas, a tantos metros del principio
+```
+- El juego hace el tablero, la calzada, las aceras, las barandillas y las pilas. La calle de encima se dibuja en `streets/` como cualquier otra: si entra por un extremo del puente, va por arriba.
+- **La calle que lo cruza de lado pasa por debajo**, sin tener que decir nada (`below` es solo para `[[underpass]]`). Hacen falta 3,6 m libres para los coches y 2,2 para la gente. Los paseos de `crowd/` van igual: por los extremos, arriba; de lado, abajo.
+- El puente empieza y acaba a la altura del suelo, en toda su anchura (como mucho, 8 cm de diferencia). Las cuestas, hasta el 20 %.
+- **De orilla a orilla**, deja fuera `open` y mete cada extremo medio metro o más en su orilla. **Sobre una calle**, pon rampas y `open`.
+- Una curva o un lomo suave se hacen con varios puntos seguidos.
+- Los carriles pasan a 1,1 m o más de la acera, de la barandilla y de las pilas.
+- Bancos, farolas y edificios colocados donde hay puente van **encima**, y en su calzada no se ponen. Para algo de debajo, un `model` con `absolute = true`. Los `strip`, `paving` y `floor` se quedan siempre abajo: el pretil de una orilla sigue bajo el puente.
+- En cada sitio caben dos alturas: ni un puente sobre otro ni sobre un paso inferior.
+
+| Campo opcional | Qué hace | Si no se pone |
+| :--- | :--- | :--- |
+| `thickness` | Grueso del tablero | 0,8 m |
+| `parapet` | Alto de la barandilla; como poco, 0,9 | 1 m |
+| `finish` | Material de tablero, rampas y pilas (los de `scenery/`) | `stone` |
+| `railing` | Barandilla de barrotes de ese material, por ejemplo `"iron"` | Pretil macizo |
+| `hidden` | El juego pone solo el tablero que se pisa. El aspecto y las cajas (`solid`) de la barandilla los trae un `model`: sin ellas, la gente se cae | El juego lo dibuja y lo cierra |
+
+Los arcos, las torres o los cables de un puente concreto se hacen con un `model` sin `solid`: lo que se pisa y con lo que se choca sigue siendo el `[[bridge]]`. Si el modelo trae el puente entero, con sus pretiles y apartaderos, usa `hidden = true`. Los policías a pie cruzan un `[[hollow]]` por el puente que menos rodeo dé. Hay una ciudad pequeña para probar en `tools/ciudades/prueba_puentes`:
+`OC_CIUDADES=tools/ciudades OC_CIUDAD=prueba_puentes cargo run --release -p city_app`.
+
 ## 5. `streets/`: calles, aceras y carriles
 Se dibuja como un mapa de metro: primero los puntos y luego las líneas que los unen.
 
@@ -167,7 +202,7 @@ at = [400.0, 136.0]
 lights = true
 ```
 
-**2. Calles.** Pasan por varios nudos y son de dos sentidos. Los carriles y los coches salen de aquí.
+**2. Calles.** Pasan por varios nudos y son de dos sentidos, si no dicen otra cosa. Los carriles y los coches salen de aquí.
 ```toml
 [[street]]
 name = "Mayor"
@@ -184,6 +219,36 @@ En un cruce sin `lights` pasa primero quien está más cerca de su línea, y nad
 
 Con varios carriles por sentido, a la izquierda gira el de dentro y a la derecha, el de fuera; los de en medio siguen recto. Donde la calle acaba, el de fuera también puede girar a la izquierda. Entre carril y carril se pinta una raya discontinua, menos en los pasos inferiores.
 
+**Calles de un sentido.** Con `one_way = true` los coches solo van en el orden de `through`:
+```toml
+[[street]]
+name = "Bajada"
+through = ["plaza", "mercado", "puente"]
+stop_before = [9.0, 9.0, 9.0]
+one_way = true
+lanes = [-1.7, 1.7]     # de izquierda a derecha: 0 es el centro de la calle, y lo negativo queda a su izquierda
+speed = 9.0
+```
+- Con un solo carril, `lanes = [0.0]`. Entre carril y carril, 2,6 m como poco; mejor 3,3, para que una patrulla pueda adelantar a quien se aparta.
+- Donde acaba tiene que seguir otra calle: de una de un sentido no se da la vuelta. Un fondo de saco tiene que ser de dos sentidos.
+- **Ojo con las esquinas del barrio:** si en un cruce solo empiezan calles, a ellas no llega nadie; si solo acaban, nadie sale. Alternando los sentidos, el borde tiene que quedar en redondo.
+- También sirve para una avenida de dos calzadas en cualquier dirección: dos calles de un sentido, con una manzana estrecha entre ellas como mediana. En una glorieta, cada calzada entra con su nudo `arm_of`.
+
+**Distintos carriles en cada sentido.** `lanes` son los que van en el orden de `through` y `lanes_back`, los contrarios, contados hacia su propia derecha:
+```toml
+lanes = [0.2, 3.6]      # dos hacia delante
+lanes_back = [3.6]      # y uno de vuelta
+```
+El primer número de `lanes` y el de `lanes_back` tienen que sumar 2,6 o más, para que no choquen de frente.
+
+En los cruces en los que hay alguna de estas calles:
+- A la izquierda gira el carril de la izquierda y a la derecha, el de la derecha, y entran en cualquier carril de la otra calle. Si no se puede seguir de frente, giran todos los que quepan.
+- Si la calle pasa de tener más carriles a menos, los que sobran se juntan. Si es al revés, se abren.
+- Los carriles de en medio pueden cambiar al de al lado al cruzar. En un nudo por el que solo pasa esa calle pueden cambiar todos. Hacen falta 12 m de cruce: `stop_before = 6.0` a cada lado.
+- Sin `lights` pasa primero quien llegó antes a la línea.
+
+El juego pinta las rayas y las flechas: al principio de cada tramo, hacia dónde se va, y al final, los giros que se pueden hacer. Entre los dos sentidos la raya es continua si en alguno hay más de un carril.
+
 Para casos menos corrientes:
 
 | Campo | Dónde | Qué hace |
@@ -192,7 +257,8 @@ Para casos menos corrientes:
 | `arm_of = "glorieta"` | Nudo | Final de calle que entra en la glorieta de otro nudo sin apuntar a su centro |
 | `turn_back = true` | Nudo con semáforo al final de una avenida | Dan la vuelta todos los carriles, y no solo el de dentro. El de fuera, además, no gira a la izquierda |
 | `below = true` | Calle | Va por un `[[underpass]]` |
-| `room = [[0.8, 4.2]]` | Calle | Metros libres a la izquierda y a la derecha de cada carril, para rodear algo parado |
+| `room = [[0.8, 4.2]]` | Calle | Metros libres a la izquierda y a la derecha de cada carril, para rodear algo parado. En una calle de un sentido con un carril hay 0,8 m por lado, y un coche atravesado la corta: si es más ancha, ponlo |
+| `room_back` | Calle | Lo mismo para los carriles de `lanes_back` |
 
 **3. Manzanas.** Son las aceras: **lo que no es manzana es calzada**. Cada esquina es `[x, z, a, b]`; `a` y `b` son los metros que se redondean a cada lado (0, esquina en punta).
 ```toml
@@ -206,6 +272,8 @@ corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.
 | Apartado | Qué pone |
 | :--- | :--- |
 | `ground` | Hasta dónde llega el asfalto: lista de contornos `[[x, z], …]`. Sin esto llena el distrito entero; hace falta si dentro hay mar |
+| `node = []` y `street = []` | Arriba del todo, si el distrito no tiene tráfico (campo, un parque, un barrio peatonal). En `city.toml`, `cars = 0`. La policía y los taxis que hagan falta ahí salen de la red del distrito con calles más cercano |
+| `hidden = true` | Arriba del todo, antes de los nudos: el juego no dibuja calzada, aceras ni rayas, porque el suelo lo trae un modelo tuyo. Los coches y la gente van igual. |
 | `crossings` | Pasos de peatones: lista de rectángulos |
 | `[[bus_stop]]` | Parada: `street`, `section` (tramo, el primero es 0), `backwards` (sentido contrario), `at` y `name`, para usarla en una `[[bus_line]]`. Ponla en el bordillo de su lado y algo antes del cruce. Sin ninguna `[[bus_line]]`, un autobús las recorre todas |
 | `taxi` | Cerca de dónde sale el taxi |
@@ -252,14 +320,14 @@ pieces = [
 | :--- | :--- | :--- |
 | `floor` | Suelo rectangular | `area`, `top`, `thickness`, `finish` |
 | `paving` | Suelo con la forma que quieras | `corners`, `top`, `thickness`, `finish` |
-| `strip` | Franja recta. Si mide más de 0,3 m de alto (un pretil, el tablero de un puente), para a la gente y a los coches | `from`, `to`, `width`, `y`, `height`, `finish` |
+| `strip` | Franja recta. Si mide más de 0,3 m de alto (un pretil, el tablero de un puente), para a la gente y a los coches. Un puente por el que se circula es un `[[bridge]]` (apartado 4) | `from`, `to`, `width`, `y`, `height`, `finish` |
 | `block` | Bloque macizo | `center` y `size` (`[x, altura, z]`), `finish` |
 
 **Agua, banderas y luces**
 
 | `kind` | Qué es | Campos |
 | :--- | :--- | :--- |
-| `water` | Lámina de agua | `corners`, `y`, `look` (`river` o `fountain`; la de las fuentes se ilumina de noche) |
+| `water` | Lámina de agua | `corners`, `y`, `look` (`river` o `fountain`; la de las fuentes se ilumina de noche) y, si es un río y se quiere otro tono, `color` (tres números de 0 a 1, lineales) |
 | `jets` | Chorros de una fuente | `streams`: cada uno, `[x, altura, z, vx, vy, vz, altura final, ancho, lo que se abre]` |
 | `flag` | Bandera que ondea | `at` e `y` (donde se ata arriba), `size`, `stripes = [[[r, g, b], parte], …]` de arriba abajo; las partes suman 1 (`yaw_deg`) |
 | `light` | Luz que se enciende de noche | `at`, `y`, `lumens`, `range` (`towards` la hace foco, con `angle_deg`; `color`; `always` si no se apaga nunca) |
@@ -361,7 +429,10 @@ En vez de `points` puede ir un óvalo: `ring = { center = [350.0, 190.0], radii 
   Para lo que solo se ve de lejos hay dos ajustes más: `hide_beyond = 1500.0` esconde cada trozo del modelo a partir de esos metros, y `backdrop = true` dice que es fondo y no da sombra.
 
   En una ciudad con cuestas, `y` cuenta desde el suelo de `at`. Con `absolute = true` cuenta desde la altura 0 de la ciudad: sirve para modelos grandes que ya traen sus cuestas.
-- **Piezas que solo se ven de cerca**: un nodo del `.glb` cuyo nombre acaba en `@150m` deja de dibujarse a partir de 150 m. Sirve para balcones y molduras.
+- **Piezas que solo se ven de cerca**: el nombre del nodo del `.glb` dice qué tamaño tienen, `balcón@pequeno`, y el juego decide hasta dónde se ven ([`data/detalle.toml`](../data/LEEME.md)). Los tamaños son `@menudo` (molduras, macetas), `@pequeno` (balcones, rejas), `@mediano` y `@grande`. Los nombres con metros, `@150m`, son de antes: no los uses en modelos nuevos.
+- **Árboles con varias versiones**: un nodo por versión, `arbol#rrggbbaa@completo` y `arbol#rrggbbaa@ligero`, con su tono. Si no hay nada más para verlo de lejos, la segunda se llama `@lejos`.
+- **Materiales pintados**: en vez de una textura por fachada, un programa del juego pinta el revoco, las ventanas y sus luces. Los programas son del motor ([`assets/materials/pintados`](../assets/materials/pintados/LEEME.md)); la ciudad pone en `materiales/materiales.toml` con cuál se pinta cada material de sus modelos, con qué texturas y con qué números. El ejemplo es `ciudades/burgo_de_osma`.
+- **Modelos comprimidos**: un `.glb` puede ir comprimido con zstd, con el mismo nombre, y ocupa la quinta parte. Lo hace `tools/ciudades/comprime.py`.
 - **Rótulos**: `.png` en `signs/`, y su nombre en el campo `sign` de la pieza. Si se llama como uno del juego (`rotulo_2.png`), lo sustituye en toda la ciudad, también en las tiendas de las casas.
 - **Minimapa**: un `.png` con el norte arriba, en `[map]`.
 
@@ -416,8 +487,17 @@ Si tu ciudad no se puede abrir, el juego dice por qué en la consola y abre otra
 | «tiene una cuesta del…» | La calle sube más de un 20 %. Suaviza `relief.toml` en ese sitio |
 | «está en cuesta» | El suelo sube bajo una casa de `parcels/`. Aplana `relief.toml` en su parcela |
 | «un `link` no encaja» | Uno de sus nudos no existe, o no es el final de una sola calle |
+| «no se puede volver al resto de la ciudad» | De esas calles no se sale, casi siempre porque una de un sentido acaba en nada. Dale la vuelta a alguna o hazla de dos |
+| «ahí no se puede llegar desde el resto de la ciudad» | Lo contrario: de ese nudo solo salen calles |
+| «sus sentidos van uno contra otro» | Un `link` une dos calles de un sentido que llegan las dos a él, o que salen las dos |
+| «los dos sentidos se pisan» | `lanes` y `lanes_back` empiezan demasiado cerca del centro |
 | «pasa por paradas que no existen o que no están unidas por calles» | Un nombre de `stops` no está en ningún `[[bus_stop]]`, o falta un `[[link]]` entre dos distritos |
 | «el techo asoma del suelo» | El paso inferior va poco hondo en ese punto. Baja `axis` o acorta `covered` |
+| «el puente «x»: … queda un escalón» | El primer o el último punto de `axis` no está a la altura del suelo, o el suelo está ladeado ahí. Iguala uno a otro |
+| «el suelo asoma … por encima de la calzada» | `relief.toml` sube más que el puente en ese punto. Sube `axis` o mueve el extremo |
+| «un carril cae en un hueco del suelo» | La calle cruza un `[[hollow]]` sin puente |
+| «un carril choca con la rampa del puente» | La calle de debajo pasa por la parte maciza. Alarga `open` o apártala |
+| «bajo el puente «x» quedan…» | No cabe quien pasa por debajo. Sube el puente o haz más fino el tablero |
 | «no se cabe en…» | En una casa de `rooms.toml`, una caja `solid` corta el paso entre la calle y el último piso. Muévela, o cambia `aisle` y `landing` |
 | «está dentro de un edificio» | El comienzo o una tienda ha quedado dentro de una pared |
 
@@ -441,14 +521,15 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 
 ## 13. Lo que todavía no se puede hacer
 - Casas de `parcels/` puestas en una cuesta. Con modelos propios sí se puede (`rooms.toml`), si la acera es llana delante de la puerta.
-- Puentes por los que se conduce. Los túneles sí, con `[[underpass]]`, pero solo en los distritos dibujados a mano.
+- Cruces dentro de un puente: el tablero es una sola calle, de punta a punta. Tampoco dos puentes uno encima de otro.
 - Romper una casa de `rooms.toml`, o que la gente de la calle entre en ella.
 - Más de un distrito `grid` por ciudad.
-- Avenidas con mediana de norte a sur; solo de oeste a este.
+- Avenidas con `[avenue]` (setos, pasos y rayado) de norte a sur; solo de oeste a este. Sin adornos, valen dos calles de un sentido (apartado 5).
+- Señales de dirección prohibida. En una calle de un sentido solo hay flechas en el suelo.
 - Encargos inventados: se elige dónde están los tres que hay.
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 
-**El proyecto trae cuatro ciudades:** `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
+**El proyecto trae cinco ciudades:** `burgo_de_osma`, `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
 
 ## 14. `territorio/`: un municipio entero
 Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Palma es el ejemplo, y su programa está explicado en [`tools/ciudades/palma/LEEME.md`](../tools/ciudades/palma/LEEME.md).

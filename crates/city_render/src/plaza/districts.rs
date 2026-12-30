@@ -71,6 +71,7 @@ impl Kit {
                 dig(b, h);
             }
             underpass::underpasses(b);
+            bridge::bridges(b);
             for p in city.zones.iter().flat_map(|z| z.pieces()).filter(|p| always(p)) {
                 place(b, p);
             }
@@ -228,8 +229,8 @@ pub struct Work {
     /// Lo que se tiende sobre la cuesta va aparte, en otro hilo. Lo pide quien monta en plena partida.
     aside: bool,
     later: Vec<Draped>,
-    draping: Option<Task<Vec<(Mesh, Handle<StandardMaterial>)>>>,
-    draped: Vec<(Mesh, Handle<StandardMaterial>)>,
+    draping: Option<Task<Vec<(Mesh, Handle<StandardMaterial>, Transform)>>>,
+    draped: Vec<(Mesh, Handle<StandardMaterial>, Transform)>,
     /// Mallas que se están calculando en otro hilo ([`Builder::brew`]).
     brewing: Vec<(Handle<Mesh>, Task<Mesh>)>,
     /// Ya no queda nada que poner, solo mallas que esperar.
@@ -267,7 +268,7 @@ impl Work {
             mine
         };
         if turn(1) {
-            if let Some(map) = &zone.streets {
+            if let Some(map) = zone.streets.as_ref().filter(|m| !m.hidden) {
                 let graph = std::mem::take(&mut self.graph);
                 kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| streets::streets(b, map, &graph));
                 self.graph = graph;
@@ -300,7 +301,7 @@ impl Work {
         }
         next -= parks.len();
         if next == 0 {
-            if let Some(map) = &zone.streets {
+            if let Some(map) = zone.streets.as_ref().filter(|m| !m.hidden) {
                 let graph = std::mem::take(&mut self.graph);
                 kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| streets::grime(b, map, &graph, zone.scenery.grime.as_ref()));
                 self.graph = graph;
@@ -327,8 +328,14 @@ impl Work {
             let todo = std::mem::take(&mut self.later);
             let (relief, holes) = (&city::current().relief, kit.openings.clone());
             self.draping = Some(AsyncComputeTaskPool::get().spawn(async move {
-                let drape = |(mesh, material, tf): Draped| Some((crate::drape::drape(&mesh, tf, relief.as_ref()?, &holes), material));
-                todo.into_iter().filter_map(drape).collect()
+                let finish = |(mesh, material, tf, tangents): Draped| {
+                    let mesh = if tangents { with_tangents(mesh) } else { mesh };
+                    match relief {
+                        Some(relief) => (boxed(crate::drape::drape(&mesh, tf, relief, &holes)), material, Transform::default()),
+                        None => (boxed(mesh), material, tf),
+                    }
+                };
+                todo.into_iter().map(finish).collect()
             }));
         }
         if let Some(task) = &mut self.draping {
@@ -337,9 +344,9 @@ impl Work {
                 None => return false,
             }
         }
-        if let Some((mesh, material)) = self.draped.pop() {
+        if let Some((mesh, material, tf)) = self.draped.pop() {
             self.given += mesh.get_vertex_buffer_size();
-            commands.spawn((PlazaPiece, Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::default()));
+            commands.spawn((PlazaPiece, Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), tf));
         }
         self.draped.is_empty() && self.brewing.is_empty()
     }

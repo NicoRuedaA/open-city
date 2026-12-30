@@ -19,13 +19,13 @@ pub fn net(p: Vec3) -> usize {
     current().network_of(zone(p))
 }
 
-/// ¿Está `p` dentro de un paso inferior, con la calle encima?
+/// ¿Está `p` dentro de un paso inferior, con la calle encima, o bajo un puente?
 pub fn is_below(p: Vec3) -> bool {
     current().is_below(p.x, p.y, p.z)
 }
 
-/// Metros en el plano de `a` a `b`. De un paso inferior a la calle de encima no se llega andando en
-/// línea recta: cuenta como lejos.
+/// Metros en el plano de `a` a `b`. De un paso inferior a la calle de encima, o de debajo de un puente a su
+/// tablero, no se llega andando en línea recta: cuenta como lejos.
 pub fn apart(a: Vec3, b: Vec3) -> f32 {
     const LEVEL_M: f32 = 60.0;
     a.xz().distance(b.xz()) + if is_below(a) == is_below(b) { 0.0 } else { LEVEL_M }
@@ -33,7 +33,7 @@ pub fn apart(a: Vec3, b: Vec3) -> f32 {
 
 /// Punto de un carril, a la altura de su calzada.
 pub fn on_lane(lane: &city_sim::traffic::Lane, [x, z]: Point) -> Vec3 {
-    Vec3::new(x, if lane.below { current().ground_below(x, z) } else { current().ground(x, z) }, z)
+    Vec3::new(x, if lane.is_lower([x, z]) { current().ground_below(x, z) } else { current().ground(x, z) }, z)
 }
 
 /// ¿Está `p` en un distrito de calles a mano? Ahí no hay mapa de aceras: se anda en línea recta.
@@ -79,7 +79,7 @@ pub fn spot(p: Point, y: f32) -> Vec3 {
 }
 
 /// Altura del suelo de la ciudad bajo `p` (0 en una llana). No cuenta lo construido encima. La altura
-/// de `p` solo importa donde hay dos suelos: dentro de un paso inferior es el de su calzada.
+/// de `p` solo importa donde hay dos suelos: en un paso inferior y bajo un puente.
 pub fn ground(p: Vec3) -> f32 {
     current().ground_near(p.x, p.y, p.z)
 }
@@ -129,7 +129,7 @@ impl Default for CityFilesPlugin {
 
 impl Plugin for CityFilesPlugin {
     fn build(&self, app: &mut App) {
-        app.register_asset_source(city_render::plaza::CITY_SOURCE, AssetSourceBuilder::platform_default(&self.0.to_string_lossy(), None));
+        app.register_asset_source(city_render::plaza::CITY_SOURCE, crate::packed_files::source(&self.0.to_string_lossy()));
         app.register_asset_source(crate::territory::HOUSES, crate::territory::source());
         app.register_asset_source(car_files::SOURCE, AssetSourceBuilder::platform_default(&assets_dir().join("..").join(car_files::DIR).to_string_lossy(), None));
     }

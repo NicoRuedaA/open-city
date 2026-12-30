@@ -13,4 +13,6 @@ city_proto.workspace = true
 city_sim.workspace = true
 city_stream.workspace = true
 bevy.workspace = true
+serde.workspace = true
 serde_json = "1"
+toml.workspace = true

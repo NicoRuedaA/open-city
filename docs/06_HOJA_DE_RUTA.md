@@ -144,6 +144,7 @@ Pedida por el usuario el 2026-12-27. Cómo se hace: [tools/ciudades/murcia/LEEME
 Para más adelante, por decisión del usuario el 2026-12-29 y el 2026-12-30. La idea de fondo: un solo sistema para todas las ciudades, los números en [`data/`](../data/LEEME.md) y el mapa, solo mapa (decisiones 2.52 y 2.53).
 - [ ] **Versión ligera de los distritos hechos a mano.** Hoy están enteros o, de lejos, son bultos lisos. Con una intermedia, como la que ya tienen los que hace el juego, se verían mejor a media distancia y costarían menos.
 - [ ] **Un solo sistema de puentes.** Hay dos: `decks.rs`, con los de Palma, y `bridge.rs`, con los que se ponen a mano en `[[bridge]]`.
-- [ ] **Posición del sol**, la gente de la calle y el máximo de coches: decidir dónde van.
-- [ ] **Cada objeto, con sus versiones de detalle en su carpeta**, y quitar de los mapas las distancias que aún llevan (`hide_beyond` y los nombres acabados en `@150m`).
+- [ ] **Posición del sol**, la gente de la calle y el máximo de coches: decidir dónde van. Para el sol hay un trabajo hecho y sin meter, de Javier Abad: el de cada sitio y fecha, con su cielo calculado (commit `bdee243` de la PR 3).
+- [ ] **Cada objeto, con sus versiones de detalle en su carpeta**, y quitar de los mapas las distancias que aún llevan: `hide_beyond` y los nombres acabados en `@150m`, en Santander. El Burgo de Osma ya no lleva ninguna.
 - [ ] **Calidad gráfica** que estire o encoja las distancias de `detalle.toml`.
+- [ ] **Ordenadores de dos hilos.** El juego se cierra al arrancar: el único hilo que lee ficheros se queda sin memoria de trabajo. Con cuatro no pasa. Visto el 2026-12-30; ya ocurría antes.
