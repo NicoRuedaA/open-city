@@ -152,9 +152,11 @@ fn guns_list(ammo: &Ammo, health: &PlayerHealth) -> Vec<Line> {
     };
     vec![
         gun(WeaponKind::Rifle, 500, "con 90 balas"),
+        gun(WeaponKind::Sniper, 900, "con 15 balas"),
         gun(WeaponKind::Launcher, 1200, "con 4 misiles"),
         rounds(WeaponKind::Pistol, "24 balas de pistola", 30),
         rounds(WeaponKind::Rifle, "60 balas de rifle", 70),
+        rounds(WeaponKind::Sniper, "10 balas de francotirador", 150),
         rounds(WeaponKind::Launcher, "2 misiles", 220),
         line(Item::Vest, "Chaleco", (health.armor < 99.5).then_some(150), format!("tienes {:.0}", health.armor)),
         line(Item::FirstAid, "Botiquín", (health.hp < 99.5).then_some(50), format!("vida {:.0}", health.hp)),
@@ -259,8 +261,18 @@ fn serve(
                         bank.play_coins(&mut commands);
                     }
                     match l.item {
-                        Item::Gun(kind) => ammo.give(kind, if kind == WeaponKind::Rifle { 90 } else { 4 }),
-                        Item::Rounds(kind) => ammo.give(kind, match kind { WeaponKind::Pistol => 24, WeaponKind::Rifle => 60, WeaponKind::Launcher => 2 }),
+                        Item::Gun(kind) => ammo.give(kind, match kind {
+                            WeaponKind::Rifle => 90,
+                            WeaponKind::Sniper => 15,
+                            WeaponKind::Launcher => 4,
+                            WeaponKind::Pistol => 4,
+                        }),
+                        Item::Rounds(kind) => ammo.give(kind, match kind {
+                            WeaponKind::Pistol => 24,
+                            WeaponKind::Rifle => 60,
+                            WeaponKind::Sniper => 10,
+                            WeaponKind::Launcher => 2,
+                        }),
                         Item::Vest => health.armor = 100.0,
                         Item::FirstAid => health.hp = 100.0,
                         item => {
@@ -418,5 +430,37 @@ mod tests {
         assert_eq!(repair_price(1.0), None);
         assert!(repair_price(0.9) < repair_price(0.2));
         assert!(Parts { armour: 3, ..default() }.armour_share() < 0.6);
+    }
+
+    #[test]
+    fn the_gun_shop_sells_the_sniper_and_its_rounds() {
+        let mut app = app(1_100);
+        app.world_mut().spawn((PlayerCharacter, Transform::from_translation(guns().with_y(1.0))));
+        app.update();
+        assert_eq!(app.world().resource::<Counter>().shop, Some(Shop::Guns));
+        // Orden de la armería: rifle, francotirador, lanzamisiles...
+        press(&mut app, KeyCode::ArrowDown);
+        press(&mut app, KeyCode::KeyE);
+        let ammo = *app.world().resource::<Ammo>();
+        assert!(ammo.owned[WeaponKind::Sniper.index()]);
+        assert_eq!(
+            ammo.mag[WeaponKind::Sniper.index()] + ammo.reserve[WeaponKind::Sniper.index()],
+            15
+        );
+        assert_eq!(app.world().resource::<Wallet>().0, 200);
+        // Munición de francotirador: fila 5 (4 flechas abajo desde la 1).
+        for _ in 0..4 {
+            press(&mut app, KeyCode::ArrowDown);
+        }
+        press(&mut app, KeyCode::KeyE);
+        let ammo = *app.world().resource::<Ammo>();
+        assert_eq!(
+            ammo.mag[WeaponKind::Sniper.index()] + ammo.reserve[WeaponKind::Sniper.index()],
+            25
+        );
+        assert_eq!(app.world().resource::<Wallet>().0, 50);
+        // Sin dinero para más: no se cobra.
+        press(&mut app, KeyCode::KeyE);
+        assert_eq!(app.world().resource::<Wallet>().0, 50);
     }
 }

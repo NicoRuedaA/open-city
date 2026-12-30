@@ -21,7 +21,7 @@ use bevy::ui_render::ui_material::MaterialNode;
 use bevy::window::PrimaryWindow;
 use city_crosshair::{
     CrosshairSpread, HitKind, HitMarker, HIT_SOUND_RATE_LIMIT_S, ReticleColors, ReticleFrame,
-    ReticleSettings, ReticleState, ReticleStyle, resolve, tick_samples,
+    ReticleSettings, ReticleState, ReticleStyle, resolve, spread_from_degrees, tick_samples,
 };
 use city_physics::character::{CharacterController, PlayerCharacter};
 use city_render::reticle::{ReticleMaterial, ReticleUniform};
@@ -116,6 +116,15 @@ fn shot_interval_s(kind: WeaponKind) -> f32 {
         WeaponKind::Launcher => 0.8,
         WeaponKind::Rifle => 0.14,
         WeaponKind::Pistol => 0.32,
+        WeaponKind::Sniper => 1.1,
+    }
+}
+
+/// Dispersión base del arma (grados) antes del retroceso acumulado.
+fn base_spread_deg(kind: WeaponKind) -> f32 {
+    match kind {
+        WeaponKind::Sniper => 0.04,
+        _ => 0.0,
     }
 }
 
@@ -294,6 +303,7 @@ struct CrosshairEnv<'w, 's> {
     settings: Option<Res<'w, Settings>>,
     aiming: Option<Res<'w, Aiming>>,
     grip: Option<Res<'w, GripState>>,
+    scope: Option<Res<'w, crate::scope::ScopeView>>,
     menu: Option<Res<'w, Menu>>,
     paused: Option<Res<'w, crate::hud::Paused>>,
     camera_mode: Option<Res<'w, CameraMode>>,
@@ -338,6 +348,7 @@ fn update_crosshair(
         settings,
         aiming,
         grip,
+        scope,
         menu,
         paused,
         camera_mode,
@@ -471,15 +482,16 @@ fn update_crosshair(
         .ok()
         .map_or((1920.0, 1080.0), |w| (w.width().max(1.0), w.height().max(1.0)));
     let hit_strength = if suppressed { 0.0 } else { state.hit.strength() };
+    let base_spread_px = grip.as_ref().map_or(0.0, |g| spread_from_degrees(base_spread_deg(g.kind), width, height, 75.0));
     let reticle_state = ReticleState {
         armed: grip.as_ref().is_none_or(|g| !g.unarmed),
         aiming: aiming.as_ref().is_some_and(|a| a.0),
         suppressed,
-        scoped: false,
+        scoped: scope.as_ref().is_some_and(|s| s.active || s.frame.active),
         interactable,
         enemy_in_range,
         locked: false,
-        fire_bloom_px: state.spread.bloom_px,
+        fire_bloom_px: state.spread.bloom_px + base_spread_px,
         movement_speed_ms: speed,
         airborne,
         hit_marker: hit_strength,
@@ -760,5 +772,54 @@ mod tests {
         let state = app.world().resource::<CrosshairState>();
         assert_eq!(state.last_frame.fill, ReticleColors::rgba(2));
         assert_eq!(state.last_frame.outline_width, 0.0);
+    }
+
+    #[test]
+    fn scope_hides_the_crosshair() {
+        let mut app = app_with_crosshair();
+        app.world_mut().resource_mut::<Aiming>().0 = true;
+        app.insert_resource(crate::scope::ScopeView::default());
+        app.update();
+        assert!(app.world().resource::<CrosshairState>().last_frame.visible);
+        // Apuntando por el visor (activo o aún cerrando) la mira CS no se dibuja.
+        for (active, frame_active) in [(true, false), (false, true)] {
+            let mut scope = *app.world().resource::<crate::scope::ScopeView>();
+            scope.active = active;
+            scope.frame.active = frame_active;
+            app.insert_resource(scope);
+            app.update();
+            let state = app.world().resource::<CrosshairState>();
+            assert!(!state.last_frame.visible, "el visor tapa la mira CS");
+            assert_eq!(node_visibility(&mut app), Visibility::Hidden);
+        }
+        // Al cerrar del todo y sin mirar vuelve la mira.
+        app.insert_resource(crate::scope::ScopeView::default());
+        app.update();
+        assert!(app.world().resource::<CrosshairState>().last_frame.visible);
+    }
+
+    #[test]
+    fn sniper_has_a_small_base_spread_and_slow_interval() {
+        assert_eq!(shot_interval_s(WeaponKind::Sniper), 1.1);
+        assert_eq!(base_spread_deg(WeaponKind::Sniper), 0.04);
+        assert_eq!(base_spread_deg(WeaponKind::Rifle), 0.0);
+        let mut app = app_with_crosshair();
+        let mut grip = GripState::default();
+        grip.kind = WeaponKind::Sniper;
+        app.insert_resource(grip);
+        app.world_mut().resource_mut::<Aiming>().0 = true;
+        app.update();
+        let base_gap = ReticleStyle::csgo().gap;
+        assert!(
+            app.world().resource::<CrosshairState>().last_frame.gap > base_gap,
+            "la dispersión base abre un poco"
+        );
+        // Disparar el francotirador no abre como una ráfaga de rifle.
+        app.world_mut().resource_mut::<Messages<ShotFired>>().write(ShotFired { kind: WeaponKind::Sniper, from: None });
+        app.update();
+        assert!(
+            app.world().resource::<CrosshairState>().last_frame.gap
+                < base_gap + city_crosshair::MAX_SPREAD_GAP
+        );
     }
 }

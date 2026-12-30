@@ -18,7 +18,7 @@
 //!   despacio tras 7 s sin daño; a 0 reapareces en el punto de arranque
 //!   con la alerta a 0. Velo rojo al recibir daño y con vida baja.
 //! - **Munición** (no existía; era infinita sin cargador): cargador por
-//!   arma (lanzamisiles 1, rifle 30, pistola 12), recarga automática al
+//!   arma (lanzamisiles 1, rifle 30, pistola 12, francotirador 5), recarga automática al
 //!   vaciarse o con T. La reserva se compra en la armería; con todas las
 //!   armas (`OC_ARMAS=1` y las demos) no se acaba y se ve `/∞`.
 //!   La R sigue siendo apuntar, por eso recargar no va en la R.
@@ -461,7 +461,7 @@ fn hud_update(
     } else if driving.0.is_some() {
         "W/S: acelerar y frenar - A/D: girar - Espacio: freno de mano - Mayús: nitro - C: cámara lenta - G: conducción - Q: emisora - X: canción - F: bajar - Esc: pausa"
     } else {
-        "Clic izq.: golpear - Clic der. o R: apuntar (y clic izq.: disparar) - C: agacharse - 1/2/3/4: arma o manos vacías - T: recargar - E: abrir o comprar - F: subir - Esc: pausa"
+        "Clic izq.: golpear - Clic der. o R: apuntar (y clic izq.: disparar) - C: agacharse - 1/2/3/4/5: arma o manos vacías - T: recargar - E: abrir o comprar - F: subir - Esc: pausa"
     };
     let wanted: [(&'static str, HudText, String); 2] = [
         ("speed", HudText::Speed, speed),
@@ -587,7 +587,7 @@ fn hud_demo(
                 }
                 health.hp = 64.0;
                 grip.kind = WeaponKind::Pistol;
-                ammo.mag = [0, 17, 9];
+                ammo.mag = [0, 17, 9, 0];
                 alert.0.level = 2;
                 alert.0.last_position = Some([388.0, 0.0, 238.0]);
                 save_req.write(SaveGameRequest);
@@ -602,7 +602,7 @@ fn hud_demo(
                 }
                 health.hp = 31.0;
                 grip.kind = WeaponKind::Launcher;
-                ammo.mag = [1, 30, 12];
+                ammo.mag = [1, 30, 12, 0];
                 alert.0.level = 0;
                 alert.0.last_position = None;
                 info!("OC_SAVE_TEST B cambiado: (340,150) vida 31 lanzamisiles busqueda 0");
@@ -617,7 +617,7 @@ fn hud_demo(
                     && (pos.z - 238.0).abs() < 2.0
                     && (health.hp - 64.0).abs() < 1.0
                     && grip.kind == WeaponKind::Pistol
-                    && ammo.mag == [0, 17, 9]
+                    && ammo.mag == [0, 17, 9, 0]
                     && alert.0.level == 2
                     && (yaw - 0.5).abs() < 0.01;
                 info!(

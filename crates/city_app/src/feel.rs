@@ -293,6 +293,7 @@ fn collect_gameplay_cues(
             WeaponKind::Pistol => 0.42,
             WeaponKind::Rifle => 0.3,
             WeaponKind::Launcher => 0.0,
+            WeaponKind::Sniper => 0.25,
         };
         bloom.deg = (bloom.deg + add_bloom).min(1.6);
         tm.jitter = tm.jitter.wrapping_mul(6364136223846793005).wrapping_add(1);
@@ -317,6 +318,13 @@ fn collect_gameplay_cues(
                     feel.runtime.add_trauma(0.55);
                     feel.runtime.add_recoil_kick(0.09, spread * 0.02);
                     feel.runtime.add_fov_kick(-5.5);
+                    feel.runtime
+                        .play_haptic_cue(HapticCue::ShotHeavy, 1.0, None, None);
+                }
+                WeaponKind::Sniper => {
+                    feel.runtime.add_trauma(0.28);
+                    feel.runtime.add_recoil_kick(0.045, spread * 0.012);
+                    feel.runtime.add_fov_kick(-3.0);
                     feel.runtime
                         .play_haptic_cue(HapticCue::ShotHeavy, 1.0, None, None);
                 }

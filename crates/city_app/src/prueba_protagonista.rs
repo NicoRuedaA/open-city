@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use city_physics::character::{MoveIntent, PlayerCharacter};
 
 const CALLE: Vec3 = Vec3::new(401.0, 1.0, 193.2);
-const ARMAS: [WeaponKind; 3] = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Launcher];
+const ARMAS: [WeaponKind; 4] = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Sniper, WeaponKind::Launcher];
 /// Nombre, si se mueve, si corre y adónde apunta (rad).
 const POSTURAS: [(&str, bool, bool, Option<f32>); 7] = [
     ("parado", false, false, None),

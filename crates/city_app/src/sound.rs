@@ -224,6 +224,30 @@ fn synth_shot(kind: WeaponKind) -> Vec<f32> {
             normalize(&mut buf, 0.8);
             buf
         }
+        WeaponKind::Sniper => {
+            // Estampido más seco y grave que el rifle, con cola larga.
+            let n = secs(0.85);
+            let mut rng = Rng(0x5A1F_3E01);
+            let mut crack_lp = OnePole::new(950.0);
+            let mut body_lp = OnePole::new(1_400.0);
+            let mut tail_lp = OnePole::new(520.0);
+            let mut phase = 0.0f32;
+            let mut buf = Vec::with_capacity(n);
+            for i in 0..n {
+                let t = i as f32 / SAMPLE_RATE as f32;
+                let white = rng.next();
+                let crack = (white - crack_lp.process(white)) * (-t * 55.0).exp() * 1.2;
+                let body = body_lp.process(white) * (-t * 19.0).exp() * 2.4;
+                let f = 42.0 + 54.0 * (-t * 26.0).exp();
+                phase += std::f32::consts::TAU * f / SAMPLE_RATE as f32;
+                let thump = phase.sin() * (-t * 15.0).exp() * 1.3;
+                let tail = tail_lp.process(rng.next()) * (-t * 4.2).exp() * 2.8;
+                buf.push(crack + body + thump + tail);
+            }
+            fade_ends(&mut buf);
+            normalize(&mut buf, 0.92);
+            buf
+        }
     }
 }
 
@@ -689,6 +713,7 @@ pub enum Clip {
     Pistol,
     Rifle,
     Launcher,
+    Sniper,
     ExplosionBig,
     ExplosionSmall,
     StepA,
@@ -724,13 +749,14 @@ pub enum Clip {
 }
 
 impl Clip {
-    const ALL: [Clip; 37] = [
+    const ALL: [Clip; 38] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
         Clip::Pistol,
         Clip::Rifle,
         Clip::Launcher,
+        Clip::Sniper,
         Clip::ExplosionBig,
         Clip::ExplosionSmall,
         Clip::StepA,
@@ -771,6 +797,7 @@ impl Clip {
             Clip::Pistol => synth_shot(WeaponKind::Pistol),
             Clip::Rifle => synth_shot(WeaponKind::Rifle),
             Clip::Launcher => synth_shot(WeaponKind::Launcher),
+            Clip::Sniper => synth_shot(WeaponKind::Sniper),
             Clip::ExplosionBig => synth_explosion(true),
             Clip::ExplosionSmall => synth_explosion(false),
             Clip::StepA => synth_step(0),
@@ -812,6 +839,7 @@ impl Clip {
             Clip::Pistol => 0.38,
             Clip::Rifle => 0.55,
             Clip::Launcher => 1.0,
+            Clip::Sniper => 0.85,
             Clip::ExplosionBig => 2.4,
             Clip::ExplosionSmall => 0.8,
             Clip::StepA | Clip::StepB => 0.14,
@@ -1298,6 +1326,7 @@ fn shots(
             WeaponKind::Pistol => (Clip::Pistol, 0.72),
             WeaponKind::Rifle => (Clip::Rifle, 0.88),
             WeaponKind::Launcher => (Clip::Launcher, 0.85),
+            WeaponKind::Sniper => (Clip::Sniper, 0.95),
         };
         let near = shot.from.map_or(1.0, |p| 0.85 / (1.0 + (p.distance(ear) / 22.0).powi(2)));
         play_oneshot(&mut commands, &bank, clip, volume * near, jitter);

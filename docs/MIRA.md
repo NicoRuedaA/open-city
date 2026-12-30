@@ -27,6 +27,13 @@ shader WESL), sin CEF.
   interactuar (`Counter::takes_e`: puerta, tienda, encargo o minijuego), rojo si una
   persona está bajo la línea de puntería a menos de 60 m (sin pared en medio), dorado
   reservado para un futuro bloqueo de objetivos (`locked`).
+- **Mira de francotirador**: el `WeaponKind::Sniper` (tecla `4`) cambia la mira CS
+  por un visor con shader propio (`crates/city_render/src/rifle_scope.wesl`): FOV 60°→28°
+  con zoom variable en rueda, iris de resorte, sombra de *eyebox*, retícula negra y cruz
+  roja con retroceso. Mientras el visor está abierto (o cerrándose) la mira CS se oculta
+  (`ReticleState.scoped`), el cuerpo del jugador se oculta y el giro del ratón se escala
+  al FOV. Teclas de arma: `1` lanzamisiles, `2` rifle, `3` pistola, `4` francotirador,
+  `5` manos vacías.
 
 ## Controles y ajustes
 
@@ -36,6 +43,7 @@ shader WESL), sin CEF.
 | `N` | Recorre los modos: Dinámica → Clásica fija → Híbrida → Solo punto |
 | Clic derecho / `R` | Apuntar (la mira solo aparece así) |
 | Clic izquierdo | Disparar: abre el hueco y, si aciertas a una persona, marca el golpe |
+| Rueda | Zoom de cámara en cadera; zoom del visor con el francotirador apuntando |
 | Ajustes del menú | Color de la mira, borde oscuro y comportamiento (también con ratón) |
 
 En `ajustes.json` (con valores de fábrica para ficheros antiguos):
@@ -65,6 +73,17 @@ su posición 0–7. `crosshair_style`: `dynamic`, `classic_static`, `hybrid`, `d
 - `crates/city_app/src/crosshair.rs`: `CrosshairPlugin`, nodo único centrado con
   `GlobalZIndex(100)`, lectura de `ShotFired`/`BulletHit`/`Punched`, velocidad del
   jugador, objetivo bajo la mira y ajustes; teclas `O`/`N` con `Notice`.
+- `crates/city_feel/src/scope.rs`: reglas puras de la mira: `ScopeSpec`, `ScopeState`,
+  `ScopeFrame`, muelles armónicos exactos, FOV, sensibilidad, zoom, `should_be_scoped`,
+  patada de disparo y pruebas.
+- `crates/city_render/src/rifle_scope.rs` + `rifle_scope.wesl`: componente
+  `RifleScope` (`FullscreenMaterial`) con uniforms `a/b/c` y el shader de bisel,
+  iris, lente, retícula y cruz roja; va después de `FeelPostFx` y antes de
+  `tonemapping`, con modo `lite` en calidad Baja.
+- `crates/city_app/src/scope.rs`: `ScopePlugin` (`ScopeView`, `update_scope` antes de
+  `player::third_person_camera` y después de `weapon::update_aiming`, `sync_scope` en
+  PostUpdate que cuelga/quita `RifleScope` de la cámara). Reinicio duro al cambiar de
+  arma o salir de la vista local.
 - `crates/city_app/src/menu.rs` y `menu_view.rs`: filas de Ajustes para color, borde y
   comportamiento; `settings.rs` las guarda en `ajustes.json`.
 - `crates/city_app/src/prueba_crosshair.rs`: prueba visual automática.
@@ -80,3 +99,8 @@ OC_PRUEBA=crosshair OC_TITULO=0 ./target/release/open-city
 La prueba en juego real deja `logs/crosshair.txt` y capturas `logs/crosshair-*.png`:
 oculta en cadera, apuntando en reposo, ráfaga con el hueco abierto, recuperación,
 acierto desde cadera, acierto a la cabeza apuntando y cámara libre tapándola.
+
+El francotirador se compra en la armería (`900 $` con 15 balas; `10 balas de
+francotirador` por `150 $`) y las partidas antiguas de 3 huecos se cargan con el
+francotirador vacío. Para una captura rápida con la mira abierta:
+`OC_TITULO=0 OC_GRIP_DEMO=sniper OC_SCREENSHOT=logs/scope.png OC_SHOT_FRAME=180 ./target/release/open-city`.

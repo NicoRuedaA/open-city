@@ -48,6 +48,7 @@ pub mod rocketbox;
 pub mod save_city;
 pub mod save_files;
 pub mod savegame;
+pub mod scope;
 pub mod seat;
 pub mod settings;
 pub mod shake;

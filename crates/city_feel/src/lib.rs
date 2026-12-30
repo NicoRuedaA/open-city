@@ -14,6 +14,7 @@ mod drive_cam;
 mod feedbacks;
 mod haptics;
 mod runtime;
+mod scope;
 mod spring;
 
 pub use blast::{
@@ -29,6 +30,11 @@ pub use feedbacks::{FeelFeedback, FeelFeedbackKind, FeelPlayContext, FeelSequenc
 pub use haptics::{
     HapticCue, HapticCueSpec, HapticPrimitive, HapticStep, PadFamily, build_pad_pattern,
     haptic_spec,
+};
+pub use scope::{
+    MAX_FRAME_DT, ScopeFrame, ScopeSpec, ScopeState, exp_interp_to, look_sensitivity_scale,
+    scope_bezel_radius_normalized, should_be_scoped, step as step_scope, step_harmonic_spring,
+    step_zoom, target_fov, trigger_shot_kick, use_lite_mode,
 };
 pub use runtime::{
     CameraBasis, CameraFrame, FeelPostFxFrame, FeelRuntime, FeelStepOutput, ShockCandidate,

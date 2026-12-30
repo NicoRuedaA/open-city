@@ -17,8 +17,9 @@
 //! Sirve para las capturas de secuencia con `OC_SCREENSHOT`/`OC_SHOT_FRAME`.
 //! `OC_WEAPON_DEMO="x,y,z;apunta;dispara"` elige el blanco y los segundos.
 //!
-//! Agarres por arma (Nico, 2026-12-20): teclas 1/2/3 cambian entre
-//! lanzamisiles al hombro, rifle a dos manos y pistola a dos manos. Las
+//! Agarres por arma (Nico, 2026-12-20): teclas 1/2/3/4 cambian entre
+//! lanzamisiles al hombro, rifle a dos manos, pistola a dos manos y
+//! francotirador con mira (5 deja las manos vacías). Las
 //! armas son modelos de Quaternius con licencia CC0 (`assets/quaternius/`,
 //! procedencia y hashes en su manifiesto; el lanzamisiles va recoloreado
 //! a verde oliva y con empuñadura delantera procedural). El misil en
@@ -82,6 +83,7 @@ pub enum WeaponKind {
     Launcher,
     Rifle,
     Pistol,
+    Sniper,
 }
 
 impl WeaponKind {
@@ -90,6 +92,7 @@ impl WeaponKind {
             "launcher" | "lanzamisiles" => Some(Self::Launcher),
             "rifle" => Some(Self::Rifle),
             "pistol" | "pistola" => Some(Self::Pistol),
+            "sniper" | "francotirador" => Some(Self::Sniper),
             _ => None,
         }
     }
@@ -99,6 +102,7 @@ impl WeaponKind {
             Self::Launcher => "Lanzamisiles",
             Self::Rifle => "Rifle",
             Self::Pistol => "Pistola",
+            Self::Sniper => "Francotirador",
         }
     }
     pub fn name(self) -> &'static str {
@@ -106,6 +110,7 @@ impl WeaponKind {
             Self::Launcher => "launcher",
             Self::Rifle => "rifle",
             Self::Pistol => "pistol",
+            Self::Sniper => "sniper",
         }
     }
     pub fn index(self) -> usize {
@@ -113,6 +118,7 @@ impl WeaponKind {
             Self::Launcher => 0,
             Self::Rifle => 1,
             Self::Pistol => 2,
+            Self::Sniper => 3,
         }
     }
     /// Balas por cargador.
@@ -121,6 +127,7 @@ impl WeaponKind {
             Self::Launcher => 1,
             Self::Rifle => 30,
             Self::Pistol => 12,
+            Self::Sniper => 5,
         }
     }
     /// Tiempo de recarga (s).
@@ -129,6 +136,7 @@ impl WeaponKind {
             Self::Launcher => 1.6,
             Self::Rifle => 1.4,
             Self::Pistol => 1.0,
+            Self::Sniper => 2.2,
         }
     }
     fn label(self) -> &'static str {
@@ -136,6 +144,14 @@ impl WeaponKind {
             Self::Launcher => "Lanzamisiles (1)",
             Self::Rifle => "Rifle (2)",
             Self::Pistol => "Pistola (3)",
+            Self::Sniper => "Francotirador (4)",
+        }
+    }
+    /// Reglas puras de la mira: solo el francotirador lleva visor.
+    pub fn scope_spec(self) -> Option<city_feel::ScopeSpec> {
+        match self {
+            Self::Sniper => Some(city_feel::ScopeSpec::default()),
+            _ => None,
         }
     }
     /// (posición al apuntar, posición de transporte, rotación de
@@ -156,7 +172,7 @@ impl WeaponKind {
                 Vec3::new(0.285, 1.63, -0.27),
                 Quat::from_rotation_x(0.3),
             ),
-            Self::Rifle => (
+            Self::Rifle | Self::Sniper => (
                 Vec3::new(0.24, 1.54, -0.34),
                 Vec3::new(0.09, 1.264, -0.22) - belly * 1.3,
                 Quat::from_euler(EulerRot::YXZ, 1.05, -0.3, 0.0),
@@ -183,7 +199,7 @@ impl WeaponKind {
     fn grips(self) -> [Vec3; 2] {
         match self {
             Self::Launcher => [Vec3::new(0.0, -0.125, 0.0), Vec3::new(0.0, -0.125, -0.17)],
-            Self::Rifle => [Vec3::new(0.0, -0.10, 0.02), Vec3::new(0.0, -0.05, -0.20)],
+            Self::Rifle | Self::Sniper => [Vec3::new(0.0, -0.10, 0.02), Vec3::new(0.0, -0.05, -0.20)],
             Self::Pistol => [Vec3::new(0.0, -0.06, 0.02), Vec3::new(-0.035, -0.08, 0.015)],
         }
     }
@@ -193,7 +209,7 @@ impl WeaponKind {
     fn hand_dirs(self) -> [Vec3; 2] {
         match self {
             Self::Launcher => [Vec3::new(0.0, 0.2, -1.0), Vec3::new(0.0, 0.2, -1.0)],
-            Self::Rifle => [Vec3::new(0.0, 0.2, -1.0), Vec3::new(1.0, 0.1, -0.2)],
+            Self::Rifle | Self::Sniper => [Vec3::new(0.0, 0.2, -1.0), Vec3::new(1.0, 0.1, -0.2)],
             Self::Pistol => [Vec3::new(0.0, 0.15, -1.0), Vec3::new(0.7, 0.0, -0.5)],
         }
     }
@@ -201,7 +217,7 @@ impl WeaponKind {
     /// [`Self::hand_dirs`] fija la mano entera y no gira sobre la empuñadura.
     fn hand_ups(self) -> [Vec3; 2] {
         match self {
-            Self::Rifle => [Vec3::Y, Vec3::new(0.1, 0.25, -1.0)],
+            Self::Rifle | Self::Sniper => [Vec3::Y, Vec3::new(0.1, 0.25, -1.0)],
             _ => [Vec3::Y; 2],
         }
     }
@@ -211,7 +227,7 @@ impl WeaponKind {
     fn running(self, paunch: f32) -> (Vec3, Quat) {
         let (_, pos, rot) = self.pose(paunch);
         match self {
-            Self::Rifle => (
+            Self::Rifle | Self::Sniper => (
                 Vec3::new(0.12, 1.16, -0.23) - Vec3::Z * paunch * 1.3,
                 Quat::from_euler(EulerRot::YXZ, 1.0, 0.42, 0.0),
             ),
@@ -225,6 +241,7 @@ impl WeaponKind {
             Self::Launcher => (Vec3::new(0.0, 0.02, -0.60), 0.8, 30.0, 3.0),
             Self::Rifle => (Vec3::new(0.0, 0.03, -0.63), 0.14, 400.0, 1.0),
             Self::Pistol => (Vec3::new(0.0, 0.02, -0.17), 0.32, 250.0, 1.0),
+            Self::Sniper => (Vec3::new(0.0, 0.03, -0.70), 1.1, 600.0, 0.8),
         }
     }
     /// Daño de una bala; `None` si el arma lanza explosivos.
@@ -233,6 +250,7 @@ impl WeaponKind {
             Self::Launcher => None,
             Self::Rifle => Some(16.0),
             Self::Pistol => Some(11.0),
+            Self::Sniper => Some(72.0),
         }
     }
     /// Modelo CC0 de Quaternius (`assets/quaternius/`): archivo, escala a
@@ -263,6 +281,13 @@ impl WeaponKind {
                 "pistol",
                 Vec3::splat(0.121),
                 Vec3::new(0.0, -0.054, 0.014),
+                std::f32::consts::FRAC_PI_2,
+            ),
+            // El francotirador reutiliza el fusil de Quaternius, algo más grande.
+            Self::Sniper => (
+                "rifle",
+                Vec3::splat(0.175),
+                Vec3::new(0.0, -0.092, 0.029),
                 std::f32::consts::FRAC_PI_2,
             ),
         }
@@ -298,7 +323,7 @@ pub struct GripState {
     tip: Vec3,
     /// Apunta sin que nadie pulse nada, para fotos y pruebas.
     pub demo: bool,
-    /// Manos vacías (tecla 4).
+    /// Manos vacías (tecla 5).
     pub unarmed: bool,
     /// Guarda el arma un momento: tiene los puños en alto (`crate::fists`).
     pub stowed: bool,
@@ -413,9 +438,9 @@ pub struct ExplosionSet;
 /// segundos que quedan). Se compran en la armería (`crate::shop`).
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct Ammo {
-    pub mag: [u32; 3],
-    pub reserve: [u32; 3],
-    pub owned: [bool; 3],
+    pub mag: [u32; 4],
+    pub reserve: [u32; 4],
+    pub owned: [bool; 4],
     pub reloading: Option<(WeaponKind, f32)>,
 }
 
@@ -423,7 +448,7 @@ impl Ammo {
     /// Al empezar: la pistola y cuatro cargadores más.
     pub fn starting() -> Self {
         let pistol = WeaponKind::Pistol;
-        let mut a = Self { mag: [0; 3], reserve: [0; 3], owned: [false; 3], reloading: None };
+        let mut a = Self { mag: [0; 4], reserve: [0; 4], owned: [false; 4], reloading: None };
         a.give(pistol, pistol.magazine() * 5);
         a
     }
@@ -467,12 +492,13 @@ fn full_arsenal() -> bool {
 impl Default for Ammo {
     fn default() -> Self {
         Self {
-            reserve: [MAX_RESERVE; 3],
-            owned: [true; 3],
+            reserve: [MAX_RESERVE; 4],
+            owned: [true; 4],
             mag: [
                 WeaponKind::Launcher.magazine(),
                 WeaponKind::Rifle.magazine(),
                 WeaponKind::Pistol.magazine(),
+                WeaponKind::Sniper.magazine(),
             ],
             reloading: None,
         }
@@ -480,7 +506,7 @@ impl Default for Ammo {
 }
 
 #[derive(Component)]
-struct WeaponGroup(WeaponKind);
+pub(crate) struct WeaponGroup(WeaponKind);
 
 #[derive(Component)]
 struct Projectile {
@@ -656,7 +682,7 @@ fn attach_weapons(
         return;
     }
     let Ok(root) = visual.single() else { return };
-    for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol] {
+    for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol, WeaponKind::Sniper] {
         let (aim_pos, _, _) = kind.pose(0.0);
         let group = commands
             .spawn((
@@ -705,7 +731,7 @@ fn attach_weapons(
     }
 }
 
-fn update_aiming(
+pub(crate) fn update_aiming(
     time: Res<Time>,
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -719,12 +745,13 @@ fn update_aiming(
     player: Query<&Transform, (With<PlayerCharacter>, Without<WeaponGroup>)>,
     mut notice: MessageWriter<Notice>,
 ) {
-    // Cambio de arma con 1/2/3: el peso de agarre cae y vuelve a subir,
+    // Cambio de arma con 1/2/3/4: el peso de agarre cae y vuelve a subir,
     // así los brazos transitan en vez de teletransportarse al nuevo agarre.
     for (key, kind) in [
         (KeyCode::Digit1, WeaponKind::Launcher),
         (KeyCode::Digit2, WeaponKind::Rifle),
         (KeyCode::Digit3, WeaponKind::Pistol),
+        (KeyCode::Digit4, WeaponKind::Sniper),
     ] {
         if keys.just_pressed(key) && !ammo.owned[kind.index()] {
             notice.write(Notice(format!("No tienes {}: cómpralo en la armería", kind.short_label().to_lowercase())));
@@ -735,7 +762,7 @@ fn update_aiming(
             notice.write(Notice(kind.label().into()));
         }
     }
-    if keys.just_pressed(KeyCode::Digit4) && !grip.unarmed {
+    if keys.just_pressed(KeyCode::Digit5) && !grip.unarmed {
         grip.unarmed = true;
         notice.write(Notice("Manos vacías".into()));
     }
@@ -952,7 +979,7 @@ fn fire(
                 police: None,
             });
         }
-        WeaponKind::Rifle | WeaponKind::Pistol => {
+        WeaponKind::Rifle | WeaponKind::Pistol | WeaponKind::Sniper => {
             part(
                 meshes.add(Cuboid::new(0.012, 0.012, 0.16)),
                 materials.add(StandardMaterial {
@@ -974,7 +1001,7 @@ fn fire(
 fn spawn_muzzle_fx(commands: &mut Commands, origin: Vec3, dir: Vec3, kind: WeaponKind) {
     let mut rng = FxRng(0x51ab_3f07 ^ (origin.x * 131.0) as u32 ^ ((origin.z * 57.0) as u32) << 8);
     match kind {
-        WeaponKind::Rifle | WeaponKind::Pistol => {
+        WeaponKind::Rifle | WeaponKind::Pistol | WeaponKind::Sniper => {
             for (size, life, color, alpha) in [
                 (0.42, 0.07, [1.0, 0.62, 0.16], 0.95),
                 (0.24, 0.05, [1.0, 0.88, 0.55], 1.0),
@@ -1724,6 +1751,7 @@ fn apply_grips(
             WeaponKind::Pistol => (0.055, 0.075),
             WeaponKind::Rifle => (0.03, 0.045),
             WeaponKind::Launcher => (0.13, 0.15),
+            WeaponKind::Sniper => (0.06, 0.09),
         };
         kick_springs.0.impulse(dz * std::f32::consts::TAU * 9.0);
         kick_springs.1.impulse(dp * std::f32::consts::TAU * 9.0);
@@ -1949,7 +1977,7 @@ fn pose_arms(
         // Sobre el hombro basta una mano para que no se caiga.
         WeaponKind::Launcher => true,
         WeaponKind::Pistol => grip.paunch > REACH_AROUND,
-        WeaponKind::Rifle => false,
+        WeaponKind::Rifle | WeaponKind::Sniper => false,
     };
     let hold = [both, if one_handed { both * grip.aim_spring.value } else { both * (1.0 - grip.loose) }];
 
@@ -2213,5 +2241,59 @@ mod tests {
         }
         assert!(min < -0.01, "al soltar también rebota un poco: {min}");
         assert!(aim.value.abs() < 0.01, "y vuelve al reposo: {}", aim.value);
+    }
+
+    #[test]
+    fn sniper_reuses_rifle_mount_and_carries_the_scope() {
+        let spec = WeaponKind::Sniper.scope_spec().expect("el francotirador lleva mira");
+        assert!(spec.uses_scope && spec.variable_zoom);
+        assert!((spec.wide_fov_deg - 60.0).abs() < 1e-4);
+        assert!((spec.narrow_fov_deg - 28.0).abs() < 1e-4);
+        for kind in [WeaponKind::Launcher, WeaponKind::Rifle, WeaponKind::Pistol] {
+            assert!(kind.scope_spec().is_none(), "{kind:?} no lleva visor");
+        }
+        assert_eq!(WeaponKind::from_name("sniper"), Some(WeaponKind::Sniper));
+        assert_eq!(WeaponKind::from_name("francotirador"), Some(WeaponKind::Sniper));
+        assert_eq!(WeaponKind::Sniper.name(), "sniper");
+        assert_eq!(WeaponKind::Sniper.short_label(), "Francotirador");
+        assert_eq!(WeaponKind::Sniper.index(), 3);
+        assert_eq!(WeaponKind::Sniper.magazine(), 5);
+        assert!((WeaponKind::Sniper.reload_s() - 2.2).abs() < 1e-5);
+        assert_eq!(WeaponKind::Sniper.bullet_damage(), Some(72.0));
+        assert_eq!(WeaponKind::Sniper.model().0, WeaponKind::Rifle.model().0);
+        assert_eq!(WeaponKind::Sniper.grips(), WeaponKind::Rifle.grips());
+        assert_eq!(WeaponKind::Sniper.hand_dirs(), WeaponKind::Rifle.hand_dirs());
+        assert_eq!(WeaponKind::Sniper.pose(0.0).0, WeaponKind::Rifle.pose(0.0).0);
+        let (_, cadence, speed, gravity) = WeaponKind::Sniper.ballistics();
+        assert!((cadence - 1.1).abs() < 1e-4 && speed > 500.0 && gravity < 1.0);
+        // Al apuntar gira sobre el hombro como las demás armas largas.
+        let rest = SHOULDER + Vec3::new(0.04, 0.09, 0.0);
+        let reach = WeaponKind::Sniper.aimed(0.0, 0.0).distance(rest);
+        for pitch in [-1.0, 0.0, 0.8] {
+            let at = WeaponKind::Sniper.aimed(0.0, pitch);
+            assert!((at.distance(rest) - reach).abs() < 1e-5 && at.x > 0.12);
+        }
+    }
+
+    #[test]
+    fn ammo_has_four_slots_and_sniper_starts_locked() {
+        let start = Ammo::starting();
+        assert_eq!(start.mag.len(), 4);
+        assert_eq!(start.reserve.len(), 4);
+        assert_eq!(start.owned.len(), 4);
+        assert!(start.owned[WeaponKind::Pistol.index()]);
+        assert!(!start.owned[WeaponKind::Sniper.index()]);
+        assert_eq!(start.mag[WeaponKind::Sniper.index()], 0);
+        let full = Ammo::default();
+        assert!(full.owned[WeaponKind::Sniper.index()]);
+        assert_eq!(full.mag[WeaponKind::Sniper.index()], 5);
+        assert_eq!(full.reserve[WeaponKind::Sniper.index()], MAX_RESERVE);
+        let mut bought = Ammo::starting();
+        bought.give(WeaponKind::Sniper, 15);
+        assert!(bought.owned[WeaponKind::Sniper.index()]);
+        assert_eq!(
+            bought.mag[WeaponKind::Sniper.index()] + bought.reserve[WeaponKind::Sniper.index()],
+            15
+        );
     }
 }

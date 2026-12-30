@@ -382,6 +382,17 @@ pub struct DriveAux<'w, 's> {
     real: Option<Res<'w, Time<Real>>>,
 }
 
+/// Apuntado, arma, agachado, mira y raíz visual del jugador: agrupados para que
+/// `third_person_camera` no pase del límite de parámetros de Bevy.
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct AimHooks<'w, 's> {
+    aiming: Res<'w, crate::weapon::Aiming>,
+    grip: Res<'w, crate::weapon::GripState>,
+    crouch: Res<'w, Crouching>,
+    scope: Option<Res<'w, crate::scope::ScopeView>>,
+    visual: Query<'w, 's, &'static mut Visibility, With<PlayerVisualRoot>>,
+}
+
 /// Órbita con el ratón alrededor del personaje. Si algo se
 /// interpone, decide `camera::Obstacles`.
 ///
@@ -399,11 +410,7 @@ pub fn third_person_camera(
     obstacles: crate::camera::Obstacles,
     mut reach: Local<Option<f32>>,
     driving: Res<Driving>,
-    (aiming, grip, crouch): (
-        Res<crate::weapon::Aiming>,
-        Res<crate::weapon::GripState>,
-        Res<Crouching>,
-    ),
+    mut hooks: AimHooks,
     player: Query<(Entity, &Transform, Option<&LinearVelocity>), (With<PlayerCharacter>, Without<MainCamera>)>,
     aux: DriveAux,
     mut cam: Query<(&mut MainCamera, &mut Transform, &mut Projection)>,
@@ -411,15 +418,29 @@ pub fn third_person_camera(
     mut springs: Local<AimCameraSprings>,
     mut rig: Local<DriveRig>,
 ) {
+    // La mira oculta el cuerpo mientras su iris siga abierto; al salir (a pie, en coche o
+    // en cámara libre) se vuelve a mostrar. No pelea con el ocultado al conducir, que va
+    // sobre la entidad del jugador y no sobre la raíz visual.
+    let hide_body = hooks.scope.as_ref().is_some_and(|s| s.frame.hide_body);
+    if let Ok(mut vis) = hooks.visual.single_mut() {
+        let want = if hide_body { Visibility::Hidden } else { Visibility::Inherited };
+        if *vis != want {
+            *vis = want;
+        }
+    }
     if *mode != CameraMode::ThirdPerson {
         return;
     }
+    let scoped = hooks.scope.as_ref().is_some_and(|s| s.active);
     let Ok((pe, pt, velocity)) = player.single() else { return };
     if *zoom == 0.0 {
         *zoom = 1.0;
     }
     for ev in wheel.read() {
-        *zoom = (*zoom * (1.0 - ev.y * 0.08)).clamp(0.45, 2.0);
+        // Con la mira abierta la rueda es del zoom del visor, no del zoom de cadera.
+        if !scoped {
+            *zoom = (*zoom * (1.0 - ev.y * 0.08)).clamp(0.45, 2.0);
+        }
     }
 
     if let Some(target_e) = driving.0 {
@@ -576,19 +597,31 @@ pub fn third_person_camera(
     }
 
     // A pie: apuntado con el lanzamisiles la cámara se aleja y se abre.
-    let launcher_aim = aiming.0 && grip.kind == crate::weapon::WeaponKind::Launcher;
+    let launcher_aim = hooks.aiming.0 && hooks.grip.kind == crate::weapon::WeaponKind::Launcher;
     let target_e = pe;
     let target_pos = pt.translation;
     let distance = if launcher_aim {
         3.05
-    } else if aiming.0 {
+    } else if hooks.aiming.0 {
         2.2
     } else {
         CAM_DISTANCE_M * *zoom
     };
     let Ok((mut c, mut t, mut proj)) = cam.single_mut() else { return };
     if cursor.single().is_ok_and(|c| c.grab_mode != CursorGrabMode::None) {
-        let turn = settings.look(motion.delta);
+        // Con la mira abierta el giro del ratón se escala con el FOV actual para que la
+        // imagen recorra la misma distancia en pantalla a cualquier zoom.
+        let scale = if scoped {
+            let fov_deg = match &*proj {
+                Projection::Perspective(p) => p.fov.to_degrees(),
+                _ => 60.0,
+            };
+            let wide = hooks.grip.kind.scope_spec().map_or(60.0, |s| s.wide_fov_deg);
+            city_feel::look_sensitivity_scale(fov_deg, wide)
+        } else {
+            1.0
+        };
+        let turn = settings.look(motion.delta) * scale;
         c.yaw -= turn.x;
         c.pitch = (c.pitch - turn.y).clamp(-1.2, 0.9);
     }
@@ -597,19 +630,21 @@ pub fn third_person_camera(
     // se pasa un poco del objetivo al entrar y al salir, y se asienta.
     let mut want_fov = if launcher_aim {
         0.90
-    } else if aiming.0 {
+    } else if scoped {
+        hooks.scope.as_ref().map_or(0.80, |s| s.target_fov_rad)
+    } else if hooks.aiming.0 {
         0.80
     } else {
         std::f32::consts::FRAC_PI_3
     };
-    // TODO integración: sin boost con ScopeView.active
-    if !aiming.0 && !launcher_aim {
+    // Sin boost con la mira activa (mientras se apunta o se dispara con el visor).
+    if !hooks.aiming.0 && !launcher_aim && !scoped {
         let speed_h = velocity.map_or(0.0, |v| v.0.with_y(0.0).length());
         want_fov += speed_fov_boost_rad(speed_h);
     }
     let shoulder_want = if launcher_aim {
         Vec3::new(0.85, 0.12, 0.0)
-    } else if aiming.0 {
+    } else if hooks.aiming.0 {
         Vec3::new(0.75, 0.35, 0.0)
     } else {
         Vec3::ZERO
@@ -633,7 +668,7 @@ pub fn third_person_camera(
     let sy = springs.shoulder_y.step(shoulder_want.y, hz, damping, dt);
     let rot = Quat::from_euler(EulerRot::YXZ, c.yaw, c.pitch, 0.0);
     let shoulder = rot * Vec3::new(sx, sy, 0.0);
-    let head = target_pos + Vec3::Y * (CAM_TARGET_OFFSET_M + crouch_camera_offset(crouch.weight));
+    let head = target_pos + Vec3::Y * (CAM_TARGET_OFFSET_M + crouch_camera_offset(hooks.crouch.weight));
     let filter = SpatialQueryFilter::from_excluded_entities([pe, target_e]).with_mask(!FOLIAGE);
     let at = obstacles.place(head, head + shoulder, rot, dist_now, dt, &mut reach, &filter);
     *t = Transform::from_translation(at).with_rotation(rot);

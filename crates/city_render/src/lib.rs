@@ -29,6 +29,7 @@ pub mod reflections;
 pub mod reticle;
 pub mod speed_blur;
 pub mod feel_postfx;
+pub mod rifle_scope;
 pub(crate) mod shape;
 pub mod territory;
 pub mod water;
@@ -91,6 +92,8 @@ impl Plugin for CityRenderPlugin {
             app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<speed_blur::SpeedBlur>::default());
             bevy::asset::embedded_asset!(app, "feel_postfx.wesl");
             app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<feel_postfx::FeelPostFx>::default());
+            bevy::asset::embedded_asset!(app, "rifle_scope.wesl");
+            app.add_plugins(bevy::core_pipeline::fullscreen_material::FullscreenMaterialPlugin::<rifle_scope::RifleScope>::default());
             bevy::asset::embedded_asset!(app, "reticle.wesl");
             app.add_plugins(bevy::ui_render::UiMaterialPlugin::<reticle::ReticleMaterial>::default());
             bevy::asset::embedded_asset!(app, "glass.wesl");
