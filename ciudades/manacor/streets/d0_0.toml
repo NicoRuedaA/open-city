@@ -1,0 +1,7 @@
+# El centro de Manacor. Las calles las pone el municipio (territorio/): este distrito va encima de una tesela y solo
+# sirve para colocar la iglesia dels Dolors, las tiendas y los encargos.
+
+hidden = true
+node = []
+street = []
+block = []

@@ -74,6 +74,10 @@ Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
 | `d1_0_m04_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 | `d1_0_m10_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 
+### Manacor (`manacor`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. La iglesia dels Dolors, modelo propio con las medidas del Catastro y del IGN.
+
+
 ### Murcia (`murcia`)
 Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Dirección General del Catastro. Licencia CC-BY-4.0. Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad y las alturas del MDT05 y del MDSnE2,5 (PNOA, CartoCiudad, MDT05 y MDSnE2,5 CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0).
 
@@ -164,7 +168,7 @@ Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap.
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
-- Término municipal de Palma (`ciudades/palma/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.
+- Términos municipales de Palma y de Manacor (`ciudades/*/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.
 - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico

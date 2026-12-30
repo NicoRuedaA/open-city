@@ -31,6 +31,7 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 | Mapa | Cuaderno | Sirve de ejemplo para |
 | :--- | :--- | :--- |
 | Palma | [palma.md](docs/aprendizaje/palma.md) | Hacer una ciudad desde cero |
+| Manacor | [manacor.md](docs/aprendizaje/manacor.md) | Hacer un municipio entero con los programas que ya hay |
 | Murcia | [murcia.md](docs/aprendizaje/murcia.md) | Traer una ciudad de otro juego |
 | Santander | [santander.md](docs/aprendizaje/santander.md) | Traer una ciudad hecha de datos |
 
@@ -44,7 +45,7 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 ## Normas
 
 - **Una sola forma de hacer cada cosa.** Antes de añadir un sistema, busca el que ya lo hace y amplíalo.
-- **El motor no nombra ninguna ciudad.** Lo propio de una va en `ciudades/<ciudad>/`; los programas que la fabrican, en `tools/ciudades/<ciudad>/`.
+- **El motor no nombra ninguna ciudad.** Lo propio de una va en `ciudades/<ciudad>/`; los programas que la fabrican, en `tools/ciudades/<ciudad>/`. Los de hacer un municipio entero son de todas: `tools/ciudades/municipio/`.
 - **Lo que hace el protagonista va en `gameplay/`**, que no conoce la ciudad: ni policía, ni tráfico, ni misiones. Pruébalo antes en su campo de pruebas, `cargo gameplay`.
 - **Todo modelo hecho por un programa se puede rehacer.** Cambia el programa, no solo su resultado.
 - **Lo que entra tiene licencia y procedencia** en [docs/FUENTES_Y_LICENCIAS.md](docs/FUENTES_Y_LICENCIAS.md). Nada de marcas reales, de otros juegos ni de Google.

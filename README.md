@@ -64,7 +64,8 @@ Para jugar basta con el primero. Todos se escriben en una consola abierta en la 
 | Rehacer la gente del juego | `npcs/fabrica.sh` |
 | Comparar dos versiones del juego en las mismas vistas | `python3 tools/comparar/comparar.py` (los pasos, al principio del fichero) |
 | Medir un edificio de verdad y compararlo con fotos | [reconstructor/LEEME.md](reconstructor/LEEME.md) |
-| Rehacer una ciudad desde sus datos | `tools/ciudades/<ciudad>/LEEME.md` |
+| Rehacer Palma o Manacor desde los datos oficiales, o hacer otro municipio | `python3 tools/ciudades/municipio/rehaz.py manacor` ([cómo](tools/ciudades/municipio/LEEME.md)) |
+| Rehacer las demás ciudades | `tools/ciudades/<ciudad>/LEEME.md` |
 | Igualar `coches/`, `npcs/` y `reconstructor/` con sus repositorios | `tools/sincronizar.sh` |
 | Grabar el tráiler | [tools/trailer/README.md](tools/trailer/README.md) |
 
@@ -151,7 +152,7 @@ Quien trabaje con una IA tiene sus instrucciones en [AGENTS.md](AGENTS.md), y la
 
 ### Aprendizaje
 
-[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. [Palma](docs/aprendizaje/palma.md) se hizo desde cero y trae los pasos para hacer otra; [Murcia](docs/aprendizaje/murcia.md) y [Santander](docs/aprendizaje/santander.md) explican cómo traer mapas de otras personas a nuestro motor.
+[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. [Palma](docs/aprendizaje/palma.md) se hizo desde cero y trae los pasos para hacer otra; [Manacor](docs/aprendizaje/manacor.md), con los programas de Palma, sin dibujar nada a mano; [Murcia](docs/aprendizaje/murcia.md) y [Santander](docs/aprendizaje/santander.md) explican cómo traer mapas de otras personas a nuestro motor.
 
 ## Proyectos que lleva dentro
 

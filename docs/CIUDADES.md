@@ -529,10 +529,10 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 - Encargos inventados: se elige dónde están los tres que hay.
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 
-**El proyecto trae cinco ciudades:** `burgo_de_osma`, `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
+**El proyecto trae seis ciudades:** `burgo_de_osma`, `ejemplo`, `manacor`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
 
 ## 14. `territorio/`: un municipio entero
-Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Palma es el ejemplo, y su programa está explicado en [`tools/ciudades/palma/LEEME.md`](../tools/ciudades/palma/LEEME.md).
+Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Así están hechas Palma y Manacor. Los programas son los mismos para todas: [`tools/ciudades/municipio/LEEME.md`](../tools/ciudades/municipio/LEEME.md) explica cómo rehacer una o hacer otra.
 
 | Fichero | Quién lo escribe | Qué lleva |
 | :--- | :--- | :--- |
@@ -576,7 +576,8 @@ inside = { at = [4824.0, 0.0, 14839.0], towards = [4809.0, 14822.0] }
 ```
 
 - **Los distritos a mano mandan.** En su cuadrado no hay tesela, y sus calles se unen a las de fuera por los nudos de `[[exit]]`.
+- **Sin nada dibujado a mano** también vale: un solo distrito `free`, con las listas de `streets/` vacías y `hidden = true`, encima de una tesela. Sirve para colocar ahí modelos, tiendas y encargos. Manacor es el ejemplo.
 - **Se entra en las casas** que quedan cerca: el juego las construye al acercarse con el mismo generador que las de `parcels/`. Las que se rompen siguen rotas al volver y en la partida guardada. En las naves, las ruinas y las de más de 60 m de lado no se entra.
-- **Sin municipio:** `OC_SIN_MUNICIPIO=1` abre solo los distritos a mano. Las mediciones (`OC_BENCH=1`) van siempre así.
+- **Sin municipio:** `OC_SIN_MUNICIPIO=1` abre solo los distritos a mano. Las mediciones (`OC_BENCH=1`) van siempre así, y en una ciudad sin ellos no miden nada útil.
 - `validate` lee todas las teselas y dice cuáles están mal, si dos casas comparten sitio y si alguna calle de `[[exit]]` no sigue.
 - Las teselas van en Git LFS.
