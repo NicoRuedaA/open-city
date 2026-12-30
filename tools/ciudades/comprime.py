@@ -2,7 +2,7 @@
 
     python3 comprime.py <ciudades/burgo_de_osma> [--abre]
 
-Va sobre los .glb de models/ y arboles.bin; lo que ya está comprimido se salta. --abre los deja como estaban, por
+Va sobre los .glb de models/ y de sus carpetas, y arboles.bin; lo que ya está comprimido se salta. --abre los deja como estaban, por
 ejemplo para mirarlos en Blender o con pesa.py. Necesita el paquete zstandard de Python (o Python 3.14).
 """
 import os, sys
@@ -38,4 +38,4 @@ def carpeta(d, abre=False):
 
 
 if __name__ == "__main__":
-    a, b = carpeta(sys.argv[1] + "/models", "--abre" in sys.argv); print(f"{a / 1e6:.0f} MB → {b / 1e6:.0f} MB")
+    a, b = map(sum, zip(*(carpeta(d, "--abre" in sys.argv) for d, _, _ in os.walk(sys.argv[1] + "/models")))); print(f"{a / 1e6:.0f} MB → {b / 1e6:.0f} MB")
