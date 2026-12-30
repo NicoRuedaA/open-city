@@ -17,12 +17,28 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 | Para | Lee |
 | :--- | :--- |
 | Ciudades: calles, piezas, modelos, cuestas | [docs/CIUDADES.md](docs/CIUDADES.md) |
-| Lo aprendido al traer cada ciudad | [docs/aprendizaje/](docs/aprendizaje) |
 | Cómo se rehace una ciudad | `tools/ciudades/<ciudad>/LEEME.md` |
 | Coches, canciones, periódicos | [docs/COCHES.md](docs/COCHES.md), [minijuegos/LEEME.md](minijuegos/LEEME.md), [prensa/LEEME.md](prensa/LEEME.md) |
 | Luz, materiales y rendimiento | [docs/ASPECTO.md](docs/ASPECTO.md) |
 | Variables `OC_…` y pruebas dentro del juego | [docs/ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md) |
 | Qué se decidió y por qué | [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) |
+
+## Cada mapa y su cuaderno
+
+`docs/aprendizaje/` tiene un cuaderno por mapa: de dónde sale, qué se descartó, qué falló y cómo se arregló. **Antes de tocar un mapa, lee el suyo.**
+
+| Mapa | Cuaderno | Sirve de ejemplo para |
+| :--- | :--- | :--- |
+| Palma | [palma.md](docs/aprendizaje/palma.md) | Hacer una ciudad desde cero |
+| Murcia | [murcia.md](docs/aprendizaje/murcia.md) | Traer una ciudad de otro juego |
+| Santander | [santander.md](docs/aprendizaje/santander.md) | Traer una ciudad hecha de datos |
+
+**Al terminar un cambio en un mapa, apunta en su cuaderno lo que hayas aprendido**, en el mismo commit:
+
+- Apúntalo si le ahorra tiempo o un error a quien venga después: un fallo y su causa, algo descartado y por qué, una fuente que engaña, una medida que no cuadra.
+- No lo apuntes si solo cuenta qué cambió: eso ya está en git. Las órdenes para rehacer el mapa van en `tools/ciudades/<ciudad>/LEEME.md`.
+- Ponlo en el apartado que ya exista («Lo descartado», «Errores y solución», «Pendiente») y quita lo que haya dejado de ser verdad.
+- Un mapa sin cuaderno estrena el suyo, con los apartados de `murcia.md`, y una fila en esta tabla.
 
 ## Normas
 

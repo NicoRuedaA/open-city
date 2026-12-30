@@ -24,6 +24,7 @@ El centro se recorre a tamaño real: 768 × 256 m, del Ayuntamiento a Pancho Cos
 | --- | --- | --- |
 | vuela-santander-mapas (versión `63bdc05`) | 13.509 edificios, 7.727 tramos de calle, 13.500 árboles, costa, relieve y 46 monumentos | Datos ODbL de OpenStreetMap; relieve y modelos, CC BY 4.0 |
 | MDT05 (IGN) | Alturas junto a la Catedral, un punto cada 5 m | CC BY 4.0 |
+| MDSnE 2,5 m (IGN) | Alto de las casas, medido con láser | CC BY 4.0 |
 | Foto aérea PNOA (IGN) | Medir la glorieta, el Paseo de Pereda, los muros y las rampas del túnel | CC BY 4.0 |
 | Notas de la Fundación Botín (21/06/2014) y del Puerto (23/06/2014) | Medidas del túnel de Antonio López | Solo consulta |
 | Visor de altitudes del Gobierno de Cantabria | Consultar punto por punto las alturas de la plaza y la escalinata de la Catedral, y de las rampas del túnel. Los números de la ciudad se escribieron a mano a partir de esas lecturas | Sus descargas no permiten uso comercial. La tabla consultada no está en el proyecto. [Pendiente de cambiar](#8-pendiente-y-por-confirmar) |
@@ -99,7 +100,7 @@ Cómo se usan está en [CIUDADES.md](../CIUDADES.md). Murcia aprovechó después
 | Poner cuestas solo en el dibujo | Coches y personas atravesarían el suelo o flotarían | Una sola altura del suelo, que consulta todo el juego |
 | Usar el relieve sin retocar | Para conducir hacen falta calles llanas de lado a lado y con un límite de cuesta | Los tres retoques del paso 4 |
 | Descargas de altitud del Gobierno de Cantabria | Licencia de uso no comercial | MDT05 del IGN |
-| Vuelo láser del IGN, más fino que el MDT05 | La descarga pide confirmar que no eres un robot, y no se quiso saltar | El MDT05: el servicio abierto no baja de un punto cada 5 m |
+| Vuelo láser del IGN, más fino que el MDT05 | La descarga pide confirmar que no eres un robot, y no se quiso saltar | Para el suelo, el MDT05: el servicio abierto no baja de un punto cada 5 m. Para las casas, el MDSnE, que sale del mismo láser y se baja sin esa pregunta |
 | Hacer las casas abiertas con el generador del juego (`parcels/`) | Pone una fachada genérica y obliga a una cuadrícula de 16 m: se perdía el detalle | Dejar la casa como está y meter la tienda detrás de una puerta ya pintada |
 
 ## 6. Errores y solución
@@ -112,6 +113,7 @@ Cómo se usan está en [CIUDADES.md](../CIUDADES.md). Murcia aprovechó después
 | No se podía hacer un escalón en el terreno | El suelo es una superficie continua | Bajarlo por detrás de un muro y taparlo con una losa |
 | Un material de césped del juego no servía en un modelo | Tiene dos capas y el modelo solo admite una | Sacar la primera |
 | Algunos monumentos sin color | Guardaban los colores en un formato que el juego no lee | Pasarlos a otro, con los mismos colores |
+| Muchas casas con un alto que no era el suyo | El mapa lo estima por el número de plantas | Medirlo con el láser del IGN (`alturas.py`): 9.045 de 13.509 casas. Las demás no se veían claras y siguen con la estimación |
 | Huecos bajo las casas en cuesta | La casa es plana por debajo y la calle no | Bajar la base hasta el suelo; cada escaparate arranca de su trozo de acera |
 | La hilera de árboles del Paseo de Pereda estaba incompleta | Al mapa le faltan árboles | Colocar esos a partir de la foto aérea |
 | Choques en un cruce sin semáforo | Nadie cedía el paso | Turnos: pasa quien está más cerca o ya no puede frenar |

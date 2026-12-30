@@ -29,6 +29,7 @@ Cuatro cuadrados de 256 × 256 m a tamaño real: la Catedral y Belluga, la Gran 
 | Catastro INSPIRE | Planta, pisos y año de las casas | Reutilizable citando a la D. G. del Catastro |
 | Foto aérea PNOA (IGN) | Guía para trazar calles, suelos, río y árboles | CC BY 4.0; la foto no se guarda en el proyecto |
 | MDT05 (IGN) | Altura del suelo, un punto cada 5 m | CC BY 4.0 |
+| MDSnE 2,5 m (IGN) | Alto de las casas y de la Catedral, medido con láser | CC BY 4.0 |
 | CartoCiudad (IGN) | Nombres de las calles | CC BY 4.0 |
 
 La ciudad se publica como CC-BY-4.0, y eso condicionó todo el trabajo: no puede llevar nada de OpenStreetMap.
@@ -131,6 +132,18 @@ Murcia tenía ya su propia forma de unir cuadrados: poner el mismo cruce en los 
 | Las alturas del IGN llegaban cada 5,01 m, ya retocadas | El recorte pedido no empezaba en un múltiplo de 5 m | Pedirlo alineado |
 | Se perdió el programa que trazó las primeras calles | Estaba en una carpeta temporal y el ordenador se reinició | Guardar los programas en `tools/ciudades/<ciudad>/` |
 
+**Al corregir las alturas** (30/12)
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| 81 casas tenían un alto que no era el suyo | murcia3d lo calcula con las plantas del Catastro, que no cuentan entreplantas, bajos altos ni áticos | Medirlo con el láser del IGN (`alturas.py`) |
+| Las naves de la Catedral, unos 3 m altas de más, y la capilla de los Vélez, 3 m baja | Para el Catastro la Catedral es una sola pieza, y murcia3d la hizo mirando fotos | Dibujar sus trozos y medir cada uno (`catedral.py`) |
+| Parecía que faltaba la cúpula de detrás de la fachada | Estaba, pero redonda y 7 m baja: la fachada la tapaba | Buscarla en el modelo antes de añadir otra, y cambiarla por el tambor de ocho lados |
+| El tambor nuevo atravesaba la fachada | Un punto cada 2,5 m mezcla el remate de la fachada con el tambor, y el centro salía adelantado | Mirar las celdas por franjas y comparar con el grueso de la fachada del modelo |
+| Al bajar las naves se aplastó el remate de la fachada | El corte entre las dos partes caía dentro de la fachada | Llevar el corte detrás de ella y mirar también la fachada principal |
+
+El láser acierta en tejados anchos, con unos 0,4 m de diferencia, pero no en torres ni remates finos. Por eso la torre no se ha tocado.
+
 **Al jugar**
 
 | Síntoma | Causa | Solución |
@@ -181,6 +194,8 @@ No se sabe si la unión hizo más lenta Belluga: por la mañana se midieron unas
 
 - Una segunda versión más detallada con OpenStreetMap, que tendría que publicarse como ODbL-1.0.
 - Comparar la Catedral, el Palacio, el edificio Moneo, el Ayuntamiento y el suelo de Belluga con los de Fedeparg.
+- La calle Trapería tiene casas de relleno. murcia3d hizo las 22 de verdad después de la versión `8fda0c2` (`traperia.ts`).
+- El tambor de la Catedral queda 2-3 m más atrás que el real, porque la fachada del modelo es más gruesa. Sus detalles van a ojo.
 - Las calles del primer cuadrado se editan a mano, porque su programa se perdió.
 - Solo se rompen las nueve casas del generador, y en ellas se pisan la planta baja y la primera.
 - Las calles con coches son todas de dos sentidos.

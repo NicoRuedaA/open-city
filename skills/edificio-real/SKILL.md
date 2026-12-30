@@ -33,14 +33,15 @@ Al añadir o corregir un edificio, una plaza o un monumento que existe. Para cas
 
 ## Pasos
 
-1. **Mide**, desde `reconstructor/` (órdenes en su `LEEME.md`): `dossier` para la planta y las fotos libres; `alturas … --mds` para los altos. Si el Catastro da el monumento como una sola pieza, dibuja sus trozos y mide cada uno.
-2. **Compara con lo que hay** en el juego, trozo a trozo, en una tabla. Mira también las celdas de una en una: donde se juntan dos cuerpos, la media engaña.
-3. **Confirma la forma** con una foto de licencia abierta. Que algo no se vea no significa que falte: búscalo antes en el modelo.
-4. **Saca el «antes»** con `tools/comparar/comparar.py`. Añade a `vistas.json` una cámara desde la calle y otra desde arriba.
-5. **Haz el volumen**, y después los detalles. En metros, con x al este y z al **sur**. Nombra los materiales como en `docs/ASPECTO.md` (`piedra`, `teja`…) para que se desgasten, y acaba en `@150m` lo que solo se ve de cerca.
-6. **Colócalo** en `scenery/`, con sus cajas `solid`, y quita el relleno que ocupaba el sitio.
-7. **Rehaz la luz** de la ciudad (`OC_HORNEAR=1`, en `docs/ASPECTO.md`).
-8. **Revisa** con [references/revisar.md](references/revisar.md), y vuelve a medir el resultado.
+1. **Lee el cuaderno del mapa**, `docs/aprendizaje/<ciudad>.md`.
+2. **Mide**, desde `reconstructor/` (órdenes en su `LEEME.md`): `dossier` para la planta y las fotos libres; `alturas … --mds` para los altos. Si el Catastro da el monumento como una sola pieza, dibuja sus trozos y mide cada uno.
+3. **Compara con lo que hay** en el juego, trozo a trozo, en una tabla. Mira también las celdas de una en una: donde se juntan dos cuerpos, la media engaña.
+4. **Confirma la forma** con una foto de licencia abierta. Que algo no se vea no significa que falte: búscalo antes en el modelo.
+5. **Saca el «antes»** con `tools/comparar/comparar.py`. Añade a `vistas.json` una cámara desde la calle y otra desde arriba.
+6. **Haz el volumen**, y después los detalles. En metros, con x al este y z al **sur**. Nombra los materiales como en `docs/ASPECTO.md` (`piedra`, `teja`…) para que se desgasten, y acaba en `@150m` lo que solo se ve de cerca.
+7. **Colócalo** en `scenery/`, con sus cajas `solid`, y quita el relleno que ocupaba el sitio.
+8. **Rehaz la luz** de la ciudad (`OC_HORNEAR=1`, en `docs/ASPECTO.md`).
+9. **Revisa** con [references/revisar.md](references/revisar.md), y vuelve a medir el resultado.
 
 ## Qué se entrega
 
@@ -48,6 +49,7 @@ Al añadir o corregir un edificio, una plaza o un monumento que existe. Para cas
 - La tabla: real, antes y ahora.
 - Imágenes de antes y después, desde las mismas cámaras.
 - Fuentes nuevas en `docs/FUENTES_Y_LICENCIAS.md` y pasos en el `LEEME.md` de la ciudad.
+- Lo aprendido, en `docs/aprendizaje/<ciudad>.md`, si le sirve a otro (`AGENTS.md`).
 - Qué va a ojo y qué no se ha probado.
 
 ## Referencias
