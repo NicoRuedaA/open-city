@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn the_straight_and_the_circles_are_clear_and_spots_fit() {
         for s in SPOTS {
-            assert!(spot(s.key).is_some_and(|found| std::ptr::eq(found, s)), "{} está repetido", s.key);
+            assert_eq!(SPOTS.iter().filter(|o| o.key == s.key).count(), 1, "{} está repetido", s.key);
             assert!(s.at.abs().max_element() < HALF_M - 10.0, "{}", s.key);
             // Nada en el eje de la recta.
             assert!(s.at.x == 0.0 || s.at.x.abs() >= 20.0, "{}", s.key);
