@@ -371,8 +371,13 @@ impl Plugin for TerritoryPlugin {
             .init_resource::<Atlas>()
             .add_systems(Update, (houses, light_lamps, map).after(rebuild_shells))
             .add_systems(PostUpdate, (forget, landed))
-            .add_systems(Last, (wake_cars, sweep));
+            .add_systems(Last, at_the_end());
     }
+}
+
+/// En este orden: al revés, `wake_cars` tocaría coches que `sweep` acaba de quitar y el juego se cerraría.
+fn at_the_end() -> bevy::ecs::schedule::ScheduleConfigs<bevy::ecs::system::ScheduleSystem> {
+    (wake_cars, sweep).chain()
 }
 
 fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut lawns: ResMut<Assets<LawnMaterial>>, assets: Res<AssetServer>) {
@@ -957,7 +962,7 @@ fn wake_cars(
     mut commands: Commands,
 ) {
     *wait -= time.delta_secs();
-    let (Ok(at), Some(mut looks)) = (player.single(), looks) else { return };
+    let Ok(at) = player.single() else { return };
     if *wait > 0.0 {
         return;
     }
@@ -991,7 +996,8 @@ fn wake_cars(
     }
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     // De uno en uno: montar un coche cuesta.
-    if let Some((_, e)) = near.first().filter(|_| awake < CARS_MAX)
+    if let Some(mut looks) = looks
+        && let Some((_, e)) = near.first().filter(|_| awake < CARS_MAX)
         && let Ok((_, mut p, tf)) = parked.get_mut(*e)
     {
         use city_physics::vehicle::VehicleSpec;
@@ -1076,6 +1082,32 @@ mod tests {
             }
         }
         assert!(built >= 4, "{built}");
+    }
+
+    /// Quien se va lejos de golpe deja un coche cogido en una tesela que se quita en ese mismo fotograma.
+    #[test]
+    fn a_tile_leaves_with_a_car_awake() {
+        let root = crate::city::current().root.join("territorio");
+        let Some(territory) = Territory::open(&root).unwrap().map(Arc::new) else { return };
+        let mut app = App::new();
+        app.init_resource::<Time>().init_resource::<Assets<StandardMaterial>>().add_systems(Last, at_the_end());
+        app.world_mut().spawn((PlayerCharacter, Transform::from_xyz(5000.0, 0.0, 0.0)));
+        let car = app.world_mut().spawn((Transform::default(), crate::driving::VehicleDamage::default())).id();
+        let parked = app.world_mut().spawn((ParkedProp { variant: 0, seed: 0, towards: Vec3::X, real: Some(car), model: None }, GlobalTransform::default())).id();
+        app.insert_resource(Outskirts {
+            territory,
+            slots: HashMap::new(),
+            entering: VecDeque::new(),
+            leaving: vec![(parked, 1)],
+            lots: BTreeMap::new(),
+            dropped: Vec::new(),
+            far: HashMap::new(),
+            by_hand: HashSet::new(),
+            looked_from: Vec::new(),
+        });
+        app.update();
+        assert!(app.world().get_entity(parked).is_err(), "la tesela se ha ido");
+        assert!(app.world().get_entity(car).is_err(), "y el coche con ella");
     }
 
     #[test]
