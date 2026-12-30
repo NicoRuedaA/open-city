@@ -27,8 +27,9 @@ use car_effects::sound::Bump;
 use city_feel::{
     CameraBasis, FeedbackCue, FeelCurveKind, FeelFeedback, FeelFeedbackKind, FeelRuntime,
     FeelStepOutput, HapticCue, PRESET_NAMES, ShockCandidate, probe_height_offsets,
+    speed_rumble_envelope,
 };
-use city_physics::vehicle::Vehicle;
+use city_physics::vehicle::{Vehicle, VehicleSpec};
 use city_render::feel_postfx::FeelPostFx;
 use city_stream::RubbleHit;
 
@@ -680,9 +681,10 @@ fn collect_driving_cues(
     real: Res<Time<Real>>,
     mut feel: ResMut<Feel>,
     shake: Option<Res<CameraShake>>,
+    settings: Option<Res<crate::settings::Settings>>,
     driving: Option<Res<Driving>>,
     slow: Option<Res<SlowMotion>>,
-    cars: Query<(&Vehicle, &LinearVelocity)>,
+    cars: Query<(&Vehicle, &LinearVelocity, Option<&VehicleSpec>)>,
     mut bumps: MessageReader<Bump>,
     cam: Query<(&Transform, Option<&Projection>), With<MainCamera>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
@@ -727,7 +729,20 @@ fn collect_driving_cues(
 
     let driven_e = driving.as_ref().and_then(|d| d.0);
     let car = driven_e.and_then(|e| cars.get(e).ok());
-    if let Some((v, vel)) = car {
+    if let Some((v, vel, spec)) = car {
+        // Rumor continuo del mando a alta velocidad: empieza al 50 % de la velocidad máxima
+        // del coche y sube hasta el 88 %. Solo con cámara de acción, en el suelo y con
+        // sacudida activa; se mezcla por máximo con nitro/cambios/aterrizajes.
+        let grounded = v.grounded.iter().any(|&g| g);
+        let action_on = settings.as_ref().is_none_or(|s| s.action_camera);
+        let intensity = settings.as_ref().map_or(1.0, |s| s.action_camera_intensity.rumble_gain());
+        let max_speed = spec.map_or(56.0, |s| s.max_speed_ms);
+        let rumble = if shake_on && action_on {
+            speed_rumble_envelope(v.speed_ms, max_speed, grounded) * intensity
+        } else {
+            0.0
+        };
+        feel.runtime.set_ambient_haptics(0.12 * rumble, 0.07 * rumble);
         if shake_on {
             if v.nitro_on && !track.prev_nitro {
                 // El FOV sostenido del nitro lo lleva la cámara de acción; aquí queda el golpe de cámara.
@@ -798,6 +813,7 @@ fn collect_driving_cues(
             track.prev_gear = v.gear;
         }
     } else {
+        feel.runtime.set_ambient_haptics(0.0, 0.0);
         track.prev_nitro = false;
         track.prev_grounded = true;
         track.air_s = 0.0;
@@ -1132,11 +1148,21 @@ fn sync_postfx(
 
 fn apply_haptics(
     feel: Res<Feel>,
+    paused: Option<Res<crate::hud::Paused>>,
     pads: Query<Entity, With<Gamepad>>,
     writer: Option<MessageWriter<GamepadRumbleRequest>>,
     mut was_active: Local<bool>,
 ) {
     let Some(mut writer) = writer else { return };
+    if crate::hud::is_paused(&paused) {
+        if *was_active {
+            for pad in &pads {
+                writer.write(GamepadRumbleRequest::Stop { gamepad: pad });
+            }
+            *was_active = false;
+        }
+        return;
+    }
     let on =
         feel.enabled && (feel.last.haptic_low_freq > 0.01 || feel.last.haptic_high_freq > 0.01);
     if on {
@@ -1683,6 +1709,101 @@ mod tests {
             app.world().resource::<Feel>().last.trauma_01 > 0.1,
             "aterrizaje da compresión de trauma"
         );
+    }
+
+    #[test]
+    fn high_speed_haptics_follow_threshold_ground_and_action_camera() {
+        let mut app = app_with_feel();
+        app.world_mut()
+            .resource_mut::<Feel>()
+            .runtime
+            .configure_haptics(true, 1.0);
+        app.insert_resource(crate::settings::Settings::default());
+        let car = app
+            .world_mut()
+            .spawn((
+                Vehicle::default(),
+                VehicleSpec {
+                    max_speed_ms: 56.0,
+                    ..Default::default()
+                },
+                LinearVelocity(Vec3::ZERO),
+            ))
+            .id();
+        {
+            let mut v = app.world_mut().get_mut::<Vehicle>(car).unwrap();
+            v.grounded = [true; 4];
+            v.speed_ms = 50.0;
+        }
+        app.world_mut().insert_resource(Driving(Some(car)));
+        app.update();
+        let high = app.world().resource::<Feel>().last;
+        assert!(
+            high.haptic_high_freq > 0.05 && high.haptic_low_freq > 0.03,
+            "alta velocidad: agudo {} grave {}",
+            high.haptic_high_freq,
+            high.haptic_low_freq
+        );
+        assert!((high.haptic_high_freq - 0.12).abs() < 1e-3, "{}", high.haptic_high_freq);
+        assert!((high.haptic_low_freq - 0.07).abs() < 1e-3, "{}", high.haptic_low_freq);
+
+        // Por debajo del 50 % de la velocidad máxima: a cero.
+        app.world_mut().get_mut::<Vehicle>(car).unwrap().speed_ms = 20.0;
+        app.update();
+        let low = app.world().resource::<Feel>().last;
+        assert!(
+            low.haptic_high_freq < 1e-4 && low.haptic_low_freq < 1e-4,
+            "bajo el umbral: {} / {}",
+            low.haptic_high_freq,
+            low.haptic_low_freq
+        );
+
+        // En el aire: a cero.
+        {
+            let mut v = app.world_mut().get_mut::<Vehicle>(car).unwrap();
+            v.speed_ms = 50.0;
+            v.grounded = [false; 4];
+        }
+        app.update();
+        let air = app.world().resource::<Feel>().last;
+        assert!(
+            air.haptic_high_freq < 1e-4 && air.haptic_low_freq < 1e-4,
+            "en el aire: {} / {}",
+            air.haptic_high_freq,
+            air.haptic_low_freq
+        );
+
+        // Con Cámara de acción = No: a cero.
+        {
+            let mut v = app.world_mut().get_mut::<Vehicle>(car).unwrap();
+            v.grounded = [true; 4];
+            v.speed_ms = 50.0;
+        }
+        app.world_mut().resource_mut::<crate::settings::Settings>().action_camera = false;
+        app.update();
+        let off = app.world().resource::<Feel>().last;
+        assert!(
+            off.haptic_high_freq < 1e-4 && off.haptic_low_freq < 1e-4,
+            "cámara de acción apagada: {} / {}",
+            off.haptic_high_freq,
+            off.haptic_low_freq
+        );
+
+        // Al reactivarla vuelve el rumor; con los haptics apagados se corta.
+        app.world_mut().resource_mut::<crate::settings::Settings>().action_camera = true;
+        app.update();
+        assert!(
+            app.world().resource::<Feel>().last.haptic_high_freq > 0.05,
+            "vuelve al reactivar"
+        );
+        app.world_mut()
+            .resource_mut::<Feel>()
+            .runtime
+            .configure_haptics(false, 1.0);
+        app.update();
+        let muted = app.world().resource::<Feel>().last;
+        assert_eq!(muted.haptic_high_freq, 0.0);
+        assert_eq!(muted.haptic_low_freq, 0.0);
     }
 
     #[test]

@@ -17,6 +17,14 @@ const CAR_SIZE_M: Vec3 = Vec3::new(1.8, 0.6, 4.2);
 const BASE_DISTANCE_M: f32 = 6.0;
 /// FOV base en reposo (grados).
 const BASE_FOV_DEG: f32 = 58.0;
+/// Rumor de alta velocidad: empieza al 50 % de la velocidad máxima del coche y llega al máximo al 88 %.
+pub const SPEED_RUMBLE_START: f32 = 0.50;
+pub const SPEED_RUMBLE_FULL: f32 = 0.88;
+/// Amplitudes máximas del rumor de velocidad en cámara (rad / m) a intensidad Normal.
+const RUMBLE_PITCH_RAD: f32 = 0.0032;
+const RUMBLE_ROLL_RAD: f32 = 0.0023;
+const RUMBLE_YAW_RAD: f32 = 0.0016;
+const RUMBLE_Y_M: f32 = 0.0045;
 /// Muelle vertical que absorbe badenes, saltos y aterrizajes (Hz y amortiguación).
 const VERTICAL_SPRING_HZ: f32 = 2.6;
 const VERTICAL_SPRING_DAMPING: f32 = 0.72;
@@ -73,6 +81,15 @@ impl DriveCamIntensity {
             Self::Soft => 0.55,
             Self::Normal => 1.0,
             Self::Marked => 1.45,
+        }
+    }
+
+    /// Multiplicador del rumor de alta velocidad (Suave ≈ ×0,6; Marcada ≈ ×1,3).
+    pub fn rumble_gain(self) -> f32 {
+        match self {
+            Self::Soft => 0.6,
+            Self::Normal => 1.0,
+            Self::Marked => 1.3,
         }
     }
 
@@ -305,11 +322,7 @@ impl DriveCamera {
             (acc * 0.65 + gas * 0.35) * if input.speed_ms >= -0.2 { 1.0 } else { 0.0 }
         };
         let nitro_target = if input.nitro && input.speed_ms >= -0.5 { 1.0 } else { 0.0 };
-        let rumble_target = if input.grounded && speed_abs > 22.0 {
-            ((speed_abs - 22.0) / (max_speed * 0.55).max(8.0)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let rumble_target = speed_rumble_envelope(input.speed_ms, input.max_speed_ms, input.grounded);
 
         let first = !self.initialized;
         if first {
@@ -384,13 +397,26 @@ impl DriveCamera {
             }
         }
 
-        // Rumor de velocidad: microvibración continua solo con sacudida activa.
+        // Rumor de alta velocidad: capas no periódicas de pitch/roll/yaw y micro-jitter vertical,
+        // solo con sacudida activa. La envolvente viene de `speed_rumble_envelope`.
         self.rumble_time += dt;
-        let rumble_gain = if input.shake_enabled { gain } else { 0.0 };
+        let vib_gain = if input.shake_enabled { input.intensity.rumble_gain() } else { 0.0 };
         let rumble = self.rumble.clamp(0.0, 1.0);
         let tau = std::f32::consts::TAU;
-        let speed_vib_pitch = rumble_gain * 0.0020 * rumble * (tau * 27.0 * self.rumble_time).sin();
-        let speed_vib_roll = rumble_gain * 0.0014 * rumble * (tau * 33.0 * self.rumble_time + 1.0).sin();
+        let wt = self.rumble_time;
+        let pitch_wave = 0.55 * (tau * 23.0 * wt).sin()
+            + 0.30 * (tau * 31.0 * wt + 0.8).sin()
+            + 0.15 * (tau * 43.0 * wt + 1.9).sin();
+        let roll_wave = 0.50 * (tau * 29.0 * wt + 0.4).sin()
+            + 0.32 * (tau * 37.0 * wt + 1.7).sin()
+            + 0.18 * (tau * 47.0 * wt).sin();
+        let yaw_wave = 0.60 * (tau * 21.0 * wt + 0.3).sin() + 0.40 * (tau * 35.0 * wt + 2.1).sin();
+        let y_wave = 0.60 * (tau * 25.0 * wt + 0.5).sin() + 0.40 * (tau * 41.0 * wt + 1.3).sin();
+        let mod_w = 0.85 + 0.15 * (tau * 0.7 * wt).sin();
+        let speed_vib_pitch = vib_gain * RUMBLE_PITCH_RAD * rumble * mod_w * pitch_wave;
+        let speed_vib_roll = vib_gain * RUMBLE_ROLL_RAD * rumble * mod_w * roll_wave;
+        let speed_vib_yaw = vib_gain * RUMBLE_YAW_RAD * rumble * mod_w * yaw_wave;
+        let speed_vib_y = vib_gain * RUMBLE_Y_M * rumble * mod_w * y_wave;
 
         let brake_v = self.brake.value.clamp(0.0, 1.0);
         let push_v = self.push.value.clamp(0.0, 1.3);
@@ -489,9 +515,9 @@ impl DriveCamera {
         }
 
         let zoom = input.zoom.clamp(0.45, 2.0);
-        let focus_y = self.vertical.value + self.height.value;
+        let focus_y = self.vertical.value + self.height.value + speed_vib_y;
         DriveCamFrame {
-            yaw: wrap_pi(self.yaw.value + vib_yaw),
+            yaw: wrap_pi(self.yaw.value + vib_yaw + speed_vib_yaw),
             pitch: (self.pitch.value + vib_pitch + speed_vib_pitch).clamp(-1.25, 0.75),
             roll: (self.roll.value + vib_roll + speed_vib_roll).clamp(-0.22, 0.22),
             distance_m: (self.distance.value * zoom).max(1.2),
@@ -502,9 +528,20 @@ impl DriveCamera {
             speed_ratio: forward_ratio,
             brake_blend: brake_v,
             gear_pulse: pulse,
-            speed_rumble: rumble_gain * rumble,
+            speed_rumble: vib_gain * rumble,
         }
     }
+}
+
+/// Envolvente 0..1 del rumor de alta velocidad: 0 por debajo del 50 % de la velocidad
+/// máxima del coche, subida suave (smoothstep) y 1 desde el 88 %. En el aire es 0.
+pub fn speed_rumble_envelope(speed_ms: f32, max_speed_ms: f32, grounded: bool) -> f32 {
+    if !grounded {
+        return 0.0;
+    }
+    let ratio = speed_ms.abs() / max_speed_ms.max(1.0);
+    let t = ((ratio - SPEED_RUMBLE_START) / (SPEED_RUMBLE_FULL - SPEED_RUMBLE_START)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 fn wrap_pi(mut a: f32) -> f32 {
@@ -541,6 +578,9 @@ mod tests {
     fn intensity_gains_scale_amplitudes_and_cycle_in_order() {
         assert!(DriveCamIntensity::Soft.gain() < DriveCamIntensity::Normal.gain());
         assert!(DriveCamIntensity::Normal.gain() < DriveCamIntensity::Marked.gain());
+        assert!((DriveCamIntensity::Soft.rumble_gain() - 0.6).abs() < 1e-6);
+        assert!((DriveCamIntensity::Normal.rumble_gain() - 1.0).abs() < 1e-6);
+        assert!((DriveCamIntensity::Marked.rumble_gain() - 1.3).abs() < 1e-6);
         assert_eq!(DriveCamIntensity::default(), DriveCamIntensity::Normal);
         assert_eq!(DriveCamIntensity::Normal.next(), DriveCamIntensity::Marked);
         assert_eq!(DriveCamIntensity::Marked.next(), DriveCamIntensity::Soft);
@@ -850,6 +890,197 @@ mod tests {
         let car_only = measure(make(0.0, 0.0, 0.12, 0.08, true));
         assert!((air.pitch - car_only.pitch).abs() < 0.03);
         assert!((air.roll - car_only.roll).abs() < 0.03);
+    }
+
+    #[test]
+    fn speed_rumble_envelope_starts_at_half_of_max_speed() {
+        let smooth = |ratio: f32| {
+            let t = ((ratio - SPEED_RUMBLE_START) / (SPEED_RUMBLE_FULL - SPEED_RUMBLE_START))
+                .clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        // 56 m/s (201,6 km/h): 50 % = 28 m/s; 88 % = 49,28 m/s.
+        let max = 56.0;
+        assert_eq!(speed_rumble_envelope(max * 0.499, max, true), 0.0);
+        assert_eq!(speed_rumble_envelope(max * SPEED_RUMBLE_START, max, true), 0.0);
+        let mut prev = 0.0;
+        for r in [0.52, 0.55, 0.60, 0.6875, 0.75, 0.80, 0.87, 0.879] {
+            let v = speed_rumble_envelope(max * r, max, true);
+            assert!((v - smooth(r)).abs() < 1e-5, "ratio {r}: {v} vs {}", smooth(r));
+            assert!(v > prev, "progresión monótona en ratio {r}");
+            prev = v;
+        }
+        assert!((speed_rumble_envelope(max * SPEED_RUMBLE_FULL, max, true) - 1.0).abs() < 1e-5);
+        assert_eq!(speed_rumble_envelope(max * 1.2, max, true), 1.0);
+        assert_eq!(speed_rumble_envelope(max, max, false), 0.0);
+        // Coches por velocidad máxima: estándar ~200 km/h (inicio ~100, máximo ~176),
+        // utilitario 185 (92), deportivo 250 (125), autobús 60 (30).
+        let cars = [
+            (200.0, 100.0, 176.0),
+            (185.0, 92.5, 162.8),
+            (250.0, 125.0, 220.0),
+            (60.0, 30.0, 52.8),
+        ];
+        for (top_kmh, start_kmh, full_kmh) in cars {
+            let top = top_kmh / 3.6;
+            assert_eq!(
+                speed_rumble_envelope((start_kmh - 0.5) / 3.6, top, true),
+                0.0,
+                "{top_kmh} km/h por debajo del 50 %"
+            );
+            assert!(
+                speed_rumble_envelope((start_kmh + 0.5) / 3.6, top, true) > 0.0,
+                "{top_kmh} km/h por encima del 50 %"
+            );
+            assert!(
+                (speed_rumble_envelope(full_kmh / 3.6, top, true) - 1.0).abs() < 1e-4,
+                "{top_kmh} km/h al 88 %"
+            );
+            assert!(
+                speed_rumble_envelope((full_kmh - 0.5) / 3.6, top, true) < 1.0,
+                "{top_kmh} km/h antes del 88 %"
+            );
+        }
+        // A la misma velocidad, un coche con menos punta vibra más.
+        assert!(speed_rumble_envelope(30.0, 40.0, true) > speed_rumble_envelope(30.0, 56.0, true));
+        assert!(speed_rumble_envelope(28.0, 51.4, true) > 0.0);
+        assert_eq!(speed_rumble_envelope(28.0, 69.4, true), 0.0);
+    }
+
+    fn run_window(
+        cam: &mut DriveCamera,
+        input: &DriveCamInput,
+        settle_s: f32,
+        sample_s: f32,
+    ) -> (f32, f32, f32, f32, f32) {
+        let dt = input.dt.max(1e-4);
+        for _ in 0..(settle_s / dt).round() as usize {
+            let _ = cam.step(input);
+        }
+        let (mut min_p, mut max_p) = (f32::MAX, f32::MIN);
+        let (mut min_r, mut max_r) = (f32::MAX, f32::MIN);
+        let (mut min_y, mut max_y) = (f32::MAX, f32::MIN);
+        let (mut min_fy, mut max_fy) = (f32::MAX, f32::MIN);
+        let mut last = DriveCamFrame::default();
+        for _ in 0..(sample_s / dt).round() as usize {
+            last = cam.step(input);
+            min_p = min_p.min(last.pitch);
+            max_p = max_p.max(last.pitch);
+            min_r = min_r.min(last.roll);
+            max_r = max_r.max(last.roll);
+            min_y = min_y.min(last.yaw);
+            max_y = max_y.max(last.yaw);
+            min_fy = min_fy.min(last.focus_y_m);
+            max_fy = max_fy.max(last.focus_y_m);
+        }
+        (
+            (max_p - min_p) * 0.5,
+            (max_r - min_r) * 0.5,
+            (max_y - min_y) * 0.5,
+            (max_fy - min_fy) * 0.5,
+            last.speed_rumble,
+        )
+    }
+
+    #[test]
+    fn high_speed_vibration_scales_with_intensity_and_respects_speed_ground_and_shake() {
+        let dt = 1.0 / 240.0;
+        let make = |speed, intensity, grounded, shake| DriveCamInput {
+            speed_ms: speed,
+            max_speed_ms: 56.0,
+            throttle: 0.5,
+            grounded,
+            intensity,
+            shake_enabled: shake,
+            dt,
+            ..Default::default()
+        };
+        let measure = |speed, intensity, grounded, shake| {
+            let mut cam = DriveCamera::new();
+            run_window(&mut cam, &make(speed, intensity, grounded, shake), 3.0, 1.2)
+        };
+        // Bajo el 50 % de la velocidad máxima no hay vibración.
+        let low = measure(27.0, DriveCamIntensity::Normal, true, true);
+        assert!(low.0 < 1e-5 && low.1 < 1e-5 && low.2 < 1e-5 && low.3 < 1e-5, "{low:?}");
+        assert_eq!(low.4, 0.0);
+        // A alta velocidad (envolvente 1): picos ≈ ±0,18° / ±0,13° / ±0,09° y ±4,5 mm.
+        let normal = measure(54.0, DriveCamIntensity::Normal, true, true);
+        assert!(normal.0 > 0.0020 && normal.0 <= 0.0033, "pitch {}", normal.0);
+        assert!(normal.1 > 0.0014 && normal.1 <= 0.0024, "roll {}", normal.1);
+        assert!(normal.2 > 0.0009 && normal.2 <= 0.0017, "yaw {}", normal.2);
+        assert!(normal.3 > 0.0020 && normal.3 <= 0.0047, "focus_y {}", normal.3);
+        assert!((normal.4 - 1.0).abs() < 0.02, "rumble {}", normal.4);
+        // Suave ≈ ×0,6; Marcada ≈ ×1,3 (misma onda y muestreo).
+        let soft = measure(54.0, DriveCamIntensity::Soft, true, true);
+        let marked = measure(54.0, DriveCamIntensity::Marked, true, true);
+        assert!(soft.0 < normal.0 && normal.0 < marked.0, "{} {} {}", soft.0, normal.0, marked.0);
+        assert!((soft.0 / normal.0 - 0.6).abs() < 0.01, "{} / {}", soft.0, normal.0);
+        assert!((marked.0 / normal.0 - 1.3).abs() < 0.01, "{} / {}", marked.0, normal.0);
+        assert!((soft.4 / normal.4 - 0.6).abs() < 0.01);
+        assert!((marked.4 / normal.4 - 1.3).abs() < 0.01);
+        // Sin sacudida no hay vibración ni rumor en la salida.
+        let off = measure(54.0, DriveCamIntensity::Normal, true, false);
+        assert!(off.0 < 1e-6 && off.1 < 1e-6 && off.2 < 1e-6 && off.3 < 1e-6, "{off:?}");
+        assert_eq!(off.4, 0.0);
+
+        // En el aire se corta; al aterrizar vuelve con suavidad.
+        let mut cam = DriveCamera::new();
+        let mut inp = make(54.0, DriveCamIntensity::Normal, true, true);
+        let _ = run_window(&mut cam, &inp, 2.5, 0.2);
+        inp.grounded = false;
+        let air = run_window(&mut cam, &inp, 1.5, 0.6);
+        assert!(air.0 < 1e-4 && air.1 < 1e-4 && air.2 < 1e-4 && air.3 < 1e-4, "{air:?}");
+        assert!(air.4 < 0.01, "rumble en el aire {}", air.4);
+        inp.grounded = true;
+        let landed = run_window(&mut cam, &inp, 2.5, 1.2);
+        assert!(landed.0 > 0.0018, "pitch tras aterrizar {}", landed.0);
+        assert!(landed.3 > 0.0018, "focus tras aterrizar {}", landed.3);
+        assert!(landed.4 > 0.95, "rumble tras aterrizar {}", landed.4);
+
+        // Un coche con menos punta vibra a una velocidad a la que el estándar aún no.
+        let mut bus = DriveCamInput {
+            speed_ms: 10.0,
+            max_speed_ms: 60.0 / 3.6,
+            throttle: 0.5,
+            ..Default::default()
+        };
+        let mut bus_cam = DriveCamera::new();
+        let bus_frame = run(&mut bus_cam, &mut bus, 1.5);
+        assert!(bus_frame.speed_rumble > 0.1, "autobús {}", bus_frame.speed_rumble);
+        let mut car_cam = DriveCamera::new();
+        let mut car_input = DriveCamInput {
+            speed_ms: 10.0,
+            max_speed_ms: 56.0,
+            throttle: 0.5,
+            ..Default::default()
+        };
+        let car_frame = run(&mut car_cam, &mut car_input, 1.5);
+        assert_eq!(car_frame.speed_rumble, 0.0);
+    }
+
+    #[test]
+    fn speed_rumble_and_vibration_are_frame_rate_independent() {
+        let measure = |fps: f32| {
+            let dt = 1.0 / fps;
+            let inp = DriveCamInput {
+                speed_ms: 54.0,
+                max_speed_ms: 56.0,
+                throttle: 0.5,
+                dt,
+                ..Default::default()
+            };
+            let mut cam = DriveCamera::new();
+            let (p, r, _y, fy, rumble) = run_window(&mut cam, &inp, 3.0, 1.2);
+            (p, r, fy, rumble)
+        };
+        let samples = [30.0, 60.0, 120.0, 240.0].map(measure);
+        for (i, s) in samples.iter().enumerate() {
+            assert!((s.3 - samples[0].3).abs() < 1e-3, "envolvente a {} FPS: {}", [30.0, 60.0, 120.0, 240.0][i], s.3);
+            assert!((s.3 - 1.0).abs() < 0.02, "rumble {}", s.3);
+            assert!(s.0.is_finite() && s.0 > 0.0005 && s.0 <= 0.0034, "pitch {} FPS: {}", [30.0, 60.0, 120.0, 240.0][i], s.0);
+            assert!(s.1.is_finite() && s.1 > 0.0003 && s.1 <= 0.0025, "roll {} FPS: {}", [30.0, 60.0, 120.0, 240.0][i], s.1);
+            assert!(s.2.is_finite() && s.2 > 0.0005 && s.2 <= 0.0047, "focus_y {} FPS: {}", [30.0, 60.0, 120.0, 240.0][i], s.2);
+        }
     }
 
 }

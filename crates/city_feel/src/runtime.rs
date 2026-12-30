@@ -888,6 +888,9 @@ pub struct FeelRuntime {
     haptic_high: f32,
     haptic_remaining: f32,
     trigger_resist: f32,
+    /// Rumor continuo suave (p. ej. alta velocidad) que se suma por máximo a los pulsos.
+    ambient_haptic_weak: f32,
+    ambient_haptic_strong: f32,
 
     haptics_enabled: bool,
     haptics_intensity: f32,
@@ -935,6 +938,8 @@ impl FeelRuntime {
             haptic_high: 0.0,
             haptic_remaining: 0.0,
             trigger_resist: 0.0,
+            ambient_haptic_weak: 0.0,
+            ambient_haptic_strong: 0.0,
             haptics_enabled: true,
             haptics_intensity: 1.0,
             pad_family: PadFamily::Generic,
@@ -1043,6 +1048,14 @@ impl FeelRuntime {
         self.haptic_high = high_freq_01.clamp(0.0, 1.0);
         self.haptic_remaining = self.haptic_remaining.max(duration_sec.clamp(0.0, 5.0));
         self.trigger_resist = trigger_resist_01.clamp(0.0, 1.0);
+    }
+
+    /// Fija un rumor continuo suave (p. ej. vibración de alta velocidad): se combina por máximo
+    /// con los pulsos programados y el temporizador de haptics, sin taparlos. Llamar con `0, 0`
+    /// para apagarlo (o dejar de llamarlo tras `reset`).
+    pub fn set_ambient_haptics(&mut self, weak_01: f32, strong_01: f32) {
+        self.ambient_haptic_weak = weak_01.clamp(0.0, 1.0);
+        self.ambient_haptic_strong = strong_01.clamp(0.0, 1.0);
     }
 
     pub fn play_feedback_cue(&mut self, cue: &FeedbackCue) {
@@ -1709,12 +1722,20 @@ impl FeelRuntime {
             .frame_joy_strong
             .max(self.channels.pulse_strong)
             .max(self.haptic_low);
+        let ambient_weak = self.ambient_haptic_weak.clamp(0.0, 1.0);
+        let ambient_strong = self.ambient_haptic_strong.clamp(0.0, 1.0);
         let (out_weak, out_strong) = if !self.haptics_enabled || self.haptics_intensity <= 0.001 {
             (0.0, 0.0)
-        } else if has_scheduled {
-            (sched_weak.clamp(0.0, 1.0), sched_strong.clamp(0.0, 1.0))
         } else {
-            (cont_weak.clamp(0.0, 1.0), cont_strong.clamp(0.0, 1.0))
+            let (pulse_weak, pulse_strong) = if has_scheduled {
+                (sched_weak, sched_strong)
+            } else {
+                (cont_weak, cont_strong)
+            };
+            (
+                pulse_weak.max(ambient_weak).clamp(0.0, 1.0),
+                pulse_strong.max(ambient_strong).clamp(0.0, 1.0),
+            )
         };
 
         let camera = CameraFrame {
@@ -2075,4 +2096,36 @@ mod tests {
         f.stop_sequence(&mut seq);
         assert_eq!(f.active_runner_count(), 0);
     }
+    #[test]
+    fn ambient_haptics_blend_with_pulses_and_respect_toggle() {
+        let mut feel = FeelRuntime::new();
+        let basis = CameraBasis::default();
+        feel.set_ambient_haptics(0.12, 0.07);
+        let out = feel.step(1.0 / 60.0, &basis);
+        assert!((out.haptic_high_freq - 0.12).abs() < 1e-4, "weak {}", out.haptic_high_freq);
+        assert!((out.haptic_low_freq - 0.07).abs() < 1e-4, "strong {}", out.haptic_low_freq);
+        // Un pulso programado mayor no se tapa; el rumor sigue por debajo.
+        feel.trigger_haptic(0.5, 0.2, 0.1, 0.0);
+        let out = feel.step(1.0 / 60.0, &basis);
+        assert!((out.haptic_low_freq - 0.5).abs() < 1e-4, "pulso {}", out.haptic_low_freq);
+        assert!((out.haptic_high_freq - 0.2).abs() < 1e-4, "pulso {}", out.haptic_high_freq);
+        // Al acabar el pulso queda el rumor ambiente.
+        for _ in 0..20 {
+            let _ = feel.step(1.0 / 60.0, &basis);
+        }
+        let out = feel.step(1.0 / 60.0, &basis);
+        assert!((out.haptic_high_freq - 0.12).abs() < 1e-4, "ambiente {}", out.haptic_high_freq);
+        assert!((out.haptic_low_freq - 0.07).abs() < 1e-4, "ambiente {}", out.haptic_low_freq);
+        // Haptics apagados -> salida a cero; reset limpia el rumor.
+        feel.configure_haptics(false, 1.0);
+        let out = feel.step(1.0 / 60.0, &basis);
+        assert_eq!(out.haptic_low_freq, 0.0);
+        assert_eq!(out.haptic_high_freq, 0.0);
+        feel.configure_haptics(true, 1.0);
+        feel.set_ambient_haptics(0.0, 0.0);
+        let out = feel.step(1.0 / 60.0, &basis);
+        assert_eq!(out.haptic_low_freq, 0.0);
+        assert_eq!(out.haptic_high_freq, 0.0);
+    }
+
 }

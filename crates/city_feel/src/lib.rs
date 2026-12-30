@@ -21,7 +21,10 @@ pub use blast::{
     radius_falloff,
 };
 pub use curves::{BakedCurve, FeelCurveKind, eval_curve};
-pub use drive_cam::{DriveCamFrame, DriveCamInput, DriveCamIntensity, DriveCamera};
+pub use drive_cam::{
+    DriveCamFrame, DriveCamInput, DriveCamIntensity, DriveCamera, SPEED_RUMBLE_FULL, SPEED_RUMBLE_START,
+    speed_rumble_envelope,
+};
 pub use feedbacks::{FeelFeedback, FeelFeedbackKind, FeelPlayContext, FeelSequence, PRESET_NAMES};
 pub use haptics::{
     HapticCue, HapticCueSpec, HapticPrimitive, HapticStep, PadFamily, build_pad_pattern,

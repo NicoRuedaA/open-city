@@ -41,9 +41,11 @@ Game feel unificado en Rust + Bevy sobre el núcleo puro `city_feel`, con un sol
   clásica. Los clics de mando del cambio de marcha siguen en `collect_driving_cues`.
 - **Haptics de mando**: tabla `HapticCue` con patrones por familia de mando (genérico, PlayStation,
   Switch), ritmo mínimo por cue y global (25 ms), atenuación por distancia y pulsos programados que
-  toman precedencia sobre el zumbido continuo. Se envían a Bevy con `GamepadRumbleRequest`
-  (`strong` = motor grave, `weak` = motor agudo). `trigger_resistance` se conserva en la salida,
-  pero no se envía al hardware (Bevy/rodio no exponen gatillos adaptativos).
+  toman precedencia sobre el zumbido continuo. Un rumor ambiente (`set_ambient_haptics`, p. ej. la
+  vibración de alta velocidad) se mezcla por máximo con los pulsos sin taparlos. Se envían a Bevy
+  con `GamepadRumbleRequest` (`strong` = motor grave, `weak` = motor agudo) y se cortan en
+  pausa/menú. `trigger_resistance` se conserva en la salida, pero no se envía al hardware
+  (Bevy/rodio no exponen gatillos adaptativos).
 - **Explosión y ondas de choque**: `eval_sphere_blast_batch` (caída `t²`) para cálculo por lotes, y
   `Shockwave` con frente de onda que se expande a `speed_mps`, sondas verticales de 3 puntos con
   rayos de línea de vista (Avian `SpatialQuery`), impulsos a cuerpos dinámicos según llega la onda
@@ -89,8 +91,23 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
   cambio dispara un pulso corto de haptics; a baja velocidad, marcha atrás o con `Sacudida`
   apagada no se dispara. El FOV sostenido del nitro lo lleva la cámara (Feel mantiene trauma,
   blur radial y haptics de entrada).
-- **Rumor de velocidad**: microvibración continua por encima de ~80 km/h, solo con `grounded` y
-  `Sacudida` activa.
+- **Rumor de velocidad**: envolvente `speed_rumble_envelope` (expuesta en
+  `DriveCamFrame::speed_rumble`) que empieza al 50 % de la velocidad máxima del coche
+  (`SPEED_RUMBLE_START = 0,50`), sube suave (smoothstep) hasta el máximo al 88 %
+  (`SPEED_RUMBLE_FULL = 0,88`), es 0 por debajo y con el coche en el aire (`grounded = false`), se
+  corta al saltar y vuelve con suavidad al aterrizar. En la cámara se suma en el mismo fotograma a
+  cambios de marcha, derrape, baches y aterrizajes sin taparlos: capas no periódicas de pitch, roll
+  y guiñada (~23/31/43, 29/37/47 y 21/35 Hz con modulación lenta de amplitud) más un micro-jitter
+  vertical muy leve en `focus_y_m` (~±5 mm). Pico a intensidad Normal ≈ ±0,18° de pitch, ±0,13° de
+  roll y ±0,09° de guiñada (0,0032 / 0,0023 / 0,0016 rad); Suave ≈ ×0,6 y Marcada ≈ ×1,3. Solo con
+  Cámara de acción activa, `grounded` y `Sacudida` encendida (`K` / ajuste / `OC_SACUDIDA=0`); se
+  apaga con Cámara de acción = No o `OC_FEEL=0`.
+- **Rumor de velocidad en el mando**: la misma envolvente alimenta un rumor continuo suave (motor
+  agudo 0,12·envolvente y grave 0,07·envolvente, escalados por la intensidad ×0,6 Suave / ×1,3
+  Marcada; ~0,08–0,14 y ~0,04–0,08 en el pico), solo con Cámara de acción activa, coche en el
+  suelo y haptics activados; respeta `OC_FEEL_HAPTICS=0`, el ajuste de haptics de Feel y la
+  pausa/menú. Se mezcla por máximo con los pulsos de nitro/cambio/derrape/aterrizaje, que
+  conservan la prioridad, y se corta al bajar del 50 % o entrar en menú/pausa.
 - **Integración** (`player.rs`): rama de conducción de `third_person_camera`; pasa a `DriveCamera`
   la altura, el cabeceo/balanceo del coche y la pendiente del terreno (`city::up`), y usa
   `focus_y_m` como pivote vertical suavizado. Conserva órbita manual con ratón (que vuelve sola
@@ -99,20 +116,20 @@ de conducción (`C`), los cambios de reloj de otras pruebas ni la pausa del men�
 - **Ajustes**: `camara_accion` (Sí/No, por defecto Sí) y `camara_accion_intensidad`
   (`suave`/`normal`/`marcada`, por defecto `normal`) en `ajustes.json`; variables de arranque
   `OC_CAMARA_ACCION=0` y `OC_CAMARA_INTENSIDAD=...`. Con `OC_FEEL=0` o la cámara apagada se usa la
-  cámara de conducción clásica.
+  cámara de conducción clásica y no hay rumor de velocidad (ni en cámara ni en el mando).
 
 ## Controles y variables
 
 | Tecla o variable | Qué hace |
 | --- | --- |
-| `K` / ajustes de sacudida / `OC_SACUDIDA=0` | Enciende o apaga la sacudida de cámara (unificado con `CameraShake`) |
+| `K` / ajustes de sacudida / `OC_SACUDIDA=0` | Enciende o apaga la sacudida de cámara (unificado con `CameraShake`); también apaga el rumor de velocidad y su vibración de mando |
 | `J` | Recorre los presets de prueba (`heavy_hit`, `recoil`, `explosion`, `dash_blur`, `landing`, `heavy_shotgun`, `concussion`, `punch`, `shockwave`) con aviso en pantalla |
 | `U` | Lanza una onda de choque física con anillo 5 m delante del jugador |
-| `OC_FEEL=0` | Apaga todo el paquete |
-| `OC_FEEL_HAPTICS=0` | Apaga la vibración de mando |
+| `OC_FEEL=0` | Apaga todo el paquete (incluido el rumor de velocidad en cámara y mando) |
+| `OC_FEEL_HAPTICS=0` | Apaga la vibración de mando (incluido el rumor continuo de alta velocidad) |
 | `OC_REDUCE_FLASHES=1` | Reduce la intensidad de los destellos de pantalla (accesibilidad) |
 | `OC_FEEL_BLOOM=0` | Apaga la dispersión de tiro por ráfaga |
-| Ajustes → Cámara de acción / Intensidad | Enciende/apaga la cámara de acción y elige Suave/Normal/Marcada |
+| Ajustes → Cámara de acción / Intensidad | Enciende/apaga la cámara de acción y elige Suave/Normal/Marcada (la intensidad también escala el rumor de alta velocidad; apagada no hay rumor) |
 | `OC_CAMARA_ACCION=0`, `OC_CAMARA_INTENSIDAD=suave\|normal\|marcada` | Fija la cámara de acción para ese arranque |
 | `OC_PRUEBA=feel OC_TITULO=0` | Ejecuta la prueba automática completa: deja `logs/feel.txt` y `logs/feel-*.png` y sale |
 
@@ -139,7 +156,8 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
   interpolación lineal.
 - Conducción: golpe de nitro al arrancar (FOV + blur radial breve), microimpulso de cambio de marcha,
   vibración leve de neumáticos en derrape (`drift`), compresión de suspensión al aterrizar de un salto
-  (con `grounded` y velocidad vertical), golpes/baches (`Bump`) y pulso de entrada de la cámara lenta `C`
+  (con `grounded` y velocidad vertical), golpes/baches (`Bump`), rumor continuo de alta velocidad
+  (cámara en la cámara de acción y haptics en el mando) y pulso de entrada de la cámara lenta `C`
   con curva `AnticipationDip`.
 - Choques del coche que conduces (`CollisionStart` por encima de 5 m/s, con cooldown) y piezas que caen:
   las grandes generan un `Shockwave` (con anillo color polvo) cuyo frente sacude la cámara al llegar,
@@ -153,7 +171,11 @@ Desde código, o bien `Commands` con mensajes `TriggerFeelPreset { name, pos, in
 
 - `cargo test -p city_feel`: comprobaciones numéricas de referencia, curvas, muelles
   independientes de FPS, prioridad de hitstop y tokens, cooldown, post-FX, haptics, ondas y
-  cámara de acción de conducción (FOV, frenada, derrape, cambios de marcha, intensidad y FPS).
+  cámara de acción de conducción (FOV, frenada, derrape, cambios de marcha, intensidad, FPS y
+  rumor de velocidad: umbral 50→88 % de la velocidad máxima, coches con distinta punta, suelo/aire,
+  sacudida e intensidades).
 - `cargo test -p city_app --lib feel`: restauración limpia de cámara, composición del reloj,
-  inserción/eliminación del material post-FX y paso bajo de conmoción (bypass transparente y atenuación).
+  inserción/eliminación del material post-FX, paso bajo de conmoción (bypass transparente y atenuación)
+  y envolvente de haptics de alta velocidad (cero bajo el umbral, en el aire o sin cámara de acción;
+  positivo a alta velocidad).
 - `OC_PRUEBA=feel OC_TITULO=0 ./target/release/open-city`: verificación en juego real con capturas.
