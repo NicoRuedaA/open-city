@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisión de fachada · City Reconstruction</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:1100px;margin:auto;padding:2vw;background:#f6f3eb;color:#182823;font:16px/1.5 system-ui}
+header,section,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header,footer{font:13px monospace;border-bottom:1px solid #87978b;padding:12px 0}
+h1{font:normal clamp(1.7rem,4vw,2.7rem) Georgia;margin:.4em 0}
+figure{margin:0 auto;width:fit-content;max-width:100%;position:relative;cursor:crosshair}
+img{display:block;max-height:62vh;max-width:100%;width:auto;height:auto}
+#a{position:absolute;inset:0;width:100%;height:100%;clip-path:inset(0 50% 0 0)}
+i{background:white;position:absolute;top:0;bottom:0;left:50%;width:2px;box-shadow:0 0 5px #0006;pointer-events:none}
+input{flex:1;accent-color:#196453;min-width:120px}
+label,button,select{font:inherit}select,button{padding:.35rem;background:#fff;border:1px solid #85958a}
+b{max-width:100%;overflow-wrap:anywhere}output{font:600 16px monospace}
+section{margin:.8rem 0}output span{display:inline-block;width:1em;height:1em;border:1px solid grey;vertical-align:middle}
+</style>
+<header><strong>CITY RECONSTRUCTION / REVISIÓN</strong><span>$status</span></header>
+<h1>Comparar la misma vista</h1>
+<section><b>A · $labelA</b><b>B · $labelB</b></section>
+<figure><img id="b" src="$imageB" alt="B"><img id="a" src="$imageA" alt="A"><i></i></figure>
+<section><select aria-label="Modo"><option>Cortina</option><option>Opacidad de A</option></select>
+<input type="range" min="0" max="100" value="50" aria-label="Porcentaje de A"><button>50 %</button></section>
+<footer>Selecciona una zona para medir la mediana de 5 × 5 píxeles en cada imagen.
+<output aria-live="polite"></output></footer>
+<script>
+const a=document.querySelector('#a'), b=document.querySelector('#b'), bar=document.querySelector('i');
+const range=document.querySelector('input'),mode=document.querySelector('select');
+function draw(){
+  const v=Number(range.value);
+  bar.hidden=mode.selectedIndex===1;
+  bar.style.left=v+'%';
+  a.style.clipPath=bar.hidden?'none':'inset(0 '+(100-v)+'% 0 0)';
+  a.style.opacity=bar.hidden?v/100:1;
+}
+range.oninput=mode.onchange=draw;
+document.querySelector('button').onclick=()=>{range.value=50;draw()};
+function sample(img,u,v){
+  const c=document.createElement('canvas');
+  const w=c.width=Math.min(5,img.naturalWidth),h=c.height=Math.min(5,img.naturalHeight);
+  const x=Math.min(img.naturalWidth-w,Math.max(0,Math.floor(u*img.naturalWidth)-2));
+  const y=Math.min(img.naturalHeight-h,Math.max(0,Math.floor(v*img.naturalHeight)-2));
+  const ctx=c.getContext('2d');
+  ctx.drawImage(img,x,y,w,h,0,0,w,h);
+  const data=ctx.getImageData(0,0,w,h).data;
+  return '#'+[0,1,2].map(k=>data.filter((_,i)=>i%4===k).sort()[Math.floor(w*h/2)].toString(16).padStart(2,'0')).join('');
+}
+document.querySelector('figure').onclick=e=>{
+  const r=b.getBoundingClientRect();
+  const out=document.querySelector('output');
+  out.replaceChildren();
+  for(const img of [a,b]){
+    const color=sample(img,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+    const chip=document.createElement('span');chip.style.background=color;
+    out.append(img.id.toUpperCase()+' ',chip,' '+color+'  ');
+  }
+};
+</script>
+</html>

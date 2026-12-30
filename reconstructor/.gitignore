@@ -1,0 +1,17 @@
+node_modules/
+data/
+.env*
+*.log
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.avif
+.DS_Store
+
+__pycache__/
+!docs/feria/*.webp
+examples/feria/generated/
+!docs/lidar/*.webp
+!docs/casos/*.webp
+!docs/casos/catedral.jpg

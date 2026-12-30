@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puerta de Hierros · City Reconstruction</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:20px clamp(14px,4vw,48px);background:#f6f3eb;color:#182823;max-width:1180px;font:16px/1.45 'Trebuchet MS',sans-serif}
+header,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{font:600 12px/1.5 monospace;letter-spacing:.08em;text-transform:uppercase}
+header{border-bottom:1px solid;padding-bottom:10px}
+h1{font:normal clamp(32px,5vw,56px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0}
+.controls{margin:18px 0}
+select{max-width:100%;font:inherit;background:transparent;color:inherit;padding:9px 24px 9px 8px;border:1px solid;border-radius:0}
+figure{margin:auto;position:relative;max-width:100%;width:min(100%, calc(65vh * var(--ratio)));aspect-ratio:var(--ratio);background:#ddd;--split:50%;overflow:hidden}
+img,input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+i{position:absolute;inset:0 auto 0 var(--split);width:2px;background:white;box-shadow:0 0 4px #0005}
+i:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff;color:#152720;font:24px/42px sans-serif;width:42px;border-radius:50%;text-align:center}
+input{cursor:ew-resize;opacity:0;touch-action:pan-y}
+figure:focus-within{outline:3px solid #aa3d19;outline-offset:3px}
+b{position:absolute;top:10px;padding:5px 9px;background:#172920ed;color:white;letter-spacing:.04em;font:600 13px monospace}
+#first{left:10px}#second{right:10px}
+p{margin:10px auto;text-align:center;max-width:72ch}
+footer{border-top:1px solid #aaa;margin-top:18px;padding-top:12px}
+a{color:#8e3219}
+@media(max-width:500px){b{font-size:11px}body{font-size:14px}footer{font-size:10px}}
+</style>
+<header><span>City Reconstruction &nbsp; / &nbsp; Albacete</span><span>Recinto Ferial</span></header>
+<main>
+<div class="controls"><h1>Puerta de Hierros</h1>
+<select id="view" aria-label="Comparación">
+<option value="detalle">01 · Encuadre ajustado</option>
+<option value="gps">02 · Posición publicada</option>
+<option value="plaza">03 · Desde la plaza</option>
+<option value="frontal">04 · Volumen frontal</option>
+<option value="oblicua">05 · Volumen en oblicua</option>
+<option value="arco">06 · Arco del ejercicio</option>
+<option value="motor">07 · Blender y Open City</option>
+<option value="versiones">08 · Dos modelos en Open City</option>
+</select></div>
+<figure style="--ratio:1.328125">
+<img id="right" alt="Render del modelo de Albacete">
+<img id="left" alt="Referencia">
+<b id="first"></b><b id="second">Modelo 3D</b><i aria-hidden="true"></i>
+<input type="range" min="0" max="100" value="50" aria-label="Porcentaje visible de la referencia">
+</figure>
+<p id="note" aria-live="polite"></p>
+</main>
+<footer><span>Arrastra o usa las flechas ← →</span><a href="https://github.com/rubmoyanop/city-reconstruction/tree/main/docs/feria">Fotos de Hetemacaba · CC0 y créditos</a></footer>
+<script>
+const views = {
+  motor:['ejercicio-juego','open-city-demo','La misma puerta a 31 m en Blender y en Open City. Compara los bordes de los tejados.'],
+  versiones:['open-city-demo','open-city-r6','La misma cámara en Open City. Compara los huecos, las rejas y el remate central.'],
+  detalle:['foto-detalle','detalle','A unos 17 m, compara el vuelo del alero y la curva del arco. La cámara es aproximada.'],
+  gps:['foto-detalle','gps','La posición publicada cae a 59 m. Con el mismo campo de visión se ve la puerta entera.'],
+  plaza:['foto-plaza','plaza','Sigue las tres cubiertas. El mástil está delante de la puerta y tapa parte del remate.'],
+  frontal:['ejercicio-frontal','frontal','Observa las cinco aberturas. En el modelo detallado se ven las hojas de las rejas recogidas.'],
+  oblicua:['ejercicio-oblicua','oblicua','Compara la profundidad de los pabellones y la unión de las cubiertas.'],
+  arco:['ejercicio-detalle','detalle','Misma cámara, dos niveles de trabajo. Fíjate en las dovelas y la sombra bajo la teja.']
+};
+const get = id => document.getElementById(id);
+const slider = document.querySelector('input'), frame = document.querySelector('figure');
+function split() {
+  frame.style.setProperty('--split',slider.value+'%');
+  get('first').hidden = slider.value < 24;
+  get('second').hidden = slider.value > 76;
+}
+function change() {
+  const [ref,model,note] = views[get('view').value];
+  frame.style.setProperty('--ratio',['frontal','oblicua','open-city-demo','open-city-r6'].includes(model) ? 1440/810 : 1360/1024);
+  get('first').textContent = ref.startsWith('foto') ? 'Foto' : 'Ejercicio';
+  if (model.startsWith('open-city')) get('first').textContent = model.endsWith('demo') ? 'Blender' : 'Ejercicio';
+  get('second').textContent = model.startsWith('open-city') ? (model.endsWith('demo') ? 'Open City' : 'Albacete R6') : 'Modelo 3D';
+  get('left').src = ref+'.webp';
+  get('right').src = (model.startsWith('open-city') ? '' : 'modelo-')+model+'.webp';
+  get('note').textContent = note;
+  slider.value = 50;
+  split();
+}
+slider.oninput = split;
+get('view').onchange = change;
+change();
+</script>
+</html>

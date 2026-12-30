@@ -212,3 +212,7 @@ Los ficus son los escaneados «Island Tree 01/02/03» de Poly Haven (https://pol
 Periódicos de los quioscos (`prensa/`). Las noticias se descargan al leerlos y son de quien las publica. El logotipo y la careta son de quien hace el periódico, que los cede para usarlos y distribuirlos con el juego. Letras: Besley y Sofia Sans Extra Condensed, SIL OFL 1.1 (`assets/fonts/OFL-Besley.txt` y `assets/fonts/OFL-SofiaSans.txt`).
 
 - «Daily Changelog», de MrHydeDev: `daily-changelog.webp` y `mrhydedev.webp`.
+
+## Reconstructor
+
+`reconstructor/` es [City Reconstruction](https://github.com/rubmoyanop/city-reconstruction), de Rubén Moyano, licencia MIT (Copyright (c) 2026 Rubén Moyano); texto íntegro en `reconstructor/LICENSE`. Las fotos y mapas de su guía llevan sus créditos en `reconstructor/docs/`.

@@ -85,6 +85,7 @@ Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, n
 | `crates/city_tools` | Comprobador de contenido, créditos e importación |
 | `coches/` | Los coches, cómo se conducen y car-editor, el programa para probarlos ([README](coches/README.md)) |
 | `npcs/` | El generador de personas, con su editor, y la fábrica que las convierte en gente del juego ([README](npcs/fabrica/README.md)). Aparte del espacio de Cargo y con otra licencia |
+| `reconstructor/` | Herramientas para copiar edificios de verdad: medir, modelar en Blender y comparar con fotos ([guía](reconstructor/LEEME.md)). El juego no las usa |
 | `ciudades/`, `minijuegos/`, `prensa/`, `assets/` | Contenido |
 | `tools/` | Programas para preparar modelos y texturas |
 

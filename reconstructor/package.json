@@ -1,0 +1,35 @@
+{
+  "name": "city-reconstruction",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reconstrucción urbana con Catastro, LiDAR, cámaras y Blender. Casos de Albacete y exportación para Open City.",
+  "author": "Rubén Moyano (https://github.com/rubmoyanop)",
+  "license": "MIT",
+  "repository": "github:rubmoyanop/city-reconstruction",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node start.cjs",
+    "referencias": "node tools/zones/references.mjs",
+    "open-city": "node open-city.mjs",
+    "test": "node --test",
+    "feria": "node examples/feria/captura.mjs",
+    "lidar": "uv run --no-project --python 3.12 --with-requirements tools/lidar/requirements.txt python tools/lidar/medir.py",
+    "test:lidar": "uv run --no-project --python 3.12 --with-requirements tools/lidar/requirements.txt python -m unittest discover -s tests -p test_lidar.py",
+    "dossier": "uv run --no-project --python 3.12 --with-requirements tools/zones/requirements.txt python tools/zones/dossier.py",
+    "auditar": "node tools/zones/audit.mjs",
+    "alturas": "uv run --no-project --python 3.12 --with-requirements tools/zones/requirements.txt python tools/zones/alturas.py",
+    "comparar": "uv run --no-project --python 3.12 --with-requirements tools/zones/requirements.txt python tools/zones/comparar.py",
+    "test:zonas": "uv run --no-project --python 3.12 --with-requirements tools/zones/requirements.txt python -m unittest discover -s tests -p test_zonas.py",
+    "visor": "node tools/lidar/visor.mjs",
+    "nube": "uv run --no-project --python 3.12 --with-requirements tools/lidar/requirements.txt python tools/lidar/recinto.py"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "proj4": "2.23.0",
+    "smol-toml": "1.9.1",
+    "three": "0.187.0"
+  }
+}

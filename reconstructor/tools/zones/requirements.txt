@@ -1,0 +1,4 @@
+-r ../lidar/requirements.txt
+defusedxml>=0.7,<1
+Pillow>=10
+shapely>=2.1,<3
