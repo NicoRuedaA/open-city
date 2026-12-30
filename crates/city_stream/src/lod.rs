@@ -48,11 +48,6 @@ pub fn distance_to_parcel(p: &ParcelPlacement, cam: [f64; 3], height_m: f64) -> 
     (dx * dx + dy * dy + dz * dz).sqrt() as f32
 }
 
-/// Rejilla de streaming de la Fase 1: los 4 × 4 chunks del distrito.
-pub fn district_stream_grid(d: DistrictCoord) -> Vec<ChunkCoord> {
-    d.chunks().collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +81,5 @@ mod tests {
         let p = reference_layout(DistrictCoord::new(0, 0))[0]; // (1,1) 32×32 → x,z ∈ [16, 48]
         assert_eq!(distance_to_parcel(&p, [32.0, 1.7, 32.0], 12.0), 0.0);
         assert_eq!(distance_to_parcel(&p, [32.0, 0.0, 8.0], 12.0), 8.0);
-        assert_eq!(district_stream_grid(DistrictCoord::new(0, 0)).len(), 16);
     }
 }

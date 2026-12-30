@@ -15,11 +15,6 @@ impl Aabb {
         }
     }
 
-    /// Simetría respecto al plano X = 0.
-    pub fn mirror_x(self) -> Self {
-        Self::new([-self.max[0], self.min[1], self.min[2]], [-self.min[0], self.max[1], self.max[2]])
-    }
-
     fn is_valid(&self) -> bool {
         (0..3).all(|i| self.max[i] - self.min[i] > 1e-4)
     }

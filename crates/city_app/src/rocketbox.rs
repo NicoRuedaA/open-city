@@ -493,7 +493,7 @@ struct RocketboxAssets {
     moves: Vec<Moves>,
     ready: bool,
     crowd_spawned: bool,
-    /// Distritos cuya gente ya está en la calle, si la ciudad se carga por partes.
+    /// Distritos cuya gente ya está en la calle.
     peopled: std::collections::BTreeSet<usize>,
 }
 

@@ -892,8 +892,7 @@ pub enum Piece {
         /// Decorado de fondo: no da sombra.
         #[serde(default)]
         backdrop: bool,
-        /// En una ciudad que se carga por partes, versión sencilla de su distrito entero: solo se ve
-        /// mientras está dormido. En una pequeña no se pone.
+        /// Versión sencilla de su distrito entero: solo se ve mientras no está montado.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         stand_in: bool,
         /// Cajas que chocan. Sin ellas se atraviesa.

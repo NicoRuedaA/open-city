@@ -134,13 +134,6 @@ impl WorldPos {
         let o = self.chunk.origin_m();
         [o[0] + self.local[0] as f64, self.local[1] as f64, o[1] + self.local[2] as f64]
     }
-
-    /// Posición relativa a otro chunk (para render con origen flotante).
-    pub fn relative_to(self, origin: ChunkCoord) -> [f32; 3] {
-        let dx = (self.chunk.x - origin.x) as f32 * CHUNK_SIZE_M;
-        let dz = (self.chunk.z - origin.z) as f32 * CHUNK_SIZE_M;
-        [self.local[0] + dx, self.local[1], self.local[2] + dz]
-    }
 }
 
 #[cfg(test)]

@@ -29,7 +29,7 @@ Estado detallado: [docs/DECISIONES_FASE1.md](docs/DECISIONES_FASE1.md) §5.
 
 ## 4. Fase 4: Expansión por Distritos y Multijugador
 **Objetivo:** escalar la ciudad con aportaciones masivas de la comunidad.
-- [x] Cargar por partes las ciudades grandes, distrito a distrito (`city_stream::districts`, decisión 2.52). Medido con `OC_PRUEBA=distritos` en una ciudad de prueba de 80 distritos (RX 7900 XTX, 1920 × 1080): a 100 km/h, 4,3 ms de media y ningún fotograma de más de 33 ms; entera, 25,8 ms. Pendiente: mirar en pantalla el borde de lo montado y medir en un equipo modesto.
+- [x] Cargar las ciudades distrito a distrito, todas con el mismo sistema (`city_stream::districts`, decisión 2.52). Medido con `OC_PRUEBA=distritos` en una ciudad de prueba de 80 distritos (RX 7900 XTX, 1920 × 1080): a 100 km/h, 4,3 ms de media y ningún fotograma de más de 33 ms; entera, 25,8 ms. Pendiente: mirar en pantalla el borde de lo montado y medir en un equipo modesto.
 - [ ] Implementar la Etapa 2 de oclusión interior (recorte de *frustum* por portales).
 - [ ] Abrir el registro público del primer distrito completo (disposición de referencia: 32 parcelas de 32×32 m y 16 de 16×16 m en 4 manzanas; documento 03 §1.2).
 - [ ] Crear `city_net` con `lightyear` y sincronizar `ChunkDeltaLog` y entidades dinámicas sobre red cliente-servidor autoritativa.
@@ -139,3 +139,11 @@ Pedida por el usuario el 2026-12-27. Cómo se hace: [tools/ciudades/murcia/LEEME
 - [ ] **Coches en el Puente Viejo.** La boca real no deja sitio a los dos carriles con los márgenes que pide el comprobador, y la otra orilla queda fuera de los cuadrados.
 - [ ] **Lo de Fedeparg** (dejado para más adelante por el usuario el 2026-12-28). Ya están puestas sus iglesias de San Bartolomé y San Lorenzo. Queda comparar su Catedral, el Palacio, el edificio Moneo, el Ayuntamiento y el suelo de Belluga con lo que hay. Las cuestas ya están, con las alturas del IGN. Su código es libre; `app/data` no se puede usar.
 - [ ] **Material de antroc** (murcia-calle-a-calle), cuando lo comparta.
+
+## 12. Pendiente: el motor
+Para más adelante, por decisión del usuario el 2026-12-29 y el 2026-12-30. La idea de fondo: un solo sistema para todas las ciudades, los números en [`data/`](../data/LEEME.md) y el mapa, solo mapa (decisiones 2.52 y 2.53).
+- [ ] **Versión ligera de los distritos hechos a mano.** Hoy están enteros o, de lejos, son bultos lisos. Con una intermedia, como la que ya tienen los que hace el juego, se verían mejor a media distancia y costarían menos.
+- [ ] **Un solo sistema de puentes.** Hay dos: `decks.rs`, con los de Palma, y `bridge.rs`, con los que se ponen a mano en `[[bridge]]`.
+- [ ] **Posición del sol**, la gente de la calle y el máximo de coches: decidir dónde van.
+- [ ] **Cada objeto, con sus versiones de detalle en su carpeta**, y quitar de los mapas las distancias que aún llevan (`hide_beyond` y los nombres acabados en `@150m`).
+- [ ] **Calidad gráfica** que estire o encoja las distancias de `detalle.toml`.

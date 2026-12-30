@@ -1,6 +1,6 @@
 //! `OC_PRUEBA=distritos`: cruza la ciudad de oeste a este a pie, a 100 km/h y con la cámara libre, y
-//! vuelve de un salto al principio. Dice lo que tarda cada fotograma y la memoria, para ver si cargar
-//! la ciudad por partes ([`city_stream::districts`]) da tirones o se deja algo sin quitar. Resultado
+//! vuelve de un salto al principio. Dice lo que tarda cada fotograma y la memoria, para ver si montar
+//! y quitar distritos ([`city_stream::districts`]) da tirones o se deja algo sin quitar. Resultado
 //! en el registro y en `logs/distritos.txt`. Una ciudad donde probarla:
 //! `tools/ciudades/prueba_grande/genera.py`.
 

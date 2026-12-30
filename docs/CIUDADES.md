@@ -55,7 +55,7 @@ El `d1_0` del nombre es el **distrito**, un cuadrado de 256 × 256 metros. Hay d
 | `grid` | Calles en cuadrícula, que pone el juego. Solo puede haber uno | Para tener barrio sin dibujar nada |
 | `free` | Calles que dibujas tú | Para que se parezca a un sitio |
 
-Una ciudad puede tener un solo distrito `free`, o varios. Si son pocos, el juego los monta todos al empezar. Si desde alguno queda otro a más de 384 m (cuatro en fila, por ejemplo), la carga **por partes**: solo están montados los de alrededor, y los demás se montan y se quitan mientras te mueves. No hay que pedirlo. Lo que conviene saber para una ciudad así está en el apartado 9, «Ciudades grandes».
+Una ciudad puede tener un solo distrito `free`, o varios. Todas se cargan igual: el juego monta los de alrededor de quien juega y quita los que quedan lejos. No hay que pedirlo, y la ciudad no lo puede cambiar. Lo que conviene saber si es grande está en el apartado 9, «Ciudades grandes».
 
 ## 3. Cómo se mide
 Todo va en **metros** y como `[x, z]`: `x` crece hacia el este y `z` crece hacia el **sur**. El distrito `[1, 0]` va de x 256 a 512 y de z 0 a 256.

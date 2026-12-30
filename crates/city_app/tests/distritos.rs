@@ -1,4 +1,4 @@
-//! Una ciudad que se carga por partes, con el juego de verdad y sin ventana: ir y volver no deja nada
+//! Los distritos se montan y se quitan, con el juego de verdad y sin ventana: ir y volver no deja nada
 //! detrás, una partida guardada lejos aparece en su sitio con todo puesto, y el tráfico, la policía y los
 //! encargos funcionan en el borde de lo montado.
 //!
