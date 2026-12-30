@@ -903,6 +903,7 @@ pub struct FeelRuntime {
     pub camera_breath_amplitude: f32,
     walk_bob_speed: f32,
     ads_hold: [f32; 5],
+    stance_vignette: f32,
     pub postfx_quality_tier: u32,
     pub last_output: FeelStepOutput,
 }
@@ -950,6 +951,7 @@ impl FeelRuntime {
             camera_breath_amplitude: 0.008,
             walk_bob_speed: 0.0,
             ads_hold: [0.0; 5],
+            stance_vignette: 0.0,
             postfx_quality_tier: 2,
             last_output: FeelStepOutput::default(),
         }
@@ -1008,6 +1010,10 @@ impl FeelRuntime {
             chromatic.clamp(0.0, 1.0),
             radial_blur.clamp(0.0, 1.0),
         ];
+    }
+
+    pub fn set_stance_vignette(&mut self, v: f32) {
+        self.stance_vignette = v.clamp(0.0, 1.0);
     }
 
     // ---------------------------------------------------------------- API principal
@@ -1620,6 +1626,15 @@ impl FeelRuntime {
             self.channels.frame_flinch_roll_deg +=
                 (self.time_acc * speed * 0.5).cos() * amp * 14.0 * bob_mul;
         }
+        if self.stance_vignette > 0.001 {
+            self.channels.add_postfx(
+                0.0,
+                Vec2::splat(0.5),
+                0.0,
+                self.stance_vignette,
+                [0.0; 4],
+            );
+        }
         if self.ads_hold[0] > 0.001 {
             self.channels.add_postfx(
                 self.ads_hold[4] * self.ads_hold[0],
@@ -1935,6 +1950,55 @@ mod tests {
             intensity: 1.0,
         };
         assert!(f.play_feedback(&mut fb, far, &basis).is_none());
+    }
+
+    #[test]
+    fn stance_vignette_merges_with_transients_and_clears() {
+        let mut f = FeelRuntime::new();
+        let basis = CameraBasis::default();
+        f.set_stance_vignette(0.08);
+        let s = f.step(0.016, &basis);
+        assert!(
+            (s.postfx.vignette - 0.08).abs() < 1e-4,
+            "viñeta de postura sola: {}",
+            s.postfx.vignette
+        );
+
+        // Se suma por la regla de merge existente a las viñetas transitorias.
+        f.play_transient(
+            FeelFeedback::new(FeelFeedbackKind::ChromaticFlash {
+                chromatic: 0.0,
+                vignette: 0.3,
+                flash_color: [0.0; 4],
+            })
+            .with_duration(0.3),
+            None,
+            1.0,
+            &basis,
+        );
+        let merged = f.step(0.016, &basis);
+        assert!(
+            merged.postfx.vignette > 0.08 + 0.05,
+            "debe sumar el transitorio: {}",
+            merged.postfx.vignette
+        );
+        for _ in 0..30 {
+            f.step(0.016, &basis);
+        }
+        let back = f.step(0.016, &basis);
+        assert!(
+            (back.postfx.vignette - 0.08).abs() < 1e-3,
+            "al terminar el transitorio queda solo la postura: {}",
+            back.postfx.vignette
+        );
+
+        f.set_stance_vignette(0.0);
+        let off = f.step(0.016, &basis);
+        assert_eq!(off.postfx.vignette, 0.0, "al poner 0 se limpia");
+        f.set_stance_vignette(-1.0);
+        assert_eq!(f.step(0.016, &basis).postfx.vignette, 0.0);
+        f.set_stance_vignette(2.0);
+        assert!((f.step(0.016, &basis).postfx.vignette - 1.0).abs() < 1e-4);
     }
 
     #[test]

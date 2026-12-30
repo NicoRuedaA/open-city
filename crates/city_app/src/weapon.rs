@@ -344,6 +344,14 @@ impl GripState {
         self.aim_spring.value.clamp(0.0, 1.0)
     }
 
+    #[cfg(test)]
+    pub(crate) fn test_with_aim(aim: f32) -> Self {
+        Self {
+            aim_spring: FloatSpring::new(aim),
+            ..Self::default()
+        }
+    }
+
     /// Deja las manos en sus sitios del arma puesta en `pos` y girada `rot`.
     fn hold(&mut self, pos: Vec3, rot: Quat) {
         let kind = self.kind;

@@ -97,6 +97,21 @@ impl Default for FeelBloom {
     }
 }
 
+/// Viñeta de agacharse (0 a 1): la integración con el crouch de `player.rs` escribe
+/// `StanceVignette(weight * CROUCH_VIGNETTE)`.
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct StanceVignette(pub f32);
+
+/// Fuerza sutil de la viñeta de agacharse (~8 % de oscurecimiento en esquinas).
+pub const CROUCH_VIGNETTE: f32 = 0.08;
+
+/// Bandera de mira activa: la integración la rellenará desde `scope` (`AdsScopeFlag(scope.active)`).
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct AdsScopeFlag(pub bool);
+
+/// Fuerza sutil de la viñeta al apuntar (ADS), anulada mientras la mira está activa.
+pub const ADS_VIGNETTE_STRENGTH: f32 = 0.14;
+
 /// Gira `dir` un ángulo uniforme en disco dentro de un cono de semiángulo `deg` (determinista por `seed`).
 pub fn apply_bloom(dir: Vec3, deg: f32, seed: u64) -> Vec3 {
     let base = dir.normalize_or_zero();
@@ -139,6 +154,8 @@ impl Plugin for FeelPlugin {
         ensure_message::<Bump>(app);
         app.init_resource::<Feel>()
             .init_resource::<FeelBloom>()
+            .init_resource::<StanceVignette>()
+            .init_resource::<AdsScopeFlag>()
             .init_resource::<CombatAudio>()
             .init_resource::<RecentExplosions>()
             .add_message::<TriggerFeelPreset>()
@@ -511,15 +528,26 @@ fn test_hotkeys(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn step_feel(
     real: Res<Time<Real>>,
     settings: Option<Res<crate::settings::Settings>>,
     keys: Option<Res<ButtonInput<KeyCode>>>,
+    stance: Option<Res<StanceVignette>>,
+    grip: Option<Res<crate::weapon::GripState>>,
+    scope_flag: Option<Res<AdsScopeFlag>>,
     mut feel: ResMut<Feel>,
     mut bloom: ResMut<FeelBloom>,
     cam: Query<(&Transform, Option<&Projection>), With<MainCamera>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
 ) {
+    feel.runtime
+        .set_stance_vignette(stance.map_or(0.0, |s| s.0));
+    let aim = grip.map(|g| g.aim_weight()).unwrap_or(0.0);
+    let scoped = scope_flag.is_some_and(|s| s.0);
+    let vig = if scoped { 0.0 } else { ADS_VIGNETTE_STRENGTH };
+    feel.runtime
+        .set_ads_hold_modulation(aim, 1.0, vig, 0.0, 0.0);
     if !feel.enabled {
         feel.last = FeelStepOutput::default();
         return;
@@ -784,6 +812,19 @@ fn collect_driving_cues(
             } else {
                 if !track.prev_grounded && track.air_s > 0.25 {
                     let impact = (-track.min_vy).clamp(1.5, 12.0);
+                    let harsh = ((impact - 3.5) / (12.0 - 3.5)).clamp(0.0, 1.0);
+                    if harsh > 0.0 {
+                        feel.runtime.play_transient(
+                            FeelFeedback::new(FeelFeedbackKind::RadialBlur {
+                                max_blur: 0.30 * harsh,
+                                screen_center: Vec2::splat(0.5),
+                            })
+                            .with_duration(0.30),
+                            None,
+                            1.0,
+                            &basis,
+                        );
+                    }
                     feel.runtime.play_transient(
                         FeelFeedback::new(FeelFeedbackKind::UpwardsKick {
                             upwards_m: -0.022 * impact,
@@ -1804,6 +1845,134 @@ mod tests {
         let muted = app.world().resource::<Feel>().last;
         assert_eq!(muted.haptic_high_freq, 0.0);
         assert_eq!(muted.haptic_low_freq, 0.0);
+    }
+
+    fn camera_entity(app: &mut App) -> Entity {
+        app.world_mut()
+            .query_filtered::<Entity, With<MainCamera>>()
+            .single(app.world())
+            .unwrap()
+    }
+
+    #[test]
+    fn stance_vignette_follows_resource_and_respects_master_toggle() {
+        let mut app = app_with_feel();
+        let e = camera_entity(&mut app);
+        app.world_mut().resource_mut::<StanceVignette>().0 = CROUCH_VIGNETTE;
+        app.update();
+        app.update();
+        let f = app.world().resource::<Feel>();
+        assert!(
+            (f.last.postfx.vignette - CROUCH_VIGNETTE).abs() < 1e-3,
+            "viñeta de agacharse: {}",
+            f.last.postfx.vignette
+        );
+        let fx = app
+            .world()
+            .get::<FeelPostFx>(e)
+            .expect("FeelPostFx presente con viñeta de postura");
+        assert!((fx.vignette.x - CROUCH_VIGNETTE).abs() < 1e-3);
+
+        app.world_mut().resource_mut::<StanceVignette>().0 = 0.0;
+        app.update();
+        assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
+        assert!(app.world().get::<FeelPostFx>(e).is_none());
+
+        app.world_mut().resource_mut::<StanceVignette>().0 = CROUCH_VIGNETTE;
+        app.world_mut().resource_mut::<Feel>().enabled = false;
+        app.update();
+        assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
+        assert!(app.world().get::<FeelPostFx>(e).is_none());
+    }
+
+    #[test]
+    fn ads_vignette_follows_aim_and_cancels_when_scoped() {
+        let mut app = app_with_feel();
+        let e = camera_entity(&mut app);
+        app.update();
+        assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
+        assert!(app.world().get::<FeelPostFx>(e).is_none());
+
+        app.world_mut()
+            .insert_resource(crate::weapon::GripState::test_with_aim(1.0));
+        app.update();
+        let f = app.world().resource::<Feel>();
+        assert!(
+            (f.last.postfx.vignette - ADS_VIGNETTE_STRENGTH).abs() < 1e-3,
+            "viñeta ADS: {}",
+            f.last.postfx.vignette
+        );
+        assert!(app.world().get::<FeelPostFx>(e).is_some());
+
+        app.world_mut().insert_resource(AdsScopeFlag(true));
+        app.update();
+        assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
+        assert!(app.world().get::<FeelPostFx>(e).is_none());
+
+        app.world_mut().insert_resource(AdsScopeFlag(false));
+        app.world_mut()
+            .insert_resource(crate::weapon::GripState::test_with_aim(0.0));
+        app.update();
+        assert_eq!(app.world().resource::<Feel>().last.postfx.vignette, 0.0);
+        assert!(app.world().get::<FeelPostFx>(e).is_none());
+    }
+
+    fn landing_peak_radial_blur(fall_speed: f32) -> (f32, bool) {
+        let mut app = app_with_feel();
+        app.world_mut()
+            .resource_mut::<Feel>()
+            .runtime
+            .configure_comfort(1.0, false);
+        let car = app
+            .world_mut()
+            .spawn((Vehicle::default(), LinearVelocity(Vec3::ZERO)))
+            .id();
+        app.world_mut().insert_resource(Driving(Some(car)));
+        app.update();
+        let cam = camera_entity(&mut app);
+        for _ in 0..22 {
+            app.world_mut().get_mut::<Vehicle>(car).unwrap().grounded = [false; 4];
+            app.world_mut().get_mut::<LinearVelocity>(car).unwrap().0 =
+                Vec3::new(0.0, -fall_speed, 0.0);
+            app.update();
+        }
+        app.world_mut().get_mut::<Vehicle>(car).unwrap().grounded = [true, true, false, false];
+        app.world_mut().get_mut::<LinearVelocity>(car).unwrap().0 = Vec3::new(0.0, -1.0, 0.0);
+        app.update();
+        let mut peak = app.world().resource::<Feel>().last.postfx.radial_blur;
+        let mut fx_seen = app.world().get::<FeelPostFx>(cam).is_some();
+        for _ in 0..4 {
+            app.update();
+            peak = peak.max(app.world().resource::<Feel>().last.postfx.radial_blur);
+            fx_seen |= app.world().get::<FeelPostFx>(cam).is_some();
+        }
+        (peak, fx_seen)
+    }
+
+    #[test]
+    fn hard_landing_scales_radial_blur_with_impact() {
+        let speeds = [2.0, 5.0, 7.75, 10.0, 12.0];
+        let peaks: Vec<f32> = speeds
+            .iter()
+            .map(|&s| landing_peak_radial_blur(s).0)
+            .collect();
+        assert_eq!(peaks[0], 0.0, "aterrizaje suave sin blur radial");
+        for pair in peaks.windows(2) {
+            assert!(
+                pair[0] <= pair[1] + 1e-6,
+                "monótono con la dureza: {peaks:?}"
+            );
+        }
+        let medium = peaks[2];
+        let hard = peaks[4];
+        assert!(medium > 0.0, "aterrizaje medio con blur: {medium}");
+        assert!(medium < hard, "medio {medium} menor que duro {hard}");
+        assert!(
+            (hard - 0.30).abs() < 0.05,
+            "aterrizaje duro ≈ 0.30: {hard}"
+        );
+        let (_, hard_fx) = landing_peak_radial_blur(12.0);
+        assert!(hard_fx, "FeelPostFx presente en aterrizaje duro");
     }
 
     #[test]
