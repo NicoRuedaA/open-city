@@ -99,7 +99,9 @@ def todas(datos, zona, casco):
     """Lista de edificios: ref, uso, año, estilo, tono y volúmenes en coordenadas del juego."""
     shapely.prepare(zona)
     shapely.prepare(casco)
-    caja = shapely.box(*marco.PLAZA)
+    caja = shapely.box(*marco.PLAZA) if marco.PLAZA else shapely.Polygon()
+    # Los que tienen modelo propio cuentan en todo (su suelo, sus vecinos, las tapias), pero no se levantan.
+    aparte = set(marco.DATOS.get("own_models", ()))
     trozos = {}
     for ref, plantas, g in datos["partes"]:
         trozos.setdefault(ref, []).append((plantas, g))
@@ -107,7 +109,9 @@ def todas(datos, zona, casco):
     for ref, c in datos["casas"].items():
         if not zona.intersects(c["g"]):
             continue
-        partes = trozos.get(ref) or [(1, c["g"])]
+        # Con modelo propio, el contorno entero: a los cuerpos les puede faltar algo, como una torre.
+        partes = trozos.get(ref) if ref not in aparte else None
+        partes = partes or [(1, c["g"])]
         if caja.intersects(c["g"]):
             partes = [(n, g.difference(caja.buffer(0.3, join_style="mitre"))) for n, g in partes]
         v = volumenes(partes)
@@ -122,7 +126,7 @@ def todas(datos, zona, casco):
             alto = max(n for n, _ in mios)
             e, t = estilo(ref, c["uso"], c["ano"], alto, casco.intersects(u.centroid))
             salida.append({"ref": ref if k == 0 else f"{ref}.{k}", "uso": USOS.get(c["uso"], 0), "ano": c["ano"], "ruina": c["estado"] == "ruin",
-                           "estilo": e, "tono": t, "vol": mios, "g": u, "alto": alto})
+                           "estilo": e, "tono": t, "vol": mios, "g": u, "alto": alto, "aparte": ref in aparte})
     return salida
 
 

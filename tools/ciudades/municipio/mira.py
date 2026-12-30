@@ -1,6 +1,6 @@
 """Dibuja desde arriba un trozo del territorio ya escrito, para revisarlo sin abrir el juego.
 
-    python -I mira.py CIUDAD/territorio x0 z0 lado salida.png
+    python -I mira.py CARPETA/territorio x0 z0 lado salida.png
 """
 import struct
 import sys
@@ -64,6 +64,7 @@ def tesela(crudo):
     t["cosas"] = [b("BHHBB") for _ in range(b("H"))]
     t["muros"] = [b("BBHHHH") for _ in range(b("H"))]
     t["paseos"] = [b.lista("<i4", 2 * b("H")).reshape(-1, 2) / 100 for _ in range(b("H"))]
+    t["muelles"] = b.lista("<u2", 4 * b("H")).reshape(-1, 4) / 200
     assert b.i == len(crudo), "sobran bytes"
     return t
 

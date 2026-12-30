@@ -1,7 +1,7 @@
-"""Baja los datos oficiales de Palma: Catastro (edificios, parcelas y direcciones) e IGN (calles, trenes,
+"""Baja los datos oficiales de un municipio: Catastro (edificios, parcelas y direcciones) e IGN (calles, trenes,
 usos del suelo, costa, aeropuerto, puerto, alturas y vegetación). No baja nada que ya esté en la carpeta.
 
-    python -I descarga.py CARPETA
+    python -I descarga.py CIUDAD CARPETA
 
 Fuentes y condiciones: LEEME.md. No se descarga ninguna foto.
 """
@@ -16,17 +16,19 @@ from pathlib import Path
 
 from pyproj import Transformer
 
+sys.path.insert(0, str(Path(__file__).parent))
+import marco  # noqa: E402
+
 AGENTE = {"User-Agent": "Mozilla/5.0 (compatible; descarga-datos-abiertos)"}
 CATASTRO = "https://www.catastro.hacienda.gob.es/INSPIRE"
+CODIGO = marco.DATOS["cadastre"]
 ZIPS = {
-    "BU": f"{CATASTRO}/Buildings/07/07040-PALMA/A.ES.SDGC.BU.07040.zip",
-    "CP": f"{CATASTRO}/CadastralParcels/07/07040-PALMA/A.ES.SDGC.CP.07040.zip",
-    "AD": f"{CATASTRO}/Addresses/07/07040-PALMA/A.ES.SDGC.AD.07040.zip",
+    clase: f"{CATASTRO}/{serie}/{CODIGO[:2]}/{urllib.parse.quote(CODIGO + '-' + marco.DATOS['cadastre_name'])}/A.ES.SDGC.{clase}.{CODIGO}.zip"
+    for clase, serie in (("BU", "Buildings"), ("CP", "CadastralParcels"), ("AD", "Addresses"))
 }
 API = "https://api-features.idee.es/collections"
 ADMIN = "https://api-features.ign.es/collections"
-# lon y lat de la isla que ocupa el término, y de Cabrera.
-CAJAS = {"palma": (2.50, 39.44, 2.89, 39.70), "cabrera": (2.89, 39.10, 3.00, 39.23)}
+CAJAS = marco.ZONAS
 WCS = "service=WCS&version=2.0.1&request=GetCoverage&format=image/tiff"
 HUSO30 = Transformer.from_crs(4326, 25830, always_xy=True)
 CAPAS = [
@@ -72,26 +74,32 @@ def cuadros(caja, paso):
 PAGINA = 1000
 
 
-def capa(dest, nombre, zona, caja):
+def cuadro(nombre, c):
+    """Lo que hay de una capa en un cuadro, y cuánto se queda sin bajar."""
+    salida, inicio = {}, 0
+    while True:
+        q = urllib.parse.urlencode({"f": "json", "bbox": ",".join(map(str, c)), "limit": PAGINA, "offset": inicio})
+        d = json.loads(pide(f"{API}/{nombre}/items?{q}", espera=60))
+        antes = len(salida)
+        salida.update((f["id"], f) for f in d["features"])
+        inicio += len(d["features"])
+        if len(d["features"]) < PAGINA or inicio >= (d.get("numberMatched") or 0):
+            return salida, 0
+        if len(salida) == antes:  # repite la misma página
+            return salida, (d.get("numberMatched") or 0) - inicio
+
+
+def capa(dest, hilos, nombre, zona, caja):
     """Una capa entera, por cuadros de 0,03 grados: con cajas grandes el servicio falla."""
     fichero = dest / f"{nombre}_{zona}.geojson"
     if fichero.exists():
         return
     salida, falta = {}, 0
     # La cobertura del suelo va parcela a parcela: cuadros más pequeños.
-    for _, _, c in cuadros(caja, 0.01 if nombre == "landcoverunit" else 0.03):
-        inicio = 0
-        while True:
-            q = urllib.parse.urlencode({"f": "json", "bbox": ",".join(map(str, c)), "limit": PAGINA, "offset": inicio})
-            d = json.loads(pide(f"{API}/{nombre}/items?{q}"))
-            antes = len(salida)
-            salida.update((f["id"], f) for f in d["features"])
-            inicio += len(d["features"])
-            if len(d["features"]) < PAGINA or inicio >= (d.get("numberMatched") or 0):
-                break
-            if len(salida) == antes:  # repite la misma página
-                falta += (d.get("numberMatched") or 0) - inicio
-                break
+    trozos = [c for _, _, c in cuadros(caja, 0.01 if nombre == "landcoverunit" else 0.03)]
+    for d, sobra in hilos.map(lambda c: cuadro(nombre, c), trozos):
+        salida.update(d)
+        falta += sobra
     fichero.write_text(json.dumps({"type": "FeatureCollection", "features": list(salida.values())}))
     print(nombre, zona, len(salida), f"(sin bajar: {falta})" if falta else "", flush=True)
 
@@ -101,7 +109,7 @@ def limite(dest):
     fichero = dest / "termino.geojson"
     if fichero.exists():
         return
-    q = urllib.parse.urlencode({"f": "json", "nationalcode": "34040707040", "limit": 5})
+    q = urllib.parse.urlencode({"f": "json", "nationalcode": marco.DATOS["national_code"], "limit": 5})
     d = json.loads(pide(f"{ADMIN}/administrativeunit/items?{q}"))
     fichero.write_text(json.dumps(d))
     print("término", len(d["features"]), flush=True)
@@ -143,12 +151,14 @@ def rasters(dest, hilos):
 
 
 def main():
-    dest = Path(sys.argv[1])
+    dest = Path(sys.argv[2])
     dest.mkdir(parents=True, exist_ok=True)
     zips(dest)
     limite(dest)
     with ThreadPoolExecutor(4) as hilos:
-        list(hilos.map(lambda t: capa(dest, *t), [(n, z, c) for z, c in CAJAS.items() for n in CAPAS]))
+        for zona, caja in CAJAS.items():
+            for nombre in CAPAS:
+                capa(dest, hilos, nombre, zona, caja)
         rasters(dest, hilos)
 
 

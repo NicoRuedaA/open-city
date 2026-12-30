@@ -81,7 +81,7 @@ def privadas(datos):
     con_portal = {p[3] for p in datos["portales"]}
     dentro, fuera = [], []
     for ref, g in datos["parcelas"]:
-        rustica = ref.startswith("07")
+        rustica = marco.rustica(ref)
         hecho = casas.get(ref, 0.0)
         largo = g.minimum_rotated_rectangle
         lados = shapely.get_coordinates(largo)
@@ -212,7 +212,9 @@ def empalma(l):
 
 
 def quita_plaza(calles):
-    """Corta lo que entra en la plaza dibujada a mano."""
+    """Corta lo que entra en la plaza dibujada a mano, si la hay."""
+    if marco.PLAZA is None:
+        return calles
     caja = shapely.box(*marco.PLAZA).buffer(0.0)
     fuera = []
     for c in calles:
@@ -230,7 +232,7 @@ def todas(datos, zona, puentes=None):
     ign = datos["ign"]
     calles = quita_plaza(lee(ign, zona))
     dentro, publicas = privadas(datos)
-    urbanas = [g for r, g in dentro if not r.startswith("07")]
+    urbanas = [g for r, g in dentro if not marco.rustica(r)]
     # Es calle de pueblo o ciudad si tiene parcelas urbanas cerca a los dos lados o casas a uno.
     arbol = shapely.STRtree(urbanas)
     lineas = np.array([c.linea for c in calles])

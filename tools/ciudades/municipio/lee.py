@@ -1,7 +1,7 @@
 """Lee los GML del Catastro y las capas del IGN y los deja, ya en coordenadas del juego, en un fichero
 de trabajo rápido de abrir.
 
-    python -I lee.py CARPETA_DATOS SALIDA.pickle
+    python -I lee.py CIUDAD CARPETA_DATOS SALIDA.pickle
 """
 import json
 import pickle
@@ -16,7 +16,10 @@ from pyproj import Transformer
 sys.path.insert(0, str(Path(__file__).parent))
 import marco  # noqa: E402
 
-UTM = Transformer.from_crs(4326, 25831, always_xy=True)
+UTM = Transformer.from_crs(4326, marco.EPSG, always_xy=True)
+
+
+CODIGO = marco.DATOS["cadastre"]
 
 
 def sufijo(e):
@@ -63,9 +66,9 @@ def poligono(e):
 
 
 def catastro(datos):
-    bu = datos / "A.ES.SDGC.BU.07040"
+    bu = datos / f"A.ES.SDGC.BU.{CODIGO}"
     casas = {}
-    for e in objetos(bu / "A.ES.SDGC.BU.07040.building.gml", "Building"):
+    for e in objetos(bu / f"A.ES.SDGC.BU.{CODIGO}.building.gml", "Building"):
         ref = primero(e, "localId")
         uso = next((x.text for x in e.iter("{*}currentUse") if x.text), "") or ""
         ini = primero(e, "beginning")
@@ -76,27 +79,27 @@ def catastro(datos):
                           "viviendas": int(primero(e, "numberOfDwellings") or 0), "g": g}
     print("edificios", len(casas), flush=True)
     partes = []
-    for e in objetos(bu / "A.ES.SDGC.BU.07040.buildingpart.gml", "BuildingPart"):
+    for e in objetos(bu / f"A.ES.SDGC.BU.{CODIGO}.buildingpart.gml", "BuildingPart"):
         ref = primero(e, "localId")
         g = poligono(e)
         if g is not None and not g.is_empty:
             partes.append((ref.split("_")[0], int(primero(e, "numberOfFloorsAboveGround") or 0), g))
     print("partes", len(partes), flush=True)
     piscinas = []
-    for e in objetos(bu / "A.ES.SDGC.BU.07040.otherconstruction.gml", "OtherConstruction"):
+    for e in objetos(bu / f"A.ES.SDGC.BU.{CODIGO}.otherconstruction.gml", "OtherConstruction"):
         g = poligono(e)
         if g is not None and not g.is_empty:
             piscinas.append(((primero(e, "constructionNature") or ""), g))
     print("piscinas", len(piscinas), flush=True)
     parcelas = []
-    for e in objetos(datos / "A.ES.SDGC.CP.07040/A.ES.SDGC.CP.07040.cadastralparcel.gml", "CadastralParcel"):
+    for e in objetos(datos / f"A.ES.SDGC.CP.{CODIGO}/A.ES.SDGC.CP.{CODIGO}.cadastralparcel.gml", "CadastralParcel"):
         g = poligono(e)
         if g is not None and not g.is_empty:
             parcelas.append((primero(e, "localId") or primero(e, "nationalCadastralReference"), g))
     print("parcelas", len(parcelas), flush=True)
     portales, vias = [], {}
     clave = "{http://www.w3.org/1999/xlink}href"
-    for e in objetos(datos / "A.ES.SDGC.AD.07040/A.ES.SDGC.AD.07040.gml", "Address", "ThoroughfareName"):
+    for e in objetos(datos / f"A.ES.SDGC.AD.{CODIGO}/A.ES.SDGC.AD.{CODIGO}.gml", "Address", "ThoroughfareName"):
         if sufijo(e) == "ThoroughfareName":
             vias[next(v for k, v in e.attrib.items() if k.endswith("}id")).split(".TN.")[-1]] = primero(e, "text")
             continue
@@ -118,15 +121,15 @@ def geometria(g):
 
 def ign(datos):
     salida = {}
-    for f in sorted([*datos.glob("*_palma.geojson"), *datos.glob("*_cabrera.geojson")]):
+    for f in sorted(f for z in marco.ZONAS for f in datos.glob(f"*_{z}.geojson")):
         clase, zona = f.stem.rsplit("_", 1)
         lista = salida.setdefault(clase, [])
         for o in json.loads(f.read_text())["features"]:
             if not o.get("geometry"):
                 continue
             g = geometria(o["geometry"])
-            # El sur de Mallorca (Llucmajor) caería encima de Cabrera, que va corrida hasta allí.
-            if zona == "palma" and not g.is_empty and g.bounds[3] > marco.CORTE:
+            # Lo que hay al sur del término caería encima de la isla lejana, que va corrida hasta allí.
+            if zona == next(iter(marco.ZONAS)) and not g.is_empty and g.bounds[3] > marco.CORTE:
                 g = shapely.clip_by_rect(g if g.is_valid else shapely.make_valid(g), -1e6, -1e6, 1e6, marco.CORTE)
             if not g.is_empty:
                 lista.append((o["id"], o["properties"], g))
@@ -136,7 +139,7 @@ def ign(datos):
 
 
 def main():
-    datos, destino = Path(sys.argv[1]), Path(sys.argv[2])
+    datos, destino = Path(sys.argv[2]), Path(sys.argv[3])
     todo = catastro(datos) | {"ign": ign(datos)}
     with destino.open("wb") as f:
         pickle.dump(todo, f, protocol=5)

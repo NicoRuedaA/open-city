@@ -8,11 +8,11 @@ from pyproj import Transformer
 
 import marco
 
-GEO = Transformer.from_crs(25831, 4326, always_xy=True)
+GEO = Transformer.from_crs(marco.EPSG, 4326, always_xy=True)
 HUSO30 = Transformer.from_crs(4326, 25830, always_xy=True)
 PASO = 0.02
-# De cada zona de descarga.py: esquina (longitud y latitud) y cuántos cuadros hay hacia el este y hacia el norte.
-ZONAS = {"palma": (2.50, 39.44, 20, 13), "cabrera": (2.89, 39.10, 6, 7)}
+# De cada zona: esquina (longitud y latitud) y cuántos cuadros hay, como mucho, hacia el este y hacia el norte.
+ZONAS = {n: (a, b, round((c - a) / PASO + 0.5), round((d - b) / PASO + 0.5)) for n, (a, b, c, d) in marco.ZONAS.items()}
 
 
 @lru_cache(maxsize=24)

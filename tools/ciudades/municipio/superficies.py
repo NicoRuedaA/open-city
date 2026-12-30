@@ -86,11 +86,11 @@ def globales(calles, dentro, casas, tableros=None):
         calzada = calzada.difference(tableros)
     casa = shapely.union_all([c["g"] for c in casas])
     calzada = solo(calzada.difference(casa.buffer(0.9, join_style="mitre", mitre_limit=2)))
-    caja = shapely.box(*marco.PLAZA)
-    calzada = solo(shapely.simplify(calzada, 0.08).difference(caja))
+    calzada = shapely.simplify(calzada, 0.08)
+    calzada = solo(calzada.difference(shapely.box(*marco.PLAZA)) if marco.PLAZA else calzada)
     estrechas = shapely.union_all([cinta(c, 1.0) for c in calles if c.asfalto and c.urbana and not c.coches])
     caminos = shapely.union_all([cinta(c) for c in calles if not c.asfalto])
-    urbano = shapely.union_all([g for r, g in dentro if not r.startswith("07")])
+    urbano = shapely.union_all([g for r, g in dentro if not marco.rustica(r)])
     # Lo que rodean las parcelas urbanas también es ciudad, aunque no sea parcela.
     ciudad = urbano.buffer(45, quad_segs=2).buffer(-42, quad_segs=2)
     return {"calzada": calzada, "estrechas": solo(estrechas), "caminos": solo(caminos), "urbano": solo(urbano), "ciudad": solo(ciudad), "casa": solo(casa)}

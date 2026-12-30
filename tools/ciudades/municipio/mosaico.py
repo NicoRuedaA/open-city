@@ -1,9 +1,10 @@
 """Junta las imágenes de alturas y vegetación en dos rejillas de 2 m con las coordenadas del juego.
 
-    python -I mosaico.py CARPETA_DATOS CARPETA_TRABAJO
+    python -I mosaico.py CIUDAD CARPETA_DATOS CARPETA_TRABAJO
 
 El servicio del IGN da las alturas redondeadas al metro. Aquí se busca la superficie más suave que
-redondeada da lo mismo: en ningún punto se separa más de medio metro de lo publicado.
+redondeada da lo mismo, y al final se redondean los bordes: en llano se queda a menos de medio metro de lo
+publicado, y en los cortados casi verticales puede separarse varios.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -14,11 +15,12 @@ from scipy.ndimage import gaussian_filter
 
 sys.path.insert(0, str(Path(__file__).parent))
 import alturas  # noqa: E402
+import marco  # noqa: E402
 
 CELDA = 2.0
 TESELA = 256.0
 # Teselas que cubre la rejilla: x0, z0, x1, z1 (sin incluir las últimas).
-TESELAS = (-38, -47, 58, 70)
+TESELAS = marco.TESELAS
 X0, Z0 = TESELAS[0] * TESELA, TESELAS[1] * TESELA
 COLS = int((TESELAS[2] - TESELAS[0]) * TESELA / CELDA) + 1
 FILAS = int((TESELAS[3] - TESELAS[1]) * TESELA / CELDA) + 1
@@ -47,7 +49,7 @@ def suaviza(q):
 
 
 def main():
-    datos, trabajo = Path(sys.argv[1]), Path(sys.argv[2])
+    datos, trabajo = Path(sys.argv[2]), Path(sys.argv[3])
     trabajo.mkdir(exist_ok=True)
     q = np.zeros((FILAS, COLS), np.int16)
     v = np.zeros((FILAS, COLS), np.uint8)

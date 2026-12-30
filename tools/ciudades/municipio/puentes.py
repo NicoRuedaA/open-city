@@ -43,7 +43,8 @@ RELLENO = (90.319, 1.458)
 def perfiles(datos, capa):
     """{identificador: [(eje en el plano, metros desde el principio, altura)]}."""
     salida = {}
-    for o in json.loads((datos / f"{capa}_palma.geojson").read_text())["features"]:
+    # La primera zona es la del término; en una isla lejana no se buscan puentes.
+    for o in json.loads((datos / f"{capa}_{next(iter(marco.ZONAS))}.geojson").read_text())["features"]:
         for g in shapely.get_parts(shapely.from_geojson(json.dumps(o["geometry"]))):
             c = shapely.get_coordinates(g, include_z=True)
             vale = np.isfinite(c[:, 2]) & ~np.isclose(c[:, 2], RELLENO[0]) & ~np.isclose(c[:, 2], RELLENO[1])
@@ -745,7 +746,7 @@ def escribe(lista):
 
 def pasos(obra, suelo):
     """Los túneles, como los pasos inferiores hechos a mano (`city_proto::underpass`), para `tuneles.toml`."""
-    s = ["# Túneles del municipio. Los escribe tools/ciudades/palma/genera.py: no se edita a mano.\n"]
+    s = ["# Túneles del municipio. Los escribe tools/ciudades/municipio/genera.py: no se edita a mano.\n"]
     for n, (c, v, (a, b, c0, c1)) in enumerate(obra.tuneles):
         corre, medio = (c.der - c.izq) / 2, (c.izq + c.der) / 2 + 1.2
 

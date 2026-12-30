@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))  # con -I Python no mira en la carpeta del guion
+sys.path[:0] = [str(HERE), str(HERE.parent)]  # con -I Python no mira en la carpeta del guion; glb.py es de todas
 
 import contourpy
 import mapbox_earcut as earcut

@@ -1,4 +1,4 @@
-# Túneles del municipio. Los escribe tools/ciudades/palma/genera.py: no se edita a mano.
+# Túneles del municipio. Los escribe tools/ciudades/municipio/genera.py: no se edita a mano.
 
 [[underpass]]
 name = "túnel 1"

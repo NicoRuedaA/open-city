@@ -1,6 +1,6 @@
-"""Escribe el municipio de Palma para el juego (`ciudades/palma/territorio/` y `relief.toml`).
+"""Escribe el municipio de una ciudad para el juego (`ciudades/<ciudad>/territorio/`).
 
-    python -I genera.py CARPETA_DATOS CARPETA_TRABAJO CIUDAD [--repite] [--hilos N] [--solo x0,z0,x1,z1]
+    python -I genera.py CIUDAD CARPETA_DATOS CARPETA_TRABAJO DESTINO [--repite] [--hilos N] [--solo x0,z0,x1,z1]
 
 Antes: descarga.py, lee.py y mosaico.py. Mismos datos, mismo resultado. Cómo funciona: LEEME.md.
 """
@@ -37,16 +37,12 @@ import superficies as sup  # noqa: E402
 import tesela  # noqa: E402
 
 T = sup.TESELA
-LA_PLAZA = (1, 0)
+LA_PLAZA = marco.LA_PLAZA
 # Teselas por fichero, en cada sentido.
 REGION = 8
 # Paso del relieve lejano (m).
 LEJOS = 32
 HILOS = int(sys.argv[sys.argv.index("--hilos") + 1]) if "--hilos" in sys.argv else max(1, (os.cpu_count() or 4) - 2)
-
-# El casco antiguo, dentro de les Avingudes (E, N).
-CASCO = [(469560, 4381010), (470010, 4380960), (470330, 4380690), (470760, 4380250), (470960, 4379900), (470860, 4379560), (470200, 4379540),
-         (469700, 4379700), (469420, 4379900), (469330, 4380400), (469430, 4380800)]
 
 E = {}  # lo que comparten los procesos
 
@@ -86,9 +82,8 @@ def patio(ref, g, suyas):
 
 def prepara(datos, ign_dir, trabajo):
     t = time.time()
-    # La isla de Mallorca y las de Cabrera.
     zona = datos["ign"]["termino"]
-    casco = shapely.Polygon(marco.al_juego(np.array(CASCO, float)))
+    casco = shapely.Polygon(marco.al_juego(np.array(marco.CASCO, float))) if marco.CASCO else shapely.Polygon()
     # El relieve con los puentes abiertos: el del IGN los tapa.
     suelo = np.load(trabajo / "suelo.npy")
     trenes = [vias.Calle(f"{i}/{k}", shapely.simplify(l, 0.15), "tren", False, "", 1, False, izq=1.9, der=1.9)
@@ -139,7 +134,7 @@ def prepara(datos, ign_dir, trabajo):
     puertos = [g_ for _, _, g_ in ign.get("portarea", ())]
     pistas += [(sup.VIA, l.buffer(1.7, cap_style="flat")) for l in obra.vias]
     cubierta = [(int(str(p["landcoverobservation_class"]).split("/")[-1]), g_ if g_.is_valid else shapely.make_valid(g_)) for _, p, g_ in ign.get("landcoverunit", ())]
-    parcelas = [(patio(r, g_, por_ref.get(r, [])), g_) for r, g_ in dentro if not r.startswith("07")]
+    parcelas = [(patio(r, g_, por_ref.get(r, [])), g_) for r, g_ in dentro if not marco.rustica(r)]
     E.update(
         zona=zona, calles=c, sitios=sitios, casas=k, bases=bases, obra=obra, puentes=obra.sitios,
         t_tableros=en_teselas([a.placa for a in obra.altas], [a.placa for a in obra.altas]),
@@ -151,13 +146,13 @@ def prepara(datos, ign_dir, trabajo):
         t_marcas=en_teselas(marcas, marcas),
         t_cubierta=en_teselas(cubierta, [q[1] for q in cubierta]),
         t_parcelas=en_teselas(parcelas, [q[1] for q in parcelas]),
-        t_rusticas=en_teselas([q for q in dentro if q[0].startswith("07")], [q[1] for q in dentro if q[0].startswith("07")]),
+        t_rusticas=en_teselas([q for q in dentro if marco.rustica(q[0])], [q[1] for q in dentro if marco.rustica(q[0])]),
         t_pistas=en_teselas(pistas, [q[1] for q in pistas]),
         t_puertos=en_teselas(puertos, puertos),
         t_piscinas=en_teselas([q[1] for q in datos["piscinas"]], [q[1] for q in datos["piscinas"]]),
     )
     E["t_casas"], E["t_cosas"], E["t_vueltas"], E["t_portales"] = {}, {}, {}, {}
-    for q in k:
+    for q in (q for q in k if not q["aparte"]):
         E["t_casas"].setdefault((q["modulo"][0] // 16, q["modulo"][1] // 16), []).append(q)
     for q in cosas:
         E["t_cosas"].setdefault((int(q[1] // T), int(q[2] // T)), []).append(q)
@@ -173,15 +168,18 @@ def prepara(datos, ign_dir, trabajo):
 
 
 def plaza(ciudad):
-    """Calles y parcelas de la plaza dibujada a mano: su suelo también sigue el relieve."""
-    mapa = tomllib.loads((ciudad / "streets/d1_0.toml").read_text())
+    """Calles y parcelas de la plaza dibujada a mano, si la hay: su suelo también sigue el relieve."""
+    if not LA_PLAZA:
+        return [], []
+    nombre = "d{}_{}".format(*LA_PLAZA)
+    mapa = tomllib.loads((ciudad / f"streets/{nombre}.toml").read_text())
     nudo = {n["id"]: n["at"] for n in mapa["node"]}
     lineas = [(shapely.LineString([nudo[i] for i in c["through"]]), 9.0, True) for c in mapa["street"]]
     bases = []
-    for f in sorted((ciudad / "parcels").glob("d1_0_*/manifest.toml")):
+    for f in sorted((ciudad / "parcels").glob(f"{nombre}_*/manifest.toml")):
         m = tomllib.loads(f.read_text())
         lado = int(m["size"].split("x")[0])
-        x, z = 256 + 16 * m["module"][0], 16 * m["module"][1]
+        x, z = marco.PLAZA[0] + 16 * m["module"][0], marco.PLAZA[1] + 16 * m["module"][1]
         bases.append(shapely.box(x - 1, z - 1, x + lado + 1, z + lado + 1))
     return lineas, bases
 
@@ -193,7 +191,7 @@ def uno(q):
     cs = [(c.linea, max(c.izq, c.der) + (2.5 if c.urbana else 0.5), c.coches, [tuple(np.round(p, 1)) in E["puntas"] for p in (c.linea.coords[0], c.linea.coords[-1])])
           for c in cerca.values() if c.asfalto and not c.alto and not c.tunel]
     bs = E["t_bases"].get(q, [])
-    if abs(q[0] - LA_PLAZA[0]) <= 1 and abs(q[1] - LA_PLAZA[1]) <= 1:
+    if LA_PLAZA and abs(q[0] - LA_PLAZA[0]) <= 1 and abs(q[1] - LA_PLAZA[1]) <= 1:
         cs, bs = cs + E["plaza"][0], bs + E["plaza"][1]
     if not cs and not bs:
         return q, real.astype(np.float32)
@@ -284,6 +282,11 @@ def dos(q):
         arbolado = tesela.arboles(t, capas, E["vegetacion"])
         cosas = [c for c in E["t_cosas"].get(q, [])]
         paredes = tesela.muros(t, capas, caja)
+        aparte = [c["g"] for c in huellas if c["aparte"]]
+        if aparte:
+            # El láser toma por copas el borde de una torre alta.
+            aparte = shapely.union_all(aparte).buffer(5)
+            arbolado = [a for a in arbolado if not shapely.contains_xy(aparte, a[0] + q[0] * T, a[1] + q[1] * T)]
         encima = E["t_tableros"].get(q)
         if encima:
             # Nada que asome por un tablero.
@@ -381,7 +384,7 @@ def lejos():
 
 def main():
     faulthandler.register(signal.SIGUSR1)
-    datos_dir, trabajo, ciudad = (Path(a) for a in sys.argv[1:4])
+    datos_dir, trabajo, ciudad = (Path(a) for a in sys.argv[2:5])
     repite = "--repite" in sys.argv
     solo = tuple(int(v) for v in sys.argv[sys.argv.index("--solo") + 1].split(",")) if "--solo" in sys.argv else None
     destino = ciudad / "territorio"
@@ -454,11 +457,14 @@ def main():
     (destino / "tuneles.toml").write_text(puentes.pasos(E["obra"], h))
     print(f"tableros: {len(tableros)}, pilas: {sum(len(q['pilas']) for q in tableros)}, túneles: {len(E['obra'].tuneles)}", flush=True)
     print(f"viario: {n} tramos, {nudos} nudos, {luces} con semáforo", flush=True)
+    if not LA_PLAZA:
+        dice(f"escrito en {destino}", t)
+        return
     i, j = int((LA_PLAZA[1] * T - mosaico.Z0) / 2), int((LA_PLAZA[0] * T - mosaico.X0) / 2)
     filas = ",\n".join("    [" + ", ".join(f"{v:.2f}" for v in f) + "]" for f in h[i : i + 129, j : j + 129])
     (destino / "relief.toml").write_text(
-        "# Altura del suelo de la Plaça d'Espanya (docs/CIUDADES.md, apartado 3). Escrito por\n"
-        "# tools/ciudades/palma/genera.py a partir del MDT de 2 m del IGN (CC BY 4.0 scne.es): no se edita a mano.\n"
+        f"# Altura del suelo de {marco.NOMBRE_PLAZA} (docs/CIUDADES.md, apartado 3). Escrito por\n"
+        "# tools/ciudades/municipio/genera.py a partir del MDT de 2 m del IGN (CC BY 4.0 scne.es): no se edita a mano.\n"
         "# El resto del municipio lleva el suyo en territorio/.\n\n"
         f"at = [{LA_PLAZA[0] * T:.1f}, {LA_PLAZA[1] * T:.1f}]\ncell = 2.0\nheights = [\n{filas},\n]\n")
     dice(f"escrito en {destino}", t)

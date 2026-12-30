@@ -230,8 +230,10 @@ class Scene:
                 attr["TEXCOORD_0"] = put(u.astype(np.float32), "VEC2", 5126, 34962)
             small = len(p) < 65535
             idx = put(i.astype(np.uint16 if small else np.uint32), "SCALAR", 5123 if small else 5125, 34963)
-            meshes.append({"name": f"{cell} {material}", "primitives": [{"attributes": attr, "indices": idx, "material": used.index(material)}]})
-            nodes.append({"name": f"{cell} {material}", "mesh": len(meshes) - 1})
+            # Un trozo que diga su tamaño («remates@pequeno») lo lleva al final, que es donde lo mira el juego.
+            name = f"{material} {cell}" if "@" in str(cell) else f"{cell} {material}"
+            meshes.append({"name": name, "primitives": [{"attributes": attr, "indices": idx, "material": used.index(material)}]})
+            nodes.append({"name": name, "mesh": len(meshes) - 1})
             tris += len(i) // 3
         g = {"asset": {"version": "2.0", "generator": "Open City tools/ciudades/santander"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes, "materials": mats, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
         if any("extensions" in m for m in mats):
