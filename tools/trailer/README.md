@@ -19,9 +19,10 @@ tools/trailer/monta.py <carpeta> --letra Anton-Regular.ttf   # monta trailer-hor
 
 El modo de grabación está en `crates/city_app/src/film.rs` (`OC_RODAJE`).
 
-El coche del tráiler es el BMW de `coches/listos/`, que **es de un juego comercial**, igual que su dibujo. La
-matrícula (6767 SVN) es inventada y va en su `atlas.ktx2`; `convierte.py` vuelve a poner la original, guardada en
-`atlas-matricula-original.ktx2`. Para una versión sin esos coches, graba con `rueda.py --coches-propios`.
+El coche del tráiler es el BMW M3 GTR de Cdevida (`coches/listos/bmw_m3_gtr`), con licencia CC BY 4.0: al publicar el
+vídeo hay que citar al autor. El plano `pizza` usa todavía el Aspire de reparto, que **es de un juego comercial**, no está
+en git y no tiene sustituto. Las patrullas de ese juego también salen si están en el ordenador donde se graba. Para una
+versión sin ningún modelo de `coches/listos/`, graba con `rueda.py --coches-propios`.
 
 Las persecuciones salen distintas en cada toma. Si se vuelven a grabar, hay que mirar el vídeo y elegir
 otra vez qué tramo entra (`CUTS`, en `monta.py`).

@@ -163,8 +163,8 @@ Dice qué le falta a cada coche, si se puede repartir y qué coches tiene cada g
 | Quiero… | Orden |
 | :--- | :--- |
 | Verlo y conducirlo ya, sin el juego | `coches/abrir.sh` |
-| Verlo en el juego, conducido solo | `OC_DRIVE_DEMO=1 OC_DEMO_CAR=furgo_vieja cargo run --release -p city_app` (tiene que estar circulando) |
-| Fotos y prueba de cada coche | `OC_PRUEBA=coches`: aparca cada uno, lo fotografía, se sube, lo conduce y se baja. Deja `logs/coche-*.png` y `logs/coches.txt`. Con `OC_HORA=23`, fotos de noche. `OC_PRUEBA_CASOS=seat_ibiza,skyline` elige cuáles; si no, todos |
+| Verlo en el juego, conducido solo | `OC_DRIVE_DEMO=1 OC_DEMO_CAR=furgo_vieja cargo run --release -p city_app` (sale seguro, aunque sea raro) |
+| Fotos y prueba de cada coche | `OC_PRUEBA=coches`: aparca cada uno, lo fotografía, se sube, lo conduce y se baja. Deja `logs/coche-*.png` y `logs/coches.txt`. Con `OC_HORA=23`, fotos de noche. `OC_PRUEBA_CASOS=seat_ibiza,nissan_skyline_r34` elige cuáles; si no, todos |
 | Repetir el mismo reparto | `OC_SORTEO=7`: sin esto, cada vez que se abre el juego salen modelos distintos |
 | Que toda la policía lleve el mío | `OC_POLICIA_MODELO=mi_patrulla` |
 | Comparar con los del juego | `OC_SIN_MODELOS=1` |

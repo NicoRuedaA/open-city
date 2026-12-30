@@ -8,7 +8,7 @@ Un modelo cualquiera (`.glb` o `.blend`), con las ruedas sueltas:
 Los remasterizados de `MW-Coches-Blender`:
 
     blender -b --factory-startup --python-exit-code 1 --python tools/convierte.py \
-        -- <carpeta Remasterizados> listos [bmw skyline aspire pizza]
+        -- <carpeta Remasterizados> listos [pizza patrulla …]
 
 Para rehacer en los ya convertidos solo lo que se ve a media distancia y de lejos:
 
@@ -55,10 +55,6 @@ RUEDA = ((600, 900), (270, 450))
 MEDIA = 20_000
 MID = {"pintura": 0.25, "resto": 0.18, "calcas": 0.5, "vidrio": 0.4, "faros": 0.12, "pilotos": 0.3}
 CARS = {
-    "bmw": dict(src="BMW-M3-GTR_BMWM3GTRH/BMWM3GTRH.glb", wheel="Wheel_front_right", scale=1.0, paint="tal cual"),
-    "skyline": dict(src="Nissan-Skyline-R34_SKYLINER34F/SKYLINER34F.glb", wheel="Wheel_front_right", scale=1.0, paint=None),
-    # El Aspire azul no trae las ruedas aparte: se saca del de las pizzas.
-    "aspire": dict(src="Pizza-Aspire_TRAFPIZZA/TRAFPIZZA.glb", wheel="Wheel_axle1_right", scale=1.06, paint="gris", sign=False),
     "pizza": dict(src="Pizza-Aspire_TRAFPIZZA/TRAFPIZZA.glb", wheel="Wheel_axle1_right", scale=1.06, paint="gris"),
     # Flota remasterizada de la Policía Nacional (Palma / España).
     "patrulla": dict(src="Policia-patrulla_COPMIDSIZE/COPMIDSIZE-ligero.glb", paint_src="Policia-patrulla_COPMIDSIZE/textures/COPMIDSIZE_SKIN1.png", wheel="front_right", scale=0.92, paint="tal cual"),
@@ -678,12 +674,6 @@ def convert(name, cfg, src, out):
             if not sel.any() or mat.name.startswith(SKIP):
                 continue
             kind = own_piece_of(mat.name) if own else piece_of(mat.name)
-            if cfg.get("sign") is False:
-                if mat.name.startswith("BADGING"):
-                    continue
-                if mat.name.startswith("WINDOW_MASK"):
-                    # El cartel del techo y la antena, trozos sueltos que asoman.
-                    sel[sel] = ~tall_islands(pos[sel], GROUND_Y + 1.47 * k)
             d = describe(mat)
             t, wide = wrap(uv[sel])
             if wheel and kind in ("pintura", "vidrio"):
@@ -793,23 +783,6 @@ def opaque(img, t):
     x = (mid[:, 0] * (px.shape[1] - 1)).astype(int)
     y = (mid[:, 1] * (px.shape[0] - 1)).astype(int)
     return px[y, x, 3] > 0.5
-
-
-def tall_islands(pos, limit):
-    """Marca los triángulos de los trozos sueltos que pasan de `limit` de alto."""
-    _, idx = np.unique(np.round(pos.reshape(-1, 3), 3), axis=0, return_inverse=True)
-    tris = idx.reshape(-1, 3)
-    label = np.arange(tris.max() + 1)
-    while True:
-        low = label[tris].min(axis=1)
-        new = label.copy()
-        np.minimum.at(new, tris.ravel(), np.repeat(low, 3))
-        if (new == label).all():
-            break
-        label = new
-    top = np.full(len(label), -9.0)
-    np.maximum.at(top, label[tris].ravel(), pos.reshape(-1, 3)[:, 1])
-    return top[label[tris[:, 0]]] > limit
 
 
 def again_from_afar(folder):

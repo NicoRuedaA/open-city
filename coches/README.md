@@ -69,7 +69,7 @@ El juego los lee al abrirse: si lo tienes abierto, ciérralo y vuelve a abrirlo.
 
 Lo que había antes queda en `copias/<coche>/<fecha>/`. Para volver atrás, copia esos archivos a `listos/<coche>/`. Si algo falla a medias, el coche sigue como estaba.
 
-En `aspire`, `bmw`, `skyline`, `pizza` y las seis `patrulla`, no cambies el nombre de las piezas ni de los materiales: el conversor las reconoce por él.
+En `pizza` y las seis `patrulla`, no cambies el nombre de las piezas ni de los materiales: el conversor las reconoce por él.
 
 ## Añadir un coche nuevo
 
@@ -95,7 +95,7 @@ Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, gu
 | `efectos/` | Cómo suena un coche, el humo de las ruedas, y las llamas y estelas del nitro | Sí |
 | `src/`, `tests/` | Car-editor y sus pruebas | Sí |
 
-`modelos/*/1_original` comparte espacio en disco con la biblioteca `coches-open-city`: no ocupa el doble, y borrar una de las dos no afecta a la otra. **No los edites encima**: trabaja siempre sobre `2_aligerado`. Los originales de los diez coches que se citan más arriba son copias de los de `Downloads/MW-Coches-Blender`.
+`modelos/*/1_original` comparte espacio en disco con la biblioteca `coches-open-city`: no ocupa el doble, y borrar una de las dos no afecta a la otra. **No los edites encima**: trabaja siempre sobre `2_aligerado`. Los originales de los siete coches que se citan más arriba son copias de los de `Downloads/MW-Coches-Blender`.
 
 ## Pendiente
 

@@ -59,7 +59,7 @@ fn first(garage: Res<Garage>, mut orders: MessageWriter<Order>) {
     info!("{} coches", garage.cars.len());
     let last = std::fs::read_to_string(last_file()).ok().and_then(|id| garage.find(id.trim()));
     if !garage.cars.is_empty() {
-        orders.write(Order::Pick(last.or(garage.find("skyline")).unwrap_or(0)));
+        orders.write(Order::Pick(last.or(garage.find("nissan_skyline_r34")).unwrap_or(0)));
     }
 }
 
