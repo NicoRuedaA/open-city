@@ -5,7 +5,7 @@ Los distritos 0, 1 y 2: 768 × 256 m, del Ayuntamiento a Pancho Cossío, más el
 ## Licencias y atribución
 Al usar o cambiar esta ciudad hay que mantener este texto:
 
-> © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0)
+> © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25, MDSnE2,5 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0)
 
 | Qué | Licencia |
 | :--- | :--- |

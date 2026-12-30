@@ -19,6 +19,7 @@ El borde corta tres edificios: del teatro Romea queda dentro el 30 % de la plant
 | Iglesias de San Bartolomé y San Lorenzo | [murcia-3d](https://github.com/Fedeparg/murcia-3d), de Fedeparg (Unlicense), en `.glb` exportados por su autor |
 | Planta, pisos y año de las nueve casas en las que se entra | Catastro INSPIRE BU (D. G. del Catastro, CC BY 4.0). El interior y la fachada los inventa el juego |
 | Calles, aceras, dibujo del suelo, río y sitio de los árboles | Trazados sobre la foto aérea oficial (PNOA, CC-BY 4.0 scne.es). La foto no se guarda aquí; `pnoa.py` la baja |
+| Alto de las casas | Medido con láser: MDSnE 2,5 m (IGN, CC-BY 4.0 scne.es), en las 81 en las que no cuadraba con las plantas del Catastro |
 | Altura del suelo | Modelo Digital del Terreno de 5 m (MDT05, IGN, CC-BY 4.0 scne.es) |
 | Nombres de las calles | CartoCiudad (CC-BY 4.0 scne.es) |
 | Piedra, ladrillo, teja y revoco | Fotos de Poly Haven (CC0), las que ya usa murcia3d |
@@ -35,11 +36,12 @@ murcia3d mide desde lon −1,1285, lat 37,9838, con x al este y z al sur. Para p
 - Quedan a nivel las nueve casas en las que se entra, la Catedral, las dos iglesias, las fuentes, el ático y el embarcadero (`flats`).
 - El agua va 3,2 m por debajo del embarcadero, para que su escalera se pueda subir. El río de verdad queda unos 6 m por debajo de la calle.
 - `levanta.py` sube los modelos, que murcia3d hace sobre un suelo llano: cada punto sube lo que el suelo de debajo. Los muros se entierran 15 cm.
+- `catedral.py` corrige la Catedral, que `levanta.py` deja con las alturas de murcia3d: baja las naves y el crucero unos 3 m, sube 3 m la capilla de los Vélez y cambia la cúpula redonda de detrás de la fachada (26 m) por el tambor octogonal de verdad (33 m). La torre y la fachada no se tocan. Las alturas se midieron con `reconstructor/` sobre el modelo de edificios del IGN.
 
 ## Rehacer la ciudad
 Hacen falta Node, Chromium, `playwright-core` instalado en la carpeta desde la que se lanza, KTX-Software (`OC_KTX_BIN`), ffmpeg con las letras Noto, y Python con shapely, pyproj, httpx, lxml, pillow, numpy y scipy. `$M` es la copia de murcia3d, `$S` una carpeta de salida y `$C`, `ciudades/murcia`.
 
-1. Montar la ciudad real de murcia3d, como dice su README (`mapbuilder/build_city.py build`). Sin eso sale su ciudad de muestra.
+1. Montar la ciudad real de murcia3d, como dice su README (`mapbuilder/build_city.py build`). Sin eso sale su ciudad de muestra. Antes, `python3 alturas.py $M/data/raw/heights.json.gz $S/plantas.json $S/laser medidas.json.gz` y poner `medidas.json.gz` en lugar del original, para que las casas tengan el alto medido; `casas.py` sigue usando el original.
 2. Copiar `exporta.ts` en `$M/game/src/`, dejar a la vista el interior de la Catedral con `sed -i 's/^function cathedral(b/export &/' $M/game/src/interiors.ts` y crear `$M/game/exporta.html`:
    ```html
    <!doctype html><meta charset="utf-8">
@@ -49,7 +51,7 @@ Hacen falta Node, Chromium, `playwright-core` instalado en la carpeta desde la q
 4. `python3 casas.py $M/data/raw/heights.json.gz $S/plantas.json $S/monumentos.json $C $M/game/public/quitar.json` hace las nueve casas y apunta en `quitar.json` las que el paso 3 no tiene que dibujar. Si `quitar.json` cambia, hay que repetir el paso 3. `monumentos.json` viene con los `.glb` de Fedeparg. Para cambiar una casa se edita su lista, `HOUSES`: tiene que caber en 32 × 32 m sin pisar los módulos 0 y 8 del distrito, no pasar de 512 piezas (unos 1.250 m² construidos), dar a sitio libre por el lado de `facing` y tener dentro un tramo recto de 8,3 × 1,2 m para la escalera.
 5. Pasar las imágenes: `python3 texturas.py $S/tex $C/models/tex`.
 6. `python3 rotulos.py $S/rotulos` y `python3 texturas.py $S/rotulos $C/signs`: los letreros en castellano de las casas en las que se entra.
-7. En este orden: `traza.py $S/plantas.json $C` (calles, suelos, paseos y mobiliario de los tres cuadrados nuevos), `suelo.py $S/mdt05.asc $S/monumentos.json $C` (el terreno; el `.asc` es el recorte del MDT05 en EPSG:25830, del servicio WCS del IGN), `levanta.py $S $C` (copia los `.glb` a `$C/models/` ya apoyados en él), `choques.py $S/plantas.json $S/salas.json $C $S/monumentos.json` (paredes e iglesias), `piezas.py $S/salas.json $C/scenery/d1_0.toml` (Glorieta, embarcadero y salas) y `mapa.py $S/plantas.json $C` (minimapa).
+7. En este orden: `traza.py $S/plantas.json $C` (calles, suelos, paseos y mobiliario de los tres cuadrados nuevos), `suelo.py $S/mdt05.asc $S/monumentos.json $C` (el terreno; el `.asc` es el recorte del MDT05 en EPSG:25830, del servicio WCS del IGN), `levanta.py $S $C` (copia los `.glb` a `$C/models/` ya apoyados en él), `catedral.py $C` (pide shapely 2.1), `choques.py $S/plantas.json $S/salas.json $C $S/monumentos.json` (paredes e iglesias), `piezas.py $S/salas.json $C/scenery/d1_0.toml` (Glorieta, embarcadero y salas) y `mapa.py $S/plantas.json $C` (minimapa).
 
 En `scenery/`, cada programa cambia solo lo que va entre sus marcas (`traza`, `choques`, `modelos`, `piezas`). `streets/` y `crowd/` de los cuadrados nuevos los escribe `traza.py` enteros: lo que se toque a mano ahí se pierde. `city.toml` y las calles del cuadrado (1, 0) se editan a mano.
 

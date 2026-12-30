@@ -18,7 +18,7 @@ Las órdenes exactas para rehacerla están en [`tools/ciudades/santander/LEEME.m
 
 ## 1. Resultado y fuentes
 
-El centro se recorre a tamaño real: 768 × 256 m, del Ayuntamiento a Pancho Cossío, más el muelle del Centro Botín. El resto de la ciudad y la bahía se ven alrededor, con su relieve, pero no se pisan. Se entra en 66 de las 135 casas del centro.
+El centro se recorre a tamaño real: 768 × 256 m, del Ayuntamiento a Pancho Cossío, más el muelle del Centro Botín. El resto de la ciudad y la bahía se ven alrededor, con su relieve, pero no se pisan. Se entra en 67 de las 135 casas del centro.
 
 | Fuente | Qué se usa | Condiciones |
 | --- | --- | --- |

@@ -225,14 +225,27 @@ MATERIALS["teja_lejos"] = {"tex": "teja", "rough": 0.9}
 
 
 # ----------------------------------------------------------------- edificios
+# Lo que levanta cada casa sobre su calle, medido con láser (alturas.py). Las que no salen, según el mapa.
+MEASURED = json.loads((HERE / "alturas.json").read_text())
+
+
 class House:
-    def __init__(self, f):
+    def __init__(self, item):
+        i, f = item
         p = f["properties"]
         q = Polygon([world(c) for c in f["geometry"]["coordinates"][0]])
         q = q if q.is_valid else max(parts(q.buffer(0)), key=lambda g: g.area, default=Polygon())
         self.poly = shapely.geometry.polygon.orient(q, 1.0)
         self.base, self.top, self.ridge = p["base_alt_m"], p["top_alt_m"], p.get("ridge_alt_m")
         self.glazed = p["glazed_balconies"]
+        real = MEASURED.get(str(i))
+        if real and not self.poly.is_empty:
+            # El pie del mapa va 2,5 m por debajo del suelo más bajo. Lo medido es el tejado a media
+            # cuesta: el alero queda la mitad de lo que sube por debajo.
+            rise = min(self.ridge - self.top, 0.6 * real) if self.ridge else 0.0
+            street = float(np.median(CITY.at(*np.asarray(self.poly.exterior.segmentize(4).coords).T)))
+            self.top = max(street, self.base + 2.5) + real - rise / 2
+            self.ridge = self.top + rise if self.ridge else None
 
     def roof(self):
         """Altura del alero en el juego: la real, y como poco una planta sobre el suelo."""
@@ -242,7 +255,7 @@ class House:
         return self.eave
 
 
-HOUSES = [h for h in map(House, layer("buildings")) if not h.poly.is_empty and h.poly.area > 4]
+HOUSES = [h for h in map(House, enumerate(layer("buildings"))) if not h.poly.is_empty and h.poly.area > 4]
 TREE = shapely.STRtree([h.poly for h in HOUSES])
 TINTS = {
     "ensanche": [(0.96, 0.93, 0.84), (0.97, 0.96, 0.93), (0.95, 0.89, 0.74), (0.90, 0.90, 0.88), (0.96, 0.88, 0.80), (0.88, 0.90, 0.88)],
