@@ -4,12 +4,13 @@
 //! distrito lleva una rejilla calculada de antemano ([`crate::light_bake`]) que dice cuánta llega a
 //! cada punto y de qué color. Vale para cualquier ciudad: el mapa no trae nada.
 //!
-//! - **Calcularla**: `OC_HORNEAR=1` abre la ciudad, espera a que esté montada, calcula sus distritos y
-//!   sale. Queda en `generated/luz/` dentro de la carpeta de la ciudad.
-//! - **Usarla**: se carga sola al empezar si está. Sin ella, todo se ve como siempre. `OC_LUZ=0` la apaga.
+//! - **Calcularla**: se hace sola mientras se juega ([`bake_nearby`]), distrito a distrito y empezando por el
+//!   más cercano, cuando falta o la ciudad ha cambiado después. Queda en `generated/luz/` dentro de la carpeta
+//!   de la ciudad. `OC_HORNEAR=1` calcula la ciudad entera de una vez y sale.
+//! - **Usarla**: se carga sola. Hasta que está, todo se ve como siempre. `OC_LUZ=0` la apaga.
 //! - **Hora y tiempo**: el cielo y el sol van en rejillas separadas y siguen a los de la escena, así que
 //!   anochece y se nubla con lo demás.
-//! - **Derribos**: no se recalcula; donde cae un edificio queda la luz que había.
+//! - **Derribos**: no se recalcula; donde cae un edificio queda la luz que había. Y con uno roto no se calcula.
 //!
 //! `irradiance.wesl` sustituye a la pieza del motor que lee las rejillas.
 
@@ -18,15 +19,19 @@ use crate::weather::Ambience;
 use bevy::asset::io::embedded::EmbeddedAssetRegistry;
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+use bevy::camera::primitives::Aabb;
+use bevy::ecs::system::SystemParam;
 use bevy::light::{EnvironmentMapLight, IrradianceVolume, LightProbe};
 use bevy::mesh::skinning::SkinnedMesh;
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
 use bevy::tasks::{futures::check_ready, IoTaskPool, Task};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use std::collections::HashMap;
+use city_stream::{Districts, LoadedParcels};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant, SystemTime};
 
 /// Metros entre puntos. Si cambia, también `AHEAD` en `irradiance.wesl`.
 pub const CELL: f32 = 2.0;
@@ -59,15 +64,31 @@ pub fn plugin(app: &mut App) {
     );
     app.add_systems(Startup, |assets: Res<AssetServer>| assets.reload(format!("embedded://{ENGINE_SHADER}")));
     if baking() {
-        app.add_systems(Last, bake_city);
+        app.add_systems(Last, bake_city.run_if(resource_exists::<Noon>));
     } else {
-        app.add_systems(Update, (place, follow).chain());
+        app.add_message::<Cooked>().add_systems(Update, (place, follow).chain());
+        app.add_systems(Last, bake_nearby.run_if(resource_exists::<Districts>.and_then(|n: Option<Res<Noon>>| n.is_some_and(|n| n.while_playing))));
     }
 }
 
+/// ¿Se ha pedido la ciudad entera de una vez?
 pub fn baking() -> bool {
-    std::env::var("OC_HORNEAR").is_ok_and(|v| v != "0")
+    std::env::var("OC_HORNEAR").is_ok_and(|v| v == "1")
 }
+
+/// El sol con el que se calcula: el de un día despejado, sea la hora que sea al calcular.
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct Noon {
+    /// Hacia el sol.
+    pub to_sun: Vec3,
+    pub color: Color,
+    /// Calcular lo que falte mientras se juega.
+    pub while_playing: bool,
+}
+
+/// La luz de este distrito acaba de quedar guardada.
+#[derive(Message, Debug, Clone, Copy)]
+struct Cooked([i32; 2]);
 
 fn file_of(root: &Path, [x, z]: [i32; 2]) -> PathBuf {
     root.join("generated/luz").join(format!("d{x}_{z}.luz"))
@@ -132,6 +153,8 @@ pub(crate) enum Lit {
 struct Placed {
     listed: bool,
     known: Vec<([i32; 2], PathBuf)>,
+    /// Puestos con una luz que ya se ha vuelto a calcular.
+    old: HashSet<[i32; 2]>,
     shown: HashMap<[i32; 2], ([Entity; 2], Grid)>,
     /// Ver [`keep_anchor`]. Segundos con todas las rejillas puestas y la cámara dentro de una.
     anchor: Option<Entity>,
@@ -159,7 +182,7 @@ fn keep_anchor(settled: f32) -> bool {
 }
 
 /// Pone la luz de los distritos más cercanos y quita la de los que quedan lejos.
-fn place(mut commands: Commands, mut state: Local<Placed>, time: Res<Time>, cam: Query<(Entity, &GlobalTransform), With<EnvironmentMapLight>>, mut images: ResMut<Assets<Image>>) {
+fn place(mut commands: Commands, mut state: Local<Placed>, mut cooked: MessageReader<Cooked>, noon: Option<Res<Noon>>, time: Res<Time>, cam: Query<(Entity, &GlobalTransform), With<EnvironmentMapLight>>, mut images: ResMut<Assets<Image>>) {
     let Ok((camera, eye)) = cam.single() else { return };
     if !state.listed {
         state.listed = true;
@@ -167,8 +190,13 @@ fn place(mut commands: Commands, mut state: Local<Placed>, time: Res<Time>, cam:
         state.known = city.zones.iter().map(|z| [z.coord.x, z.coord.z]).map(|c| (c, file_of(&city.root, c))).filter(|(_, f)| f.is_file()).collect();
         info!("luz calculada: {} de {} distritos", state.known.len(), city.zones.len());
     }
+    for Cooked(c) in cooked.read() {
+        state.known.retain(|k| k.0 != *c);
+        state.known.push((*c, file_of(&city_proto::city::current().root, *c)));
+        state.old.insert(*c);
+    }
     state.wait -= time.delta_secs();
-    if state.known.is_empty() || state.wait > 0.0 {
+    if state.known.is_empty() && !noon.is_some_and(|n| n.while_playing) || state.wait > 0.0 {
         return;
     }
     state.wait = CHECK;
@@ -221,9 +249,12 @@ fn place(mut commands: Commands, mut state: Local<Placed>, time: Res<Time>, cam:
             let voxels = images.add(texture(&grid, data));
             commands.spawn((Name::new("luz de un distrito"), kind, probe, IrradianceVolume { voxels, intensity: 0.0, affects_lightmapped_meshes: false }, at)).id()
         });
-        state.shown.insert(c, (pair, grid));
+        for e in state.shown.insert(c, (pair, grid)).into_iter().flat_map(|s| s.0) {
+            commands.entity(e).despawn();
+        }
     }
-    if let Some((_, c, path)) = order.into_iter().find(|o| !state.shown.contains_key(&o.1)) {
+    if let Some((_, c, path)) = order.into_iter().find(|o| !state.shown.contains_key(&o.1) || state.old.contains(&o.1)) {
+        state.old.remove(&c);
         state.reading = Some((c, IoTaskPool::get().spawn(async move { read(&std::fs::read(path).ok()?) })));
     }
 }
@@ -291,80 +322,102 @@ type Shapes<'w, 's> = Query<
         Option<&'static MeshMaterial3d<crate::weathered::WeatheredMaterial>>,
         Option<&'static MeshMaterial3d<crate::lawn::LawnMaterial>>,
         Option<&'static MeshMaterial3d<crate::painted::PaintedMaterial>>,
+        Option<&'static Aabb>,
     ),
     Without<SkinnedMesh>,
 >;
 
-/// Espera a que la ciudad esté montada, calcula cada distrito, lo guarda y cierra.
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn bake_city(
-    time: Res<Time<Real>>,
-    mut calm: Local<(usize, f32)>,
-    shapes: Shapes,
-    parents: Query<&ChildOf>,
-    moving: Query<(), Or<(With<crate::car_models::RealCar>, With<crate::car::Leaning>, With<Camera>, With<crate::fountain::Afloat>)>>,
-    meshes: Res<Assets<Mesh>>,
-    materials: Res<Assets<StandardMaterial>>,
-    (weathered, painted): (Res<Assets<crate::weathered::WeatheredMaterial>>, Option<Res<Assets<crate::painted::PaintedMaterial>>>),
-    images: Res<Assets<Image>>,
-    assets: Res<AssetServer>,
-    sky: Query<&EnvironmentMapLight>,
-    sun: Query<(&DirectionalLight, &GlobalTransform)>,
-    mut exit: MessageWriter<AppExit>,
-) {
-    // Montada: ocho segundos sin que aparezca nada nuevo.
-    let count = shapes.iter().len();
-    if count.abs_diff(calm.0) > 8 {
-        *calm = (count, 0.0);
-    }
-    calm.1 += time.delta_secs().min(0.2);
-    if calm.1 < 8.0 && time.elapsed_secs() < 90.0 || time.elapsed_secs() < 12.0 {
-        return;
-    }
-    let (Ok(sky), Ok((lamp, sun_at))) = (sky.single(), sun.single()) else { return };
-    let Some(sky_map) = images.get(&sky.diffuse_map) else { return };
+type Moving = Or<(With<crate::car_models::RealCar>, With<crate::car::Leaning>, With<Camera>, With<crate::fountain::Afloat>)>;
 
-    let start = Instant::now();
-    let mut colours: HashMap<AssetId<Image>, Vec3> = HashMap::new();
-    let mut tris: Vec<Tri> = Vec::new();
-    let mut unread = 0;
-    for (e, mesh, at, seen, batched, plain, aged, lawn, paint) in &shapes {
+/// Todo lo que hay que mirar para saber qué para la luz.
+#[derive(SystemParam)]
+struct Built<'w, 's> {
+    shapes: Shapes<'w, 's>,
+    parents: Query<'w, 's, &'static ChildOf>,
+    moving: Query<'w, 's, (), Moving>,
+    meshes: Res<'w, Assets<Mesh>>,
+    materials: Res<'w, Assets<StandardMaterial>>,
+    weathered: Res<'w, Assets<crate::weathered::WeatheredMaterial>>,
+    painted: Option<Res<'w, Assets<crate::painted::PaintedMaterial>>>,
+    images: Res<'w, Assets<Image>>,
+    assets: Res<'w, AssetServer>,
+    sky: Query<'w, 's, &'static EnvironmentMapLight>,
+}
+
+impl Built<'_, '_> {
+    fn sky_map(&self) -> Option<SkyMap> {
+        self.images.get(&self.sky.single().ok()?.diffuse_map).map(SkyMap::of)
+    }
+}
+
+/// Los triángulos que paran la luz. Se juntan poco a poco: jugando no puede dar tirones.
+#[derive(Default)]
+struct Gather {
+    left: Vec<Entity>,
+    tris: Vec<Tri>,
+    colours: HashMap<AssetId<Image>, Vec3>,
+    unread: usize,
+}
+
+impl Gather {
+    /// Lo que toca el rectángulo (`lo`, `hi`), o todo.
+    fn new(built: &Built, area: Option<(Vec2, Vec2)>) -> Self {
+        let inside = |at: &GlobalTransform, b: Option<&Aabb>| {
+            let (Some((lo, hi)), Some(b)) = (area, b) else { return true };
+            let m = at.affine().matrix3;
+            let half = Vec3::from(m.x_axis.abs() * b.half_extents.x + m.y_axis.abs() * b.half_extents.y + m.z_axis.abs() * b.half_extents.z);
+            let mid = at.transform_point(b.center.into());
+            (mid - half).xz().cmple(hi).all() && (mid + half).xz().cmpge(lo).all()
+        };
+        Self { left: built.shapes.iter().filter(|s| inside(s.2, s.9)).map(|s| s.0).collect(), ..default() }
+    }
+
+    /// Mira piezas mientras lo diga `more`. `true` al acabar.
+    fn run(&mut self, built: &Built, more: impl Fn() -> bool) -> bool {
+        while more() {
+            let Some(e) = self.left.pop() else { return true };
+            self.look(built, e);
+        }
+        self.left.is_empty()
+    }
+
+    fn look(&mut self, built: &Built, e: Entity) {
+        let Ok((_, mesh, at, seen, batched, plain, aged, lawn, paint, _)) = built.shapes.get(e) else { return };
         // Lo que está escondido no cuenta, salvo las piezas que se dibujan dentro de un grupo.
-        if !(seen.get() || batched) || moving.contains(e) || parents.iter_ancestors(e).any(|p| moving.contains(p)) {
-            continue;
+        if !(seen.get() || batched) || built.moving.contains(e) || built.parents.iter_ancestors(e).any(|p| built.moving.contains(p)) {
+            return;
         }
         let base = match (plain, aged, lawn, paint) {
-            (Some(m), ..) => materials.get(&m.0).cloned(),
-            (_, Some(m), ..) => weathered.get(&m.0).map(|m| m.base.clone()),
+            (Some(m), ..) => built.materials.get(&m.0).cloned(),
+            (_, Some(m), ..) => built.weathered.get(&m.0).map(|m| m.base.clone()),
             (_, _, Some(_), _) => Some(StandardMaterial { base_color: Color::linear_rgb(0.10, 0.12, 0.05), ..default() }),
             // Su color sale de un programa de la gráfica: aquí, uno medio.
-            (.., Some(m)) => painted.as_ref().and_then(|all| all.get(&m.0)).map(|m| m.surface()).map(|(alpha_mode, double_sided)| StandardMaterial { base_color: Color::linear_rgb(0.4, 0.37, 0.33), alpha_mode, double_sided, ..default() }),
+            (.., Some(m)) => built.painted.as_ref().and_then(|all| all.get(&m.0)).map(|m| m.surface()).map(|(alpha_mode, double_sided)| StandardMaterial { base_color: Color::linear_rgb(0.4, 0.37, 0.33), alpha_mode, double_sided, ..default() }),
             // Cristales, agua y cielo: ni paran la luz ni la rebotan.
             _ => None,
         };
-        let Some(m) = base else { continue };
+        let Some(m) = base.filter(|m| !m.unlit) else { return };
         let cover = match m.alpha_mode {
             AlphaMode::Opaque => 1.0,
             AlphaMode::Mask(_) => 0.55,
-            _ => continue,
+            _ => return,
         };
-        if m.unlit {
-            continue;
-        }
-        let Some(mesh) = meshes.get(&mesh.0) else { continue };
+        let Some(mesh) = built.meshes.get(&mesh.0) else { return };
         if !mesh.asset_usage.contains(RenderAssetUsages::MAIN_WORLD) {
-            unread += 1;
-            continue;
+            self.unread += 1;
+            return;
         }
-        let Some(VertexAttributeValues::Float32x3(pos)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { continue };
+        let Some(VertexAttributeValues::Float32x3(pos)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { return };
         let tint = m.base_color.to_linear();
         let mut albedo = Vec3::new(tint.red, tint.green, tint.blue);
         if let Some(t) = &m.base_color_texture {
-            albedo *= *colours.entry(t.id()).or_insert_with(|| images.get(t).map_or(Vec3::splat(0.45), |i| mean_colour(i, assets.get_path(t.id()).map(|p| p.to_string()))));
+            let path = || built.assets.get_path(t.id()).map(|p| p.to_string());
+            albedo *= *self.colours.entry(t.id()).or_insert_with(|| built.images.get(t).map_or(Vec3::splat(0.45), |i| mean_colour(i, path())));
         }
         // En los pintados por programa, esos números no son colores.
         let tones = crate::drape::vertex_colors(mesh).filter(|_| lawn.is_none() && paint.is_none());
         let two_sided = m.double_sided || m.cull_mode.is_none() || cover < 1.0;
+        let tris = &mut self.tris;
         let mut add = |i: [usize; 3]| {
             let tone = tones.as_ref().map_or(Vec3::ONE, |c| i.iter().map(|k| Vec3::new(c[*k][0], c[*k][1], c[*k][2])).sum::<Vec3>() / 3.0);
             // El color de una textura es el de la cámara, más vivo que el de la calle.
@@ -378,48 +431,220 @@ fn bake_city(
             None => (0..pos.len() / 3).for_each(|t| add([t * 3, t * 3 + 1, t * 3 + 2])),
         }
     }
-    info!("luz: {} triángulos ({unread} mallas sin leer), {:.1} s", tris.len(), start.elapsed().as_secs_f32());
+}
 
-    let c = lamp.color.to_linear();
-    let above = SkyMap::of(sky_map);
-    let to_sun = sun_at.back().as_vec3();
+fn corner_of([x, z]: [i32; 2]) -> Vec2 {
+    Vec2::new(x as f32, z as f32) * DISTRICT
+}
+
+/// Calcula la luz de un distrito y la guarda. Tarda: no va en el hilo del juego.
+fn cook(tris: &[Tri], at: [i32; 2], noon: Noon, above: &SkyMap, threads: usize) -> std::io::Result<()> {
+    let start = Instant::now();
     let city = city_proto::city::current();
-    let threads = std::thread::available_parallelism().map_or(4, |n| (n.get() * 2 / 3).max(1));
-    for zone in &city.zones {
+    let lo = corner_of(at);
+    let hi = lo + DISTRICT;
+    let near = |t: &Tri, more: f32| t.p.iter().any(|p| p.xz().cmpge(lo - more).all() && p.xz().cmple(hi + more).all());
+    let part: Vec<Tri> = tris.iter().filter(|t| near(t, AROUND)).copied().collect();
+    if part.is_empty() {
+        return Ok(());
+    }
+    // Del suelo más bajo a lo más alto que se construye en el distrito.
+    let steps = (0..=16).flat_map(|i| (0..=16).map(move |j| lo + Vec2::new(i as f32, j as f32) * DISTRICT / 16.0));
+    let ground = steps.map(|p| city.ground(p.x, p.y)).fold(f32::MAX, f32::min) - 1.0;
+    let top = part.iter().filter(|t| near(t, 0.0)).flat_map(|t| t.p).map(|p| p.y).fold(ground, f32::max);
+    let across = ((DISTRICT + 2.0 * OVERLAP) / CELL) as u32;
+    let rows = (((top - ground) / CELL).ceil() as u32 + 2).clamp(6, MAX_ROWS);
+    let corner = Vec3::new(lo.x - OVERLAP, ground, lo.y - OVERLAP);
+    let grid = Grid { origin: corner + CELL / 2.0, cell: CELL, size: UVec3::new(across, rows, across) };
+    let scene = Scene::new(&part);
+    let c = noon.color.to_linear();
+    let light = Light { to_sun: noon.to_sun.normalize(), sun_color: Vec3::new(c.red, c.green, c.blue), sky: &|d| above.toward(d) };
+    let mut baked = bake(&scene, &grid, &light, threads);
+    for cube in &mut baked.sky {
+        for (v, side) in cube.iter_mut().zip(crate::light_bake::SIDES) {
+            let open = above.toward(side.into());
+            let seen = (v.element_sum() / open.element_sum().max(1e-6)).clamp(DARKEST, 1.0);
+            *v = v.max(open * DARKEST) * seen.powf(EYE - 1.0);
+        }
+    }
+    write(&file_of(&city.root, at), &grid, &pack(&grid, &baked.sky), &pack(&grid, &baked.sun))?;
+    info!("luz: distrito {at:?}, {} triángulos, {} puntos, {:.1} s", scene.len(), grid.len(), start.elapsed().as_secs_f32());
+    Ok(())
+}
+
+/// Parte de los hilos del ordenador, y al menos uno.
+fn threads(part: f32) -> usize {
+    std::thread::available_parallelism().map_or(1, |n| (n.get() as f32 * part) as usize).max(1)
+}
+
+/// Espera a que la ciudad esté montada, calcula cada distrito, lo guarda y cierra.
+fn bake_city(time: Res<Time<Real>>, mut calm: Local<(usize, f32)>, built: Built, noon: Res<Noon>, mut exit: MessageWriter<AppExit>) {
+    // Montada: ocho segundos sin que aparezca nada nuevo.
+    let count = built.shapes.iter().len();
+    if count.abs_diff(calm.0) > 8 {
+        *calm = (count, 0.0);
+    }
+    calm.1 += time.delta_secs().min(0.2);
+    if calm.1 < 8.0 && time.elapsed_secs() < 90.0 || time.elapsed_secs() < 12.0 {
+        return;
+    }
+    let Some(above) = built.sky_map() else { return };
+    let mut all = Gather::new(&built, None);
+    all.run(&built, || true);
+    info!("luz: {} triángulos ({} mallas sin leer)", all.tris.len(), all.unread);
+    for zone in &city_proto::city::current().zones {
         let at = [zone.coord.x, zone.coord.z];
-        let start = Instant::now();
-        let lo = Vec2::new(at[0] as f32, at[1] as f32) * DISTRICT;
-        let hi = lo + DISTRICT;
-        let near = |t: &Tri, more: f32| t.p.iter().any(|p| p.xz().cmpge(lo - more).all() && p.xz().cmple(hi + more).all());
-        let part: Vec<Tri> = tris.iter().filter(|t| near(t, AROUND)).copied().collect();
-        if part.is_empty() {
-            continue;
-        }
-        // Del suelo más bajo a lo más alto que se construye en el distrito.
-        let steps = (0..=16).flat_map(|i| (0..=16).map(move |j| lo + Vec2::new(i as f32, j as f32) * DISTRICT / 16.0));
-        let ground = steps.map(|p| city.ground(p.x, p.y)).fold(f32::MAX, f32::min) - 1.0;
-        let top = part.iter().filter(|t| near(t, 0.0)).flat_map(|t| t.p).map(|p| p.y).fold(ground, f32::max);
-        let across = ((DISTRICT + 2.0 * OVERLAP) / CELL) as u32;
-        let rows = (((top - ground) / CELL).ceil() as u32 + 2).clamp(6, MAX_ROWS);
-        let corner = Vec3::new(lo.x - OVERLAP, ground, lo.y - OVERLAP);
-        let grid = Grid { origin: corner + CELL / 2.0, cell: CELL, size: UVec3::new(across, rows, across) };
-        let scene = Scene::new(&part);
-        let light = Light { to_sun, sun_color: Vec3::new(c.red, c.green, c.blue), sky: &|d| above.toward(d) };
-        let mut baked = bake(&scene, &grid, &light, threads);
-        for cube in &mut baked.sky {
-            for (v, side) in cube.iter_mut().zip(crate::light_bake::SIDES) {
-                let open = above.toward(side.into());
-                let seen = (v.element_sum() / open.element_sum().max(1e-6)).clamp(DARKEST, 1.0);
-                *v = v.max(open * DARKEST) * seen.powf(EYE - 1.0);
-            }
-        }
-        let path = file_of(&city.root, at);
-        match write(&path, &grid, &pack(&grid, &baked.sky), &pack(&grid, &baked.sun)) {
-            Ok(()) => info!("luz: distrito {at:?}, {} triángulos, {} puntos, {:.1} s → {}", scene.len(), grid.len(), start.elapsed().as_secs_f32(), path.display()),
-            Err(e) => error!("luz: no se puede guardar {}: {e}", path.display()),
+        if let Err(e) = cook(&all.tris, at, *noon, &above, threads(0.67)) {
+            error!("luz: no se puede guardar la del distrito {at:?}: {e}");
         }
     }
     exit.write(AppExit::Success);
+}
+
+// ------------------------------------------------------------------ calcular mientras se juega
+
+/// Lo que un distrito y sus vecinos llevan montados antes de fiarse de que está todo (s).
+const SETTLED: f32 = 12.0;
+/// Si aún quedan modelos por llegar, se espera más; pero uno que falla no llega nunca.
+const GIVE_UP: f32 = 60.0;
+/// Lo que se dedica en cada fotograma a juntar triángulos.
+const GATHER_BUDGET: Duration = Duration::from_millis(1);
+
+#[derive(Default)]
+enum Cooking {
+    #[default]
+    Idle,
+    Gathering([i32; 2], Gather),
+    Baking([i32; 2], JoinHandle<std::io::Result<()>>),
+}
+
+/// Lo que falta por calcular y por dónde va.
+#[derive(Default)]
+struct Kitchen {
+    asked: Option<Task<Vec<[i32; 2]>>>,
+    todo: Option<Vec<[i32; 2]>>,
+    /// Segundos que lleva montado cada distrito de la ciudad.
+    up: Vec<f32>,
+    wait: f32,
+    now: Cooking,
+}
+
+/// Calcula la luz que falta, de distrito en distrito y sin que se note: juntar lo construido va a ratos, y el
+/// cálculo, aparte y con pocos hilos.
+fn bake_nearby(time: Res<Time<Real>>, mut k: Local<Kitchen>, built: Built, noon: Res<Noon>, districts: Res<Districts>, parcels: Option<Res<LoadedParcels>>, coming: Query<(), (With<crate::weathered::CityModel>, Without<Children>)>, mut cooked: MessageWriter<Cooked>) {
+    let k = &mut *k;
+    let city = city_proto::city::current();
+    let coords = || city.zones.iter().map(|z| [z.coord.x, z.coord.z]);
+    let Some(todo) = &mut k.todo else {
+        let zones: Vec<_> = coords().collect();
+        let task = k.asked.get_or_insert_with(|| IoTaskPool::get().spawn(async move { pending(&city.root, &zones) }));
+        if let Some(found) = check_ready(task) {
+            if !found.is_empty() {
+                info!("luz: faltan {} de {} distritos; se calculan mientras se juega", found.len(), city.zones.len());
+            }
+            (k.asked, k.todo) = (None, Some(found));
+        }
+        return;
+    };
+    k.up.resize(city.zones.len(), 0.0);
+    for (i, up) in k.up.iter_mut().enumerate() {
+        *up = if districts.is_awake(i) { *up + time.delta_secs() } else { 0.0 };
+    }
+    // Con él, los que le dan sombra o le quitan cielo.
+    let ready = |c: [i32; 2], least: f32| {
+        let (lo, hi) = (corner_of(c) - AROUND, corner_of(c) + DISTRICT + AROUND);
+        coords().zip(&k.up).filter(|(o, _)| corner_of(*o).cmple(hi).all() && (corner_of(*o) + DISTRICT).cmpge(lo).all()).all(|(_, up)| *up >= least)
+    };
+    match std::mem::take(&mut k.now) {
+        Cooking::Idle => {
+            k.wait -= time.delta_secs();
+            if todo.is_empty() || k.wait > 0.0 {
+                return;
+            }
+            k.wait = 1.0;
+            let least = if coming.is_empty() { SETTLED } else { GIVE_UP };
+            let at = |c: [i32; 2]| districts.gap(corner_of(c).into());
+            let Some(c) = todo.iter().copied().filter(|c| ready(*c, least) && intact(*c, parcels.as_deref())).min_by(|a, b| at(*a).total_cmp(&at(*b))) else { return };
+            let area = (corner_of(c) - AROUND, corner_of(c) + DISTRICT + AROUND);
+            k.now = Cooking::Gathering(c, Gather::new(&built, Some(area)));
+        }
+        // Si algo se quita a medias, se empieza otra vez cuando vuelva.
+        Cooking::Gathering(c, _) if !ready(c, 0.1) => {}
+        Cooking::Gathering(c, mut g) => {
+            let start = Instant::now();
+            if !g.run(&built, || start.elapsed() < GATHER_BUDGET) {
+                k.now = Cooking::Gathering(c, g);
+                return;
+            }
+            let (Some(above), noon) = (built.sky_map(), *noon) else { return };
+            let work = std::thread::Builder::new().name("luz".into()).spawn(move || cook(&g.tris, c, noon, &above, threads(0.25)));
+            match work {
+                Ok(job) => k.now = Cooking::Baking(c, job),
+                Err(e) => warn!("luz: no se puede calcular ahora: {e}"),
+            }
+        }
+        Cooking::Baking(c, job) if !job.is_finished() => k.now = Cooking::Baking(c, job),
+        Cooking::Baking(c, job) => {
+            todo.retain(|t| *t != c);
+            match job.join() {
+                Ok(Ok(())) if file_of(&city.root, c).is_file() => {
+                    cooked.write(Cooked(c));
+                }
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => {
+                    warn!("luz: no se puede guardar en {}: {e}. Se sigue sin ella", city.root.display());
+                    todo.clear();
+                }
+                Err(_) => warn!("luz: ha fallado el cálculo del distrito {c:?}"),
+            }
+        }
+    }
+}
+
+/// ¿Están enteros los edificios que le tocan? Uno derribado dejaría su luz guardada para siempre.
+fn intact([x, z]: [i32; 2], parcels: Option<&LoadedParcels>) -> bool {
+    let near = |d: city_types::DistrictCoord| (d.x - x).abs() <= 1 && (d.z - z).abs() <= 1;
+    let door = |d: &city_types::WorldDelta| matches!(d, city_types::WorldDelta::DoorStateChanged { .. });
+    parcels.is_none_or(|all| all.0.values().filter(|p| near(p.placement.district)).all(|p| p.changes().iter().all(door)))
+}
+
+/// Distritos sin luz, o con una anterior al último cambio de la ciudad. Un fichero que empieza por `d<x>_<z>`
+/// solo cuenta para ese distrito y sus vecinos; los demás, para todos.
+fn pending(root: &Path, zones: &[[i32; 2]]) -> Vec<[i32; 2]> {
+    let mut all = SystemTime::UNIX_EPOCH;
+    let mut own: HashMap<[i32; 2], SystemTime> = HashMap::new();
+    let mut dirs = vec![(root.to_path_buf(), None)];
+    while let Some((dir, inside)) = dirs.pop() {
+        for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let (name, Ok(meta)) = (f.file_name().to_string_lossy().into_owned(), f.metadata()) else { continue };
+            let of = inside.or_else(|| district_in(&name));
+            if meta.is_dir() {
+                // La gente y los carteles no dan sombra.
+                if !["generated", "crowd", "signs"].contains(&name.as_str()) {
+                    dirs.push((f.path(), of));
+                }
+            } else if !name.ends_with(".md") && !name.starts_with("mapa.") {
+                let when = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+                let last = of.map_or(&mut all, |c| own.entry(c).or_insert(SystemTime::UNIX_EPOCH));
+                *last = when.max(*last);
+            }
+        }
+    }
+    let made = |c: [i32; 2]| {
+        let path = file_of(root, c);
+        let mut head = [0; 8];
+        std::io::Read::read_exact(&mut std::fs::File::open(&path).ok()?, &mut head).ok()?;
+        (head == *MAGIC).then(|| path.metadata().and_then(|m| m.modified()).ok())?
+    };
+    let touched = |[x, z]: [i32; 2]| own.iter().filter(|(o, _)| (o[0] - x).abs() <= 1 && (o[1] - z).abs() <= 1).map(|(_, t)| *t).fold(all, SystemTime::max);
+    zones.iter().copied().filter(|c| made(*c).is_none_or(|t| t < touched(*c))).collect()
+}
+
+/// El distrito del que habla un nombre: `d-1_0.toml`, `d0_-1_m04_11`.
+fn district_in(name: &str) -> Option<[i32; 2]> {
+    let (x, rest) = name.strip_prefix('d')?.split_once('_')?;
+    let end = rest.find(|c: char| c != '-' && !c.is_ascii_digit()).unwrap_or(rest.len());
+    Some([x.parse().ok()?, rest[..end].parse().ok()?])
 }
 
 /// El cielo difuso del juego (`cielo_difusa.ktx2`, seis caras en coma flotante de 16 bits).
@@ -487,6 +712,41 @@ mod tests {
         assert_eq!((back.grid, back.sky, back.sun), (grid, sky, sun));
         assert!(read(&data[..data.len() - 1]).is_none() && read(b"otra cosa").is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_what_is_missing_or_out_of_date_is_worked_out() {
+        let dir = std::env::temp_dir().join(format!("luz-falta-{}", std::process::id()));
+        let zones = [[0, 0], [1, 0], [5, 0]];
+        let at = |s: u64| SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000 + s);
+        let put = |path: PathBuf, body: &[u8], when: SystemTime| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, body).unwrap();
+            std::fs::File::options().write(true).open(path).unwrap().set_modified(when).unwrap();
+        };
+        put(dir.join("city.toml"), b"", at(0));
+        assert_eq!(pending(&dir, &zones), zones);
+        zones.iter().for_each(|c| put(file_of(&dir, *c), MAGIC, at(10)));
+        put(dir.join("crowd/d0_0.toml"), b"", at(20));
+        put(dir.join("LEEME.md"), b"", at(20));
+        assert!(pending(&dir, &zones).is_empty());
+        // Cambia un distrito: él y su vecino, no el de lejos.
+        put(dir.join("parcels/d0_0_m01_02/manifest.toml"), b"", at(20));
+        assert_eq!(pending(&dir, &zones), [[0, 0], [1, 0]]);
+        put(dir.join("models/torre.glb"), b"", at(20));
+        assert_eq!(pending(&dir, &zones), zones);
+        // Una guardada con otro formato no vale.
+        put(dir.join("models/torre.glb"), b"", at(0));
+        put(file_of(&dir, [5, 0]), b"OCLUZ001", at(30));
+        assert_eq!(pending(&dir, &zones), zones);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn names_say_their_district() {
+        assert_eq!(district_in("d-1_0.toml"), Some([-1, 0]));
+        assert_eq!(district_in("d0_-1_m04_11"), Some([0, -1]));
+        assert!(district_in("detalle.toml").is_none() && district_in("d_x").is_none());
     }
 
     #[test]

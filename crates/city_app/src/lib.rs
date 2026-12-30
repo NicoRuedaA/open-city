@@ -56,6 +56,7 @@ pub mod sound;
 pub mod player;
 pub mod drivers;
 pub mod fists;
+pub mod gpu_cache;
 pub mod grudge;
 pub mod stickup;
 pub mod tourist;

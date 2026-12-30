@@ -13,10 +13,10 @@ git clone https://github.com/NicoRuedaA/open-city.git
 cd open-city
 git lfs install --local
 git lfs pull
-cargo run --release -p city_app
+cargo jugar
 ```
 
-La primera vez tarda, porque compila el juego entero. Se abre en Palma. Para ir a Murcia, a Santander, a El Burgo de Osma o a la ciudad de ejemplo: «Elegir localidad», en el menú de inicio.
+No hay que preparar nada más. La primera vez tarda, porque compila el juego entero. En los primeros segundos pueden faltar paredes: la tarjeta gráfica prepara sus dibujos y los guarda para las siguientes. La luz de cada barrio también se calcula sola mientras se juega, más o menos un minuto por barrio y una sola vez; hasta entonces se ve con una luz más sencilla. Se abre en Palma. Para ir a Murcia, a Santander, a El Burgo de Osma o a la ciudad de ejemplo: «Elegir localidad», en el menú de inicio.
 
 ## Controles
 
@@ -38,6 +38,47 @@ La primera vez tarda, porque compila el juego entero. Se abre en Palma. Para ir 
 | Q / X | Cambiar de emisora / siguiente canción |
 
 Siempre: **Esc** pausa, **F5** guarda, **F9** carga y **F11** pone la pantalla completa. La lista entera está en el menú, en **Controles**. Las teclas no se pueden cambiar y no hay soporte para mando.
+
+## Comandos
+
+Para jugar basta con el primero. Todos se escriben en una consola abierta en la carpeta del proyecto.
+
+| Para | Comando |
+| :--- | :--- |
+| **Jugar** | `cargo jugar` |
+| Ver, conducir y ajustar los coches | `cargo coches` |
+| Crear y retocar personas | `npcs/abrir.sh` |
+| Comprobar que ciudades, coches, canciones y periódicos están bien | `cargo comprobar` |
+| Comprobar solo una ciudad | `cargo comprobar murcia` |
+
+**Para quien programa o hace contenido**
+
+| Para | Comando |
+| :--- | :--- |
+| Pasar las pruebas | `cargo test --workspace` |
+| Pasar las pruebas de aceptación, más lentas | `tools/tests-manuales.sh` |
+| Jugar viendo la velocidad, con un resumen al salir | `tools/rendimiento.sh` |
+| Rehacer `CREDITS.md` | `cargo run -p city_tools -- credits` |
+| Rehacer la gente del juego | `npcs/fabrica.sh` |
+| Comparar dos versiones del juego en las mismas vistas | `python3 tools/comparar/comparar.py` (los pasos, al principio del fichero) |
+| Medir un edificio de verdad y compararlo con fotos | [reconstructor/LEEME.md](reconstructor/LEEME.md) |
+| Rehacer una ciudad desde sus datos | `tools/ciudades/<ciudad>/LEEME.md` |
+| Igualar `coches/`, `npcs/` y `reconstructor/` con sus repositorios | `tools/sincronizar.sh` |
+| Grabar el tráiler | [tools/trailer/README.md](tools/trailer/README.md) |
+
+**Opciones al arrancar.** Son opcionales; casi todo está también en los menús. Se ponen delante: `OC_CIUDAD=murcia cargo jugar`. En Windows, con PowerShell: `$env:OC_CIUDAD="murcia"; cargo jugar`.
+
+| Opción | Qué hace |
+| :--- | :--- |
+| `OC_CIUDAD=murcia` | Abre esa ciudad: el nombre de su carpeta en `ciudades/` |
+| `OC_TITULO=0` | Entra directamente a jugar, sin la pantalla de inicio |
+| `OC_TURISTA=1` | Entra directamente en el modo turista |
+| `OC_HORA=21` / `OC_LLUVIA=0` | Empieza a esa hora / sin lluvia |
+| `OC_CALIDAD=baja` | Calidad gráfica: `baja`, `media` o `alta` |
+| `OC_MUTE=1` | Sin sonido |
+| `OC_LUZ=0` / `OC_DESGASTE=0` | Sin la luz calculada / sin el desgaste de las fachadas |
+
+Las demás, para pruebas y capturas, están en [ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md#8-partidas-ajustes-y-variables).
 
 ## Qué hay hoy
 
@@ -63,10 +104,10 @@ La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pe
 
 | Qué | Cómo | Comprobarlo |
 | :--- | :--- | :--- |
-| Una ciudad | Copiar `ciudades/ejemplo` y cambiarla: [CIUDADES.md](docs/CIUDADES.md) | `cargo run -p city_tools -- validate mi_ciudad` |
-| Un coche | Soltar su carpeta en `coches/listos`: [COCHES.md](docs/COCHES.md). Para verlo, conducirlo y ajustarlo, `coches/abrir.sh` | `cargo run -p city_tools -- validate coches --all` |
-| Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo run -p city_tools -- validate minijuegos --all` |
-| Un periódico | Decir en un archivo de texto de dónde se descarga: [prensa/LEEME.md](prensa/LEEME.md) | `cargo run -p city_tools -- validate prensa --all` |
+| Una ciudad | Copiar `ciudades/ejemplo` y cambiarla: [CIUDADES.md](docs/CIUDADES.md) | `cargo comprobar mi_ciudad` |
+| Un coche | Soltar su carpeta en `coches/listos`: [COCHES.md](docs/COCHES.md). Para verlo, conducirlo y ajustarlo, `cargo coches` | `cargo comprobar coches --all` |
+| Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo comprobar minijuegos --all` |
+| Un periódico | Decir en un archivo de texto de dónde se descarga: [prensa/LEEME.md](prensa/LEEME.md) | `cargo comprobar prensa --all` |
 
 ## Programar
 

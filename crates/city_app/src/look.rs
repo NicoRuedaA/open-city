@@ -23,6 +23,8 @@ use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 
 /// Hacia el sol. Lo mismo que `SUN` en `import_polyhaven.py`.
 pub const TO_SUN: Vec3 = Vec3::new(-250.0, 145.0, 215.0);
+/// Color del sol con el cielo despejado.
+pub const SUN: Color = Color::srgb(1.0, 0.84, 0.62);
 
 /// Brillo medio del cielo (cd/m²), acorde con el sol: la sombra se lee, pero
 /// queda claramente más oscura que lo que está al sol.
@@ -49,6 +51,9 @@ impl Plugin for LookPlugin {
         if on("OC_REFLEJOS") {
             app.insert_resource(DefaultOpaqueRendererMethod::deferred());
         }
+        // En las mediciones y las capturas no: gastaría ordenador y cambiaría la imagen a medias.
+        let while_playing = !crate::modes::automatic() || std::env::var("OC_HORNEAR").is_ok_and(|v| v == "jugando");
+        app.insert_resource(city_render::skylight::Noon { to_sun: TO_SUN, color: SUN, while_playing });
         app.add_systems(Update, shutter);
     }
 }
@@ -60,7 +65,7 @@ pub fn spawn_sun(commands: &mut Commands) {
     commands.insert_resource(ClearColor(Color::srgb(0.70, 0.74, 0.82)));
     commands.spawn((
         DirectionalLight {
-            color: Color::srgb(1.0, 0.84, 0.62),
+            color: SUN,
             illuminance: 15_000.0,
             shadow_maps_enabled: true,
             contact_shadows_enabled: true,

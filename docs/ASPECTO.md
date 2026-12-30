@@ -18,11 +18,16 @@ Nico el 2026-12-24 (de colores planos a acabado de gran producción).
 El motor da la misma luz de cielo a una plaza que al fondo de un arco. Aquí cada distrito lleva una rejilla, un
 punto cada 2 m, con el cielo que de verdad se ve desde ahí y el sol que rebota en lo de alrededor, con su color.
 
-- **Se calcula una vez por ciudad**: `OC_HORNEAR=1 OC_CIUDAD=murcia ./target/release/open-city` abre la ciudad, la
-  calcula y sale. Tarda unos 20 s por distrito. Queda en `ciudades/<ciudad>/generated/luz/`, que no va al repositorio.
-- Para calcularla se montan todos los distritos de la ciudad a la vez, aunque jugando solo estén los cercanos. Las
-  casas pintadas por programa (las de El Burgo de Osma) cuentan con un color medio.
-- **Sin calcular, se ve como siempre.** Hay que repetirlo al cambiar edificios o la dirección del sol.
+- **Se calcula sola mientras se juega** (`bake_nearby`), distrito a distrito y empezando por el más cercano: unos 50 s
+  cada uno, con la cuarta parte del procesador. Queda en `ciudades/<ciudad>/generated/luz/`, que no va al
+  repositorio: las cinco ciudades ocupan 1 GB. Hasta que está, se ve como siempre.
+- **Se repite sola cuando la ciudad cambia después**: un fichero que empieza por `d<x>_<z>` cuenta para ese distrito y
+  sus vecinos; los demás, para todos. Si cambia la dirección del sol (`TO_SUN`) hay que borrar la carpeta a mano.
+- Da igual la hora a la que se calcule: siempre usa el sol de un día despejado (`Noon`). Con un edificio roto cerca no
+  se calcula, para no guardar la luz de un derribo.
+- En las mediciones y las capturas no se calcula nada; `OC_HORNEAR=jugando` lo activa también ahí. `OC_HORNEAR=1`
+  monta la ciudad entera, la calcula de una vez y sale.
+- Las casas pintadas por programa (las de El Burgo de Osma) cuentan con un color medio.
 - La tarjeta gráfica tiene dos versiones de cada dibujo, con rejillas de luz y sin ellas. Para que no las prepare
   otra vez a media partida (faltaban paredes unos segundos), siempre hay una rejilla de un milímetro y sin luz
   delante de la cámara (`keep_anchor`).

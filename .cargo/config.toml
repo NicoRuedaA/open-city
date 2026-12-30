@@ -1,0 +1,5 @@
+# Órdenes cortas. El índice de todas está en el README, en «Comandos».
+[alias]
+jugar = "run --release -p city_app"
+coches = "run --release -p car-editor"
+comprobar = "run --release -p city_tools -- validate"

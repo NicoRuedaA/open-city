@@ -106,6 +106,8 @@ Los ajustes (`ajustes.json`), la ciudad elegida (`ciudad.txt`) y las partidas (`
 
 Si Palma no tiene partida ahí, se busca donde se guardaba antes (suelta en esa misma carpeta y, si no, en `./saves`); esas nunca se modifican ni se borran.
 
+En Linux, lo que prepara la tarjeta gráfica NVIDIA se guarda en `~/.cache/open-city/grafica` y no en la carpeta común de todos los programas, que al llenarse deja de guardar (`gpu_cache.rs`). Se puede borrar: se vuelve a hacer.
+
 | Variable | Qué hace |
 | :--- | :--- |
 | `OC_SAVES=<carpeta>` | Partidas y ajustes en otra carpeta |
@@ -115,6 +117,8 @@ Si Palma no tiene partida ahí, se busca donde se guardaba antes (suelta en esa 
 | `OC_TURISTA=1` | Entra directo en el modo turista, sin pantalla de inicio |
 | `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes` | Arranca con esa pantalla abierta, para capturas |
 | `OC_CALIDAD=baja\|media\|alta` | Fija la calidad gráfica sin guardarla |
+| `OC_LUZ=0`, `OC_DESGASTE=0` | Sin la luz calculada de cada rincón, sin el desgaste de las fachadas ([ASPECTO.md](ASPECTO.md)) |
+| `OC_HORNEAR=1` | Calcula la luz de la ciudad entera y sale. No hace falta: jugando se calcula sola. Con `=jugando`, también en mediciones y capturas |
 | `OC_PRUEBA=guardado` con `OC_PRUEBA_CASOS=rompe` y después `=carga` | Rompe, guarda y carga; la segunda, en otro arranque. Las dos con la misma `OC_SAVES`. Resultado en `logs/guardado-*.txt` |
 | `OC_PRUEBA=calle` | Conductores, peleas y atracos con las teclas del juego. Resultado en `logs/calle.txt` y fotos en `logs/calle-*.png`. `OC_PRUEBA_CASOS=2-4` hace solo esos pasos |
 | `OC_PRUEBA=aura` | Juega entera una canción del minijuego de aura con las teclas del juego (unos 80 s). Resultado en `logs/aura.txt` y fotos en `logs/aura-*.png`. `OC_PRUEBA_CASOS=0`, `1` o `2` elige nivel; `golpe` comprueba que un golpe acaba con el baile |

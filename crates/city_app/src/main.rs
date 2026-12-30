@@ -67,6 +67,7 @@ mod start_tests {
 }
 
 fn main() {
+    city_app::gpu_cache::own_folder();
     // Antes que nada: casi todo lo demás pregunta a la ciudad.
     let mut notes = city::open();
     notes.extend_from_slice(city_proto::data::notes());
