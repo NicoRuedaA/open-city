@@ -5,9 +5,9 @@
 //! capturas salen siempre igual. Las variables de [`TASTES`] solo cambian gustos y no cuentan.
 
 /// Variables que se pueden usar jugando.
-const TASTES: [&str; 27] = [
-    "OC_ARMAS", "OC_CALIDAD", "OC_CIUDAD", "OC_CIUDADES", "OC_CONDUCCION", "OC_CONTACTO", "OC_CONTROL", "OC_DESENFOQUE", "OC_FPS", "OC_GENTE",
-    "OC_HORA", "OC_LLUVIA", "OC_MUTE", "OC_PANTALLA", "OC_PEDESTRIANS", "OC_PLAYER_IDENTITY", "OC_POLICIA_MODELO", "OC_RADIO",
+const TASTES: [&str; 29] = [
+    "OC_ARMAS", "OC_CALIDAD", "OC_CIUDAD", "OC_CIUDADES", "OC_CONDUCCION", "OC_CONTACTO", "OC_CONTROL", "OC_DESENFOQUE", "OC_DESGASTE", "OC_FPS", "OC_GENTE",
+    "OC_HORA", "OC_LLUVIA", "OC_LUZ", "OC_MUTE", "OC_PANTALLA", "OC_PEDESTRIANS", "OC_PLAYER_IDENTITY", "OC_POLICIA_MODELO", "OC_RADIO",
     "OC_REFLEJOS", "OC_SACUDIDA", "OC_SAVES", "OC_SOUND", "OC_SSAO", "OC_TAA", "OC_TITULO", "OC_TURISTA", "OC_VOLUME",
 ];
 

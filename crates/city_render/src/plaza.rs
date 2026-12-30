@@ -1033,7 +1033,7 @@ fn place(b: &mut Builder, piece: &Piece) {
             let ground = if *absolute { 0.0 } else { b.city.ground(*x, *z) };
             let tf = Transform::from_xyz(*x, *y + ground, *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians())).with_scale(Vec3::splat(*scale));
             let scene = b.assets.load(bevy::gltf::GltfAssetLabel::Scene(0).from_asset(format!("{CITY_SOURCE}://models/{file}")));
-            let mut e = b.commands.spawn((Name::new(format!("modelo {file}")), WorldAssetRoot(scene), tf, Visibility::default()));
+            let mut e = b.commands.spawn((Name::new(format!("modelo {file}")), crate::weathered::CityModel, WorldAssetRoot(scene), tf, Visibility::default()));
             if *hide_beyond > 0.0 || *backdrop {
                 e.insert(crate::scenic::Scenic { hide_beyond: *hide_beyond, backdrop: *backdrop });
             }
