@@ -940,6 +940,7 @@ fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut R
 fn drive_animation(
     time: Res<Time>,
     state: Res<RocketboxAssets>,
+    crouch: Option<Res<crate::player::Crouching>>,
     mut avatars: Query<(&GlobalTransform, &mut RocketboxAvatar, Option<&crate::pedestrian::Panic>, Option<&ChildOf>)>,
     feet: Query<&CharacterController>,
     mut players: Query<&mut AnimationPlayer>,
@@ -999,7 +1000,9 @@ fn drive_animation(
         let moves = state.moves[avatar.identity];
         let s = avatar.speed_smooth;
         let running = run_speed.is_some() && !in_air && s > if avatar.run > 0.5 { RUN_UNTIL } else { RUN_FROM };
-        let crouching = moves.crouch.is_some() && panic.is_some_and(|panic| panic.crouching());
+        let crouching = moves.crouch.is_some()
+            && (panic.is_some_and(|panic| panic.crouching())
+                || (avatar.player_entity.is_some() && crouch.as_ref().is_some_and(|c| c.on)));
         let soon = 1.0 - (-dt * 9.0).exp();
         avatar.run += (f32::from(running) - avatar.run) * soon;
         avatar.crouch += (f32::from(crouching) - avatar.crouch) * soon;
@@ -1059,7 +1062,11 @@ fn drive_animation(
         // Inclinación hacia delante en el aire y al correr sin clip propio.
         let hurry = if run_speed.is_some() { 0.0 } else { ((s - 1.6) / 3.4).clamp(0.0, 1.0) };
         let lean = hurry * 0.18 + avatar.air * 0.12;
-        let squash = if moves.crouch.is_some() && panic.is_some() { gt.scale().y.clamp(0.4, 1.0) } else { 1.0 };
+        let squash = if moves.crouch.is_some() && panic.is_some() && avatar.player_entity.is_none() {
+            gt.scale().y.clamp(0.4, 1.0)
+        } else {
+            1.0
+        };
         if let Some(w) = avatar.wrapper
             && let Ok(mut tf) = wrappers.get_mut(w)
         {

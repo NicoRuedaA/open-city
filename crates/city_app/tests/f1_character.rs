@@ -71,7 +71,7 @@ fn walk(app: &mut App, dir: Vec3, seconds: f64) -> Vec3 {
     for _ in 0..(seconds * HZ) as u32 {
         let w = app.world_mut();
         for mut i in w.query_filtered::<&mut MoveIntent, With<PlayerCharacter>>().iter_mut(w) {
-            *i = MoveIntent { direction: dir, run: false, jump: false };
+            *i = MoveIntent { direction: dir, run: false, jump: false, crouch: false };
         }
         app.update();
     }
@@ -124,7 +124,7 @@ fn running_upstairs_keeps_the_feet_on_the_steps() {
     for _ in 0..(2.5 * HZ) as u32 {
         let w = app.world_mut();
         for mut i in w.query_filtered::<&mut MoveIntent, With<PlayerCharacter>>().iter_mut(w) {
-            *i = MoveIntent { direction: Vec3::X, run: true, jump: false };
+            *i = MoveIntent { direction: Vec3::X, run: true, jump: false, crouch: false };
         }
         app.update();
         let w = app.world_mut();

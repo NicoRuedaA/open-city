@@ -6,7 +6,7 @@ use std::path::Path;
 /// Crates internos permitidos por crate (documento 02 §3). `None` = todos.
 pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
     Some(Some(match krate {
-        "city_types" | "car_files" => &[],
+        "city_types" | "car_files" | "city_feel" | "city_crosshair" => &[],
         "car_driving" => &["car_files"],
         // Del dibujo del juego solo usa las bocanadas de humo.
         "car_effects" => &["car_driving", "city_render"],

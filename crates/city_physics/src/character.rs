@@ -22,6 +22,7 @@ pub const FLOAT_HEIGHT_M: f32 = 1.0;
 /// Velocidades (m/s). Provisionales.
 pub const WALK_SPEED_MS: f32 = 1.5;
 pub const RUN_SPEED_MS: f32 = 5.0;
+pub const CROUCH_SPEED_MS: f32 = 1.2;
 pub const JUMP_HEIGHT_M: f32 = 0.8;
 
 #[derive(TnuaScheme)]
@@ -44,6 +45,7 @@ pub struct MoveIntent {
     pub direction: Vec3,
     pub run: bool,
     pub jump: bool,
+    pub crouch: bool,
 }
 
 #[derive(Component, Debug, Default)]
@@ -86,15 +88,60 @@ pub fn spawn_player(commands: &mut Commands, configs: &mut Assets<CharacterSchem
         .id()
 }
 
+/// Fracción de `RUN_SPEED_MS` a la que se mueve el personaje: agachado no corre.
+fn speed_scale(intent: &MoveIntent) -> f32 {
+    if intent.crouch {
+        CROUCH_SPEED_MS / RUN_SPEED_MS
+    } else if intent.run {
+        1.0
+    } else {
+        WALK_SPEED_MS / RUN_SPEED_MS
+    }
+}
+
 /// `desired_motion` en Tnua 0.33 es una fracción de `speed` (= velocidad de carrera).
 fn feed_character(mut q: Query<(&MoveIntent, &mut TnuaController<CharacterScheme>)>) {
     for (intent, mut ctrl) in &mut q {
         ctrl.initiate_action_feeding();
         let dir = Vec3::new(intent.direction.x, 0.0, intent.direction.z).normalize_or_zero();
-        let scale = if intent.run { 1.0 } else { WALK_SPEED_MS / RUN_SPEED_MS };
+        let scale = speed_scale(intent);
         ctrl.basis = TnuaBuiltinWalk { desired_motion: dir * scale, desired_forward: Dir3::new(dir).ok() };
-        if intent.jump {
+        if intent.jump && !intent.crouch {
             ctrl.action(CharacterScheme::Jump(default()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crouch_scales_to_crouch_speed_and_ignores_run() {
+        let walk = MoveIntent { direction: Vec3::X, ..default() };
+        let run = MoveIntent { run: true, ..walk };
+        let crouch = MoveIntent { run: true, crouch: true, ..walk };
+        assert!((speed_scale(&walk) - WALK_SPEED_MS / RUN_SPEED_MS).abs() < 1e-6);
+        assert!((speed_scale(&run) - 1.0).abs() < 1e-6);
+        assert!((speed_scale(&crouch) - CROUCH_SPEED_MS / RUN_SPEED_MS).abs() < 1e-6);
+        assert!(!MoveIntent::default().crouch);
+    }
+
+    #[test]
+    fn feed_character_applies_crouch_scale() {
+        let mut app = App::new();
+        app.add_systems(Update, feed_character);
+        let e = app
+            .world_mut()
+            .spawn((
+                MoveIntent { direction: Vec3::X, run: true, jump: false, crouch: true },
+                TnuaController::<CharacterScheme>::default(),
+            ))
+            .id();
+        app.update();
+        let ctrl = app.world().get::<TnuaController<CharacterScheme>>(e).unwrap();
+        let speed = ctrl.basis.desired_motion.length();
+        assert!((speed - CROUCH_SPEED_MS / RUN_SPEED_MS).abs() < 1e-5, "escala agachado: {speed}");
+        assert!(ctrl.basis.desired_motion.x > 0.0);
     }
 }

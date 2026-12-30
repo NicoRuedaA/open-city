@@ -79,11 +79,12 @@ fn reverses() {
 /// usuario el 2026-12-18: ambas teclas hacían marcha atrás).
 #[test]
 fn keyboard_w_forward_s_reverse() {
-    use city_app::player::{player_input, CameraMode, Driving, MainCamera};
+    use city_app::player::{player_input, CameraMode, Crouching, Driving, MainCamera};
     use city_physics::character::{MoveIntent, PlayerCharacter};
     let mut app = app();
     app.init_resource::<ButtonInput<KeyCode>>()
         .init_resource::<CameraMode>()
+        .init_resource::<Crouching>()
         .insert_resource(Driving(None))
         .add_systems(Update, player_input);
     app.world_mut().spawn((MoveIntent::default(), PlayerCharacter));

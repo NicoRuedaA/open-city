@@ -2502,6 +2502,8 @@ dependencies = [
  "bevy",
  "car_effects",
  "car_files",
+ "city_crosshair",
+ "city_feel",
  "city_physics",
  "city_procgen",
  "city_proto",
@@ -2513,9 +2515,21 @@ dependencies = [
  "rand_chacha",
  "rodio",
  "ruzstd",
+ "serde",
  "serde_json",
  "ureq",
  "webbrowser",
+]
+
+[[package]]
+name = "city_crosshair"
+version = "0.1.0"
+
+[[package]]
+name = "city_feel"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
 ]
 
 [[package]]

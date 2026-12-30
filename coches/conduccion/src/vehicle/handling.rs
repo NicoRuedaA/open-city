@@ -49,7 +49,7 @@ const BITE_GAS: (f32, f32) = (3.0, 16.0);
 const BITE_NITRO: (f32, f32) = (6.0, 28.0);
 
 /// Giro máximo de las ruedas (doc: 45°).
-pub const MAX_STEER: f32 = 0.7854;
+pub const MAX_STEER: f32 = std::f32::consts::FRAC_PI_4;
 /// Límite de giro (grados) según la velocidad (km/h) a gas a fondo (doc).
 const STEER_LIMIT: [(f32, f32); 6] = [(0.0, 40.0), (50.0, 24.0), (100.0, 14.0), (150.0, 8.5), (200.0, 5.4), (300.0, 3.6)];
 /// Cuánto se amplía al mantener el giro (doc, tabla corregida del original).
@@ -295,7 +295,7 @@ impl Nitro {
 
 /// Derrape de exhibición [0, 1]: a más de 56 km/h y más de 30° (doc).
 pub fn show(m: &Motion, drift: f32) -> f32 {
-    if m.speed > 56.0 * KMH && m.slip.abs() > 0.5236 { drift } else { 0.0 }
+    if m.speed > 56.0 * KMH && m.slip.abs() > std::f32::consts::FRAC_PI_6 { drift } else { 0.0 }
 }
 
 /// Franja de vueltas de la salida perfecta: por encima del punto de más
@@ -361,7 +361,7 @@ impl Steering {
         // Levantar el pie o frenar deja girar más: ayuda a entrar en la curva.
         // (doc: a 100 km/h, frenando, de 14° a 30°).
         let lift = if m.classic { m.classic_lift(braking) } else if braking { 2.14 } else { 1.0 + 0.4 * (1.0 - m.throttle.clamp(0.0, 1.0)) };
-        let cap = if m.slow { 1.0472 } else { MAX_STEER };
+        let cap = if m.slow { std::f32::consts::FRAC_PI_3 } else { MAX_STEER };
         let mut limit = (max_steer(m.speed) * lift * table(&STEER_HOLD, self.hold)).min(cap);
         let mut crash = 1.0 - 0.8 * weak;
         if m.classic {

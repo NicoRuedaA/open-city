@@ -58,7 +58,7 @@ fn go(app: &mut App, to: Vec2, seconds: f64) -> Vec3 {
         for (tf, mut i) in w.query_filtered::<(&Transform, &mut MoveIntent), With<PlayerCharacter>>().iter_mut(w) {
             let gap = to - tf.translation.xz();
             let direction = if gap.length() > 0.15 { gap.normalize() } else { Vec2::ZERO };
-            *i = MoveIntent { direction: Vec3::new(direction.x, 0.0, direction.y), run: false, jump: false };
+            *i = MoveIntent { direction: Vec3::new(direction.x, 0.0, direction.y), run: false, jump: false, crouch: false };
         }
         app.update();
     }

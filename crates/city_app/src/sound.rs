@@ -19,14 +19,94 @@
 
 use crate::player::{Driving, Notice};
 use crate::weapon::{Explosion, ShotFired, WeaponKind};
-use bevy::audio::{AddAudioSource, AudioPlayer, AudioSink, AudioSinkPlayback, PlaybackSettings, Volume};
+use bevy::audio::{AddAudioSource, AudioPlayer, AudioSink, AudioSinkPlayback, ChannelCount, Decodable, PlaybackSettings, SampleRate, Source, Volume};
 use bevy::prelude::*;
+use bevy::reflect::TypePath;
 use city_physics::character::PlayerCharacter;
 use city_physics::vehicle::{Vehicle, VehicleIntent, VehicleSpec};
 use city_stream::{Collapsing, RubbleHit};
 // Lo que suena de un coche y con qué se hacen los sonidos, compartido con car-editor.
 use car_effects::sound::{fade_ends, make_loop, synth_engine, synth_knock, synth_skid, synth_slam, Bump, CarVoice, Crashes};
 pub(crate) use car_effects::sound::{normalize, secs, OnePole, Rng, SynthClip, SAMPLE_RATE};
+use rodio::source::BltFilter;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// Corte por encima del cual no se filtra nada: en juego normal el sonido pasa intacto.
+pub const NO_CONCUSSION_HZ: f32 = 20_500.0;
+
+fn default_cutoff() -> Arc<AtomicU32> {
+    Arc::new(AtomicU32::new(NO_CONCUSSION_HZ.to_bits()))
+}
+
+/// Clip con filtro paso bajo de corte vivo para la conmoción por explosiones cercanas.
+/// Comparte un único atómico de corte por banco de sonido: cambiarlo afecta al instante a
+/// todos los sonidos del mundo que suenan en ese momento (la radio de música va aparte).
+#[derive(Asset, TypePath)]
+pub struct MuffledClip {
+    pub samples: Arc<[f32]>,
+    pub cutoff_bits: Arc<AtomicU32>,
+}
+
+/// Filtro paso bajo (`BltFilter` de rodio) cuyo corte se relee en cada muestra desde el
+/// átomo compartido. En reposo (`NO_CONCUSSION_HZ`) es bypass literal, sin tocar un solo bit.
+pub struct LiveLowPass {
+    filter: BltFilter<car_effects::sound::SynthDecoder>,
+    cutoff_bits: Arc<AtomicU32>,
+    applied_hz: u32,
+    bypassing: bool,
+}
+
+impl Iterator for LiveLowPass {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<f32> {
+        let bits = self.cutoff_bits.load(Ordering::Relaxed);
+        let hz_f = f32::from_bits(bits).clamp(220.0, NO_CONCUSSION_HZ);
+        if hz_f >= NO_CONCUSSION_HZ - 50.0 {
+            self.bypassing = true;
+            self.applied_hz = NO_CONCUSSION_HZ as u32;
+            return self.filter.inner_mut().next();
+        }
+        let hz = hz_f.round() as u32;
+        if self.bypassing || hz != self.applied_hz {
+            self.filter.to_low_pass_with_q(hz, std::f32::consts::FRAC_1_SQRT_2);
+            self.applied_hz = hz;
+            self.bypassing = false;
+        }
+        self.filter.next()
+    }
+}
+
+impl Source for LiveLowPass {
+    fn current_span_len(&self) -> Option<usize> {
+        self.filter.current_span_len()
+    }
+    fn channels(&self) -> ChannelCount {
+        self.filter.channels()
+    }
+    fn sample_rate(&self) -> SampleRate {
+        self.filter.sample_rate()
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        self.filter.total_duration()
+    }
+}
+
+impl Decodable for MuffledClip {
+    type Decoder = LiveLowPass;
+
+    fn decoder(&self) -> Self::Decoder {
+        let base = SynthClip { samples: self.samples.clone() };
+        LiveLowPass {
+            filter: base.decoder().low_pass_with_q(20_000, std::f32::consts::FRAC_1_SQRT_2),
+            cutoff_bits: self.cutoff_bits.clone(),
+            applied_hz: NO_CONCUSSION_HZ as u32,
+            bypassing: true,
+        }
+    }
+}
 
 /// Ambiente urbano de plaza: rumor grave de tráfico lejano, soplos de
 /// coches que pasan (ruido en banda con envolvente gaussiana) y un siseo
@@ -142,6 +222,30 @@ fn synth_shot(kind: WeaponKind) -> Vec<f32> {
             }
             fade_ends(&mut buf);
             normalize(&mut buf, 0.8);
+            buf
+        }
+        WeaponKind::Sniper => {
+            // Estampido más seco y grave que el rifle, con cola larga.
+            let n = secs(0.85);
+            let mut rng = Rng(0x5A1F_3E01);
+            let mut crack_lp = OnePole::new(950.0);
+            let mut body_lp = OnePole::new(1_400.0);
+            let mut tail_lp = OnePole::new(520.0);
+            let mut phase = 0.0f32;
+            let mut buf = Vec::with_capacity(n);
+            for i in 0..n {
+                let t = i as f32 / SAMPLE_RATE as f32;
+                let white = rng.next();
+                let crack = (white - crack_lp.process(white)) * (-t * 55.0).exp() * 1.2;
+                let body = body_lp.process(white) * (-t * 19.0).exp() * 2.4;
+                let f = 42.0 + 54.0 * (-t * 26.0).exp();
+                phase += std::f32::consts::TAU * f / SAMPLE_RATE as f32;
+                let thump = phase.sin() * (-t * 15.0).exp() * 1.3;
+                let tail = tail_lp.process(rng.next()) * (-t * 4.2).exp() * 2.8;
+                buf.push(crack + body + thump + tail);
+            }
+            fade_ends(&mut buf);
+            normalize(&mut buf, 0.92);
             buf
         }
     }
@@ -609,6 +713,7 @@ pub enum Clip {
     Pistol,
     Rifle,
     Launcher,
+    Sniper,
     ExplosionBig,
     ExplosionSmall,
     StepA,
@@ -644,13 +749,14 @@ pub enum Clip {
 }
 
 impl Clip {
-    const ALL: [Clip; 37] = [
+    const ALL: [Clip; 38] = [
         Clip::Engine,
         Clip::Ambience,
         Clip::Skid,
         Clip::Pistol,
         Clip::Rifle,
         Clip::Launcher,
+        Clip::Sniper,
         Clip::ExplosionBig,
         Clip::ExplosionSmall,
         Clip::StepA,
@@ -691,6 +797,7 @@ impl Clip {
             Clip::Pistol => synth_shot(WeaponKind::Pistol),
             Clip::Rifle => synth_shot(WeaponKind::Rifle),
             Clip::Launcher => synth_shot(WeaponKind::Launcher),
+            Clip::Sniper => synth_shot(WeaponKind::Sniper),
             Clip::ExplosionBig => synth_explosion(true),
             Clip::ExplosionSmall => synth_explosion(false),
             Clip::StepA => synth_step(0),
@@ -732,6 +839,7 @@ impl Clip {
             Clip::Pistol => 0.38,
             Clip::Rifle => 0.55,
             Clip::Launcher => 1.0,
+            Clip::Sniper => 0.85,
             Clip::ExplosionBig => 2.4,
             Clip::ExplosionSmall => 0.8,
             Clip::StepA | Clip::StepB => 0.14,
@@ -761,6 +869,9 @@ impl Clip {
 #[derive(Resource)]
 pub struct SoundBank {
     clips: Vec<Handle<SynthClip>>,
+    muffled: Vec<Handle<MuffledClip>>,
+    cutoff_bits: Arc<AtomicU32>,
+    feel_pitch: f32,
     master: f32,
     muted: bool,
     enabled: bool,
@@ -769,7 +880,25 @@ pub struct SoundBank {
 impl SoundBank {
     #[cfg(test)]
     pub fn silent() -> Self {
-        Self { clips: Vec::new(), master: 1.0, muted: true, enabled: true }
+        Self { clips: Vec::new(), muffled: Vec::new(), cutoff_bits: default_cutoff(), feel_pitch: 1.0, master: 1.0, muted: true, enabled: true }
+    }
+
+    /// Fija el tono global por cámara lenta/hitstop (1,0 = normal) y el corte de conmoción (Hz).
+    pub fn set_feel_audio(&mut self, pitch: f32, cutoff_hz: f32) {
+        self.feel_pitch = if pitch.is_finite() { pitch.clamp(0.35, 1.5) } else { 1.0 };
+        self.cutoff_bits.store(cutoff_hz.clamp(220.0, NO_CONCUSSION_HZ).to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn cutoff_hz(&self) -> f32 {
+        f32::from_bits(self.cutoff_bits.load(Ordering::Relaxed))
+    }
+    /// Tono global actual (cámara lenta/hitstop) para los efectos de un solo uso.
+    pub fn feel_pitch(&self) -> f32 {
+        self.feel_pitch
+    }
+    /// Atómico compartido del filtro de conmoción, para clips sintetizados propios.
+    pub fn cutoff_handle(&self) -> Arc<AtomicU32> {
+        self.cutoff_bits.clone()
     }
     /// Volumen general (0 a 1) y si está silenciado.
     pub fn volume(&self) -> (f32, bool) {
@@ -818,6 +947,10 @@ impl SoundBank {
     fn handle(&self, clip: Clip) -> Handle<SynthClip> {
         self.clips[clip as usize].clone()
     }
+
+    fn muffled_handle(&self, clip: Clip) -> Handle<MuffledClip> {
+        self.muffled[clip as usize].clone()
+    }
 }
 
 #[derive(Component)]
@@ -863,12 +996,16 @@ impl Plugin for SoundPlugin {
             .and_then(|v| v.parse::<f32>().ok())
             .map_or(DEFAULT_VOLUME, |v| v.clamp(0.0, 1.0));
         app.add_audio_source::<SynthClip>()
+            .add_audio_source::<MuffledClip>()
             .init_resource::<Driving>()
             .add_message::<ShotFired>()
             .add_message::<Explosion>()
             .add_message::<Notice>()
             .insert_resource(SoundBank {
                 clips: Vec::new(),
+                muffled: Vec::new(),
+                cutoff_bits: default_cutoff(),
+                feel_pitch: 1.0,
                 master,
                 muted: std::env::var_os("OC_MUTE").is_some(),
                 enabled,
@@ -882,6 +1019,7 @@ impl Plugin for SoundPlugin {
                 (
                     controls,
                     update_loops,
+                    warp_oneshot_pitch,
                     outside_loops,
                     footsteps,
                     shots,
@@ -898,6 +1036,7 @@ impl Plugin for SoundPlugin {
 fn spawn_loops(
     mut commands: Commands,
     mut assets: ResMut<Assets<SynthClip>>,
+    mut muffled: ResMut<Assets<MuffledClip>>,
     mut bank: ResMut<SoundBank>,
 ) {
     bank.clips = Clip::ALL
@@ -908,6 +1047,16 @@ fn spawn_loops(
             })
         })
         .collect();
+    // Comparten el mismo PCM (`Arc<[f32]>`) y el único atómico de corte por conmoción.
+    let cutoff_bits = bank.cutoff_bits.clone();
+    bank.muffled = bank
+        .clips
+        .iter()
+        .map(|h| {
+            let pcm = assets.get(h).map(|c| c.samples.clone()).unwrap_or_else(|| Arc::from(&[][..]));
+            muffled.add(MuffledClip { samples: pcm, cutoff_bits: cutoff_bits.clone() })
+        })
+        .collect();
     if !bank.enabled {
         return;
     }
@@ -915,37 +1064,37 @@ fn spawn_loops(
     commands.spawn((
         Name::new("sonido: ambiente urbano"),
         AmbienceLoop,
-        AudioPlayer(bank.handle(Clip::Ambience)),
+        AudioPlayer(bank.muffled_handle(Clip::Ambience)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.16 * gain)),
     ));
     commands.spawn((
         Name::new("sonido: motor"),
         EngineLoop,
-        AudioPlayer(bank.handle(Clip::Engine)),
+        AudioPlayer(bank.muffled_handle(Clip::Engine)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
     commands.spawn((
         Name::new("sonido: retumbo de derrumbe"),
         RumbleLoop,
-        AudioPlayer(bank.handle(Clip::Rumble)),
+        AudioPlayer(bank.muffled_handle(Clip::Rumble)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
     commands.spawn((
         Name::new("sonido: derrape"),
         SkidLoop,
-        AudioPlayer(bank.handle(Clip::Skid)),
+        AudioPlayer(bank.muffled_handle(Clip::Skid)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
     commands.spawn((
         Name::new("sonido: sirena"),
         SirenLoop,
-        AudioPlayer(bank.handle(Clip::Siren)),
+        AudioPlayer(bank.muffled_handle(Clip::Siren)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
     commands.spawn((
         Name::new("sonido: lluvia"),
         RainLoop,
-        AudioPlayer(bank.handle(Clip::Rain)),
+        AudioPlayer(bank.muffled_handle(Clip::Rain)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)),
     ));
 }
@@ -986,10 +1135,24 @@ fn outside_loops(
     now.1 += (want.1 - now.1) * k;
     if let Ok(mut sink) = siren.single_mut() {
         sink.set_volume(Volume::Linear(now.0));
-        sink.set_speed(slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate));
+        sink.set_speed(slow.as_ref().map_or(1.0, |s| 0.45 + 0.55 * s.rate) * bank.feel_pitch);
     }
     if let Ok(mut sink) = rain.single_mut() {
         sink.set_volume(Volume::Linear(now.1));
+    }
+}
+
+/// Velocidad base de un efecto de un solo uso para que el tono de hitstop/cámara lenta
+/// se aplique también a los que ya suenan (y vuelvan al tono normal al acabar el efecto).
+#[derive(Component)]
+pub struct OneShotBaseSpeed(pub f32);
+
+/// Actualiza en vivo el tono de los efectos que siguen sonando: un sonido largo empezado
+/// durante un hitstop ya no se queda grave después de volver el reloj a 1,0.
+fn warp_oneshot_pitch(bank: Res<SoundBank>, mut q: Query<(&OneShotBaseSpeed, &mut AudioSink)>) {
+    for (base, sink) in &mut q {
+        let want = (base.0 * bank.feel_pitch).max(0.05);
+        sink.set_speed(want);
     }
 }
 
@@ -998,14 +1161,20 @@ fn play_oneshot(commands: &mut Commands, bank: &SoundBank, clip: Clip, volume: f
     if v <= 0.001 {
         return None;
     }
-    let e = commands.spawn((
+    let speed = speed * bank.feel_pitch;
+    let mut e = commands.spawn((
         Name::new("sonido: efecto"),
+        OneShotBaseSpeed(speed / bank.feel_pitch.max(0.05)),
         SoundTtl(clip.duration_s() / speed.max(0.1) + 0.6),
-        AudioPlayer(bank.handle(clip)),
         PlaybackSettings::DESPAWN
             .with_volume(Volume::Linear(v.min(1.0)))
             .with_speed(speed),
     ));
+    if bank.muffled.is_empty() {
+        e.insert(AudioPlayer(bank.handle(clip)));
+    } else {
+        e.insert(AudioPlayer(bank.muffled_handle(clip)));
+    }
     Some(e.id())
 }
 
@@ -1077,10 +1246,14 @@ fn update_loops(
         sink.set_volume(Volume::Linear(*ambience_vol));
     }
     if let Ok(mut sink) = engine.single_mut() {
-        engine_now.put(&mut sink);
+        let mut tone = engine_now;
+        tone.speed *= bank.feel_pitch;
+        tone.put(&mut sink);
     }
     if let Ok(mut sink) = skid.single_mut() {
-        skid_now.put(&mut sink);
+        let mut tone = skid_now;
+        tone.speed *= bank.feel_pitch;
+        tone.put(&mut sink);
     }
 }
 
@@ -1153,6 +1326,7 @@ fn shots(
             WeaponKind::Pistol => (Clip::Pistol, 0.72),
             WeaponKind::Rifle => (Clip::Rifle, 0.88),
             WeaponKind::Launcher => (Clip::Launcher, 0.85),
+            WeaponKind::Sniper => (Clip::Sniper, 0.95),
         };
         let near = shot.from.map_or(1.0, |p| 0.85 / (1.0 + (p.distance(ear) / 22.0).powi(2)));
         play_oneshot(&mut commands, &bank, clip, volume * near, jitter);
@@ -1568,3 +1742,46 @@ mod tests {
         assert_eq!(bank.gain(), 0.0);
     }
 }
+
+#[cfg(test)]
+mod feel_audio_tests {
+    use super::*;
+
+    #[test]
+    fn muffled_clip_is_bit_transparent_at_rest_and_filters_during_concussion() {
+        let cutoff_bits = default_cutoff();
+        // Tono agudo de 7 kHz a 44,1 kHz (0,5 s).
+        let n = (SAMPLE_RATE as f32 * 0.5) as usize;
+        let samples: Arc<[f32]> = (0..n)
+            .map(|i| (i as f32 * std::f32::consts::TAU * 7000.0 / SAMPLE_RATE as f32).sin() * 0.5)
+            .collect();
+        let clip = MuffledClip { samples: samples.clone(), cutoff_bits: cutoff_bits.clone() };
+
+        let mut rest = clip.decoder();
+        let first: Vec<f32> = rest.by_ref().take(n).collect();
+        assert_eq!(first.len(), n);
+        let max_diff = first.iter().zip(samples.iter()).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(max_diff < 1e-6, "en reposo pasa intacto, diff máx {max_diff}");
+
+        // Con corte a 400 Hz el tono de 7 kHz queda muy atenuado tras el transitorio inicial.
+        cutoff_bits.store(400.0_f32.to_bits(), Ordering::Relaxed);
+        let mut low = clip.decoder();
+        let tail: Vec<f32> = low.by_ref().skip(n / 4).take(n / 4).collect();
+        let rms = (tail.iter().map(|x| x * x).sum::<f32>() / tail.len() as f32).sqrt();
+        let input_rms = (samples[n / 4..n / 2].iter().map(|x| x * x).sum::<f32>() / (n / 4) as f32).sqrt();
+        assert!(rms < input_rms * 0.15, "7 kHz con corte a 400 Hz cae fuerte: rms {rms} vs entrada {input_rms}");
+    }
+
+    #[test]
+    fn bank_exposes_live_pitch_and_shared_cutoff_handle() {
+        let mut bank = SoundBank::silent();
+        bank.set_feel_audio(0.65, 900.0);
+        assert!((bank.feel_pitch() - 0.65).abs() < 1e-6);
+        let handle = bank.cutoff_handle();
+        assert_eq!(f32::from_bits(handle.load(Ordering::Relaxed)), 900.0);
+        assert!((bank.cutoff_hz() - 900.0).abs() < 1e-3);
+        bank.set_feel_audio(1.0, NO_CONCUSSION_HZ);
+        assert_eq!(f32::from_bits(handle.load(Ordering::Relaxed)), bank.cutoff_hz());
+    }
+}
+

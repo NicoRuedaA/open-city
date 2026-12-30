@@ -102,7 +102,7 @@ mod tests {
     fn only_the_keys_for_walking_get_through() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>().add_systems(Update, only_walking);
-        let blocked = [KeyCode::KeyF, KeyCode::KeyR, KeyCode::KeyT, KeyCode::KeyB, KeyCode::Digit1, KeyCode::Digit4, KeyCode::F5, KeyCode::F9];
+        let blocked = [KeyCode::KeyF, KeyCode::KeyR, KeyCode::KeyT, KeyCode::KeyB, KeyCode::Digit1, KeyCode::Digit4, KeyCode::Digit5, KeyCode::F5, KeyCode::F9];
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         for k in KEYS.into_iter().chain(GLOBAL_KEYS).chain(blocked) {
             keys.press(k);

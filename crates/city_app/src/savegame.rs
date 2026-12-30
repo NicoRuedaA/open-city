@@ -76,9 +76,9 @@ pub struct SaveData {
     pub money: u32,
     pub clock_s: f32,
     pub weapon: WeaponKind,
-    pub ammo: [u32; 3],
-    pub reserve: [u32; 3],
-    pub owned: [bool; 3],
+    pub ammo: [u32; 4],
+    pub reserve: [u32; 4],
+    pub owned: [bool; 4],
     pub alert_level: u8,
     pub alert_pos: Option<[f32; 3]>,
     /// Mejor vuelta de la contrarreloj (s).
@@ -182,17 +182,18 @@ impl SaveData {
             ])
         };
         let ammo_a = v.get("ammo")?.as_array()?;
-        if ammo_a.len() != 3 {
+        if ammo_a.len() != 3 && ammo_a.len() != 4 {
             return None;
         }
-        let mut ammo = [0u32; 3];
+        // Partidas de antes del francotirador: el hueco nuevo nace vacío.
+        let mut ammo = [0u32; 4];
         for (i, a) in ammo_a.iter().enumerate() {
             ammo[i] = a.as_u64()? as u32;
         }
         // Partidas de antes de la armería: se quedan con todas las armas.
-        let list = |k: &str| v.get(k).and_then(|a| a.as_array()).filter(|a| a.len() == 3);
-        let reserve = list("reserve").map_or([MAX_RESERVE; 3], |a| std::array::from_fn(|i| a[i].as_u64().unwrap_or(0).min(MAX_RESERVE as u64) as u32));
-        let owned = list("owned").map_or([true; 3], |a| std::array::from_fn(|i| a[i].as_bool().unwrap_or(false)));
+        let list = |k: &str| v.get(k).and_then(|a| a.as_array()).filter(|a| a.len() == 3 || a.len() == 4);
+        let reserve = list("reserve").map_or([MAX_RESERVE; 4], |a| std::array::from_fn(|i| a.get(i).and_then(|x| x.as_u64()).unwrap_or(0).min(MAX_RESERVE as u64) as u32));
+        let owned = list("owned").map_or([true; 4], |a| std::array::from_fn(|i| a.get(i).and_then(|x| x.as_bool()).unwrap_or(false)));
         Some(Self {
             pos: arr3("pos")?,
             cam_yaw: v.get("cam_yaw")?.as_f64()? as f32,
@@ -441,9 +442,9 @@ mod tests {
             money: 1250,
             clock_s: 3600.0,
             weapon: WeaponKind::Pistol,
-            ammo: [0, 17, 9],
-            reserve: [2, 60, 48],
-            owned: [true, false, true],
+            ammo: [0, 17, 9, 5],
+            reserve: [2, 60, 48, 15],
+            owned: [true, false, true, true],
             alert_level: 2,
             alert_pos: Some([388.0, 0.0, 238.0]),
             best_lap_s: Some(48.5),
@@ -476,6 +477,39 @@ mod tests {
         // Partida de antes de que hubiera chaleco, dinero y hora.
         assert_eq!((d.armor, d.money, d.clock_s), (MAX_ARMOR, Wallet::default().0, Clock::default().0));
         // Y de antes de la armería: con todas las armas y sin coche.
-        assert_eq!((d.owned, d.reserve, d.best_lap_s, d.best_aura.len(), d.car), ([true; 3], [MAX_RESERVE; 3], None, 0, None));
+        assert_eq!((d.owned, d.reserve, d.best_lap_s, d.best_aura.len(), d.car), ([true; 4], [MAX_RESERVE; 4], None, 0, None));
+        // El cargador de tres huecos se extiende con el francotirador vacío.
+        assert_eq!(d.ammo, [1, 30, 12, 0]);
+    }
+
+    #[test]
+    fn three_slot_saves_extend_with_an_empty_sniper_slot() {
+        let d = SaveData::from_json(
+            r#"{"version":1,"pos":[1,2,3],"cam_yaw":0,"cam_pitch":0,"health":80,"weapon":"sniper","ammo":[0,12,7],"reserve":[3,40,15],"owned":[true,true,true],"alert_level":0,"alert_pos":null}"#,
+        )
+        .expect("partida de 3 huecos válida");
+        assert_eq!(d.weapon, WeaponKind::Sniper);
+        assert_eq!(d.ammo, [0, 12, 7, 0]);
+        assert_eq!(d.reserve, [3, 40, 15, 0]);
+        assert_eq!(d.owned, [true, true, true, false]);
+        // Al guardar siempre se escriben los cuatro huecos.
+        let json = d.to_json();
+        assert_eq!(json["ammo"].as_array().unwrap().len(), 4);
+        assert_eq!(json["reserve"].as_array().unwrap().len(), 4);
+        assert_eq!(json["owned"].as_array().unwrap().len(), 4);
+        // Y un guardado con cuatro huecos vuelve igual.
+        let with_sniper = SaveData {
+            ammo: [0, 12, 7, 5],
+            reserve: [3, 40, 15, 10],
+            owned: [true, true, true, true],
+            weapon: WeaponKind::Sniper,
+            ..d.clone()
+        };
+        assert_eq!(SaveData::from_json(&with_sniper.to_json().to_string()), Some(with_sniper));
+        // Una longitud que no sea 3 ni 4 sigue rechazándose.
+        assert_eq!(
+            SaveData::from_json(r#"{"version":1,"pos":[1,2,3],"cam_yaw":0,"cam_pitch":0,"health":80,"weapon":"pistol","ammo":[0,12],"alert_level":0}"#),
+            None
+        );
     }
 }
