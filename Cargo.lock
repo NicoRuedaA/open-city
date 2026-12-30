@@ -3545,6 +3545,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "gameplay_lab"
+version = "0.1.0"
+dependencies = [
+ "avian3d",
+ "bevy",
+ "car_files",
+ "city_physics",
+ "city_proto",
+ "city_render",
+ "city_stream",
+ "gameplay",
+ "libc",
+]
+
+[[package]]
 name = "geo"
 version = "0.33.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

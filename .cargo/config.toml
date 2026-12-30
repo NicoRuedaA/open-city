@@ -2,4 +2,5 @@
 [alias]
 jugar = "run --release -p city_app"
 coches = "run --release -p car-editor"
+gameplay = "run --release -p gameplay_lab"
 comprobar = "run --release -p city_tools -- validate"

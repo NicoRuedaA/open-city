@@ -1,0 +1,17 @@
+# El suelo llano de `cargo gameplay`: ni calles, ni coches, ni gente. No sale en el menú del juego.
+# Lo que hay encima lo pone gameplay/src/track.rs.
+
+format = 1
+name = "Campo de pruebas"
+description = "Llano y vacío."
+authors = ["Open City"]
+license = "CC0-1.0"
+provenance = "Hecho para probar el protagonista"
+
+[start]
+at = [0.0, 0.0]
+
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 0
