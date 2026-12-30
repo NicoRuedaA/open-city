@@ -23,19 +23,20 @@ No hay que preparar nada más. La primera vez tarda, porque compila el juego ent
 | A pie | |
 | :--- | :--- |
 | W A S D o flechas, ratón | Andar y mirar |
-| Mayús / Espacio | Correr / saltar |
+| Mayús / Espacio / C | Correr / saltar / agacharse |
 | E | Abrir, comprar, leer, aceptar |
 | F | Subir a un vehículo o bajar |
 | Clic izquierdo | Puñetazo; apuntando, disparar |
-| Clic derecho o R | Apuntar; de cerca, atracar |
-| 1, 2, 3 / 4 / T | Cambiar de arma / manos vacías / recargar |
+| Clic derecho o R | Apuntar; de cerca, atracar. Con el fusil de francotirador, la rueda acerca |
+| 1, 2, 3, 4 / 5 / T | Cambiar de arma / manos vacías / recargar |
+| O / N | Color de la mira / cómo se comporta |
 
 | Al volante | |
 | :--- | :--- |
 | W / S, A / D | Acelerar y frenar, girar |
 | Espacio / Mayús / C | Freno de mano / nitro / cámara lenta |
 | G | Cambiar el tipo de conducción |
-| Q / X | Cambiar de emisora / siguiente canción |
+| Q / X | Encender la radio y cambiar de emisora / siguiente canción |
 
 Siempre: **Esc** pausa, **F5** guarda, **F9** carga y **F11** pone la pantalla completa. La lista entera está en el menú, en **Controles**. Las teclas no se pueden cambiar y no hay soporte para mando.
 
