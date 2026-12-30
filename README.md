@@ -93,6 +93,8 @@ Piezas principales: Bevy 0.20.1 (motor), Avian 0.8.0 (física), bevy-tnua 0.33.2
 
 ## Documentación
 
+Quien trabaje con una IA tiene sus instrucciones en [AGENTS.md](AGENTS.md), y las guías por tarea, en [`skills/`](skills).
+
 - [Visión y alcance](docs/01_VISION_Y_ALCANCE.md)
 - [Arquitectura](docs/02_ARQUITECTURA_RUST_BEVY.md) y [estructuras de datos](docs/03_ESTRUCTURAS_DE_DATOS.md)
 - [Arte y parcelas](docs/04_PIPELINE_ARTE_Y_PARCELAS.md)
