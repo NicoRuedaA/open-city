@@ -35,6 +35,7 @@ open-city/
 │   ├── protagonista/          # gameplay: moverse, cámara, armas, golpes, explosiones, coche, vida y figuras
 │   ├── sensaciones/           # city_feel: sacudidas, parones, cámara lenta, muelles y ondas (sin Bevy)
 │   ├── mira/                  # city_crosshair: la mira, su apertura y su aviso de acierto (sin Bevy)
+│   ├── movimientos/           # city_moves: los 901 movimientos de assets/movimientos, a la medida de cada persona (sin Bevy)
 │   ├── src/                   # gameplay_lab: el campo de pruebas
 │   └── escenario/             # Su suelo llano, en el formato de las ciudades
 ├── npcs/                      # npc-generator: inventa personas; trae un editor. GPL-2.0 y fuera del workspace: el juego no usa su código
@@ -65,10 +66,11 @@ open-city/
 | 14 | `car-editor` | `car_files`, `car_driving`, `car_effects` | `bevy`, `avian3d`, `bevy_egui` |
 | 15 | `city_feel` | Ninguno | `glam`; sin Bevy |
 | 16 | `city_crosshair` | Ninguno | Ninguno; sin Bevy |
-| 17 | `gameplay` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `city_physics`, `city_render`, `car_effects`, `city_feel`, `city_crosshair` | `bevy`, `avian3d`, `rodio` |
+| 17 | `gameplay` | `city_types`, `city_proto`, `city_sim`, `city_stream`, `city_physics`, `city_render`, `car_effects`, `city_feel`, `city_crosshair`, `city_moves` | `bevy`, `avian3d`, `rodio` |
 | 18 | `gameplay_lab` | `gameplay`, `city_types`, `city_proto`, `city_stream`, `city_physics`, `city_render`, `car_files` | `bevy`, `avian3d` |
+| 19 | `city_moves` | Ninguno | `flate2`, `glam`, `serde_json`; sin Bevy |
 
-Del 11 al 14 están en `coches/`, y del 15 al 18, en `gameplay/`. `gameplay` no conoce el juego: ni policía, ni tráfico, ni misiones, ni menús. Lo que necesita saber de ellos lo mira en sus propios tipos (`gameplay::{game, cars, persons, crime}`), que rellena `city_app`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
+Del 11 al 14 están en `coches/`, y del 15 al 19, en `gameplay/`. `gameplay` no conoce el juego: ni policía, ni tráfico, ni misiones, ni menús. Lo que necesita saber de ellos lo mira en sus propios tipos (`gameplay::{game, cars, persons, crime}`), que rellena `city_app`. `city_proto` y `city_physics` reexportan los dos primeros como `city_proto::{cars, tuning}` y `city_physics::{vehicle, tuning}`.
 
 `city_procgen` no depende de Bevy. Así `city_tools` puede ejecutar el generador en CI (documento 05) y `city_stream` puede usarlo en tiempo de carga sin romper las reglas 3, 5 y 9.
 

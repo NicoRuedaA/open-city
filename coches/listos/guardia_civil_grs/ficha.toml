@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["policia", "guardia_civil", "pesado"]
 frecuencia = 3
 colores = ["propio"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Mercedes-Benz Sprinter 315, 2025"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mercedes-Benz Sprinter 315, 2025"
 
 [conductor]
 cadera = [-0.514, 0.244, -0.758]

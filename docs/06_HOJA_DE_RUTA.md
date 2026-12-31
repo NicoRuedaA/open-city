@@ -102,7 +102,7 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [ ] **Policía Local.** Ya hay de Murcia, San Pedro del Pinatar, Castilleja de la Cuesta y Aldaia (2026-12-27). Falta la de Palma, y que cada ciudad saque solo la suya.
 - [x] **Guardia Civil** (2026-12-27). Cuatro coches: SEAT Ateca, Citroën C4, Alfa Romeo Stelvio y KGM Rexton.
 - [ ] **TIB.** Autobuses interurbanos de Mallorca, además del de la EMT que ya circula.
-- [ ] **Renovar los coches de antes.** Hechos el 2026-12-30: `bmw`, `skyline` y `aspire` son ahora `bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`. Faltan `pizza`, que no tiene sustituto, y las seis patrullas, que esperan a los dos puntos siguientes.
+- [ ] **Renovar los coches de antes.** Hechos el 2026-12-30: `bmw`, `skyline` y `aspire` son ahora `bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`. El 2026-12-31, `pizza` pasó a ser `toyota_aygo_reparto`. Faltan las seis patrullas, que esperan a los dos puntos siguientes.
 - [ ] **Clasificar las patrullas.** Repasar una por una las etiquetas de las 34 publicadas (`normal`, `alto`, `pesado`, `potente`, `rapido`, `especial`) y qué sale con cada número de estrellas (`coches/listos/grupos.toml`). Hoy, con cinco estrellas solo pueden salir nueve furgones, entre ellos la oficina móvil del DNI; con cuatro, esos nueve y dos todoterrenos potentes.
 - [ ] **Patrullas rápidas.** Ninguna de las publicadas lleva `rapido` ni `especial`, las etiquetas de las persecuciones de cuatro y cinco estrellas. Buscar o preparar modelos con licencia que se pueda repartir.
 - [ ] **Conductores al lado contrario del volante.** `land_rover_defender_svx`, `barredora_citycat`, `barredora_dulevo`, `barredora_swingo` y `barredora_tenax` tienen el volante a la derecha y el asiento a la izquierda en su ficha. Se corrige cambiando de signo el primer número de `cadera`, como en `nissan_skyline_r34` (2026-12-30), y en `coches/tools/colecciones.py`, que lo volvería a poner mal si se rehacen.
@@ -125,6 +125,7 @@ Pedidos por el usuario el 2026-12-27. Van en `minijuegos/` ([guía](../minijuego
 ## 10. Pendiente: memoria de la gente
 
 - [ ] **Hacer sitio para más gente** (apuntado el 2026-12-27). Las texturas de todas las personas ocupan 215,2 MB de los 216 MB que se permiten, a 6,6 MB cada una: no cabe ningún vecino más. Vestir a los que ya hay no gasta más. A estudiar: subir el tope midiendo antes en la gráfica de referencia, bajar a la mitad las texturas de lejos o cargar solo a la gente que está cerca.
+- [ ] **Sacar a la calle a las 30 personas de Cdevida** (apuntado el 2026-12-31). Están en reserva y no gastan memoria, pero cada una que salga suma 6,6 MB: antes hay que hacer sitio, o quitar a otra persona.
 
 ## 11. Murcia
 Pedida por el usuario el 2026-12-27. Cómo se hace: [tools/ciudades/murcia/LEEME.md](../tools/ciudades/murcia/LEEME.md). Las calles de los tres cuadrados nuevos las escribe `traza.py`; las del primero, (1, 0), se editan a mano porque su programa se perdió.
@@ -160,3 +161,25 @@ Para más adelante, por decisión del usuario el 2026-12-29 y el 2026-12-30. La 
 Pedido por el usuario el 2026-12-30. Lo que hace el protagonista ya está en [`gameplay/`](../gameplay/README.md), con su campo de pruebas. Falta:
 - [ ] **Las reglas de la ciudad.** Policía, estrellas, controles, misiones, tiendas, atracos, bandas y aura. Hoy dependen de las calles, el tráfico y la gente: antes de moverlas hay que separarlas, y pensar qué necesita la explanada para probarlas.
 - [ ] **Repositorio propio**, como car-editor y npc-generator, cuando el módulo funcione dentro de open-city.
+
+## 14. Pendiente: modelos de Cdevida
+
+Apuntado por el usuario el 2026-12-31. La lista, pieza a pieza, está en [MODELOS_PENDIENTES.md](MODELOS_PENDIENTES.md).
+
+- [ ] **Contenedores, señales, carteles y semáforos**, para las calles de las ciudades.
+- [ ] **Barcos** civiles y militares (46).
+- [ ] **Aviones de combate, helicópteros, avionetas y aviones comerciales** (39).
+- [ ] **Trenes, metro y tranvías** (14).
+
+## 15. Pendiente: personas, movimientos y gestos de Cdevida
+
+Apuntado por el usuario el 2026-12-31. Está todo dentro del juego, pero nada lo usa todavía. La lista completa está en [PERSONAS_3D.md](PERSONAS_3D.md#pendiente-cuándo-usarlos).
+
+- [ ] **Cuándo se usan los 901 movimientos**: vecinos, policía, miedo, oficios, de dos en dos y con objetos.
+- [ ] **Cuándo se usan los gestos de la cara**: parpadear, mirar, hablar y poner cara de miedo o de enfado.
+- [ ] **Cuándo y dónde salen las 30 personas.** Depende de la [memoria de la gente](#10-pendiente-memoria-de-la-gente).
+- [ ] **Brazos y manos.** Un brazo puede atravesar una barriga, un bolso o una mochila, y las dos manos no siempre encajan con el objeto.
+- [ ] **Equipo de los uniformes.** El casco no se puede quitar ni la pistola sale de la funda.
+- [ ] **Repasar en pantalla los 901 movimientos.** Todos se leen y se ajustan al cuerpo, pero solo se han mirado unos pocos.
+- [ ] **Gestos de Aqua Paws**, que no tiene.
+- [ ] **Personas sin terminar.** Cdevida publica más, aún a medias (`Sin-terminar.zip`), y avisa de que mejorará nueve peinados.

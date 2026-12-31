@@ -302,11 +302,97 @@ pub fn validate(root: &Path, report: &mut Report) {
         report.add("rocketbox", 8, Status::Error, format!("{} identidades > {MAX_RESIDENT_IDENTITIES}", list.len()));
     }
     // Las atribuciones que piden los datos del generador (CC BY).
-    let license = credits("npcs", "CREDITS.md", &["Lee Perry-Smith", "Elvaerwyn", "Thomas Tolkien", "GNM"]);
+    let license = credits("npcs", "CREDITS.md", &["Lee Perry-Smith", "Elvaerwyn", "Thomas Tolkien", "GNM", "Cdevida"]);
     let list = check_people(root, "npcs", "npcs/fabrica.sh", license, report);
-    let gpu: u64 = list.iter().filter_map(|id| id["texture_gpu_bytes"].as_u64()).sum();
+    // Los que están en reserva no se cargan.
+    let gpu: u64 = list.iter().filter(|id| id["reserve"] != true).filter_map(|id| id["texture_gpu_bytes"].as_u64()).sum();
     if gpu > MAX_NPCS_GPU_BYTES {
         report.add("npcs", 8, Status::Error, format!("texturas de toda la gente: {gpu} bytes > {MAX_NPCS_GPU_BYTES}"));
+    }
+    for error in unmet(&root.join("assets/npcs"), &list) {
+        report.add("npcs", 8, Status::Error, error);
+    }
+    check_moves(root, report);
+}
+
+/// Quien el juego llama por su nombre: el protagonista, los dos del combate de aura y quien vende el periódico.
+const NAMED: [&str; 4] = ["Protagonista", "Chaval_67", "Aqua_Paws", "Vecino_21"];
+const CLIPS: [&str; 4] = ["idle_breathe", "walk", "run", "crouch"];
+/// Los huesos por los que el juego coge a la gente; los de brazos y piernas, con su lado delante.
+const TRUNK: [&str; 6] = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head"];
+const LIMBS: [&str; 8] = ["Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "Toe0"];
+
+/// Lo que open-city pide a su gente y no se cumple (`AGENTS.md`). Lo que pesa cada uno lo mira
+/// [`check_people`].
+fn unmet(dir: &Path, list: &[serde_json::Value]) -> Vec<String> {
+    let mut errors = Vec::new();
+    for name in NAMED {
+        if !list.iter().any(|own| own["id"] == name && own["reserve"] != true) {
+            errors.push(format!("falta {name}, a quien el juego llama por su nombre"));
+        }
+    }
+    let out = |trade: &[&str]| list.iter().filter(|own| own["reserve"] != true && trade.iter().any(|t| own["trade"] == *t)).count();
+    let (police, others) = (out(&["police"]), out(&["player", "show"]));
+    let civilians = list.iter().filter(|own| own["reserve"] != true).count() - police - others;
+    if police == 0 {
+        errors.push("no hay ningún policía".into());
+    }
+    // Se reparten de once en once (`CIVILIAN_STEP`).
+    if civilians == 0 || civilians.is_multiple_of(11) {
+        errors.push(format!("{civilians} vecinos: tiene que haber, y no pueden ser múltiplo de 11"));
+    }
+    let sides = LIMBS.iter().flat_map(|bone| ["L", "R"].map(|side| format!("Bip01 {side} {bone}")));
+    let fingers = (0..5).flat_map(|finger| ["", "1", "2"].map(|joint| format!("Finger{finger}{joint}")));
+    let fingers = fingers.flat_map(|bone| ["L", "R"].map(|side| format!("Bip01 {side} {bone}")));
+    let bones: Vec<String> = TRUNK.iter().map(|bone| format!("Bip01 {bone}")).chain(sides).chain(fingers).collect();
+    for own in list {
+        let name = own["id"].as_str().unwrap_or("?");
+        for key in ["walk_speed", "run_speed"] {
+            if own[key].as_f64().is_none_or(|speed| speed <= 0.0) {
+                errors.push(format!("{name}: sin {key}"));
+            }
+        }
+        for lod in 0..MAX_LOD_TRIS.len() {
+            // Lo que falte o no se pueda abrir ya lo dice `check_glb`.
+            let Some(json) = read_maybe_lfs(&dir.join(name).join(format!("lod{lod}.glb"))).ok().and_then(|bytes| glb_json(&bytes).ok()) else { continue };
+            let has = |list: &str, name: &str| json[list].as_array().into_iter().flatten().any(|own| own["name"] == name);
+            errors.extend(CLIPS.iter().filter(|clip| !has("animations", clip)).map(|clip| format!("{name} lod{lod}: sin la animación {clip}")));
+            errors.extend(bones.iter().filter(|bone| !has("nodes", bone)).map(|bone| format!("{name} lod{lod}: sin el hueso {bone}")));
+        }
+    }
+    errors
+}
+
+/// La descripción que va al principio de un GLB.
+fn glb_json(bytes: &[u8]) -> Result<serde_json::Value, String> {
+    if bytes.len() < 20 || &bytes[0..4] != b"glTF" {
+        return Err("no es GLB".into());
+    }
+    let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    serde_json::from_slice(bytes.get(20..20 + length).ok_or("GLB cortado")?).map_err(|e| format!("JSON GLB: {e}"))
+}
+
+/// La biblioteca de movimientos: cada paquete de su índice, y los créditos que tienen que ir con ella.
+fn check_moves(root: &Path, report: &mut Report) {
+    let dir = root.join("assets/movimientos");
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap_or_default();
+    let list: Vec<serde_json::Value> = serde_json::from_str(&read("indice.json")).unwrap_or_default();
+    // El índice dice «acción» y el archivo es `accion.npc`.
+    let plain = |pack: &str| pack.replace('ó', "o").replace('í', "i");
+    let packs: std::collections::BTreeSet<String> = list.iter().filter_map(|own| own["etiquetas"]["paquete"].as_str().map(plain)).collect();
+    let mut errors: Vec<String> = Vec::new();
+    if packs.is_empty() {
+        errors.push("indice.json ausente o vacío".into());
+    }
+    if !["Cdevida", "Microsoft", "Carnegie Mellon"].iter().all(|word| read("CREDITOS.md").contains(word)) {
+        errors.push("CREDITOS.md ausente o incompleto".into());
+    }
+    errors.extend(packs.iter().filter(|pack| !dir.join(format!("{pack}.npc")).exists()).map(|pack| format!("falta {pack}.npc")));
+    if errors.is_empty() {
+        report.add("movimientos", 8, Status::Ok, format!("{} movimientos en {} paquetes, licencias presentes", list.len(), packs.len()));
+    }
+    for error in errors {
+        report.add("movimientos", 8, Status::Error, error);
     }
 }
 
@@ -383,12 +469,8 @@ fn read_maybe_lfs(path: &Path) -> Result<Vec<u8>, String> {
 
 fn check_glb(path: &Path) -> Result<(), String> {
     let bytes = read_maybe_lfs(path)?;
-    if bytes.len() < 20 || &bytes[0..4] != b"glTF" {
-        return Err("no es GLB".into());
-    }
+    let json = glb_json(&bytes)?;
     let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    let json: serde_json::Value = serde_json::from_slice(&bytes[20..20 + json_len])
-        .map_err(|e| format!("JSON GLB: {e}"))?;
     if json.get("extensionsRequired").is_some() {
         return Err(format!("extensionsRequired presente: {}", json["extensionsRequired"]));
     }
@@ -445,8 +527,10 @@ fn check_glb(path: &Path) -> Result<(), String> {
     }
     for mesh in json["meshes"].as_array().cloned().unwrap_or_default() {
         for prim in mesh["primitives"].as_array().cloned().unwrap_or_default() {
-            if prim.get("targets").is_some_and(|t| !t.as_array().is_none_or(|a| a.is_empty())) {
-                return Err("morph targets presentes (Bevy rechaza los sparse)".into());
+            // Los gestos de la cara: Bevy no lee los que solo guardan los puntos que se mueven (`sparse`).
+            let targets = prim["targets"].as_array().into_iter().flatten().filter_map(|target| target.as_object());
+            if targets.flat_map(|target| target.values()).any(|at| at.as_u64().is_none_or(|at| !json["accessors"][at as usize]["sparse"].is_null())) {
+                return Err("gestos en formato sparse, que Bevy rechaza".into());
             }
         }
     }

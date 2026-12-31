@@ -4,9 +4,9 @@ conduce_como = "berlina"
 etiquetas = ["viejo", "historico", "lujo"]
 frecuencia = 1
 colores = ["#171b1f"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Rolls-Royce Phantom V Touring Limousine James Young, 1961"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Rolls-Royce Phantom V Touring Limousine James Young, 1961"
 
 [conductor]
 cadera = [0.44, -0.143, -0.553]

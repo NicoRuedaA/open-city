@@ -197,7 +197,7 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 
 ## Coches con modelo propio
 
-200 son de @NecesitaTu (https://x.com/NecesitaTu), de su colección «Coches 3D», y se publican con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo. Los otros 417 salen de «Vehículos 3D de España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción. El autor y la licencia de cada uno están en `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.
+Los 619 son obra de Cdevida (https://github.com/Cdevida), @NecesitaTu en X (https://x.com/NecesitaTu): «Vehículos 3D de España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0. Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción. Los créditos completos están en `coches/docs/CREDITOS.md`, y el autor y la licencia de cada uno, en `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
@@ -210,6 +210,8 @@ Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, ma
 ## Gente de la calle y policía
 
 Vecinos y policías inventados con npc-generator, el generador de personas de Nico (https://github.com/NicoRuedaA/npc-generator), y convertidos por `npcs/fabrica`. Contienen partes modificadas de: «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y Mindfront (CC BY 4.0); GNM Head y GNM Body de Google (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws y la ropa y los complementos de algunos vecinos son modelos de Nico hechos con Meshy (plan Pro, no son CC0).
+
+Otras 30 personas y los 901 movimientos de `assets/movimientos` son de «Personas 3D», por Cdevida (https://github.com/Cdevida/personas-3D), @NecesitaTu en X (https://x.com/NecesitaTu), CC BY 4.0. Las personas se han modificado: menos materiales y texturas, dos modelos de lejos y las animaciones del juego (`docs/PERSONAS_3D.md`). Los movimientos están sin modificar; parte son capturas de Microsoft Rocketbox (MIT) y de Carnegie Mellon University (mocap.cs.cmu.edu). Detalle en `assets/movimientos/CREDITOS.md`.
 
 ## Personajes Rocketbox
 

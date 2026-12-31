@@ -87,8 +87,8 @@ bring reconstructor "$rebuild"
 mark=$(git -C "$cars" log -1 --format=%H --grep='^Open-City: ' main)
 was=$(git -C "$cars" log -1 --format='%(trailers:key=Open-City,valueonly)' "$mark" | head -1)
 git cat-file -e "$was^{commit}" 2>/dev/null || die "No está en open-city la versión con la que se igualó car-editor: $was"
-here=$(git diff --name-only "$was" main -- "${own[@]/#/coches/}" "${shared[@]}" | head -5)
-there=$(git -C "$cars" diff --name-only "$mark" main -- "${own[@]}" "${in_cars[@]}" | head -5)
+here=$(git diff --name-only "$was" main -- "${own[@]/#/coches/}" "${shared[@]}" | sed -n 1,5p)
+there=$(git -C "$cars" diff --name-only "$mark" main -- "${own[@]}" "${in_cars[@]}" | sed -n 1,5p)
 [ -z "$here" ] || [ -z "$there" ] || die "Los coches han cambiado en los dos sitios desde la última vez.
 En open-city: $here
 En car-editor: $there"

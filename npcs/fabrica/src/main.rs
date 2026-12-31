@@ -3,10 +3,13 @@
 //!
 //! La misma lista de semillas da siempre las mismas personas. Ver `README.md`.
 
+mod cara;
 mod esqueleto;
 mod glb;
 mod malla;
+mod modelo;
 mod pelo;
+mod personas;
 mod pintura;
 
 use body_core::{BodyGenerator, Clothes, Figure, GarmentKind, Look, Material, Pose, Rig, Worn};
@@ -19,6 +22,7 @@ use face_render::{AtlasPart, Component, Renderer, headless};
 use glam::{DMat4, DQuat, DVec3, Vec3};
 use malla::{Part, Shape, Vertex, Weights, strongest};
 use meshopt::SimplifyVertex;
+use modelo::{Looks, Piece};
 use pelo::{Ground, Strand, Tones};
 use pintura::Canvas;
 use serde_json::{Value, json};
@@ -1245,14 +1249,19 @@ impl Workshop {
             let file = format!("lod{lod}.glb");
             let path = self.out.join(id).join(&file);
             write(&path, id, CLOTHES[lod], &skeleton, shapes);
+            // La cara solo gesticula de cerca.
+            let mouth = match lod {
+                0 => cara::add(&path, id, &self.faces, profile),
+                _ => cara::Added::default(),
+            };
             let count = |f: fn(&Shape) -> usize| shapes.iter().map(f).sum::<usize>();
             lods.push(json!({
                 "name": format!("lod{lod}"),
                 "file": file,
                 "bytes": std::fs::metadata(&path).unwrap().len(),
-                "tris": count(Shape::triangles),
-                "verts": count(|shape| shape.vertices.len()),
-                "prims": shapes.iter().filter(|shape| shape.triangles() > 0).count(),
+                "tris": count(Shape::triangles) + mouth.triangles,
+                "verts": count(|shape| shape.vertices.len()) + mouth.vertices,
+                "prims": shapes.iter().filter(|shape| shape.triangles() > 0).count() + mouth.pieces,
             }));
         }
         let belly = belly(&skeleton, &levels[0][1]);
@@ -1419,144 +1428,22 @@ fn settle(skeleton: &mut Skeleton, shapes: &[Shape; 3]) {
 }
 
 fn write(path: &Path, id: &str, clothes: &str, skeleton: &Skeleton, shapes: &[Shape; 3]) {
-    let mut data = glb::Writer::default();
-    let mut primitives = Vec::new();
-    for (material, shape) in shapes
-        .iter()
-        .enumerate()
-        .filter(|(_, shape)| shape.triangles() > 0)
-    {
-        let all = &shape.vertices;
-        let list = |f: &dyn Fn(&Vertex) -> [f32; 3]| all.iter().map(f).collect::<Vec<_>>();
-        let position = data.floats(&list(&|v| v.position.to_array()), true, true);
-        let normal = data.floats(&list(&|v| v.normal.to_array()), true, false);
-        let uv = data.floats(&all.iter().map(|v| v.uv).collect::<Vec<_>>(), true, false);
-        let joints = data.joints(&all.iter().map(|v| v.weights.0).collect::<Vec<_>>());
-        let weights = data.floats(
-            &all.iter().map(|v| v.weights.1).collect::<Vec<_>>(),
-            true,
-            false,
-        );
-        let mut attributes = json!({
-            "POSITION": position, "NORMAL": normal, "TEXCOORD_0": uv, "JOINTS_0": joints, "WEIGHTS_0": weights,
-        });
-        if material < 2 {
-            let tangents: Vec<_> = all.iter().map(|v| v.tangent).collect();
-            attributes["TANGENT"] = json!(data.floats(&tangents, true, false));
-        }
-        primitives.push(json!({
-            "attributes": attributes, "indices": data.indices(&shape.indices), "material": primitives.len(),
-        }));
-    }
-    let single = |v: DVec3| v.as_vec3().to_array();
-    let turned = |q: glam::DQuat| q.as_quat().to_array();
-    // Nodo 0, la raíz; 1, la malla; luego los huesos.
-    let mut nodes = vec![
-        json!({"name": "Bip01", "children": [1, 2]}),
-        json!({"name": id, "mesh": 0, "skin": 0}),
-    ];
-    for (bone, own) in skeleton.bones.iter().enumerate() {
-        let (turn, place) = skeleton.local(bone);
-        let children: Vec<usize> = (skeleton.bones.iter().enumerate())
-            .filter(|(_, other)| other.parent == Some(bone))
-            .map(|(child, _)| child + 2)
-            .collect();
-        let mut node =
-            json!({"name": own.name, "translation": single(place), "rotation": turned(turn)});
-        if !children.is_empty() {
-            node["children"] = json!(children);
-        }
-        nodes.push(node);
-    }
-    let inverse: Vec<[f32; 16]> = (skeleton.bones.iter())
-        .map(|bone| bone.matrix().inverse().as_mat4().to_cols_array())
-        .collect();
-    let inverse = data.floats(&inverse, false, false);
-    let mut animations = Vec::new();
-    for clip in &skeleton.clips {
-        let (mut channels, mut samplers) = (Vec::new(), Vec::new());
-        let mut add = |node: usize, path: &str, input: usize, output: usize| {
-            channels
-                .push(json!({"sampler": samplers.len(), "target": {"node": node, "path": path}}));
-            samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
-        };
-        let mut known: Vec<(Vec<f32>, usize)> = Vec::new();
-        let mut input = |data: &mut glb::Writer, times: &Vec<f32>| {
-            if let Some((_, number)) = known.iter().find(|(own, _)| own == times) {
-                return *number;
-            }
-            let number = data.floats(&times.iter().map(|&t| [t]).collect::<Vec<_>>(), false, true);
-            known.push((times.clone(), number));
-            number
-        };
-        let times = input(&mut data, &clip.pelvis_times);
-        let places: Vec<_> = clip.pelvis.iter().map(|&v| single(v)).collect();
-        let output = data.floats(&places, false, false);
-        add(2, "translation", times, output);
-        for track in &clip.tracks {
-            let times = input(&mut data, &track.times);
-            let turns: Vec<_> = track.turns.iter().map(|&q| turned(q)).collect();
-            let output = data.floats(&turns, false, false);
-            add(track.bone + 2, "rotation", times, output);
-        }
-        animations.push(json!({"name": clip.name, "channels": channels, "samplers": samplers}));
-    }
-    // Materiales y texturas, solo los que esta persona usa.
-    let (mut materials, mut textures, mut images) = (Vec::new(), Vec::new(), Vec::new());
-    let mut texture = |name: String| {
-        images.push(
-            json!({"name": name, "uri": format!("tex/{name}.ktx2"), "mimeType": "image/ktx2"}),
-        );
-        textures.push(json!({"source": images.len() - 1, "sampler": 0}));
-        json!({"index": textures.len() - 1})
-    };
-    for (kind, _) in ["head", clothes, "opacity"]
+    let mut looks = Looks::default();
+    let mut pieces = Vec::new();
+    for (kind, shape) in ["head", clothes, "opacity"]
         .into_iter()
         .zip(shapes)
-        .filter(|(_, s)| s.triangles() > 0)
+        .filter(|(_, shape)| shape.triangles() > 0)
     {
         let name = format!("{id}_{kind}");
-        materials.push(match kind as &str {
-            "opacity" => json!({
-                "name": name,
-                "alphaMode": "MASK",
-                "alphaCutoff": 0.45,
-                "doubleSided": true,
-                "pbrMetallicRoughness": {
-                    "metallicFactor": 0, "roughnessFactor": 0.7, "baseColorTexture": texture(format!("{name}_color")),
-                },
-            }),
-            _ => {
-                let surface = texture(format!("{name}_surface"));
-                json!({
-                    "name": name,
-                    // Por la boca de una manga se ve la tela por dentro.
-                    "doubleSided": kind != "head",
-                    "pbrMetallicRoughness": {
-                        "baseColorTexture": texture(format!("{name}_color")),
-                        "metallicRoughnessTexture": surface.clone(),
-                    },
-                    "normalTexture": texture(format!("{name}_normal")),
-                    "occlusionTexture": surface,
-                })
-            }
-        });
+        let material = match kind {
+            "opacity" => looks.strips(&name),
+            // Por la boca de una manga se ve la tela por dentro.
+            _ => looks.solid(&name, kind != "head"),
+        };
+        pieces.push(Piece::plain(shape.clone(), material, kind != "opacity"));
     }
-    let bones: Vec<usize> = (0..skeleton.bones.len()).map(|bone| bone + 2).collect();
-    let json = json!({
-        "asset": {"version": "2.0", "generator": "open-city npcs/fabrica"},
-        "scene": 0,
-        "scenes": [{"name": "Scene", "nodes": [0]}],
-        "nodes": nodes,
-        "meshes": [{"name": id, "primitives": primitives}],
-        "skins": [{"inverseBindMatrices": inverse, "joints": bones, "skeleton": 2}],
-        "animations": animations,
-        "materials": materials,
-        "textures": textures,
-        "images": images,
-        "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
-    });
-    data.write(json, path);
+    modelo::save(path, skeleton, &[(id.into(), pieces)], looks);
 }
 
 /// Las prendas de cada persona, por su nombre (`ropa.json`).
@@ -1582,13 +1469,64 @@ fn version(root: &Path) -> String {
     let Some(commit) = last.filter(|commit| !commit.is_empty()) else {
         return "sin git".into();
     };
-    let changed = git(&[&["status", "--porcelain"][..], &own].concat())
-        .is_none_or(|list| !list.is_empty());
+    let changed =
+        git(&[&["status", "--porcelain"][..], &own].concat()).is_none_or(|list| !list.is_empty());
     if changed {
         format!("{commit} con cambios sin guardar")
     } else {
         commit
     }
+}
+
+/// Trae a la gente de «Personas 3D de España» y la deja al final de la lista, en reserva.
+fn bring(shop: &Workshop, folder: &Path, only: Option<&String>, jobs: usize) {
+    let mut list = personas::found(folder);
+    if let Some(only) = only {
+        list.retain(|path| only.split(',').any(|id| id == personas::name(path)));
+    }
+    let next = AtomicUsize::new(0);
+    let made: Mutex<Vec<Value>> = Mutex::default();
+    std::thread::scope(|scope| {
+        for _ in 0..jobs {
+            scope.spawn(|| {
+                while let Some(path) = list.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let start = std::time::Instant::now();
+                    let value = shop.bring(path);
+                    let level = |k: usize| &value["lods"][k]["tris"];
+                    println!(
+                        "{}: LOD {}/{}/{}, {:.1} MB en la tarjeta ({:.1} s)",
+                        value["id"].as_str().unwrap(),
+                        level(0),
+                        level(1),
+                        level(2),
+                        value["texture_gpu_bytes"].as_f64().unwrap() / 1e6,
+                        start.elapsed().as_secs_f32(),
+                    );
+                    made.lock().unwrap().push(value);
+                }
+            });
+        }
+    });
+    let path = shop.out.join("manifiesto.json");
+    let text = std::fs::read_to_string(&path).expect("manifiesto.json");
+    let mut manifest: Value = serde_json::from_str(&text).expect("manifiesto.json");
+    let identities = manifest["identities"].as_array_mut().unwrap();
+    let mut made = made.into_inner().unwrap();
+    made.sort_by_key(|own| own["id"].as_str().unwrap().to_owned());
+    for mut new in made {
+        match identities.iter_mut().find(|own| own["id"] == new["id"]) {
+            Some(own) => {
+                // Si alguien ya la ha puesto en el juego, sigue puesta.
+                if own["reserve"].is_null() {
+                    new.as_object_mut().unwrap().remove("reserve");
+                }
+                *own = new;
+            }
+            None => identities.push(new),
+        }
+    }
+    let text = serde_json::to_string_pretty(&manifest).unwrap() + "\n";
+    std::fs::write(path, text).unwrap();
 }
 
 fn main() {
@@ -1631,6 +1569,10 @@ fn main() {
         people.retain(|person| only.split(',').any(|id| id == person.id));
     }
     let faces = FaceGenerator::new();
+    if options.contains_key("caras") {
+        cara::add_all(&faces, &people, &out);
+        return;
+    }
     let (device, queue) = headless().expect("tarjeta gráfica");
     let mut moves: Value =
         serde_json::from_str(include_str!("../animaciones.json")).expect("animaciones.json");
@@ -1659,6 +1601,15 @@ fn main() {
         tmp,
         ktx: std::env::var_os("OC_KTX_BIN").map_or(ktx, PathBuf::from),
     };
+    if let Some(folder) = options.get("personas") {
+        bring(
+            &shop,
+            &root.join(folder),
+            options.get("only"),
+            count("jobs", "4"),
+        );
+        return;
+    }
     let next = AtomicUsize::new(0);
     let made: Mutex<Vec<(usize, Value)>> = Mutex::default();
     std::thread::scope(|scope| {
@@ -1713,11 +1664,13 @@ fn main() {
         let street = |own: &&Value| own["trade"] != "police" && own["trade"] != "player";
         let civilians = identities.iter().take_while(street).count();
         let guests = old["identities"].as_array().unwrap().iter();
-        let guests: Vec<Value> = guests
+        // Y los que están en reserva, al final.
+        let (reserve, guests): (Vec<Value>, Vec<Value>) = guests
             .filter(|own| own["source"].is_string())
             .cloned()
-            .collect();
+            .partition(|own| own["reserve"] == true);
         identities.splice(civilians..civilians, guests);
+        identities.extend(reserve);
     }
     let manifest = json!({
         "source": {

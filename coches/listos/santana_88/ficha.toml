@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["viejo", "historico", "trabajo"]
 frecuencia = 2
 colores = ["#556846", "crema"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Land Rover Santana 88 · Serie IIA, 1965"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Land Rover Santana 88 · Serie IIA, 1965"
 
 [conductor]
 cadera = [-0.368, 0.026, 0.08]

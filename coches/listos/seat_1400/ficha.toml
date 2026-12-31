@@ -4,9 +4,9 @@ conduce_como = "berlina"
 etiquetas = ["viejo", "historico", "lujo"]
 frecuencia = 1
 colores = ["#191d21", "negro"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», SEAT 1400 · primera serie, 1953"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, SEAT 1400 · primera serie, 1953"
 
 [conductor]
 cadera = [-0.331, -0.229, -0.247]

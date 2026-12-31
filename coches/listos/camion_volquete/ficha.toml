@@ -5,9 +5,9 @@ etiquetas = ["trabajo"]
 frecuencia = 4
 colores = ["#626870"]
 punta_kmh = 90
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Iveco T-Way AD 8×4, 2022"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Iveco T-Way AD 8×4, 2022"
 
 [conductor]
 cadera = [-0.627, 0.946, -3.456]

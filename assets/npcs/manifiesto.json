@@ -13,12 +13,12 @@
       "id": "Vecino_01",
       "lods": [
         {
-          "bytes": 1386416,
+          "bytes": 2322096,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13840,
-          "verts": 14100
+          "prims": 5,
+          "tris": 14340,
+          "verts": 14529
         },
         {
           "bytes": 707916,
@@ -169,12 +169,12 @@
       "id": "Vecino_02",
       "lods": [
         {
-          "bytes": 1046112,
+          "bytes": 1998904,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 11377,
-          "verts": 9132
+          "prims": 5,
+          "tris": 11877,
+          "verts": 9498
         },
         {
           "bytes": 597948,
@@ -321,12 +321,12 @@
       "id": "Vecino_03",
       "lods": [
         {
-          "bytes": 1182516,
+          "bytes": 2391764,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 11030,
-          "verts": 11349
+          "prims": 5,
+          "tris": 11530,
+          "verts": 11719
         },
         {
           "bytes": 628008,
@@ -476,12 +476,12 @@
       "id": "Vecino_04",
       "lods": [
         {
-          "bytes": 968220,
+          "bytes": 1894968,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 2,
-          "tris": 10072,
-          "verts": 8234
+          "prims": 4,
+          "tris": 10572,
+          "verts": 8669
         },
         {
           "bytes": 552220,
@@ -620,12 +620,12 @@
       "id": "Vecino_05",
       "lods": [
         {
-          "bytes": 1022324,
+          "bytes": 1951224,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 2,
-          "tris": 10672,
-          "verts": 8924
+          "prims": 4,
+          "tris": 11172,
+          "verts": 9340
         },
         {
           "bytes": 577832,
@@ -764,12 +764,12 @@
       "id": "Vecino_06",
       "lods": [
         {
-          "bytes": 971764,
+          "bytes": 1905140,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 2,
-          "tris": 10077,
-          "verts": 8285
+          "prims": 4,
+          "tris": 10577,
+          "verts": 8665
         },
         {
           "bytes": 556164,
@@ -908,12 +908,12 @@
       "id": "Vecino_07",
       "lods": [
         {
-          "bytes": 1071712,
+          "bytes": 2014972,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 11325,
-          "verts": 9372
+          "prims": 5,
+          "tris": 11825,
+          "verts": 9779
         },
         {
           "bytes": 609108,
@@ -1060,12 +1060,12 @@
       "id": "Vecino_08",
       "lods": [
         {
-          "bytes": 1153572,
+          "bytes": 2099308,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13073,
-          "verts": 10889
+          "prims": 5,
+          "tris": 13573,
+          "verts": 11277
         },
         {
           "bytes": 604668,
@@ -1212,12 +1212,12 @@
       "id": "Vecino_09",
       "lods": [
         {
-          "bytes": 1267376,
+          "bytes": 2208984,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13676,
-          "verts": 12723
+          "prims": 5,
+          "tris": 14176,
+          "verts": 13109
         },
         {
           "bytes": 657932,
@@ -1367,12 +1367,12 @@
       "id": "Vecino_10",
       "lods": [
         {
-          "bytes": 1277796,
+          "bytes": 3298432,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13075,
-          "verts": 12638
+          "prims": 5,
+          "tris": 13575,
+          "verts": 13019
         },
         {
           "bytes": 664716,
@@ -1523,12 +1523,12 @@
       "id": "Vecino_11",
       "lods": [
         {
-          "bytes": 1146768,
+          "bytes": 2084536,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13077,
-          "verts": 10788
+          "prims": 5,
+          "tris": 13579,
+          "verts": 11160
         },
         {
           "bytes": 613364,
@@ -1675,12 +1675,12 @@
       "id": "Vecino_12",
       "lods": [
         {
-          "bytes": 1159316,
+          "bytes": 2105016,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13072,
-          "verts": 10975
+          "prims": 5,
+          "tris": 13572,
+          "verts": 11369
         },
         {
           "bytes": 616412,
@@ -1827,12 +1827,12 @@
       "id": "Vecino_13",
       "lods": [
         {
-          "bytes": 1311608,
+          "bytes": 2262496,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13840,
-          "verts": 12999
+          "prims": 5,
+          "tris": 14340,
+          "verts": 13409
         },
         {
           "bytes": 671460,
@@ -1982,12 +1982,12 @@
       "id": "Vecino_14",
       "lods": [
         {
-          "bytes": 1260140,
+          "bytes": 2197068,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 14184,
-          "verts": 12358
+          "prims": 5,
+          "tris": 14684,
+          "verts": 12765
         },
         {
           "bytes": 645152,
@@ -2134,12 +2134,12 @@
       "id": "Vecino_15",
       "lods": [
         {
-          "bytes": 1146176,
+          "bytes": 2082416,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13078,
-          "verts": 10948
+          "prims": 5,
+          "tris": 13578,
+          "verts": 11366
         },
         {
           "bytes": 605680,
@@ -2286,12 +2286,12 @@
       "id": "Vecino_16",
       "lods": [
         {
-          "bytes": 979020,
+          "bytes": 1924840,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 2,
-          "tris": 10072,
-          "verts": 8393
+          "prims": 4,
+          "tris": 10572,
+          "verts": 8809
         },
         {
           "bytes": 560380,
@@ -2430,12 +2430,12 @@
       "id": "Vecino_17",
       "lods": [
         {
-          "bytes": 1140156,
+          "bytes": 2097348,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13076,
-          "verts": 10861
+          "prims": 5,
+          "tris": 13576,
+          "verts": 11232
         },
         {
           "bytes": 608072,
@@ -2582,12 +2582,12 @@
       "id": "Vecino_18",
       "lods": [
         {
-          "bytes": 1294492,
+          "bytes": 2241232,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13338,
-          "verts": 13082
+          "prims": 5,
+          "tris": 13838,
+          "verts": 13459
         },
         {
           "bytes": 676664,
@@ -2738,12 +2738,12 @@
       "id": "Vecino_19",
       "lods": [
         {
-          "bytes": 1358204,
+          "bytes": 2294320,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13557,
-          "verts": 13810
+          "prims": 5,
+          "tris": 14057,
+          "verts": 14189
         },
         {
           "bytes": 667108,
@@ -2894,12 +2894,12 @@
       "id": "Vecino_20",
       "lods": [
         {
-          "bytes": 1155852,
+          "bytes": 2112212,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13073,
-          "verts": 10922
+          "prims": 5,
+          "tris": 13573,
+          "verts": 11331
         },
         {
           "bytes": 612288,
@@ -3046,12 +3046,12 @@
       "id": "Vecino_21",
       "lods": [
         {
-          "bytes": 1150744,
+          "bytes": 2091648,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13072,
-          "verts": 11016
+          "prims": 5,
+          "tris": 13572,
+          "verts": 11373
         },
         {
           "bytes": 610300,
@@ -3198,12 +3198,12 @@
       "id": "Vecino_22",
       "lods": [
         {
-          "bytes": 1226556,
+          "bytes": 2173268,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13837,
-          "verts": 11830
+          "prims": 5,
+          "tris": 14337,
+          "verts": 12211
         },
         {
           "bytes": 637460,
@@ -3350,12 +3350,12 @@
       "id": "Vecino_23",
       "lods": [
         {
-          "bytes": 1080084,
+          "bytes": 2288500,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 11150,
-          "verts": 9824
+          "prims": 5,
+          "tris": 11650,
+          "verts": 10208
         },
         {
           "bytes": 600672,
@@ -3502,12 +3502,12 @@
       "id": "Vecino_24",
       "lods": [
         {
-          "bytes": 1207580,
+          "bytes": 2143740,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13070,
-          "verts": 11853
+          "prims": 5,
+          "tris": 13570,
+          "verts": 12226
         },
         {
           "bytes": 632868,
@@ -3657,12 +3657,12 @@
       "id": "Vecino_25",
       "lods": [
         {
-          "bytes": 1309276,
+          "bytes": 2258840,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13334,
-          "verts": 13057
+          "prims": 5,
+          "tris": 13834,
+          "verts": 13419
         },
         {
           "bytes": 671240,
@@ -3814,12 +3814,12 @@
       "id": "Vecino_26",
       "lods": [
         {
-          "bytes": 1154796,
+          "bytes": 3173324,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13076,
-          "verts": 10910
+          "prims": 5,
+          "tris": 13576,
+          "verts": 11317
         },
         {
           "bytes": 609668,
@@ -3966,12 +3966,12 @@
       "id": "Vecino_27",
       "lods": [
         {
-          "bytes": 1220876,
+          "bytes": 2182320,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13574,
-          "verts": 11791
+          "prims": 5,
+          "tris": 14078,
+          "verts": 12179
         },
         {
           "bytes": 632596,
@@ -4219,12 +4219,12 @@
       "id": "Policia_01",
       "lods": [
         {
-          "bytes": 1216008,
+          "bytes": 3227036,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13574,
-          "verts": 11885
+          "prims": 5,
+          "tris": 14074,
+          "verts": 12282
         },
         {
           "bytes": 627180,
@@ -4371,12 +4371,12 @@
       "id": "Policia_02",
       "lods": [
         {
-          "bytes": 1023180,
+          "bytes": 1965892,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 10879,
-          "verts": 8758
+          "prims": 5,
+          "tris": 11379,
+          "verts": 9134
         },
         {
           "bytes": 581708,
@@ -4523,12 +4523,12 @@
       "id": "Policia_03",
       "lods": [
         {
-          "bytes": 1029336,
+          "bytes": 1977092,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 11371,
-          "verts": 8886
+          "prims": 5,
+          "tris": 11871,
+          "verts": 9246
         },
         {
           "bytes": 585172,
@@ -4675,12 +4675,12 @@
       "id": "Policia_04",
       "lods": [
         {
-          "bytes": 1151220,
+          "bytes": 2093324,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13135,
-          "verts": 10903
+          "prims": 5,
+          "tris": 13635,
+          "verts": 11272
         },
         {
           "bytes": 610932,
@@ -4834,12 +4834,12 @@
       "id": "Chaval_67",
       "lods": [
         {
-          "bytes": 1666956,
+          "bytes": 2612132,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 3,
-          "tris": 13123,
-          "verts": 11595
+          "prims": 5,
+          "tris": 13623,
+          "verts": 11948
         },
         {
           "bytes": 1097204,
@@ -4986,12 +4986,12 @@
       "id": "Protagonista",
       "lods": [
         {
-          "bytes": 952812,
+          "bytes": 1894928,
           "file": "lod0.glb",
           "name": "lod0",
-          "prims": 2,
-          "tris": 10073,
-          "verts": 8071
+          "prims": 4,
+          "tris": 10573,
+          "verts": 8472
         },
         {
           "bytes": 547976,
@@ -5116,6 +5116,4626 @@
       ],
       "trade": "player",
       "walk_speed": 1.032
+    },
+    {
+      "age": 55,
+      "belly_m": 0.259,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Ciudadana_Miriam",
+      "lods": [
+        {
+          "bytes": 4449980,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 12090,
+          "verts": 16009
+        },
+        {
+          "bytes": 759236,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4892,
+          "verts": 5880
+        },
+        {
+          "bytes": 548356,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2433,
+          "verts": 3213
+        }
+      ],
+      "original": "Ciudadana_Miriam_LOD2.glb",
+      "pelvis_m": 0.8286,
+      "reserve": true,
+      "run_speed": 2.757,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2567611,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 423330,
+          "file": "tex/Ciudadana_Miriam_head_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadana_Miriam_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 44621,
+          "file": "tex/Ciudadana_Miriam_head_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Miriam_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 25101,
+          "file": "tex/Ciudadana_Miriam_head_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Miriam_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 849453,
+          "file": "tex/Ciudadana_Miriam_body_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadana_Miriam_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 149141,
+          "file": "tex/Ciudadana_Miriam_body_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Miriam_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 40578,
+          "file": "tex/Ciudadana_Miriam_body_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Miriam_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 390521,
+          "file": "tex/Ciudadana_Miriam_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadana_Miriam_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 239633,
+          "file": "tex/Ciudadana_Miriam_mid_color.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Miriam_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 66002,
+          "file": "tex/Ciudadana_Miriam_mid_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Miriam_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 17957,
+          "file": "tex/Ciudadana_Miriam_mid_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Miriam_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 236947,
+          "file": "tex/Ciudadana_Miriam_far_color.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Miriam_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 70723,
+          "file": "tex/Ciudadana_Miriam_far_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Miriam_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 13604,
+          "file": "tex/Ciudadana_Miriam_far_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Miriam_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.06
+    },
+    {
+      "age": 26,
+      "belly_m": 0.282,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Militar_Pilar",
+      "lods": [
+        {
+          "bytes": 3804324,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 13963,
+          "verts": 20155
+        },
+        {
+          "bytes": 835880,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4898,
+          "verts": 7007
+        },
+        {
+          "bytes": 610488,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2437,
+          "verts": 4127
+        }
+      ],
+      "original": "Militar_Pilar_LOD2.glb",
+      "pelvis_m": 0.9574,
+      "reserve": true,
+      "run_speed": 3.199,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2352297,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 482812,
+          "file": "tex/Militar_Pilar_head_color.ktx2",
+          "height": 1024,
+          "name": "Militar_Pilar_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 33979,
+          "file": "tex/Militar_Pilar_head_normal.ktx2",
+          "height": 512,
+          "name": "Militar_Pilar_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 20558,
+          "file": "tex/Militar_Pilar_head_surface.ktx2",
+          "height": 512,
+          "name": "Militar_Pilar_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 709310,
+          "file": "tex/Militar_Pilar_body_color.ktx2",
+          "height": 1024,
+          "name": "Militar_Pilar_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 138219,
+          "file": "tex/Militar_Pilar_body_normal.ktx2",
+          "height": 512,
+          "name": "Militar_Pilar_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 49742,
+          "file": "tex/Militar_Pilar_body_surface.ktx2",
+          "height": 512,
+          "name": "Militar_Pilar_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 331522,
+          "file": "tex/Militar_Pilar_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Militar_Pilar_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 205421,
+          "file": "tex/Militar_Pilar_mid_color.ktx2",
+          "height": 512,
+          "name": "Militar_Pilar_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 65801,
+          "file": "tex/Militar_Pilar_mid_normal.ktx2",
+          "height": 256,
+          "name": "Militar_Pilar_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 27163,
+          "file": "tex/Militar_Pilar_mid_surface.ktx2",
+          "height": 256,
+          "name": "Militar_Pilar_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 198960,
+          "file": "tex/Militar_Pilar_far_color.ktx2",
+          "height": 512,
+          "name": "Militar_Pilar_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 63955,
+          "file": "tex/Militar_Pilar_far_normal.ktx2",
+          "height": 256,
+          "name": "Militar_Pilar_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 24855,
+          "file": "tex/Militar_Pilar_far_surface.ktx2",
+          "height": 256,
+          "name": "Militar_Pilar_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "military",
+      "walk_speed": 1.23
+    },
+    {
+      "age": 46,
+      "belly_m": 0.176,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Policia_Bruno",
+      "lods": [
+        {
+          "bytes": 3124444,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 14732,
+          "verts": 17773
+        },
+        {
+          "bytes": 764008,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4887,
+          "verts": 6120
+        },
+        {
+          "bytes": 560348,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2418,
+          "verts": 3561
+        }
+      ],
+      "original": "Policia_Bruno_LOD2.glb",
+      "pelvis_m": 1.0586,
+      "reserve": true,
+      "run_speed": 3.566,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2332416,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 549635,
+          "file": "tex/Policia_Bruno_head_color.ktx2",
+          "height": 1024,
+          "name": "Policia_Bruno_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 47837,
+          "file": "tex/Policia_Bruno_head_normal.ktx2",
+          "height": 512,
+          "name": "Policia_Bruno_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 23819,
+          "file": "tex/Policia_Bruno_head_surface.ktx2",
+          "height": 512,
+          "name": "Policia_Bruno_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 590017,
+          "file": "tex/Policia_Bruno_body_color.ktx2",
+          "height": 1024,
+          "name": "Policia_Bruno_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 150409,
+          "file": "tex/Policia_Bruno_body_normal.ktx2",
+          "height": 512,
+          "name": "Policia_Bruno_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 48847,
+          "file": "tex/Policia_Bruno_body_surface.ktx2",
+          "height": 512,
+          "name": "Policia_Bruno_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 381253,
+          "file": "tex/Policia_Bruno_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Policia_Bruno_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 173274,
+          "file": "tex/Policia_Bruno_mid_color.ktx2",
+          "height": 512,
+          "name": "Policia_Bruno_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 71232,
+          "file": "tex/Policia_Bruno_mid_normal.ktx2",
+          "height": 256,
+          "name": "Policia_Bruno_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 23422,
+          "file": "tex/Policia_Bruno_mid_surface.ktx2",
+          "height": 256,
+          "name": "Policia_Bruno_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 174871,
+          "file": "tex/Policia_Bruno_far_color.ktx2",
+          "height": 512,
+          "name": "Policia_Bruno_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 74256,
+          "file": "tex/Policia_Bruno_far_normal.ktx2",
+          "height": 256,
+          "name": "Policia_Bruno_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 23544,
+          "file": "tex/Policia_Bruno_far_surface.ktx2",
+          "height": 256,
+          "name": "Policia_Bruno_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.174
+    },
+    {
+      "age": 31,
+      "belly_m": 0.189,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Asier",
+      "lods": [
+        {
+          "bytes": 3075452,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14876,
+          "verts": 19374
+        },
+        {
+          "bytes": 837528,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4894,
+          "verts": 7148
+        },
+        {
+          "bytes": 593004,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2426,
+          "verts": 3988
+        }
+      ],
+      "original": "UIP_Asier_LOD2.glb",
+      "pelvis_m": 1.0295,
+      "reserve": true,
+      "run_speed": 3.466,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2431137,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 529835,
+          "file": "tex/UIP_Asier_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Asier_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 43353,
+          "file": "tex/UIP_Asier_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Asier_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 16984,
+          "file": "tex/UIP_Asier_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Asier_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 602550,
+          "file": "tex/UIP_Asier_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Asier_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 164583,
+          "file": "tex/UIP_Asier_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Asier_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 59087,
+          "file": "tex/UIP_Asier_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Asier_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 414777,
+          "file": "tex/UIP_Asier_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Asier_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 191518,
+          "file": "tex/UIP_Asier_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Asier_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76743,
+          "file": "tex/UIP_Asier_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Asier_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 34151,
+          "file": "tex/UIP_Asier_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Asier_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 187685,
+          "file": "tex/UIP_Asier_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Asier_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77748,
+          "file": "tex/UIP_Asier_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Asier_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 32123,
+          "file": "tex/UIP_Asier_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Asier_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.141
+    },
+    {
+      "age": 23,
+      "belly_m": 0.203,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Ciudadana_Sofia",
+      "lods": [
+        {
+          "bytes": 2647708,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 11787,
+          "verts": 11328
+        },
+        {
+          "bytes": 716100,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4893,
+          "verts": 5246
+        },
+        {
+          "bytes": 537288,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2437,
+          "verts": 3050
+        }
+      ],
+      "original": "Ciudadana_Sofia_LOD2.glb",
+      "pelvis_m": 0.9241,
+      "reserve": true,
+      "run_speed": 3.085,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2000236,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 560832,
+          "file": "tex/Ciudadana_Sofia_head_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadana_Sofia_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 36391,
+          "file": "tex/Ciudadana_Sofia_head_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Sofia_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 20685,
+          "file": "tex/Ciudadana_Sofia_head_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Sofia_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 413093,
+          "file": "tex/Ciudadana_Sofia_body_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadana_Sofia_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 175017,
+          "file": "tex/Ciudadana_Sofia_body_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Sofia_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 27182,
+          "file": "tex/Ciudadana_Sofia_body_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Sofia_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 327318,
+          "file": "tex/Ciudadana_Sofia_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadana_Sofia_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 133495,
+          "file": "tex/Ciudadana_Sofia_mid_color.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Sofia_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 67609,
+          "file": "tex/Ciudadana_Sofia_mid_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Sofia_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 15625,
+          "file": "tex/Ciudadana_Sofia_mid_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Sofia_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 131807,
+          "file": "tex/Ciudadana_Sofia_far_color.ktx2",
+          "height": 512,
+          "name": "Ciudadana_Sofia_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73009,
+          "file": "tex/Ciudadana_Sofia_far_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Sofia_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 18173,
+          "file": "tex/Ciudadana_Sofia_far_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadana_Sofia_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.186
+    },
+    {
+      "age": 38,
+      "belly_m": 0.192,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Ciudadano_Alan",
+      "lods": [
+        {
+          "bytes": 2933740,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 12768,
+          "verts": 13034
+        },
+        {
+          "bytes": 723580,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4883,
+          "verts": 5526
+        },
+        {
+          "bytes": 531856,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2422,
+          "verts": 3141
+        }
+      ],
+      "original": "Ciudadano_Alan_LOD2.glb",
+      "pelvis_m": 1.0454,
+      "reserve": true,
+      "run_speed": 3.521,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2251637,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 675600,
+          "file": "tex/Ciudadano_Alan_head_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadano_Alan_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 48108,
+          "file": "tex/Ciudadano_Alan_head_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Alan_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 19589,
+          "file": "tex/Ciudadano_Alan_head_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Alan_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 509816,
+          "file": "tex/Ciudadano_Alan_body_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadano_Alan_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 164832,
+          "file": "tex/Ciudadano_Alan_body_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Alan_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 34726,
+          "file": "tex/Ciudadano_Alan_body_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Alan_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 305219,
+          "file": "tex/Ciudadano_Alan_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadano_Alan_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 155190,
+          "file": "tex/Ciudadano_Alan_mid_color.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Alan_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 70658,
+          "file": "tex/Ciudadano_Alan_mid_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Alan_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 20277,
+          "file": "tex/Ciudadano_Alan_mid_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Alan_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 151575,
+          "file": "tex/Ciudadano_Alan_far_color.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Alan_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 74191,
+          "file": "tex/Ciudadano_Alan_far_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Alan_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 21856,
+          "file": "tex/Ciudadano_Alan_far_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Alan_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.159
+    },
+    {
+      "age": 27,
+      "belly_m": 0.166,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Ciudadano_Manuel",
+      "lods": [
+        {
+          "bytes": 4441160,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 10787,
+          "verts": 14775
+        },
+        {
+          "bytes": 723640,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4896,
+          "verts": 5524
+        },
+        {
+          "bytes": 536020,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2438,
+          "verts": 3199
+        }
+      ],
+      "original": "Ciudadano_Manuel_LOD2.glb",
+      "pelvis_m": 1.0202,
+      "reserve": true,
+      "run_speed": 3.434,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2358036,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 492734,
+          "file": "tex/Ciudadano_Manuel_head_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadano_Manuel_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 42747,
+          "file": "tex/Ciudadano_Manuel_head_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Manuel_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 24639,
+          "file": "tex/Ciudadano_Manuel_head_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Manuel_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 716501,
+          "file": "tex/Ciudadano_Manuel_body_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadano_Manuel_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 147625,
+          "file": "tex/Ciudadano_Manuel_body_normal.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Manuel_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 28759,
+          "file": "tex/Ciudadano_Manuel_body_surface.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Manuel_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 340833,
+          "file": "tex/Ciudadano_Manuel_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Ciudadano_Manuel_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 205491,
+          "file": "tex/Ciudadano_Manuel_mid_color.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Manuel_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64124,
+          "file": "tex/Ciudadano_Manuel_mid_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Manuel_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 15318,
+          "file": "tex/Ciudadano_Manuel_mid_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Manuel_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 198570,
+          "file": "tex/Ciudadano_Manuel_far_color.ktx2",
+          "height": 512,
+          "name": "Ciudadano_Manuel_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 66479,
+          "file": "tex/Ciudadano_Manuel_far_normal.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Manuel_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 14216,
+          "file": "tex/Ciudadano_Manuel_far_surface.ktx2",
+          "height": 256,
+          "name": "Ciudadano_Manuel_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.13
+    },
+    {
+      "age": 46,
+      "belly_m": 0.217,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "GEO_Beltran",
+      "lods": [
+        {
+          "bytes": 3051652,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 5,
+          "tris": 14212,
+          "verts": 18804
+        },
+        {
+          "bytes": 840608,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 4891,
+          "verts": 7229
+        },
+        {
+          "bytes": 591188,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 2411,
+          "verts": 3999
+        }
+      ],
+      "original": "GEO_Beltran_LOD2.glb",
+      "pelvis_m": 1.033,
+      "reserve": true,
+      "run_speed": 3.478,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2690334,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 741356,
+          "file": "tex/GEO_Beltran_head_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Beltran_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 59673,
+          "file": "tex/GEO_Beltran_head_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Beltran_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 17155,
+          "file": "tex/GEO_Beltran_head_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Beltran_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 667470,
+          "file": "tex/GEO_Beltran_body_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Beltran_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 171209,
+          "file": "tex/GEO_Beltran_body_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Beltran_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 52406,
+          "file": "tex/GEO_Beltran_body_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Beltran_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 362019,
+          "file": "tex/GEO_Beltran_opacity_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Beltran_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 203644,
+          "file": "tex/GEO_Beltran_mid_color.ktx2",
+          "height": 512,
+          "name": "GEO_Beltran_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73898,
+          "file": "tex/GEO_Beltran_mid_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Beltran_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31530,
+          "file": "tex/GEO_Beltran_mid_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Beltran_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 204742,
+          "file": "tex/GEO_Beltran_far_color.ktx2",
+          "height": 512,
+          "name": "GEO_Beltran_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 74988,
+          "file": "tex/GEO_Beltran_far_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Beltran_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 30244,
+          "file": "tex/GEO_Beltran_far_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Beltran_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.145
+    },
+    {
+      "age": 37,
+      "belly_m": 0.218,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "GEO_Cosme",
+      "lods": [
+        {
+          "bytes": 2942436,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 5,
+          "tris": 12976,
+          "verts": 16761
+        },
+        {
+          "bytes": 809616,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 4890,
+          "verts": 6774
+        },
+        {
+          "bytes": 589296,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 2438,
+          "verts": 3967
+        }
+      ],
+      "original": "GEO_Cosme_LOD2.glb",
+      "pelvis_m": 1.0021,
+      "reserve": true,
+      "run_speed": 3.372,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2614405,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 695599,
+          "file": "tex/GEO_Cosme_head_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Cosme_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 59534,
+          "file": "tex/GEO_Cosme_head_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Cosme_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 17815,
+          "file": "tex/GEO_Cosme_head_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Cosme_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 677196,
+          "file": "tex/GEO_Cosme_body_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Cosme_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 173435,
+          "file": "tex/GEO_Cosme_body_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Cosme_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 52896,
+          "file": "tex/GEO_Cosme_body_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Cosme_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 323362,
+          "file": "tex/GEO_Cosme_opacity_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Cosme_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 202818,
+          "file": "tex/GEO_Cosme_mid_color.ktx2",
+          "height": 512,
+          "name": "GEO_Cosme_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73612,
+          "file": "tex/GEO_Cosme_mid_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Cosme_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31104,
+          "file": "tex/GEO_Cosme_mid_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Cosme_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 201447,
+          "file": "tex/GEO_Cosme_far_color.ktx2",
+          "height": 512,
+          "name": "GEO_Cosme_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 74641,
+          "file": "tex/GEO_Cosme_far_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Cosme_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 30946,
+          "file": "tex/GEO_Cosme_far_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Cosme_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.11
+    },
+    {
+      "age": 39,
+      "belly_m": 0.228,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "GEO_Dafne",
+      "lods": [
+        {
+          "bytes": 3025616,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 5,
+          "tris": 14154,
+          "verts": 18252
+        },
+        {
+          "bytes": 831388,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 4885,
+          "verts": 6927
+        },
+        {
+          "bytes": 606032,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 2410,
+          "verts": 4050
+        }
+      ],
+      "original": "GEO_Dafne_LOD2.glb",
+      "pelvis_m": 0.96,
+      "reserve": true,
+      "run_speed": 3.208,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2627858,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 702532,
+          "file": "tex/GEO_Dafne_head_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Dafne_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 49998,
+          "file": "tex/GEO_Dafne_head_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Dafne_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 15740,
+          "file": "tex/GEO_Dafne_head_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Dafne_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 675040,
+          "file": "tex/GEO_Dafne_body_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Dafne_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 173433,
+          "file": "tex/GEO_Dafne_body_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Dafne_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 51610,
+          "file": "tex/GEO_Dafne_body_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Dafne_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 344615,
+          "file": "tex/GEO_Dafne_opacity_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Dafne_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 200851,
+          "file": "tex/GEO_Dafne_mid_color.ktx2",
+          "height": 512,
+          "name": "GEO_Dafne_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73722,
+          "file": "tex/GEO_Dafne_mid_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Dafne_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31025,
+          "file": "tex/GEO_Dafne_mid_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Dafne_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 203365,
+          "file": "tex/GEO_Dafne_far_color.ktx2",
+          "height": 512,
+          "name": "GEO_Dafne_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 75080,
+          "file": "tex/GEO_Dafne_far_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Dafne_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 30847,
+          "file": "tex/GEO_Dafne_far_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Dafne_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.234
+    },
+    {
+      "age": 31,
+      "belly_m": 0.228,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "GEO_Mireya",
+      "lods": [
+        {
+          "bytes": 2964312,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 5,
+          "tris": 13449,
+          "verts": 17282
+        },
+        {
+          "bytes": 824000,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 4891,
+          "verts": 6817
+        },
+        {
+          "bytes": 563056,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 2131,
+          "verts": 3467
+        }
+      ],
+      "original": "GEO_Mireya_LOD2.glb",
+      "pelvis_m": 0.9049,
+      "reserve": true,
+      "run_speed": 3.019,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2521137,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 602354,
+          "file": "tex/GEO_Mireya_head_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Mireya_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 51127,
+          "file": "tex/GEO_Mireya_head_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Mireya_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 16503,
+          "file": "tex/GEO_Mireya_head_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Mireya_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 683713,
+          "file": "tex/GEO_Mireya_body_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Mireya_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 175426,
+          "file": "tex/GEO_Mireya_body_normal.ktx2",
+          "height": 512,
+          "name": "GEO_Mireya_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 54040,
+          "file": "tex/GEO_Mireya_body_surface.ktx2",
+          "height": 512,
+          "name": "GEO_Mireya_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 326852,
+          "file": "tex/GEO_Mireya_opacity_color.ktx2",
+          "height": 1024,
+          "name": "GEO_Mireya_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 202464,
+          "file": "tex/GEO_Mireya_mid_color.ktx2",
+          "height": 512,
+          "name": "GEO_Mireya_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73829,
+          "file": "tex/GEO_Mireya_mid_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Mireya_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31153,
+          "file": "tex/GEO_Mireya_mid_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Mireya_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 200528,
+          "file": "tex/GEO_Mireya_far_color.ktx2",
+          "height": 512,
+          "name": "GEO_Mireya_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 74164,
+          "file": "tex/GEO_Mireya_far_normal.ktx2",
+          "height": 256,
+          "name": "GEO_Mireya_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 28984,
+          "file": "tex/GEO_Mireya_far_surface.ktx2",
+          "height": 256,
+          "name": "GEO_Mireya_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.161
+    },
+    {
+      "age": 51,
+      "belly_m": 0.237,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Militar_Iago",
+      "lods": [
+        {
+          "bytes": 3829440,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 5,
+          "tris": 13524,
+          "verts": 20018
+        },
+        {
+          "bytes": 827960,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 4895,
+          "verts": 7042
+        },
+        {
+          "bytes": 597620,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 2430,
+          "verts": 4090
+        }
+      ],
+      "original": "Militar_Iago_LOD2.glb",
+      "pelvis_m": 1.0106,
+      "reserve": true,
+      "run_speed": 3.401,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2479760,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 564857,
+          "file": "tex/Militar_Iago_head_color.ktx2",
+          "height": 1024,
+          "name": "Militar_Iago_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 50094,
+          "file": "tex/Militar_Iago_head_normal.ktx2",
+          "height": 512,
+          "name": "Militar_Iago_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 20180,
+          "file": "tex/Militar_Iago_head_surface.ktx2",
+          "height": 512,
+          "name": "Militar_Iago_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 711695,
+          "file": "tex/Militar_Iago_body_color.ktx2",
+          "height": 1024,
+          "name": "Militar_Iago_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 136645,
+          "file": "tex/Militar_Iago_body_normal.ktx2",
+          "height": 512,
+          "name": "Militar_Iago_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 52287,
+          "file": "tex/Militar_Iago_body_surface.ktx2",
+          "height": 512,
+          "name": "Militar_Iago_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 348717,
+          "file": "tex/Militar_Iago_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Militar_Iago_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 206058,
+          "file": "tex/Militar_Iago_mid_color.ktx2",
+          "height": 512,
+          "name": "Militar_Iago_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 67169,
+          "file": "tex/Militar_Iago_mid_normal.ktx2",
+          "height": 256,
+          "name": "Militar_Iago_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 27591,
+          "file": "tex/Militar_Iago_mid_surface.ktx2",
+          "height": 256,
+          "name": "Militar_Iago_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 202818,
+          "file": "tex/Militar_Iago_far_color.ktx2",
+          "height": 512,
+          "name": "Militar_Iago_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 65699,
+          "file": "tex/Militar_Iago_far_normal.ktx2",
+          "height": 256,
+          "name": "Militar_Iago_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 25950,
+          "file": "tex/Militar_Iago_far_surface.ktx2",
+          "height": 256,
+          "name": "Militar_Iago_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "military",
+      "walk_speed": 1.119
+    },
+    {
+      "age": 43,
+      "belly_m": 0.183,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Policia_Vera",
+      "lods": [
+        {
+          "bytes": 2896436,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 13948,
+          "verts": 16260
+        },
+        {
+          "bytes": 761152,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4882,
+          "verts": 5911
+        },
+        {
+          "bytes": 569020,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2439,
+          "verts": 3517
+        }
+      ],
+      "original": "Policia_Vera_LOD2.glb",
+      "pelvis_m": 0.9442,
+      "reserve": true,
+      "run_speed": 3.154,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2281898,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 492940,
+          "file": "tex/Policia_Vera_head_color.ktx2",
+          "height": 1024,
+          "name": "Policia_Vera_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 34132,
+          "file": "tex/Policia_Vera_head_normal.ktx2",
+          "height": 512,
+          "name": "Policia_Vera_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 23187,
+          "file": "tex/Policia_Vera_head_surface.ktx2",
+          "height": 512,
+          "name": "Policia_Vera_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 608115,
+          "file": "tex/Policia_Vera_body_color.ktx2",
+          "height": 1024,
+          "name": "Policia_Vera_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 139239,
+          "file": "tex/Policia_Vera_body_normal.ktx2",
+          "height": 512,
+          "name": "Policia_Vera_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 53013,
+          "file": "tex/Policia_Vera_body_surface.ktx2",
+          "height": 512,
+          "name": "Policia_Vera_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 381016,
+          "file": "tex/Policia_Vera_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Policia_Vera_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 177622,
+          "file": "tex/Policia_Vera_mid_color.ktx2",
+          "height": 512,
+          "name": "Policia_Vera_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 69336,
+          "file": "tex/Policia_Vera_mid_normal.ktx2",
+          "height": 256,
+          "name": "Policia_Vera_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 23817,
+          "file": "tex/Policia_Vera_mid_surface.ktx2",
+          "height": 256,
+          "name": "Policia_Vera_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 181567,
+          "file": "tex/Policia_Vera_far_color.ktx2",
+          "height": 512,
+          "name": "Policia_Vera_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73875,
+          "file": "tex/Policia_Vera_far_normal.ktx2",
+          "height": 256,
+          "name": "Policia_Vera_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 24039,
+          "file": "tex/Policia_Vera_far_surface.ktx2",
+          "height": 256,
+          "name": "Policia_Vera_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.213
+    },
+    {
+      "age": 44,
+      "belly_m": 0.183,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Sanitaria_Marisa",
+      "lods": [
+        {
+          "bytes": 2821500,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 12781,
+          "verts": 14493
+        },
+        {
+          "bytes": 739668,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4893,
+          "verts": 5592
+        },
+        {
+          "bytes": 553908,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2426,
+          "verts": 3296
+        }
+      ],
+      "original": "Sanitaria_Marisa_LOD2.glb",
+      "pelvis_m": 0.9327,
+      "reserve": true,
+      "run_speed": 3.114,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2285402,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 520566,
+          "file": "tex/Sanitaria_Marisa_head_color.ktx2",
+          "height": 1024,
+          "name": "Sanitaria_Marisa_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 35521,
+          "file": "tex/Sanitaria_Marisa_head_normal.ktx2",
+          "height": 512,
+          "name": "Sanitaria_Marisa_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 19015,
+          "file": "tex/Sanitaria_Marisa_head_surface.ktx2",
+          "height": 512,
+          "name": "Sanitaria_Marisa_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 594880,
+          "file": "tex/Sanitaria_Marisa_body_color.ktx2",
+          "height": 1024,
+          "name": "Sanitaria_Marisa_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 143550,
+          "file": "tex/Sanitaria_Marisa_body_normal.ktx2",
+          "height": 512,
+          "name": "Sanitaria_Marisa_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 35774,
+          "file": "tex/Sanitaria_Marisa_body_surface.ktx2",
+          "height": 512,
+          "name": "Sanitaria_Marisa_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 402178,
+          "file": "tex/Sanitaria_Marisa_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Sanitaria_Marisa_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 172665,
+          "file": "tex/Sanitaria_Marisa_mid_color.ktx2",
+          "height": 512,
+          "name": "Sanitaria_Marisa_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 68343,
+          "file": "tex/Sanitaria_Marisa_mid_normal.ktx2",
+          "height": 256,
+          "name": "Sanitaria_Marisa_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 20609,
+          "file": "tex/Sanitaria_Marisa_mid_surface.ktx2",
+          "height": 256,
+          "name": "Sanitaria_Marisa_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 176996,
+          "file": "tex/Sanitaria_Marisa_far_color.ktx2",
+          "height": 512,
+          "name": "Sanitaria_Marisa_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73364,
+          "file": "tex/Sanitaria_Marisa_far_normal.ktx2",
+          "height": 256,
+          "name": "Sanitaria_Marisa_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 21941,
+          "file": "tex/Sanitaria_Marisa_far_surface.ktx2",
+          "height": 256,
+          "name": "Sanitaria_Marisa_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "paramedic",
+      "walk_speed": 1.198
+    },
+    {
+      "age": 27,
+      "belly_m": 0.164,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Sanitario_Emilio",
+      "lods": [
+        {
+          "bytes": 3136636,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 13627,
+          "verts": 15679
+        },
+        {
+          "bytes": 730528,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4897,
+          "verts": 5625
+        },
+        {
+          "bytes": 546612,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2436,
+          "verts": 3355
+        }
+      ],
+      "original": "Sanitario_Emilio_LOD2.glb",
+      "pelvis_m": 1.0032,
+      "reserve": true,
+      "run_speed": 3.376,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2286920,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 513202,
+          "file": "tex/Sanitario_Emilio_head_color.ktx2",
+          "height": 1024,
+          "name": "Sanitario_Emilio_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 36560,
+          "file": "tex/Sanitario_Emilio_head_normal.ktx2",
+          "height": 512,
+          "name": "Sanitario_Emilio_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 18374,
+          "file": "tex/Sanitario_Emilio_head_surface.ktx2",
+          "height": 512,
+          "name": "Sanitario_Emilio_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 603272,
+          "file": "tex/Sanitario_Emilio_body_color.ktx2",
+          "height": 1024,
+          "name": "Sanitario_Emilio_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 150804,
+          "file": "tex/Sanitario_Emilio_body_normal.ktx2",
+          "height": 512,
+          "name": "Sanitario_Emilio_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 32742,
+          "file": "tex/Sanitario_Emilio_body_surface.ktx2",
+          "height": 512,
+          "name": "Sanitario_Emilio_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 395594,
+          "file": "tex/Sanitario_Emilio_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Sanitario_Emilio_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 175442,
+          "file": "tex/Sanitario_Emilio_mid_color.ktx2",
+          "height": 512,
+          "name": "Sanitario_Emilio_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 68655,
+          "file": "tex/Sanitario_Emilio_mid_normal.ktx2",
+          "height": 256,
+          "name": "Sanitario_Emilio_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 21131,
+          "file": "tex/Sanitario_Emilio_mid_surface.ktx2",
+          "height": 256,
+          "name": "Sanitario_Emilio_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 176047,
+          "file": "tex/Sanitario_Emilio_far_color.ktx2",
+          "height": 512,
+          "name": "Sanitario_Emilio_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 73189,
+          "file": "tex/Sanitario_Emilio_far_normal.ktx2",
+          "height": 256,
+          "name": "Sanitario_Emilio_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 21908,
+          "file": "tex/Sanitario_Emilio_far_surface.ktx2",
+          "height": 256,
+          "name": "Sanitario_Emilio_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "paramedic",
+      "walk_speed": 1.111
+    },
+    {
+      "age": 33,
+      "belly_m": 0.228,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Almudena",
+      "lods": [
+        {
+          "bytes": 2982416,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14873,
+          "verts": 18481
+        },
+        {
+          "bytes": 843144,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4886,
+          "verts": 7063
+        },
+        {
+          "bytes": 615228,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2430,
+          "verts": 4145
+        }
+      ],
+      "original": "UIP_Almudena_LOD2.glb",
+      "pelvis_m": 0.9621,
+      "reserve": true,
+      "run_speed": 3.215,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2467886,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 551154,
+          "file": "tex/UIP_Almudena_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Almudena_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 29288,
+          "file": "tex/UIP_Almudena_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Almudena_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 15906,
+          "file": "tex/UIP_Almudena_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Almudena_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 611818,
+          "file": "tex/UIP_Almudena_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Almudena_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 168064,
+          "file": "tex/UIP_Almudena_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Almudena_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 57455,
+          "file": "tex/UIP_Almudena_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Almudena_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 429460,
+          "file": "tex/UIP_Almudena_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Almudena_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 192960,
+          "file": "tex/UIP_Almudena_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Almudena_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76586,
+          "file": "tex/UIP_Almudena_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Almudena_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 34286,
+          "file": "tex/UIP_Almudena_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Almudena_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 190277,
+          "file": "tex/UIP_Almudena_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Almudena_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77578,
+          "file": "tex/UIP_Almudena_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Almudena_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33054,
+          "file": "tex/UIP_Almudena_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Almudena_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.236
+    },
+    {
+      "age": 47,
+      "belly_m": 0.215,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Alvaro",
+      "lods": [
+        {
+          "bytes": 3880232,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 5,
+          "tris": 14724,
+          "verts": 20576
+        },
+        {
+          "bytes": 832324,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 4,
+          "tris": 4894,
+          "verts": 7107
+        },
+        {
+          "bytes": 560632,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 4,
+          "tris": 2128,
+          "verts": 3600
+        }
+      ],
+      "original": "UIP_Alvaro_LOD2.glb",
+      "pelvis_m": 1.0276,
+      "reserve": true,
+      "run_speed": 3.46,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2447336,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 582106,
+          "file": "tex/UIP_Alvaro_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Alvaro_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 45716,
+          "file": "tex/UIP_Alvaro_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Alvaro_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 21630,
+          "file": "tex/UIP_Alvaro_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Alvaro_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 604077,
+          "file": "tex/UIP_Alvaro_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Alvaro_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 163479,
+          "file": "tex/UIP_Alvaro_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Alvaro_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 56837,
+          "file": "tex/UIP_Alvaro_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Alvaro_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 377691,
+          "file": "tex/UIP_Alvaro_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Alvaro_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 189836,
+          "file": "tex/UIP_Alvaro_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Alvaro_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76280,
+          "file": "tex/UIP_Alvaro_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Alvaro_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 32345,
+          "file": "tex/UIP_Alvaro_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Alvaro_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 188165,
+          "file": "tex/UIP_Alvaro_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Alvaro_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77929,
+          "file": "tex/UIP_Alvaro_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Alvaro_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31245,
+          "file": "tex/UIP_Alvaro_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Alvaro_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.139
+    },
+    {
+      "age": 41,
+      "belly_m": 0.228,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Araceli",
+      "lods": [
+        {
+          "bytes": 2986872,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14876,
+          "verts": 18761
+        },
+        {
+          "bytes": 843956,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4865,
+          "verts": 7079
+        },
+        {
+          "bytes": 617712,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2435,
+          "verts": 4181
+        }
+      ],
+      "original": "UIP_Araceli_LOD2.glb",
+      "pelvis_m": 0.9638,
+      "reserve": true,
+      "run_speed": 3.221,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2559734,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 585948,
+          "file": "tex/UIP_Araceli_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Araceli_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 67893,
+          "file": "tex/UIP_Araceli_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Araceli_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 14959,
+          "file": "tex/UIP_Araceli_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Araceli_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 619761,
+          "file": "tex/UIP_Araceli_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Araceli_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 167619,
+          "file": "tex/UIP_Araceli_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Araceli_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 60976,
+          "file": "tex/UIP_Araceli_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Araceli_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 435270,
+          "file": "tex/UIP_Araceli_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Araceli_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 194741,
+          "file": "tex/UIP_Araceli_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Araceli_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76291,
+          "file": "tex/UIP_Araceli_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Araceli_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 34995,
+          "file": "tex/UIP_Araceli_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Araceli_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 190453,
+          "file": "tex/UIP_Araceli_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Araceli_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77625,
+          "file": "tex/UIP_Araceli_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Araceli_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33203,
+          "file": "tex/UIP_Araceli_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Araceli_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.239
+    },
+    {
+      "age": 45,
+      "belly_m": 0.229,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Begona",
+      "lods": [
+        {
+          "bytes": 2973700,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14872,
+          "verts": 18726
+        },
+        {
+          "bytes": 846032,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4890,
+          "verts": 7105
+        },
+        {
+          "bytes": 607360,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2439,
+          "verts": 4028
+        }
+      ],
+      "original": "UIP_Begona_LOD2.glb",
+      "pelvis_m": 0.9337,
+      "reserve": true,
+      "run_speed": 3.118,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2498477,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 549048,
+          "file": "tex/UIP_Begona_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Begona_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 68722,
+          "file": "tex/UIP_Begona_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Begona_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 14643,
+          "file": "tex/UIP_Begona_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Begona_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 606730,
+          "file": "tex/UIP_Begona_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Begona_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 166264,
+          "file": "tex/UIP_Begona_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Begona_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 57700,
+          "file": "tex/UIP_Begona_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Begona_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 430689,
+          "file": "tex/UIP_Begona_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Begona_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 193745,
+          "file": "tex/UIP_Begona_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Begona_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 75896,
+          "file": "tex/UIP_Begona_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Begona_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 35024,
+          "file": "tex/UIP_Begona_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Begona_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 188876,
+          "file": "tex/UIP_Begona_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Begona_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77600,
+          "file": "tex/UIP_Begona_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Begona_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33540,
+          "file": "tex/UIP_Begona_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Begona_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.199
+    },
+    {
+      "age": 37,
+      "belly_m": 0.228,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Covadonga",
+      "lods": [
+        {
+          "bytes": 2933024,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14210,
+          "verts": 17689
+        },
+        {
+          "bytes": 836720,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4880,
+          "verts": 6969
+        },
+        {
+          "bytes": 609872,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2434,
+          "verts": 4065
+        }
+      ],
+      "original": "UIP_Covadonga_LOD2.glb",
+      "pelvis_m": 0.9328,
+      "reserve": true,
+      "run_speed": 3.115,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2550524,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 669338,
+          "file": "tex/UIP_Covadonga_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Covadonga_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 32785,
+          "file": "tex/UIP_Covadonga_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Covadonga_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 14525,
+          "file": "tex/UIP_Covadonga_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Covadonga_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 609001,
+          "file": "tex/UIP_Covadonga_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Covadonga_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 166019,
+          "file": "tex/UIP_Covadonga_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Covadonga_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 57826,
+          "file": "tex/UIP_Covadonga_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Covadonga_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 393942,
+          "file": "tex/UIP_Covadonga_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Covadonga_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 193833,
+          "file": "tex/UIP_Covadonga_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Covadonga_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76270,
+          "file": "tex/UIP_Covadonga_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Covadonga_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 34405,
+          "file": "tex/UIP_Covadonga_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Covadonga_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 190987,
+          "file": "tex/UIP_Covadonga_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Covadonga_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77809,
+          "file": "tex/UIP_Covadonga_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Covadonga_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33784,
+          "file": "tex/UIP_Covadonga_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Covadonga_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.198
+    },
+    {
+      "age": 39,
+      "belly_m": 0.19,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Fabian",
+      "lods": [
+        {
+          "bytes": 2949988,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14859,
+          "verts": 18774
+        },
+        {
+          "bytes": 830764,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4895,
+          "verts": 7048
+        },
+        {
+          "bytes": 595728,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2430,
+          "verts": 4027
+        }
+      ],
+      "original": "UIP_Fabian_LOD2.glb",
+      "pelvis_m": 1.029,
+      "reserve": true,
+      "run_speed": 3.465,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2439256,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 554303,
+          "file": "tex/UIP_Fabian_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Fabian_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 34318,
+          "file": "tex/UIP_Fabian_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Fabian_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 14420,
+          "file": "tex/UIP_Fabian_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Fabian_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 605280,
+          "file": "tex/UIP_Fabian_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Fabian_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 164188,
+          "file": "tex/UIP_Fabian_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Fabian_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 57537,
+          "file": "tex/UIP_Fabian_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Fabian_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 410614,
+          "file": "tex/UIP_Fabian_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Fabian_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 190738,
+          "file": "tex/UIP_Fabian_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Fabian_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76219,
+          "file": "tex/UIP_Fabian_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Fabian_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33380,
+          "file": "tex/UIP_Fabian_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Fabian_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 188230,
+          "file": "tex/UIP_Fabian_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Fabian_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77346,
+          "file": "tex/UIP_Fabian_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Fabian_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 32683,
+          "file": "tex/UIP_Fabian_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Fabian_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.14
+    },
+    {
+      "age": 35,
+      "belly_m": 0.193,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Genaro",
+      "lods": [
+        {
+          "bytes": 3073584,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14088,
+          "verts": 18141
+        },
+        {
+          "bytes": 827580,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4895,
+          "verts": 7001
+        },
+        {
+          "bytes": 607096,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2435,
+          "verts": 4193
+        }
+      ],
+      "original": "UIP_Genaro_LOD2.glb",
+      "pelvis_m": 1.0633,
+      "reserve": true,
+      "run_speed": 3.583,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2635204,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 761397,
+          "file": "tex/UIP_Genaro_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Genaro_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 41082,
+          "file": "tex/UIP_Genaro_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Genaro_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 16416,
+          "file": "tex/UIP_Genaro_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Genaro_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 606787,
+          "file": "tex/UIP_Genaro_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Genaro_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 164754,
+          "file": "tex/UIP_Genaro_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Genaro_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 58321,
+          "file": "tex/UIP_Genaro_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Genaro_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 388310,
+          "file": "tex/UIP_Genaro_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Genaro_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 190922,
+          "file": "tex/UIP_Genaro_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Genaro_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76071,
+          "file": "tex/UIP_Genaro_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Genaro_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33540,
+          "file": "tex/UIP_Genaro_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Genaro_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 188502,
+          "file": "tex/UIP_Genaro_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Genaro_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77220,
+          "file": "tex/UIP_Genaro_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Genaro_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31882,
+          "file": "tex/UIP_Genaro_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Genaro_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.179
+    },
+    {
+      "age": 29,
+      "belly_m": 0.228,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Maialen",
+      "lods": [
+        {
+          "bytes": 2959808,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14777,
+          "verts": 18317
+        },
+        {
+          "bytes": 840080,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4885,
+          "verts": 7018
+        },
+        {
+          "bytes": 613504,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2439,
+          "verts": 4118
+        }
+      ],
+      "original": "UIP_Maialen_LOD2.glb",
+      "pelvis_m": 0.9301,
+      "reserve": true,
+      "run_speed": 3.106,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2414694,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 543107,
+          "file": "tex/UIP_Maialen_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Maialen_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 31020,
+          "file": "tex/UIP_Maialen_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Maialen_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 14416,
+          "file": "tex/UIP_Maialen_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Maialen_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 607271,
+          "file": "tex/UIP_Maialen_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Maialen_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 167213,
+          "file": "tex/UIP_Maialen_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Maialen_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 57538,
+          "file": "tex/UIP_Maialen_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Maialen_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 389777,
+          "file": "tex/UIP_Maialen_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Maialen_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 191973,
+          "file": "tex/UIP_Maialen_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Maialen_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76093,
+          "file": "tex/UIP_Maialen_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Maialen_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33896,
+          "file": "tex/UIP_Maialen_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Maialen_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 190822,
+          "file": "tex/UIP_Maialen_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Maialen_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77810,
+          "file": "tex/UIP_Maialen_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Maialen_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33758,
+          "file": "tex/UIP_Maialen_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Maialen_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.194
+    },
+    {
+      "age": 43,
+      "belly_m": 0.204,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "UIP_Sebastian",
+      "lods": [
+        {
+          "bytes": 3168608,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 7,
+          "tris": 14880,
+          "verts": 19415
+        },
+        {
+          "bytes": 845544,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 6,
+          "tris": 4896,
+          "verts": 7264
+        },
+        {
+          "bytes": 608408,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 6,
+          "tris": 2431,
+          "verts": 4212
+        }
+      ],
+      "original": "UIP_Sebastian_LOD2.glb",
+      "pelvis_m": 1.0618,
+      "reserve": true,
+      "run_speed": 3.578,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2755467,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 824143,
+          "file": "tex/UIP_Sebastian_head_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Sebastian_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 46060,
+          "file": "tex/UIP_Sebastian_head_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Sebastian_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 17594,
+          "file": "tex/UIP_Sebastian_head_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Sebastian_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 608494,
+          "file": "tex/UIP_Sebastian_body_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Sebastian_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 166166,
+          "file": "tex/UIP_Sebastian_body_normal.ktx2",
+          "height": 512,
+          "name": "UIP_Sebastian_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 57759,
+          "file": "tex/UIP_Sebastian_body_surface.ktx2",
+          "height": 512,
+          "name": "UIP_Sebastian_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 440631,
+          "file": "tex/UIP_Sebastian_opacity_color.ktx2",
+          "height": 1024,
+          "name": "UIP_Sebastian_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 189210,
+          "file": "tex/UIP_Sebastian_mid_color.ktx2",
+          "height": 512,
+          "name": "UIP_Sebastian_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 76418,
+          "file": "tex/UIP_Sebastian_mid_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Sebastian_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 33277,
+          "file": "tex/UIP_Sebastian_mid_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Sebastian_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 186376,
+          "file": "tex/UIP_Sebastian_far_color.ktx2",
+          "height": 512,
+          "name": "UIP_Sebastian_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 77508,
+          "file": "tex/UIP_Sebastian_far_normal.ktx2",
+          "height": 256,
+          "name": "UIP_Sebastian_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 31831,
+          "file": "tex/UIP_Sebastian_far_surface.ktx2",
+          "height": 256,
+          "name": "UIP_Sebastian_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": "police",
+      "walk_speed": 1.177
+    },
+    {
+      "age": 24,
+      "belly_m": 0.184,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Vecina_Aminata",
+      "lods": [
+        {
+          "bytes": 2740344,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 12297,
+          "verts": 13595
+        },
+        {
+          "bytes": 731304,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4886,
+          "verts": 5471
+        },
+        {
+          "bytes": 527556,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2410,
+          "verts": 2912
+        }
+      ],
+      "original": "Vecina_Aminata_LOD2.glb",
+      "pelvis_m": 0.9635,
+      "reserve": true,
+      "run_speed": 3.22,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2363025,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 570631,
+          "file": "tex/Vecina_Aminata_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Aminata_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 31370,
+          "file": "tex/Vecina_Aminata_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecina_Aminata_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 20351,
+          "file": "tex/Vecina_Aminata_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecina_Aminata_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 672323,
+          "file": "tex/Vecina_Aminata_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Aminata_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 132532,
+          "file": "tex/Vecina_Aminata_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecina_Aminata_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 47187,
+          "file": "tex/Vecina_Aminata_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecina_Aminata_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 340454,
+          "file": "tex/Vecina_Aminata_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Aminata_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 190867,
+          "file": "tex/Vecina_Aminata_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecina_Aminata_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 61713,
+          "file": "tex/Vecina_Aminata_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecina_Aminata_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 19405,
+          "file": "tex/Vecina_Aminata_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecina_Aminata_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 194354,
+          "file": "tex/Vecina_Aminata_far_color.ktx2",
+          "height": 512,
+          "name": "Vecina_Aminata_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 65001,
+          "file": "tex/Vecina_Aminata_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecina_Aminata_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 16837,
+          "file": "tex/Vecina_Aminata_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecina_Aminata_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.238
+    },
+    {
+      "age": 29,
+      "belly_m": 0.187,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Vecina_Maribel",
+      "lods": [
+        {
+          "bytes": 2521756,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 9240,
+          "verts": 10118
+        },
+        {
+          "bytes": 726500,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4865,
+          "verts": 5404
+        },
+        {
+          "bytes": 535260,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2434,
+          "verts": 3021
+        }
+      ],
+      "original": "Vecina_Maribel_LOD2.glb",
+      "pelvis_m": 0.9569,
+      "reserve": true,
+      "run_speed": 3.198,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2201763,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 530821,
+          "file": "tex/Vecina_Maribel_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Maribel_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 21091,
+          "file": "tex/Vecina_Maribel_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecina_Maribel_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 20163,
+          "file": "tex/Vecina_Maribel_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecina_Maribel_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 622315,
+          "file": "tex/Vecina_Maribel_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Maribel_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 117361,
+          "file": "tex/Vecina_Maribel_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecina_Maribel_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 30732,
+          "file": "tex/Vecina_Maribel_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecina_Maribel_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 333868,
+          "file": "tex/Vecina_Maribel_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Maribel_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 184787,
+          "file": "tex/Vecina_Maribel_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecina_Maribel_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 54969,
+          "file": "tex/Vecina_Maribel_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecina_Maribel_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 15764,
+          "file": "tex/Vecina_Maribel_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecina_Maribel_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 191765,
+          "file": "tex/Vecina_Maribel_far_color.ktx2",
+          "height": 512,
+          "name": "Vecina_Maribel_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64706,
+          "file": "tex/Vecina_Maribel_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecina_Maribel_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 13421,
+          "file": "tex/Vecina_Maribel_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecina_Maribel_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.23
+    },
+    {
+      "age": 24,
+      "belly_m": 0.183,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Vecina_Soukaina",
+      "lods": [
+        {
+          "bytes": 2688332,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 11202,
+          "verts": 12729
+        },
+        {
+          "bytes": 716704,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4874,
+          "verts": 5258
+        },
+        {
+          "bytes": 525980,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2412,
+          "verts": 2888
+        }
+      ],
+      "original": "Vecina_Soukaina_LOD2.glb",
+      "pelvis_m": 0.9352,
+      "reserve": true,
+      "run_speed": 3.123,
+      "sex": "female",
+      "source": "personas-3D",
+      "texture_bytes": 2308698,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 557692,
+          "file": "tex/Vecina_Soukaina_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Soukaina_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 31250,
+          "file": "tex/Vecina_Soukaina_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecina_Soukaina_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 18100,
+          "file": "tex/Vecina_Soukaina_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecina_Soukaina_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 639657,
+          "file": "tex/Vecina_Soukaina_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Soukaina_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 132431,
+          "file": "tex/Vecina_Soukaina_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecina_Soukaina_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 48059,
+          "file": "tex/Vecina_Soukaina_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecina_Soukaina_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 342164,
+          "file": "tex/Vecina_Soukaina_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecina_Soukaina_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 189019,
+          "file": "tex/Vecina_Soukaina_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecina_Soukaina_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 62087,
+          "file": "tex/Vecina_Soukaina_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecina_Soukaina_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 19682,
+          "file": "tex/Vecina_Soukaina_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecina_Soukaina_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 185685,
+          "file": "tex/Vecina_Soukaina_far_color.ktx2",
+          "height": 512,
+          "name": "Vecina_Soukaina_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64582,
+          "file": "tex/Vecina_Soukaina_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecina_Soukaina_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 18290,
+          "file": "tex/Vecina_Soukaina_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecina_Soukaina_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.201
+    },
+    {
+      "age": 52,
+      "belly_m": 0.293,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Vecino_Romulo",
+      "lods": [
+        {
+          "bytes": 3073720,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 10161,
+          "verts": 11363
+        },
+        {
+          "bytes": 711772,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4897,
+          "verts": 5350
+        },
+        {
+          "bytes": 520360,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2435,
+          "verts": 2970
+        }
+      ],
+      "original": "Vecino_Romulo_LOD2.glb",
+      "pelvis_m": 0.8729,
+      "reserve": true,
+      "run_speed": 2.927,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2298682,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 570729,
+          "file": "tex/Vecino_Romulo_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Romulo_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 23748,
+          "file": "tex/Vecino_Romulo_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_Romulo_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 22596,
+          "file": "tex/Vecino_Romulo_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_Romulo_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 644979,
+          "file": "tex/Vecino_Romulo_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Romulo_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 147386,
+          "file": "tex/Vecino_Romulo_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_Romulo_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 36639,
+          "file": "tex/Vecino_Romulo_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_Romulo_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 305698,
+          "file": "tex/Vecino_Romulo_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Romulo_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 192733,
+          "file": "tex/Vecino_Romulo_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_Romulo_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 62579,
+          "file": "tex/Vecino_Romulo_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_Romulo_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 17491,
+          "file": "tex/Vecino_Romulo_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_Romulo_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 193331,
+          "file": "tex/Vecino_Romulo_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_Romulo_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64942,
+          "file": "tex/Vecino_Romulo_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_Romulo_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 15831,
+          "file": "tex/Vecino_Romulo_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_Romulo_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 0.963
+    },
+    {
+      "age": 21,
+      "belly_m": 0.181,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Vecino_Yeray",
+      "lods": [
+        {
+          "bytes": 2688800,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 13425,
+          "verts": 13872
+        },
+        {
+          "bytes": 744256,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4847,
+          "verts": 5837
+        },
+        {
+          "bytes": 529400,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2397,
+          "verts": 3110
+        }
+      ],
+      "original": "Vecino_Yeray_LOD2.glb",
+      "pelvis_m": 1.0097,
+      "reserve": true,
+      "run_speed": 3.398,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2519408,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 700004,
+          "file": "tex/Vecino_Yeray_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Yeray_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 77254,
+          "file": "tex/Vecino_Yeray_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_Yeray_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 15848,
+          "file": "tex/Vecino_Yeray_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_Yeray_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 692053,
+          "file": "tex/Vecino_Yeray_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Yeray_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 138248,
+          "file": "tex/Vecino_Yeray_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_Yeray_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 45887,
+          "file": "tex/Vecino_Yeray_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_Yeray_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 310611,
+          "file": "tex/Vecino_Yeray_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Yeray_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 188125,
+          "file": "tex/Vecino_Yeray_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_Yeray_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 61845,
+          "file": "tex/Vecino_Yeray_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_Yeray_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 20303,
+          "file": "tex/Vecino_Yeray_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_Yeray_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 189363,
+          "file": "tex/Vecino_Yeray_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_Yeray_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64924,
+          "file": "tex/Vecino_Yeray_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_Yeray_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 14943,
+          "file": "tex/Vecino_Yeray_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_Yeray_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.118
+    },
+    {
+      "age": 23,
+      "belly_m": 0.206,
+      "clips": [
+        "walk",
+        "idle_breathe",
+        "stroll",
+        "crouch",
+        "run"
+      ],
+      "id": "Vecino_Yunes",
+      "lods": [
+        {
+          "bytes": 2761688,
+          "file": "lod0.glb",
+          "name": "lod0",
+          "prims": 4,
+          "tris": 9926,
+          "verts": 10813
+        },
+        {
+          "bytes": 711352,
+          "file": "lod1.glb",
+          "name": "lod1",
+          "prims": 3,
+          "tris": 4876,
+          "verts": 5348
+        },
+        {
+          "bytes": 519664,
+          "file": "lod2.glb",
+          "name": "lod2",
+          "prims": 3,
+          "tris": 2436,
+          "verts": 2960
+        }
+      ],
+      "original": "Vecino_Yunes_LOD2.glb",
+      "pelvis_m": 1.0197,
+      "reserve": true,
+      "run_speed": 3.432,
+      "sex": "male",
+      "source": "personas-3D",
+      "texture_bytes": 2374647,
+      "texture_gpu_bytes": 6640977,
+      "textures": [
+        {
+          "bytes": 631433,
+          "file": "tex/Vecino_Yunes_head_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Yunes_head_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 43503,
+          "file": "tex/Vecino_Yunes_head_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_Yunes_head_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 20390,
+          "file": "tex/Vecino_Yunes_head_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_Yunes_head_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 647224,
+          "file": "tex/Vecino_Yunes_body_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Yunes_body_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 142540,
+          "file": "tex/Vecino_Yunes_body_normal.ktx2",
+          "height": 512,
+          "name": "Vecino_Yunes_body_normal",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 32267,
+          "file": "tex/Vecino_Yunes_body_surface.ktx2",
+          "height": 512,
+          "name": "Vecino_Yunes_body_surface",
+          "srgb": false,
+          "width": 512
+        },
+        {
+          "bytes": 318845,
+          "file": "tex/Vecino_Yunes_opacity_color.ktx2",
+          "height": 1024,
+          "name": "Vecino_Yunes_opacity_color",
+          "srgb": true,
+          "width": 1024
+        },
+        {
+          "bytes": 191243,
+          "file": "tex/Vecino_Yunes_mid_color.ktx2",
+          "height": 512,
+          "name": "Vecino_Yunes_mid_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64185,
+          "file": "tex/Vecino_Yunes_mid_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_Yunes_mid_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 18617,
+          "file": "tex/Vecino_Yunes_mid_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_Yunes_mid_surface",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 181488,
+          "file": "tex/Vecino_Yunes_far_color.ktx2",
+          "height": 512,
+          "name": "Vecino_Yunes_far_color",
+          "srgb": true,
+          "width": 512
+        },
+        {
+          "bytes": 64991,
+          "file": "tex/Vecino_Yunes_far_normal.ktx2",
+          "height": 256,
+          "name": "Vecino_Yunes_far_normal",
+          "srgb": false,
+          "width": 256
+        },
+        {
+          "bytes": 17921,
+          "file": "tex/Vecino_Yunes_far_surface.ktx2",
+          "height": 256,
+          "name": "Vecino_Yunes_far_surface",
+          "srgb": false,
+          "width": 256
+        }
+      ],
+      "trade": null,
+      "walk_speed": 1.13
     }
   ],
   "source": {

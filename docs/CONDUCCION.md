@@ -122,8 +122,8 @@ canción de la emisora puesta; esa emisora sigue ya desde ahí. La que se elige 
 ## Modelos de prueba
 
 A petición de Nico (2026-12-23) se probaron diez coches remasterizados de `MW-Coches-Blender`. El 2026-12-30 el BMW M3
-GTR, el Skyline y el Aspire se cambiaron por los de Cdevida (`bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`). Quedan
-el Aspire de reparto de pizzas, que no tiene sustituto, y las seis patrullas con la librea de la Policía Nacional (sedán Z,
+GTR, el Skyline y el Aspire se cambiaron por los de Cdevida (`bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`). El 2026-12-31
+se retiró el Aspire de reparto de pizzas: lo sustituye `toyota_aygo_reparto`, también suyo. Quedan las seis patrullas con la librea de la Policía Nacional (sedán Z,
 SUV ligero, SUV Guías Caninos, GTO y Corvette con puente azul / G.O.E.S.), a la espera de clasificar las nuevas
 ([hoja de ruta](06_HOJA_DE_RUTA.md), apartado 7). Desde el 2026-12-27 no están escritos en el juego: cada uno es una
 carpeta con su ficha, y cualquiera puede añadir más ([COCHES.md](COCHES.md)).

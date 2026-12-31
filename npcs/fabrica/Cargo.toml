@@ -21,6 +21,7 @@ meshopt = "0.7"
 png = "0.18"
 serde_json = "1"
 xatlas-rs-v2 = "0.1.4"
+zune-jpeg = "0.5"
 
 [profile.dev]
 opt-level = 2

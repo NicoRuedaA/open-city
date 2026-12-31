@@ -19,6 +19,7 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 | Ciudades: calles, piezas, modelos, cuestas | [docs/CIUDADES.md](docs/CIUDADES.md) |
 | Cómo se rehace una ciudad | `tools/ciudades/<ciudad>/LEEME.md` |
 | Coches, canciones, periódicos | [docs/COCHES.md](docs/COCHES.md), [minijuegos/LEEME.md](minijuegos/LEEME.md), [prensa/LEEME.md](prensa/LEEME.md) |
+| Personas, movimientos y gestos de «Personas 3D» | [docs/PERSONAS_3D.md](docs/PERSONAS_3D.md) |
 | Moverse, armas, golpes, cámara, sensaciones y mira | [gameplay/README.md](gameplay/README.md) |
 | Luz, materiales y rendimiento | [docs/ASPECTO.md](docs/ASPECTO.md) |
 | Variables `OC_…` y pruebas dentro del juego | [docs/ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md) |
@@ -58,6 +59,21 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 - **La lista de vehículos, siempre al día**: si cambia algún coche de `coches/listos/`, `python3 coches/tools/lista.py` en el mismo commit.
 - Modelos, imágenes y sonido van por Git LFS. No subas `generated/`, `.cache/` ni `reconstructor/data/`.
 - Documentación en español, con frases cortas y sin jerga. Commits con el formato `feat(zona): …`, también en español.
+
+## La gente: condiciones que no se negocian
+
+El generador (`npcs/`) va por libre: se puede actualizar, volver a una versión anterior o dar más detalle a las personas **sin tocar ni compilar open-city**, que lee `assets/npcs` al arrancar. A cambio, lo que deje ahí cumple siempre esto:
+
+- **Sitio**: `assets/npcs/<nombre>/` y una entrada en `manifiesto.json` con `id`, `trade`, `walk_speed`, `run_speed` y sus archivos. `sex` y `belly_m`, recomendados.
+- **Quién está siempre**: `Protagonista`, `Chaval_67`, `Aqua_Paws` y `Vecino_21`, a quienes el juego llama por su nombre; al menos un policía, y un número de vecinos que no sea múltiplo de 11.
+- **Tres modelos**, `lod0`, `lod1` y `lod2`: hasta 15.000, 5.000 y 2.500 triángulos.
+- **Texturas** KTX2/BC7 en archivos aparte: hasta 12 MB por persona y 216 MB entre todas, sin contar la reserva (`"reserve": true`).
+- **Esqueleto** de Rocketbox (`Bip01 …`, dedos incluidos), en metros y de pie.
+- **Animaciones** en cada modelo: `idle_breathe`, `walk`, `run` y `crouch`, sin avanzar del sitio. `Chaval_67` y `Aqua_Paws`, además, los bailes.
+- **Gestos de la cara**, si los hay: malla `cara`, con los 16 nombres de [PERSONAS_3D.md](docs/PERSONAS_3D.md) y en su orden.
+- **Créditos** en `assets/npcs/CREDITS.md`.
+
+Después de cambiar a alguien, `cargo run -p city_tools -- validate`; los bailes y los gestos los miran las pruebas. Si no cumple, se arregla la gente, no la condición. Una condición nueva se añade aquí y en el comprobador (`crates/city_tools/src/rocketbox.rs`).
 
 ## Módulos con repositorio propio
 

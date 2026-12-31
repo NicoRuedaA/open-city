@@ -4,9 +4,9 @@ conduce_como = "utilitario"
 etiquetas = []
 frecuencia = 8
 colores = ["#f1f0eb", "blanco", "gris", "azul", "antracita"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Volkswagen Polo V, 2011"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Polo V, 2011"
 
 [conductor]
 cadera = [-0.357, -0.155, 0.148]

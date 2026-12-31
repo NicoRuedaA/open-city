@@ -5,9 +5,9 @@ etiquetas = ["gasolina"]
 frecuencia = 2
 colores = ["#242935"]
 punta_kmh = 45
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Blata Blatino Scooter, 2007"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Blata Blatino Scooter, 2007"
 
 [montado]
 cadera = [0.0, 0.324, 0.029]

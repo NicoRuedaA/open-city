@@ -69,7 +69,7 @@ El juego los lee al abrirse: si lo tienes abierto, ciérralo y vuelve a abrirlo.
 
 Lo que había antes queda en `copias/<coche>/<fecha>/`. Para volver atrás, copia esos archivos a `listos/<coche>/`. Si algo falla a medias, el coche sigue como estaba.
 
-En `pizza` y las seis `patrulla`, no cambies el nombre de las piezas ni de los materiales: el conversor las reconoce por él.
+En las seis `patrulla`, no cambies el nombre de las piezas ni de los materiales: el conversor las reconoce por él.
 
 ## Añadir un coche nuevo
 
@@ -83,7 +83,7 @@ Está en [COCHES.md](../docs/COCHES.md). Para poder rehacerlo desde el panel, gu
 
 | Carpeta | Qué hay | ¿En git? |
 | :--- | :--- | :--- |
-| `listos/` | Los [617 coches](docs/vehiculos.md), listos para el juego y para car-editor | Sí |
+| `listos/` | Los [619 coches](docs/vehiculos.md), listos para el juego y para car-editor | Sí |
 | `modelos/` | Los `.blend`: `1_original` (como venían) y `2_aligerado` (los que se editan) | No |
 | `miniaturas/` | Las fotos de la lista | Sí |
 | `fotos/` | Las de la guía de car-editor | Sí |
@@ -119,8 +119,7 @@ El tráfico y la gente no van aquí: son otro módulo.
 
 ## Licencias
 
-- **200 coches y sus fotos** son de [@NecesitaTu](https://x.com/NecesitaTu), de su colección «Coches 3D», y se publican con su permiso. **No llevan licencia libre** (`privado` en su ficha): para usarlos en otro sitio hay que pedírselo.
-- **Los otros 417 y sus fotos** salen de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), por Cdevida, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción.
+- **Los 619 vehículos y sus fotos** son de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X. Salen de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es): se pueden usar citándole. Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción ([créditos](docs/CREDITOS.md)).
 - **Las marcas** son de sus dueños, que no tienen relación con este proyecto.
 
 Todo lo que se pone en `listos/` va a git, y el repositorio es público: no metas un coche que no se pueda publicar. `tools/ktx` es KTX-Software, de Khronos (Apache 2.0).

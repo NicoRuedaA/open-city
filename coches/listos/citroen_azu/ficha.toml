@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["viejo", "historico", "trabajo"]
 frecuencia = 1
 colores = ["#c4c6c1"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Citroën AZU · Panadería Soler, 1959"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Citroën AZU · Panadería Soler, 1959"
 
 [conductor]
 cadera = [-0.18, -0.178, -0.175]

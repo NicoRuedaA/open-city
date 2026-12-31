@@ -4,9 +4,9 @@ conduce_como = "utilitario"
 etiquetas = ["viejo", "historico"]
 frecuencia = 2
 colores = ["#89bed6", "crema", "gris"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», SEAT 600 D · primera serie, 1965"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, SEAT 600 D · primera serie, 1965"
 
 [conductor]
 cadera = [-0.204, -0.26, -0.046]

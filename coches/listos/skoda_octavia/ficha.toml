@@ -4,9 +4,9 @@ conduce_como = "berlina"
 etiquetas = ["familiar"]
 frecuencia = 7
 colores = ["#688094", "blanco", "gris", "azul", "antracita"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Škoda Octavia IV, 2020"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Škoda Octavia IV, 2020"
 
 [conductor]
 cadera = [-0.414, -0.155, -0.115]

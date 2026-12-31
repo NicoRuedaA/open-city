@@ -2534,6 +2534,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "city_moves"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "glam 0.33.12",
+ "serde_json",
+]
+
+[[package]]
 name = "city_physics"
 version = "0.1.0"
 dependencies = [
@@ -3533,6 +3542,7 @@ dependencies = [
  "car_effects",
  "city_crosshair",
  "city_feel",
+ "city_moves",
  "city_physics",
  "city_proto",
  "city_render",

@@ -5,9 +5,9 @@ etiquetas = ["trabajo"]
 frecuencia = 2
 colores = ["#f3f2ea"]
 punta_kmh = 90
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», DAF CF85.460 ganadero, 2011"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, DAF CF85.460 ganadero, 2011"
 
 [conductor]
 cadera = [-0.627, 0.854, -4.486]

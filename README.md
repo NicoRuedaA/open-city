@@ -160,8 +160,8 @@ Tres carpetas son proyectos con su propio repositorio. Lo que se cambia en ellas
 
 | Carpeta | Proyecto | Autor y licencia | Fuentes |
 | :--- | :--- | :--- | :--- |
-| `coches/` | [car-editor](https://github.com/NicoRuedaA/car-editor) | NicoRuedaA. Código, MIT o Apache-2.0 | 200 coches de [@NecesitaTu](https://x.com/NecesitaTu), con su permiso y **sin licencia libre**. 417 de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), de Cdevida, CC BY 4.0, modificados ([detalle](coches/README.md#licencias)) |
-| `npcs/` | [npc-generator](https://github.com/NicoRuedaA/npc-generator) | NicoRuedaA. [GPL-2.0](npcs/LICENSE) | Cabeza y cuerpo de Google GNM, piel de Lee Perry-Smith, movimientos de Microsoft Rocketbox y complementos de MakeHuman, entre otras ([lista completa](npcs/README.md#credits)) |
+| `coches/` | [car-editor](https://github.com/NicoRuedaA/car-editor) | NicoRuedaA. Código, MIT o Apache-2.0 | Los 619 vehículos son de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X: [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, modificados ([créditos](coches/docs/CREDITOS.md)) |
+| `npcs/` | [npc-generator](https://github.com/NicoRuedaA/npc-generator) | NicoRuedaA. [GPL-2.0](npcs/LICENSE) | Cabeza y cuerpo de Google GNM, piel de Lee Perry-Smith, movimientos de Microsoft Rocketbox y complementos de MakeHuman, entre otras ([lista completa](npcs/README.md#credits)). 30 personas y 901 movimientos de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X: [Personas 3D](https://github.com/Cdevida/personas-3D), CC BY 4.0 ([cuáles y qué se ha cambiado](docs/PERSONAS_3D.md)) |
 | `reconstructor/` | [city-reconstruction](https://github.com/rubmoyanop/city-reconstruction) | Rubén Moyano. [MIT](reconstructor/LICENSE) | Catastro, IGN y OpenStreetMap, que consulta para medir. Los créditos de sus fotos están en [`reconstructor/docs/`](reconstructor/docs) |
 
 ## Licencias

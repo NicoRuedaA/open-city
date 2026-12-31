@@ -1,0 +1,18 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Toyota Aygo de reparto"
+conduce_como = "utilitario"
+etiquetas = ["trabajo", "reparto"]
+frecuencia = 3
+colores = ["#f0f0eb", "rojo", "verde"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Toyota Aygo I 1.0 VVT-i KGB10L 3 puertas"
+
+[conductor]
+cadera = [-0.259, -0.043, 0.015]
+espalda = 0.22
+techo = 0.64
+volante = [-0.338, 0.166, -0.359]
+radio_volante = 0.164
+subida_volante = [0.0, 0.152, -0.063]
+pedales = [-0.392, -0.502]

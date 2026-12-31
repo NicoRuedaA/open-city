@@ -34,3 +34,13 @@ estos créditos en todo lo que los incluya:
   Haven, CC0.
 - Esqueleto y animaciones: Microsoft Rocketbox, MIT; texto en
   [`assets/rocketbox/LICENSE-ROCKETBOX.md`](../rocketbox/LICENSE-ROCKETBOX.md).
+
+## Personas 3D, de Cdevida
+
+Las 30 personas con `"source": "personas-3D"` en `manifiesto.json` (`Ciudadana_*`, `Ciudadano_*`,
+`GEO_*`, `Militar_*`, `Policia_Bruno`, `Policia_Vera`, `Sanitari*`, `UIP_*` y los vecinos con nombre propio) son de
+«Personas 3D», por Cdevida (<https://github.com/Cdevida/personas-3D>),
+[@NecesitaTu](https://x.com/NecesitaTu) en X, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Son inventadas y **se han modificado**: qué se ha cambiado y de qué archivo sale cada una, en
+[`docs/PERSONAS_3D.md`](../../docs/PERSONAS_3D.md). El cuerpo base, la piel de partida, los ojos, las pestañas, los
+dientes y la lengua son de MakeHuman, CC0. Llevan las animaciones de Microsoft Rocketbox, como los demás.

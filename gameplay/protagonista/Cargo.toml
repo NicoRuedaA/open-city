@@ -12,6 +12,7 @@ bevy.workspace = true
 car_effects.workspace = true
 city_crosshair.workspace = true
 city_feel.workspace = true
+city_moves.workspace = true
 city_physics.workspace = true
 city_proto.workspace = true
 city_render.workspace = true
