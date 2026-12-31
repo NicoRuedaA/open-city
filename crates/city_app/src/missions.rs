@@ -35,16 +35,16 @@ pub enum Job {
 }
 
 impl Job {
-    const ALL: [Self; 3] = [Self::Delivery, Self::Race, Self::Survive];
+    pub const ALL: [Self; 3] = [Self::Delivery, Self::Race, Self::Survive];
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Delivery => "Reparto",
             Self::Race => "Contrarreloj",
             Self::Survive => "Aguantar",
         }
     }
-    fn pitch(self) -> &'static str {
+    pub fn pitch(self) -> &'static str {
         match self {
             Self::Delivery => "lleva un deportivo a su dueño; cuanto más entero, más cobras",
             Self::Race => "una vuelta contra el reloj",
@@ -52,7 +52,7 @@ impl Job {
         }
     }
     /// Dónde lo dan y radio del aro (m).
-    fn place(self) -> Option<(Vec3, f32)> {
+    pub fn place(self) -> Option<(Vec3, f32)> {
         let jobs = &city::current().file.jobs;
         let (at, radius) = match self {
             Self::Delivery => (jobs.delivery, 1.6),
@@ -105,11 +105,25 @@ pub struct Running {
 }
 
 impl Running {
+    /// Coche del reparto.
+    pub fn car(&self) -> Option<Entity> {
+        self.car
+    }
+
+    /// Aro al que hay que ir ahora.
+    pub fn goal(&self) -> Option<Entity> {
+        self.goal
+    }
+
     /// Se deja: se pierde sin cobrar.
     pub fn give_up(&mut self) {
         self.given_up = true;
     }
 }
+
+/// Petición de empezar un encargo sin estar en su sitio, con las mismas condiciones.
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct JobRequest(pub Job);
 
 /// Coche de un encargo terminado: se retira cuando ya no lo usas ni lo ves.
 #[derive(Component)]
@@ -205,7 +219,7 @@ fn offer(
     cars: Query<&Transform, With<Vehicle>>,
     mut jobs: Query<(&Job, &Marker, &Transform, &mut Visibility)>,
     mut notice: MessageWriter<Notice>,
-    (mut said, mut forced): (Local<Option<Job>>, Local<bool>),
+    (mut said, mut forced, asked): (Local<Option<Job>>, Local<bool>, Option<Res<JobRequest>>),
 ) {
     for (.., mut vis) in &mut jobs {
         vis.set_if_neq(if mission.0.is_some() { Visibility::Hidden } else { Visibility::Inherited });
@@ -225,7 +239,10 @@ fn offer(
         }
     }
     counter.offer = here.is_some();
-    let Some(job) = demo.or(here.filter(|_| keys.just_pressed(KeyCode::KeyE))) else { return };
+    if asked.is_some() {
+        commands.remove_resource::<JobRequest>();
+    }
+    let Some(job) = demo.or(asked.map(|j| j.0)).or(here.filter(|_| keys.just_pressed(KeyCode::KeyE))) else { return };
     *forced |= demo.is_some();
     if alert.0.level > 0 && demo.is_none() {
         notice.write(Notice("Con la policía buscándote, nadie te da trabajo".into()));
@@ -586,6 +603,22 @@ mod tests {
             assert!(app.world().resource::<Mission>().0.is_none(), "{job:?}");
             assert_eq!(app.world().resource::<Wallet>().0, 0, "{job:?}");
         }
+    }
+
+    /// Lo que pide `crate::mcp`: lejos del aro, pero con las mismas condiciones.
+    #[test]
+    fn a_job_can_be_asked_for_from_anywhere() {
+        let far = at(Job::Survive) + Vec3::X * 60.0;
+        let mut app = app();
+        app.world_mut().spawn((PlayerCharacter, Transform::from_translation(far)));
+        app.update();
+        app.insert_resource(JobRequest(Job::Race));
+        app.update();
+        assert!(app.world().resource::<Mission>().0.is_none(), "a pie no hay contrarreloj");
+        assert!(!app.world().contains_resource::<JobRequest>(), "no se queda pendiente");
+        app.insert_resource(JobRequest(Job::Survive));
+        app.update();
+        assert_eq!(app.world().resource::<Mission>().0.as_ref().map(|m| m.job), Some(Job::Survive));
     }
 
     #[test]

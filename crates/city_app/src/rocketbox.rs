@@ -39,6 +39,8 @@ use crate::player::MainCamera;
 use city_stream::{Districts, OfDistrict};
 
 mod passers;
+mod strollers;
+pub use strollers::{radius as stroll_radius, stroll, Strolling};
 
 /// Paseo cerrado de la ciudad (`crowd/`): puntos (x, z) y pausas opcionales por
 /// punto (índice, segundos, yaw al parar). Los coches ceden el paso a estos
@@ -161,6 +163,35 @@ struct CrowdRoutes {
     routes: Vec<Route>,
     /// Cuántos son de la ciudad a mano: esos no cambian.
     by_hand: usize,
+}
+
+impl CrowdRoutes {
+    /// Apunta un paseo nuevo en el sitio de uno que ya no hace nadie (`used`); los de la ciudad a mano se quedan.
+    fn put(&mut self, used: &mut Vec<bool>, route: Route) -> usize {
+        match used.iter().enumerate().skip(self.by_hand).find(|(_, u)| !**u).map(|(i, _)| i) {
+            Some(i) => {
+                (self.routes[i], used[i]) = (route, true);
+                i
+            }
+            None => {
+                self.routes.push(route);
+                used.push(true);
+                self.routes.len() - 1
+            }
+        }
+    }
+}
+
+/// Alguien que anda sin pararse por un paseo: cuál, en qué tramo y por dónde va de él.
+fn walker(name: String, identity: usize, seed: u64, (route, seg, dist): (usize, usize, f32), (pos, yaw): (Vec3, f32)) -> impl Bundle {
+    let (scale, _, pace) = variation(seed);
+    (
+        Name::new(name),
+        Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
+        Visibility::default(),
+        RocketboxPed { flee: Vec3::ZERO, trail: Vec::new(), route, seg, dist, speed: cast().identities[identity].walk_speed * scale.y * pace, bench: false, pause_timer: 0.0, pause_yaw: yaw, pauses: false },
+        RocketboxAvatar::new(identity, seed, 0.0, 0.0),
+    )
 }
 
 const GROUND_Y: f32 = 0.01;

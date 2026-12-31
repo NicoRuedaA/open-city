@@ -72,8 +72,13 @@ pub struct Front {
 }
 
 impl Front {
-    fn new(raining: bool, forced: bool) -> Self {
+    pub fn new(raining: bool, forced: bool) -> Self {
         Self { raining, left_s: DRY_S.0, forced, rng: 0x5EED_1234 }
+    }
+
+    /// Cambia ya de rato: a llover o a estar seco, lo más que dure uno.
+    pub fn turn(&mut self, raining: bool) {
+        (self.raining, self.left_s) = (raining, if raining { RAIN_S.1 } else { DRY_S.1 });
     }
 
     fn from_env() -> Self {
