@@ -2,12 +2,14 @@
 
 Lo que falta por integrar de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), de Cdevida ([@NecesitaTu](https://x.com/NecesitaTu) en X). Licencia CC BY 4.0: hay que citarle ([créditos](../coches/docs/CREDITOS.md)). Lo que rueda ya está todo en `coches/`. Al integrar algo, se marca aquí.
 
-| Bloque | Cuántos | Qué le falta al juego |
-| :--- | ---: | :--- |
-| [1. Contenedores, señales, carteles y semáforos](#1-contenedores-señales-carteles-y-semáforos) | 70 contenedores y 4.672 piezas | Nada nuevo para moverlos: colocarlos en las calles |
-| [2. Barcos](#2-barcos) | 46 | Flotar, navegar y timón |
-| [3. Aviones y helicópteros](#3-aviones-y-helicópteros) | 39 | Volar, despegar y aterrizar |
-| [4. Trenes, metro y tranvías](#4-trenes-metro-y-tranvías) | 14 | Circular por vías |
+Los originales, sin modificar, están en un repositorio por bloque. Se adaptarán allí, como los coches en car-editor.
+
+| Bloque | Cuántos | Repositorio | Qué le falta al juego |
+| :--- | ---: | :--- | :--- |
+| [1. Contenedores, señales, carteles y semáforos](#1-contenedores-señales-carteles-y-semáforos) | 70 contenedores y 4.672 piezas | [street-editor](https://github.com/NicoRuedaA/street-editor) | Nada nuevo para moverlos: colocarlos en las calles |
+| [2. Barcos](#2-barcos) | 46 | [boat-editor](https://github.com/NicoRuedaA/boat-editor) | Flotar, navegar y timón |
+| [3. Aviones y helicópteros](#3-aviones-y-helicópteros) | 39 | [fly-editor](https://github.com/NicoRuedaA/fly-editor) | Volar, despegar y aterrizar |
+| [4. Trenes, metro y tranvías](#4-trenes-metro-y-tranvías) | 14 | [track-editor](https://github.com/NicoRuedaA/track-editor) | Circular por vías |
 
 ## 1. Contenedores, señales, carteles y semáforos
 
