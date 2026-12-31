@@ -285,6 +285,30 @@ mod tests {
         }
     }
 
+    /// `docs/MCP.md` es lo que lee quien lo usa: mismas herramientas, mismos parámetros y mismo nivel.
+    #[test]
+    fn the_guide_tells_every_tool() {
+        let guide = include_str!("../../../../docs/MCP.md").replace("\r\n", "\n");
+        let (now, later) = guide.split_once("## Próximas herramientas").unwrap();
+        for t in all() {
+            let title = match t.level {
+                McpLevel::Read => "\n### Lectura\n",
+                McpLevel::Player => "\n### Jugador\n",
+                McpLevel::World => "\n### Mundo\n",
+                McpLevel::Admin => "\n### Administrador\n",
+            };
+            let section = now.split_once(title).unwrap().1.split("\n### ").next().unwrap();
+            let start = format!("| `{}` |", t.name);
+            let row = section.lines().find(|l| l.starts_with(&start)).unwrap_or_else(|| panic!("falta {} en su nivel", t.name));
+            let cell = row.split('|').nth(2).unwrap();
+            for p in t.params {
+                let name = format!("`{}{}`", p.name, if p.required { "" } else { "?" });
+                assert!(cell.contains(&name), "{}: falta {name}", t.name);
+            }
+            assert!(!later.contains(&format!("`{}`,", t.name)) && !later.contains(&start), "{} ya está hecha", t.name);
+        }
+    }
+
     #[test]
     fn headings_are_like_a_compass() {
         for (deg, dir) in [(0.0, Vec3::NEG_Z), (90.0, Vec3::X), (180.0, Vec3::Z), (270.0, Vec3::NEG_X), (-90.0, Vec3::NEG_X)] {
