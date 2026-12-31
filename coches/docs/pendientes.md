@@ -150,6 +150,10 @@ car-editor lleva vehículos que ruedan o se arrastran por el suelo. De [Vehícul
 - [ ] Alstom Citadis 302
 - [ ] Can Girona Tramvia Blau 5
 
+### Revisados y sin actualizar
+
+El autor retocó siete turismos después de que los trajéramos: `citroen_xsara`, `ford_focus`, `opel_astra`, `peugeot_206`, `renault_megane`, `seat_ibiza` y `volkswagen_golf`. Solo cambian la rueda de repuesto, dentro del maletero, y el tubo de escape por debajo. Convertidos y comparados el 2026-12-31, no se nota ninguna diferencia, así que siguen como estaban.
+
 ### Repetidos: no hace falta traerlos
 
 En tres colecciones de obra viene otra vez un camión que ya está aquí: OC06 es CM19, OV09 es CM11 y OV13 es CM20.

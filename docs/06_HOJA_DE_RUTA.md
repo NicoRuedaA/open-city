@@ -102,7 +102,7 @@ A petición del usuario el 2026-12-27, para más adelante. El sistema de carpeta
 - [ ] **Policía Local.** Ya hay de Murcia, San Pedro del Pinatar, Castilleja de la Cuesta y Aldaia (2026-12-27). Falta la de Palma, y que cada ciudad saque solo la suya.
 - [x] **Guardia Civil** (2026-12-27). Cuatro coches: SEAT Ateca, Citroën C4, Alfa Romeo Stelvio y KGM Rexton.
 - [ ] **TIB.** Autobuses interurbanos de Mallorca, además del de la EMT que ya circula.
-- [ ] **Renovar los coches de antes.** Hechos el 2026-12-30: `bmw`, `skyline` y `aspire` son ahora `bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`. Faltan `pizza`, que no tiene sustituto, y las seis patrullas, que esperan a los dos puntos siguientes.
+- [ ] **Renovar los coches de antes.** Hechos el 2026-12-30: `bmw`, `skyline` y `aspire` son ahora `bmw_m3_gtr`, `nissan_skyline_r34` y `ford_aspire`. El 2026-12-31, `pizza` pasó a ser `toyota_aygo_reparto`. Faltan las seis patrullas, que esperan a los dos puntos siguientes.
 - [ ] **Clasificar las patrullas.** Repasar una por una las etiquetas de las 34 publicadas (`normal`, `alto`, `pesado`, `potente`, `rapido`, `especial`) y qué sale con cada número de estrellas (`coches/listos/grupos.toml`). Hoy, con cinco estrellas solo pueden salir nueve furgones, entre ellos la oficina móvil del DNI; con cuatro, esos nueve y dos todoterrenos potentes.
 - [ ] **Patrullas rápidas.** Ninguna de las publicadas lleva `rapido` ni `especial`, las etiquetas de las persecuciones de cuatro y cinco estrellas. Buscar o preparar modelos con licencia que se pueda repartir.
 - [ ] **Conductores al lado contrario del volante.** `land_rover_defender_svx`, `barredora_citycat`, `barredora_dulevo`, `barredora_swingo` y `barredora_tenax` tienen el volante a la derecha y el asiento a la izquierda en su ficha. Se corrige cambiando de signo el primer número de `cadera`, como en `nissan_skyline_r34` (2026-12-30), y en `coches/tools/colecciones.py`, que lo volvería a poner mal si se rehacen.
@@ -159,3 +159,14 @@ Para más adelante, por decisión del usuario el 2026-12-29 y el 2026-12-30. La 
 Pedido por el usuario el 2026-12-30. Lo que hace el protagonista ya está en [`gameplay/`](../gameplay/README.md), con su campo de pruebas. Falta:
 - [ ] **Las reglas de la ciudad.** Policía, estrellas, controles, misiones, tiendas, atracos, bandas y aura. Hoy dependen de las calles, el tráfico y la gente: antes de moverlas hay que separarlas, y pensar qué necesita la explanada para probarlas.
 - [ ] **Repositorio propio**, como car-editor y npc-generator, cuando el módulo funcione dentro de open-city.
+
+## 14. Pendiente: contenedores, señales, carteles y semáforos
+
+Apuntado por el usuario el 2026-12-31. Son de Cdevida ([@NecesitaTu](https://x.com/NecesitaTu) en X), en [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), con licencia CC BY 4.0. No son vehículos: van en las calles de las ciudades, no en `coches/`.
+
+- [ ] **Contenedores de basura** (70 modelos). Resto, orgánica, envases, papel y vidrio, en varios tamaños. Vienen en [Camiones-y-camionetas-46-parte2](https://github.com/Cdevida/vehiculos-3D-espa-a/releases/download/v1.0/Camiones-y-camionetas-46-parte2-camionetas-y-contenedores.zip) (770 MB), carpeta `Contenedores`.
+- [ ] **Señales de tráfico.** Las del catálogo oficial de 2025, en varios tamaños, y 68 antiguas. Hoy el juego no tiene la de dirección prohibida ([CIUDADES.md](CIUDADES.md)).
+- [ ] **Carteles.** 98 plantillas oficiales, pórticos de autopista, carteles de pueblo en blanco y un programa que les pone el nombre.
+- [ ] **Semáforos, balizas y placas de calle.** Luces sueltas, un cruce completo, un paso a nivel con barrera y placas de ocho ciudades.
+
+Señales, carteles y semáforos vienen juntos en [Senales-Espana.zip](https://github.com/Cdevida/vehiculos-3D-espa-a/releases/download/v1.0/Senales-Espana.zip) (632 MB, 4.672 archivos con tres niveles de detalle; el índice es `Indice.csv`). Antes de meterlos hay que anotar también lo que llevan de otros: dibujos del BOE, nombres del INE, la letra CCRIGE (SIL OFL 1.1) y distancias medidas con OpenStreetMap (ODbL).
