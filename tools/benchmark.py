@@ -157,7 +157,11 @@ def find_binary(ruta, compilar):
     juego = Path(ruta) if ruta else ROOT / "target" / "release" / nombre
     if compilar or not juego.exists():
         print("Compilando (cargo build --release -p city_app)…", flush=True)
-        if subprocess.run(["cargo", "build", "--release", "-p", "city_app"], cwd=str(ROOT)).returncode:
+        env = dict(os.environ)
+        cargo_bin = Path.home() / ".cargo" / "bin"
+        if cargo_bin.is_dir():
+            env["PATH"] = f"{cargo_bin}{os.pathsep}{env.get('PATH', '')}"
+        if subprocess.run(["cargo", "build", "--release", "-p", "city_app"], cwd=str(ROOT), env=env).returncode:
             sys.exit("La compilación falló.")
     if not juego.exists():
         sys.exit(f"No encuentro el juego en {juego}. Dónde está con --bin <ruta>.")
@@ -168,7 +172,7 @@ def run_one(juego, city, escenario, calidad, res, segundos, runs_dir, gpu_passes
     """Una corrida del juego. Devuelve el JSON que escribió el motor, o un dict con `error`."""
     sello = datetime.now().strftime("%Y%m%d-%H%M%S")
     ruta = runs_dir / f"{escenario}-{city}-{calidad}-{sello}.json"
-    tag = tag or f"{escenario}-{calidad}"
+    tag = tag or escenario
     env = clean_env()
     env.update({
         "OC_CIUDAD": city, "OC_CALIDAD": calidad, "OC_BENCH_RES": res,
@@ -243,7 +247,7 @@ def discord_card(report):
     cambia = " · con cambios" if git.get("dirty") else ""
     lines = [
         f"**Open City · benchmark** · `{git['commit']}`{cambia}",
-        f"{machine['host']} · {grafica} · {config['resolution']} · {machine['os']} {machine.get('os_version', '')}",
+        f"{machine['host']} · {grafica} · {config['city']} · {config['resolution']} · {machine['os']} {machine.get('os_version', '')}",
         "",
         "| escenario | calidad | FPS | 1 % low | p99 ms | carga s | veredicto |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -370,7 +374,7 @@ def compare_markdown(antes, despues, comp):
     lines = [
         f"# A/B: {antes} → {despues}", "",
         "| escenario | ciudad | calidad | FPS medio | 1 % low | p99 ms | estado |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in comp["rows"]:
         sc, city, q = row["key"]
@@ -407,6 +411,7 @@ def multi_table(paths, calidad=None):
                 "cpu": machine.get("cpu", "?"),
                 "so": f"{machine.get('os', '?')} {machine.get('os_version', '')}".strip(),
                 "res": res or "?",
+                "ciudad": r.get("city") or config.get("city", "?"),
                 "escenario": r.get("scenario", "?"),
                 "calidad": r.get("quality", "?"),
                 "fps": float(s.get("fps_mean") or 0),
@@ -417,10 +422,10 @@ def multi_table(paths, calidad=None):
     if calidad:
         rows.sort(key=lambda r: r["fps"], reverse=True)
     lines = [
-        "| ordenador | GPU | CPU | SO | resolución | escenario | calidad | FPS | 1 % low | p99 ms | carga s |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| ordenador | GPU | CPU | SO | resolución | ciudad | escenario | calidad | FPS | 1 % low | p99 ms | carga s |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    lines += [f"| {r['host']} | {r['gpu']} | {r['cpu']} | {r['so']} | {r['res']} | {r['escenario']}"
+    lines += [f"| {r['host']} | {r['gpu']} | {r['cpu']} | {r['so']} | {r['res']} | {r['ciudad']} | {r['escenario']}"
               f" | {r['calidad']} | {r['fps']:.1f} | {r['low']:.1f} | {r['p99']:.1f} | {r['carga']:.1f} |"
               for r in rows]
     return "\n".join(lines)
@@ -455,12 +460,16 @@ def cmd_run(args):
     runs = []
     for escenario in escenarios:
         for calidad in calidades:
-            print(f"{EN_MOTOR.get(escenario, escenario)} · {args.ciudad} · {calidad}…", flush=True)
+            print(f"{escenario} · {args.ciudad} · {calidad}…", flush=True)
             r = run_one(juego, args.ciudad, escenario, calidad, args.res, segundos, runs_dir,
                         args.gpu_passes, args.timeout)
             s = r.get("stats")
             if s:
-                print(f"  {s.get('fps_mean')} FPS de media · p99 {s.get('p99_ms')} ms · {verdict_word(s)}", flush=True)
+                print(
+                    f"  {float(s.get('fps_mean') or 0):.1f} FPS · 1 % low {float(s.get('fps_1pct_low') or 0):.1f}"
+                    f" · p99 {float(s.get('p99_ms') or 0):.1f} ms · {verdict_word(s)}",
+                    flush=True,
+                )
             else:
                 print(f"  falló: {r.get('error')}", flush=True)
             runs.append(r)
