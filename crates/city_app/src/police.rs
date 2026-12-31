@@ -1223,6 +1223,22 @@ fn retire(mut commands: Commands, police: Query<(Entity, &Pedestrian, &Police)>,
     }
 }
 
+/// Quita de la calle a todos los agentes vivos y sus patrullas. Devuelve cuántos.
+#[allow(clippy::type_complexity)]
+pub fn clear_out(mut commands: Commands, mut traffic: Option<ResMut<Traffic>>, mut holds: ResMut<DoorHolds>, mut police: Query<(Entity, &mut Pedestrian), With<Police>>, cars: Query<(Entity, &PoliceCar)>) -> (usize, usize) {
+    for (e, mut p) in &mut police {
+        release_door(&mut p, &mut holds);
+        commands.entity(e).despawn();
+    }
+    for (e, car) in &cars {
+        if let Some(sim) = traffic.as_mut().and_then(|t| t.0.get_mut(car.sim)) {
+            sim.remove(car.vehicle);
+        }
+        commands.entity(e).despawn();
+    }
+    (police.iter().count(), cars.iter().count())
+}
+
 /// Destello alterno mientras la sirena está activa. Solo azul: es el color de la señal V-1
 /// de vehículo prioritario (Reglamento General de Vehículos, anexo XI).
 fn flash(

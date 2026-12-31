@@ -99,6 +99,7 @@ Las demás, para pruebas y capturas, están en [ENTORNO_DESARROLLO.md](docs/ENTO
 | **Modo turista** | Recorrer la ciudad a pie o con cámara libre (V), sin policía, armas ni daño, y sin tocar la partida |
 | **Prensa** | Quioscos con periódicos de verdad, que se descargan al abrirlos |
 | **Partidas** | Se guardan por separado para cada ciudad |
+| **Agentes de IA** | Un servidor MCP local, apagado de serie, para que un agente mire la partida y actúe en ella: [MCP.md](docs/MCP.md) |
 | **Multijugador** | Previsto, sin empezar |
 
 La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pendiente está en la [hoja de ruta](docs/06_HOJA_DE_RUTA.md).
