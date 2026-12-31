@@ -90,9 +90,9 @@ Un parámetro con `?` se puede dejar fuera. Las posiciones van en metros: `x` ha
 
 | Herramienta | Parámetros | Qué da |
 | :--- | :--- | :--- |
-| `get_state` | | Ciudad, modo, posición, rumbo, vehículo, vida, arma, dinero, hora, tiempo, estrellas, encargo y distrito |
+| `get_state` | | Ciudad, modo, posición, rumbo, vehículo, radio, vida, arma, dinero, hora, tiempo, estrellas, encargo y distrito |
 | `find_entities` | `category?`, `x?`, `z?`, `radius?`, `limit?`, `offset?` | Lo que hay cerca, de más a menos cercano. Categorías: `all`, `vehicle`, `pedestrian`, `police`, `parcel`, `job`, `door`, `shop` |
-| `get_vehicle` | `id?` | Un vehículo con detalle. Sin `id`, el que se conduce |
+| `get_vehicle` | `id?` | Un vehículo con detalle: también sus colores y mejoras. Sin `id`, el que se conduce |
 | `get_weapons` | | Armas, balas y cuál va en la mano |
 | `get_wanted` | | Estrellas, si te ven, y agentes y patrullas que hay |
 | `get_mission` | | El encargo en marcha |
@@ -118,6 +118,7 @@ Un parámetro con `?` se puede dejar fuera. Las posiciones van en metros: `x` ha
 | `respawn_player` | | Vuelve a empezar, como al morir |
 | `set_quality` | `quality` | Calidad de la imagen: `baja`, `media` o `alta` |
 | `set_camera` | `yaw?`, `pitch?`, `mode?` | Orienta la cámara o la suelta (`third_person` o `free`) |
+| `set_radio` | `station?` o `next_song?` | Pone una emisora en la radio del coche, la apaga (`off`) o pasa de canción. Solo conduciendo |
 
 ### Mundo
 
@@ -129,6 +130,9 @@ Un parámetro con `?` se puede dejar fuera. Las posiciones van en metros: `x` ha
 | `exit_vehicle` | | Lo baja |
 | `despawn_vehicle` | `id` | Quita un vehículo aparcado |
 | `set_vehicle_damage` | `id?`, `health?` o `repair?` | Le pone una salud, de 0 a 1, o lo deja como nuevo |
+| `set_vehicle_color` | `id?`, `color` | Lo pinta de otro de los colores de su modelo |
+| `tune_vehicle` | `id?`, `engine?`, `tyres?`, `armour?`, `nitro?` | Monta las mejoras del taller, de 0 a 3, sin ir ni pagar |
+| `set_vehicle_velocity` | `id?`, `speed_kmh` | Lo pone a esa velocidad hacia donde mira, de -60 a 300. Con 0 se para en seco |
 | `set_clock` | `hour`, `minute?` | Cambia la hora |
 | `set_weather` | `rain`, `now?` | Lluvia o seco, de golpe o poco a poco |
 | `save_game` | | Guarda, encima de la partida que hubiera |
@@ -242,8 +246,9 @@ Para añadir una herramienta basta con una fila en la tabla de su nivel y su fun
 - Los vehículos y la gente se sacan donde la ciudad está cargada, cerca de quien juega.
 - `set_time_scale` dura hasta que se usa la cámara lenta del coche.
 - La gente que se saca es la de la calle, al azar: no se elige quién.
+- Un vehículo aparcado lleva el freno puesto: con `set_vehicle_velocity` avanza unos metros y se para. El que se conduce sigue.
 - Bajar la salud del coche que se conduce cuenta como un choque: también hace daño a quien va dentro.
-- Cada modelo tiene sus colores. Si no trae el que se pide, lo dice y no lo saca.
+- Cada modelo tiene sus colores, y muchos solo traen uno. Si no trae el que se pide, lo dice y no hace nada.
 
 ## Próximas herramientas
 
@@ -257,6 +262,5 @@ No están hechas y no salen en la lista que ve el agente.
 | `fire_weapon`, `shoot_at` | El disparo sale de la mira y de la cámara. Hay que poder apuntar sin moverlas |
 | `damage_structure_at` | `explode_at` ya cubre lo principal |
 | `interact`, `open_door`, `get_shop_offers`, `buy_shop_item` | La tecla E hace cosas distintas según dónde estés, y cada una vive en su sistema |
-| `set_radio`, `set_vehicle_color`, `tune_vehicle`, `set_vehicle_velocity` | Son sencillas, pero ninguna hacía falta para lo primero |
 | `set_tourist_mode` | Solo se elige al empezar |
 | `start_minigame`, `stop_minigame` | Cada minijuego se lleva la cámara y el teclado a su manera |
