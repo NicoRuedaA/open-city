@@ -1,0 +1,42 @@
+# Visitantes en el patio del santuario de Cura.
+
+[[route]]
+name = "Pati de Cura"
+walkers = 6
+points = [
+    [2895.2, 3683.7],
+    [2892.6, 3688.4],
+    [2894.5, 3697.7],
+    [2901.1, 3701.6],
+    [2911.0, 3702.8],
+    [2918.2, 3693.6],
+    [2914.5, 3682.1],
+    [2905.2, 3683.9],
+]
+
+[[route.pause]]
+point = 1
+seconds = 8.0
+facing_deg = 170.0
+
+[[route.pause]]
+point = 4
+seconds = 6.0
+facing_deg = 0.0
+
+[[route]]
+name = "Terrassa de Cura"
+walkers = 4
+points = [
+    [2871.4, 3655.6],
+    [2867.1, 3662.1],
+    [2866.8, 3669.1],
+    [2862.2, 3673.6],
+    [2858.1, 3666.1],
+    [2859.2, 3657.1],
+]
+
+[[route.pause]]
+point = 2
+seconds = 6.0
+facing_deg = 90.0

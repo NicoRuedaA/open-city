@@ -1,0 +1,41 @@
+# Lo escribe tools/ciudades/algaida/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Església de Randa"
+
+[[group.pieces]]
+kind = "model"
+file = "randa.glb"
+at = [1873.60, 3746.75]
+yaw_deg = 63.50
+solid = [
+    { center = [3.90, 5.80, 5.83], size = [18.60, 11.60, 15.85] },
+    { center = [-3.20, 8.80, 11.70], size = [4.80, 17.60, 4.20] },
+    { center = [-10.65, 3.60, -5.78], size = [10.50, 7.20, 9.75] },
+    { center = [-2.40, 3.50, -6.38], size = [6.00, 7.00, 8.55] },
+    { center = [15.40, 4.40, 7.58], size = [4.40, 8.80, 12.95] },
+]
+
+[[group]]
+name = "Davant l'església"
+
+[[group.pieces]]
+kind = "bench"
+at = [1872.00, 3754.44]
+yaw_deg = 153.5
+
+[[group.pieces]]
+kind = "planter"
+at = [1877.46, 3756.05]
+yaw_deg = 63.5
+flower = true
+
+[[group.pieces]]
+kind = "planter"
+at = [1871.55, 3753.10]
+yaw_deg = 63.5
+flower = true
+
+[[group.pieces]]
+kind = "lamp"
+at = [1878.35, 3757.39]
