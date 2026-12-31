@@ -3549,9 +3549,11 @@ dependencies = [
  "city_sim",
  "city_stream",
  "city_types",
+ "getrandom 0.4.4",
  "rodio",
  "serde",
  "serde_json",
+ "subtle",
 ]
 
 [[package]]
