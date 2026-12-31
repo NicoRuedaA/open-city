@@ -2410,7 +2410,6 @@ dependencies = [
  "avian3d",
  "bevy",
  "car_driving",
- "city_render",
 ]
 
 [[package]]
@@ -2589,6 +2588,7 @@ name = "city_render"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "car_effects",
  "car_files",
  "city_proto",
  "city_sim",

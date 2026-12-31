@@ -86,6 +86,8 @@ Después de cambiar a alguien, `cargo run -p city_tools -- validate`; los bailes
 | `npcs/` | [NicoRuedaA/npc-generator](https://github.com/NicoRuedaA/npc-generator) | Allí |
 | `reconstructor/` | [rubmoyanop/city-reconstruction](https://github.com/rubmoyanop/city-reconstruction) | En [nuestra copia](https://github.com/NicoRuedaA/city-reconstruction) |
 
+**Los módulos son independientes: van dentro de open-city, nunca al revés.** Ninguno usa ni copia nada del juego. Si los dos necesitan algo, como el humo, ese algo vive en el módulo y el juego lo usa desde ahí. `validate` lo comprueba con `coches/`.
+
 Los repositorios van en la misma carpeta que open-city. `tools/sincronizar.sh` iguala las copias que hay en el ordenador, siempre con lo que está en `main`; ni sube nada ni abre la PR.
 
 1. **Cambio hecho en el otro repositorio**: rama nueva, pruebas y PR. Cuando esté en su `main`, se sincroniza. En `reconstructor/` no hace falta esperar a su autor: basta con juntar la rama en el `main` de nuestra copia.
@@ -97,7 +99,7 @@ Los repositorios van en la misma carpeta que open-city. `tools/sincronizar.sh` i
    Al integrarla, con *Create a merge commit*, no con *squash*: el script busca ese commit para saber por dónde iba.
 3. Enlaza esa PR en la de open-city. No la integres sin permiso.
 
-**No van a ningún otro sitio**, porque solo existen aquí: `reconstructor/LEEME.md`; `fabrica/`, `fabrica.sh`, `abrir.sh` y `.gitattributes` de `npcs/`; y `README.md` y `Cargo.toml` de `coches/`. En cambio, car-editor lleva copia de `city_types`, `city_proto`, `city_procgen`, `city_sim`, `city_stream` y `city_render`, y de lo que esos llevan dentro (`data/` y `programas.toml`, de los materiales pintados): si cambian, también hay que igualarlo.
+**No van a ningún otro sitio**, porque solo existen aquí: `reconstructor/LEEME.md`; `fabrica/`, `fabrica.sh`, `abrir.sh` y `.gitattributes` de `npcs/`; y `README.md` y `Cargo.toml` de `coches/`.
 
 ## Antes de dar algo por hecho
 
