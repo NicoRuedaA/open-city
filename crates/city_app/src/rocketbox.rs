@@ -31,7 +31,7 @@
 //! (`crate::aura`), que solo sale ahí.
 
 pub use gameplay::figures::{Identity, Cast, DEFAULT_PLAYER_IDENTITY, cast, civilian_identity, police_identity, is_police, identity_of, player_identity, bench_count, pose_frozen, variation, Dance, RocketboxAvatar};
-use gameplay::figures::{Figures, FiguresMoved, FiguresPlaced, FiguresPlugin, FiguresSet};
+use gameplay::figures::{FiguresMoved, FiguresPlaced, FiguresPlugin, FiguresSet};
 pub use gameplay::persons::{RocketboxPed};
 use bevy::prelude::*;
 use city_proto::city::WalkRoute;
@@ -200,10 +200,10 @@ impl Plugin for RocketboxPlugin {
 }
 
 /// La gente de paseo de cada distrito hecho a mano, según se monta. La que se duerme con el suyo vuelve a empezar su paseo al despertar.
-fn spawn_crowd(mut commands: Commands, figures: Res<Figures>, mut state: ResMut<Crowd>, mut routes: ResMut<CrowdRoutes>, districts: Option<Res<Districts>>) {
+fn spawn_crowd(mut commands: Commands, mut state: ResMut<Crowd>, mut routes: ResMut<CrowdRoutes>, districts: Option<Res<Districts>>) {
     let bench = bench_count();
     let parts = districts.filter(|_| bench.is_none());
-    if !figures.ready || !crowd_enabled() || (state.spawned && parts.is_none()) {
+    if !crowd_enabled() || (state.spawned && parts.is_none()) {
         return;
     }
     let mut new = std::collections::BTreeSet::new();
