@@ -529,10 +529,10 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 - Encargos inventados: se elige dónde están los tres que hay.
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 
-**El proyecto trae ocho ciudades:** `algaida`, `burgo_de_osma`, `ejemplo`, `manacor`, `montuiri`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
+**El proyecto trae diez ciudades:** `algaida`, `burgo_de_osma`, `ejemplo`, `manacor`, `montuiri`, `murcia`, `palma`, `sant_joan`, `santander` y `vilafranca_de_bonany`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
 
 ## 14. `territorio/`: un municipio entero
-Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Así están hechas Palma, Manacor, Algaida y Montuïri. Los programas son los mismos para todas: [`tools/ciudades/municipio/LEEME.md`](../tools/ciudades/municipio/LEEME.md) explica cómo rehacer una o hacer otra.
+Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Así están hechas Palma, Manacor, Algaida, Montuïri, Sant Joan y Vilafranca de Bonany. Los programas son los mismos para todas: [`tools/ciudades/municipio/LEEME.md`](../tools/ciudades/municipio/LEEME.md) explica cómo rehacer una o hacer otra.
 
 | Fichero | Quién lo escribe | Qué lleva |
 | :--- | :--- | :--- |

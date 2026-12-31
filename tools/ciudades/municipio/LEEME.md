@@ -8,6 +8,8 @@ Estos programas leen el Catastro y el IGN y escriben el término municipal de un
 | Manacor | [manacor/LEEME.md](../manacor/LEEME.md) | Sin girar y sin nada dibujado a mano: solo la iglesia tiene modelo propio |
 | Algaida | [algaida/LEEME.md](../algaida/LEEME.md) | Un pueblo: casas de portal y ventanas, calles estrechas de asfalto y diez sitios con modelo propio |
 | Montuïri | [montuiri/LEEME.md](../montuiri/LEEME.md) | Un pueblo de piedra en un cerro: el campo del color que tiene y las plazas con sus escalones |
+| Sant Joan | [sant_joan/LEEME.md](../sant_joan/LEEME.md) | Un pueblo con cuatro molinos, un santuario en su cerro y una casa señorial en el campo |
+| Vilafranca de Bonany | [vilafranca_de_bonany/LEEME.md](../vilafranca_de_bonany/LEEME.md) | Un pueblo de calles rectas en el llano, con iglesia de cúpula y polideportivo |
 
 ## Índice
 1. [Rehacer una ciudad](#1-rehacer-una-ciudad)
@@ -70,7 +72,7 @@ La orden lo hace todo: prepara un Python con lo que necesita, baja los datos, lo
 | `village` | Con `true`, las casas de hasta tres plantas llevan portal y ventanas en vez de tiendas, y las calles estrechas son de asfalto con un hilo de acera |
 | `shopping` | En un pueblo, círculos `[este, norte, radio]` en los que la mitad de las casas tienen tienda |
 | `dry_gardens` | Con `true`, los corrales y huertos son de hierba seca, no de césped |
-| `land_cover` | Suelos corregidos a mano, `{ code, outline }`, donde el dato no dice lo que hay. Los códigos están en `COBERTURA`, en `superficies.py` |
+| `land_cover` | Suelos corregidos a mano, `{ code, outline }`, donde el dato no dice lo que hay, también en lo público de un pueblo. Los códigos están en `COBERTURA`, en `superficies.py` |
 | `village_walls` | En un pueblo, los tonos de los muros: `old`, los de antes de 1960, y `new`. Un tono repetido sale más veces |
 | `seen_tones` | El tono de una casa que se ha visto en una foto, por su referencia catastral |
 | `field_colours` | Con `true`, se baja la foto aérea y cada finca, patio, camino y bosque toma el suelo que tiene en ella |

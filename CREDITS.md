@@ -169,14 +169,22 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 | `d1_0_m14_06` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 | `d1_0_m14_09` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 
+### Sant Joan (`sant_joan`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
+
+
 ### Santander (`santander`)
 Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25, MDSnE2,5 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
+
+
+### Vilafranca de Bonany (`vilafranca_de_bonany`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
 
 
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
-- Términos municipales de Palma, Manacor, Algaida y Montuïri (`ciudades/*/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, IGR-RT, SIOSE AR y PNOA, CC-BY 4.0 scne.es.
+- Términos municipales de Palma, Manacor, Algaida, Montuïri, Sant Joan y Vilafranca de Bonany (`ciudades/*/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, IGR-RT, SIOSE AR y PNOA, CC-BY 4.0 scne.es.
 - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico
