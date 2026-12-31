@@ -2499,6 +2499,7 @@ name = "city_app"
 version = "0.1.0"
 dependencies = [
  "avian3d",
+ "base64",
  "bevy",
  "car_effects",
  "car_files",
@@ -2512,12 +2513,14 @@ dependencies = [
  "city_stream",
  "city_types",
  "gameplay",
+ "httparse",
  "image",
  "rand_chacha",
  "rodio",
  "ruzstd",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "ureq",
  "webbrowser",
 ]
@@ -3549,9 +3552,11 @@ dependencies = [
  "city_sim",
  "city_stream",
  "city_types",
+ "getrandom 0.4.4",
  "rodio",
  "serde",
  "serde_json",
+ "subtle",
 ]
 
 [[package]]

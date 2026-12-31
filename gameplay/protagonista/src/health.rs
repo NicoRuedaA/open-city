@@ -60,6 +60,11 @@ pub fn fall_damage(height_m: f32) -> f32 {
     ((2.0 * 9.81 * height_m.max(0.0)).sqrt() - 10.0).max(0.0) * 7.0
 }
 
+/// ¿Se ha movido en un fotograma más de lo que se puede moviéndose? Entonces lo han cambiado de sitio.
+fn carried(moved_m: f32, falling_ms: f32, dt: f32) -> bool {
+    moved_m > 3.0 + 2.0 * falling_ms.abs() * dt
+}
+
 /// Reparte el daño entre el chaleco y la vida: (chaleco, vida). De una caída
 /// no protege.
 pub fn split_damage(damage: f32, armor: f32, cause: &str) -> (f32, f32) {
@@ -88,7 +93,7 @@ pub fn health_system(
     ai_cars: Query<(Entity, &Transform), (With<AiCar>, Without<PlayerCharacter>)>,
     driven_damage: Query<&VehicleDamage>,
     mut notice: MessageWriter<Notice>,
-    (mut prev_vy, mut fall_top): (Local<f32>, Local<f32>),
+    (mut prev_vy, mut fall_top, mut prev_at): (Local<f32>, Local<f32>, Local<Option<Vec3>>),
     mut prev_ai: Local<HashMap<Entity, Vec3>>,
     mut hit_cooldown: Local<f32>,
     mut prev_car_health: Local<f32>,
@@ -127,6 +132,10 @@ pub fn health_system(
     }
     // Caída: velocidad vertical fuerte que se corta de golpe (aterrizaje).
     let vy = vel.as_deref().map_or(0.0, |v| v.y);
+    // Si lo han llevado a otro sitio en el aire, no ha caído hasta allí.
+    if prev_at.replace(pt.translation).is_some_and(|p| carried(p.distance(pt.translation), *prev_vy, dt)) {
+        (*prev_vy, *fall_top) = (0.0, pt.translation.y);
+    }
     if vy > -0.5 && *prev_vy > -0.5 || driving.0.is_some() {
         *fall_top = pt.translation.y;
     }
@@ -221,5 +230,12 @@ mod tests {
         assert_eq!(fall_damage(4.0), 0.0);
         assert!((10.0..25.0).contains(&fall_damage(8.0)));
         assert!(fall_damage(20.0) > 60.0);
+    }
+
+    #[test]
+    fn being_taken_somewhere_else_is_not_a_fall() {
+        // Cayendo a 40 m/s, también con un fotograma muy largo, y corriendo.
+        assert!(!carried(40.0 / 60.0, -40.0, 1.0 / 60.0) && !carried(10.0, -40.0, 0.25) && !carried(0.2, 0.0, 1.0 / 60.0));
+        assert!(carried(60.0, -10.0, 1.0 / 60.0) && carried(200.0, 0.0, 1.0 / 60.0));
     }
 }

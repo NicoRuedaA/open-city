@@ -45,7 +45,7 @@ pub fn source() -> AssetSourceBuilder {
 }
 
 /// De un fotograma a otro nadie anda ni conduce tanto (m).
-const JUMP_M: f32 = 60.0;
+pub(crate) const JUMP_M: f32 = 60.0;
 /// Teselas haciéndose a la vez.
 const MAKING: usize = 6;
 /// Lado de los trozos en que van juntas las fachadas de cerca (m).
