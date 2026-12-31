@@ -25,7 +25,9 @@ las condiciones de su plan sin confirmarlo con él.
   según la distancia a cámara (`city_render::meshy`, con histéresis
   de 2 m): banco 20 m, farola 30 m, marquesina/laurel 40 m (laurel
   pasa a `lo` a 100 m), taxi 45 m, bus/tren/reloj/estatua 60 m
-  (estatua pasa a `lo` a 150 m).
+  (estatua pasa a `lo` a 150 m). Las normales de farola, banco, taxi y
+  bus van en `VEC3` float32: `bevy_gltf` 0.20 no admite las `BYTE`
+  normalizadas y las cambiaba por normales planas (2026-12-31).
 - `tex/<modelo>_color.ktx2`: textura de color en KTX2/BC7 con
   supercompresión zstd, como Rocketbox. Residente GPU total ≈ 26 MB.
 - `tex/bus_quemado.ktx2`: autobús calcinado, con las ventanas huecas. La

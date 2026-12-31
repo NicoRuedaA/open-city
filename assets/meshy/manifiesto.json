@@ -10,7 +10,7 @@
     {
       "name": "bus",
       "file": "bus.glb",
-      "bytes": 940960,
+      "bytes": 1250552,
       "source_sha256": "1acca75e8750080dcaff0c838ddda1b0afa7ff820e66e596c96a32adb0a4f337",
       "dims_m": [
         12.198,
@@ -52,7 +52,7 @@
     {
       "name": "taxi",
       "file": "taxi.glb",
-      "bytes": 640184,
+      "bytes": 878388,
       "source_sha256": "37548de48e2b2a9c1ac1ac6e896dcf82d0ee1e415b071e8675a2a2777331d3db",
       "dims_m": [
         4.348,
@@ -94,7 +94,7 @@
     {
       "name": "banco",
       "file": "banco.glb",
-      "bytes": 412380,
+      "bytes": 562136,
       "source_sha256": "87dc637ef9364d18ec71d30482ca40b502e0e8deebf499742fd257715d157728",
       "dims_m": [
         1.899,
@@ -115,7 +115,7 @@
     {
       "name": "farola",
       "file": "farola.glb",
-      "bytes": 198296,
+      "bytes": 261272,
       "source_sha256": "5dd74d4bf5648d77046684fc78e549e7fdfa46e55c32f029bb36f3bfdabc0519",
       "dims_m": [
         1.13,
