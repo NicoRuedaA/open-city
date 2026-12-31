@@ -76,8 +76,9 @@ def main():
     total = sum(count.values())
     out = ["# Lista de vehículos", "",
            f"Los {total} que trae car-editor. Pulsa en un nombre para ver su foto. La carpeta es la de `listos/`.", "",
-           f"- **{count['@NecesitaTu']} son de {AUTHORS['@NecesitaTu']}**, publicados aquí con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo.",
-           f"- **{count['Cdevida']} son de {AUTHORS['Cdevida']}**, con licencia CC BY 4.0.", "",
+           "Todos son obra de Cdevida, que en X es @NecesitaTu ([créditos](CREDITOS.md)):", "",
+           f"- **{count['Cdevida']} vienen de sus [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a)**, con licencia CC BY 4.0.",
+           f"- **{count['@NecesitaTu']} nos los pasó antes {AUTHORS['@NecesitaTu']}**, y se publican con su permiso. Su ficha aún dice `privado`.", "",
            "Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a mano.", "",
            "| Apartado | Cuántos |", "| :--- | ---: |"]
     for name, cars in groups.items():

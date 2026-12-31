@@ -1,9 +1,11 @@
 # Lista de vehículos
 
-Los 617 que trae car-editor. Pulsa en un nombre para ver su foto. La carpeta es la de `listos/`.
+Los 619 que trae car-editor. Pulsa en un nombre para ver su foto. La carpeta es la de `listos/`.
 
-- **200 son de [@NecesitaTu](https://x.com/NecesitaTu)**, publicados aquí con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo.
-- **417 son de [Cdevida](https://github.com/Cdevida/vehiculos-3D-espa-a)**, con licencia CC BY 4.0.
+Todos son obra de Cdevida, que en X es @NecesitaTu ([créditos](CREDITOS.md)):
+
+- **421 vienen de sus [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a)**, con licencia CC BY 4.0.
+- **198 nos los pasó antes [@NecesitaTu](https://x.com/NecesitaTu)**, y se publican con su permiso. Su ficha aún dice `privado`.
 
 Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a mano.
 
@@ -18,9 +20,9 @@ Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a ma
 | [Autobuses](#autobuses) | 14 |
 | [Taxis](#taxis) | 8 |
 | [Campers y autocaravanas](#campers-y-autocaravanas) | 20 |
-| [Motos, bicicletas y patinetes](#motos-bicicletas-y-patinetes) | 140 |
+| [Motos, bicicletas y patinetes](#motos-bicicletas-y-patinetes) | 141 |
 | [Con remolque](#con-remolque) | 27 |
-| [Camiones, furgonetas y servicios](#camiones-furgonetas-y-servicios) | 83 |
+| [Camiones, furgonetas y servicios](#camiones-furgonetas-y-servicios) | 84 |
 | [Deportivos](#deportivos) | 25 |
 | [Clásicos](#clásicos) | 31 |
 | [Todoterrenos, camionetas y furgonetas](#todoterrenos-camionetas-y-furgonetas) | 38 |
@@ -396,6 +398,7 @@ Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a ma
 | [Piaggio Grillo 50 V](../miniaturas/moto_piaggio_grillo_50_v.png) | Piaggio Grillo 50 V | `moto_piaggio_grillo_50_v` | Cdevida |
 | [Piaggio Hexagon LX 125](../miniaturas/moto_piaggio_hexagon_lx_125.png) | Piaggio Hexagon LX 125 | `moto_piaggio_hexagon_lx_125` | Cdevida |
 | [Piaggio Liberty 125 4T](../miniaturas/moto_piaggio_liberty_125_4t.png) | Piaggio Liberty 125 4T | `moto_piaggio_liberty_125_4t` | Cdevida |
+| [Piaggio Liberty de reparto](../miniaturas/moto_piaggio_liberty_reparto.png) | Piaggio Liberty Delivery 125 i-get CBS | `moto_piaggio_liberty_reparto` | Cdevida |
 | [Piaggio NRG MC2 DD 50](../miniaturas/moto_piaggio_nrg_mc2_dd_50.png) | Piaggio NRG MC2 DD 50 | `moto_piaggio_nrg_mc2_dd_50` | Cdevida |
 | [Piaggio Sfera 75](../miniaturas/moto_piaggio_sfera_75.png) | Piaggio Sfera 75 | `moto_piaggio_sfera_75` | Cdevida |
 | [Piaggio Sì 50 Variatore](../miniaturas/moto_piaggio_si_50_variatore.png) | Piaggio Sì 50 Variatore | `moto_piaggio_si_50_variatore` | Cdevida |
@@ -493,7 +496,7 @@ Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a ma
 | [Camión de baldeo Feniks](../miniaturas/camion_baldeo.png) | Renault · Feniks 8.000 l | `camion_baldeo` | Cdevida |
 | [Camión de la basura de Madrid](../miniaturas/camion_basura_madrid.png) | Iveco Stralis GNC AMS CL1-N22, 2018 | `camion_basura_madrid` | @NecesitaTu |
 | [Camión de la basura de Murcia](../miniaturas/camion_basura_murcia.png) | Iveco GNC AMS CL1N Murcia, 2021 | `camion_basura_murcia` | @NecesitaTu |
-| [Camión de la basura eléctrico](../miniaturas/camion_basura_electrico.png) | Renault Trucks D Wide Z.E. recolector, 2020 | `camion_basura_electrico` | @NecesitaTu |
+| [Camión de la basura eléctrico](../miniaturas/camion_basura_electrico.png) | Renault Trucks D Wide Z.E. recolector, 2020 | `camion_basura_electrico` | Cdevida |
 | [Camión de limpieza con grúa](../miniaturas/camion_limpieza_grua.png) | Renault Trucks · Palfinger | `camion_limpieza_grua` | Cdevida |
 | [Camión de Mercadona](../miniaturas/camion_mercadona.png) | MAN TGS 26.360 | `camion_mercadona` | Cdevida |
 | [Camión de reciclaje con grúa](../miniaturas/camion_basura_grua.png) | Volvo FE 320 con grúa de reciclaje, 2025 | `camion_basura_grua` | @NecesitaTu |
@@ -502,7 +505,7 @@ Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a ma
 | [Camión escalera de mudanzas Paus](../miniaturas/mudanzas_city_floh.png) | Paus City Floh 27 WH-M | `mudanzas_city_floh` | Cdevida |
 | [Chevrolet 3100](../miniaturas/chevrolet_3100.png) | Chevrolet 3100 Stepside, 1955 | `chevrolet_3100` | @NecesitaTu |
 | [Citroën AZU de la panadería](../miniaturas/citroen_azu.png) | Citroën AZU · Panadería Soler, 1959 | `citroen_azu` | @NecesitaTu |
-| [Citroën C15](../miniaturas/citroen_c15.png) | Citroën C15 D de Vigo, 1995 | `citroen_c15` | @NecesitaTu |
+| [Citroën C15](../miniaturas/citroen_c15.png) | Citroën C15 D de Vigo, roja, 1995 | `citroen_c15` | Cdevida |
 | [Citroën C15 de 1986](../miniaturas/citroen_c15_1986.png) | Citroën C15 D de primera serie, 1986 | `citroen_c15_1986` | @NecesitaTu |
 | [Coche fúnebre](../miniaturas/funebre_bergadana.png) | Coche fúnebre · Bergadana Stylo · Mercedes-Benz Clase E 213 | `funebre_bergadana` | Cdevida |
 | [Dacia Duster de carreteras](../miniaturas/conservacion_duster.png) | Dacia Duster, 2024 | `conservacion_duster` | @NecesitaTu |
@@ -561,6 +564,7 @@ Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a ma
 | [SEAT Ibiza de autoescuela](../miniaturas/autoescuela_ibiza.png) | Autoescuela de doble mando · SEAT Ibiza 1.0 TSI 95 CV Reference | `autoescuela_ibiza` | Cdevida |
 | [SsangYong Musso](../miniaturas/ssangyong_musso.png) | SsangYong Musso Sports D22 DTR Pro, 2023 | `ssangyong_musso` | @NecesitaTu |
 | [Taller de asistencia en carretera](../miniaturas/asistencia_sprinter.png) | Taller de asistencia en carretera · Mercedes-Benz Sprinter 311 CDI L2H2 | `asistencia_sprinter` | Cdevida |
+| [Toyota Aygo de reparto](../miniaturas/toyota_aygo_reparto.png) | Toyota Aygo I 1.0 VVT-i KGB10L 3 puertas | `toyota_aygo_reparto` | Cdevida |
 | [Toyota Hilux](../miniaturas/toyota_hilux.png) | Toyota Hilux 2.4 150D VXL, 2019 | `toyota_hilux` | @NecesitaTu |
 | [Volkswagen Caddy](../miniaturas/volkswagen_caddy.png) | Volkswagen Caddy I 1.6 D, 1985 | `volkswagen_caddy` | @NecesitaTu |
 | [Volkswagen T2 de caja](../miniaturas/volkswagen_t2_caja.png) | Volkswagen T2b Pritschenwagen, 1977 | `volkswagen_t2_caja` | @NecesitaTu |
