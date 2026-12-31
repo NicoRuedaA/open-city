@@ -5,8 +5,9 @@ import zlib
 import numpy as np
 import shapely
 import shapely.ops
-from scipy.ndimage import maximum_filter
+from scipy.ndimage import maximum_filter, uniform_filter
 
+import marco
 import mosaico
 import superficies as sup
 from superficies import TESELA, junto, menos, solo, une
@@ -14,7 +15,7 @@ from superficies import TESELA, junto, menos, solo, une
 FORMATO = 2
 (FAROLA, BANCO, PAPELERA, CONTENEDOR, COCHE, SENAL_PASO, SENAL_CEDA, BOLARDO, MOTO) = range(9)
 (PLATANO, PINO, PALMERA, FICUS, OLIVO, ENCINA, CIPRES) = range(7)
-(TAPIA, PIEDRA_SECA, VALLA) = range(3)
+(TAPIA, PIEDRA_SECA, VALLA, TAPIA_PIEDRA, TAPIA_MARES) = range(5)
 
 
 def suerte(*v):
@@ -72,12 +73,14 @@ def suelos(t, g):
         libres = [s for clase, s in t["parcelas"] if clase is None]
         if libres:
             libres = une(libres)
+            pone(sup.TIERRA_CLARA, junto(junto(t["caminos"], t["claros"]), libres))
             pone(sup.GRAVA, junto(t["caminos"], libres))
             for codigo, s in t["cubierta"]:
                 if codigo in sup.COBERTURA:
                     pone(sup.COBERTURA[codigo], junto(s, libres))
         pone(sup.PATIO, privado)
     pone(sup.PISTA, puerto)
+    pone(sup.TIERRA_CLARA, junto(t["caminos"], t["claros"]))
     pone(sup.GRAVA, t["caminos"])
     for codigo, s in t["cubierta"]:
         pone(sup.COBERTURA.get(codigo, sup.PASTO), s)
@@ -105,15 +108,23 @@ def arboles(t, capas, vegetacion):
     f = v + ruido
     bosque = capas.get(sup.BOSQUE)
     densa = bosque is not None and bosque.area > 0.3 * TESELA**2
+    cerrado = np.zeros(v.shape, bool)
+    if marco.CAMPOS:
+        # Con la foto se sabe dónde el bosque es cerrado: allí las copas se tocan, sean o no la más alta de su sitio.
+        cerrado = uniform_filter((v >= 3).astype(np.float32), 9) > 0.62
+        f = np.where(cerrado, v * 0.3 + ruido * 2.5, f)
+        densa = False
     cumbre = (v >= 3) & (f == maximum_filter(f, size=5 if densa else 3))
-    grande = cumbre & (v >= 9)
-    cumbre &= ~((maximum_filter(np.where(grande, f, 0), size=5) > f) & ~grande)
+    grande = cumbre & (v >= 9) & ~cerrado
+    cumbre &= ~((maximum_filter(np.where(grande, f, 0), size=5) > f) & ~grande & ~cerrado)
     i, j = np.nonzero(cumbre[m:-m, m:-m])
     if not len(i):
         return []
     x = tx * TESELA + j * 2 + 0.2 + 1.6 * ruido[m:-m, m:-m][i, j]
     z = tz * TESELA + i * 2 + 0.2 + 1.6 * np.roll(ruido, 3, 0)[m:-m, m:-m][i, j]
     alto = v[m:-m, m:-m][i, j]
+    # Los del bosque cerrado se apuntan con la altura en negativo hasta decidir su especie.
+    alto = np.where(cerrado[m:-m, m:-m][i, j], -alto.astype(int), alto.astype(int))
     p = shapely.points(x, z)
     casas_union = shapely.union_all(t["casas"]) if t["casas"] else None
     if casas_union is not None:
@@ -151,7 +162,7 @@ def arboles(t, capas, vegetacion):
     pinar = shapely.intersects(p, coniferas) if not coniferas.is_empty and len(p) else np.zeros(len(p), bool)
     salida, puestos = [], set()
     for k in range(len(p)):
-        c, a = clases[k], float(alto[k])
+        c, a, monte = clases[k], abs(float(alto[k])), alto[k] < 0
         if c in (sup.AGUA, sup.PISTA, sup.CALZADA, sup.VIA):
             continue
         celda = (int(x[k] / 2.2), int(z[k] / 2.2))
@@ -165,7 +176,10 @@ def arboles(t, capas, vegetacion):
             e = PINO if s < 0.35 and a > 6 else PALMERA if s < 0.55 else CIPRES if s < 0.65 else FICUS
         elif pinar[k] or a > 9:
             e = PINO
-        elif c in (sup.LABRADO, sup.PASTO):
+        elif monte:
+            # Encinar y garriga: encinas, acebuches y algún pino.
+            e = ENCINA if s < 0.68 else OLIVO if s < 0.84 else PINO
+        elif c in (sup.LABRADO, sup.PASTO, sup.RASTROJO, sup.TIERRA_CLARA):
             e = OLIVO if a < 7 else PINO if s < 0.5 else ENCINA
         else:
             e = PINO if s < 0.7 else ENCINA
@@ -178,6 +192,45 @@ def _punto(l, s):
     p = l.interpolate(s)
     t = np.array([b.x - a.x, b.y - a.y])
     return np.array([p.x, p.y]), t / max(np.hypot(*t), 1e-9)
+
+
+def faroles(calles, casas):
+    """Faroles de pared en las calles urbanas sin sitio para una farola: uno cada 22 m, alternando de lado, en la fachada
+    que haya. `casas`: las que se levantan, con su huella y sus plantas."""
+    huellas = [c["g"] for c in casas]
+    arbol, salida = shapely.STRtree(huellas), []
+    for c in calles:
+        if not c.asfalto or not c.urbana or c.alto or c.tunel or c.forma in ("slipRoad", "roundabout", "freeway"):
+            continue
+        if c.coches and max(c.libre[0] - c.izq, c.libre[1] - c.der) > 0.9:
+            continue
+        l, total = c.linea, c.linea.length
+        n = int(total // 22) or (total > 12)
+        for k in range(int(n)):
+            for lado, corre in ((a * (-1) ** k, b) for a in (1, -1) for b in (0, 3, -3)):
+                p, t = _punto(l, min(max((k + 0.5) * total / n + corre, 0.5), total - 0.5))
+                r = np.array([-t[1], t[0]]) * lado
+                rayo = shapely.LineString([p, p + r * 7])
+                cerca = [(shapely.Point(p).distance(shapely.intersection(rayo, huellas[i])), i) for i in arbol.query(rayo, "intersects")]
+                if not cerca or min(cerca)[0] < 1.2:
+                    continue
+                d, i = min(cerca)
+                q = p + r * d
+                # En una fachada de dos plantas o más que vaya a lo largo de la calle, lejos de la esquina.
+                aro = np.array(shapely.get_parts(huellas[i])[0].exterior.coords)
+                a, b = aro[:-1], aro[1:]
+                largo = np.hypot(*(b - a).T)
+                u = (b - a) / np.maximum(largo, 1e-6)[:, None]
+                s = ((q - a) * u).sum(1)
+                lejos = np.where((s > 0.6) & (s < largo - 0.6), np.hypot(*(q - a - u * s[:, None]).T), 9)
+                m = int(np.argmin(lejos))
+                if lejos[m] > 0.05 or abs(u[m] @ t) < 0.9 or max(v[0] for v in casas[i]["vol"]) < 2:
+                    continue
+                fuera = np.array([-u[m][1], u[m][0]])
+                fuera = fuera if fuera @ r < 0 else -fuera
+                salida.append((FAROLA, *(q + fuera * 0.02), np.arctan2(fuera[1], fuera[0]), 1))
+                break
+    return salida
 
 
 def mobiliario(calles):
@@ -294,10 +347,16 @@ def muros(t, capas, caja):
         for l in shapely.get_parts(shapely.line_merge(lineas) if lineas.geom_type == "MultiLineString" else lineas):
             if l.geom_type != "LineString" or l.length < 1.2:
                 continue
+            if tipo == TAPIA and marco.PUEBLO:
+                # En un pueblo, las tapias son de piedra sin labrar, de bloques de marès o revocadas.
+                r = suerte(*np.round(l.coords[0], 0))
+                tipo_ = TAPIA_PIEDRA if r < 0.45 else TAPIA_MARES if r < 0.68 else TAPIA
+            else:
+                tipo_ = tipo
             v = np.asarray(shapely.simplify(l, 0.12).coords) - (t["en"][0] * TESELA, t["en"][1] * TESELA)
             for a, b in zip(v[:-1], v[1:]):
                 if np.hypot(*(b - a)) > 0.25:
-                    salida.append((tipo, alto, *a, *b))
+                    salida.append((tipo_, alto, *a, *b))
 
     if not t["urbano"].is_empty:
         l = junto(t["urbano"], caja).boundary.difference(borde)
@@ -323,6 +382,9 @@ def muros(t, capas, caja):
             l = l.intersection(via.buffer(9)).difference(via.buffer(0.6)).difference(borde)
             if t["casas"]:
                 l = l.difference(shapely.union_all(t["casas"]).buffer(0.6))
+            # Una carretera es una parcela rústica también donde cruza el pueblo: allí no la cierra ninguna pared.
+            if not t["ciudad"].is_empty:
+                l = l.difference(t["ciudad"])
             pone(shapely.set_precision(l, 0.05), PIEDRA_SECA, 1.0)
     return salida
 
@@ -337,7 +399,14 @@ def alturas(h):
 
 
 # Suelos que acaban a pico en el agua: todos menos la arena.
-FIRMES = [k for k in range(20) if k not in (sup.ARENA, sup.AGUA, sup.PISCINA, sup.PINTURA, sup.AMARILLA)]
+FIRMES = [k for k in range(22) if k not in (sup.ARENA, sup.AGUA, sup.PISCINA, sup.PINTURA, sup.AMARILLA)]
+
+
+def rejilla(x0, z0, paso, h, clase):
+    """Un relieve para verlo de lejos (`lejos.zst` y `horizonte.zst`): alturas en decímetros y de qué es el suelo."""
+    d = np.diff(np.round(h * 10).astype(np.int64).ravel(), prepend=0).astype(np.uint16)
+    f, c = h.shape
+    return struct.pack("<BffHHH", 1, x0, z0, paso, c, f) + (d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes() + clase.tobytes()
 
 
 def firme(capas):

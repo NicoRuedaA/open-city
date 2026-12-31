@@ -106,6 +106,8 @@ pub enum FacadeStyle {
     Balcones,
     /// Bloque de los años 60 en adelante: terrazas corridas y persianas enrollables.
     Moderna,
+    /// Casa de pueblo: portal de medio punto, cochera y ventanas con persiana, sin tiendas en el bajo.
+    Pueblo,
 }
 
 /// Colores de una fachada de detalle: muro, persianas y toldos.
@@ -119,6 +121,10 @@ pub enum FacadeTone {
     Ocre,
     Rosa,
     Blanco,
+    /// Piedra sin labrar, con las esquinas de sillar en las casas de pueblo.
+    Mamposteria,
+    /// La misma, más gris y con las persianas marrones.
+    MamposteriaGris,
 }
 
 impl FacadeTone {

@@ -13,6 +13,10 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 
 ## 2. Ciudades
 
+### Algaida (`algaida`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
+
+
 ### El Burgo de Osma (`burgo_de_osma`)
 javierabad01 (Pucela), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. Calles, caminos y árboles: © colaboradores de OpenStreetMap (ODbL). Plantas y alturas de los edificios: Dirección General del Catastro. Terreno: Modelo Digital del Terreno del IGN; suelos, marcas y copas medidos sobre la ortofoto PNOA máxima actualidad (CC-BY 4.0 scne.es). Todo a través de Pucela, proyecto propio, con sus casas y monumentos hechos por código. Tiendas y encargos, inventados. Las fachadas de la Catedral, Santa Cristina, el Hospital de San Agustín y la Puerta de San Miguel llevan fotos de Wikimedia Commons de Zarateman (CC0), José Luis Filpo Cabana (CC BY 4.0) y M.Peinado (CC BY 2.0), retocadas; las demás portadas de monumentos son dibujo propio, con medidas tomadas mirando fotos CC BY-SA que no están en la ciudad. Lista completa: LEEME.md, en esta carpeta.
 
@@ -76,6 +80,10 @@ Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
 
 ### Manacor (`manacor`)
 Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. La iglesia dels Dolors, modelo propio con las medidas del Catastro y del IGN.
+
+
+### Montuïri (`montuiri`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
 
 
 ### Murcia (`murcia`)
@@ -168,7 +176,7 @@ Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap.
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
-- Términos municipales de Palma y de Manacor (`ciudades/*/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.
+- Términos municipales de Palma, Manacor, Algaida y Montuïri (`ciudades/*/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, IGR-RT, SIOSE AR y PNOA, CC-BY 4.0 scne.es.
 - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico

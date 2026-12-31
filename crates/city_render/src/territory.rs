@@ -30,7 +30,8 @@ pub enum Skin {
     Flags,
     Kerb,
     Yard,
-    /// Hierba, matorral, campo y bosque: el color del vértice dice cuánta tierra asoma y lo seca que está.
+    /// Hierba, matorral, campo y bosque: el color del vértice dice cuánta tierra asoma, lo seca que está y lo clara
+    /// que es la tierra.
     Lawn,
     Earth,
     Rock,
@@ -182,14 +183,15 @@ pub struct Skins {
 }
 
 /// Los acabados de fachada que se usan, y cuánto brilla cada uno lo sabe [`dressed`].
-pub(crate) const FACADES: [&str; 15] = [
-    "palma_sillar", "palma_piedra", "palma_madera", "palma_cristal", "palma_hierro", "palma_revoco", "palma_persiana", "palma_toldo",
+pub(crate) const FACADES: [&str; 19] = [
+    "palma_sillar", "palma_mares", "palma_mamposteria", "palma_teja", "palma_piedra", "palma_madera", "palma_tablas", "palma_cristal", "palma_hierro", "palma_revoco", "palma_persiana", "palma_toldo",
     "palma_rotulo_0", "palma_rotulo_1", "palma_rotulo_2", "palma_rotulo_3", "palma_rotulo_4", "palma_rotulo_5", "palma_rotulo_6",
 ];
 const LEAVES: [&str; 3] = ["seto_verde", "seto_plata", "platano_hojas_diff"];
 
 impl Skins {
-    pub fn new(commands: &mut Commands, materials: &mut Assets<StandardMaterial>, lawns: &mut Assets<LawnMaterial>, assets: &AssetServer) -> Self {
+    /// `pale_slabs`: las losas de las calles peatonales, claras y en hiladas rectas.
+    pub fn new(commands: &mut Commands, materials: &mut Assets<StandardMaterial>, lawns: &mut Assets<LawnMaterial>, assets: &AssetServer, pale_slabs: bool) -> Self {
         let grey = |v: f32| Color::srgb(v, v, v);
         let ground = |set: &str, tint: Color, per_m: f32| {
             let arm = polyhaven_texture(assets, &format!("{set}_arm"), false);
@@ -283,7 +285,7 @@ impl Skins {
                 },
             ),
             (Skin::Kerb, ground("acera", Color::srgb(1.0, 0.99, 0.97), 0.25)),
-            (Skin::Yard, own("hormigon", Color::srgb(0.95, 0.92, 0.86), 0.25)),
+            (Skin::Yard, own("hormigon", Color::srgb(0.77, 0.72, 0.63), 0.25)),
             (Skin::Earth, earth()),
             (Skin::Ballast, StandardMaterial { base_color: grey(0.72), ..earth() }),
             (Skin::Rock, own("piedra", Color::srgb(0.90, 0.87, 0.80), 0.2)),
@@ -330,6 +332,9 @@ impl Skins {
             ),
             (Skin::Bulb, StandardMaterial { base_color: Color::srgb(0.92, 0.92, 0.88), perceptual_roughness: 0.15, ..default() }),
         ]);
+        if pale_slabs {
+            plain.insert(Skin::Flags, StandardMaterial { reflectance: 0.25, ..own("enlosado", Color::WHITE, 0.25) });
+        }
         plain.extend(FACADES.into_iter().filter_map(|n| Some((Skin::Facade(n), dressed(assets, n, Color::WHITE)?))));
         plain.extend(LEAVES.into_iter().map(|n| {
             // Las dos caras se iluminan como la copa entera, no como un papel.

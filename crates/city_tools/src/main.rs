@@ -337,9 +337,9 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. \
              Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; \
              detalle en `docs/FUENTES_Y_LICENCIAS.md`.\n\
-             - Términos municipales de Palma y de Manacor (`ciudades/*/territorio`): edificios y parcelas, Dirección General \
+             - Términos municipales de Palma, Manacor, Algaida y Montuïri (`ciudades/*/territorio`): edificios y parcelas, Dirección General \
              del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, \
-             MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.\n\
+             MDT200, MDSnV2,5, MDSnE2,5, IGR-RT, SIOSE AR y PNOA, CC-BY 4.0 scne.es.\n\
              - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia \
              `ODbL-1.0`; las demás no llevan nada suyo.\n",
         );

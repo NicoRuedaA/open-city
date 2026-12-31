@@ -28,6 +28,7 @@ from scipy.ndimage import distance_transform_edt  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
 import alturas  # noqa: E402
 import calles as vias  # noqa: E402
+import campos  # noqa: E402
 import casas as edif  # noqa: E402
 import marco  # noqa: E402
 import mosaico  # noqa: E402
@@ -38,6 +39,18 @@ import tesela  # noqa: E402
 
 T = sup.TESELA
 LA_PLAZA = marco.LA_PLAZA
+# Los sitios con modelo propio que no son un edificio, en el juego.
+SITIOS = [shapely.Polygon(marco.al_juego(np.array(p, float))) for p in marco.SITIOS]
+
+
+def llano(p):
+    """Una explanada: su contorno y el plano (a, b, c) que pasa por sus esquinas, a·x + b·z + c."""
+    p = np.array(p, float)
+    q = marco.al_juego(p[:, :2])
+    return shapely.Polygon(q), None, np.linalg.lstsq(np.column_stack([q, np.ones(len(q))]), p[:, 2], rcond=None)[0]
+
+
+LLANOS = [llano(p) for p in marco.LLANOS]
 # Teselas por fichero, en cada sentido.
 REGION = 8
 # Paso del relieve lejano (m).
@@ -83,7 +96,7 @@ def patio(ref, g, suyas):
 def prepara(datos, ign_dir, trabajo):
     t = time.time()
     zona = datos["ign"]["termino"]
-    casco = shapely.Polygon(marco.al_juego(np.array(marco.CASCO, float))) if marco.CASCO else shapely.Polygon()
+    casco = shapely.union_all([shapely.Polygon(marco.al_juego(np.array(c, float))) for c in marco.CASCO]) if marco.CASCO else shapely.Polygon()
     # El relieve con los puentes abiertos: el del IGN los tapa.
     suelo = np.load(trabajo / "suelo.npy")
     trenes = [vias.Calle(f"{i}/{k}", shapely.simplify(l, 0.15), "tren", False, "", 1, False, izq=1.9, der=1.9)
@@ -98,7 +111,6 @@ def prepara(datos, ign_dir, trabajo):
 
     c, sitios, dentro, _, _ = vias.todas(datos, zona, abre)
     np.save(trabajo / "abierto.npy", suelo)
-    del suelo
     print("\n".join(obra.informe), flush=True)
     t = dice(f"calles: {len(c)}; tramos por el aire: {len(obra.altas)}, túneles: {len(obra.tuneles)}", t)
     k = edif.todas(datos, zona, casco)
@@ -106,27 +118,30 @@ def prepara(datos, ign_dir, trabajo):
     altos = edif.a_su_alto(k, lambda q: alturas.alto(E["raster"], "edi", q))
     t = dice(f"edificios: {len(k)}, parcelas: {len(modulos)}, con la altura medida: {altos}", t)
     g = sup.globales(c, dentro, k, puentes.quita(c + obra.trenes, obra.altas))
+    # Lo que un modelo propio ocupa de una plaza es plaza, aunque el Catastro lo dé por patio de su parcela.
+    duras = vias.plazas()
+    g["urbano"] = sup.menos(g["urbano"], shapely.intersection(shapely.union_all(SITIOS), duras))
     marcas = sup.marcas(c, sitios)
     # La vuelta a la manzana no baja por el talud de un puente.
     placas = shapely.union_all([a.placa for a in obra.altas]) if obra.altas else shapely.Polygon()
     vueltas = sup.paseos(g | {"calzada": sup.solo(shapely.union(g["calzada"], placas))})
     cosas = tesela.mobiliario(c)
-    cosas = limpia_mobiliario(cosas, g["calzada"], g["casa"], marcas)
+    cosas = limpia_mobiliario(cosas, g["calzada"], g["casa"], marcas) + tesela.faroles(c, [q for q in k if not q["aparte"]])
     t = dice(f"superficies; marcas: {len(marcas)}, paseos: {len(vueltas)}, mobiliario: {len(cosas)}", t)
     # Cada casa, a su tesela: la de su módulo.
-    bases, dueno = [], {}
     for m, lista in modulos.items():
         for i in lista:
             k[i]["modulo"] = m
-            dueno[i] = len(bases)
-        bases.append(shapely.union_all([k[i]["g"] for i in lista]))
-    for i, q in enumerate(k):
-        if i not in dueno:
+    for q in k:
+        if "modulo" not in q:
             x0, z0, x1, z1 = q["g"].bounds
             q["modulo"] = (int((x0 + x1) / 2 // 16), int((z0 + z1) / 2 // 16))
-            dueno[i] = len(bases)
-            bases.append(q["g"])
-        q["base_de"] = dueno[i]
+    # Y a la altura de su calle: cada una con su suelo a una cota, la de delante de su puerta.
+    edif.puertas(k, c, g["urbano"], lambda p: alturas_en(p, suelo))
+    del suelo
+    explanadas = shapely.union_all([q[0] for q in LLANOS])
+    bases = LLANOS + [(q["g"], q["puerta"] and q["puerta"][2], None) for q in k if not explanadas.contains(q["g"].centroid)]
+    dice(f"casas con puerta a la calle: {sum(b[1] is not None for b in bases)}", t)
     por_ref = {}
     for q in k:
         por_ref.setdefault(q["ref"].split(".")[0], []).append(q)
@@ -135,14 +150,30 @@ def prepara(datos, ign_dir, trabajo):
     puertos = [g_ for _, _, g_ in ign.get("portarea", ())]
     pistas += [(sup.VIA, l.buffer(1.7, cap_style="flat")) for l in obra.vias]
     cubierta = [(int(str(p["landcoverobservation_class"]).split("/")[-1]), g_ if g_.is_valid else shapely.make_valid(g_)) for _, p, g_ in ign.get("landcoverunit", ())]
-    parcelas = [(patio(r, g_, por_ref.get(r, [])), g_) for r, g_ in dentro if not marco.rustica(r)]
+    if marco.SUELOS:
+        # El primero que cubre un sitio manda.
+        nuestros = [(s["code"], shapely.Polygon(marco.al_juego(np.array(s["outline"], float)))) for s in marco.SUELOS]
+        todos = shapely.union_all([g_ for _, g_ in nuestros])
+        cubierta = nuestros + [(n, sup.menos(g_, todos) if todos.intersects(g_) else g_) for n, g_ in cubierta]
+    if not duras.is_empty:
+        # Lo verde de una plaza de piedra son sus árboles, no un prado.
+        cubierta = [(n, sup.menos(g_, duras) if n == 114 and duras.intersects(g_) else g_) for n, g_ in cubierta]
+    parcelas = [(patio(r, g_, por_ref.get(r, [])), g_, por_ref.get(r, [])) for r, g_ in dentro if not marco.rustica(r)]
+    if marco.CAMPOS:
+        foto = campos.Foto(trabajo)
+        cubierta = campos.fincas(cubierta, foto)
+        parcelas = [(campos.patio(q, g_, suyas, foto), g_, suyas) for q, g_, suyas in parcelas]
+        claros = campos.caminos(c, foto)
+        g["claros"] = sup.solo(shapely.union_all(claros))
+        t = dice(f"recintos con el suelo medido en la foto: {sum(n >= sup.MEDIDO for n, _ in cubierta)}; caminos claros: {len(claros)}", t)
+    parcelas = [q[:2] for q in parcelas]
     E.update(
         zona=zona, calles=c, sitios=sitios, casas=k, bases=bases, obra=obra, puentes=obra.sitios,
         t_tableros=en_teselas([a.placa for a in obra.altas], [a.placa for a in obra.altas]),
         puntas={tuple(np.round(q, 1)) for a in obra.altas for q in (a.linea.coords[0], a.linea.coords[-1])},
-        capas={n: sup.trocea(g[n]) for n in ("calzada", "estrechas", "caminos", "urbano", "ciudad")},
+        capas={n: sup.trocea(g.get(n, shapely.Polygon())) for n in ("calzada", "estrechas", "caminos", "claros", "urbano", "ciudad")},
         t_calles=en_teselas(c, [q.linea.buffer(12) for q in c]),
-        t_bases=en_teselas(bases, [b.buffer(34) for b in bases]),
+        t_bases=en_teselas(bases, [b[0].buffer(34) for b in bases]),
         t_huellas=en_teselas(k, [q["g"].buffer(3) for q in k]),
         t_marcas=en_teselas(marcas, marcas),
         t_cubierta=en_teselas(cubierta, [q[1] for q in cubierta]),
@@ -181,7 +212,7 @@ def plaza(ciudad):
         m = tomllib.loads(f.read_text())
         lado = int(m["size"].split("x")[0])
         x, z = marco.PLAZA[0] + 16 * m["module"][0], marco.PLAZA[1] + 16 * m["module"][1]
-        bases.append(shapely.box(x - 1, z - 1, x + lado + 1, z + lado + 1))
+        bases.append((shapely.box(x - 1, z - 1, x + lado + 1, z + lado + 1), None, None))
     return lineas, bases
 
 
@@ -202,9 +233,9 @@ def uno(q):
     return q, relieve.allana(real, *q, cs, bs, obras, bocas).astype(np.float32)
 
 
-def alturas_en(p):
-    """Altura del suelo jugable en unos puntos (lineal entre los de la rejilla)."""
-    h = E["jugable"]
+def alturas_en(p, h=None):
+    """Altura del suelo jugable, o de otro relieve, en unos puntos (lineal entre los de la rejilla)."""
+    h = E["jugable"] if h is None else h
     u, v = (p[:, 0] - mosaico.X0) / 2, (p[:, 1] - mosaico.Z0) / 2
     j, i = np.clip(u.astype(int), 0, h.shape[1] - 2), np.clip(v.astype(int), 0, h.shape[0] - 2)
     a, b = u - j, v - i
@@ -251,14 +282,20 @@ def limpia_mobiliario(cosas, calzada, casas, marcas):
 
 
 def cotas(lista):
-    """Cota del piso bajo de cada casa: la del suelo que pisa su propia planta, más el alto de la acera."""
+    """Cota del piso bajo de cada casa: la de la acera de delante de su puerta, y nunca por debajo de su suelo."""
     for c in lista:
         g = c["g"]
         x0, z0, x1, z1 = g.bounds
         gx, gz = np.meshgrid(np.arange(np.floor(x0 / 2) * 2, x1 + 2, 2.0), np.arange(np.floor(z0 / 2) * 2, z1 + 2, 2.0))
         m = shapely.contains_xy(g, gx, gz)
         p = np.c_[gx[m], gz[m]] if m.any() else np.array([[(x0 + x1) / 2, (z0 + z1) / 2]])
-        c["base"] = float(np.percentile(alturas_en(p), 75)) + sup.ALTO_ACERA
+        suelo = float(np.percentile(alturas_en(p), 75))
+        if c["puerta"] is not None:
+            medio, fuera, _ = c["puerta"]
+            suelo = max(float(alturas_en((medio + fuera)[None])[0]), suelo - 0.12)
+        c["base"] = suelo + sup.ALTO_ACERA
+        # Si su puerta queda a ras de calle, las otras calles a las que dé, más bajas, son la parte de atrás.
+        c["entra_arriba"] = c["puerta"] is not None and suelo - float(alturas_en((c["puerta"][0] + c["puerta"][1])[None])[0]) < edif.MAS_BAJA
 
 
 def aristas(lista, cerca, urbano):
@@ -279,7 +316,10 @@ def aristas(lista, cerca, urbano):
             tapa = np.zeros(len(a), bool)
             tapa[i[plantas[j] >= n]] = True
             calle = ~shapely.contains_xy(urbano, *(medio + fuera * 3.0).T) if not urbano.is_empty else np.ones(len(a), bool)
-            c["da"].append(np.where(tapa, 0, np.where(calle, 2, 1)).astype(np.uint8).tolist())
+            da = np.where(tapa, 0, np.where(calle, 2, 1)).astype(np.uint8)
+            # Por una pared que da a una calle bastante más baja que el piso no se entra: es la de detrás.
+            hondo = c["base"] - sup.ALTO_ACERA - alturas_en(medio + fuera * 2.5) > edif.MAS_BAJA
+            c["da"].append(np.where((da == 2) & hondo & c["entra_arriba"], 1, da).tolist())
 
 
 def dos(q):
@@ -288,7 +328,7 @@ def dos(q):
     j, i = int((q[0] * T - mosaico.X0) / 2), int((q[1] * T - mosaico.Z0) / 2)
     h = np.array(E["jugable"][i : i + 129, j : j + 129], float)
     es_plaza = q == LA_PLAZA
-    t = {n: E["capas"][n].get(q, vacia) for n in ("calzada", "estrechas", "caminos", "urbano", "ciudad")}
+    t = {n: E["capas"][n].get(q, vacia) for n in ("calzada", "estrechas", "caminos", "claros", "urbano", "ciudad")}
     t.update(en=q, plaza=es_plaza, mar=float(np.median(h)) < 0.3)
     for n in ("cubierta", "parcelas", "rusticas", "pistas", "puertos", "piscinas", "marcas", "portales"):
         t[n] = E["t_" + n].get(q, [])
@@ -321,8 +361,16 @@ def dos(q):
         aparte = [c["g"] for c in huellas if c["aparte"]]
         if aparte:
             # El láser toma por copas el borde de una torre alta.
-            aparte = shapely.union_all(aparte).buffer(5)
-            arbolado = [a for a in arbolado if not shapely.contains_xy(aparte, a[0] + q[0] * T, a[1] + q[1] * T)]
+            aparte = shapely.union_all(aparte)
+            pie, torre = aparte.buffer(5), aparte.buffer(12)
+            arbolado = [a for a in arbolado if not shapely.contains_xy(torre if a[2] > 14 else pie, a[0] + q[0] * T, a[1] + q[1] * T)]
+        nuestro = [s for s in SITIOS if s.intersects(caja)]
+        if nuestro:
+            nuestro = shapely.union_all(nuestro)
+            x, z = q[0] * T, q[1] * T
+            arbolado = [a for a in arbolado if not shapely.contains_xy(nuestro, a[0] + x, a[1] + z)]
+            cosas = [c for c in cosas if not shapely.contains_xy(nuestro, c[1], c[2])]
+            paredes = [p for p in paredes if not nuestro.intersects(shapely.LineString([(p[2] + x, p[3] + z), (p[4] + x, p[5] + z)]))]
         encima = E["t_tableros"].get(q)
         if encima:
             # Nada que asome por un tablero.
@@ -331,6 +379,8 @@ def dos(q):
             arbolado = [a for a in arbolado if not shapely.contains_xy(encima, a[0] + x, a[1] + z)]
             cosas = [c for c in cosas if not shapely.contains_xy(encima, c[1], c[2])]
             paredes = [p for p in paredes if not encima.intersects(shapely.LineString([(p[2] + x, p[3] + z), (p[4] + x, p[5] + z)]))]
+    if marco.SECANO and sup.JARDIN in capas:
+        capas[sup.PASTO] = sup.une([capas.pop(sup.JARDIN), capas.get(sup.PASTO)])
     crudo = tesela.escribe(t, capas, lista, arbolado, cosas, paredes, E["t_vueltas"].get(q, []))
     cuenta = np.array([len(lista), len(arbolado), len(cosas), len(paredes)])
     return q, zstandard.ZstdCompressor(level=17).compress(crudo), len(crudo), cuenta, orilla
@@ -414,8 +464,7 @@ def lejos():
         # El árbol es el de los puntos: así cada recinto se prepara una sola vez.
         i, j = shapely.STRtree(p).query([q[1] for q in g], predicate="contains")
         clase.ravel()[j] = [sup.COBERTURA.get(g[k][0], sup.PASTO if g[k][0] > 200 else sup.PATIO) for k in i]
-    d = np.diff(np.round(h * 10).astype(np.int64).ravel(), prepend=0).astype(np.uint16)
-    return struct.pack("<BffHHH", 1, x[0], z[0], LEJOS, c, f) + (d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes() + clase.tobytes()
+    return tesela.rejilla(x[0], z[0], LEJOS, h, clase)
 
 
 def main():

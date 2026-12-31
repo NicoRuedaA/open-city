@@ -3,7 +3,8 @@ usos del suelo, costa, aeropuerto, puerto, alturas y vegetación). No baja nada 
 
     python -I descarga.py CIUDAD CARPETA
 
-Fuentes y condiciones: LEEME.md. No se descarga ninguna foto.
+Fuentes y condiciones: LEEME.md. La foto aérea del IGN solo se baja si la ciudad pide `field_colours`, y solo para
+medir de qué color es cada finca: ninguna foto entra en el juego.
 """
 import json
 import sys
@@ -14,6 +15,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
 from pyproj import Transformer
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -150,6 +152,38 @@ def rasters(dest, hilos):
     print("alturas, vegetación y edificios:", len(list(carpeta.glob("*.tif"))), "de", 3 * len(trabajos), flush=True)
 
 
+FOTO_M, FOTO_PX = 4096, 2048
+
+
+def foto(dest, hilos):
+    """La foto aérea del IGN (PNOA), a 2 m por punto y en cuadros de 4 km alineados con las coordenadas oficiales."""
+    carpeta = dest / "foto"
+    carpeta.mkdir(exist_ok=True)
+    x0, z0, x1, z1 = (v * 256.0 for v in marco.TESELAS)
+    borde = np.linspace(0, 1, 33)[:, None]
+    esquinas = np.array([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]])
+    real = marco.al_real(np.concatenate([a + (b - a) * borde for a, b in zip(esquinas[:-1], esquinas[1:])]))
+    (e0, n0), (e1, n1) = np.floor(real.min(0) / FOTO_M).astype(int), np.floor(real.max(0) / FOTO_M).astype(int)
+
+    def cuadro_(c):
+        e, n = c[0] * FOTO_M, c[1] * FOTO_M
+        f = carpeta / f"{e}_{n}.jpg"
+        if f.exists():
+            return
+        q = urllib.parse.urlencode({
+            "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap", "LAYERS": "OI.OrthoimageCoverage", "STYLES": "", "CRS": f"EPSG:{marco.EPSG}",
+            "BBOX": f"{e},{n},{e + FOTO_M},{n + FOTO_M}", "WIDTH": FOTO_PX, "HEIGHT": FOTO_PX, "FORMAT": "image/jpeg",
+        })
+        datos = pide(f"https://www.ign.es/wms-inspire/pnoa-ma?{q}")
+        if datos[:2] != b"\xff\xd8":
+            raise SystemExit(f"no es una foto: {datos[:300]}")
+        f.write_bytes(datos)
+
+    todos = [(i, j) for i in range(e0, e1 + 1) for j in range(n0, n1 + 1)]
+    list(hilos.map(cuadro_, todos))
+    print("foto aérea:", len(todos), "cuadros", flush=True)
+
+
 def main():
     dest = Path(sys.argv[2])
     dest.mkdir(parents=True, exist_ok=True)
@@ -160,6 +194,8 @@ def main():
             for nombre in CAPAS:
                 capa(dest, hilos, nombre, zona, caja)
         rasters(dest, hilos)
+        if marco.CAMPOS:
+            foto(dest, hilos)
 
 
 if __name__ == "__main__":

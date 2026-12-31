@@ -71,10 +71,15 @@ def lee(ign, zona):
     return salida
 
 
+def plazas():
+    """Las plazas y calles de piedra de la ciudad (`squares`), en el juego."""
+    return shapely.union_all([shapely.Polygon(marco.al_juego(np.array(p, float))) for p in marco.PLAZAS]) if marco.PLAZAS else shapely.Polygon()
+
+
 def privadas(datos):
     """Parcelas que cierran la calle: las urbanas con algo construido o con portal, y las rústicas.
     Las demás (jardines y aparcamientos bajo la avenida) son espacio público."""
-    casas = {}
+    casas, duras = {}, plazas()
     for ref, plantas, g in datos["partes"]:
         if plantas > 0:
             casas[ref] = casas.get(ref, 0.0) + g.area
@@ -87,7 +92,7 @@ def privadas(datos):
         lados = shapely.get_coordinates(largo)
         a, b = np.hypot(*(lados[1] - lados[0])), np.hypot(*(lados[2] - lados[1]))
         tira = max(a, b) > 5 * min(a, b) and g.area > 1500
-        publica = not rustica and hecho < 0.12 * g.area and (ref not in con_portal or tira)
+        publica = not rustica and hecho < 0.12 * g.area and (ref not in con_portal or tira or duras.contains(g.representative_point()))
         (fuera if publica else dentro).append((ref, g))
     return dentro, fuera
 
@@ -246,6 +251,10 @@ def todas(datos, zona, puentes=None):
     libre = mide(calles, [g for _, g in dentro])
     for c, l, u in zip(calles, libre, urbana):
         reparte(c, l, bool(u) and c.forma != "freeway")
+    duras = plazas()
+    for c, m in zip(calles, medio):
+        if c.urbana and duras.contains(m):
+            c.coches, c.velocidad = False, 5.0
     if puentes:
         # Lo que pasa por un tablero o por un túnel es otro tramo.
         calles = puentes(calles)

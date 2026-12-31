@@ -9,7 +9,7 @@ import calles as vias
 import marco
 
 TESELA = 256.0
-(CALZADA, ACERA, LOSAS, BORDILLO, PATIO, JARDIN, EXPLANADA, GRAVA, LABRADO, PASTO, MATORRAL, BOSQUE, ARENA, ROCA, PISTA, VIA, PINTURA, AMARILLA, PISCINA, AGUA) = range(20)
+(CALZADA, ACERA, LOSAS, BORDILLO, PATIO, JARDIN, EXPLANADA, GRAVA, LABRADO, PASTO, MATORRAL, BOSQUE, ARENA, ROCA, PISTA, VIA, PINTURA, AMARILLA, PISCINA, AGUA, RASTROJO, TIERRA_CLARA) = range(22)
 # Las que van a la altura de la acera.
 ALTAS = (ACERA, LOSAS, BORDILLO, PATIO, JARDIN, EXPLANADA)
 ALTO_ACERA = 0.15
@@ -21,6 +21,9 @@ COBERTURA = {
     311: BOSQUE, 312: BOSQUE, 313: BOSQUE, 320: PASTO, 330: MATORRAL, 340: MATORRAL, 351: ARENA, 352: ROCA, 353: PASTO, 354: GRAVA,
     411: PASTO, 412: PASTO, 413: PASTO, 421: PASTO, 422: ROCA, 423: ROCA, 511: PASTO, 512: PISCINA, 513: PISCINA, 514: PISCINA, 515: AGUA, 516: AGUA,
 }
+# Y desde aquí, el suelo que se ha medido en la foto (campos.py).
+MEDIDO = 1000
+COBERTURA |= {MEDIDO + k: k for k in (LABRADO, RASTROJO, TIERRA_CLARA, PASTO)}
 
 
 def solo(g):
@@ -58,6 +61,8 @@ def cinta(c, mas=0.0):
 
 def trocea(g, nivel=5, caja=None):
     """Parte una superficie enorme en trozos manejables."""
+    if g.is_empty:
+        return {}
     if caja is None:
         x0, z0, x1, z1 = g.bounds
         lado = TESELA * 2**nivel
@@ -79,6 +84,13 @@ def globales(calles, dentro, casas, tableros=None):
     calles = [c for c in calles if not c.alto and not c.tunel]
     con = [c for c in calles if c.asfalto and (c.coches or not c.urbana)]
     calzada = shapely.union_all([cinta(c) for c in con])
+    angostas = [c for c in calles if c.asfalto and c.urbana and not c.coches]
+    if marco.PUEBLO:
+        # En un pueblo, la calle estrecha también es de asfalto, con un hilo de acera; de piedra, solo las plazas.
+        calzada = shapely.union(calzada, shapely.union_all([cinta(c, -min(0.9, max(0.0, (c.izq + c.der) / 2 - 1.3))) for c in angostas]))
+        angostas = []
+    # Una plaza de piedra no la pisa la calle de al lado, aunque el hueco entre casas dé para más.
+    calzada = calzada.difference(vias.plazas())
     # Esquinas redondeadas: radio de 4 m en los cruces.
     calzada = calzada.buffer(4.0, quad_segs=4).buffer(-4.0, quad_segs=4)
     if tableros is not None:
@@ -88,12 +100,12 @@ def globales(calles, dentro, casas, tableros=None):
     calzada = solo(calzada.difference(casa.buffer(0.9, join_style="mitre", mitre_limit=2)))
     calzada = shapely.simplify(calzada, 0.08)
     calzada = solo(calzada.difference(shapely.box(*marco.PLAZA)) if marco.PLAZA else calzada)
-    estrechas = shapely.union_all([cinta(c, 1.0) for c in calles if c.asfalto and c.urbana and not c.coches])
+    estrechas = shapely.union_all([cinta(c, 1.0) for c in angostas])
     caminos = shapely.union_all([cinta(c) for c in calles if not c.asfalto])
     urbano = shapely.union_all([g for r, g in dentro if not marco.rustica(r)])
     # Lo que rodean las parcelas urbanas también es ciudad, aunque no sea parcela.
     ciudad = urbano.buffer(45, quad_segs=2).buffer(-42, quad_segs=2)
-    return {"calzada": calzada, "estrechas": solo(estrechas), "caminos": solo(caminos), "urbano": solo(urbano), "ciudad": solo(ciudad), "casa": solo(casa)}
+    return {"calzada": calzada, "estrechas": solo(shapely.union(estrechas, vias.plazas())), "caminos": solo(caminos), "urbano": solo(urbano), "ciudad": solo(ciudad), "casa": solo(casa)}
 
 
 def paseos(g):
@@ -172,12 +184,13 @@ def marcas(calles, sitios):
                 ancho[n] = max(ancho[n], c.izq, c.der)
     todas, puestos = [], {}
 
-    def cabe(p):
-        """Un paso encima de otro no se pinta."""
-        k = (int(p[0] // 8), int(p[1] // 8))
-        if any(np.hypot(*(q - p)) < 6.5 for i in (-1, 0, 1) for j in (-1, 0, 1) for q in puestos.get((k[0] + i, k[1] + j), ())):
+    def cabe(p, franja):
+        """Un paso encima de otro no se pinta, tampoco si solo se cruzan por una punta, en dos calles que se juntan de lado."""
+        k = (int(p[0] // 16), int(p[1] // 16))
+        cerca = [v for i in (-1, 0, 1) for j in (-1, 0, 1) for v in puestos.get((k[0] + i, k[1] + j), ())]
+        if any(np.hypot(*(q - p)) < 6.5 or f.intersects(franja) for q, f in cerca):
             return False
-        puestos.setdefault(k, []).append(p)
+        puestos.setdefault(k, []).append((p, franja))
         return True
 
     for c in calles:
@@ -196,7 +209,10 @@ def marcas(calles, sitios):
                 continue
             base = ancho[n] + (1.2 if c.urbana else 0.6)
             lleva = c.urbana and c.forma not in ("slipRoad", "roundabout", "freeway") and total > 2 * base + 14
-            lleva = lleva and cabe(np.array(l.interpolate(base + 2.0 if k == 0 else total - base - 2.0).coords[0]))
+            if lleva:
+                s = base + 2.0 if k == 0 else total - base - 2.0
+                p, q = (np.array(l.interpolate(v).coords[0]) for v in (max(s - 2, 0), min(s + 2, total)))
+                lleva = cabe((p + q) / 2, shapely.LineString([p, q]).buffer(min(c.izq, c.der), cap_style="flat"))
             c.pasos[k] = lleva
             c.para[k] = min(base + (5.4 if lleva else 0.4), total * 0.42)
             if lleva:

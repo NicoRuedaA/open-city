@@ -68,11 +68,12 @@ pub fn dress_pool(
         let kind = match pool.look {
             None => 0.0,
             Some(WaterLook::Fountain) => 1.0,
+            Some(WaterLook::Pool) => 1.25,
             Some(WaterLook::River) => 2.0,
         };
         let mat = materials.add(WaterMaterial {
             base: StandardMaterial { perceptual_roughness: 0.07, reflectance: 0.5, ..default() },
-            extension: Water { drops: [Vec4::ZERO; 16], look: Vec4::new(kind, amb.night, 0.0, 0.0), tint: pool.color.map_or(Vec4::ZERO, |c| Vec3::from(c).extend(1.0)), waves: crate::facade_materials::polyhaven_texture(&assets, "agua_nor", false) },
+            extension: Water { drops: [Vec4::ZERO; 16], look: Vec4::new(kind, if pool.look == Some(WaterLook::Pool) { 0.0 } else { amb.night }, 0.0, 0.0), tint: pool.color.map_or(Vec4::ZERO, |c| Vec3::from(c).extend(1.0)), waves: crate::facade_materials::polyhaven_texture(&assets, "agua_nor", false) },
         });
         commands.entity(e).remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(mat));
     }

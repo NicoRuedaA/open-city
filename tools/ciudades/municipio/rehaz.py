@@ -42,6 +42,7 @@ def main():
         ["lee.py", ciudad, datos, trabajo / "datos.pickle"],
         ["mosaico.py", ciudad, datos, trabajo],
         ["genera.py", ciudad, datos, trabajo, destino, *resto],
+        ["horizonte.py", ciudad, datos, destino],
         *([AQUI.parent / ciudad / p, destino] for p in propios),
     ]
     for programa, *cosas in pasos:

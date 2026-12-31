@@ -133,12 +133,15 @@ fn look(s: Surface) -> Option<(Skin, [f32; 4])> {
         Surface::Flagstone => (Skin::Flags, NONE),
         Surface::Kerb => (Skin::Kerb, NONE),
         Surface::Yard => (Skin::Yard, NONE),
-        // Cuánta tierra asoma, lo seca que está; el azar lo pone cada vértice.
+        // Cuánta tierra asoma, lo seca que está; el azar lo pone cada vértice. El último, lo oscura que es la tierra:
+        // con menos de 1, caliza, y la hierba, paja.
         Surface::Garden => (Skin::Lawn, [0.06, 0.16, 0.5, 1.0]),
         Surface::Grass => (Skin::Lawn, [0.24, 0.62, 0.5, 1.0]),
         Surface::Scrub => (Skin::Lawn, [0.44, 0.70, 0.5, 1.0]),
         Surface::Forest => (Skin::Lawn, [0.58, 0.55, 0.5, 1.0]),
         Surface::Field => (Skin::Lawn, [0.74, 0.60, 0.5, 1.0]),
+        Surface::Stubble => (Skin::Lawn, [0.40, 0.60, 0.5, 0.25]),
+        Surface::Pale => (Skin::Lawn, [0.76, 0.60, 0.5, 0.0]),
         Surface::Lot => (Skin::Earth, linear(0.98, 0.94, 0.86)),
         Surface::Gravel => (Skin::Earth, [1.55, 1.45, 1.28, 1.0]),
         Surface::Sand => (Skin::Earth, [2.6, 2.25, 1.70, 1.0]),
@@ -160,6 +163,8 @@ fn flat_color(s: Surface) -> [f32; 4] {
         Surface::Gravel | Surface::Rail => (0.58, 0.52, 0.42),
         Surface::Garden => (0.28, 0.36, 0.18),
         Surface::Field => (0.52, 0.45, 0.30),
+        Surface::Stubble => (0.68, 0.59, 0.41),
+        Surface::Pale => (0.72, 0.67, 0.57),
         Surface::Grass => (0.42, 0.42, 0.24),
         Surface::Scrub => (0.32, 0.34, 0.20),
         Surface::Forest => (0.18, 0.25, 0.13),
@@ -601,45 +606,80 @@ pub const CHUNK_TILES: i32 = 4;
 pub fn far(far: &Far, chunk: (i32, i32), skip: impl Fn((i32, i32)) -> bool) -> Option<Layer> {
     const SINK_M: f32 = 0.6;
     let per_tile = (TILE_M / far.cell).round() as i32;
-    let mut b = Buffer::default();
     // Punto de la rejilla lejana en el que empieza el territorio.
     let start = |t: i32, k: usize| ((t as f32 * TILE_M - far.at[k]) / far.cell).round() as i32;
+    let mut cells = Vec::new();
+    for tz in 0..CHUNK_TILES {
+        for tx in 0..CHUNK_TILES {
+            let tile = (chunk.0 * CHUNK_TILES + tx, chunk.1 * CHUNK_TILES + tz);
+            if !skip(tile) {
+                let (j0, i0) = (start(tile.0, 0), start(tile.1, 1));
+                cells.extend((i0..i0 + per_tile).flat_map(|i| (j0..j0 + per_tile).map(move |j| (i, j))));
+            }
+        }
+    }
+    let side = CHUNK_TILES as f32 * TILE_M;
+    sheet(far, cells, [chunk.0 as f32 * side, chunk.1 as f32 * side], |_, _| SINK_M)
+}
+
+/// Lado de un trozo de lo que rodea el municipio, en cuadros de su rejilla.
+const AROUND_CELLS: i32 = 32;
+
+/// Lo que rodea el municipio, en trozos con su sitio. Donde ya está el relieve lejano no hay nada, salvo un
+/// faldón de un cuadro que se mete por debajo: las dos rejillas no son igual de finas, y por la junta se vería el cielo.
+pub fn around(horizon: &Far, far: &Far) -> Vec<(Vec2, Layer)> {
+    const SKIRT_M: f32 = 40.0;
+    let [x0, z0, x1, z1] = far.rect();
+    let at = |i: i32, j: i32| [horizon.at[0] + j as f32 * horizon.cell, horizon.at[1] + i as f32 * horizon.cell];
+    // Cuánto se mete un punto en lo que ya está dibujado; fuera, menos de cero.
+    let depth = |i: i32, j: i32| {
+        let [x, z] = at(i, j);
+        (x - x0).min(x1 - x).min(z - z0).min(z1 - z)
+    };
+    let (rows, columns) = (horizon.size.1 as i32 - 1, horizon.size.0 as i32 - 1);
+    let mut out = Vec::new();
+    for i0 in (0..rows).step_by(AROUND_CELLS as usize) {
+        for j0 in (0..columns).step_by(AROUND_CELLS as usize) {
+            let cells = (i0..(i0 + AROUND_CELLS).min(rows)).flat_map(|i| (j0..(j0 + AROUND_CELLS).min(columns)).map(move |j| (i, j)));
+            // Fuera, los que asoman; dentro, los que tocan el borde.
+            let cells = cells.filter(|(i, j)| [(0, 0), (0, 1), (1, 0), (1, 1)].iter().any(|(a, b)| depth(i + a, j + b) < 1.0)).collect();
+            let origin = at(i0, j0);
+            if let Some(layer) = sheet(horizon, cells, origin, |i, j| if depth(i, j) > 1.0 { SKIRT_M } else { 0.0 }) {
+                out.push((origin.into(), layer));
+            }
+        }
+    }
+    out
+}
+
+/// Unos cuadros (fila y columna) de un relieve visto de lejos, con cada punto hundido lo que diga `sink`.
+fn sheet(far: &Far, cells: Vec<(i32, i32)>, origin: [f32; 2], sink: impl Fn(i32, i32) -> f32) -> Option<Layer> {
+    let mut b = Buffer::default();
     let get = |i: i32, j: i32| {
         let inside = i >= 0 && j >= 0 && (i as usize) < far.size.1 && (j as usize) < far.size.0;
         inside.then(|| i as usize * far.size.0 + j as usize)
     };
     let mut at: HashMap<(i32, i32), u32> = HashMap::new();
-    for tz in 0..CHUNK_TILES {
-        for tx in 0..CHUNK_TILES {
-            let tile = (chunk.0 * CHUNK_TILES + tx, chunk.1 * CHUNK_TILES + tz);
-            if skip(tile) {
-                continue;
-            }
-            let (j0, i0) = (start(tile.0, 0), start(tile.1, 1));
-            for i in i0..i0 + per_tile {
-                for j in j0..j0 + per_tile {
-                    let corners = [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)];
-                    let Some(ks) = corners.iter().map(|c| get(c.0, c.1)).collect::<Option<Vec<_>>>() else { continue };
-                    // En alta mar no hace falta fondo.
-                    if ks.iter().all(|k| far.surface[*k] == Surface::Sea && far.heights[*k] < -0.4) {
-                        continue;
-                    }
-                    let v = corners.map(|(i, j)| {
-                        *at.entry((i, j)).or_insert_with(|| {
-                            let k = get(i, j).expect("dentro");
-                            let near = |di: i32, dj: i32| get(i + di, j + dj).map_or(far.heights[k], |k| far.heights[k]);
-                            let n = bevy::math::Vec3::new(near(0, -1) - near(0, 1), 2.0 * far.cell, near(-1, 0) - near(1, 0)).normalize();
-                            let p = [far.at[0] + j as f32 * far.cell - chunk.0 as f32 * CHUNK_TILES as f32 * TILE_M, far.heights[k] - SINK_M, far.at[1] + i as f32 * far.cell - chunk.1 as f32 * CHUNK_TILES as f32 * TILE_M];
-                            let mut col = flat_color(far.surface[k]);
-                            let shade = 0.88 + 0.24 * chance(k as u64, 9);
-                            col[..3].iter_mut().for_each(|c| *c *= shade);
-                            b.vertex(p, n.to_array(), [0.0; 2], [1.0, 0.0, 0.0, 1.0], col)
-                        })
-                    });
-                    b.idx.extend([v[0], v[1], v[2], v[2], v[1], v[3]]);
-                }
-            }
+    for (i, j) in cells {
+        let corners = [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)];
+        let Some(ks) = corners.iter().map(|c| get(c.0, c.1)).collect::<Option<Vec<_>>>() else { continue };
+        // En alta mar no hace falta fondo.
+        if ks.iter().all(|k| far.surface[*k] == Surface::Sea && far.heights[*k] < -0.4) {
+            continue;
         }
+        let v = corners.map(|(i, j)| {
+            *at.entry((i, j)).or_insert_with(|| {
+                let k = get(i, j).expect("dentro");
+                let near = |di: i32, dj: i32| get(i + di, j + dj).map_or(far.heights[k], |k| far.heights[k]);
+                let n = bevy::math::Vec3::new(near(0, -1) - near(0, 1), 2.0 * far.cell, near(-1, 0) - near(1, 0)).normalize();
+                let p = [far.at[0] + j as f32 * far.cell - origin[0], far.heights[k] - sink(i, j), far.at[1] + i as f32 * far.cell - origin[1]];
+                let mut col = flat_color(far.surface[k]);
+                let shade = 0.88 + 0.24 * chance(k as u64, 9);
+                col[..3].iter_mut().for_each(|c| *c *= shade);
+                b.vertex(p, n.to_array(), [0.0; 2], [1.0, 0.0, 0.0, 1.0], col)
+            })
+        });
+        b.idx.extend([v[0], v[1], v[2], v[2], v[1], v[3]]);
     }
     (!b.is_empty()).then(|| Layer { skin: Skin::Plain, mesh: b.mesh() })
 }
@@ -720,6 +760,29 @@ mod tests {
         assert_eq!(count(&|_| false), 32 * 32);
         assert_eq!(count(&|t| t == (1, 2)), 32 * 32 - 64);
         assert_eq!(count(&|_| true), 0);
+    }
+
+    /// Lo de alrededor no tapa el relieve lejano: solo mete por debajo un cuadro de faldón.
+    #[test]
+    fn the_surroundings_leave_the_far_ground_alone() {
+        let plain = |half: f32, cell: f32| {
+            let n = (2.0 * half / cell) as usize + 1;
+            Far { at: [-half, -half], cell, size: (n, n), heights: vec![10.0; n * n], surface: vec![Surface::Field; n * n] }
+        };
+        let (inner, outer) = (plain(1024.0, 32.0), plain(10240.0, 256.0));
+        let mut area = 0.0;
+        for (at, l) in around(&outer, &inner) {
+            let p = l.mesh.attribute(bevy::mesh::Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+            for q in p {
+                let (x, z) = (at.x + q[0], at.y + q[2]);
+                let under = x.abs().max(z.abs()) < 1023.0;
+                assert_eq!(q[1], if under { -30.0 } else { 10.0 }, "{x} {z}");
+                assert!(x.abs().max(z.abs()) > 767.0);
+            }
+            area += l.mesh.indices().unwrap().len() as f32 / 6.0;
+        }
+        // 80 × 80 cuadros, menos los 6 × 6 de dentro.
+        assert_eq!(area, 6400.0 - 36.0);
     }
 
     #[test]

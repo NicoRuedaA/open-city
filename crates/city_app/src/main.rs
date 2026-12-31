@@ -229,7 +229,12 @@ fn setup(
             bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
                 fov: 1.02,
                 // La sierra del horizonte está a 2,5 km; con mar, los montes de verdad llegan a 12.
-                far: if city.file.sea.is_some() { 16_000.0 } else { 6000.0 },
+                // Un municipio puede traer además todo lo que lo rodea.
+                far: match &city.territory {
+                    Some(t) if t.horizon.is_some() => 60_000.0,
+                    _ if city.file.sea.is_some() => 16_000.0,
+                    _ => 6000.0,
+                },
                 ..default()
             }),
             Transform::default(),

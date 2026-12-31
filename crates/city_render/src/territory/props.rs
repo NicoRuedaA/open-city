@@ -19,11 +19,16 @@ pub const PAINTS: [(f32, f32, f32); 8] = [(0.86, 0.86, 0.85), (0.60, 0.62, 0.64)
 /// La pintura de [`city_proto::cars::PAINTS`] que más se parece a cada una de [`PAINTS`].
 pub const PAINT_OF: [usize; PAINTS.len()] = [0, 2, 3, 6, 4, 1, 5, 7];
 
+/// La farola que es un farol de pared, y a qué altura cuelga.
+pub const WALL_LAMP: usize = 1;
+pub const WALL_LAMP_M: f32 = 3.3;
+
 /// Cuántas versiones hay de cada pieza.
 pub fn variants(kind: Prop) -> usize {
     match kind {
         Prop::Car => PAINTS.len(),
         Prop::Motorbike | Prop::Container => 3,
+        Prop::Lamp => 2,
         _ => 1,
     }
 }
@@ -32,6 +37,19 @@ pub fn variants(kind: Prop) -> usize {
 pub fn prop(kind: Prop, variant: usize) -> Vec<Layer> {
     let mut out = Layers::default();
     match kind {
+        Prop::Lamp if variant == WALL_LAMP => {
+            // Farol de fundición con su brazo, clavado en la pared que tiene detrás.
+            let c = rgb((0.05, 0.055, 0.055));
+            let y = WALL_LAMP_M;
+            let b = out.of(Skin::Plain);
+            b.block(Vec3::new(0.02, y + 0.28, 0.0), Vec3::new(0.04, 0.42, 0.12), 0.0, c);
+            b.tube(Vec3::new(0.03, y + 0.42, 0.0), Vec3::new(0.60, y + 0.46, 0.0), 0.020, 0.018, 6, c);
+            b.tube(Vec3::new(0.03, y + 0.14, 0.0), Vec3::new(0.36, y + 0.42, 0.0), 0.014, 0.014, 5, c);
+            b.tube(Vec3::new(0.60, y + 0.46, 0.0), Vec3::new(0.60, y + 0.36, 0.0), 0.016, 0.016, 5, c);
+            b.tube(Vec3::new(0.60, y + 0.36, 0.0), Vec3::new(0.60, y + 0.22, 0.0), 0.04, 0.19, 4, c);
+            b.tube(Vec3::new(0.60, y - 0.20, 0.0), Vec3::new(0.60, y - 0.25, 0.0), 0.10, 0.04, 4, c);
+            out.of(Skin::Bulb).tube(Vec3::new(0.60, y - 0.20, 0.0), Vec3::new(0.60, y + 0.20, 0.0), 0.09, 0.15, 4, [1.0; 4]);
+        }
         Prop::Lamp => {
             let b = out.of(Skin::Plain);
             let c = rgb(METAL);
@@ -193,8 +211,9 @@ fn car(out: &mut Layers, paint: (f32, f32, f32)) {
 }
 
 /// Caja con la que se choca: medio tamaño y centro. `None` si no para a nadie.
-pub fn solid(kind: Prop) -> Option<(Vec3, Vec3)> {
+pub fn solid(kind: Prop, variant: usize) -> Option<(Vec3, Vec3)> {
     Some(match kind {
+        Prop::Lamp if variant == WALL_LAMP => return None,
         Prop::Lamp => (Vec3::new(0.20, 3.0, 0.20), Vec3::Y * 1.5),
         Prop::Bench => (Vec3::new(0.6, 0.85, 1.8), Vec3::Y * 0.42),
         Prop::Bin => (Vec3::new(0.46, 1.0, 0.46), Vec3::Y * 0.5),
@@ -221,7 +240,8 @@ mod tests {
                 let triangles: usize = layers.iter().map(|l| l.mesh.indices().unwrap().len() / 3).sum();
                 assert!(triangles < 420, "{kind:?}: {triangles}");
                 let low = layers.iter().flat_map(|l| l.mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap().iter()).map(|p| p[1]).fold(f32::MAX, f32::min);
-                assert!((-0.05..0.25).contains(&low) || kind == Prop::Bench && low < 0.25, "{kind:?}: {low}");
+                let hung = kind == Prop::Lamp && v == WALL_LAMP;
+                assert!((-0.05..0.25).contains(&low) || hung && low > 2.5 || kind == Prop::Bench && low < 0.25, "{kind:?}: {low}");
             }
         }
     }

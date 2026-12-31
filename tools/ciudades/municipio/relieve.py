@@ -2,7 +2,8 @@
 es llana de acera a acera, sin cuestas imposibles, y cada casa tiene su suelo a una sola cota.
 
 Es el método de tools/ciudades/santander/relieve.py (mínimos cuadrados), por teselas que se pisan para
-que no haya escalón entre una y otra."""
+que no haya escalón entre una y otra. Primero las calles; luego, el suelo de cada casa a la altura de la
+suya, que ya no se mueve."""
 import numpy as np
 import shapely
 from scipy import sparse
@@ -13,6 +14,13 @@ import mosaico
 
 CELDA, N, M = 2.0, 128, 16
 CUESTA_MAX = 0.16
+# Lo que pesa que la calle quede a su altura de verdad: sin esto, en un pueblo en cuesta las casas tiran de ella.
+CALLE_FIEL = 30.0
+# Y lo que pesa que una casa quede a la altura de la calle de su puerta.
+CASA_A_SU_CALLE = 40.0
+# Hasta dónde sigue una calle por debajo de las casas que dan a ella (m): si la casa tiene la puerta en otra calle más
+# alta o más baja, el desnivel queda dentro, tapado por sus paredes, y no en la acera.
+BAJO_LA_CASA = 3.0
 
 
 def recorte(suelo, tx, tz, margen=M):
@@ -24,7 +32,9 @@ def recorte(suelo, tx, tz, margen=M):
 
 
 def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
-    """calles: [(línea, media anchura, con coches)]; bases: superficies que van a una sola cota;
+    """calles: [(línea, media anchura, con coches)]; bases: [(superficie que va a una sola cota, punto de la
+    calle del que la toma o None, plano (a, b, c) que sigue en vez de ir a una cota, o None)]; si dos se pisan, manda
+    la primera;
     puentes: sitios cerca de los que el terreno puede dar un escalón, porque ahí lo tapa un tablero;
     bocas: por dónde se entra a los tableros (`puentes.bocas`): el suelo llega a su altura."""
     n = want.shape[0]
@@ -46,6 +56,22 @@ def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
         rhs.append(np.broadcast_to(derecha, m) * peso)
         cuenta += m
 
+    dueno = np.full(n * n, -1)
+    if bases:
+        # De quién es cada punto de la rejilla. Los de una explanada tienen ya su altura; los de una casa, la que salga.
+        arbol = shapely.STRtree([b[0] for b in bases])
+        p, cual = arbol.query(shapely.points(gx.ravel(), gz.ravel()), predicate="intersects")
+        orden = np.argsort(-cual, kind="stable")
+        dueno[p[orden]] = cual[orden]
+        planos = np.array([b[2] if b[2] is not None else (np.nan,) * 3 for b in bases], float)
+        y = (planos[dueno] * np.column_stack([gx.ravel(), gz.ravel(), np.ones(n * n)])).sum(1)
+        fijos = np.nonzero((dueno >= 0) & np.isfinite(y))[0]
+        if len(fijos):
+            want = want.copy()
+            want.ravel()[fijos] = y[fijos]
+            pon([fijos], [1.0], y[fijos], 40.0)
+            dueno[fijos] = -1
+
     obra = np.zeros((n, n), bool)
     if puentes is not None and len(puentes):
         for px, pz in puentes:
@@ -66,8 +92,8 @@ def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
         medio = shapely.points((gx[:-1, :-1] + CELDA / 2).ravel(), (gz[:-1, :-1] + CELDA / 2).ravel())
         lineas = np.array([c[0] for c in calles])
         medias = np.array([c[1] for c in calles])
-        arbol = shapely.STRtree(lineas)
-        (k, cual), d = arbol.query_nearest(medio, max_distance=float(medias.max()), return_distance=True, all_matches=False)
+        arbol_calles = shapely.STRtree(lineas)
+        (k, cual), d = arbol_calles.query_nearest(medio, max_distance=float(medias.max()), return_distance=True, all_matches=False)
         bien = d <= medias[cual]
         k, cual = k[bien], cual[bien]
         if len(k) and puentes is not None and len(puentes):
@@ -87,14 +113,25 @@ def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
             e = [q.ravel()[k] for q in (idx[:-1, :-1], idx[:-1, 1:], idx[1:, :-1], idx[1:, 1:])]
             ox, oz = -t[:, 1] / 2, t[:, 0] / 2
             pon(e, [-ox - oz, ox - oz, -ox + oz, ox + oz], 0.0, 30.0)
+            pon(e, [0.25] * 4, sum(want.ravel()[q] for q in e) / 4, CALLE_FIEL)
             con = np.array([c[2] for c in calles])[cual]
             u, v = t[:, 0] / (2 * CELDA), t[:, 1] / (2 * CELDA)
             limita = [([q[con] for q in e], [(-u - v)[con], (u - v)[con], (-u + v)[con], (u + v)[con]])]
+    sigue = None
     if bases:
-        arbol = shapely.STRtree(bases)
-        p, cual = arbol.query(shapely.points(gx.ravel(), gz.ravel()), predicate="intersects")
-        dueno = np.full(n * n, -1)
-        dueno[p] = cual
+        frente = np.array([b[1] if b[1] is not None else (np.nan, np.nan) for b in bases], float)
+        suyo = np.nonzero(dueno >= 0)[0]
+        q = (frente[dueno[suyo]] - [x0, z0]) / CELDA
+        if calles and len(suyo):
+            # Los puntos de una casa pegados a una calle que no es la de su puerta.
+            (i, cual), lejos = arbol_calles.query_nearest(shapely.points(gx.ravel()[suyo], gz.ravel()[suyo]), max_distance=float(medias.max()) + BAJO_LA_CASA, return_distance=True, all_matches=False)
+            junto = lejos <= medias[cual] + BAJO_LA_CASA
+            i, cual = i[junto], cual[junto]
+            pie = shapely.line_interpolate_point(lineas[cual], shapely.line_locate_point(lineas[cual], shapely.points(gx.ravel()[suyo[i]], gz.ravel()[suyo[i]])))
+            q[i] = (shapely.get_coordinates(pie) - [x0, z0]) / CELDA
+        en = np.isfinite(q).all(1) & (q >= 0).all(1) & (q < n - 1).all(1)
+        if en.any():
+            sigue = suyo[en], q[en]
         dueno = dueno.reshape(n, n)
         for a, b, i, j in ((dueno[:, :-1], dueno[:, 1:], idx[:, :-1], idx[:, 1:]), (dueno[:-1], dueno[1:], idx[:-1], idx[1:])):
             igual = (a == b) & (a >= 0)
@@ -107,18 +144,29 @@ def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
         a = sparse.csr_matrix((np.concatenate(vals), (np.concatenate(filas), np.concatenate(cols))), shape=(cuenta, n * n))
         return spsolve((a.T @ a).tocsc(), a.T @ np.concatenate(rhs), permc_spec="MMD_AT_PLUS_A")
 
-    h = resuelve()
-    for _ in range(5):
-        empinada = False
-        for e, k in limita:
-            g = sum(h[c] * v for c, v in zip(e, k))
-            pasa = np.nonzero(np.abs(g) > CUESTA_MAX)[0]
-            if len(pasa) > 3:
-                empinada = True
-                pon([c[pasa] for c in e], [v[pasa] for v in k], np.sign(g[pasa]) * CUESTA_MAX * 0.9, 60.0)
-        if not empinada:
-            break
+    def sin_cuestas():
         h = resuelve()
+        for _ in range(5):
+            empinada = False
+            for e, k in limita:
+                g = sum(h[c] * v for c, v in zip(e, k))
+                pasa = np.nonzero(np.abs(g) > CUESTA_MAX)[0]
+                if len(pasa) > 3:
+                    empinada = True
+                    pon([c[pasa] for c in e], [v[pasa] for v in k], np.sign(g[pasa]) * CUESTA_MAX * 0.9, 60.0)
+            if not empinada:
+                break
+            h = resuelve()
+        return h
+
+    h = sin_cuestas()
+    if sigue is not None:
+        cuales, q = sigue
+        j, i = q[:, 0].astype(int), q[:, 1].astype(int)
+        a, b, r = q[:, 0] - j, q[:, 1] - i, h.reshape(n, n)
+        calle = (r[i, j] * (1 - a) + r[i, j + 1] * a) * (1 - b) + (r[i + 1, j] * (1 - a) + r[i + 1, j + 1] * a) * b
+        pon([cuales], [1.0], calle, CASA_A_SU_CALLE)
+        h = sin_cuestas()
     return h.reshape(n, n)
 
 

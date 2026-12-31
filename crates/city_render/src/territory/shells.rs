@@ -3,14 +3,17 @@
 use super::{chance, linear, Buffer, Layer, Layers, Skin, FACADES};
 use bevy::prelude::*;
 use city_proto::territory::{Faces, House, Planted, Tree, Wall, WallKind};
-use city_stream::{shell, FacadeMesh as Raw, ShellDetail};
+use city_proto::{FacadeStyle, FacadeTone};
+use city_stream::{footing_look, shell, FacadeMesh as Raw, ShellDetail};
 
 /// Acabado compartido de un material del generador: el tono ya va en los vértices.
-fn skin(raw: &Raw) -> Skin {
-    let Some(look) = raw.look else { return Skin::Plain };
+fn skin(name: &'static str) -> Skin {
     let family = |n: &'static str| FACADES.into_iter().find(|f| *f == n).map(Skin::Facade);
-    let shared = match look.name {
+    let shared = match name {
         n if n.starts_with("palma_revoco") => family("palma_revoco"),
+        n if n.starts_with("palma_mamposteria") => family("palma_mamposteria"),
+        n if n.starts_with("palma_teja") => family("palma_teja"),
+        n if n.starts_with("palma_tablas") => family("palma_tablas"),
         n if n.starts_with("palma_persiana") || n == "palma_enrollable" => family("palma_persiana"),
         n if n.starts_with("palma_toldo") => family("palma_toldo"),
         // El octavo rótulo comparte dibujo con el primero.
@@ -21,7 +24,7 @@ fn skin(raw: &Raw) -> Skin {
 }
 
 fn add(out: &mut Layers, raw: &Raw, color: [f32; 4], base: f32) {
-    let b: &mut Buffer = out.of(skin(raw));
+    let b: &mut Buffer = out.of(raw.look.map_or(Skin::Plain, |l| skin(l.name)));
     let first = b.pos.len() as u32;
     for (i, p) in raw.positions.iter().enumerate() {
         let uv = raw.uvs.get(i).copied().unwrap_or_default();
@@ -43,27 +46,47 @@ pub fn houses<'a>(list: impl IntoIterator<Item = &'a House>, detail: ShellDetail
         for (raw, color) in shell(h.seed(), &parts, detail, |v, e| h.volumes[v].faces.get(e) == Some(&Faces::Neighbour)) {
             add(&mut out, &raw, color, h.base);
         }
-        if detail != ShellDetail::Far {
-            footing(&mut out, h);
-        }
     }
     out
 }
 
-/// Zócalo: en una cuesta, lo que queda entre el piso bajo y la calle.
+/// Zócalos: en una cuesta, lo que queda entre el piso bajo y la calle. Van aparte de las casas porque siguen
+/// ahí cuando la parcela sustituye a la cáscara: sin ellos la casa flota.
+pub fn footings<'a>(list: impl IntoIterator<Item = &'a House>) -> Layers {
+    let mut out = Layers::default();
+    for h in list {
+        footing(&mut out, h);
+    }
+    out
+}
+
 fn footing(out: &mut Layers, h: &House) {
-    const DEEP_M: f32 = 4.0;
-    let b = out.of(Skin::Facade("palma_sillar"));
+    const DEEP_M: f32 = 8.0;
+    /// Lo que sale el muro de la línea de la huella.
+    const FACE_M: f32 = 0.15;
+    let (name, color) = footing_look(h.style.map(|s| (s, h.tone)));
+    let b = out.of(skin(name));
+    let first = b.pos.len();
     for v in &h.volumes {
+        let n = v.outline.len();
+        let dir = |i: usize| (Vec2::from(v.outline[(i + 1) % n]) - Vec2::from(v.outline[i % n])).normalize_or(Vec2::X);
         for (i, a) in v.outline.iter().enumerate() {
             if v.faces.get(i) == Some(&Faces::Neighbour) {
                 continue;
             }
-            let c = v.outline[(i + 1) % v.outline.len()];
-            let p = |q: [f32; 2], y: f32| Vec3::new(q[0], h.base + y, q[1]);
+            let d = dir(i);
+            // A ras del muro, y casado con el de al lado en la esquina.
+            let miter = |p: Vec2, q: Vec2| (p.perp_dot(q).atan2(p.dot(q)) / 2.0).tan().clamp(-1.0, 1.0) * FACE_M;
+            let out = Vec2::new(d.y, -d.x) * FACE_M;
+            let (a, c) = (Vec2::from(*a) + out - d * miter(dir(i + n - 1), d), Vec2::from(v.outline[(i + 1) % n]) + out + d * miter(d, dir(i + 1)));
+            let p = |q: Vec2, y: f32| Vec3::new(q.x, y, q.y);
             // Mismo sentido que las paredes del generador: vista desde fuera.
-            b.face(&[p(*a, 0.02), p(c, 0.02), p(c, -DEEP_M), p(*a, -DEEP_M)], linear(0.76, 0.72, 0.65));
+            b.face(&[p(a, 0.0), p(c, 0.0), p(c, -DEEP_M), p(a, -DEEP_M)], color);
         }
+    }
+    // La textura se cuenta desde el piso bajo, como en el muro, para que no se note la junta.
+    for p in &mut b.pos[first..] {
+        p[1] += h.base;
     }
 }
 
@@ -71,8 +94,8 @@ fn footing(out: &mut Layers, h: &House) {
 pub fn massing(houses_: &[House], trees: &[Planted], ground: impl Fn(f32, f32) -> f32) -> Option<Layer> {
     let mut all = Buffer::default();
     for (skin, b) in houses(houses_, ShellDetail::Far).0 {
-        // Sin textura, el revoco se ve como su textura de media.
-        let k = if skin == Skin::Plain { 1.0 } else { 0.78 };
+        // Sin textura, el revoco se ve como su textura de media; el tono de estas otras ya es el que se ve.
+        let k = if matches!(skin, Skin::Plain | Skin::Facade("palma_mares" | "palma_mamposteria" | "palma_teja")) { 1.0 } else { 0.78 };
         let first = all.pos.len() as u32;
         all.pos.extend(b.pos);
         all.nor.extend(b.nor);
@@ -117,10 +140,13 @@ pub fn solid(h: &House) -> (Vec<Vec3>, Vec<[u32; 3]>) {
         points.extend(b.pos.iter().map(|p| Vec3::from(*p)));
         faces.extend(b.idx.chunks_exact(3).map(|t| [first + t[0], first + t[1], first + t[2]]));
     }
-    // El zócalo también para: en cuesta queda al aire.
-    let mut low = Layers::default();
-    footing(&mut low, h);
-    for (_, b) in low.0 {
+    (points, faces)
+}
+
+/// Los zócalos de una tesela, para chocar: en cuesta quedan al aire.
+pub fn solid_footings(list: &[House]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    let (mut points, mut faces) = (Vec::new(), Vec::new());
+    for (_, b) in footings(list).0 {
         let first = points.len() as u32;
         points.extend(b.pos.iter().map(|p| Vec3::from(*p)));
         faces.extend(b.idx.chunks_exact(3).map(|t| [first + t[0], first + t[1], first + t[2]]));
@@ -131,15 +157,25 @@ pub fn solid(h: &House) -> (Vec<Vec3>, Vec<[u32; 3]>) {
 /// Grueso de una tapia (m).
 pub const WALL_M: f32 = 0.22;
 
-/// Trozos rectos de una tapia que siguen la cuesta: centro, tamaño y giro.
+fn thick(w: &Wall) -> f32 {
+    match w.kind {
+        WallKind::DryStone => 0.45,
+        WallKind::Fence => 0.05,
+        WallKind::Plaster | WallKind::Ashlar => WALL_M,
+        WallKind::Rubble => 0.36,
+    }
+}
+
+/// Trozos rectos de una tapia que siguen la cuesta, a escalones de 40 cm: centro, tamaño y giro.
 pub fn wall_boxes(w: &Wall, ground: impl Fn(f32, f32) -> f32) -> Vec<(Vec3, Vec3, f32)> {
     let (a, b) = (Vec2::from(w.from), Vec2::from(w.to));
     let long = a.distance(b);
     if long < 0.05 {
         return Vec::new();
     }
-    let n = (long / 6.0).ceil().max(1.0) as u32;
-    let thick = if w.kind == WallKind::DryStone { 0.45 } else if w.kind == WallKind::Fence { 0.05 } else { WALL_M };
+    let rise = (ground(b.x, b.y) - ground(a.x, a.y)).abs();
+    let n = (long / 6.0).max((rise / 0.4).min(long / 1.2)).ceil().max(1.0) as u32;
+    let thick = thick(w);
     (0..n)
         .map(|k| {
             let (p, q) = (a.lerp(b, k as f32 / n as f32), a.lerp(b, (k + 1) as f32 / n as f32));
@@ -157,19 +193,60 @@ pub fn walls(list: &[Wall], ground: impl Fn(f32, f32) -> f32) -> Layers {
     let mut out = Layers::default();
     for (i, w) in list.iter().enumerate() {
         let shade = 0.90 + 0.16 * chance(i as u64, 5);
-        for (center, size, yaw) in wall_boxes(w, &ground) {
-            match w.kind {
-                WallKind::Plaster => {
-                    out.of(Skin::Facade("palma_revoco")).block(center, size, yaw, linear(0.90 * shade, 0.85 * shade, 0.76 * shade));
-                    let cap = Vec3::new(size.x, 0.07, size.z + 0.10);
-                    out.of(Skin::Plain).block(center + Vec3::Y * (size.y / 2.0 + 0.03), cap, yaw, linear(0.80, 0.74, 0.63));
+        // La misma piedra que las casas de pueblo.
+        let mut stone = |tone: FacadeTone, y: (f32, f32), thick: f32, shade: f32| {
+            let (name, [r, g, b, a]) = footing_look(Some((FacadeStyle::Pueblo, tone)));
+            sloped(out.of(skin(name)), w, &ground, y, thick, [r * shade, g * shade, b * shade, a]);
+        };
+        match w.kind {
+            WallKind::Plaster => {
+                sloped(out.of(Skin::Facade("palma_revoco")), w, &ground, (-0.4, w.height), thick(w), linear(0.90 * shade, 0.85 * shade, 0.76 * shade));
+                sloped(out.of(Skin::Plain), w, &ground, (w.height, w.height + 0.07), thick(w) + 0.10, linear(0.80, 0.74, 0.63));
+            }
+            WallKind::Rubble => {
+                let tone = if chance(i as u64, 6) < 0.6 { FacadeTone::Mamposteria } else { FacadeTone::MamposteriaGris };
+                stone(tone, (-0.4, w.height), thick(w), shade);
+                stone(FacadeTone::Sillar, (w.height, w.height + 0.09), thick(w) + 0.06, shade * 0.94);
+            }
+            WallKind::Ashlar => stone(FacadeTone::Sillar, (-0.4, w.height), thick(w), shade),
+            WallKind::DryStone => sloped(out.of(Skin::Rock), w, &ground, (-0.4, w.height), thick(w), [0.95 * shade, 0.90 * shade, 0.80 * shade, 1.0]),
+            WallKind::Fence => {
+                for (center, size, yaw) in wall_boxes(w, &ground) {
+                    fence(&mut out, center, size, yaw, w.height);
                 }
-                WallKind::DryStone => out.of(Skin::Rock).block(center, size, yaw, [0.95 * shade, 0.90 * shade, 0.80 * shade, 1.0]),
-                WallKind::Fence => fence(&mut out, center, size, yaw, w.height),
             }
         }
     }
     out
+}
+
+/// Tapia que sube con la cuesta, de `y.0` a `y.1` sobre el suelo, en tramos de 5 m.
+fn sloped(b: &mut Buffer, w: &Wall, ground: impl Fn(f32, f32) -> f32, y: (f32, f32), thick: f32, col: [f32; 4]) {
+    let (from, to) = (Vec2::from(w.from), Vec2::from(w.to));
+    let long = from.distance(to);
+    if long < 0.05 {
+        return;
+    }
+    let side = (to - from).perp() / long * thick / 2.0;
+    let n = (long / 5.0).ceil() as u32;
+    // Los cuatro cantos en cada corte: izquierda abajo y arriba, derecha arriba y abajo.
+    let cut = |k: u32| {
+        let p = from.lerp(to, k as f32 / n as f32);
+        let g = ground(p.x, p.y);
+        [(-1.0, y.0), (-1.0, y.1), (1.0, y.1), (1.0, y.0)].map(|(s, h)| Vec3::new(p.x + side.x * s, g + h, p.y + side.y * s))
+    };
+    for k in 0..n {
+        let (p, q) = (cut(k), cut(k + 1));
+        for i in 0..3 {
+            b.face(&[p[i + 1], q[i + 1], q[i], p[i]], col);
+        }
+        if k == 0 {
+            b.face(&[p[3], p[2], p[1], p[0]], col);
+        }
+        if k + 1 == n {
+            b.face(&[q[0], q[1], q[2], q[3]], col);
+        }
+    }
 }
 
 /// Valla metálica: postes, dos largueros y barrotes.
@@ -219,7 +296,8 @@ mod tests {
     #[test]
     fn houses_stand_on_their_base() {
         for detail in [ShellDetail::Near, ShellDetail::Mid, ShellDetail::Far] {
-            let layers = houses([&house()], detail);
+            let mut layers = houses([&house()], detail);
+            footing(&mut layers, &house());
             let (lo, hi) = layers.0.values().flat_map(|b| &b.pos).fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[1]), hi.max(p[1])));
             assert!(lo <= 21.6 && (32.0..38.0).contains(&hi), "{detail:?}: de {lo} a {hi}");
             for (skin, b) in &layers.0 {
@@ -228,14 +306,17 @@ mod tests {
         }
     }
 
-    /// De frente, las paredes paran: miran hacia fuera también las del zócalo.
+    /// De frente, las paredes paran: miran hacia fuera también las del zócalo, que llega justo al piso bajo.
     #[test]
     fn footings_look_outwards() {
-        let mut out = Layers::default();
-        footing(&mut out, &house());
-        let b = &out.0[&Skin::Facade("palma_sillar")];
-        for (p, n) in b.pos.iter().zip(&b.nor) {
-            assert!((p[0] - 56.0) * n[0] + (p[2] - 66.0) * n[2] > 0.0, "{p:?} {n:?}");
+        for (style, skin) in [(FacadeStyle::Balcones, "palma_sillar"), (FacadeStyle::Pueblo, "palma_mamposteria")] {
+            let h = House { style: Some(style), ..house() };
+            let out = footings([&h]);
+            let b = &out.0[&Skin::Facade(skin)];
+            for (p, n) in b.pos.iter().zip(&b.nor) {
+                assert!((p[0] - 56.0) * n[0] + (p[2] - 66.0) * n[2] > 0.0, "{p:?} {n:?}");
+                assert!(p[1] <= h.base + 1e-3);
+            }
         }
     }
 
@@ -243,9 +324,17 @@ mod tests {
     fn walls_follow_the_slope() {
         let w = Wall { kind: WallKind::Plaster, height: 2.0, from: [0.0, 0.0], to: [18.0, 0.0] };
         let boxes = wall_boxes(&w, |x, _| x * 0.1);
-        assert_eq!(boxes.len(), 3);
+        assert_eq!(boxes.len(), 5);
         for (c, s, _) in &boxes {
             assert!(c.y + s.y / 2.0 >= (c.x + s.x / 2.0) * 0.1 + 1.99 && c.y - s.y / 2.0 <= (c.x - s.x / 2.0) * 0.1);
+        }
+        // Lo que se ve va seguido, sin escalones, y mira hacia fuera.
+        let mut b = Buffer::default();
+        sloped(&mut b, &w, |x, _| x * 0.1, (-0.4, 2.0), 0.4, [1.0; 4]);
+        for (p, n) in b.pos.iter().zip(&b.nor) {
+            let h = p[1] - p[0] * 0.1;
+            assert!((h + 0.4).abs() < 1e-3 || (h - 2.0).abs() < 1e-3, "{p:?}");
+            assert!(n[1] > 0.9 || n[2] * p[2] > 0.0 || (n[0] * (p[0] - 9.0) > 0.0 && n[0].abs() > 0.9), "{p:?} {n:?}");
         }
     }
 }
