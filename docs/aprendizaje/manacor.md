@@ -31,7 +31,7 @@ Los 260 km² del término, a tamaño real y con sus cuestas: Manacor, Porto Cris
 | Calles | 12.897 tramos; 181 cruces con semáforo, puestos por regla |
 | Tramos de calle elevados | 16, en 10 tableros. Ningún túnel |
 | Árboles | 1.187.415, donde los ve el láser del IGN (fuera de calles estrechas) |
-| Mobiliario y vehículos aparcados | 24.329 piezas (133 en la tesela central) |
+| Mobiliario y vehículos aparcados | 25.709 piezas (193 en la tesela central), 1.359 de ellas faroles de pared |
 | Paseos peatonales | 983 tramos (20 en la tesela central) |
 
 Las fuentes son las de Palma: Catastro e IGN, bajados el 30-12-2026. No hay nada de OpenStreetMap. La iglesia, las plazas, las calles del centro y las torres se midieron con Catastro, el láser del IGN ([`reconstructor`](../../reconstructor/LEEME.md)) y la ortofoto PNOA, y se compararon con fotos de Wikimedia Commons que no están en el proyecto.
@@ -58,7 +58,7 @@ Una orden, `rehaz.py manacor`, da estos pasos. Los tiempos son con los datos ya 
 | `descarga.py` | Baja edificios, parcelas, calles, alturas y suelo: 1,9 GB. Lo más lento es el suelo, con 840 peticiones y 417 MB | Depende del servidor |
 | `lee.py` | Junta todo en un fichero de trabajo | 46 s |
 | `mosaico.py` | Pasa las alturas y la vegetación a una rejilla de 2 m | 52 s |
-| `genera.py` | Hace las calles, las cuestas, las casas y los árboles, y escribe las teselas | 7 min |
+| `genera.py` | Hace las calles, las cuestas, las casas y los árboles, y escribe las teselas | 9 min |
 | `dolors.py` | Modela la iglesia | Menos de 1 s |
 
 Cómo decide cada programa el ancho de una calle o el estilo de una casa está en [`municipio/LEEME.md`](../../tools/ciudades/municipio/LEEME.md).
@@ -164,6 +164,17 @@ Parecía taponado. Antes de ensancharlo se midió, con el Catastro y la ortofoto
 
 **Medido**: las torres, la cuesta de la fachada, el ancho de las dos calles y que las piezas de las plazas no pisan calzada ni fachadas. **Visto en fotos, sin copiarlas**: la composición de la fachada, los locales, el quiosco, los bolardos y los muebles de las plazas. **A ojo**: el tamaño de molduras, tachuelas y gárgolas, y el sitio exacto de mesas y sombrillas.
 
+### Puesta al día del 31-12-2026
+Se volvió a dibujar con los programas de Algaida y Montuïri. Casas, árboles y paseos son los mismos. Cambia esto:
+
+- **1.359 faroles de pared** en las calles estrechas. El Carrer d'en Bosch estaba a oscuras de noche.
+- **Sin pasos de cebra cruzados.**
+- **Las calles, a su altura de verdad.** Las casas tiraban de ellas. La diferencia media con el relieve del IGN baja de 12 cm a 1, y la mayor, de 6,4 m a 1,9. La plaza de la iglesia estaba unos 70 cm hundida. A cambio, el suelo de dentro de alguna casa en cuesta queda hasta 3 m por encima del real: no se ve.
+
+Fluidez en una RTX 4060, de día, el segundo más lento a 20 m/s: 61 imágenes por segundo junto a la iglesia, 63 en el Carrer d'en Bosch y 86 en Porto Cristo.
+
+No hizo falta rehacerlo todo: bastó `genera.py` y después `dolors.py`, sin bajar nada ni recalcular alturas.
+
 ## 8. Lo descartado
 - **Dibujar a mano la plaza del Rector Rubí.** El municipio ya da las casas, las calles y las cuestas de verdad, y un distrito a mano obliga a unir los bordes. Solo compensa si se quiere más detalle que el de los datos.
 - **Girar el municipio.** Palma va girada porque su plaza ya lo estaba. Aquí no hace falta.
@@ -198,7 +209,7 @@ Parecía taponado. Antes de ensancharlo se midió, con el Catastro y la ortofoto
 ## 10. Pendiente
 - Los edificios singulares sin modelo propio (iglesia del Convent, claustro, parroquia de Porto Cristo y las tres torres —Palau, ses Puntes y Enagistes—) tienen la planta y la altura medidas por Catastro y láser del IGN, pero usan los estilos arquitectónicos genéricos del motor (`gothic`, `castle` y `palace`), sin fachada a medida.
 - **Medir el campanario.** Los 75 m salen de sus proporciones en una foto lejana y coinciden con las guías de viaje.
-- **Rehacer Palma.** La segunda iteración cambió los programas comunes (`genera.py`, `superficies.py` y `tesela.py`), y sus ficheros siguen siendo los de antes. Al rehacerla cambiarán las casas en cuesta, los muebles de la calle, los árboles y los paseos: hay que volver a mirarla.
+- **Rehacer Palma.** La segunda iteración y la puesta al día cambiaron los programas comunes (`genera.py`, `relieve.py`, `superficies.py` y `tesela.py`), y sus ficheros siguen siendo los de antes. Al rehacerla cambiarán las casas en cuesta, la altura de las calles, los muebles y los faroles, los árboles y los paseos: hay que volver a mirarla.
 - Quitar dos triángulos de suelo de patio que asoman unos 0,4 m por delante de la escalinata, uno a cada lado.
 - Comprobar andando que se choca bien con la iglesia, la escalinata y el quiosco.
 - La iglesia no se puede visitar por dentro.
