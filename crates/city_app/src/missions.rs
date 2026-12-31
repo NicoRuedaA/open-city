@@ -100,6 +100,15 @@ pub struct Running {
     /// Metros de recorrido, para el tiempo y el precio.
     length_m: f32,
     on_foot_s: f32,
+    /// Lo ha dejado quien juega.
+    given_up: bool,
+}
+
+impl Running {
+    /// Se deja: se pierde sin cobrar.
+    pub fn give_up(&mut self) {
+        self.given_up = true;
+    }
 }
 
 /// Coche de un encargo terminado: se retira cuando ya no lo usas ni lo ves.
@@ -227,7 +236,7 @@ fn offer(
         return;
     }
     let Some(traffic) = traffic else { return };
-    let mut run = Running { job, left_s: 0.0, clock_s: 0.0, car: None, goal: None, todo: Vec::new(), rings: 0, length_m: 0.0, on_foot_s: 0.0 };
+    let mut run = Running { job, left_s: 0.0, clock_s: 0.0, car: None, goal: None, todo: Vec::new(), rings: 0, length_m: 0.0, on_foot_s: 0.0, given_up: false };
     match job {
         Job::Delivery => {
             let Some(mut looks) = looks else { return };
@@ -330,6 +339,8 @@ fn run(
     };
     let end = if fell {
         Some(End::Lost("te han cogido"))
+    } else if m.given_up {
+        Some(End::Lost("lo has dejado"))
     } else {
         match m.job {
             Job::Delivery => {
@@ -560,6 +571,20 @@ mod tests {
             (0..3).for_each(|_| app.update());
             assert!(app.world().resource::<Mission>().0.is_none());
             assert_eq!(app.world().resource::<Wallet>().0, 0);
+        }
+    }
+
+    #[test]
+    fn leaving_a_job_never_pays() {
+        for job in Job::ALL {
+            let mut app = app();
+            app.world_mut().spawn((PlayerCharacter, Transform::from_translation(at(Job::Survive))));
+            app.update();
+            app.insert_resource(Mission(Some(Running { job, left_s: 50.0, clock_s: 5.0, car: None, goal: None, todo: Vec::new(), rings: 0, length_m: 0.0, on_foot_s: 0.0, given_up: false })));
+            app.world_mut().resource_mut::<Mission>().0.as_mut().unwrap().give_up();
+            app.update();
+            assert!(app.world().resource::<Mission>().0.is_none(), "{job:?}");
+            assert_eq!(app.world().resource::<Wallet>().0, 0, "{job:?}");
         }
     }
 

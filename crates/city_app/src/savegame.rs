@@ -306,7 +306,7 @@ impl Me<'_, '_> {
         self.aura.0 = d.best_aura.clone();
         // Un encargo a medias no se guarda: se pierde sin cobrar.
         if let Some(m) = &mut self.mission.0 {
-            m.left_s = 0.0;
+            m.give_up();
         }
         if let (Some(c), Some(looks), Some(materials)) = (&d.car, &mut self.looks, &mut self.materials) {
             if let Some(old) = self.mine.0.filter(|e| self.cars.contains(*e)) {
