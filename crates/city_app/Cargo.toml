@@ -29,7 +29,12 @@ city_procgen.workspace = true
 rand_chacha = "=0.10.0"
 serde.workspace = true
 serde_json = "1"
-bevy.workspace = true
+# `system_clipboard`: copiar la clave del servidor MCP desde los ajustes.
+bevy = { workspace = true, features = ["system_clipboard"] }
+# Servidor MCP (src/mcp): leer las peticiones HTTP, mandar las capturas y los errores.
+httparse = "=1.10.1"
+base64 = "=0.23.1"
+thiserror.workspace = true
 # La misma versión que usa bevy_audio: la radio lee ella sus canciones.
 rodio = { version = "=0.22.2", default-features = false, features = ["mp3", "flac", "wav", "mp4", "symphonia-aac", "lewton"] }
 # La misma versión que usa bevy_image: los modelos de una ciudad pueden venir comprimidos.
