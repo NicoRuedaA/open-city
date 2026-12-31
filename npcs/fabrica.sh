@@ -4,6 +4,8 @@
 #   npcs/fabrica.sh                                  todos
 #   npcs/fabrica.sh --only Vecino_03,Policia_01      solo unos cuantos
 #   npcs/fabrica.sh --civilians 30 --police 6        otra cantidad
+#   npcs/fabrica.sh --caras si                       gestos de la cara, sin rehacer a nadie
+#   npcs/fabrica.sh --personas .cache/personas-3D    la gente de Cdevida (docs/PERSONAS_3D.md)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"

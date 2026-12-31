@@ -302,11 +302,37 @@ pub fn validate(root: &Path, report: &mut Report) {
         report.add("rocketbox", 8, Status::Error, format!("{} identidades > {MAX_RESIDENT_IDENTITIES}", list.len()));
     }
     // Las atribuciones que piden los datos del generador (CC BY).
-    let license = credits("npcs", "CREDITS.md", &["Lee Perry-Smith", "Elvaerwyn", "Thomas Tolkien", "GNM"]);
+    let license = credits("npcs", "CREDITS.md", &["Lee Perry-Smith", "Elvaerwyn", "Thomas Tolkien", "GNM", "Cdevida"]);
     let list = check_people(root, "npcs", "npcs/fabrica.sh", license, report);
-    let gpu: u64 = list.iter().filter_map(|id| id["texture_gpu_bytes"].as_u64()).sum();
+    // Los que están en reserva no se cargan.
+    let gpu: u64 = list.iter().filter(|id| id["reserve"] != true).filter_map(|id| id["texture_gpu_bytes"].as_u64()).sum();
     if gpu > MAX_NPCS_GPU_BYTES {
         report.add("npcs", 8, Status::Error, format!("texturas de toda la gente: {gpu} bytes > {MAX_NPCS_GPU_BYTES}"));
+    }
+    check_moves(root, report);
+}
+
+/// La biblioteca de movimientos: cada paquete de su índice, y los créditos que tienen que ir con ella.
+fn check_moves(root: &Path, report: &mut Report) {
+    let dir = root.join("assets/movimientos");
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap_or_default();
+    let list: Vec<serde_json::Value> = serde_json::from_str(&read("indice.json")).unwrap_or_default();
+    // El índice dice «acción» y el archivo es `accion.npc`.
+    let plain = |pack: &str| pack.replace('ó', "o").replace('í', "i");
+    let packs: std::collections::BTreeSet<String> = list.iter().filter_map(|own| own["etiquetas"]["paquete"].as_str().map(plain)).collect();
+    let mut errors: Vec<String> = Vec::new();
+    if packs.is_empty() {
+        errors.push("indice.json ausente o vacío".into());
+    }
+    if !["Cdevida", "Microsoft", "Carnegie Mellon"].iter().all(|word| read("CREDITOS.md").contains(word)) {
+        errors.push("CREDITOS.md ausente o incompleto".into());
+    }
+    errors.extend(packs.iter().filter(|pack| !dir.join(format!("{pack}.npc")).exists()).map(|pack| format!("falta {pack}.npc")));
+    if errors.is_empty() {
+        report.add("movimientos", 8, Status::Ok, format!("{} movimientos en {} paquetes, licencias presentes", list.len(), packs.len()));
+    }
+    for error in errors {
+        report.add("movimientos", 8, Status::Error, error);
     }
 }
 
@@ -445,8 +471,10 @@ fn check_glb(path: &Path) -> Result<(), String> {
     }
     for mesh in json["meshes"].as_array().cloned().unwrap_or_default() {
         for prim in mesh["primitives"].as_array().cloned().unwrap_or_default() {
-            if prim.get("targets").is_some_and(|t| !t.as_array().is_none_or(|a| a.is_empty())) {
-                return Err("morph targets presentes (Bevy rechaza los sparse)".into());
+            // Los gestos de la cara: Bevy no lee los que solo guardan los puntos que se mueven (`sparse`).
+            let targets = prim["targets"].as_array().into_iter().flatten().filter_map(|target| target.as_object());
+            if targets.flat_map(|target| target.values()).any(|at| at.as_u64().is_none_or(|at| !json["accessors"][at as usize]["sparse"].is_null())) {
+                return Err("gestos en formato sparse, que Bevy rechaza".into());
             }
         }
     }

@@ -11,6 +11,8 @@ Los originales, sin modificar, están en un repositorio por bloque. Se adaptará
 | [3. Aviones y helicópteros](#3-aviones-y-helicópteros) | 39 | [fly-editor](https://github.com/NicoRuedaA/fly-editor) | Volar, despegar y aterrizar |
 | [4. Trenes, metro y tranvías](#4-trenes-metro-y-tranvías) | 14 | [track-editor](https://github.com/NicoRuedaA/track-editor) | Circular por vías |
 
+De «Personas 3D», del mismo autor, ya están dentro las personas, los movimientos y los gestos de la cara, pero falta decidir cuándo se usan: [PERSONAS_3D.md](PERSONAS_3D.md#pendiente-cuándo-usarlos).
+
 ## 1. Contenedores, señales, carteles y semáforos
 
 No son vehículos: van en las calles de las ciudades, no en `coches/`.

@@ -96,9 +96,10 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
 ## Límites
 
 - Triángulos: 15000 / 5000 / 2500 por nivel. Memoria de texturas: ~6,6 MB por
-  persona y 216 MB entre todas.
-- La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
-  fabrica con expresión neutra (el chaval, con media sonrisa).
+  persona y 216 MB entre todas, sin contar a quien está en reserva (`"reserve": true`).
+- La cara sabe hacer 16 gestos (`cara.rs`), solo en el modelo de cerca, pero el
+  juego aún no los usa ([cuándo](../../docs/PERSONAS_3D.md#pendiente-cuándo-usarlos)). `--caras si`
+  se los pone a los modelos ya hechos sin rehacerlos. Aqua Paws no los tiene.
 - El chaval lleva la ropa a la mitad de textura (4,3 MB en total) y Aqua Paws el
   color a 1536 puntos (5,4 MB): así caben los dos en los 216 MB.
 - La tela suelta acompaña a las piernas; no la mueve el viento ni la caída.
@@ -126,6 +127,16 @@ postura se da por el sitio de manos, cadera y pies.
 Después hay que ponérselos a los dos: `fabrica.sh --only Chaval_67` y `mixamo.py`
 con `--baile npcs/fabrica/aura.json`, uno detrás de otro, porque los dos escriben en
 `manifiesto.json`.
+
+## Personas 3D, de Cdevida
+
+`personas.rs` trae las 30 personas de [Personas 3D](https://github.com/Cdevida/personas-3D) y las deja en reserva, al
+final de `manifiesto.json`. Qué les cambia y de dónde bajar los originales:
+[PERSONAS_3D.md](../../docs/PERSONAS_3D.md).
+
+```sh
+npcs/fabrica.sh --personas .cache/personas-3D
+```
 
 ## Personajes de Meshy
 

@@ -125,6 +125,7 @@ Pedidos por el usuario el 2026-12-27. Van en `minijuegos/` ([guía](../minijuego
 ## 10. Pendiente: memoria de la gente
 
 - [ ] **Hacer sitio para más gente** (apuntado el 2026-12-27). Las texturas de todas las personas ocupan 215,2 MB de los 216 MB que se permiten, a 6,6 MB cada una: no cabe ningún vecino más. Vestir a los que ya hay no gasta más. A estudiar: subir el tope midiendo antes en la gráfica de referencia, bajar a la mitad las texturas de lejos o cargar solo a la gente que está cerca.
+- [ ] **Sacar a la calle a las 30 personas de Cdevida** (apuntado el 2026-12-31). Están en reserva y no gastan memoria, pero cada una que salga suma 6,6 MB: antes hay que hacer sitio, o quitar a otra persona.
 
 ## 11. Murcia
 Pedida por el usuario el 2026-12-27. Cómo se hace: [tools/ciudades/murcia/LEEME.md](../tools/ciudades/murcia/LEEME.md). Las calles de los tres cuadrados nuevos las escribe `traza.py`; las del primero, (1, 0), se editan a mano porque su programa se perdió.
@@ -168,3 +169,16 @@ Apuntado por el usuario el 2026-12-31. La lista, pieza a pieza, está en [MODELO
 - [ ] **Barcos** civiles y militares (46).
 - [ ] **Aviones de combate, helicópteros, avionetas y aviones comerciales** (39).
 - [ ] **Trenes, metro y tranvías** (14).
+
+## 15. Pendiente: personas, movimientos y gestos de Cdevida
+
+Apuntado por el usuario el 2026-12-31. Está todo dentro del juego, pero nada lo usa todavía. La lista completa está en [PERSONAS_3D.md](PERSONAS_3D.md#pendiente-cuándo-usarlos).
+
+- [ ] **Cuándo se usan los 901 movimientos**: vecinos, policía, miedo, oficios, de dos en dos y con objetos.
+- [ ] **Cuándo se usan los gestos de la cara**: parpadear, mirar, hablar y poner cara de miedo o de enfado.
+- [ ] **Cuándo y dónde salen las 30 personas.** Depende de la [memoria de la gente](#10-pendiente-memoria-de-la-gente).
+- [ ] **Brazos y manos.** Un brazo puede atravesar una barriga, un bolso o una mochila, y las dos manos no siempre encajan con el objeto.
+- [ ] **Equipo de los uniformes.** El casco no se puede quitar ni la pistola sale de la funda.
+- [ ] **Repasar en pantalla los 901 movimientos.** Todos se leen y se ajustan al cuerpo, pero solo se han mirado unos pocos.
+- [ ] **Gestos de Aqua Paws**, que no tiene.
+- [ ] **Personas sin terminar.** Cdevida publica más, aún a medias (`Sin-terminar.zip`), y avisa de que mejorará nueve peinados.

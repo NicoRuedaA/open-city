@@ -420,7 +420,16 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle \
              y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws y la \
              ropa y los complementos de algunos vecinos son modelos de Nico \
-             hechos con Meshy (plan Pro, no son CC0).\n",
+             hechos con Meshy (plan Pro, no son CC0).\n\n\
+             Otras 30 personas y los 901 movimientos de `assets/movimientos` \
+             son de «Personas 3D», por Cdevida \
+             (https://github.com/Cdevida/personas-3D), @NecesitaTu en X \
+             (https://x.com/NecesitaTu), CC BY 4.0. Las personas se han \
+             modificado: menos materiales y texturas, dos modelos de lejos y \
+             las animaciones del juego (`docs/PERSONAS_3D.md`). Los \
+             movimientos están sin modificar; parte son capturas de Microsoft \
+             Rocketbox (MIT) y de Carnegie Mellon University \
+             (mocap.cs.cmu.edu). Detalle en `assets/movimientos/CREDITOS.md`.\n",
         );
     }
     if root.join("assets/rocketbox/manifiesto.json").exists() {

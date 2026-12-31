@@ -19,6 +19,7 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 | Ciudades: calles, piezas, modelos, cuestas | [docs/CIUDADES.md](docs/CIUDADES.md) |
 | Cómo se rehace una ciudad | `tools/ciudades/<ciudad>/LEEME.md` |
 | Coches, canciones, periódicos | [docs/COCHES.md](docs/COCHES.md), [minijuegos/LEEME.md](minijuegos/LEEME.md), [prensa/LEEME.md](prensa/LEEME.md) |
+| Personas, movimientos y gestos de «Personas 3D» | [docs/PERSONAS_3D.md](docs/PERSONAS_3D.md) |
 | Moverse, armas, golpes, cámara, sensaciones y mira | [gameplay/README.md](gameplay/README.md) |
 | Luz, materiales y rendimiento | [docs/ASPECTO.md](docs/ASPECTO.md) |
 | Variables `OC_…` y pruebas dentro del juego | [docs/ENTORNO_DESARROLLO.md](docs/ENTORNO_DESARROLLO.md) |

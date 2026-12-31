@@ -4,6 +4,8 @@
 //!
 //! Órdenes: `espera <s>`, `ir <sitio>`, `recoloca`, `mira <giro> <altura>` (grados, 0 al norte), `apunta <persona>` o
 //! `apunta blanco <metros>`,
+//! `pon <identidad> <delante> <al lado>` (a alguien de `assets/npcs`, esté o no en reserva, a unos metros y mirándote),
+//! `haz <identidad> <paquete/movimiento>` (de `assets/movimientos/indice.json`; `nada` para dejarlo) y `gesto <identidad> <gesto> <0 a 1>`,
 //! `tecla <cuáles> <s>`, `aprieta <cuáles>`, `suelta <cuáles>`, `foto <archivo>`, `estado`, `gente`, `salir`.
 //! Las teclas, con su nombre en inglés y unidas con `+` (`KeyW+ShiftLeft`); `izq` y `der` son los botones del ratón.
 
@@ -23,9 +25,10 @@ use bevy::window::PrimaryWindow;
 use city_physics::character::{CharacterController, PlayerCharacter};
 use city_render::breakable::Vida;
 use gameplay::driving::{KnockedDown, VehicleDamage};
-use gameplay::figures::Figures;
+use gameplay::figures::{identity_of, Figures, RocketboxAvatar};
 use gameplay::game::Scripted;
 use gameplay::health::PlayerHealth;
+use gameplay::moves::{Action, Gesture};
 use gameplay::player::{Crouching, Driving, MainCamera};
 use gameplay::weapon::{Aiming, Ammo, GripState};
 use std::collections::VecDeque;
@@ -107,8 +110,13 @@ impl Touch<'_, '_> {
     }
 }
 
+/// Alguien puesto por el guion.
+#[derive(Component)]
+struct Posed;
+
 #[derive(SystemParam)]
 struct Hands<'w, 's> {
+    posed: Query<'w, 's, &'static mut RocketboxAvatar, With<Posed>>,
     touch: Touch<'w, 's>,
     trips: MessageWriter<'w, GoTo>,
     resets: MessageWriter<'w, Reset>,
@@ -174,6 +182,22 @@ fn run(time: Res<Time<Real>>, mut commands: Commands, mut s: ResMut<Script>, mut
                 s.frames = 2;
             })
         }
+        "pon" => identity_of(arg(1)).zip(h.cam.single().ok()).zip(num(2).zip(num(3))).map(|((who, (cam, eye)), (ahead, aside))| {
+            let turn = Quat::from_rotation_y(cam.yaw);
+            let at = eye.translation().with_y(0.0) + turn * Vec3::new(aside, 0.0, -ahead);
+            commands.spawn((Name::new(arg(1).to_owned()), Posed, RocketboxAvatar::new(who, 0, 0.0, 0.0).plain(), Transform::from_translation(at).with_rotation(turn), Visibility::default()));
+            s.frames = 2;
+        }),
+        "haz" => identity_of(arg(1)).map(|who| {
+            for mut avatar in h.posed.iter_mut().filter(|avatar| avatar.identity == who) {
+                avatar.action = (arg(2) != "nada").then(|| Action::looping(arg(2)));
+            }
+        }),
+        "gesto" => identity_of(arg(1)).zip(Gesture::ALL.into_iter().find(|gesture| gesture.key() == arg(2))).zip(num(3)).map(|((who, gesture), amount)| {
+            for mut avatar in h.posed.iter_mut().filter(|avatar| avatar.identity == who) {
+                avatar.face.set(gesture, amount);
+            }
+        }),
         "tecla" => num(2).and_then(|t| {
             s.steps.push_front(vec!["suelta".into(), arg(1).into()]);
             (s.wait, s.frames) = (t, 2);

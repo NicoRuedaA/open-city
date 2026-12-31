@@ -191,6 +191,8 @@ Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, ma
 
 Vecinos y policías inventados con npc-generator, el generador de personas de Nico (https://github.com/NicoRuedaA/npc-generator), y convertidos por `npcs/fabrica`. Contienen partes modificadas de: «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y Mindfront (CC BY 4.0); GNM Head y GNM Body de Google (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws y la ropa y los complementos de algunos vecinos son modelos de Nico hechos con Meshy (plan Pro, no son CC0).
 
+Otras 30 personas y los 901 movimientos de `assets/movimientos` son de «Personas 3D», por Cdevida (https://github.com/Cdevida/personas-3D), @NecesitaTu en X (https://x.com/NecesitaTu), CC BY 4.0. Las personas se han modificado: menos materiales y texturas, dos modelos de lejos y las animaciones del juego (`docs/PERSONAS_3D.md`). Los movimientos están sin modificar; parte son capturas de Microsoft Rocketbox (MIT) y de Carnegie Mellon University (mocap.cs.cmu.edu). Detalle en `assets/movimientos/CREDITOS.md`.
+
 ## Personajes Rocketbox
 
 El jugador, y el esqueleto y las animaciones de todos. Avatares y animaciones de la biblioteca Microsoft Rocketbox, licencia MIT (Copyright (c) 2020 Microsoft); texto íntegro en `assets/rocketbox/LICENSE-ROCKETBOX.md` y procedencia en `assets/rocketbox/README.md`.
