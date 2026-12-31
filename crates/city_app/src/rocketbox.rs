@@ -528,7 +528,7 @@ mod tests {
 
     #[test]
     fn both_fighters_know_every_dance() {
-        let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../assets/npcs/manifiesto.json")).unwrap();
+        let manifest: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(crate::city::assets_dir().join("npcs/manifiesto.json")).unwrap()).unwrap();
         for id in [crate::aura::KID, crate::aura::FURRY] {
             let own = manifest["identities"].as_array().unwrap().iter().find(|own| own["id"] == id).unwrap();
             for dance in Dance::ALL {
