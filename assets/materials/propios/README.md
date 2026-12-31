@@ -8,6 +8,10 @@ Texturas calculadas por `python3 tools/materials/generate_realista.py` (sin foto
 | `teja` | Tejados de pabellones, estación y rellenos; la pendiente sube hacia +U | 3,6 m |
 | `mares` | Hostal Términus y rellenos | 3,2 m |
 | `piedra` | Estación de Sóller, pabellones, andén y vías | 3,0 m |
+| `mamposteria` | Muros de piedra sin labrar de las casas de pueblo (`palma_mamposteria`) y de los modelos | 3,0 m |
+| `mamposteria_vieja` | Muros viejos de los modelos: piedra clara y menuda en un mortero comido por la lluvia | 3,0 m |
+| `enlosado` | Plazas y calles de losas claras de un pueblo (`pale_slabs` en `municipio.toml`) y suelos de los modelos | 4,0 m |
+| `empedrado` | Suelos de cantos de los modelos: la terraza de una iglesia, un patio | 2,4 m |
 | `fachada` | Enfoscado de calle con churretes, remiendos y fisuras (`palma_revoco*`) | 6,0 m |
 | `pared` | Paredes y techos pintados de dentro | 4,0 m |
 | `parque`, `hidraulica`, `azulejo` | Suelos y alicatados | 2,0 / 1,6 / 2,4 m |

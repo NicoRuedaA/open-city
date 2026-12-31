@@ -312,6 +312,9 @@ pub struct Extent {
     pub cars: usize,
     /// Gente que pasea a su alrededor.
     pub people: usize,
+    /// Las calles y plazas de piedra, de losas claras en hiladas rectas en vez de las grises.
+    #[serde(default)]
+    pub pale_slabs: bool,
     /// Calles de los distritos a mano que siguen en el territorio.
     #[serde(default, rename = "exit")]
     pub exits: Vec<Exit>,
@@ -633,6 +636,10 @@ pub struct Grime {
 #[serde(deny_unknown_fields)]
 pub struct Group {
     pub name: String,
+    /// Altura del suelo en el que se apoyan, desde la cota 0 de la ciudad, si no es el terreno: la terraza o la
+    /// placeta que trae un modelo.
+    #[serde(default)]
+    pub floor: Option<f32>,
     pub pieces: Vec<Piece>,
 }
 
@@ -683,6 +690,8 @@ pub enum WaterLook {
     River,
     /// Clara y revuelta por los chorros; de noche la alumbran por debajo.
     Fountain,
+    /// Clara, sin chorros ni luces: una piscina.
+    Pool,
 }
 
 /// Una franja más alta que esto (m) para a la gente y a los coches; las demás solo se ven.
@@ -751,7 +760,13 @@ pub enum Piece {
         #[serde(default = "one")]
         scale: f32,
     },
-    Palm { at: Point, height: f32 },
+    Palm {
+        at: Point,
+        height: f32,
+        /// Anchura de la copa: 1 es la de una datilera; una canaria pasa de 1,3.
+        #[serde(default = "one")]
+        crown: f32,
+    },
     PlaneTree { at: Point, height: f32 },
     /// Mata baja suelta.
     Bush {
@@ -1136,7 +1151,12 @@ impl Zone {
 
     /// Todas las piezas en orden.
     pub fn pieces(&self) -> impl Iterator<Item = &Piece> {
-        self.scenery.groups.iter().flat_map(|g| &g.pieces)
+        self.placed().map(|(p, _)| p)
+    }
+
+    /// Todas las piezas en orden, con la altura en la que se apoyan si no es el terreno.
+    pub fn placed(&self) -> impl Iterator<Item = (&Piece, Option<f32>)> {
+        self.scenery.groups.iter().flat_map(|g| g.pieces.iter().map(|p| (p, g.floor)))
     }
 }
 
@@ -1177,14 +1197,15 @@ fn edges(outline: &[Point]) -> impl Iterator<Item = [Point; 2]> + '_ {
 }
 
 /// Junta los distritos que se tocan por algún enlace. Uno sin calles va con la red del más cercano que las
-/// tenga: es la que atiende a quien esté en él.
+/// tenga: es la que atiende a quien esté en él. Si no las tiene ninguno, van todos juntos: las calles son las
+/// del municipio, que es una sola red.
 fn networks(zones: &[Zone], links: &[Link]) -> Vec<Vec<usize>> {
     let mut group: Vec<usize> = (0..zones.len()).collect();
     let index = |e: &LinkEnd| zones.iter().position(|z| [z.coord.x, z.coord.z] == e.district);
     let linked = links.iter().filter_map(|l| Some((index(&l.from)?, index(&l.to)?)));
-    let lent = (0..zones.len()).filter(|i| zones[*i].is_quiet()).filter_map(|i| {
+    let lent = (0..zones.len()).filter(|i| zones[*i].is_quiet()).map(|i| {
         let far = |o: usize| (zones[i].coord.x - zones[o].coord.x).pow(2) + (zones[i].coord.z - zones[o].coord.z).pow(2);
-        Some((i, (0..zones.len()).filter(|o| !zones[*o].is_quiet()).min_by_key(|o| far(*o))?))
+        (i, (0..zones.len()).filter(|o| !zones[*o].is_quiet()).min_by_key(|o| far(*o)).unwrap_or(0))
     });
     for (a, b) in linked.chain(lent) {
         let (keep, drop) = (group[a].min(group[b]), group[a].max(group[b]));
@@ -1424,10 +1445,10 @@ impl City {
     }
 
     /// Altura de una lámina de agua: la de un río se cuenta desde la cota 0 de la ciudad, como la del mar,
-    /// porque no sigue las cuestas; la de una fuente, desde el suelo.
+    /// porque no sigue las cuestas; la de una fuente o una piscina, desde el suelo.
     pub fn water_level(&self, corners: &[Point], y: f32, look: WaterLook) -> f32 {
         match (look, corners.first()) {
-            (WaterLook::Fountain, Some([x, z])) => y + self.soil(*x, *z),
+            (WaterLook::Fountain | WaterLook::Pool, Some([x, z])) => y + self.soil(*x, *z),
             _ => y,
         }
     }
@@ -2140,6 +2161,11 @@ mod tests {
         let mut quiet = zones.clone();
         quiet[0].streets = Some(toml::from_str("node = []\nstreet = []\nblock = []").unwrap());
         assert_eq!(networks(&quiet, &[link(2, 3)]), vec![vec![0, 1], vec![2, 3]]);
+        // Ninguno las tiene: solo hay las del municipio.
+        for z in &mut quiet {
+            z.streets = Some(StreetMap::default());
+        }
+        assert_eq!(networks(&quiet, &[]), vec![vec![0, 1, 2, 3]]);
         let mut empty = city.clone();
         empty.zones[1].streets.clone_from(&quiet[0].streets);
         assert!(empty.problems()[0].contains("lleva coches"));

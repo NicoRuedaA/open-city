@@ -79,7 +79,8 @@ struct Close {
     houses: Vec<Option<Entity>>,
     /// Rectángulo de cada casa, en el mundo.
     boxes: Vec<Rect>,
-    lamps: Vec<Vec3>,
+    /// Las bombillas: las de las farolas y las de los faroles de pared.
+    lamps: [Vec<Vec3>; 2],
 }
 
 struct Shown {
@@ -106,6 +107,7 @@ struct Made {
     chunks: Vec<((i32, i32), Vec<usize>, Vec<Layer>)>,
     trees: Vec<(Planted, f32)>,
     props: Vec<(Prop, usize, Vec3, f32)>,
+    puddles: Vec<(Vec3, Vec3, f32)>,
     bodies: Vec<(Collider, Vec3)>,
     houses: Vec<Option<Collider>>,
     tile: Option<Arc<Tile>>,
@@ -131,7 +133,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
     let relief = territory.relief(id).ok_or_else(|| format!("la tesela {id:?} no tiene alturas"))?;
     let slope = Slope::new(&relief, 1);
     let height = |x: f32, z: f32| slope.height(x, z);
-    let mut out = Made { id, level, layers: Vec::new(), chunks: Vec::new(), trees: Vec::new(), props: Vec::new(), bodies: Vec::new(), houses: Vec::new(), tile: None, map: None };
+    let mut out = Made { id, level, layers: Vec::new(), chunks: Vec::new(), trees: Vec::new(), props: Vec::new(), puddles: Vec::new(), bodies: Vec::new(), houses: Vec::new(), tile: None, map: None };
     let origin = corner(id).xz();
     let ends: Vec<[i32; 2]> = ground::SIDES.into_iter().filter(|[x, z]| !territory.has((id.0 + x, id.1 + z))).collect();
     if level > Level::Far {
@@ -146,6 +148,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
             out.layers = ground::ground(&tile, origin, &slope, false);
             out.layers.extend(ground::edges(&slope, &ends));
             out.layers.extend(shells::houses(&tile.houses, ShellDetail::Mid).finish());
+            out.layers.extend(shells::footings(&tile.houses).finish());
             let walls: Vec<_> = tile.walls.iter().filter(|w| w.kind != WallKind::Fence).copied().collect();
             out.layers.extend(shells::walls(&walls, height).finish());
             out.layers.extend(trees::groves(tile.trees.iter().map(|t| (*t, height(t.at[0], t.at[1])))));
@@ -154,6 +157,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
             out.layers = ground::ground(&tile, origin, &slope, true);
             out.layers.extend(ground::edges(&slope, &ends));
             out.layers.extend(shells::walls(&tile.walls, height).finish());
+            out.layers.extend(shells::footings(&tile.houses).finish());
             let mut chunks: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
             for (i, h) in tile.houses.iter().enumerate() {
                 chunks.entry(chunk_of(h)).or_default().push(i);
@@ -166,6 +170,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
                 })
                 .collect();
             out.trees = tile.trees.iter().map(|t| (*t, height(t.at[0], t.at[1]))).collect();
+            out.puddles = ground::puddles(&tile, origin, &slope);
             out.props = tile
                 .props
                 .iter()
@@ -183,6 +188,8 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
                 // Con un hueco, el suelo se pisa por sus triángulos y no por la rejilla, que lo taparía.
                 ground::raised(&tile, &slope, Some(&vec![true; relief.heights.len().pow(2)]))
             };
+            out.bodies.extend(city_physics::sheet(points, faces).map(|c| (c, Vec3::ZERO)));
+            let (points, faces) = shells::solid_footings(&tile.houses);
             out.bodies.extend(city_physics::sheet(points, faces).map(|c| (c, Vec3::ZERO)));
             // Fuera del mapa no hay suelo que pisar: ahí se para todo.
             out.bodies.extend(ends.iter().map(|[x, z]| {
@@ -215,8 +222,8 @@ fn solids(tile: &Tile, placed: &[(Prop, usize, Vec3, f32)], height: impl Fn(f32,
         let r = trees::trunk_radius(t.kind, t.height).max(0.08);
         parts.push((Vec3::new(t.at[0], height(t.at[0], t.at[1]) + 1.5, t.at[1]), Quat::IDENTITY, Collider::cylinder(r, 3.0)));
     }
-    for (kind, _, at, yaw) in placed.iter().filter(|p| p.0 != Prop::Car) {
-        if let Some((size, center)) = props::solid(*kind) {
+    for (kind, variant, at, yaw) in placed.iter().filter(|p| p.0 != Prop::Car) {
+        if let Some((size, center)) = props::solid(*kind, *variant) {
             parts.push((*at + center, Quat::from_rotation_y(*yaw), Collider::cuboid(size.x, size.y, size.z)));
         }
     }
@@ -225,16 +232,18 @@ fn solids(tile: &Tile, placed: &[(Prop, usize, Vec3, f32)], height: impl Fn(f32,
 
 type Model = Vec<(Skin, Handle<Mesh>)>;
 
-/// Mallas que comparten todos los árboles y todo el mobiliario.
+/// Mallas que comparten todos los árboles, el mobiliario y los charcos.
 #[derive(Resource)]
 struct Models {
     /// Por especie y forma: la de cerca y la ligera.
     trees: HashMap<(u8, usize), [Model; 2]>,
     props: HashMap<(Prop, usize), Model>,
+    puddles: Vec<Handle<Mesh>>,
+    water: Handle<StandardMaterial>,
 }
 
 impl Models {
-    fn new(meshes: &mut Assets<Mesh>) -> Self {
+    fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
         let mut keep = |layers: Vec<Layer>| -> Model { layers.into_iter().map(|l| (l.skin, meshes.add(l.mesh))).collect() };
         let mut grown = HashMap::new();
         for kind in trees::KINDS {
@@ -248,7 +257,8 @@ impl Models {
                 placed.insert((kind, v), keep(props::prop(kind, v)));
             }
         }
-        Self { trees: grown, props: placed }
+        let (puddles, water) = city_render::weather::puddle_assets(meshes, materials);
+        Self { trees: grown, props: placed, puddles, water }
     }
 }
 
@@ -272,6 +282,7 @@ struct Entering {
     chunks: std::vec::IntoIter<((i32, i32), Vec<usize>, Vec<Layer>)>,
     trees: std::vec::IntoIter<(Planted, f32)>,
     props: std::vec::IntoIter<(Prop, usize, Vec3, f32)>,
+    puddles: std::vec::IntoIter<(Vec3, Vec3, f32)>,
     close: Option<Close>,
 }
 
@@ -366,7 +377,7 @@ impl Plugin for TerritoryPlugin {
         let by_hand = crate::city::current().zones.iter().map(|z| (z.coord.x, z.coord.z)).filter(|id| !territory.has(*id)).collect();
         app.insert_resource(Outskirts { territory, slots: HashMap::new(), entering: VecDeque::new(), leaving: Vec::new(), lots: BTreeMap::new(), dropped: Vec::new(), far: HashMap::new(), by_hand, looked_from: Vec::new() });
         app.add_systems(Startup, prepare)
-            .add_systems(PostStartup, (first_ground, bridges))
+            .add_systems(PostStartup, (first_ground, bridges, around))
             .add_systems(Update, (choose, collect, enter, far_relief, rebuild_shells).chain())
             .init_resource::<Atlas>()
             .add_systems(Update, (houses, light_lamps, map).after(rebuild_shells))
@@ -381,13 +392,25 @@ fn at_the_end() -> bevy::ecs::schedule::ScheduleConfigs<bevy::ecs::system::Sched
 }
 
 fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut lawns: ResMut<Assets<LawnMaterial>>, assets: Res<AssetServer>) {
-    let skins = Skins::new(&mut commands, &mut materials, &mut lawns, &assets);
+    let pale_slabs = crate::city::current().extent.as_ref().is_some_and(|e| e.pale_slabs);
+    let skins = Skins::new(&mut commands, &mut materials, &mut lawns, &assets, pale_slabs);
     commands.insert_resource(skins);
-    commands.insert_resource(Models::new(&mut meshes));
+    commands.insert_resource(Models::new(&mut meshes, &mut materials));
     // Unas pocas luces de verdad para muchas farolas: van a las de más cerca.
-    for _ in 0..LIGHTS {
-        let pole = commands.spawn((Name::new("farola encendida"), LampSpot, Transform::from_xyz(0.0, -500.0, 0.0), Visibility::default())).id();
-        city_render::weather::hang_light(&mut commands, pole, Vec3::Y * 7.4, 1_500_000.0, 32.0);
+    for (wall, (lights, lumens, range)) in LIGHTS.into_iter().enumerate() {
+        for _ in 0..lights {
+            let lamp = commands.spawn((Name::new("farola encendida"), LampSpot(wall), Transform::from_xyz(0.0, -500.0, 0.0), Visibility::default())).id();
+            city_render::weather::hang_light(&mut commands, lamp, Vec3::ZERO, lumens, range);
+        }
+    }
+}
+
+/// La costa y las montañas de alrededor, si la ciudad las trae: no cambian nunca.
+fn around(out: Res<Outskirts>, mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, skins: Res<Skins>) {
+    let Some(horizon) = &out.territory.horizon else { return };
+    for (at, layer) in ground::around(horizon, &out.territory.far) {
+        let root = commands.spawn((Name::new("horizonte"), Transform::from_xyz(at.x, 0.0, at.y), Visibility::default())).id();
+        dress(&mut commands, &mut meshes, &skins, root, layer, false);
     }
 }
 
@@ -552,14 +575,15 @@ fn begin(commands: &mut Commands, mut made: Made) -> Entering {
                 all.fold(Rect { min: Vec2::MAX, max: Vec2::MIN }, |r, p| Rect { min: r.min.min(p), max: r.max.max(p) })
             })
             .collect(),
-        lamps: made.props.iter().filter(|p| p.0 == Prop::Lamp).map(|p| p.2 + o).collect(),
+        lamps: [0, 1].map(|wall| made.props.iter().filter(|p| p.0 == Prop::Lamp && usize::from(p.1 == props::WALL_LAMP) == wall).map(|p| o + p.2 + Quat::from_rotation_y(p.3) * BULB[wall]).collect()),
         tile,
     });
     let layers = std::mem::take(&mut made.layers).into_iter();
     let chunks = std::mem::take(&mut made.chunks).into_iter();
     let trees = std::mem::take(&mut made.trees).into_iter();
     let props = std::mem::take(&mut made.props).into_iter();
-    Entering { root, close, layers, chunks, trees, props, made }
+    let puddles = std::mem::take(&mut made.puddles).into_iter();
+    Entering { root, close, layers, chunks, trees, props, puddles, made }
 }
 
 fn dress(commands: &mut Commands, meshes: &mut Assets<Mesh>, skins: &Skins, parent: Entity, layer: Layer, shadows: bool) -> usize {
@@ -597,6 +621,21 @@ fn step(e: &mut Entering, commands: &mut Commands, meshes: &mut Assets<Mesh>, sk
     if let Some((kind, variant, at, yaw)) = e.props.next() {
         place(commands, skins, models, e.root, (kind, variant, at, yaw), corner(e.made.id));
         *left = left.saturating_sub(60);
+        return false;
+    }
+    if let Some((at, along, size)) = e.puddles.next() {
+        let pick = ((at.x * 3.0 + at.z * 7.0).abs() as usize) % models.puddles.len();
+        commands.spawn((
+            Name::new("charco"),
+            city_render::weather::Puddle(size),
+            Mesh3d(models.puddles[pick].clone()),
+            MeshMaterial3d(models.water.clone()),
+            bevy::light::NotShadowCaster,
+            Transform::from_translation(at).looking_to(along, Vec3::Y).with_scale(Vec3::splat(0.001)),
+            Visibility::Hidden,
+            ChildOf(e.root),
+        ));
+        *left = left.saturating_sub(40);
         return false;
     }
     true
@@ -643,7 +682,7 @@ fn place(commands: &mut Commands, skins: &Skins, models: &Models, root: Entity, 
     if kind == Prop::Car {
         let seed = (at.x * 7.0 + at.z * 13.0 + origin.x + origin.z * 3.0).abs() as usize;
         commands.entity(piece).insert(ParkedProp { variant, seed, towards: turn * Vec3::X, real: None, model: None });
-        if let Some((size, center)) = props::solid(kind) {
+        if let Some((size, center)) = props::solid(kind, variant) {
             commands.entity(piece).insert((RigidBody::Static, Collider::compound(vec![(center, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))])));
         }
     }
@@ -691,10 +730,10 @@ fn far_relief(mut out: ResMut<Outskirts>, mut commands: Commands, mut meshes: Re
     };
     let side = N as f32 * TILE_M;
     let cell = |v: f32| (v / side).floor() as i32;
-    let end = [far.at[0] + (far.size.0 - 1) as f32 * far.cell, far.at[1] + (far.size.1 - 1) as f32 * far.cell];
+    let [_, _, end_x, end_z] = far.rect();
     let mut made = 0;
-    for cz in cell(far.at[1])..=cell(end[1] - 1.0) {
-        for cx in cell(far.at[0])..=cell(end[0] - 1.0) {
+    for cz in cell(far.at[1])..=cell(end_z - 1.0) {
+        for cx in cell(far.at[0])..=cell(end_x - 1.0) {
             let (c, bits) = ((cx, cz), open((cx, cz)));
             if out.far.get(&c).is_some_and(|(_, b)| *b == bits) {
                 continue;
@@ -1020,36 +1059,42 @@ fn map(out: Res<Outskirts>, mut atlas: ResMut<Atlas>, player: Query<&Transform, 
     atlas.update(tile_at(at.translation.x, at.translation.z), chart, &mut images, &mut materials);
 }
 
-const LIGHTS: usize = 14;
+/// Cuántas luces hay para las farolas y para los faroles de pared, con sus lúmenes y su alcance (m).
+const LIGHTS: [(usize, f32, f32); 2] = [(14, 1_500_000.0, 32.0), (12, 260_000.0, 15.0)];
+/// Dónde va la luz de cada una, desde su pie: la del farol, algo separada de la pared.
+const BULB: [Vec3; 2] = [Vec3::new(0.0, 7.4, 0.0), Vec3::new(0.85, props::WALL_LAMP_M - 0.2, 0.0)];
 
+/// Una luz que va de farola en farola; dice de cuál de los dos tipos.
 #[derive(Component)]
-struct LampSpot;
+struct LampSpot(usize);
 
 /// Lleva las luces a las farolas más cercanas.
-fn light_lamps(time: Res<Time>, mut wait: Local<f32>, out: Res<Outskirts>, viewer: Res<ViewerPos>, mut spots: Query<&mut Transform, With<LampSpot>>) {
+fn light_lamps(time: Res<Time>, mut wait: Local<f32>, out: Res<Outskirts>, viewer: Res<ViewerPos>, mut spots: Query<(&mut Transform, &LampSpot)>) {
     *wait -= time.delta_secs();
     if *wait > 0.0 {
         return;
     }
     *wait = 0.4;
     let eye = Vec3::new(viewer.0[0] as f32, viewer.0[1] as f32, viewer.0[2] as f32);
-    let mut near: Vec<Vec3> = out.slots.values().filter_map(|s| s.shown.as_ref()?.close.as_ref()).flat_map(|c| c.lamps.iter().copied()).filter(|p| p.distance_squared(eye) < 120.0 * 120.0).collect();
-    near.sort_by(|a, b| a.distance_squared(eye).total_cmp(&b.distance_squared(eye)));
-    near.truncate(LIGHTS);
-    // Las que ya alumbran una de ellas no se mueven, para que no parpadeen.
-    let mut free = Vec::new();
-    for t in &mut spots {
-        match near.iter().position(|p| p.distance_squared(t.translation) < 0.01) {
-            Some(i) => {
-                near.swap_remove(i);
+    for (wall, (lights, ..)) in LIGHTS.into_iter().enumerate() {
+        let mut near: Vec<Vec3> = out.slots.values().filter_map(|s| s.shown.as_ref()?.close.as_ref()).flat_map(|c| c.lamps[wall].iter().copied()).filter(|p| p.distance_squared(eye) < 120.0 * 120.0).collect();
+        near.sort_by(|a, b| a.distance_squared(eye).total_cmp(&b.distance_squared(eye)));
+        near.truncate(lights);
+        // Las que ya alumbran una de ellas no se mueven, para que no parpadeen.
+        let mut free = Vec::new();
+        for (t, _) in spots.iter_mut().filter(|(_, spot)| spot.0 == wall) {
+            match near.iter().position(|p| p.distance_squared(t.translation) < 0.01) {
+                Some(i) => {
+                    near.swap_remove(i);
+                }
+                None => free.push(t),
             }
-            None => free.push(t),
         }
-    }
-    for (i, t) in free.iter_mut().enumerate() {
-        let want = near.get(i).copied().unwrap_or(Vec3::Y * -500.0);
-        if t.translation != want {
-            t.translation = want;
+        for (i, t) in free.iter_mut().enumerate() {
+            let want = near.get(i).copied().unwrap_or(Vec3::Y * -500.0);
+            if t.translation != want {
+                t.translation = want;
+            }
         }
     }
 }

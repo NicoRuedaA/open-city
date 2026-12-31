@@ -25,7 +25,32 @@ GIRO = np.radians(_marco.get("turn_deg", 0.0))
 REAL = np.array(_marco.get("real", [0.0, 0.0]))
 JUEGO = np.array(_marco.get("game", [0.0, 0.0]))
 TESELAS = tuple(_marco.get("tiles", (0, 0, 0, 0)))
+# Contornos del casco antiguo. Con uno solo basta la lista de sus esquinas.
 CASCO = DATOS.get("old_town", [])
+if CASCO and not isinstance(CASCO[0][0], list):
+    CASCO = [CASCO]
+# Contornos de las plazas y calles de piedra: dentro no hay asfalto ni coches, y una parcela sin casa es plaza.
+PLAZAS = DATOS.get("squares", [])
+# En un pueblo, las casas llevan portal y ventanas en el bajo; las tiendas, donde las hay.
+PUEBLO = DATOS.get("village", False)
+# De qué son los muros de esas casas, por antigüedad: cada nombre sale tantas veces como se repite.
+MUROS = {"old": ["sillar", "sillar", "ocre", "crema", "sillar"], "new": ["crema", "blanco", "ocre", "sillar", "crema"]} | DATOS.get("village_walls", {})
+# Suelos corregidos a mano, [{code, outline}]: donde la ocupación del suelo del IGN no dice lo que hay.
+SUELOS = DATOS.get("land_cover", [])
+# Contornos de los sitios con modelo propio que el Catastro no da por edificio (ruinas, cementerios, plazas): dentro
+# no se ponen árboles, mobiliario ni paredes.
+SITIOS = DATOS.get("own_sites", [])
+# Explanadas con su altura puesta a mano: el contorno de cada una, con [este, norte, altura] en cada esquina. Para las
+# plazas y las terrazas con escalones, que el relieve del IGN redondea.
+LLANOS = DATOS.get("levels", [])
+# Círculos [este, norte, radio] en los que la mitad de las casas de un pueblo tienen tienda.
+TIENDAS = DATOS.get("shopping", [])
+# El tono de las casas que se reconocen en una foto: referencia catastral → nombre del tono (`TONOS`, en casas.py).
+VISTAS = DATOS.get("seen_tones", {})
+# En un pueblo de secano, los huertos y solares no son césped.
+SECANO = DATOS.get("dry_gardens", False)
+# Si el campo de cada finca es tierra arada, rastrojo, tierra clara o hierba se mide en la foto aérea del IGN.
+CAMPOS = DATOS.get("field_colours", False)
 
 _plaza = DATOS.get("plaza")
 # El distrito dibujado a mano, si lo hay, y lo que ocupa.

@@ -55,12 +55,17 @@ pub enum Surface {
     YellowPaint,
     Pool,
     Sea,
+    /// Campo segado: paja sobre tierra clara.
+    Stubble,
+    /// Tierra caliza, casi blanca.
+    Pale,
 }
 
 impl Surface {
-    pub const ALL: [Surface; 20] = [
+    pub const ALL: [Surface; 22] = [
         Surface::Road, Surface::Sidewalk, Surface::Flagstone, Surface::Kerb, Surface::Yard, Surface::Garden, Surface::Lot, Surface::Gravel, Surface::Field, Surface::Grass,
         Surface::Scrub, Surface::Forest, Surface::Sand, Surface::Rock, Surface::Runway, Surface::Rail, Surface::Paint, Surface::YellowPaint, Surface::Pool, Surface::Sea,
+        Surface::Stubble, Surface::Pale,
     ];
 
     /// Lo que sube sobre el suelo: las aceras y lo que está a su altura, [`KERB_M`].
@@ -129,6 +134,10 @@ pub enum WallKind {
     Plaster,
     DryStone,
     Fence,
+    /// De piedra sin labrar y mortero.
+    Rubble,
+    /// De bloques de marès.
+    Ashlar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -381,9 +390,11 @@ fn unpack(bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 const TREES: [Tree; 7] = [Tree::Plane, Tree::Pine, Tree::Palm, Tree::Ficus, Tree::Olive, Tree::Oak, Tree::Cypress];
 const PROPS: [Prop; 9] = [Prop::Lamp, Prop::Bench, Prop::Bin, Prop::Container, Prop::Car, Prop::CrossingSign, Prop::YieldSign, Prop::Bollard, Prop::Motorbike];
-const WALLS: [WallKind; 3] = [WallKind::Plaster, WallKind::DryStone, WallKind::Fence];
-const STYLES: [FacadeStyle; 3] = [FacadeStyle::Palma, FacadeStyle::Balcones, FacadeStyle::Moderna];
-const TONES: [FacadeTone; 5] = [FacadeTone::Sillar, FacadeTone::Crema, FacadeTone::Ocre, FacadeTone::Rosa, FacadeTone::Blanco];
+const WALLS: [WallKind; 5] = [WallKind::Plaster, WallKind::DryStone, WallKind::Fence, WallKind::Rubble, WallKind::Ashlar];
+/// El 3 es una nave, que no lleva fachada.
+const STYLES: [Option<FacadeStyle>; 5] = [Some(FacadeStyle::Palma), Some(FacadeStyle::Balcones), Some(FacadeStyle::Moderna), None, Some(FacadeStyle::Pueblo)];
+const TONES: [FacadeTone; 7] =
+    [FacadeTone::Sillar, FacadeTone::Crema, FacadeTone::Ocre, FacadeTone::Rosa, FacadeTone::Blanco, FacadeTone::Mamposteria, FacadeTone::MamposteriaGris];
 const FACES: [Faces; 3] = [Faces::Neighbour, Faces::Open, Faces::Street];
 
 fn pick<T: Copy>(list: &[T], i: u8) -> Result<T, String> {
@@ -437,7 +448,7 @@ impl Tile {
                 reference,
                 use_,
                 year,
-                style: STYLES.get(style as usize).copied(),
+                style: STYLES.get(style as usize).copied().flatten(),
                 tone,
                 open,
                 ruin: flags & 2 != 0,
@@ -538,6 +549,12 @@ impl Far {
         let heights = b.deltas(w * h)?.into_iter().map(|v| v as i16 as f32 / 10.0).collect();
         let surface = b.take(w * h)?.iter().map(|s| pick(&Surface::ALL, *s)).collect::<Result<_, _>>()?;
         Ok(Self { at, cell, size: (w, h), heights, surface })
+    }
+
+    /// Lo que cubre: x y z de una esquina y de la contraria.
+    pub fn rect(&self) -> [f32; 4] {
+        let [x, z] = self.at;
+        [x, z, x + (self.size.0 - 1) as f32 * self.cell, z + (self.size.1 - 1) as f32 * self.cell]
     }
 
     /// Altura entre los cuatro puntos de alrededor. Fuera, la del borde.
@@ -663,6 +680,8 @@ pub struct Territory {
     slots: HashMap<TileId, Slot>,
     heights: HashMap<TileId, Heights>,
     pub far: Far,
+    /// La costa y las montañas de alrededor, más allá de `far`.
+    pub horizon: Option<Far>,
     pub roads: Roads,
     pub decks: Decks,
     pub tunnels: Vec<Tunnel>,
@@ -734,8 +753,9 @@ impl Territory {
         }
         let far = Far::read(&unpack(&file("lejos.zst")?)?).map_err(wrong("lejos.zst"))?;
         let roads = Roads::read(&unpack(&file("viario.zst")?)?).map_err(wrong("viario.zst"))?;
-        // Un municipio puede no tener ni puentes ni túneles.
+        // Un municipio puede no tener ni puentes ni túneles, ni llevar lo que lo rodea.
         let has = |name: &str| root.join(name).is_file();
+        let horizon = has("horizonte.zst").then(|| Far::read(&unpack(&file("horizonte.zst")?)?).map_err(wrong("horizonte.zst"))).transpose()?;
         let decks = if has("puentes.zst") { read_decks(&unpack(&file("puentes.zst")?)?).map_err(wrong("puentes.zst"))? } else { Decks::default() };
         let tunnels = if has("tuneles.toml") {
             let text = String::from_utf8(file("tuneles.toml")?).map_err(|e| format!("territorio/tuneles.toml: {e}"))?;
@@ -743,7 +763,7 @@ impl Territory {
         } else {
             Vec::new()
         };
-        Ok(Some(Self { root: root.to_path_buf(), bases: Default::default(), slots, heights, far, roads, decks, tunnels, landmarks: HashMap::new() }))
+        Ok(Some(Self { root: root.to_path_buf(), bases: Default::default(), slots, heights, far, horizon, roads, decks, tunnels, landmarks: HashMap::new() }))
     }
 
     /// Apunta a qué altura se apoya la casa de una parcela, o la olvida.
@@ -862,7 +882,7 @@ mod tests {
     fn heights_match_the_loose_grid() {
         let cm: Vec<u16> = (0..POINTS * POINTS).map(|k| ((k * 37 % 101) + k / POINTS) as u16).collect();
         let far = Far { at: [-512.0, -512.0], cell: 512.0, size: (3, 3), heights: vec![3.0; 9], surface: vec![Surface::Grass; 9] };
-        let t = Territory { root: PathBuf::new(), decks: Default::default(), tunnels: Default::default(), landmarks: Default::default(), bases: Default::default(), slots: HashMap::new(), heights: HashMap::from([((-1, 2), Heights { base: 12.5, cm: cm.into() })]), far, roads: Roads::default() };
+        let t = Territory { root: PathBuf::new(), decks: Default::default(), tunnels: Default::default(), landmarks: Default::default(), bases: Default::default(), slots: HashMap::new(), heights: HashMap::from([((-1, 2), Heights { base: 12.5, cm: cm.into() })]), far, horizon: None, roads: Roads::default() };
         let relief = t.relief((-1, 2)).unwrap();
         for k in 0..400 {
             let (x, z) = (-256.0 + (k as f32 * 7.31) % 256.0, 512.0 + (k as f32 * 3.77) % 256.0);

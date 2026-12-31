@@ -5,6 +5,7 @@ import zlib
 import numpy as np
 import shapely
 from scipy import ndimage
+from scipy.spatial import cKDTree
 from shapely.geometry import Polygon
 
 import marco
@@ -12,8 +13,9 @@ import marco
 # Lado máximo (m) de un edificio en el que se entra. Los mayores son naves, hospitales y centros
 # comerciales: se ven y se chocan, pero no se genera su interior.
 LADO_MAX = 60.0
-PALMA, BALCONES, MODERNA, NAVE = range(4)
-SILLAR, CREMA, OCRE, ROSA, BLANCO = range(5)
+PALMA, BALCONES, MODERNA, NAVE, DE_PUEBLO = range(5)
+SILLAR, CREMA, OCRE, ROSA, BLANCO, MAMPOSTERIA, MAMPOSTERIA_GRIS = range(7)
+TONOS = {"sillar": SILLAR, "crema": CREMA, "ocre": OCRE, "rosa": ROSA, "blanco": BLANCO, "mamposteria": MAMPOSTERIA, "mamposteria_gris": MAMPOSTERIA_GRIS}
 USOS = {"residential": 1, "agriculture": 2, "industrial": 3, "retail": 4, "office": 5, "publicServices": 6}
 
 
@@ -81,10 +83,22 @@ def volumenes(partes):
     return [(n, c, Polygon(c)) for n, p in salida if (c := limpia(p)) is not None]
 
 
-def estilo(ref, uso, ano, plantas, casco):
+def de_pueblo(ref, nueva):
+    muros = marco.MUROS["new" if nueva else "old"]
+    return DE_PUEBLO, TONOS[muros[int(azar(ref, 2) * len(muros))]]
+
+
+def estilo(ref, uso, ano, plantas, casco, comercial=False, planta=0.0):
     r = azar(ref, 1)
     if uso in ("industrial", "agriculture"):
+        # En un pueblo, un almacén pequeño y las casas de una finca son de piedra, como las demás; lo otro, naves.
+        if marco.PUEBLO and (1 < plantas <= 3 or plantas == 1 and planta < (350 if ano < 1975 else 160)):
+            return de_pueblo(ref, False)
         return NAVE, (BLANCO, CREMA, OCRE)[int(r * 3)]
+    # Tiendas de pueblo: las que constan, la mitad de las de `shopping` y alguna suelta en el casco.
+    tienda = uso in ("retail", "office") or azar(ref, 3) < (0.5 if comercial else 0.06 if casco else 0.0)
+    if marco.PUEBLO and plantas <= 3 and not tienda:
+        return de_pueblo(ref, not casco and ano >= 1960)
     if casco:
         s = PALMA if ano < 1950 and plantas >= 3 and r < 0.7 else BALCONES
         return s, (SILLAR, SILLAR, OCRE, CREMA, ROSA)[int(azar(ref, 2) * 5)]
@@ -102,6 +116,7 @@ def todas(datos, zona, casco):
     caja = shapely.box(*marco.PLAZA) if marco.PLAZA else shapely.Polygon()
     # Los que tienen modelo propio cuentan en todo (su suelo, sus vecinos, las tapias), pero no se levantan.
     aparte = set(marco.DATOS.get("own_models", ()))
+    tiendas = shapely.union_all([shapely.Point(marco.al_juego(np.array([[e, n]], float))[0]).buffer(r) for e, n, r in marco.TIENDAS])
     trozos = {}
     for ref, plantas, g in datos["partes"]:
         trozos.setdefault(ref, []).append((plantas, g))
@@ -124,16 +139,17 @@ def todas(datos, zona, casco):
             if not mios or u.area < 14:
                 continue
             alto = max(n for n, _ in mios)
-            e, t = estilo(ref, c["uso"], c["ano"], alto, casco.intersects(u.centroid))
+            e, t = estilo(ref, c["uso"], c["ano"], alto, casco.intersects(u.centroid), tiendas.intersects(u.centroid), u.area)
+            if ref in marco.VISTAS:
+                e, t = DE_PUEBLO, TONOS[marco.VISTAS[ref]]
             salida.append({"ref": ref if k == 0 else f"{ref}.{k}", "uso": USOS.get(c["uso"], 0), "ano": c["ano"], "ruina": c["estado"] == "ruin",
                            "estilo": e, "tono": t, "vol": mios, "g": u, "alto": alto, "aparte": ref in aparte})
     return salida
 
 
 def parcelas(casas):
-    """Reparte los edificios en módulos de 16 m, que es con lo que el juego los distingue. Los que caen en el
-    mismo se apoyan a la misma cota, y el juego los numera al leerlos. Devuelve {módulo: [índices]}; el
-    módulo (0, 0) es el del origen del juego."""
+    """Reparte los edificios en módulos de 16 m, que es con lo que el juego los distingue; los que caen en el
+    mismo los numera al leerlos. Devuelve {módulo: [índices]}; el módulo (0, 0) es el del origen del juego."""
     salida = {}
     for i, c in enumerate(casas):
         x0, z0, x1, z1 = c["g"].bounds
@@ -145,6 +161,56 @@ def parcelas(casas):
 
 
 
+# Lo que una calle puede quedar por debajo de otra (m) para que una casa que da a las dos tenga la puerta en ella.
+MAS_BAJA = 0.8
+
+
+def puertas(casas, calles, urbano, alto):
+    """Por dónde se entra a cada casa: el centro de su pared más larga a la calle, si la tiene delante; si da a dos
+    calles a distinta altura, a la de arriba, que es lo que se hace en los pueblos en cuesta. Le pone `puerta`: (ese
+    punto, hacia fuera, el punto del eje de la calle que le queda enfrente) o None. `alto(puntos)`, el relieve."""
+    a, b, dueno = [], [], []
+    for i, c in enumerate(casas):
+        c["puerta"] = None
+        for _, v in c["vol"]:
+            a.append(v)
+            b.append(np.roll(v, -1, 0))
+            dueno.append(np.full(len(v), i))
+    calles = [c for c in calles if c.asfalto and not c.alto and not c.tunel]
+    if not a or not calles:
+        return
+    a, b, dueno = np.concatenate(a), np.concatenate(b), np.concatenate(dueno)
+    largo = np.hypot(*(b - a).T)
+    bien = largo > 2.0
+    a, b, dueno, largo = a[bien], b[bien], dueno[bien], largo[bien]
+    d = (b - a) / largo[:, None]
+    # Antihorario en (x, z): fuera queda a la derecha.
+    medio, fuera = (a + b) / 2, np.c_[d[:, 1], -d[:, 0]]
+    lineas = np.array([c.linea for c in calles])
+    ancho = np.array([max(c.izq, c.der) for c in calles])
+    pts = shapely.points(medio)
+    (k, cual), lejos = shapely.STRtree(lineas).query_nearest(pts, max_distance=20.0, return_distance=True, all_matches=False)
+    # Con más de 5 m de antepatio, la casa va con su terreno y no con la calle.
+    cerca = lejos <= ancho[cual] + 5.0
+    k, cual = k[cerca], cual[cerca]
+    eje = shapely.get_coordinates(shapely.line_interpolate_point(lineas[cual], shapely.line_locate_point(lineas[cual], pts[k])))
+    mira = ((eje - medio[k]) * fuera[k]).sum(1) > 0.7 * np.hypot(*(eje - medio[k]).T)
+    k, eje = k[mira], eje[mira]
+    if not urbano.is_empty:
+        shapely.prepare(urbano)
+        libre = ~shapely.contains_xy(urbano, *(medio[k] + fuera[k] * 3.0).T)
+        k, eje = k[libre], eje[libre]
+    if not len(k):
+        return
+    suelo = alto(eje)
+    arriba = np.full(len(casas), -np.inf)
+    np.maximum.at(arriba, dueno[k][largo[k] > 3.0], suelo[largo[k] > 3.0])
+    vale = suelo > arriba[dueno[k]] - MAS_BAJA
+    k, eje = k[vale], eje[vale]
+    for j in np.argsort(largo[k], kind="stable"):
+        casas[dueno[k[j]]]["puerta"] = (medio[k[j]], fuera[k[j]], eje[j])
+
+
 def metros_de_planta(c):
     """Alto de la planta baja y de las demás, como en `floor_heights` de city_procgen."""
     publico, viejo = c["uso"] == USOS["publicServices"], 0 < c["ano"] < 1940
@@ -152,11 +218,37 @@ def metros_de_planta(c):
     return baja, 4.5 if publico else 3.4 if viejo else 3.1
 
 
+def fallo_del_laser(casas, alto, cerca=60.0, minimo=5.0):
+    """`(x, z) -> metros` que la capa de alturas del IGN da de más en un barrio. Alrededor de es Tres Creus, en Montuïri, todas
+    las casas salen de 9 a 12 m más altas de lo que son, aunque el suelo está bien. Se nota en que les pasa a todas a la vez:
+    con una sola, es que consta mal en el Catastro."""
+    puntos, sobra = [], []
+    for c in casas:
+        baja, otra = metros_de_planta(c)
+        n, p = max(((n, Polygon(a)) for n, a in c["vol"]), key=lambda v: v[1].area)
+        if 40 < p.area < 400:
+            q = p.representative_point()
+            puntos.append((q.x, q.y))
+            sobra.append(baja + otra * (n - 1))
+    if not puntos:
+        return lambda x, z: 0.0
+    h = alto(np.array(puntos))
+    hay = h > 0
+    arbol, sobra = cKDTree(np.array(puntos)[hay]), (h - np.array(sobra))[hay]
+
+    def de_mas(x, z):
+        vecinas = sobra[arbol.query_ball_point((x, z), cerca)]
+        m = float(np.median(vecinas)) if len(vecinas) >= 6 else 0.0
+        return m if m >= minimo else 0.0
+
+    return de_mas
+
+
 def a_su_alto(casas, alto):
     """Los edificios en los que no se entra y que miden bastante más de lo que dicen sus plantas (la Catedral
     consta con una y tiene 31 m) toman la altura que midió el IGN, por cuerpos: nave, torre, pabellón…
     `alto(puntos)` da los metros sobre el suelo, o 0 donde no hay dato. Devuelve cuántos cambian."""
-    paso, cambian = 2.0, 0
+    paso, cambian, de_mas = 2.0, 0, fallo_del_laser(casas, alto)
     for c in casas:
         if c["entra"]:
             continue
@@ -172,6 +264,7 @@ def a_su_alto(casas, alto):
             gx, gz = np.meshgrid(x, z)
             dentro = shapely.contains_xy(p, gx, gz)
             h = alto(np.c_[gx.ravel(), gz.ravel()]).reshape(gx.shape)
+            h = np.maximum(h - de_mas(p.centroid.x, p.centroid.y), 0)
             hay = dentro & (h > 0)
             if hay.sum() < 0.35 * dentro.sum() or np.median(h[hay]) < baja + otra * (n - 1) + 5.0:
                 nuevo.append((n, a))

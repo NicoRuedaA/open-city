@@ -243,7 +243,7 @@ pub fn chart(tile: &city_proto::territory::Tile) -> Chart {
             S::Sand => SAND,
             S::Rail => RAIL,
             S::Pool | S::Sea => WATER,
-            S::Field | S::Scrub | S::Rock => WILD,
+            S::Field | S::Stubble | S::Pale | S::Scrub | S::Rock => WILD,
             // Las marcas de la calzada no se ven a esta escala.
             S::Paint | S::YellowPaint => continue,
         };
