@@ -9,7 +9,9 @@ use crate::driving::VehicleDamage;
 use crate::missions::Mission;
 use crate::player::{CameraMode, MainCamera};
 use crate::police::PoliceCar;
-use crate::traffic::{park_car, stock, AiCar, CarLook, CarLooks};
+use crate::roadblock::Punctured;
+use crate::shop::{fit, Parts, Tuned, MAX_PART};
+use crate::traffic::{park_car, repaint, stock, AiCar, CarLook, CarLooks};
 use avian3d::prelude::{AngularVelocity, Collider, LinearVelocity, SpatialQuery, SpatialQueryFilter};
 use car_files::cars::{Drives, PAINTS, STREET};
 use city_render::car_models::RealCar;
@@ -37,6 +39,9 @@ const SOUTH: Param = Param::needed("z", METERS, "Metros hacia el sur.");
 const UP: Param = Param::optional("y", METERS, "Altura de las ruedas (m). De serie, el suelo.");
 const YAW: Param = Param::optional("yaw", DEGREES, "Hacia dónde mira el morro (grados): 0 norte, 90 este.");
 
+const DRIVEN: Param = Param::optional("id", ID, "El de find_entities. Sin él, el que se conduce.");
+const LEVEL: Kind = Kind::Integer { min: 0, max: MAX_PART as i64 };
+
 pub(super) static TOOLS: &[Tool] = &[
     tool(
         "spawn_vehicle",
@@ -63,11 +68,41 @@ pub(super) static TOOLS: &[Tool] = &[
         Effect::Set,
         When::Playing,
         &[
-            Param::optional("id", ID, "El de find_entities. Sin él, el que se conduce."),
+            DRIVEN,
             Param::optional("health", Kind::Number { min: 0.0, max: 1.0 }, "Salud, de 0 a 1."),
             Param::optional("repair", Kind::Flag, "true: como nuevo, con la chapa lisa."),
         ],
         set_vehicle_damage,
+    ),
+    tool(
+        "set_vehicle_color",
+        "Pinta un vehículo de otro de los colores de su modelo, y se guarda con la partida. Muchos modelos solo traen uno: los de cada cual están en colors, en get_vehicle.",
+        Effect::Set,
+        When::Playing,
+        &[DRIVEN, Param::needed("color", Kind::Text { max: 20 }, "Uno de sus colors, escrito igual.")],
+        set_vehicle_color,
+    ),
+    tool(
+        "tune_vehicle",
+        "Monta en un vehículo las mejoras del taller, sin ir ni pagar. Cada una va de 0, como salió de fábrica, a 3. Lo que no se diga se queda como está.",
+        Effect::Set,
+        When::Playing,
+        &[
+            DRIVEN,
+            Param::optional("engine", LEVEL, "Motor: más empuje y punta."),
+            Param::optional("tyres", LEVEL, "Ruedas deportivas: más agarre."),
+            Param::optional("armour", LEVEL, "Blindaje: menos daño."),
+            Param::optional("nitro", LEVEL, "Nitro: dura más. Los camiones y los patinetes no llevan."),
+        ],
+        tune_vehicle,
+    ),
+    tool(
+        "set_vehicle_velocity",
+        "Pone un vehículo a una velocidad, hacia donde mira. Con 0 se para en seco, sin que cuente como un golpe. Aparcado lleva el freno puesto y se para enseguida; por encima de su punta, la va perdiendo. Lo que se lleve por delante, se lo lleva.",
+        Effect::Set,
+        When::Running,
+        &[DRIVEN, Param::needed("speed_kmh", Kind::Number { min: -60.0, max: 300.0 }, "Kilómetros por hora. Negativa, marcha atrás.")],
+        set_vehicle_velocity,
     ),
 ];
 
@@ -84,6 +119,28 @@ fn own(world: &World, e: Entity) -> Result<Entity, ToolError> {
         return Err(ToolError::new(Code::NotFound, "Eso no es un vehículo"));
     }
     Ok(e)
+}
+
+/// El de `id` o, sin él, el que se conduce. Calcinado no vale: ya no se le puede hacer nada.
+fn chosen(world: &World, args: &Args) -> Result<Entity, ToolError> {
+    let found = match args.text("id") {
+        Some(t) => entity(world, t)?,
+        None => world.get_resource::<Driving>().and_then(|d| d.0).ok_or_else(|| ToolError::new(Code::NotFound, "Vas a pie: manda el id de un vehículo"))?,
+    };
+    let car = own(world, found)?;
+    if world.get::<Wreck>(car).is_some() {
+        return Err(ToolError::new(Code::Conflict, "Está calcinado: no tiene arreglo"));
+    }
+    Ok(car)
+}
+
+/// Le pone esa velocidad sin que cuente como un golpe.
+fn push(world: &mut World, car: Entity, to: Vec3) {
+    let mut one = world.entity_mut(car);
+    one.insert((LinearVelocity(to), AngularVelocity::ZERO));
+    if let Some(mut dmg) = one.get_mut::<VehicleDamage>() {
+        dmg.pushed(to);
+    }
 }
 
 /// Mira si en `at` hay suelo de verdad y sitio para algo de `size`, sin contar `except`.
@@ -115,13 +172,13 @@ pub(super) fn put(world: &mut World, car: Entity, to: Vec3, yaw: Option<f32>) ->
     let player = me(world)?.player;
     room(world, to, dir, spec.size_m, vec![car, player])?;
     let lifted = to.y - city::ground(to);
-    let mut one = world.entity_mut(car);
-    one.insert((city::parked(to, dir, spec.rest_y_m + lifted + 0.1, city::AXLE_M), LinearVelocity::ZERO, AngularVelocity::ZERO));
+    world.entity_mut(car).insert(city::parked(to, dir, spec.rest_y_m + lifted + 0.1, city::AXLE_M));
+    push(world, car, Vec3::ZERO);
     Ok(())
 }
 
 /// Los colores que puede llevar: los de su ficha o, si no trae, los de la calle.
-fn colors(car: Option<&RealCar>) -> Vec<&str> {
+pub(super) fn colors(car: Option<&RealCar>) -> Vec<&str> {
     match car {
         Some(c) if !c.0.file.paints.is_empty() => c.0.file.paints.iter().map(String::as_str).collect(),
         _ => PAINTS.iter().map(|p| p.0).collect(),
@@ -273,14 +330,7 @@ fn set_vehicle_damage(world: &mut World, args: &Args) -> Result<Step, ToolError>
     if repair == health.is_some() {
         return Err(ToolError::new(Code::InvalidParams, "Manda «health» o «repair: true», uno de los dos"));
     }
-    let found = match args.text("id") {
-        Some(t) => entity(world, t)?,
-        None => world.get_resource::<Driving>().and_then(|d| d.0).ok_or_else(|| ToolError::new(Code::NotFound, "Vas a pie: manda el id de un vehículo"))?,
-    };
-    let car = own(world, found)?;
-    if world.get::<Wreck>(car).is_some() {
-        return Err(ToolError::new(Code::Conflict, "Está calcinado: no tiene arreglo"));
-    }
+    let car = chosen(world, args)?;
     let mut dmg = world.get_mut::<VehicleDamage>(car).ok_or_else(|| ToolError::new(Code::Unsupported, "Ese vehículo no se estropea"))?;
     let goal = health.unwrap_or(1.0);
     if repair || goal > dmg.health {
@@ -296,6 +346,74 @@ fn set_vehicle_damage(world: &mut World, args: &Args) -> Result<Step, ToolError>
     }
     let data = super::read::vehicle(world, car, true).unwrap_or(Value::Null);
     Ok(Success::new(data, if repair { "Como nuevo" } else { "Hecho" }).into())
+}
+
+fn set_vehicle_color(world: &mut World, args: &Args) -> Result<Step, ToolError> {
+    let car = chosen(world, args)?;
+    if !world.contains_resource::<CarLooks>() {
+        return Err(missing("modelos de vehículo"));
+    }
+    let wanted = args.text("color").unwrap_or_default().trim();
+    let list = colors(world.get::<RealCar>(car));
+    let Some(color) = list.iter().position(|c| *c == wanted) else {
+        return Err(ToolError::new(Code::Unsupported, "Ese modelo no viene en ese color").with(json!({ "colors": list })));
+    };
+    if !now(world, (move || (car, color)).pipe(repaint))? {
+        return Err(ToolError::new(Code::Unsupported, "A ese vehículo no se le puede cambiar el color"));
+    }
+    let data = super::read::vehicle(world, car, true).unwrap_or(Value::Null);
+    Ok(Success::new(data, "Pintado").into())
+}
+
+/// Las mejoras que lleva, como se piden en `tune_vehicle`.
+pub(super) fn upgrades(world: &World, car: Entity) -> Option<Value> {
+    let Parts { engine, tyres, armour, nitro } = tuned(world, car)?.parts;
+    Some(json!({ "engine": engine, "tyres": tyres, "armour": armour, "nitro": nitro }))
+}
+
+fn tuned(world: &World, car: Entity) -> Option<Tuned> {
+    world.get::<VehicleSpec>(car).map(|spec| Tuned::of(spec, world.get::<Punctured>(car), world.get::<Tuned>(car)))
+}
+
+fn tune_vehicle(world: &mut World, args: &Args) -> Result<Step, ToolError> {
+    let car = chosen(world, args)?;
+    let level = |name: &str| args.integer(name).map(|n| n as u8);
+    let (engine, tyres, armour, nitro) = (level("engine"), level("tyres"), level("armour"), level("nitro"));
+    if [engine, tyres, armour, nitro].iter().all(Option::is_none) {
+        return Err(ToolError::new(Code::InvalidParams, "Falta «engine», «tyres», «armour» o «nitro»"));
+    }
+    let mut t = tuned(world, car).ok_or_else(|| ToolError::new(Code::Unsupported, "Ese vehículo no admite mejoras"))?;
+    if nitro.is_some_and(|n| n > 0) && t.stock.nitro.1 <= 0.0 {
+        return Err(ToolError::new(Code::Unsupported, "Ese vehículo no lleva nitro"));
+    }
+    let old = t.parts;
+    t.parts = Parts { engine: engine.unwrap_or(old.engine), tyres: tyres.unwrap_or(old.tyres), armour: armour.unwrap_or(old.armour), nitro: nitro.unwrap_or(old.nitro) };
+    let done = now(world, move |mut commands: Commands, mut cars: Query<(&mut VehicleSpec, &mut VehicleDamage, Has<Punctured>)>| {
+        cars.get_mut(car).map(|(mut spec, mut dmg, flat)| fit(&mut commands, car, t, &mut spec, &mut dmg, flat)).is_ok()
+    })?;
+    if !done {
+        return Err(ToolError::new(Code::Unsupported, "Ese vehículo no admite mejoras"));
+    }
+    let data = super::read::vehicle(world, car, true).unwrap_or(Value::Null);
+    Ok(Success::new(data, "Mejoras montadas").into())
+}
+
+fn set_vehicle_velocity(world: &mut World, args: &Args) -> Result<Step, ToolError> {
+    let car = chosen(world, args)?;
+    let goal = args.number("speed_kmh").unwrap_or_default() / 3.6;
+    let nose = world.get::<Transform>(car).map_or(Vec3::NEG_Z, |t| t.rotation * Vec3::NEG_Z);
+    push(world, car, nose * goal);
+    let mut frames = 0;
+    Ok(Step::Wait(Box::new(move |world| {
+        frames += 1;
+        // Se cuenta la que lleva de verdad, cuando la física ya ha pasado por él.
+        let speed = world.get::<Vehicle>(car).map(|v| v.speed_ms);
+        if speed.is_some_and(|s| (s - goal).abs() > 1.0 + goal.abs() * 0.1) && frames < FRAMES {
+            return None;
+        }
+        let data = super::read::vehicle(world, car, true).ok_or_else(|| ToolError::new(Code::NotFound, "El vehículo ya no está"));
+        Some(data.map(|d| Success::new(d, "Hecho")))
+    })))
 }
 
 #[cfg(test)]

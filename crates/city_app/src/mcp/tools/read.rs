@@ -302,6 +302,8 @@ pub(super) fn vehicle(world: &World, e: Entity, full: bool) -> Option<Value> {
     if full {
         v["model"] = real.map(|r| r.name()).into();
         v["paint"] = one.get::<CarLook>().map(|l| super::vehicles::color_name(real, l.color)).into();
+        v["colors"] = one.get::<CarLook>().map(|_| super::vehicles::colors(real)).into();
+        v["upgrades"] = body.and_then(|_| super::vehicles::upgrades(world, e)).into();
         v["stealable"] = traffic.map(|t| t.stealable).into();
         v["spawned_by_mcp"] = one.contains::<super::vehicles::Spawned>().into();
         if let Some(b) = body {
