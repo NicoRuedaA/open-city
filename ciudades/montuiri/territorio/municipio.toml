@@ -1,0 +1,38 @@
+# Lo que cambia en Montuïri al jugar con todo su término municipal. Las teselas (`*.pal`, `*.zst`) las escribe
+# tools/ciudades/municipio/genera.py; este fichero, a mano.
+
+# Coches que circulan y gente que pasea alrededor de quien juega: es un pueblo.
+cars = 28
+people = 18
+
+# Las plazas y calles de piedra son de losas claras, en hiladas.
+pale_slabs = true
+
+# No tiene costa: el punto más bajo del término pasa de 90 m.
+[sea]
+level = -0.2
+
+# El Molinar, la plaça Vella, el molino des Fraret, el cementerio, es Revolt, Son Fornés y la ermita.
+[[place]]
+icon = "monumento"
+at = [116.0, 494.7]
+
+[[place]]
+icon = "monumento"
+at = [268.0, -33.0]
+
+[[place]]
+icon = "monumento"
+at = [605.0, -331.0]
+
+[[place]]
+icon = "monumento"
+at = [-799.0, 578.0]
+
+[[place]]
+icon = "monumento"
+at = [-1137.0, -1721.0]
+
+[[place]]
+icon = "monumento"
+at = [2390.0, 620.0]

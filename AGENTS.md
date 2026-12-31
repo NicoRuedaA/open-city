@@ -32,6 +32,8 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 | :--- | :--- | :--- |
 | Palma | [palma.md](docs/aprendizaje/palma.md) | Hacer una ciudad desde cero |
 | Manacor | [manacor.md](docs/aprendizaje/manacor.md) | Hacer un municipio entero con los programas que ya hay |
+| Algaida | [algaida.md](docs/aprendizaje/algaida.md) | Hacer un pueblo, con varios monumentos modelados |
+| Montuïri | [montuiri.md](docs/aprendizaje/montuiri.md) | Dar al campo su color, medir un edificio con fotos y corregir el relieve |
 | Murcia | [murcia.md](docs/aprendizaje/murcia.md) | Traer una ciudad de otro juego |
 | Santander | [santander.md](docs/aprendizaje/santander.md) | Traer una ciudad hecha de datos |
 

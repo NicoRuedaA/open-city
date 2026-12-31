@@ -1,0 +1,25 @@
+# Los sitios con modelo propio: su referencia catastral, el punto del juego en el que se pone el modelo y hacia dónde
+# mira su eje, en grados del este hacia el sur. Sin `turn`, el del lado largo del edificio; sin `ref`, lo que el Catastro no
+# da por edificio.
+# Con esto, tools/ciudades/plantas.py escribe `plantas.json`.
+esglesia = { ref = "8500006DD9880S", at = [137.0, 135.0], turn = -54.6 }
+ajuntament = { ref = "8600701DD9880S", at = [169.6, 160.4], turn = -56.86 }
+donya_maria = { ref = "8702703DD9880S", at = [265.8, -31.8] }
+tres_creus = { ref = "8598017DD9789N", at = [76.8, 359.4] }
+can_nofre = { ref = "8597035DD9789N", at = [116.0, 494.7] }
+molinar_39 = { ref = "8597037DD9789N", at = [120.6, 516.7] }
+can_ferrando = { ref = "8595303DD9789N", at = [117.3, 572.0], turn = 0 }
+molinar_sud = { ref = "8595305DD9789N", at = [113.2, 631.1], turn = 0 }
+molinar_ultim = { ref = "07038A00100034", at = [111.7, 689.8] }
+molinar_744 = { at = [134.0, 744.0], turn = 0 }
+molinar_774 = { at = [133.0, 774.0], turn = 0 }
+gospet = { ref = "07038A00500059", at = [-391.5, 23.7] }
+fraret = { at = [605.0, -331.0], turn = 0 }
+velar = { at = [672.0, -231.0], turn = 0 }
+fornes = { at = [-1117.0, -1706.0], turn = 0 }
+ermita = { ref = "07038A01000383", at = [2389.0, 620.5], turn = -19.0 }
+hostatgeria = { ref = "07038A01000384", at = [2389.0, 620.5], turn = -19.0 }
+esports = { at = [-647.2, 584.4], turn = 57.7 }
+penya = { at = [30.3, 214.7], turn = 50.1 }
+creu = { at = [425.4, -77.8], turn = 0 }
+cementeri = { at = [750.0, 300.0], turn = -32.4 }

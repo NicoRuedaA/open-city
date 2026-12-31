@@ -1,0 +1,128 @@
+# Montuïri: todo su término municipal, de los datos oficiales (territorio/), con los monumentos en modelo propio.
+# No hay nada dibujado a mano: los distritos van encima del municipio y solo sirven para colocar cosas.
+# Cómo se escribe este fichero: docs/CIUDADES.md. Cómo se rehace la ciudad: tools/ciudades/montuiri/LEEME.md.
+
+format = 1
+name = "Montuïri"
+description = "Todo el término municipal, en el centro de Mallorca: el pueblo en lo alto de su cerro, con la parroquia sobre es Graons y la hilera de molinos, el poblado talayótico de Son Fornés y la ermita del Puig de Sant Miquel."
+authors = ["Proyecto Open City"]
+license = "CC-BY-4.0"
+provenance = "Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN"
+
+# En la plaça Major, delante de la escalinata y de la parroquia.
+[start]
+at = [147.3, 147.2]
+look_at = [133.5, 139.9]
+
+# Al lado, donde la calle Major sale de la plaza hacia el Molinar.
+[car]
+at = [133.4, 166.8]
+towards = [127.6, 174.9]
+
+# El centro: la parroquia de Sant Bartomeu con es Graons, el Ayuntamiento y la plaça Major.
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 0
+
+# La plaça Vella, con Ca Dona Maria Ferrando, y la cruz de Son Rafel Mas.
+[[district]]
+at = [1, -1]
+kind = "free"
+cars = 0
+
+# El lado de poniente de la plaça Vella.
+[[district]]
+at = [0, -1]
+kind = "free"
+cars = 0
+
+# La entrada de levante: el taller y la contrarreloj, en la avenida des Dau.
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 0
+
+# El Molinar: los molinos de es Tres Creus y de Can Nofre.
+[[district]]
+at = [0, 1]
+kind = "free"
+cars = 0
+
+# El Molinar: los molinos del sur.
+[[district]]
+at = [0, 2]
+kind = "free"
+cars = 0
+
+# El molino des Fraret.
+[[district]]
+at = [2, -2]
+kind = "free"
+cars = 0
+
+# La torre del molino des Velar.
+[[district]]
+at = [2, -1]
+kind = "free"
+cars = 0
+
+# El cementerio.
+[[district]]
+at = [2, 1]
+kind = "free"
+cars = 0
+
+# El molino d'en Gospet.
+[[district]]
+at = [-2, 0]
+kind = "free"
+cars = 0
+
+# El polideportivo.
+[[district]]
+at = [-3, 2]
+kind = "free"
+cars = 0
+
+# El último molino del Molinar.
+[[district]]
+at = [0, 3]
+kind = "free"
+cars = 0
+
+# El poblado talayótico de Son Fornés.
+[[district]]
+at = [-5, -7]
+kind = "free"
+cars = 0
+
+# La ermita del Puig de Sant Miquel.
+[[district]]
+at = [9, 2]
+kind = "free"
+cars = 0
+
+[shops]
+garage = [322.0, 131.0]
+guns = [246.0, 13.0]
+
+# El quiosco de la plaça Major: se leen los periódicos de prensa/.
+[[store]]
+name = "Quiosc de sa Plaça"
+at = [108.0, 150.6]
+towards = [113.4, 154.4]
+press = true
+
+[jobs]
+delivery = [128.4, 173.0]
+survive = [247.0, -30.0]
+
+# Una vuelta a la manzana de la avenida des Dau, la única con calles anchas a los cuatro lados.
+[jobs.race]
+at = [372.0, 61.5]
+lap = [[385.0, 43.0], [410.0, 60.0], [435.0, 77.0], [417.5, 102.0], [400.0, 127.0], [375.0, 110.0], [350.0, 93.0], [367.5, 68.0]]
+
+[[place]]
+icon = "monumento"
+at = [128.0, 128.0]
