@@ -158,17 +158,25 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
 
 /// Los modelos de un distrito llegan en plena partida: decenas de megas que no caben en un fotograma. El tope
 /// va por tiempo y no por fotograma: si no, en un ordenador lento la ciudad tardaría además más en llegar.
-/// Al arrancar no hay tope. Así llega antes lo primero que se ve y, sobre todo, Bevy da por subida desde el
-/// primer fotograma su textura de ruido: si se queda en la cola, el juego se cierra.
+/// El primer fotograma va sin límite. Bevy necesita entonces su textura de ruido y se cierra si queda en cola.
 fn ration_uploads(mut budget: ResMut<RenderAssetBytesPerFrame>, time: Res<Time<Real>>, mut frame: Local<u32>) {
     *frame = frame.saturating_add(1);
-    let start = *frame <= FREE_FRAMES || time.elapsed_secs() < FREE_S;
-    budget.max_bytes = (!start).then(|| upload_bytes(time.delta_secs(), city_proto::data::loading().upload.mb_per_s));
+    budget.max_bytes = upload_limit(*frame, time.elapsed_secs(), time.delta_secs(), city_proto::data::loading().upload.mb_per_s);
 }
 
-/// Fotogramas y segundos del principio en los que se sube todo lo que haya.
-const FREE_FRAMES: u32 = 10;
-const FREE_S: f32 = 15.0;
+fn upload_limit(frame: u32, elapsed: f32, dt: f32, mb_per_s: f32) -> Option<usize> {
+    if cfg!(target_os = "macos") {
+        // Metal compila los shaders de forma síncrona. Evita que un fotograma largo
+        // autorice una subida grande justo en el siguiente. Con 720 MiB/s se empieza
+        // con 12 MiB y el techo sube hasta los 72 MiB habituales en doce fotogramas.
+        if frame <= 1 {
+            return None;
+        }
+        let ceiling = frame as f32 / 120.0;
+        return Some(upload_bytes(dt.min(ceiling), mb_per_s));
+    }
+    (frame > 10 && elapsed >= 15.0).then(|| upload_bytes(dt, mb_per_s))
+}
 
 /// Lo que se sube a la gráfica en un fotograma que sigue a otro de `dt` segundos, como mucho y sin partir una
 /// malla. Tras un parón no se sube de golpe lo de todo el parón.
@@ -198,6 +206,21 @@ pub fn spawn_raised(commands: &mut Commands, raised: Vec<(Vec3, Vec3, Quat)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upload_start_keeps_the_noise_texture_and_limits_stalls() {
+        let limit = |frame, seconds| upload_limit(frame, seconds, 0.5, 720.0);
+        assert_eq!(limit(1, 0.0), None);
+        if cfg!(target_os = "macos") {
+            assert_eq!(limit(2, 0.5), Some(upload_bytes(1.0 / 60.0, 720.0)));
+            assert_eq!(limit(6, 1.0), Some(upload_bytes(1.0 / 20.0, 720.0)));
+            assert_eq!(limit(12, 2.0), Some(upload_bytes(0.5, 720.0)));
+        } else {
+            assert_eq!(limit(10, 16.0), None);
+            assert_eq!(limit(11, 14.0), None);
+        }
+        assert_eq!(limit(100, 16.0), Some(upload_bytes(0.5, 720.0)));
+    }
 
     /// Lo que tarda en llegar un distrito no depende de lo rápido que vaya el ordenador.
     #[test]
