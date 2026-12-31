@@ -29,6 +29,13 @@ cars = 0
 garage = [119.0, 163.0]
 guns = [165.0, 66.0]
 
+# Quiosco de prensa de la Plaça de Weyler (detrás de la cabecera de los Dolors): se leen los periódicos de prensa/.
+[[store]]
+name = "Quiosc de sa Plaça"
+at = [95.0, 134.0]
+towards = [90.0, 138.0]
+press = true
+
 [jobs]
 delivery = [99.0, 104.0]
 survive = [150.0, 215.0]

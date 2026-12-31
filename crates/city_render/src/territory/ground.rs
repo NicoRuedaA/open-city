@@ -215,8 +215,248 @@ pub fn ground(tile: &Tile, origin: Vec2, slope: &Slope, close: bool) -> Vec<Laye
             let up = |p: &[f32; 2], y: f32| bevy::math::Vec3::new(p[0], slope.height(p[0], p[1]) + y, p[1]);
             b.face(&[up(p, -0.05), up(q, -0.05), up(q, KERB_M), up(p, KERB_M)], [0.92, 0.92, 0.90, 1.0]);
         }
+        wear_and_pits(&mut out, tile, origin, slope);
     }
     out.finish()
+}
+
+/// Rejilla rápida de triángulos de unas superficies de la tesela (16 × 16 celdas de 16 m).
+struct SurfaceGrid {
+    tris: Vec<[Vec2; 3]>,
+    cells: Vec<Vec<usize>>,
+}
+
+impl SurfaceGrid {
+    const N: usize = 16;
+    const CELL: f32 = TILE_M / Self::N as f32;
+
+    fn of(tile: &Tile, keep: impl Fn(Surface) -> bool) -> Self {
+        let mut tris = Vec::new();
+        let mut cells = vec![Vec::new(); Self::N * Self::N];
+        for patch in tile.patches.iter().filter(|p| keep(p.surface)) {
+            for t in patch.triangles.chunks_exact(3) {
+                let tri = [t[0], t[1], t[2]].map(|i| Vec2::from(patch.points[i as usize]));
+                if (tri[1] - tri[0]).perp_dot(tri[2] - tri[0]).abs() < 1e-4 {
+                    continue;
+                }
+                let idx = tris.len();
+                tris.push(tri);
+                let (lo, hi) = tri.iter().fold((Vec2::MAX, Vec2::MIN), |(a, b), p| (a.min(*p), b.max(*p)));
+                let (x0, x1) = (((lo.x / Self::CELL).floor() as i32).clamp(0, Self::N as i32 - 1), ((hi.x / Self::CELL).floor() as i32).clamp(0, Self::N as i32 - 1));
+                let (z0, z1) = (((lo.y / Self::CELL).floor() as i32).clamp(0, Self::N as i32 - 1), ((hi.y / Self::CELL).floor() as i32).clamp(0, Self::N as i32 - 1));
+                for z in z0..=z1 {
+                    for x in x0..=x1 {
+                        cells[z as usize * Self::N + x as usize].push(idx);
+                    }
+                }
+            }
+        }
+        Self { tris, cells }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.tris.is_empty()
+    }
+
+    fn contains(&self, p: Vec2) -> bool {
+        if p.x < 0.0 || p.y < 0.0 || p.x >= TILE_M || p.y >= TILE_M {
+            return false;
+        }
+        let (x, z) = ((p.x / Self::CELL) as usize, (p.y / Self::CELL) as usize);
+        self.cells[z * Self::N + x].iter().any(|&i| {
+            let [a, b, c] = self.tris[i];
+            let s1 = (b - a).perp_dot(p - a);
+            let s2 = (c - b).perp_dot(p - b);
+            let s3 = (a - c).perp_dot(p - c);
+            (s1 >= -1e-4 && s2 >= -1e-4 && s3 >= -1e-4) || (s1 <= 1e-4 && s2 <= 1e-4 && s3 <= 1e-4)
+        })
+    }
+
+    fn fits(&self, c: Vec2, dir: Vec2, half_l: f32, half_w: f32) -> bool {
+        let (f, r) = (dir * half_l, Vec2::new(-dir.y, dir.x) * half_w);
+        self.contains(c) && self.contains(c - f - r) && self.contains(c - f + r) && self.contains(c + f + r) && self.contains(c + f - r)
+    }
+}
+
+/// Rectángulo tendido sobre el relieve, mirando hacia arriba, con UV propias o en metros de mundo.
+#[allow(clippy::too_many_arguments)]
+fn stamp(b: &mut Buffer, slope: &Slope, origin: Vec2, center: Vec2, dir: Vec2, len: f32, width: f32, lift: f32, uv_rect: Option<(Vec2, Vec2)>, col: [f32; 4]) {
+    let (f, r) = (dir * (len * 0.5), Vec2::new(-dir.y, dir.x) * (width * 0.5));
+    let sub = if len.max(width) > 2.4 { 2usize } else { 1 };
+    let first = b.pos.len() as u32;
+    let stride = (sub + 1) as u32;
+    for iz in 0..=sub {
+        let vz = iz as f32 / sub as f32;
+        for ix in 0..=sub {
+            let ux = ix as f32 / sub as f32;
+            let p = center + f * (ux * 2.0 - 1.0) + r * (vz * 2.0 - 1.0);
+            let clamped = p.clamp(Vec2::ZERO, Vec2::splat(TILE_M));
+            let n = slope.normal(clamped.x, clamped.y);
+            let along = bevy::math::Vec3::new(n[1], -n[0], 0.0).normalize_or(bevy::math::Vec3::X);
+            let uv = match uv_rect {
+                Some((u0, size)) => [u0.x + ux * size.x, u0.y + (1.0 - vz) * size.y],
+                None => [origin.x + clamped.x, origin.y + clamped.y],
+            };
+            b.vertex([clamped.x, slope.height(clamped.x, clamped.y) + lift, clamped.y], n, uv, [along.x, along.y, along.z, 1.0], col);
+        }
+    }
+    for iz in 0..sub as u32 {
+        for ix in 0..sub as u32 {
+            let a = first + iz * stride + ix;
+            let b0 = a + stride;
+            let c0 = b0 + 1;
+            let d = a + 1;
+            b.idx.extend([a, b0, c0, a, c0, d]);
+        }
+    }
+}
+
+/// Sub-cuadro de la hoja 4×4 `suciedad_albedo`: (fila, primera columna, cuántas variantes).
+fn stain_uv(row: usize, first: usize, count: usize, k: usize) -> (Vec2, Vec2) {
+    (Vec2::new((first + k % count) as f32 * 0.25, row as f32 * 0.25), Vec2::splat(0.25))
+}
+
+fn cell_seed(origin: Vec2, gx: i32, gz: i32, tag: u64) -> u64 {
+    let wx = (origin.x as i64 + gx as i64 * 16) as u64;
+    let wz = (origin.y as i64 + gz as i64 * 16) as u64;
+    wx.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ wz.wrapping_mul(0xbf58_476d_1ce4_e5b9) ^ tag
+}
+
+/// Desgaste del pavimento (parches de asfalto, tapas de registro, manchas de aceite/grietas/humedad/hojas)
+/// y alcorques de los árboles urbanos sobre acera o losas.
+fn wear_and_pits(out: &mut Layers, tile: &Tile, origin: Vec2, slope: &Slope) {
+    const NONE: [f32; 4] = [1.0; 4];
+    let road = SurfaceGrid::of(tile, |s| s == Surface::Road);
+    let walk = SurfaceGrid::of(tile, |s| matches!(s, Surface::Sidewalk | Surface::Flagstone | Surface::Kerb));
+
+    if !road.is_empty() {
+        // Rejilla de 9 m en la calzada: remiendos, tapas de alcantarilla y manchas de aceite o grietas.
+        const STEP: f32 = 9.0;
+        let count = (TILE_M / STEP) as i32;
+        for gz in 0..count {
+            for gx in 0..count {
+                let s = cell_seed(origin, gx, gz, 0x524F_4144);
+                let c = Vec2::new((gx as f32 + 0.2 + 0.6 * chance(s, 1)) * STEP, (gz as f32 + 0.2 + 0.6 * chance(s, 2)) * STEP);
+                if !road.contains(c) {
+                    continue;
+                }
+                let dir = Vec2::from_angle(chance(s, 3) * std::f32::consts::TAU);
+                let pick = chance(s, 4);
+                if pick < 0.28 {
+                    let (len, w) = (1.8 + chance(s, 5) * 2.4, 0.85 + chance(s, 6) * 0.75);
+                    if road.fits(c, dir, len * 0.5, w * 0.5) {
+                        let skin = if chance(s, 7) < 0.55 { Skin::RoadPatchDark } else { Skin::RoadPatchLight };
+                        stamp(out.of(skin), slope, origin, c, dir, len, w, 0.008 + 0.001 * chance(s, 8), None, NONE);
+                    }
+                } else if pick < 0.42 {
+                    if road.fits(c, dir, 0.42, 0.42) {
+                        stamp(out.of(Skin::Cover), slope, origin, c, dir, 0.68, 0.68, 0.013, Some((Vec2::ZERO, Vec2::ONE)), NONE);
+                    }
+                } else if pick < 0.74 {
+                    let (size, uv) = if chance(s, 9) < 0.62 {
+                        (1.0 + chance(s, 10) * 1.1, stain_uv(0, 0, 4, (s >> 8) as usize))
+                    } else {
+                        (1.6 + chance(s, 10) * 1.0, stain_uv(1, 0, 4, (s >> 8) as usize))
+                    };
+                    if road.fits(c, dir, size * 0.45, size * 0.45) {
+                        stamp(out.of(Skin::Grime), slope, origin, c, dir, size, size, 0.018, Some(uv), NONE);
+                    }
+                }
+            }
+        }
+    }
+
+    if !walk.is_empty() {
+        // Suciedad sutil en aceras y plazas: cercos de humedad, chicles y grietas finas.
+        const STEP: f32 = 11.0;
+        let count = (TILE_M / STEP) as i32;
+        for gz in 0..count {
+            for gx in 0..count {
+                let s = cell_seed(origin, gx, gz, 0x5741_4C4B);
+                if chance(s, 0) > 0.28 {
+                    continue;
+                }
+                let c = Vec2::new((gx as f32 + 0.2 + 0.6 * chance(s, 1)) * STEP, (gz as f32 + 0.2 + 0.6 * chance(s, 2)) * STEP);
+                let dir = Vec2::from_angle(chance(s, 3) * std::f32::consts::TAU);
+                let p = chance(s, 4);
+                let (size, uv) = if p < 0.40 {
+                    (1.5 + chance(s, 5) * 1.5, stain_uv(2, 2, 2, (s >> 4) as usize))
+                } else if p < 0.72 {
+                    (1.3 + chance(s, 5) * 0.9, stain_uv(2, 0, 2, (s >> 4) as usize))
+                } else {
+                    (1.4 + chance(s, 5) * 1.0, stain_uv(1, 0, 4, (s >> 4) as usize))
+                };
+                if walk.fits(c, dir, size * 0.45, size * 0.45) {
+                    stamp(out.of(Skin::Grime), slope, origin, c, dir, size, size, KERB_M + 0.010, Some(uv), NONE);
+                }
+            }
+        }
+
+        // Alcorques de tierra y cerco metálico bajo los árboles de aceras y plazas, más hojas caídas alrededor.
+        let (soil_col, iron_col) = (linear(0.54, 0.47, 0.39), linear(0.11, 0.12, 0.12));
+        for (i, t) in tile.trees.iter().enumerate() {
+            let c = Vec2::from(t.at);
+            if !walk.contains(c) {
+                continue;
+            }
+            let dir = Vec2::from_angle(t.seed as f32 * 0.024_543_7);
+            let side = Vec2::new(-dir.y, dir.x);
+            stamp(out.of(Skin::Earth), slope, origin, c, dir, 1.18, 1.18, KERB_M + 0.012, None, soil_col);
+            // Cerco de fundición y dos barras interiores alrededor del tronco.
+            let rim = out.of(Skin::Plain);
+            for sgn in [-1.0f32, 1.0] {
+                stamp(rim, slope, origin, c + dir * (sgn * 0.62), dir, 0.10, 1.34, KERB_M + 0.017, Some((Vec2::ZERO, Vec2::ONE)), iron_col);
+                stamp(rim, slope, origin, c + side * (sgn * 0.62), dir, 1.14, 0.10, KERB_M + 0.017, Some((Vec2::ZERO, Vec2::ONE)), iron_col);
+                stamp(rim, slope, origin, c + dir * (sgn * 0.30), dir, 0.045, 1.14, KERB_M + 0.015, Some((Vec2::ZERO, Vec2::ONE)), iron_col);
+                stamp(rim, slope, origin, c + side * (sgn * 0.30), dir, 1.14, 0.045, KERB_M + 0.015, Some((Vec2::ZERO, Vec2::ONE)), iron_col);
+            }
+            // Hojas caídas al pie del árbol urbano.
+            for k in 0..2 {
+                let s = (i as u64).wrapping_mul(131) ^ (k as u64 * 97) ^ (t.seed as u64);
+                let a = Vec2::from_angle(chance(s, 1) * std::f32::consts::TAU);
+                let at = c + a * (1.1 + chance(s, 2) * 1.1);
+                let sz = 1.3 + chance(s, 3) * 0.8;
+                if walk.fits(at, a, sz * 0.4, sz * 0.4) {
+                    stamp(out.of(Skin::Grime), slope, origin, at, a, sz, sz, KERB_M + 0.013, Some(stain_uv(3, 0, 3, i + k)), NONE);
+                }
+            }
+        }
+    }
+}
+
+/// Charcos de lluvia en tramos llanos de la calzada de la tesela (en metros locales desde su esquina).
+pub fn puddles(tile: &Tile, origin: Vec2, slope: &Slope) -> Vec<(bevy::math::Vec3, bevy::math::Vec3, f32)> {
+    const STEP: f32 = 14.0;
+    const MAX_SLOPE: f32 = 0.035;
+    let road = SurfaceGrid::of(tile, |s| s == Surface::Road);
+    if road.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let count = (TILE_M / STEP) as i32;
+    for gz in 0..count {
+        for gx in 0..count {
+            let s = cell_seed(origin, gx, gz, 0x5055_4444);
+            if chance(s, 0) > 0.36 {
+                continue;
+            }
+            let c = Vec2::new((gx as f32 + 0.2 + 0.6 * chance(s, 1)) * STEP, (gz as f32 + 0.2 + 0.6 * chance(s, 2)) * STEP);
+            let dir = Vec2::from_angle(chance(s, 3) * std::f32::consts::TAU);
+            if !road.fits(c, dir, 0.9, 0.9) {
+                continue;
+            }
+            let n = slope.normal(c.x, c.y);
+            // En cuestas fuertes el agua corre y no se encharca.
+            if n[0].hypot(n[2]) >= MAX_SLOPE {
+                continue;
+            }
+            let h0 = slope.height(c.x, c.y);
+            let ahead = (c + dir * 0.5).clamp(Vec2::ZERO, Vec2::splat(TILE_M));
+            let along = bevy::math::Vec3::new(dir.x, (slope.height(ahead.x, ahead.y) - h0) * 2.0, dir.y);
+            out.push((bevy::math::Vec3::new(c.x, h0 + 0.022, c.y), along, 0.50 + 0.80 * chance(s, 4)));
+        }
+    }
+    out
 }
 
 /// Los lados de una tesela sin otra al lado, como `[dx, dz]`.
@@ -491,5 +731,34 @@ mod tests {
             assert!(normals.iter().all(|n| n[0] * side[0] as f32 + n[2] * side[1] as f32 > 0.99), "{side:?}: {:?}", normals[0]);
         }
         assert!(edges(&slope, &[]).is_none());
+    }
+
+    /// Parches, suciedad, alcorques y charcos salen mirando hacia arriba sobre su superficie.
+    #[test]
+    fn wear_pits_and_puddles_face_up_and_stay_on_their_surfaces() {
+        let flat = Relief { at: [0.0, 0.0], cell: 2.0, heights: vec![vec![5.0; 129]; 129] };
+        let slope = Slope::new(&flat, 1);
+        let mut tile = square(Surface::Road, 10.0, 120.0);
+        tile.patches.push(Patch {
+            surface: Surface::Flagstone,
+            points: vec![[130.0, 10.0], [240.0, 10.0], [240.0, 120.0], [130.0, 120.0]],
+            triangles: vec![0, 1, 2, 0, 2, 3],
+        });
+        tile.trees.push(city_proto::territory::Planted { at: [180.0, 60.0], height: 8.0, kind: city_proto::territory::Tree::Plane, seed: 5 });
+        let layers = ground(&tile, Vec2::ZERO, &slope, true);
+        let has = |skin: Skin| layers.iter().any(|l| l.skin == skin);
+        assert!(has(Skin::Grime) && has(Skin::Earth) && has(Skin::Plain));
+        assert!(has(Skin::RoadPatchDark) || has(Skin::RoadPatchLight) || has(Skin::Cover));
+        for l in layers.iter().filter(|l| matches!(l.skin, Skin::Grime | Skin::Cover | Skin::RoadPatchDark | Skin::RoadPatchLight)) {
+            let pos = l.mesh.attribute(bevy::mesh::Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+            let idx: Vec<usize> = l.mesh.indices().unwrap().iter().collect();
+            for t in idx.chunks_exact(3) {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| bevy::math::Vec3::from(pos[i]));
+                assert!((b - a).cross(c - a).y > 0.0, "{:?}: cara del revés", l.skin);
+            }
+        }
+        let spots = puddles(&tile, Vec2::ZERO, &slope);
+        assert!(!spots.is_empty());
+        assert!(spots.iter().all(|(p, _, _)| (10.0..=120.0).contains(&p.x) && (10.0..=120.0).contains(&p.z)));
     }
 }

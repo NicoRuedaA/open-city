@@ -9,10 +9,22 @@ people = 26
 [sea]
 level = -0.2
 
-# El convento de los dominicos y Porto Cristo, a 11 km.
+# El convento de los dominicos, las torres medievales y Porto Cristo, a 11 km.
 [[place]]
 icon = "monumento"
 at = [-163.0, 36.0]
+
+[[place]]
+icon = "monumento"
+at = [130.9, 58.1]
+
+[[place]]
+icon = "monumento"
+at = [749.4, 1300.6]
+
+[[place]]
+icon = "monumento"
+at = [-336.1, 401.5]
 
 [[place]]
 icon = "monumento"
@@ -32,6 +44,24 @@ name = "Claustro de Sant Vicenç Ferrer"
 references = ["7902007ED1870S"]
 style = "castle"
 storey = 5.5
+
+[[landmark]]
+name = "Torre del Palau"
+references = ["8202512ED1880S"]
+style = "palace"
+storey = 4.3
+
+[[landmark]]
+name = "Torre de ses Puntes"
+references = ["7798208ED1779N.1"]
+style = "palace"
+storey = 4.5
+
+[[landmark]]
+name = "Torre dels Enagistes (Museu d'Història)"
+references = ["8788301ED1788N.1"]
+style = "palace"
+storey = 5.0
 
 [[landmark]]
 name = "Parroquia del Carme, en Porto Cristo"

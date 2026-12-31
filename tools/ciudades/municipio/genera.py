@@ -111,6 +111,7 @@ def prepara(datos, ign_dir, trabajo):
     placas = shapely.union_all([a.placa for a in obra.altas]) if obra.altas else shapely.Polygon()
     vueltas = sup.paseos(g | {"calzada": sup.solo(shapely.union(g["calzada"], placas))})
     cosas = tesela.mobiliario(c)
+    cosas = limpia_mobiliario(cosas, g["calzada"], g["casa"], marcas)
     t = dice(f"superficies; marcas: {len(marcas)}, paseos: {len(vueltas)}, mobiliario: {len(cosas)}", t)
     # Cada casa, a su tesela: la de su módulo.
     bases, dueno = [], {}
@@ -210,19 +211,54 @@ def alturas_en(p):
     return (h[i, j] * (1 - a) + h[i, j + 1] * a) * (1 - b) + (h[i + 1, j] * (1 - a) + h[i + 1, j + 1] * a) * b
 
 
+def limpia_mobiliario(cosas, calzada, casas, marcas):
+    """Quita mobiliario de acera que cae en un cruce o dentro de una casa, y vehículos sobre un paso de peatones."""
+    if not cosas:
+        return []
+    acera = {tesela.FAROLA, tesela.BANCO, tesela.PAPELERA, tesela.BOLARDO, tesela.SENAL_PASO}
+    pts = shapely.points([(c[1], c[2]) for c in cosas])
+    en_calzada = shapely.dwithin(pts, calzada, 0.20) if not calzada.is_empty else np.zeros(len(cosas), bool)
+    en_casa = shapely.dwithin(pts, casas, 0.40) if not casas.is_empty else np.zeros(len(cosas), bool)
+    pasos = shapely.union_all([m for m in marcas if m.area > 1.2]) if marcas else shapely.Polygon()
+    en_paso = shapely.dwithin(pts, pasos, 0.5) if not pasos.is_empty else np.zeros(len(cosas), bool)
+    salida, puestos = [], {}
+    for k, c in enumerate(cosas):
+        tipo, x, z = c[0], c[1], c[2]
+        if en_casa[k]:
+            continue
+        if tipo in acera:
+            if en_calzada[k]:
+                continue
+            # Evita amontonar farolas o bancos de dos calles que se cruzan.
+            min_d = 0.65 if tipo == tesela.BOLARDO else 1.25
+            celda = (int(x // 2), int(z // 2))
+            choca = any(
+                (x - ox) ** 2 + (z - oz) ** 2 < min_d * min_d
+                for i in (-1, 0, 1)
+                for j in (-1, 0, 1)
+                for ox, oz in puestos.get((celda[0] + i, celda[1] + j), ())
+            )
+            if choca:
+                continue
+            puestos.setdefault(celda, []).append((x, z))
+        else:
+            if en_paso[k]:
+                continue
+            if tipo == tesela.CONTENEDOR and not en_calzada[k]:
+                continue
+        salida.append(c)
+    return salida
+
+
 def cotas(lista):
-    """Cota del piso bajo de cada casa: la del suelo que pisa, más el alto de la acera."""
-    hechas = {}
+    """Cota del piso bajo de cada casa: la del suelo que pisa su propia planta, más el alto de la acera."""
     for c in lista:
-        k = c["base_de"]
-        if k not in hechas:
-            g = E["bases"][k]
-            x0, z0, x1, z1 = g.bounds
-            gx, gz = np.meshgrid(np.arange(np.floor(x0 / 2) * 2, x1 + 2, 2.0), np.arange(np.floor(z0 / 2) * 2, z1 + 2, 2.0))
-            m = shapely.contains_xy(g, gx, gz)
-            p = np.c_[gx[m], gz[m]] if m.any() else np.array([[(x0 + x1) / 2, (z0 + z1) / 2]])
-            hechas[k] = float(np.percentile(alturas_en(p), 85)) + sup.ALTO_ACERA
-        c["base"] = hechas[k]
+        g = c["g"]
+        x0, z0, x1, z1 = g.bounds
+        gx, gz = np.meshgrid(np.arange(np.floor(x0 / 2) * 2, x1 + 2, 2.0), np.arange(np.floor(z0 / 2) * 2, z1 + 2, 2.0))
+        m = shapely.contains_xy(g, gx, gz)
+        p = np.c_[gx[m], gz[m]] if m.any() else np.array([[(x0 + x1) / 2, (z0 + z1) / 2]])
+        c["base"] = float(np.percentile(alturas_en(p), 75)) + sup.ALTO_ACERA
 
 
 def aristas(lista, cerca, urbano):

@@ -53,7 +53,7 @@ pub fn houses<'a>(list: impl IntoIterator<Item = &'a House>, detail: ShellDetail
 /// Zócalo: en una cuesta, lo que queda entre el piso bajo y la calle.
 fn footing(out: &mut Layers, h: &House) {
     const DEEP_M: f32 = 4.0;
-    let b = out.of(Skin::Plain);
+    let b = out.of(Skin::Facade("palma_sillar"));
     for v in &h.volumes {
         for (i, a) in v.outline.iter().enumerate() {
             if v.faces.get(i) == Some(&Faces::Neighbour) {
@@ -62,7 +62,7 @@ fn footing(out: &mut Layers, h: &House) {
             let c = v.outline[(i + 1) % v.outline.len()];
             let p = |q: [f32; 2], y: f32| Vec3::new(q[0], h.base + y, q[1]);
             // Mismo sentido que las paredes del generador: vista desde fuera.
-            b.face(&[p(*a, 0.02), p(c, 0.02), p(c, -DEEP_M), p(*a, -DEEP_M)], linear(0.62, 0.56, 0.47));
+            b.face(&[p(*a, 0.02), p(c, 0.02), p(c, -DEEP_M), p(*a, -DEEP_M)], linear(0.76, 0.72, 0.65));
         }
     }
 }
@@ -233,7 +233,7 @@ mod tests {
     fn footings_look_outwards() {
         let mut out = Layers::default();
         footing(&mut out, &house());
-        let b = &out.0[&Skin::Plain];
+        let b = &out.0[&Skin::Facade("palma_sillar")];
         for (p, n) in b.pos.iter().zip(&b.nor) {
             assert!((p[0] - 56.0) * n[0] + (p[2] - 66.0) * n[2] > 0.0, "{p:?} {n:?}");
         }

@@ -115,8 +115,9 @@ def arboles(t, capas, vegetacion):
     z = tz * TESELA + i * 2 + 0.2 + 1.6 * np.roll(ruido, 3, 0)[m:-m, m:-m][i, j]
     alto = v[m:-m, m:-m][i, j]
     p = shapely.points(x, z)
-    if t["casas"]:
-        fuera = ~shapely.dwithin(p, shapely.union_all(t["casas"]), 1.0)
+    casas_union = shapely.union_all(t["casas"]) if t["casas"] else None
+    if casas_union is not None:
+        fuera = ~shapely.dwithin(p, casas_union, 1.0)
         p, x, z, alto = p[fuera], x[fuera], z[fuera], alto[fuera]
     calle = capas.get(sup.CALZADA)
     if calle is not None and len(p):
@@ -131,10 +132,21 @@ def arboles(t, capas, vegetacion):
             x[k], z[k] = cerca[:, 0], cerca[:, 1]
             vale[k[d < 4.5]] = True
         p, x, z, alto = shapely.points(x, z)[vale], x[vale], z[vale], alto[vale]
+    # Tras apartarlos de la calzada, se vuelve a comprobar que no caigan contra una fachada ni en callejones estrechos.
+    if casas_union is not None and len(p):
+        fuera = ~shapely.dwithin(p, casas_union, 1.1)
+        p, x, z, alto = p[fuera], x[fuera], z[fuera], alto[fuera]
     clases = np.full(len(p), -1)
     for c, s in capas.items():
         if c not in (sup.PINTURA, sup.PISCINA) and len(p):
             clases[shapely.intersects(p, s)] = c
+    if casas_union is not None and len(p):
+        dist_casa = shapely.distance(p, casas_union)
+        # En calles peatonales estrechas (< 6,8 m entre fachadas) los árboles bloquean el paso; solo caben en plazas anchas.
+        cabe = np.ones(len(p), bool)
+        cabe &= ~((clases == sup.LOSAS) & (dist_casa < 3.4))
+        cabe &= ~(((clases == sup.ACERA) | (clases == sup.BORDILLO)) & (dist_casa < 1.8))
+        p, x, z, alto, clases = p[cabe], x[cabe], z[cabe], alto[cabe], clases[cabe]
     coniferas = une([s for c, s in t["cubierta"] if c in (312, 313)])
     pinar = shapely.intersects(p, coniferas) if not coniferas.is_empty and len(p) else np.zeros(len(p), bool)
     salida, puestos = [], set()
@@ -169,14 +181,27 @@ def _punto(l, s):
 
 
 def mobiliario(calles):
-    """Farolas, coches aparcados, contenedores, bancos y señales de todo el término: (tipo, x, z, rumbo, variante)."""
+    """Farolas, coches aparcados, contenedores, bancos, papeleras, bolardos y señales: (tipo, x, z, rumbo, variante)."""
     salida = []
     for c in calles:
-        if not c.asfalto or not c.urbana or not c.coches or c.alto or c.tunel:
+        if not c.asfalto or not c.urbana or c.alto or c.tunel:
             continue
         l, total = c.linea, c.linea.length
-        d0, d1 = c.para[0] + 0.8, total - c.para[1] - 0.8
         libre = c.izq + c.der
+        if not c.coches:
+            # Calles peatonales de plataforma única: papeleras arrimadas a una fachada, sin cerrar el paso.
+            if libre >= 4.2 and total > 24:
+                n = max(1, int(total // 38))
+                for k in range(n):
+                    s = (k + 0.5) * total / n
+                    p, t = _punto(l, s)
+                    r = np.array([-t[1], t[0]])
+                    lado = 1 if (k + int(suerte(c.id, "p") * 2)) % 2 else -1
+                    borde = max((c.der if lado > 0 else c.izq) - 0.55, 1.4)
+                    q = p + r * lado * borde
+                    salida.append((PAPELERA, *q, np.arctan2(-r[1] * lado, -r[0] * lado), 0))
+            continue
+        d0, d1 = c.para[0] + 0.8, total - c.para[1] - 0.8
         huecos = c.libre[0] - c.izq, c.libre[1] - c.der
         # Una farola cada 28 m, a los dos lados si la calle es ancha y si no alternando.
         n = max(1, int(total // 28))
@@ -190,41 +215,73 @@ def mobiliario(calles):
                     salida.append((FAROLA, *q, np.arctan2(-r[1] * lado, -r[0] * lado), 0))
         for k, pasa in enumerate(c.pasos):
             if pasa and (c.clase or libre > 8.5) and huecos[k] > 0.8:
-                p, t = _punto(l, c.para[0] + 0.4 if k == 0 else total - c.para[1] - 0.4)
+                s_paso = c.para[0] + 0.4 if k == 0 else total - c.para[1] - 0.4
+                p, t = _punto(l, s_paso)
                 r = np.array([-t[1], t[0]]) * (1 if k else -1)
                 q = p + r * ((c.der if k else c.izq) + 0.45)
                 salida.append((SENAL_PASO, *q, np.arctan2(-t[1], -t[0]) if k else np.arctan2(t[1], t[0]), 0))
+                # Papelera junto a algunos pasos de peatones, donde hay acera.
+                if huecos[k] > 1.25 and suerte(c.id, k, "pap") < 0.55:
+                    s_pap = min(max(s_paso + (2.4 if k == 0 else -2.4), 1.0), total - 1.0)
+                    p2, t2 = _punto(l, s_pap)
+                    r2 = np.array([-t2[1], t2[0]]) * (1 if k else -1)
+                    q2 = p2 + r2 * ((c.der if k else c.izq) + 0.55)
+                    salida.append((PAPELERA, *q2, np.arctan2(-r2[1], -r2[0]), 0))
         c.aparca = [False, False]
-        if c.forma not in ("singleCarriageway", "") or libre < 7.0:
-            continue
-        # Con menos de 9,2 m solo cabe una fila.
-        filas = (1,) if libre < 9.2 else (-1, 1)
-        for lado in filas:
-            c.aparca[lado > 0] = True
-            s, i = d0 + 2.7, 0
-            cubos = suerte(c.id, lado, "cubos")
-            while s < d1 - 2.7:
-                p, t = _punto(l, s)
-                r = np.array([-t[1], t[0]])
-                q = p + r * lado * ((c.der if lado > 0 else c.izq) - 1.02)
-                rumbo = np.arctan2(t[1] * lado, t[0] * lado)
-                u = suerte(c.id, lado, i)
-                if cubos < 0.35 and i == int(cubos * 20):
-                    for m in (-1.5, 0.0, 1.5):
-                        salida.append((CONTENEDOR, *(q + t * m), rumbo, int(m / 1.5) + 1))
-                elif u < 0.68:
-                    salida.append((COCHE, *(q + t * (u - 0.34) * 0.8), rumbo, int(suerte(c.id, lado, i, "v") * 255)))
-                elif u < 0.76:
-                    for m in (-1.4, 0.0, 1.4):
-                        salida.append((MOTO, *(q + t * m), rumbo + 1.2, int(suerte(c.id, i, m) * 255)))
-                s += 5.5
-                i += 1
-        if huecos[1] > 2.6 and total > 60:
-            for k in range(int(total // 55)):
-                p, t = _punto(l, (k + 0.35) * 55)
-                r = np.array([-t[1], t[0]])
-                q = p + r * (c.der + 0.75)
-                salida.append((BANCO if k % 3 else PAPELERA, *q, np.arctan2(r[1], r[0]), 0))
+        if c.forma in ("singleCarriageway", "") and libre >= 7.0:
+            # Con menos de 9,2 m solo cabe una fila.
+            filas = (1,) if libre < 9.2 else (-1, 1)
+            for lado in filas:
+                c.aparca[lado > 0] = True
+                s, i = d0 + 2.7, 0
+                cubos = suerte(c.id, lado, "cubos")
+                while s < d1 - 2.7:
+                    p, t = _punto(l, s)
+                    r = np.array([-t[1], t[0]])
+                    q = p + r * lado * ((c.der if lado > 0 else c.izq) - 1.02)
+                    rumbo = np.arctan2(t[1] * lado, t[0] * lado)
+                    u = suerte(c.id, lado, i)
+                    if cubos < 0.35 and i == int(cubos * 20):
+                        for m in (-1.5, 0.0, 1.5):
+                            salida.append((CONTENEDOR, *(q + t * m), rumbo, int(m / 1.5) + 1))
+                    elif u < 0.68:
+                        salida.append((COCHE, *(q + t * (u - 0.34) * 0.8), rumbo, int(suerte(c.id, lado, i, "v") * 255)))
+                    elif u < 0.76:
+                        for m in (-1.4, 0.0, 1.4):
+                            salida.append((MOTO, *(q + t * m), rumbo + 1.2, int(suerte(c.id, i, m) * 255)))
+                    s += 5.5
+                    i += 1
+        # Bancos, papeleras y bolardos según el ancho de cada acera.
+        for lado in (-1, 1):
+            h = huecos[lado > 0]
+            borde = c.der if lado > 0 else c.izq
+            if h > 2.1 and total > 24:
+                n = max(1, int(total // 34))
+                for k in range(n):
+                    s = (k + 0.35) * total / n
+                    if s < d0 + 1.5 or s > d1 - 1.5:
+                        continue
+                    p, t = _punto(l, s)
+                    r = np.array([-t[1], t[0]])
+                    q = p + r * lado * (borde + 0.78)
+                    rumbo = np.arctan2(-r[1] * lado, -r[0] * lado)
+                    salida.append((BANCO if (k + (lado > 0)) % 2 == 0 else PAPELERA, *q, rumbo, 0))
+            elif h > 1.55 and total > 26:
+                s = total * 0.5
+                if d0 + 1.5 < s < d1 - 1.5:
+                    p, t = _punto(l, s)
+                    r = np.array([-t[1], t[0]])
+                    q = p + r * lado * (borde + 0.55)
+                    salida.append((PAPELERA, *q, np.arctan2(-r[1] * lado, -r[0] * lado), 0))
+            elif 0.95 <= h <= 1.85 and libre < 8.5 and total > 20 and not c.aparca[lado > 0] and suerte(c.id, lado, "bol") < 0.38:
+                # Bolardos de fundición en aceras estrechas de casco antiguo (protegen del tráfico sin aparcamiento).
+                s = d0 + 2.4
+                while s < d1 - 2.4:
+                    p, t = _punto(l, s)
+                    r = np.array([-t[1], t[0]])
+                    q = p + r * lado * (borde + 0.28)
+                    salida.append((BOLARDO, *q, 0.0, 0))
+                    s += 2.8
     return salida
 
 

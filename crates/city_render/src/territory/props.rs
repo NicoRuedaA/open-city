@@ -74,9 +74,24 @@ pub fn prop(kind: Prop, variant: usize) -> Vec<Layer> {
             let b = out.of(Skin::Plain);
             b.tube(Vec3::ZERO, Vec3::Y * 2.85, 0.03, 0.03, 6, rgb(METAL));
             plate(b, 2.5, 0.30, 4, (0.05, 0.20, 0.52));
-            // El triángulo blanco de la S-13.
-            let (x, y) = (0.055, 2.5);
+            // El triángulo blanco de la S-13 y su pictograma negro (paso + peatón).
+            let (x, y, ink) = (0.055, 2.5, rgb((0.06, 0.06, 0.07)));
             b.face(&[Vec3::new(x, y - 0.17, 0.20), Vec3::new(x, y - 0.17, -0.20), Vec3::new(x, y + 0.18, 0.0)], linear(0.93, 0.93, 0.92));
+            let patch = |b: &mut Buffer, y0: f32, y1: f32, z0: f32, z1: f32| {
+                b.face(&[Vec3::new(x + 0.004, y + y0, z1), Vec3::new(x + 0.004, y + y0, z0), Vec3::new(x + 0.004, y + y1, z0), Vec3::new(x + 0.004, y + y1, z1)], ink);
+            };
+            // Bandas del paso de cebra en la base del triángulo.
+            for z in [-0.11f32, -0.04, 0.03, 0.10] {
+                patch(b, -0.155, -0.130, z - 0.022, z + 0.022);
+            }
+            // Peatón cruzando: cabeza, torso y piernas.
+            patch(b, 0.055, 0.095, -0.018, 0.018);
+            patch(b, -0.035, 0.048, -0.022, 0.024);
+            // Piernas y brazos en ángulo.
+            b.face(&[Vec3::new(x + 0.004, y - 0.125, -0.065), Vec3::new(x + 0.004, y - 0.125, -0.035), Vec3::new(x + 0.004, y - 0.030, 0.008), Vec3::new(x + 0.004, y - 0.030, -0.018)], ink);
+            b.face(&[Vec3::new(x + 0.004, y - 0.125, 0.045), Vec3::new(x + 0.004, y - 0.125, 0.072), Vec3::new(x + 0.004, y - 0.030, 0.022), Vec3::new(x + 0.004, y - 0.030, -0.004)], ink);
+            b.face(&[Vec3::new(x + 0.004, y - 0.005, -0.065), Vec3::new(x + 0.004, y - 0.022, -0.055), Vec3::new(x + 0.004, y + 0.035, -0.010), Vec3::new(x + 0.004, y + 0.045, -0.020)], ink);
+            b.face(&[Vec3::new(x + 0.004, y - 0.008, 0.058), Vec3::new(x + 0.004, y - 0.024, 0.046), Vec3::new(x + 0.004, y + 0.030, 0.012), Vec3::new(x + 0.004, y + 0.044, 0.024)], ink);
         }
         Prop::YieldSign => {
             let b = out.of(Skin::Plain);
@@ -94,15 +109,29 @@ pub fn prop(kind: Prop, variant: usize) -> Vec<Layer> {
         }
         Prop::Motorbike => {
             let c = [(0.12, 0.12, 0.13), (0.62, 0.62, 0.60), (0.42, 0.08, 0.08)][variant % 3];
-            let (black, b) = (rgb((0.05, 0.05, 0.05)), out.of(Skin::Plain));
-            for x in [-0.62, 0.66] {
-                b.tube(Vec3::new(x, 0.27, -0.06), Vec3::new(x, 0.27, 0.06), 0.27, 0.27, 12, black);
+            let (black, rim, b) = (rgb((0.05, 0.05, 0.05)), linear(0.55, 0.57, 0.60), out.of(Skin::Plain));
+            for x in [-0.62f32, 0.66] {
+                b.tube(Vec3::new(x, 0.27, -0.065), Vec3::new(x, 0.27, 0.065), 0.27, 0.27, 12, black);
+                // Flancos cerrados de la rueda y llantas por ambos lados.
+                for s in [-1.0f32, 1.0] {
+                    let disc = |r: f32, z: f32, n: usize| -> Vec<Vec3> {
+                        (0..n).map(|k| {
+                            let a = k as f32 / n as f32 * std::f32::consts::TAU * s;
+                            Vec3::new(x + r * a.cos(), 0.27 - r * a.sin(), s * z)
+                        }).collect()
+                    };
+                    b.face(&disc(0.27, 0.066, 12), black);
+                    b.face(&disc(0.165, 0.070, 10), rim);
+                }
             }
             b.block(Vec3::new(-0.32, 0.62, 0.0), Vec3::new(0.85, 0.30, 0.30), 0.0, rgb(c));
             b.block(Vec3::new(-0.28, 0.81, 0.0), Vec3::new(0.72, 0.09, 0.27), 0.0, black);
             b.block(Vec3::new(0.12, 0.33, 0.0), Vec3::new(0.50, 0.10, 0.32), 0.0, rgb(c));
             b.block(Vec3::new(0.50, 0.70, 0.0), Vec3::new(0.12, 0.72, 0.36), 0.0, rgb(c));
+            b.block(Vec3::new(0.60, 0.50, 0.0), Vec3::new(0.18, 0.08, 0.16), 0.0, rgb(c));
             b.block(Vec3::new(0.44, 1.08, 0.0), Vec3::new(0.05, 0.05, 0.66), 0.0, black);
+            b.block(Vec3::new(0.56, 0.94, 0.0), Vec3::new(0.06, 0.11, 0.16), 0.0, linear(0.88, 0.88, 0.84));
+            b.block(Vec3::new(-0.75, 0.68, 0.0), Vec3::new(0.05, 0.09, 0.16), 0.0, linear(0.45, 0.05, 0.05));
         }
         Prop::Car => car(&mut out, PAINTS[variant % PAINTS.len()]),
     }

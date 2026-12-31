@@ -106,6 +106,7 @@ struct Made {
     chunks: Vec<((i32, i32), Vec<usize>, Vec<Layer>)>,
     trees: Vec<(Planted, f32)>,
     props: Vec<(Prop, usize, Vec3, f32)>,
+    puddles: Vec<(Vec3, Vec3, f32)>,
     bodies: Vec<(Collider, Vec3)>,
     houses: Vec<Option<Collider>>,
     tile: Option<Arc<Tile>>,
@@ -131,7 +132,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
     let relief = territory.relief(id).ok_or_else(|| format!("la tesela {id:?} no tiene alturas"))?;
     let slope = Slope::new(&relief, 1);
     let height = |x: f32, z: f32| slope.height(x, z);
-    let mut out = Made { id, level, layers: Vec::new(), chunks: Vec::new(), trees: Vec::new(), props: Vec::new(), bodies: Vec::new(), houses: Vec::new(), tile: None, map: None };
+    let mut out = Made { id, level, layers: Vec::new(), chunks: Vec::new(), trees: Vec::new(), props: Vec::new(), puddles: Vec::new(), bodies: Vec::new(), houses: Vec::new(), tile: None, map: None };
     let origin = corner(id).xz();
     let ends: Vec<[i32; 2]> = ground::SIDES.into_iter().filter(|[x, z]| !territory.has((id.0 + x, id.1 + z))).collect();
     if level > Level::Far {
@@ -166,6 +167,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
                 })
                 .collect();
             out.trees = tile.trees.iter().map(|t| (*t, height(t.at[0], t.at[1]))).collect();
+            out.puddles = ground::puddles(&tile, origin, &slope);
             out.props = tile
                 .props
                 .iter()
@@ -225,16 +227,18 @@ fn solids(tile: &Tile, placed: &[(Prop, usize, Vec3, f32)], height: impl Fn(f32,
 
 type Model = Vec<(Skin, Handle<Mesh>)>;
 
-/// Mallas que comparten todos los árboles y todo el mobiliario.
+/// Mallas que comparten todos los árboles, el mobiliario y los charcos.
 #[derive(Resource)]
 struct Models {
     /// Por especie y forma: la de cerca y la ligera.
     trees: HashMap<(u8, usize), [Model; 2]>,
     props: HashMap<(Prop, usize), Model>,
+    puddles: Vec<Handle<Mesh>>,
+    water: Handle<StandardMaterial>,
 }
 
 impl Models {
-    fn new(meshes: &mut Assets<Mesh>) -> Self {
+    fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
         let mut keep = |layers: Vec<Layer>| -> Model { layers.into_iter().map(|l| (l.skin, meshes.add(l.mesh))).collect() };
         let mut grown = HashMap::new();
         for kind in trees::KINDS {
@@ -248,7 +252,8 @@ impl Models {
                 placed.insert((kind, v), keep(props::prop(kind, v)));
             }
         }
-        Self { trees: grown, props: placed }
+        let (puddles, water) = city_render::weather::puddle_assets(meshes, materials);
+        Self { trees: grown, props: placed, puddles, water }
     }
 }
 
@@ -272,6 +277,7 @@ struct Entering {
     chunks: std::vec::IntoIter<((i32, i32), Vec<usize>, Vec<Layer>)>,
     trees: std::vec::IntoIter<(Planted, f32)>,
     props: std::vec::IntoIter<(Prop, usize, Vec3, f32)>,
+    puddles: std::vec::IntoIter<(Vec3, Vec3, f32)>,
     close: Option<Close>,
 }
 
@@ -383,7 +389,7 @@ fn at_the_end() -> bevy::ecs::schedule::ScheduleConfigs<bevy::ecs::system::Sched
 fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut lawns: ResMut<Assets<LawnMaterial>>, assets: Res<AssetServer>) {
     let skins = Skins::new(&mut commands, &mut materials, &mut lawns, &assets);
     commands.insert_resource(skins);
-    commands.insert_resource(Models::new(&mut meshes));
+    commands.insert_resource(Models::new(&mut meshes, &mut materials));
     // Unas pocas luces de verdad para muchas farolas: van a las de más cerca.
     for _ in 0..LIGHTS {
         let pole = commands.spawn((Name::new("farola encendida"), LampSpot, Transform::from_xyz(0.0, -500.0, 0.0), Visibility::default())).id();
@@ -559,7 +565,8 @@ fn begin(commands: &mut Commands, mut made: Made) -> Entering {
     let chunks = std::mem::take(&mut made.chunks).into_iter();
     let trees = std::mem::take(&mut made.trees).into_iter();
     let props = std::mem::take(&mut made.props).into_iter();
-    Entering { root, close, layers, chunks, trees, props, made }
+    let puddles = std::mem::take(&mut made.puddles).into_iter();
+    Entering { root, close, layers, chunks, trees, props, puddles, made }
 }
 
 fn dress(commands: &mut Commands, meshes: &mut Assets<Mesh>, skins: &Skins, parent: Entity, layer: Layer, shadows: bool) -> usize {
@@ -597,6 +604,21 @@ fn step(e: &mut Entering, commands: &mut Commands, meshes: &mut Assets<Mesh>, sk
     if let Some((kind, variant, at, yaw)) = e.props.next() {
         place(commands, skins, models, e.root, (kind, variant, at, yaw), corner(e.made.id));
         *left = left.saturating_sub(60);
+        return false;
+    }
+    if let Some((at, along, size)) = e.puddles.next() {
+        let pick = ((at.x * 3.0 + at.z * 7.0).abs() as usize) % models.puddles.len();
+        commands.spawn((
+            Name::new("charco"),
+            city_render::weather::Puddle(size),
+            Mesh3d(models.puddles[pick].clone()),
+            MeshMaterial3d(models.water.clone()),
+            bevy::light::NotShadowCaster,
+            Transform::from_translation(at).looking_to(along, Vec3::Y).with_scale(Vec3::splat(0.001)),
+            Visibility::Hidden,
+            ChildOf(e.root),
+        ));
+        *left = left.saturating_sub(40);
         return false;
     }
     true

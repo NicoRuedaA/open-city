@@ -22,6 +22,10 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Skin {
     Road,
+    RoadPatchDark,
+    RoadPatchLight,
+    Cover,
+    Grime,
     Walk,
     Flags,
     Kerb,
@@ -41,14 +45,29 @@ pub enum Skin {
     /// Hojas: láminas recortadas.
     Leaves(&'static str),
     Bark,
+    PalmBark,
+    PalmFrond,
     Bulb,
 }
 
 impl Skin {
-    /// La pintura y los cristales van pegados a otra cosa: su sombra no se ve.
+    /// La pintura, el desgaste a ras de suelo y los cristales van pegados a otra cosa: su sombra no se ve.
     pub fn casts_shadow(self) -> bool {
-        !matches!(self, Skin::Road | Skin::Walk | Skin::Flags | Skin::Yard | Skin::Paint | Skin::YellowPaint | Skin::Pool | Skin::Bulb)
-            && !matches!(self, Skin::Facade(n) if !crate::facade_materials::casts_shadow(n))
+        !matches!(
+            self,
+            Skin::Road
+                | Skin::RoadPatchDark
+                | Skin::RoadPatchLight
+                | Skin::Cover
+                | Skin::Grime
+                | Skin::Walk
+                | Skin::Flags
+                | Skin::Yard
+                | Skin::Paint
+                | Skin::YellowPaint
+                | Skin::Pool
+                | Skin::Bulb
+        ) && !matches!(self, Skin::Facade(n) if !crate::facade_materials::casts_shadow(n))
     }
 }
 
@@ -224,8 +243,45 @@ impl Skins {
         };
         let mut plain: HashMap<Skin, StandardMaterial> = HashMap::from([
             (Skin::Road, ground("asfalto", Color::srgb(0.88, 0.88, 0.89), 0.25)),
+            (Skin::RoadPatchDark, ground("asfalto", Color::srgb(0.70, 0.70, 0.72), 0.40)),
+            (Skin::RoadPatchLight, ground("asfalto", Color::srgb(0.97, 0.96, 0.95), 0.40)),
+            (
+                Skin::Cover,
+                StandardMaterial {
+                    base_color_texture: Some(polyhaven_texture(assets, "tapa_albedo", true)),
+                    normal_map_texture: Some(polyhaven_texture(assets, "tapa_nor", false)),
+                    alpha_mode: AlphaMode::Mask(0.5),
+                    metallic: 0.5,
+                    perceptual_roughness: 0.55,
+                    ..default()
+                },
+            ),
+            (
+                Skin::Grime,
+                StandardMaterial {
+                    base_color_texture: Some(own_texture(assets, "suciedad_albedo", true)),
+                    metallic_roughness_texture: Some(own_texture(assets, "suciedad_arm", false)),
+                    perceptual_roughness: 1.0,
+                    alpha_mode: AlphaMode::Blend,
+                    ..default()
+                },
+            ),
             (Skin::Walk, ground("acera", Color::srgb(0.84, 0.83, 0.82), 0.25)),
-            (Skin::Flags, ground("losas", Color::WHITE, 1.0 / 4.8)),
+            // Losas peatonales mate en seco (piedra clara), y al llover Wettable las pule y oscurece.
+            (
+                Skin::Flags,
+                StandardMaterial {
+                    base_color: Color::srgb(1.30, 1.26, 1.18),
+                    base_color_texture: Some(polyhaven_texture(assets, "losas_albedo", true)),
+                    normal_map_texture: Some(polyhaven_texture(assets, "losas_nor", false)),
+                    occlusion_texture: Some(polyhaven_texture(assets, "losas_arm", false)),
+                    perceptual_roughness: 0.88,
+                    reflectance: 0.25,
+                    metallic: 0.0,
+                    uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(1.0 / 4.8)),
+                    ..default()
+                },
+            ),
             (Skin::Kerb, ground("acera", Color::srgb(1.0, 0.99, 0.97), 0.25)),
             (Skin::Yard, own("hormigon", Color::srgb(0.95, 0.92, 0.86), 0.25)),
             (Skin::Earth, earth()),
@@ -253,6 +309,25 @@ impl Skins {
                     ..default()
                 },
             ),
+            (
+                Skin::PalmBark,
+                StandardMaterial {
+                    base_color_texture: Some(vegetal("palmera_tronco_diff", true)),
+                    normal_map_texture: Some(vegetal("palmera_tronco_nor", false)),
+                    perceptual_roughness: 0.94,
+                    ..default()
+                },
+            ),
+            (
+                Skin::PalmFrond,
+                StandardMaterial {
+                    normal_map_texture: Some(vegetal("palmera_nor", false)),
+                    perceptual_roughness: 0.84,
+                    reflectance: 0.24,
+                    cull_mode: None,
+                    ..default()
+                },
+            ),
             (Skin::Bulb, StandardMaterial { base_color: Color::srgb(0.92, 0.92, 0.88), perceptual_roughness: 0.15, ..default() }),
         ]);
         plain.extend(FACADES.into_iter().filter_map(|n| Some((Skin::Facade(n), dressed(assets, n, Color::WHITE)?))));
@@ -262,7 +337,7 @@ impl Skins {
             (Skin::Leaves(n), leaf)
         }));
         let plain: HashMap<Skin, Handle<StandardMaterial>> = plain.into_iter().map(|(k, m)| (k, materials.add(m))).collect();
-        for skin in [Skin::Road, Skin::Walk, Skin::Flags, Skin::Kerb, Skin::Yard, Skin::Paint, Skin::YellowPaint] {
+        for skin in [Skin::Road, Skin::RoadPatchDark, Skin::RoadPatchLight, Skin::Walk, Skin::Flags, Skin::Kerb, Skin::Yard, Skin::Paint, Skin::YellowPaint] {
             crate::weather::Wettable::note(commands, &plain[&skin]);
         }
         crate::weather::note_bulb(commands, &plain[&Skin::Bulb], LinearRgba::BLACK, LinearRgba::rgb(9000.0, 6200.0, 3400.0));

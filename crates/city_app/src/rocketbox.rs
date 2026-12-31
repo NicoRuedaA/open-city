@@ -125,7 +125,8 @@ fn city_routes() -> Vec<Route> {
                 None => w.points.iter().map(|p| (p[0], p[1])).collect(),
             };
             let under = under(&crate::city::current().spans, &pts);
-            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift: 0.0, under }
+            let lift = if pts.first().is_some_and(|p| crate::city::current().in_territory(p.0, p.1)) { city_proto::territory::KERB_M } else { 0.0 };
+            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift, under }
         })
         .collect()
 }

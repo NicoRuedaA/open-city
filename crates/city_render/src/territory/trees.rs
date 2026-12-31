@@ -173,37 +173,65 @@ fn grow(kind: Tree, shape: usize, detail: Detail) -> [(Skin, Buffer); 2] {
             }
         }
     }
-    let leaves = if kind == Tree::Palm { Skin::Plain } else { Skin::Leaves(h.leaves) };
-    [(Skin::Bark, bark), (leaves, crown)]
+    let (trunk_skin, leaves_skin) = if kind == Tree::Palm { (Skin::PalmBark, Skin::PalmFrond) } else { (Skin::Bark, Skin::Leaves(h.leaves)) };
+    [(trunk_skin, bark), (leaves_skin, crown)]
 }
 
-/// Palmera: estípite y palmas arqueadas, con sus folíolos en dos tiras en uve.
+/// Palmera datilera: estípite texturizado con capitel fibroso, falda de palmas secas y frondas arqueadas
+/// con folíolos pinnados en punta (dos caras sin duplicar geometría gracias a `Skin::PalmFrond`).
 fn palm(bark: &mut Buffer, crown: &mut Buffer, top: Vec3, h: &Habit, d: &mut Dice, detail: Detail) {
-    let wood = linear(h.bark.0, h.bark.1, h.bark.2);
-    let knee = top * 0.5 + Vec3::new(d.range(-0.12, 0.12), 0.0, d.range(-0.12, 0.12));
-    let sides = match detail { Detail::Rich => 9, Detail::Light => 5, Detail::Distant => 3 };
-    bark.tube(Vec3::Y * -0.25, knee, h.trunk * 1.2, h.trunk, sides, wood);
-    bark.tube(knee, top, h.trunk, h.trunk * 1.1, sides, wood);
-    let (fronds, steps) = match detail { Detail::Rich => (30, 7), Detail::Light => (14, 3), Detail::Distant => (9, 2) };
+    // El tronco lleva su textura propia (`palmera_tronco_diff`), así que se tiñe casi en blanco.
+    let trunk = linear(0.95, 0.92, 0.88);
+    let knee = top * 0.5 + Vec3::new(d.range(-0.14, 0.14), 0.0, d.range(-0.14, 0.14));
+    let sides = match detail { Detail::Rich => 10, Detail::Light => 5, Detail::Distant => 3 };
+    bark.tube(Vec3::Y * -0.25, knee, h.trunk * 1.30, h.trunk * 0.96, sides, trunk);
+    bark.tube(knee, top - Vec3::Y * 0.45, h.trunk * 0.96, h.trunk * 1.04, sides, trunk);
+    // Ensanchamiento fibroso donde nacen las palmas.
+    if detail != Detail::Distant {
+        bark.tube(top - Vec3::Y * 0.45, top + Vec3::Y * 0.18, h.trunk * 1.04, h.trunk * 1.48, sides, linear(0.74, 0.62, 0.48));
+    }
+    let (fronds, pairs, rib_steps) = match detail {
+        Detail::Rich => (28, 14, 6),
+        Detail::Light => (14, 6, 3),
+        Detail::Distant => (9, 3, 2),
+    };
     for i in 0..fronds {
+        let f = i as f32 / fronds as f32;
         let a = i as f32 * 2.399_963;
-        // Las de fuera cuelgan y las de dentro suben.
-        let rise = 1.15 - 1.75 * i as f32 / fronds as f32;
+        // Las de abajo cuelgan (algunas secas en el borde inferior) y las del centro suben.
+        let dry = f > 0.84;
+        let rise = 1.25 - 1.95 * f;
         let out = Vec3::new(a.cos(), 0.0, a.sin());
-        let long = TALL_M * 0.30 * d.range(0.88, 1.10);
-        let rib = |t: f32| top + out * long * t * (1.0 - 0.18 * t) + Vec3::Y * long * (rise * t - 0.95 * t * t);
         let across = Vec3::new(-a.sin(), 0.0, a.cos());
-        let shade = d.range(0.75, 1.1) * if rise < -0.2 { 0.8 } else { 1.0 };
-        let col = linear(h.tint.0 * shade, h.tint.1 * shade, h.tint.2 * shade);
-        let wide = |t: f32| 0.42 * (1.0 - (2.0 * t - 0.8).powi(2) * 0.55).max(0.08);
-        for k in 0..steps {
-            let (t0, t1) = (k as f32 / steps as f32, (k + 1) as f32 / steps as f32);
+        let long = TALL_M * (if dry { 0.25 } else { 0.33 }) * d.range(0.86, 1.12);
+        let root = top - Vec3::Y * (0.28 * f);
+        let rib = |t: f32| root + out * long * t * (1.0 - 0.18 * t) + Vec3::Y * long * (rise * t - 0.98 * t * t);
+        let shade = d.range(0.78, 1.12) * (1.0 - 0.22 * f);
+        let base_rgb = if dry { (0.52, 0.43, 0.26) } else { (h.tint.0 * 0.92, h.tint.1 * 1.02, h.tint.2 * 0.92) };
+        let col = linear(base_rgb.0 * shade, base_rgb.1 * shade, base_rgb.2 * shade);
+        let stem_col = linear(base_rgb.0 * shade * 1.12, base_rgb.1 * shade * 1.08, base_rgb.2 * shade * 0.72);
+        // Raquis central fino.
+        for k in 0..rib_steps {
+            let (t0, t1) = (k as f32 / rib_steps as f32, (k + 1) as f32 / rib_steps as f32);
+            let w0 = 0.048 * (1.0 - 0.75 * t0);
+            let w1 = 0.048 * (1.0 - 0.75 * t1);
+            crown.face(&[rib(t0) - across * w0, rib(t0) + across * w0, rib(t1) + across * w1, rib(t1) - across * w1], stem_col);
+        }
+        // Folíolos pinnados en punta a ambos lados, en uve hacia arriba y ligeramente caídos en las puntas.
+        let step = 0.88 / pairs as f32;
+        for k in 0..pairs {
+            let t = 0.10 + (k as f32 + 0.5) * step;
+            let p0 = rib((t - step * 0.48).max(0.05));
+            let p1 = rib((t + step * 0.48).min(1.0));
+            let pm = rib(t);
+            let fwd = (p1 - p0).normalize_or(out);
+            let env = (1.0 - (2.0 * t - 0.85).powi(2) * 0.62).max(0.14);
+            let leaf_len = 0.56 * env * d.range(0.88, 1.12);
+            let tip_lift = leaf_len * (0.28 - 0.42 * f);
             for s in [-1.0f32, 1.0] {
-                let edge = |t: f32| rib(t) + across * s * wide(t) + Vec3::Y * wide(t) * 0.35;
-                let quad = [rib(t0), rib(t1), edge(t1), edge(t0)];
-                // Se ve por las dos caras.
-                crown.face(&quad, col);
-                crown.face(&[quad[3], quad[2], quad[1], quad[0]], [col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 1.0]);
+                let tip = pm + across * (s * leaf_len) + fwd * (leaf_len * 0.34) + Vec3::Y * tip_lift;
+                let tri = if s > 0.0 { [p0, p1, tip] } else { [p1, p0, tip] };
+                crown.face(&tri, col);
             }
         }
     }

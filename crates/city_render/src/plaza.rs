@@ -338,12 +338,15 @@ impl Builder<'_, '_, '_> {
 
     /// Lo que hay que subir algo que está en `at` para que se apoye en el suelo.
     fn lift(&self, at: Vec3) -> f32 {
-        self.rigid.unwrap_or_else(|| self.city.soil(at.x, at.z))
+        self.rigid.unwrap_or_else(|| {
+            self.city.soil(at.x, at.z) + if self.city.in_territory(at.x, at.z) { city_proto::territory::KERB_M } else { 0.0 }
+        })
     }
 
     /// Monta `f` de una pieza, a la altura del suelo en `at`.
     fn rigidly(&mut self, at: Point, f: impl FnOnce(&mut Self)) {
-        let before = self.rigid.replace(self.city.ground(at[0], at[1]));
+        let kerb = if self.city.in_territory(at[0], at[1]) { city_proto::territory::KERB_M } else { 0.0 };
+        let before = self.rigid.replace(self.city.ground(at[0], at[1]) + kerb);
         f(self);
         self.rigid = before;
     }
