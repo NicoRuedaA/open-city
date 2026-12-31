@@ -1,0 +1,14 @@
+name = "Guardia Civil cap"
+kind = "head"
+
+[wearer]
+trade = "police"
+uniform = "guardia-civil"
+
+[model]
+file = "Policia_Bruno_LOD0"
+triangles = 1500
+texture = 512
+hidden = 0.4
+take = [{ material = ["pino", "plastico"], from = ["-", 1.75, "-"] }]
+painted = [{ material = ["bordado", "hilo", "hilo2"], from = ["-", 1.75, "-"] }]

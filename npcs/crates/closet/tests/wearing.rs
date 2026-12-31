@@ -27,7 +27,11 @@ fn wearer(garment: &Garment) -> Profile {
     let sex = garment.presentation.unwrap_or(Presentation::Masculine);
     let age = garment.ages.0.max(30).min(garment.ages.1);
     let profile = (1..200).map(|seed| Profile::citizen(seed, age, sex));
-    profile.into_iter().find(|p| garment.suits(p)).unwrap()
+    let mut profile = profile.map(|own| match garment.trade {
+        0 => own,
+        trade => own.working_as(trade),
+    });
+    profile.find(|p| garment.suits(p)).unwrap()
 }
 
 fn made(figure: &Figure) -> usize {
@@ -95,6 +99,28 @@ fn minors_and_players_wear_none() {
     };
     let adult = Profile::citizen(7, 30, Presentation::Feminine);
     assert!(bodies.wearing(&faces, &adult, kit, &all).worn.is_empty());
+}
+
+#[test]
+fn a_uniform_is_only_for_its_trade() {
+    let faces = FaceGenerator::new();
+    let bodies = BodyGenerator::new(&faces);
+    let closet = closet();
+    let all = closet.garments().iter();
+    let (uniform, own): (Vec<&Garment>, Vec<&Garment>) = all.partition(|own| own.trade != 0);
+    for sex in [Presentation::Feminine, Presentation::Masculine] {
+        let citizen = Profile::citizen(7, 40, sex);
+        let officer = citizen.working_as(1);
+        assert!(uniform.iter().all(|garment| !garment.suits(&citizen)));
+        assert!(own.iter().all(|garment| !garment.suits(&officer)));
+        let whole: Vec<&Garment> = (uniform.iter().copied())
+            .filter(|garment| garment.suits(&officer))
+            .collect();
+        let figure = bodies.wearing(&faces, &officer, LOOK, &whole);
+        // Shirt, trousers, boots, belt and cap, which is the only one.
+        assert_eq!(figure.worn.len(), 5);
+        assert!(figure.face.hat.is_none());
+    }
 }
 
 #[test]
