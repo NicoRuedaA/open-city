@@ -102,7 +102,7 @@ Fuentes que engañan:
 - El bosque de cerca sigue siendo más limpio que el de verdad: no hay matas bajas entre los árboles.
 - Tras un salto de unos 10 km, el suelo sale a veces con otra textura. Es un fallo del juego, no de este mapa: está en la [hoja de ruta](../06_HOJA_DE_RUTA.md), apartado 12.
 - Los umbrales de color del campo (124 y 146) salen de las fincas de Montuïri. En otra ciudad hay que volver a mirarlos.
-- **Palma, Manacor y Algaida no usan** `field_colours`: basta con ponerlo en su `datos.toml` y rehacerlas. Al rehacer Palma o Manacor saldrán también los faroles de pared y sin pasos de cebra cruzados; no se ha hecho aquí.
+- **Palma, Manacor y Algaida no usan** `field_colours`: basta con ponerlo en su `datos.toml` y rehacerlas. Palma, además, sigue sin los faroles de pared ni el arreglo de los pasos de cebra cruzados: saldrán al rehacerla.
 - **Antes de medir la fluidez, mirar qué más corre** (`uptime`): con las pruebas de otra sesión en marcha, el pueblo bajaba de 67 a 16 imágenes por segundo.
 
 **Fluidez.** Sin ventana, en una RTX 4060, el segundo más lento a 20 m/s:

@@ -31,6 +31,7 @@ cargo comprobar manacor
 La orden lo hace todo: prepara un Python con lo que necesita, baja los datos, los lee y escribe la ciudad. Lo deja todo en `~/.cache/open-city-<ciudad>` y no vuelve a bajar lo que ya está. Con los mismos datos sale siempre lo mismo.
 
 - `--hilos` es cuántos trabajos hace a la vez. Con 6, Palma llega a ocupar 15 GB de memoria; con 4, menos, a cambio de tardar más.
+- **Si solo han cambiado los programas que dibujan** (`genera.py` y los que usa), no hace falta la orden entera. Bastan `genera.py` y los programas propios de la ciudad: `~/.cache/open-city-<ciudad>/venv/bin/python -I tools/ciudades/municipio/genera.py <ciudad> ~/.cache/open-city-<ciudad>/{datos,trabajo} ciudades/<ciudad> --hilos 6`.
 - `--repite` aprovecha la preparación y el relieve de la vez anterior. **No sirve si has cambiado `levels`, los modelos propios o algo del relieve.**
 - `--solo x0,z0,x1,z1` rehace unas pocas teselas. **Borra las demás del destino**: úsalo con `genera.py` y una copia de la ciudad. `mira.py` las dibuja desde arriba sin abrir el juego.
 
