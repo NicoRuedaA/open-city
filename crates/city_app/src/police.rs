@@ -1030,18 +1030,19 @@ fn drive_cars(
                         // Uno por cada puerta: no salen en fila india.
                         let from = door_point(t, if k % 2 == 0 { 1.0 } else { -1.0 });
                         *spawned += 1;
+                        let identity = crate::rocketbox::police_identity(*spawned, city::current().file.police.uniform(alert.0.level));
                         let mut p = Pedestrian::new(0x9_0000 ^ *spawned, Task::Search { center, radius_m: search_radius_m(alert.0.level), first: true }, POLICE_SPEED);
                         let mut e = commands.spawn((
                             Name::new(format!("policía {}", *spawned)),
                             Police { arrived: true, sees_player: false, car: Some(ce), ..default() },
-                            crate::weapon::Sidearm::new(-HALF_HEIGHT, crate::rocketbox::cast().identities[crate::rocketbox::police_identity(*spawned)].paunch),
+                            crate::weapon::Sidearm::new(-HALF_HEIGHT, crate::rocketbox::cast().identities[identity].paunch),
                             Transform::from_xyz(from[0], from[1] + HALF_HEIGHT, from[2]),
                             Visibility::Hidden,
                         ));
                         if visual.is_some() {
                             // Los policías de `assets/npcs`, por turno.
                             e.insert(crate::rocketbox::RocketboxAvatar::new(
-                                crate::rocketbox::police_identity(*spawned),
+                                identity,
                                 0x9_0000 ^ *spawned,
                                 -HALF_HEIGHT,
                                 std::f32::consts::PI,

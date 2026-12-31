@@ -114,6 +114,8 @@ enum Cmd {
 pub enum Status {
     Ok,
     Error,
+    /// Conviene mirarlo, pero el juego funciona: no cuenta como error.
+    Warning,
     NotApplicable,
 }
 
@@ -134,7 +136,7 @@ impl Report {
     }
     fn print(&self, all: bool) {
         let mut rows = self.rows.clone();
-        rows.retain(|r| all || r.2 == Status::Error);
+        rows.retain(|r| all || matches!(r.2, Status::Error | Status::Warning));
         rows.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
         let mut last = String::new();
         for (scope, check, status, msg) in rows {
@@ -145,6 +147,7 @@ impl Report {
             let tag = match status {
                 Status::Ok => "OK       ",
                 Status::Error => "ERROR    ",
+                Status::Warning => "AVISO    ",
                 Status::NotApplicable => "NO APLICA",
             };
             println!("  {check}. {tag} {msg}");
@@ -227,6 +230,7 @@ fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
         let loaded = check_parcels(dir, parcels, &budgets, &mut r);
         if *whole {
             city::check(dir, &loaded, &mut r);
+            rocketbox::check_uniforms(root, dir, &mut r);
         }
     }
     r.city.clear();

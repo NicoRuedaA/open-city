@@ -95,7 +95,8 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
    las piernas (`add_drapes`).
 6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
    `manifiesto.json`, de donde el juego saca quién hay, a qué velocidad anda y
-   corre y cuánta barriga tiene (`belly_m`), para que las armas no se le hundan.
+   corre, cuánta barriga tiene (`belly_m`), para que las armas no se le hundan, y
+   qué uniforme lleva (`uniform`). Ese nombre se pone aquí; el juego no tiene lista.
 
 ## Límites
 
