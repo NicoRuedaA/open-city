@@ -14,10 +14,12 @@ use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
 use crate::player::{MainCamera, PlayerVisualRoot};
 use crate::police::{Chase, Police, PoliceCar};
 use crate::pursuit::Escape;
+use crate::radio::Radio;
 use crate::rocketbox::RocketboxPed;
 use crate::savegame::SaveData;
 use crate::settings::Settings;
 use crate::shop::Shop;
+use crate::sound::SoundBank;
 use crate::traffic::{AiCar, CarLook, CarLooks};
 use crate::weapon::{Ammo, GripState, WeaponKind, MAX_RESERVE};
 use crate::witness::Alert;
@@ -124,6 +126,7 @@ fn get_state(world: &mut World, _: &Args) -> Result<Step, ToolError> {
         },
         "camera": camera,
         "vehicle": car,
+        "radio": radio(world),
         "district": {
             "coord": zone.map(|z| [c.zones[z].coord.x, c.zones[z].coord.z]),
             "loaded": built(world, me.at).is_ok(),
@@ -139,6 +142,23 @@ fn get_state(world: &mut World, _: &Args) -> Result<Step, ToolError> {
         data["mission"] = mission(world);
     }
     Ok(Success::new(data, format!("{}, {}", c.file.name, mode(world))).into())
+}
+
+/// La radio del coche en el que se va; a pie, nada.
+pub(super) fn radio(world: &World) -> Value {
+    let Some(r) = world.get_resource::<Radio>().filter(|r| r.car().is_some()) else { return Value::Null };
+    let playing = r.playing();
+    json!({
+        "on": playing.is_some(),
+        "station": playing.as_ref().map(|p| p.station.0),
+        "song": playing.as_ref().map(|p| json!({ "title": p.title, "artist": p.artist })),
+        "muted": world.get_resource::<SoundBank>().is_none_or(|b| b.gain() == 0.0),
+        "stations": stations(r),
+    })
+}
+
+pub(super) fn stations(r: &Radio) -> Vec<Value> {
+    r.stations().map(|(id, name)| json!({ "id": id, "name": name })).collect()
 }
 
 pub(super) fn clock(world: &World) -> Value {

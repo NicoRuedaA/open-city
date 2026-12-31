@@ -90,7 +90,7 @@ Un parámetro con `?` se puede dejar fuera. Las posiciones van en metros: `x` ha
 
 | Herramienta | Parámetros | Qué da |
 | :--- | :--- | :--- |
-| `get_state` | | Ciudad, modo, posición, rumbo, vehículo, vida, arma, dinero, hora, tiempo, estrellas, encargo y distrito |
+| `get_state` | | Ciudad, modo, posición, rumbo, vehículo, radio, vida, arma, dinero, hora, tiempo, estrellas, encargo y distrito |
 | `find_entities` | `category?`, `x?`, `z?`, `radius?`, `limit?`, `offset?` | Lo que hay cerca, de más a menos cercano. Categorías: `all`, `vehicle`, `pedestrian`, `police`, `parcel`, `job`, `door`, `shop` |
 | `get_vehicle` | `id?` | Un vehículo con detalle. Sin `id`, el que se conduce |
 | `get_weapons` | | Armas, balas y cuál va en la mano |
@@ -118,6 +118,7 @@ Un parámetro con `?` se puede dejar fuera. Las posiciones van en metros: `x` ha
 | `respawn_player` | | Vuelve a empezar, como al morir |
 | `set_quality` | `quality` | Calidad de la imagen: `baja`, `media` o `alta` |
 | `set_camera` | `yaw?`, `pitch?`, `mode?` | Orienta la cámara o la suelta (`third_person` o `free`) |
+| `set_radio` | `station?` o `next_song?` | Pone una emisora en la radio del coche, la apaga (`off`) o pasa de canción. Solo conduciendo |
 
 ### Mundo
 
@@ -257,6 +258,6 @@ No están hechas y no salen en la lista que ve el agente.
 | `fire_weapon`, `shoot_at` | El disparo sale de la mira y de la cámara. Hay que poder apuntar sin moverlas |
 | `damage_structure_at` | `explode_at` ya cubre lo principal |
 | `interact`, `open_door`, `get_shop_offers`, `buy_shop_item` | La tecla E hace cosas distintas según dónde estés, y cada una vive en su sistema |
-| `set_radio`, `set_vehicle_color`, `tune_vehicle`, `set_vehicle_velocity` | Son sencillas, pero ninguna hacía falta para lo primero |
+| `set_vehicle_color`, `tune_vehicle`, `set_vehicle_velocity` | Son sencillas, pero ninguna hacía falta para lo primero |
 | `set_tourist_mode` | Solo se elige al empezar |
 | `start_minigame`, `stop_minigame` | Cada minijuego se lleva la cámara y el teclado a su manera |
