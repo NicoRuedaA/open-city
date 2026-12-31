@@ -322,6 +322,26 @@ const CLIPS: [&str; 4] = ["idle_breathe", "walk", "run", "crouch"];
 const TRUNK: [&str; 6] = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head"];
 const LIMBS: [&str; 8] = ["Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "Toe0"];
 
+/// Los uniformes que pide una ciudad y no lleva ningún policía. Solo avisa: la gente se cambia sin
+/// tocar las ciudades, y mientras tanto salen los policías de siempre.
+pub fn check_uniforms(root: &Path, city: &Path, report: &mut Report) {
+    let Ok(city) = city_proto::city::City::read(city) else { return };
+    let people = std::fs::read_to_string(root.join("assets/npcs/manifiesto.json")).unwrap_or_default();
+    let people: serde_json::Value = serde_json::from_str(&people).unwrap_or_default();
+    let list = people["identities"].as_array().cloned().unwrap_or_default();
+    for missing in missing_uniforms(&city.file.police, &list) {
+        report.add("policía", 8, Status::Warning, missing);
+    }
+}
+
+fn missing_uniforms(police: &city_proto::city::Police, list: &[serde_json::Value]) -> Vec<String> {
+    let worn: std::collections::BTreeSet<&str> = list.iter().filter(|own| own["trade"] == "police").filter_map(|own| own["uniform"].as_str()).collect();
+    let asked = [&police.patrol, &police.backup].into_iter().flatten();
+    let missing = asked.filter(|name| !worn.contains(name.as_str()));
+    let there = worn.iter().copied().collect::<Vec<_>>().join(", ");
+    missing.map(|name| format!("ningún policía lleva el uniforme «{name}»: saldrán los de siempre. Hay: {there}")).collect()
+}
+
 /// Lo que open-city pide a su gente y no se cumple (`AGENTS.md`). Lo que pesa cada uno lo mira
 /// [`check_people`].
 fn unmet(dir: &Path, list: &[serde_json::Value]) -> Vec<String> {
@@ -347,6 +367,10 @@ fn unmet(dir: &Path, list: &[serde_json::Value]) -> Vec<String> {
     let bones: Vec<String> = TRUNK.iter().map(|bone| format!("Bip01 {bone}")).chain(sides).chain(fingers).collect();
     for own in list {
         let name = own["id"].as_str().unwrap_or("?");
+        let plain = |name: &str| !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if !own["uniform"].is_null() && !own["uniform"].as_str().is_some_and(plain) {
+            errors.push(format!("{name}: `uniform` es un nombre en minúsculas y con guiones, como «guardia-civil»"));
+        }
         for key in ["walk_speed", "run_speed"] {
             if own[key].as_f64().is_none_or(|speed| speed <= 0.0) {
                 errors.push(format!("{name}: sin {key}"));
@@ -554,4 +578,20 @@ fn check_ktx2(path: &Path) -> Result<(), String> {
         return Err(format!("vkFormat {vk}, esperado BC7 (145/146)"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lo que no lleve ningún policía se avisa por su nombre; un militar no lo es.
+    #[test]
+    fn a_city_is_told_which_uniforms_nobody_wears() {
+        let own = |trade: &str, uniform: Option<&str>| serde_json::json!({"trade": trade, "uniform": uniform});
+        let list = [own("police", Some("verde")), own("police", None), own("military", Some("caqui"))];
+        let ask = |patrol: Option<&str>, backup: Option<&str>| missing_uniforms(&city_proto::city::Police { patrol: patrol.map(Into::into), backup: backup.map(Into::into) }, &list);
+        assert!(ask(None, None).is_empty() && ask(Some("verde"), None).is_empty());
+        let missing = ask(Some("verde"), Some("caqui"));
+        assert!(missing.len() == 1 && missing[0].contains("«caqui»") && missing[0].ends_with("Hay: verde"), "{missing:?}");
+    }
 }

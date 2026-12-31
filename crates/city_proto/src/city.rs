@@ -81,6 +81,9 @@ pub struct CityFile {
     pub stores: Vec<Store>,
     #[serde(default)]
     pub jobs: Jobs,
+    /// De qué cuerpo es la policía. Sin ello, sale la de siempre.
+    #[serde(default)]
+    pub police: Police,
     /// Dibujo propio para el minimapa. Sin él, el juego lo pinta con las calles y los edificios.
     #[serde(default)]
     pub map: Option<MapImage>,
@@ -223,6 +226,29 @@ pub struct Store {
     /// Es un quiosco: tiene los periódicos de `prensa/`, que se leen gratis.
     #[serde(default)]
     pub press: bool,
+}
+
+/// Nivel de búsqueda desde el que llegan refuerzos: el mismo que el de los controles con furgones.
+pub const BACKUP_LEVEL: u8 = 4;
+
+/// Uniformes por su nombre, el que lleve la gente de `assets/npcs` en `uniform`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Police {
+    /// Quien pasea y quien acude primero.
+    #[serde(default)]
+    pub patrol: Option<String>,
+    /// Quien llega con [`BACKUP_LEVEL`] estrellas o más. Sin él, los mismos.
+    #[serde(default)]
+    pub backup: Option<String>,
+}
+
+impl Police {
+    /// El uniforme de quien acude con ese nivel de búsqueda.
+    pub fn uniform(&self, level: u8) -> Option<&str> {
+        let backup = self.backup.as_deref().filter(|_| level >= BACKUP_LEVEL);
+        backup.or(self.patrol.as_deref())
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2007,6 +2033,18 @@ pub fn ground(x: f32, z: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sin decir nada no se pide ninguno, y los refuerzos solo llegan con la cosa seria.
+    #[test]
+    fn backup_wears_its_uniform_only_when_it_gets_serious() {
+        let ask = |text: &str| toml::from_str::<Police>(text).unwrap();
+        assert_eq!(ask("").uniform(5), None);
+        let same = ask("patrol = 'verde'");
+        assert_eq!((same.uniform(0), same.uniform(5)), (Some("verde"), Some("verde")));
+        let both = ask("patrol = 'verde'\nbackup = 'negro'");
+        assert_eq!((both.uniform(BACKUP_LEVEL - 1), both.uniform(BACKUP_LEVEL)), (Some("verde"), Some("negro")));
+        assert_eq!(ask("backup = 'negro'").uniform(1), None);
+    }
 
     /// Un pretil para y una raya pintada no; en una cuesta, los trozos empalman y van con ella.
     #[test]

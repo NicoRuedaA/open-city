@@ -59,8 +59,9 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 
 El generador (`npcs/`) va por libre: se puede actualizar, volver a una versión anterior o dar más detalle a las personas **sin tocar ni compilar open-city**, que lee `assets/npcs` al arrancar. A cambio, lo que deje ahí cumple siempre esto:
 
-- **Sitio**: `assets/npcs/<nombre>/` y una entrada en `manifiesto.json` con `id`, `trade`, `walk_speed`, `run_speed` y sus archivos. `sex` y `belly_m`, recomendados.
+- **Sitio**: `assets/npcs/<nombre>/` y una entrada en `manifiesto.json` con `id`, `trade`, `walk_speed`, `run_speed` y sus archivos. `sex`, `belly_m` y `uniform`, recomendados.
 - **Quién está siempre**: `Protagonista`, `Chaval_67`, `Aqua_Paws` y `Vecino_21`, a quienes el juego llama por su nombre; al menos un policía, y un número de vecinos que no sea múltiplo de 11.
+- **Uniforme**: `uniform` es el nombre del que lleva puesto (`guardia-civil`), en minúsculas y con guiones, y el mismo en todos los que vistan igual. `trade` dice qué hace; `uniform`, cómo va. **Los nombres los pone el generador, y open-city no guarda ninguna lista**: si una ciudad pide uno que nadie lleva, salen los policías de siempre y el comprobador avisa, sin dar error.
 - **Tres modelos**, `lod0`, `lod1` y `lod2`: hasta 15.000, 5.000 y 2.500 triángulos.
 - **Texturas** KTX2/BC7 en archivos aparte: hasta 12 MB por persona y 216 MB entre todas, sin contar la reserva (`"reserve": true`).
 - **Esqueleto** de Rocketbox (`Bip01 …`, dedos incluidos), en metros y de pie.

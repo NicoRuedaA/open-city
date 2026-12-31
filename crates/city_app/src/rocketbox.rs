@@ -144,7 +144,7 @@ fn city_walkers() -> Vec<(usize, f32, Option<usize>)> {
             let own = match &one.who {
                 _ if one.police => {
                     officers += 1;
-                    Some(police_identity(officers - 1))
+                    Some(police_identity(officers - 1, crate::city::current().file.police.uniform(0)))
                 }
                 Some(id) => identity_of(id).or_else(|| {
                     warn!("en el paseo «{}» falta «{id}»: no está en assets/npcs", w.name);

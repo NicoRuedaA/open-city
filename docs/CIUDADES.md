@@ -116,6 +116,7 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[car]` | Coche aparcado para empezar | `at`, `towards` (hacia dónde apunta el morro) |
 | `[shops]` | Taller (se entra en coche) y armería (a pie) | `garage`, `guns` |
 | `[[store]]` | Puesto con dependiente, que se puede atracar | `name`, `at` (el mostrador), `towards` (hacia dónde mira el dependiente). Deja 2 m libres delante y uno detrás. Con `press = true` es un quiosco, donde se leen los periódicos de `prensa/` ([guía](../prensa/LEEME.md)) |
+| `[police]` | De qué cuerpo es la policía. Sin ello, la de siempre | `patrol` (quien pasea y quien acude primero) y `backup` (quien llega con cuatro estrellas o más; sin él, los mismos). Son nombres de uniforme (más abajo) |
 | `[jobs]` | Encargos de reparto y de aguantar a la policía | `delivery`, `survive` |
 | `[jobs.race]` | Contrarreloj | `at`, `lap` (aros en orden, en el mismo distrito que la salida) |
 | `[show]` | Combate de baile con público | `at`, `open` (dirección por la que se llega) |
@@ -132,6 +133,16 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
 
 Sin `[sea]`, el juego pone alrededor una llanura hasta el horizonte. Si todos los distritos llevan `hidden = true` (apartado 5), no: el suelo de lejos también lo traen tus modelos.
+
+### La policía de la ciudad: `[police]`
+```toml
+[police]
+patrol = "guardia-civil"
+backup = "uip"
+```
+- Vale cualquier nombre que tenga un policía en `uniform`, en `assets/npcs/manifiesto.json`. Hoy hay `policia-local`, `guardia-civil`, `uip` y `geo`.
+- Si nadie lleva el que pides, salen los de siempre, y `cargo run -p city_tools -- validate <ciudad>` te avisa.
+- Quien esté en reserva se carga al salir, y suma 6,6 MB de memoria de la tarjeta gráfica por persona.
 
 ### Calles que siguen en otro distrito: `[[link]]`
 Sin esto, los coches dan la vuelta al llegar al final de su distrito.
