@@ -123,6 +123,23 @@ pub fn lay(points: &[[f32; 2]], triangles: &[u32], slope: &Slope, mut visit: imp
     }
 }
 
+/// Los puntos de `a` a `b` donde cambia la pendiente: los cortes con los triángulos del relieve, de cuadros de `c`.
+/// Un canto largo tendido solo entre sus dos puntas quedaría por encima o por debajo del suelo que cierra.
+fn along(a: Vec2, b: Vec2, c: f32) -> Vec<Vec2> {
+    let mut cuts = vec![0.0, 1.0];
+    for (from, to) in [(a.x, b.x), (a.y, b.y), (a.x + a.y, b.x + b.y)] {
+        let (from, to) = (from / c, to / c);
+        cuts.extend((from.min(to).ceil() as i32..=from.max(to).floor() as i32).map(|k| (k as f32 - from) / (to - from)).filter(|t| (0.0..=1.0).contains(t)));
+    }
+    cuts.sort_by(f32::total_cmp);
+    let mut out = vec![a];
+    // Los trozos de menos de 2 cm no se ven y no tienen cara.
+    out.extend(cuts.into_iter().map(|t| a.lerp(b, t)).filter(|p| p.distance(b) > 0.02));
+    out.push(b);
+    out.dedup_by(|p, q| p.distance(*q) < 0.02);
+    out
+}
+
 /// Material de cada suelo y cómo se tiñe.
 fn look(s: Surface) -> Option<(Skin, [f32; 4])> {
     const NONE: [f32; 4] = [1.0; 4];
@@ -217,8 +234,10 @@ pub fn ground(tile: &Tile, origin: Vec2, slope: &Slope, close: bool) -> Vec<Laye
         // El canto del bordillo, del suelo de la calzada a la acera.
         let b = out.of(Skin::Kerb);
         for [p, q] in &tile.kerbs {
-            let up = |p: &[f32; 2], y: f32| bevy::math::Vec3::new(p[0], slope.height(p[0], p[1]) + y, p[1]);
-            b.face(&[up(p, -0.05), up(q, -0.05), up(q, KERB_M), up(p, KERB_M)], [0.92, 0.92, 0.90, 1.0]);
+            let up = |p: Vec2, y: f32| bevy::math::Vec3::new(p.x, slope.height(p.x, p.y) + y, p.y);
+            for s in along(Vec2::from(*p), Vec2::from(*q), slope.cell).windows(2) {
+                b.face(&[up(s[0], -0.05), up(s[1], -0.05), up(s[1], KERB_M), up(s[0], KERB_M)], [0.92, 0.92, 0.90, 1.0]);
+            }
         }
         wear_and_pits(&mut out, tile, origin, slope);
     }
@@ -699,6 +718,22 @@ mod tests {
     fn square(surface: Surface, a: f32, b: f32) -> Tile {
         let points = vec![[a, a], [b, a], [b, b], [a, b]];
         Tile { patches: vec![Patch { surface, points, triangles: vec![0, 1, 2, 0, 2, 3] }], ..Default::default() }
+    }
+
+    /// El canto de una acera sigue la cuesta: en ningún punto se separa del suelo que cierra.
+    #[test]
+    fn a_long_kerb_follows_the_slope() {
+        let slope = Slope::new(&bumpy(), 1);
+        for (a, b) in [([3.3, 5.1], [61.7, 28.4]), ([10.0, 4.0], [10.0, 40.0]), ([7.0, 9.0], [7.3, 9.0])] {
+            let (a, b) = (Vec2::from(a), Vec2::from(b));
+            let points = along(a, b, 2.0);
+            assert_eq!((points[0], points[points.len() - 1]), (a, b));
+            for s in points.windows(2) {
+                let middle = (s[0] + s[1]) / 2.0;
+                let kerb = (slope.height(s[0].x, s[0].y) + slope.height(s[1].x, s[1].y)) / 2.0;
+                assert!(s[0].distance(s[1]) > 0.01 && (kerb - slope.height(middle.x, middle.y)).abs() < 0.003, "{s:?}");
+            }
+        }
     }
 
     /// Junto a un muelle el borde no se hunde, fuera hay fondo y en medio, una pared.
