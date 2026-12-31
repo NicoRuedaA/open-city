@@ -15,12 +15,7 @@ Y di que son versiones modificadas (más abajo).
 
 ## Qué es suyo
 
-| Cuántos | De dónde vinieron | Qué pone en su ficha |
-| ---: | :--- | :--- |
-| 421 | De Vehículos 3D de España | `Cdevida`, CC BY 4.0 |
-| 198 | De sus colecciones «Coches 3D», que nos pasó antes de publicarlas | `@NecesitaTu`, `privado` |
-
-`Cdevida` y `@NecesitaTu` son la misma persona. Los 198 se publicaron aquí con su permiso, y después los incluyó también en Vehículos 3D de España. Su ficha conserva todavía lo que ponía al principio.
+Los 619. De ellos, 198 nos los pasó antes de publicarlos, en sus colecciones «Coches 3D»; hoy están también en Vehículos 3D de España, con la misma licencia que los demás.
 
 El autor, la licencia y el modelo de cada uno están en `listos/<coche>/ficha.toml`, y la lista entera, en [vehiculos.md](vehiculos.md).
 

@@ -151,7 +151,7 @@ OC_KTX_BIN=<carpeta>/bin python3 coches/tools/colecciones.py <carpeta descomprim
 - Para rehacer solo eso en los ya convertidos: `blender -b --factory-startup --python-exit-code 1 --python coches/tools/convierte.py -- --lejos coches/listos/seat_ibiza`. Se pueden poner varios.
 - Si a un vehículo le faltan paneles, su carga ha gastado el presupuesto de triángulos: pon el material del panel en `ENTEROS`. Si es la rueda la que sale con cortes, dale más en `RUEDA_GRANDE`.
 - A los que se pasan de tamaño menos de un 1,5 % se les encoge ese poco.
-- Son de Cdevida, [@NecesitaTu](https://x.com/NecesitaTu) en X, y se publican con su permiso ([créditos](../coches/docs/CREDITOS.md)). La ficha de 198 aún dice `privado`. Lo que se convierta ahora sale como CC BY 4.0, la licencia con la que ya están publicadas.
+- Son de Cdevida, [@NecesitaTu](https://x.com/NecesitaTu) en X, con licencia CC BY 4.0 ([créditos](../coches/docs/CREDITOS.md)).
 - El mismo guion convierte los 419 de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a) que no estaban en esas colecciones (CC BY 4.0). Están en la tabla `ESPANA` y en `coches/tools/espana.csv` y `espana_grandes.csv`. Las motos, las bicicletas y los quads se conducen como los patinetes, con sus ajustes en `conduccion.toml`.
 
 ## 6. Comprobarlo

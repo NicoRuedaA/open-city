@@ -4,9 +4,9 @@ conduce_como = "berlina"
 etiquetas = ["viejo", "historico", "lujo"]
 frecuencia = 1
 colores = ["#eee1a7"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Rolls-Royce Camargue Pininfarina, 1975"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Rolls-Royce Camargue Pininfarina, 1975"
 
 [conductor]
 cadera = [-0.448, -0.179, -0.131]

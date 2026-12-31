@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["viejo", "historico", "trabajo", "camioneta"]
 frecuencia = 2
 colores = ["#f19039", "crema"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Volkswagen T2b Pritschenwagen, 1977"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen T2b Pritschenwagen, 1977"
 
 [conductor]
 cadera = [-0.437, 0.351, -1.212]

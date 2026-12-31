@@ -159,7 +159,7 @@ Tres carpetas son proyectos con su propio repositorio. Lo que se cambia en ellas
 
 | Carpeta | Proyecto | Autor y licencia | Fuentes |
 | :--- | :--- | :--- | :--- |
-| `coches/` | [car-editor](https://github.com/NicoRuedaA/car-editor) | NicoRuedaA. Código, MIT o Apache-2.0 | Los 619 vehículos son de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X, modificados. 421 vienen de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y 198 nos los pasó antes, con su permiso ([créditos](coches/docs/CREDITOS.md)) |
+| `coches/` | [car-editor](https://github.com/NicoRuedaA/car-editor) | NicoRuedaA. Código, MIT o Apache-2.0 | Los 619 vehículos son de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X: [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, modificados ([créditos](coches/docs/CREDITOS.md)) |
 | `npcs/` | [npc-generator](https://github.com/NicoRuedaA/npc-generator) | NicoRuedaA. [GPL-2.0](npcs/LICENSE) | Cabeza y cuerpo de Google GNM, piel de Lee Perry-Smith, movimientos de Microsoft Rocketbox y complementos de MakeHuman, entre otras ([lista completa](npcs/README.md#credits)) |
 | `reconstructor/` | [city-reconstruction](https://github.com/rubmoyanop/city-reconstruction) | Rubén Moyano. [MIT](reconstructor/LICENSE) | Catastro, IGN y OpenStreetMap, que consulta para medir. Los créditos de sus fotos están en [`reconstructor/docs/`](reconstructor/docs) |
 

@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo", "ambulancia", "castilla_la_mancha"]
 frecuencia = 1
 colores = ["propio"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Renault Master IV, 2025"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Renault Master IV, 2025"
 
 [conductor]
 cadera = [-0.539, 0.189, -0.989]

@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["camioneta"]
 frecuencia = 2
 colores = ["#234466", "blanco", "gris", "azul", "antracita"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Mercedes-Benz X 350 d 4MATIC Power, 2018"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mercedes-Benz X 350 d 4MATIC Power, 2018"
 
 [conductor]
 cadera = [-0.416, 0.049, -0.429]

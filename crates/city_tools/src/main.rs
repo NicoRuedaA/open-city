@@ -369,12 +369,10 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
         s.push_str(
             "\n## Coches con modelo propio\n\n\
              Los 619 son obra de Cdevida (https://github.com/Cdevida), @NecesitaTu \
-             en X (https://x.com/NecesitaTu). 421 salen de «Vehículos 3D de \
-             España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), \
-             CC BY 4.0. Los otros 198 son de sus colecciones «Coches 3D» y se \
-             publican con su permiso; su ficha aún dice `privado`. Todos se han \
-             modificado: aligerados, con tres niveles de detalle y con su ficha de \
-             conducción. Los créditos completos están en `coches/docs/CREDITOS.md`, \
+             en X (https://x.com/NecesitaTu): «Vehículos 3D de España», por \
+             Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0. \
+             Se han modificado: aligerados, con tres niveles de detalle y con su \
+             ficha de conducción. Los créditos completos están en `coches/docs/CREDITOS.md`, \
              y el autor y la licencia de cada uno, en \
              `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.\n",
         );

@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo", "ambulancia", "andalucia"]
 frecuencia = 1
 colores = ["propio"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Renault Trafic II, 2011"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Renault Trafic II, 2011"
 
 [conductor]
 cadera = [-0.456, 0.06, -0.617]

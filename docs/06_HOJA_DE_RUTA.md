@@ -160,13 +160,11 @@ Pedido por el usuario el 2026-12-30. Lo que hace el protagonista ya está en [`g
 - [ ] **Las reglas de la ciudad.** Policía, estrellas, controles, misiones, tiendas, atracos, bandas y aura. Hoy dependen de las calles, el tráfico y la gente: antes de moverlas hay que separarlas, y pensar qué necesita la explanada para probarlas.
 - [ ] **Repositorio propio**, como car-editor y npc-generator, cuando el módulo funcione dentro de open-city.
 
-## 14. Pendiente: contenedores, señales, carteles y semáforos
+## 14. Pendiente: modelos de Cdevida
 
-Apuntado por el usuario el 2026-12-31. Son de Cdevida ([@NecesitaTu](https://x.com/NecesitaTu) en X), en [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), con licencia CC BY 4.0. No son vehículos: van en las calles de las ciudades, no en `coches/`.
+Apuntado por el usuario el 2026-12-31. La lista, pieza a pieza, está en [MODELOS_PENDIENTES.md](MODELOS_PENDIENTES.md).
 
-- [ ] **Contenedores de basura** (70 modelos). Resto, orgánica, envases, papel y vidrio, en varios tamaños. Vienen en [Camiones-y-camionetas-46-parte2](https://github.com/Cdevida/vehiculos-3D-espa-a/releases/download/v1.0/Camiones-y-camionetas-46-parte2-camionetas-y-contenedores.zip) (770 MB), carpeta `Contenedores`.
-- [ ] **Señales de tráfico.** Las del catálogo oficial de 2025, en varios tamaños, y 68 antiguas. Hoy el juego no tiene la de dirección prohibida ([CIUDADES.md](CIUDADES.md)).
-- [ ] **Carteles.** 98 plantillas oficiales, pórticos de autopista, carteles de pueblo en blanco y un programa que les pone el nombre.
-- [ ] **Semáforos, balizas y placas de calle.** Luces sueltas, un cruce completo, un paso a nivel con barrera y placas de ocho ciudades.
-
-Señales, carteles y semáforos vienen juntos en [Senales-Espana.zip](https://github.com/Cdevida/vehiculos-3D-espa-a/releases/download/v1.0/Senales-Espana.zip) (632 MB, 4.672 archivos con tres niveles de detalle; el índice es `Indice.csv`). Antes de meterlos hay que anotar también lo que llevan de otros: dibujos del BOE, nombres del INE, la letra CCRIGE (SIL OFL 1.1) y distancias medidas con OpenStreetMap (ODbL).
+- [ ] **Contenedores, señales, carteles y semáforos**, para las calles de las ciudades.
+- [ ] **Barcos** civiles y militares (46).
+- [ ] **Aviones de combate, helicópteros, avionetas y aviones comerciales** (39).
+- [ ] **Trenes, metro y tranvías** (14).

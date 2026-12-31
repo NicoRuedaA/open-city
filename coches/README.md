@@ -119,9 +119,7 @@ El tráfico y la gente no van aquí: son otro módulo.
 
 ## Licencias
 
-- **Los 619 vehículos** son obra de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X. Todos los créditos, en [docs/CREDITOS.md](docs/CREDITOS.md).
-- **198 y sus fotos** son de sus colecciones «Coches 3D» y se publican con su permiso. Su ficha aún dice `privado`.
-- **Los otros 421 y sus fotos** salen de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), por Cdevida, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción.
+- **Los 619 vehículos y sus fotos** son de [Cdevida](https://github.com/Cdevida), [@NecesitaTu](https://x.com/NecesitaTu) en X. Salen de [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es): se pueden usar citándole. Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción ([créditos](docs/CREDITOS.md)).
 - **Las marcas** son de sus dueños, que no tienen relación con este proyecto.
 
 Todo lo que se pone en `listos/` va a git, y el repositorio es público: no metas un coche que no se pueda publicar. `tools/ktx` es KTX-Software, de Khronos (Apache 2.0).

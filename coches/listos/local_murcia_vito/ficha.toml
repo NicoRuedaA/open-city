@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["policia", "local", "murcia", "normal"]
 frecuencia = 1
 colores = ["propio"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Mercedes-Benz Vito Tourer, 2024"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mercedes-Benz Vito Tourer, 2024"
 
 [conductor]
 cadera = [-0.453, 0.049, -0.505]

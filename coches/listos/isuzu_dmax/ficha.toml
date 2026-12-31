@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo", "camioneta"]
 frecuencia = 4
 colores = ["#eceee9", "blanco", "gris", "azul", "antracita"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Isuzu D-MAX Single N60 B 4×4, 2021"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Isuzu D-MAX Single N60 B 4×4, 2021"
 
 [conductor]
 cadera = [-0.336, 0.049, -0.477]

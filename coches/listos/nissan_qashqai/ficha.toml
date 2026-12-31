@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["familiar"]
 frecuencia = 9
 colores = ["#718797", "blanco", "gris", "azul", "antracita"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Nissan Qashqai J10, 2012"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Nissan Qashqai J10, 2012"
 
 [conductor]
 cadera = [-0.311, -0.067, 0.102]
