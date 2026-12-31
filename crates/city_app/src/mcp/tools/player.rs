@@ -6,6 +6,7 @@ use crate::hud::{PlayerHealth, Wallet, MAX_ARMOR, MAX_HEALTH};
 use crate::player::{CameraMode, MainCamera, PlayerVisualRoot};
 use crate::pursuit::Escape;
 use crate::quality::Quality;
+use crate::radio::{Radio, RadioRequest};
 use crate::respawn::free_spot;
 use crate::settings::Settings;
 use crate::wanted::{set_level, PendingReports};
@@ -100,6 +101,14 @@ pub(super) static TOOLS: &[Tool] = &[
         When::InGame,
         &[YAW, PITCH, Param::optional("mode", Kind::Choice(&["third_person", "free"]), "Cámara detrás de quien juega, o libre.")],
         set_camera,
+    ),
+    tool(
+        "set_radio",
+        "Pone una emisora en la radio del coche, la apaga o pasa de canción. Solo conduciendo. Las que hay están en radio, en get_state.",
+        Effect::Add,
+        When::Running,
+        &[Param::optional("station", Kind::Text { max: 40 }, "El id de una emisora, u off para apagarla."), Param::optional("next_song", Kind::Flag, "true: pasar a la canción siguiente.")],
+        set_radio,
     ),
 ];
 
@@ -290,4 +299,46 @@ fn set_camera(world: &mut World, args: &Args) -> Result<Step, ToolError> {
     let free = world.get_resource::<CameraMode>() == Some(&CameraMode::Fly);
     let data = world.query::<&MainCamera>().iter(world).next().map(|c| json!({ "heading": heading(c.yaw), "pitch": short(c.pitch.to_degrees()), "mode": if free { "free" } else { "third_person" } }));
     data.map(|d| Success::new(d, "Cámara puesta").into()).ok_or_else(|| missing("cámara"))
+}
+
+/// Fotogramas que se espera a que la radio haga lo pedido.
+const FRAMES: u32 = 10;
+
+fn set_radio(world: &mut World, args: &Args) -> Result<Step, ToolError> {
+    let skip = args.flag("next_song").unwrap_or(false);
+    let ask = match (args.text("station").map(str::trim), skip) {
+        (Some("off"), false) => RadioRequest::Off,
+        (Some(id), false) => RadioRequest::Station(id.to_owned()),
+        (None, true) => RadioRequest::Skip,
+        _ => return Err(ToolError::new(Code::InvalidParams, "Manda «station» o «next_song: true», uno de los dos")),
+    };
+    let Some(car) = me(world)?.car else { return Err(ToolError::new(Code::Conflict, "Vas a pie: la radio es la del coche")) };
+    let radio = world.get_resource::<Radio>().filter(|r| r.stations().next().is_some()).ok_or_else(|| missing("emisoras"))?;
+    if let RadioRequest::Station(id) = &ask
+        && !radio.stations().any(|s| s.0 == id)
+    {
+        return Err(ToolError::new(Code::NotFound, "Esa emisora no está").with(json!({ "stations": super::read::stations(radio) })));
+    }
+    let (mut ask, mut frames) = (Some(ask), 0);
+    Ok(Step::Wait(Box::new(move |world| {
+        frames += 1;
+        // Recién subido, la radio tarda un fotograma en enterarse de en qué coche va.
+        let (here, on) = world.get_resource::<Radio>().map_or((false, false), |r| (r.car() == Some(car), r.playing().is_some()));
+        if here && ask == Some(RadioRequest::Skip) && !on {
+            return Some(Err(ToolError::new(Code::Conflict, "La radio está apagada: pon antes una emisora")));
+        }
+        if here && let Some(ask) = ask.take() {
+            world.insert_resource(ask);
+            return None;
+        }
+        if ask.is_none() && !world.contains_resource::<RadioRequest>() {
+            let data = super::read::radio(world);
+            return Some(Ok(Success::new(data, if on { "Radio puesta" } else { "Radio apagada" })));
+        }
+        if frames < FRAMES {
+            return None;
+        }
+        world.remove_resource::<RadioRequest>();
+        Some(Err(ToolError::new(Code::Conflict, "La radio de ese coche no funciona")))
+    })))
 }
