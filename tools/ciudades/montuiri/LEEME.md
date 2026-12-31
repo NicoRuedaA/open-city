@@ -12,12 +12,12 @@ Tarda unos tres minutos con los datos ya bajados.
 | Archivo | Qué es |
 | :--- | :--- |
 | [`../municipio`](../municipio/LEEME.md) | Los programas que hacen el municipio, comunes a todas las ciudades, con sus fuentes |
-| [`../obra.py`](../obra.py), [`../molino.py`](../molino.py), [`../nichos.py`](../nichos.py), [`../escena.py`](../escena.py), [`../plantas.py`](../plantas.py) | Piezas comunes: muros y tejados, molinos, cementerios, lo que se pone en las plazas, y las plantas del Catastro |
+| [`../obra.py`](../obra.py), [`../calle.py`](../calle.py), [`../piedra.py`](../piedra.py), [`../deporte.py`](../deporte.py), [`../molino.py`](../molino.py), [`../nichos.py`](../nichos.py), [`../escena.py`](../escena.py), [`../plantas.py`](../plantas.py) | Piezas comunes: muros y tejados, faroles y verjas, paredes en seco y roca, pistas, molinos, cementerios, lo que se pone en las plazas, y las plantas del Catastro |
 | `datos.toml` | Los números de Montuïri: código del Catastro, casco antiguo, calles de piedra, explanadas con su altura y edificios con modelo |
 | `zonas/sitios.toml` | Dónde va cada modelo y hacia dónde mira. Si cambia: `python -I tools/ciudades/plantas.py montuiri`, que escribe `zonas/plantas.json` |
 | `monumentos.py` | Hace todos los modelos y escribe `models/` y `scenery/`. Lo llama `rehaz.py`. Tarda menos de un minuto |
 | Los demás `.py` | Un modelo o dos cada uno. Al principio dicen qué está medido, qué se vio en fotos y qué va a ojo |
-| `calle.py`, `piedra.py`, `planta.py` | Lo que se repite: faroles, verjas y losas rotas; paredes en seco y roca; la cuesta de cada sitio |
+| `planta.py` | La cuesta de cada sitio |
 
 A mano solo van `city.toml`, `streets/`, `crowd/` y `territorio/municipio.toml`. **`scenery/` no**: lo escribe `monumentos.py`.
 

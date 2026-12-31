@@ -12,20 +12,17 @@ import shapely
 from shapely.geometry import Polygon
 
 import planta
+from deporte import ALZA, CESPED, OSCURO, canasta, foco, futbol, marco, paredes_de_padel, pista, poste, raya, red_de_fondo, valla
 from obra import Obra, casa, manto, paredes, rect
 
 CLARO = (0.90, 0.85, 0.76)
 BLANCO = (0.86, 0.87, 0.87)
-OSCURO = (0.10, 0.11, 0.12)
-CESPED = (0.105, 0.17, 0.075)
 CEMENTO = (0.56, 0.55, 0.52)
 CLARISIMO = (0.70, 0.70, 0.68)
 ASFALTO = (0.27, 0.27, 0.275)
 AZUL = (0.10, 0.25, 0.46)
 VERDE = (0.18, 0.31, 0.20)
 BARRO = (0.50, 0.26, 0.19)
-LINEA = (0.92, 0.92, 0.90)
-ALZA = 0.08
 
 
 def en(i, j):
@@ -37,37 +34,6 @@ def en(i, j):
 
 def zona(*puntos):
     return Polygon([en(*p) for p in puntos])
-
-
-def raya(o, suelo, puntos, ancho=0.10, color=LINEA, alza=ALZA + 0.035):
-    for a, b in zip(puntos[:-1], puntos[1:]):
-        manto(o, "rayas@grande", "pintura", shapely.LineString([a, b]).buffer(ancho / 2, cap_style="square"), suelo, alza, color, 4.0, 0.0)
-
-
-def marco(s0, s1, t0, t1):
-    return [(s0, t0), (s1, t0), (s1, t1), (s0, t1), (s0, t0)]
-
-
-def arco_(s, t, r, a, b, n=16):
-    return [(s + r * math.cos(q), t + r * math.sin(q)) for q in np.linspace(math.radians(a), math.radians(b), n)]
-
-
-def poste(o, s, t, y0, y1, r=0.05, color=(0.80, 0.81, 0.80), que="postes@grande"):
-    o.barra(que, "pintura", (s, t, y0), (s, t, y1), r * 2, color)
-
-
-def valla(o, puntos, suelo, alto, paso=3.0, color=(0.80, 0.81, 0.80), medio=True):
-    """Valla de tubo: postes, pasamanos y una barra a media altura."""
-    for a, b in zip(puntos[:-1], puntos[1:]):
-        a, b = np.array(a, float), np.array(b, float)
-        n = max(1, round(np.hypot(*(b - a)) / paso))
-        v = [a + (b - a) * k / n for k in range(n + 1)]
-        y = [suelo(*p) for p in v]
-        for k in range(n + 1):
-            poste(o, *v[k], y[k] - 0.2, y[k] + alto, 0.03, color, "vallas@grande")
-        for k in range(n):
-            for h in (1.0, 0.5) if medio else (1.0,):
-                o.barra("vallas@grande", "pintura", (*v[k], y[k] + alto * h), (*v[k + 1], y[k + 1] + alto * h), 0.045, color)
 
 
 def pabellon(o, suelo):
@@ -133,30 +99,9 @@ def pabellon(o, suelo):
 
 def campo(o, suelo):
     manto(o, "suelos", "hormigon", zona((548, 262), (748, 128), (941, 437), (738, 568)), suelo, ALZA, CESPED, 3.0, 0.0)
-    # Franjas de otro verde, como se ven desde arriba.
-    for k in range(-5, 5, 2):
-        manto(o, "suelos", "hormigon", rect(k * 9.8, (k + 1) * 9.8, -30, 30), suelo, ALZA + 0.02, tuple(np.array(CESPED) * 1.14), 3.3, 0.0)
-    a, b = 49.0, 30.0
-    raya(o, suelo, marco(-a, a, -b, b))
-    raya(o, suelo, [(0, -b), (0, b)])
-    raya(o, suelo, arco_(0, 0, 9.15, 0, 360, 36))
+    futbol(o, suelo, 49.0, 30.0)
     for q in (-1, 1):
-        raya(o, suelo, [(q * a, -20.15), (q * (a - 16.5), -20.15), (q * (a - 16.5), 20.15), (q * a, 20.15)])
-        raya(o, suelo, [(q * a, -9.15), (q * (a - 5.5), -9.15), (q * (a - 5.5), 9.15), (q * a, 9.15)])
-        raya(o, suelo, arco_(q * (a - 11), 0, 9.15, 127 if q > 0 else -53, 233 if q > 0 else 53, 10))
-        y = suelo(q * a, 0) + ALZA
-        blanco = (0.93, 0.93, 0.92)
-        for t in (-3.66, 3.66):
-            poste(o, q * a, t, y - 0.1, y + 2.44, 0.06, blanco, "porterias@grande")
-            o.barra("porterias@grande", "pintura", (q * a, t, y + 2.44), (q * (a + 1.6), t, y + 1.9), 0.05, blanco)
-            o.barra("porterias@grande", "pintura", (q * (a + 1.6), t, y + 1.9), (q * (a + 1.9), t, y), 0.05, blanco)
-            o.choca(q * a - 0.08, q * a + 0.08, t - 0.08, t + 0.08, y + 2.4, y)
-        o.barra("porterias@grande", "pintura", (q * a, -3.72, y + 2.44), (q * a, 3.72, y + 2.44), 0.12, blanco)
-        # La red de detrás: postes altos con dos cables.
-        for t in np.arange(-18, 19, 6.0):
-            poste(o, q * 53.4, t, suelo(q * 53.4, t) - 0.3, suelo(q * 53.4, t) + 5.2, 0.05, (0.45, 0.47, 0.46))
-        for h in (2.6, 5.15):
-            o.barra("vallas@mediano", "pintura", (q * 53.4, -18, suelo(q * 53.4, 0) + h), (q * 53.4, 18, suelo(q * 53.4, 0) + h), 0.03, (0.45, 0.47, 0.46))
+        red_de_fondo(o, suelo, q * 53.4)
     valla(o, marco(-51.6, 51.6, -32.2, 32.2), suelo, 1.05)
     for linea in ([(-51.6, -32.2), (51.6, -32.2)], [(-51.6, 32.2), (51.6, 32.2)]):
         for k in range(26):
@@ -165,74 +110,21 @@ def campo(o, suelo):
     # Los focos, de 18 m.
     for p in ((578, 325), (690, 502), (787, 192), (897, 362)):
         s, t = en(*p)
-        y = suelo(s, t)
-        o.torno("focos", "pintura", (s, t), [(0.24, y - 0.3), (0.10, y + 18.0), (0.0, y + 18.0)], (0.62, 0.64, 0.64), 10)
-        mira = -1 if t > 0 else 1
-        for h in (17.2, 17.9):
-            o.barra("focos", "pintura", (s - 1.5, t, y + h), (s + 1.5, t, y + h), 0.08, (0.50, 0.52, 0.52))
-            for k in range(4):
-                c = s - 1.2 + k * 0.8
-                o.prisma("focos@grande", rect(c - 0.26, c + 0.26, t + mira * 0.10 - 0.12, t + mira * 0.10 + 0.12), y + h - 0.45, y + h - 0.02, (0.30, 0.31, 0.32), "pintura", base=True)
-        o.choca(s - 0.25, s + 0.25, t - 0.25, t + 0.25, y + 18, y - 0.3)
-
-
-def pista(o, suelo, puntos, color, fondo, tenis=True):
-    """Una pista pintada, con sus rayas y su red. `puntos`, sus cuatro esquinas en la foto aérea."""
-    v = np.array([en(*p) for p in puntos])
-    s0, s1, t0, t1 = (*np.sort(v[:, 0])[[0, -1]], *np.sort(v[:, 1])[[0, -1]])
-    s0, s1, t0, t1 = s0 + 0.4, s1 - 0.4, t0 + 0.4, t1 - 0.4
-    if fondo:
-        manto(o, "suelos", "hormigon", rect(s0 - 3, s1 + 3, t0 - 2.4, t1 + 2.4), suelo, ALZA + 0.02, fondo, 4.0, 0.0)
-    manto(o, "suelos", "hormigon", rect(s0, s1, t0, t1), suelo, ALZA + 0.035, color, 4.0, 0.0)
-    a, m = ALZA + 0.055, (s0 + s1) / 2
-    raya(o, suelo, marco(s0 + 0.1, s1 - 0.1, t0 + 0.1, t1 - 0.1), 0.08, alza=a)
-    c = (t0 + t1) / 2
-    if tenis:
-        for t in (t0 + 1.4, t1 - 1.4):
-            raya(o, suelo, [(s0 + 0.1, t), (s1 - 0.1, t)], 0.08, alza=a)
-    for s in (m - 6.4, m + 6.4):
-        raya(o, suelo, [(s, t0 + 1.4), (s, t1 - 1.4)], 0.08, alza=a)
-    raya(o, suelo, [(m - 6.4, c), (m + 6.4, c)], 0.08, alza=a)
-    y = suelo(m, c) + ALZA
-    for t in (t0 - 0.3, t1 + 0.3):
-        poste(o, m, t, y - 0.2, y + 1.07, 0.05, OSCURO)
-    o.cara("redes@grande", "pintura", [(m, t0 - 0.3, y + 0.10), (m, t1 + 0.3, y + 0.10), (m, t1 + 0.3, y + 0.95), (m, t0 - 0.3, y + 0.95)], (1, 0, 0), (0.07, 0.08, 0.08))
-    o.cara("redes@grande", "pintura", [(m, t0 - 0.3, y + 0.10), (m, t1 + 0.3, y + 0.10), (m, t1 + 0.3, y + 0.95), (m, t0 - 0.3, y + 0.95)], (-1, 0, 0), (0.07, 0.08, 0.08))
-    o.barra("redes@grande", "pintura", (m, t0 - 0.3, y + 0.98), (m, t1 + 0.3, y + 0.98), 0.07, LINEA)
-    o.choca(m - 0.08, m + 0.08, t0 - 0.3, t1 + 0.3, y + 1.0, y - 0.2)
-    return s0, s1, t0, t1
+        foco(o, suelo, s, t, -1 if t > 0 else 1)
 
 
 def pistas(o, suelo):
     # Al nordeste del campo, tres azules en una franja verde; al noroeste, la de tenis verde y la de baloncesto.
     manto(o, "suelos", "hormigon", zona((752, 124), (812, 90), (1008, 405), (936, 437)), suelo, ALZA, (0.29, 0.33, 0.22), 3.0, 0.0)
     for v, tenis in (([(778, 125), (812, 115), (850, 185), (808, 205)], False), ([(843, 235), (878, 222), (915, 290), (882, 305)], True), ([(905, 335), (945, 322), (980, 395), (945, 408)], True)):
-        s0, s1, t0, t1 = pista(o, suelo, v, AZUL, None, tenis)
+        s0, s1, t0, t1 = pista(o, suelo, [en(*p) for p in v], AZUL, None, tenis)
         if not tenis:
-            # La de pádel, con sus paredes de cristal en los fondos y su armazón.
-            for s in (s0, s1):
-                y = suelo(s, (t0 + t1) / 2)
-                for t in np.linspace(t0, t1, 6):
-                    poste(o, s, t, y - 0.2, y + 3.0, 0.05, OSCURO)
-                for h in (0.1, 2.0, 3.0):
-                    o.barra("postes@grande", "pintura", (s, t0, y + h), (s, t1, y + h), 0.06, OSCURO)
-                o.choca(s - 0.08, s + 0.08, t0, t1, y + 3, y - 0.2)
+            paredes_de_padel(o, suelo, s0, s1, t0, t1)
     valla(o, [en(752, 122), en(814, 88), en(1010, 405), en(938, 440)], suelo, 3.0, 3.0, (0.16, 0.24, 0.18))
     manto(o, "suelos", "hormigon", zona((500, 232), (640, 105), (672, 172), (552, 262)), suelo, ALZA, CEMENTO, 3.0, 0.0)
-    pista(o, suelo, [(645, 98), (706, 62), (742, 122), (678, 160)], (0.22, 0.40, 0.29), VERDE)
-    for i, j in ((560, 215), (632, 150)):
-        s, t = en(i, j)
-        y = suelo(s, t) + ALZA
-        lado = -1 if i > 600 else 1
-        d = np.array(en(632, 150)) - np.array(en(560, 215))
-        d = d / np.hypot(*d) * lado
-        o.torno("canastas@grande", "pintura", (s, t), [(0.10, y - 0.2), (0.08, y + 3.2), (0, y + 3.2)], (0.20, 0.28, 0.40), 8)
-        o.barra("canastas@grande", "pintura", (s, t, y + 3.1), (*(np.array([s, t]) + d * 1.2), y + 3.3), 0.10, (0.20, 0.28, 0.40))
-        c = np.array([s, t]) + d * 1.2
-        n = np.array([-d[1], d[0]])
-        o.prisma("canastas@grande", Polygon([c - n * 0.9, c + n * 0.9, c + n * 0.9 + d * 0.05, c - n * 0.9 + d * 0.05]), y + 2.9, y + 3.95, (0.90, 0.90, 0.89), "pintura", base=True)
-        o.torno("canastas@grande", "pintura", tuple(c + d * 0.32), [(0.24, y + 3.04), (0.25, y + 3.08), (0.22, y + 3.06)], (0.62, 0.17, 0.05), 12)
-        o.choca(s - 0.2, s + 0.2, t - 0.2, t + 0.2, y + 3, y - 0.2)
+    pista(o, suelo, [en(*p) for p in ((645, 98), (706, 62), (742, 122), (678, 160))], (0.22, 0.40, 0.29), VERDE)
+    canasta(o, suelo, *en(560, 215), en(632, 150))
+    canasta(o, suelo, *en(632, 150), en(560, 215))
 
 
 def piscina(o, suelo):

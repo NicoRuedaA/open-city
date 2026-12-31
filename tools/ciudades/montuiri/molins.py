@@ -11,31 +11,17 @@ import shapely
 from shapely.geometry import Polygon
 
 from calle import losas_rotas, parra, persiana
-from molino import antenada, capucha, hueco, torre
+from molino import SILLAR, TEJA_LLANA, antenada, capucha, cuerpo, hueco, torre
 from obra import CIMIENTO, Obra, arco, paredes, rect
 from planta import cuerpos, suelo
 
 TOSCA = (1.02, 0.97, 0.90)
-SILLAR = (0.94, 0.91, 0.88)
 CLARA = (0.98, 0.96, 0.93)
 CREMA = (0.86, 0.78, 0.66)
-TEJA_LLANA = (0.74, 0.52, 0.40)
 HORMIGON = (0.92, 0.90, 0.86)
 PARDO = (0.27, 0.15, 0.09)
 VERDE = (0.045, 0.20, 0.11)
 GRIS = (0.42, 0.40, 0.38)
-
-
-def cuerpo(o, planta, alto, color, material="piedra_tosca", pretil=0.5, huecos=None, azotea=TEJA_LLANA, pie=CIMIENTO, remate=SILLAR):
-    """Una casa de terrado: sus paredes, con los huecos que diga `huecos(w)`, el pretil y el suelo de la azotea."""
-    planta = planta if hasattr(planta, "geom_type") else Polygon(planta)
-    for w in paredes(o, planta):
-        w.muro("casas", pie, alto + pretil, huecos(w) if huecos else (), color, material)
-        if pretil:
-            w.bloque("casas", -w.largo / 2, w.largo / 2, alto + pretil - 0.14, alto + pretil, 0.05, remate, desde=-0.24)
-            w._reves("casas", -w.largo / 2, w.largo / 2, alto - 0.05, alto + pretil, -0.24, np.array(remate) * 0.92)
-    o.tapa("casas", "hormigon", planta.buffer(-0.15, join_style="mitre"), alto, azotea)
-    o.choca_planta(planta, alto + pretil, pie)
 
 
 def tres_creus():

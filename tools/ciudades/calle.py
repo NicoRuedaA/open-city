@@ -1,7 +1,7 @@
-"""Lo que se repite en las plazas y las casas de Montuïri: faroles, bancos de piedra, verjas con medallón, macetas, suelos de
-losas rotas, persianas, esquinas de sillar y parras.
+"""Lo que se repite en las plazas y las casas de los pueblos de Mallorca: faroles, bancos de piedra, verjas con medallón,
+macetas, suelos de losas rotas, persianas, esquinas de sillar y parras.
 
-Visto en las fotos de la plaça Major; los tamaños, a ojo.
+Visto en las fotos de la plaça Major de Montuïri; los tamaños, a ojo.
 """
 import math
 

@@ -124,3 +124,17 @@ def losas(o, zona, suelo, quita=(), paso=(2.75, 1.55), largo=2.2, ancho=1.05, a_
                 ramo(o, s - 0.5, t + 0.12, y + h + 0.07, 0.17, q)
 
 
+def capilla(o, s, t, suelo, mira):
+    """Un panteón pequeño: cuatro paredes, frontón, puerta de hierro y cruz."""
+    y = suelo(s, t)
+    g = rect(s - 1.15, s + 1.15, t - 1.25, t + 1.25)
+    alto = 2.5 + 0.5 * dado(s, t)
+    color = (CAL, (0.86, 0.80, 0.70), (0.80, 0.78, 0.74))[int(dado(t, s) * 2.99)]
+    for w in paredes(o, g):
+        huecos = [w.puerta(0.0, y + 0.18, y + 1.95, 0.85, "medio", 0.18, (0.16, 0.18, 0.17), False)] if w.n[0] * mira > 0.5 else []
+        w.muro("capillas", y - 0.6, y + alto, huecos, color, "revoco")
+        w.bloque("capillas", -w.largo / 2, w.largo / 2, y - 0.6, y + 0.16, 0.08, CLARO)
+    o.cornisa("capillas", g, y + alto, [(0.08, 0.10), (0.14, 0.08)], CLARO)
+    o.dos_aguas("capillas", s - 1.25, s + 1.25, t - 1.35, t + 1.35, y + alto + 0.15, y + alto + 0.75, vuelo=0.05, testero="revoco", color_testero=color, color=(0.72, 0.70, 0.66), tejas=False)
+    cruz(o, "capillas@grande", s + mira * 1.2, t, y + alto + 0.85, 0.8)
+    o.choca(s - 1.15, s + 1.15, t - 1.25, t + 1.25, y + alto + 0.4, y - 0.5)

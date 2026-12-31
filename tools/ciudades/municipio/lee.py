@@ -121,8 +121,8 @@ def geometria(g):
 
 def ign(datos):
     salida = {}
-    for f in sorted(f for z in marco.ZONAS for f in datos.glob(f"*_{z}.geojson")):
-        clase, zona = f.stem.rsplit("_", 1)
+    for f, zona in sorted((f, z) for z in marco.ZONAS for f in datos.glob(f"*_{z}.geojson")):
+        clase = f.stem.removesuffix(f"_{zona}")
         lista = salida.setdefault(clase, [])
         for o in json.loads(f.read_text())["features"]:
             if not o.get("geometry"):

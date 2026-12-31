@@ -155,6 +155,8 @@ def prepara(datos, ign_dir, trabajo):
         nuestros = [(s["code"], shapely.Polygon(marco.al_juego(np.array(s["outline"], float)))) for s in marco.SUELOS]
         todos = shapely.union_all([g_ for _, g_ in nuestros])
         cubierta = nuestros + [(n, sup.menos(g_, todos) if todos.intersects(g_) else g_) for n, g_ in cubierta]
+        # También en lo público de un pueblo, que si no sale con losas de acera.
+        g["ciudad"] = sup.menos(g["ciudad"], sup.menos(todos, g["urbano"]))
     if not duras.is_empty:
         # Lo verde de una plaza de piedra son sus árboles, no un prado.
         cubierta = [(n, sup.menos(g_, duras) if n == 114 and duras.intersects(g_) else g_) for n, g_ in cubierta]

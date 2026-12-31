@@ -6,11 +6,14 @@ import math
 
 import numpy as np
 import shapely
+from shapely.geometry import Polygon
 
-from obra import CIMIENTO, OSCURO, Pared, arco
+from obra import CIMIENTO, OSCURO, Pared, arco, paredes
 
 ANTENA = (0.20, 0.17, 0.15)
 CUERDA = (0.60, 0.58, 0.54)
+SILLAR = (0.94, 0.91, 0.88)
+TEJA_LLANA = (0.74, 0.52, 0.40)
 
 
 def hacia(grados):
@@ -98,3 +101,15 @@ def antenada(o, centro, y, rumbo, largo=6.5, sale=3.1, celosia=(0.75, 0.95), gir
             o.barra("cuerdas@mediano", "pintura", punta, fin, 0.020, cuerda)
     for p, r in zip(fines, fines[1:] + fines[:1]):
         o.barra("cuerdas@mediano", "pintura", p, r, 0.022, cuerda)
+
+
+def cuerpo(o, planta, alto, color, material="piedra_tosca", pretil=0.5, huecos=None, azotea=TEJA_LLANA, pie=CIMIENTO, remate=SILLAR):
+    """Una casa de terrado: sus paredes, con los huecos que diga `huecos(w)`, el pretil y el suelo de la azotea."""
+    planta = planta if hasattr(planta, "geom_type") else Polygon(planta)
+    for w in paredes(o, planta):
+        w.muro("casas", pie, alto + pretil, huecos(w) if huecos else (), color, material)
+        if pretil:
+            w.bloque("casas", -w.largo / 2, w.largo / 2, alto + pretil - 0.14, alto + pretil, 0.05, remate, desde=-0.24)
+            w._reves("casas", -w.largo / 2, w.largo / 2, alto - 0.05, alto + pretil, -0.24, np.array(remate) * 0.92)
+    o.tapa("casas", "hormigon", planta.buffer(-0.15, join_style="mitre"), alto, azotea)
+    o.choca_planta(planta, alto + pretil, pie)
