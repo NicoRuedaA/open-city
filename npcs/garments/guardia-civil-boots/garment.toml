@@ -1,0 +1,12 @@
+name = "Guardia Civil boots"
+kind = "shoes"
+
+[wearer]
+trade = "police"
+uniform = "guardia-civil"
+
+[model]
+file = "Policia_Bruno_LOD0"
+triangles = 3000
+texture = 512
+take = [{ material = ["cuero", "suela", "ojal", "cordón"] }]

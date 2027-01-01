@@ -2862,7 +2862,7 @@ mod tests {
         use city_proto::city::{cities_dir, installed};
         let open = |id: String| {
             let city = City::load(&cities_dir().join(&id)).unwrap();
-            let free: Vec<usize> = (0..city.networks.len()).filter(|n| city.networks[*n].iter().any(|z| city.zones[*z].is_free())).collect();
+            let free: Vec<usize> = (0..city.networks.len()).filter(|n| city.networks[*n].iter().any(|z| city.zones[*z].is_free() && !city.zones[*z].is_quiet())).collect();
             free.into_iter().map(move |n| (city.clone(), n))
         };
         let all: Vec<_> = installed().into_iter().flat_map(open).collect();

@@ -238,6 +238,8 @@ fn main_1() {
 struct Sal {
   @builtin(position) pos: vec4<f32>,
   @location(0) wp: vec4<f32>,
+  @if(MOTION_VECTOR_PREPASS)
+  @location(14) wa: vec4<f32>,
   @location(1) wn: vec3<f32>,
   @location(2) vU: vec2<f32>,
   @location(3) vL: vec3<f32>,
@@ -272,8 +274,10 @@ fn vertex(v: Ent) -> Sal {
   iA = vec4<f32>(v.a_position, v.a_normal.z / 63.75);
   iB = vec4<f32>(f32((n1 >> 8u) & 255u) * 0.0245436926, f32((n1 >> 5u) & 7u), f32(n2 >> 16u) / 127.5, f32(n1 >> 16u) / 100.0);
   iC = vec2<f32>(f32(n2 & 255u), f32((n2 >> 8u) & 255u)) / 63.75 - 2.0;
+  if (view.clip_from_view[3][3] == 1.0) { uOjo = iA.xyz + vec3<f32>(0.0, 1.0, 0.0); }
   vert_main();
   o.wp = m * vec4<f32>(PosM, 1.0);
+  @if(MOTION_VECTOR_PREPASS) { uTime = globals.time - globals.delta_time; vert_main(); o.wa = m * vec4<f32>(PosM, 1.0); }
   o.wn = vec3<f32>(0.0, 1.0, 0.0);
   o.pos = position_world_to_clip(o.wp.xyz);
   o.vU = vU;

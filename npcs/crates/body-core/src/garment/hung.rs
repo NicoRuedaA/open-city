@@ -1,12 +1,12 @@
-//! What does not lie on the body like cloth: shoes, backpacks and belt bags.
+//! What does not lie on the body like cloth: shoes, backpacks, belts and caps.
 
-use super::{Fitted, Garment, GarmentKind, Model, Shell, Skin, Ties, bounds, weld};
+use super::{Around, Fitted, Garment, GarmentKind, Model, Shell, Skin, Ties, bounds, weld};
 use crate::cloth::{Support, part};
 use crate::data::{GROUND, joint};
 use crate::math::smoothstep;
 use crate::math::{Transform, Vec3, add, cross, dot, length, lerp, normalize, scale, sub};
 use crate::wardrobe::{Layer, Wearer};
-use face_core::smooth_normals;
+use face_core::{Mesh, smooth_normals};
 
 /// Steps of a strap between two of its fixed places.
 const STEPS: usize = 6;
@@ -191,6 +191,263 @@ impl Wearer<'_> {
         fitted
     }
 
+    /// A belt around the trousers. It takes the shape of the waist, and what hangs
+    /// from it keeps its own.
+    pub(crate) fn belted<'a>(&self, garment: &'a Garment, under: &[&Layer]) -> Fitted<'a> {
+        const BINS: usize = 48;
+        /// How far (m) under the waist of the trousers its middle is, and the room
+        /// between both.
+        const UNDER: f64 = 0.022;
+        const ROOM: f64 = 0.002;
+        let (points, welded, triangles) = weld(&garment.shape);
+        let size = 1.0 / self.anatomy.unit;
+        let height = garment.fit.waist + garment.fit.lift - UNDER;
+
+        // The hips stand upright in their own frame.
+        let (turn, shift) = self.hips();
+        let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let axes = axes.map(|axis| normalize(turn.direction(axis)));
+        let origin = add(turn.point([0.0; 3]), shift);
+        let inwards = |p: Vec3| axes.map(|axis| dot(sub(p, origin), axis));
+        let outwards =
+            |p: Vec3| (0..3).fold(origin, |sum, axis| add(sum, scale(axes[axis], p[axis])));
+
+        // What is around the waist at the height of the belt.
+        let mut waist: Vec<Vec3> = Vec::new();
+        let near =
+            |place: [f64; 2], reach: f64| place[0] < 0.0 && (place[1] - height).abs() < reach;
+        for layer in under {
+            let own = layer.points.iter().zip(&layer.places);
+            waist.extend(
+                own.filter(|(_, place)| near(**place, 0.022))
+                    .map(|(p, _)| inwards(*p)),
+            );
+        }
+        let skin = self.data.places.iter().enumerate();
+        let skin = skin.filter(|(_, place)| near(place.map(f64::from), 0.03));
+        waist.extend(skin.map(|(v, _)| inwards(self.points[v])));
+        let center = |list: &[Vec3]| {
+            [0, 1, 2].map(|axis| {
+                let [low, high] = bounds(list.iter().map(|p| p[axis]));
+                (low + high) / 2.0
+            })
+        };
+        // The longest piece is the belt itself.
+        let pieces = pieces(points.len(), &triangles);
+        let wide = |piece: &Vec<usize>| {
+            let [low, high] = bounds(piece.iter().map(|&v| points[v][0]));
+            high - low
+        };
+        let long = pieces.iter().map(wide).fold(0.0, f64::max);
+        let ring = |piece: &Vec<usize>| wide(piece) > 0.6 * long;
+        let strap: Vec<Vec3> = pieces
+            .iter()
+            .filter(|piece| ring(piece))
+            .flatten()
+            .map(|&v| points[v])
+            .collect();
+        let (from, to) = (center(&strap), center(&waist));
+
+        // Distance to the middle, and height, in every direction.
+        let turned = |p: Vec3, middle: Vec3| {
+            let (x, z) = (p[0] - middle[0], p[2] - middle[2]);
+            let turn = (x.atan2(z) / std::f64::consts::TAU).rem_euclid(1.0);
+            (turn * BINS as f64, x.hypot(z))
+        };
+        let around = |list: &[Vec3], middle: Vec3, outer: bool| -> [Vec<f64>; 2] {
+            let mut reach = vec![None::<f64>; BINS];
+            let mut heights = vec![(0.0, 0.0); BINS];
+            for &p in list {
+                let (bin, far) = turned(p, middle);
+                let k = bin as usize % BINS;
+                let own = reach[k].unwrap_or(far);
+                reach[k] = Some(if outer { own.max(far) } else { own.min(far) });
+                heights[k] = (heights[k].0 + p[1], heights[k].1 + 1.0);
+            }
+            let known: Vec<usize> = (0..BINS).filter(|&k| reach[k].is_some()).collect();
+            let next = |k: usize| {
+                let gap = |a: usize| (a + BINS - k) % BINS;
+                let best = known.iter().min_by_key(|&&a| gap(a).min(BINS - gap(a)));
+                best.copied().unwrap_or(0)
+            };
+            let far = (0..BINS).map(|k| reach[next(k)].unwrap_or(0.15)).collect();
+            let high = (0..BINS).map(|k| heights[next(k)]);
+            let high = high
+                .map(|(sum, count)| sum / f64::max(count, 1.0))
+                .collect();
+            [far, high].map(|mut values: Vec<f64>| {
+                for _ in 0..3 {
+                    let own = values.clone();
+                    for k in 0..BINS {
+                        let sides = own[(k + 1) % BINS] + own[(k + BINS - 1) % BINS];
+                        values[k] = 0.5 * own[k] + 0.25 * sides;
+                    }
+                }
+                values
+            })
+        };
+        let at = |values: &[f64], bin: f64| {
+            // The middle of a bin has its value.
+            let bin = (bin - 0.5).rem_euclid(BINS as f64);
+            let (k, t) = (bin as usize % BINS, bin.fract());
+            values[k] + (values[(k + 1) % BINS] - values[k]) * t
+        };
+        let [inner, _] = around(&strap, from, false);
+        let [outer, level] = around(&waist, to, true);
+        let way = |bin: f64| {
+            let (sin, cos) = (bin / BINS as f64 * std::f64::consts::TAU).sin_cos();
+            [sin, 0.0, cos]
+        };
+        let spot = |bin: f64, off: f64| {
+            let flat = scale(way(bin), at(&outer, bin) + ROOM * size + off);
+            [to[0] + flat[0], at(&level, bin), to[2] + flat[2]]
+        };
+
+        let support = self.outermost(under);
+        let mut placed = vec![[0.0; 3]; points.len()];
+        for piece in &pieces {
+            if ring(piece) {
+                for &v in piece {
+                    let (bin, far) = turned(points[v], from);
+                    let mut place = spot(bin, (far - at(&inner, bin)) * size);
+                    place[1] += (points[v][1] - from[1]) * size;
+                    placed[v] = outwards(place);
+                }
+                continue;
+            }
+            let own: Vec<Vec3> = piece.iter().map(|&v| points[v]).collect();
+            let (bin, _) = turned(center(&own), from);
+            let flat = scale(way(bin), at(&inner, bin));
+            let sewn = [from[0] + flat[0], from[1], from[2] + flat[2]];
+            let base = spot(bin, 0.0);
+            for &v in piece {
+                placed[v] = outwards(add(base, scale(sub(points[v], sewn), size)));
+            }
+            // Out of the thighs.
+            let out = outwards(add(way(bin), inwards(origin)));
+            let out = sub(out, origin);
+            let mut lacks: Vec<f64> = (piece.iter())
+                .map(|&v| support.lacks(placed[v], part::TRUNK, ROOM * size))
+                .collect();
+            lacks.sort_by(f64::total_cmp);
+            let moved = lacks[lacks.len() * 95 / 100].min(0.03 * size);
+            for &v in piece {
+                placed[v] = add(placed[v], scale(out, moved));
+            }
+        }
+        Fitted {
+            garment,
+            places: vec![[-0.05, height]; points.len()],
+            stiff: vec![1.0; points.len()],
+            points: placed,
+            triangles,
+            welded,
+            more: Vec::new(),
+        }
+    }
+
+    /// A cap where the generator would put its own, which already fits the head and
+    /// the hair.
+    pub(crate) fn capped<'a>(&self, garment: &'a Garment, own: &Mesh) -> Fitted<'a> {
+        let fit = &garment.fit;
+        let (mut points, welded, triangles) = weld(&garment.shape);
+        let size = 1.0 / self.anatomy.unit;
+        let (goal, _, faces) = weld(own);
+        let boxes = |list: &[Vec3]| [0, 1, 2].map(|axis| bounds(list.iter().map(|p| p[axis])));
+        let (from, to) = (boxes(&points), boxes(&goal));
+        let half = |[low, high]: [f64; 2]| (high - low) / 2.0;
+        let middle = |all: [[f64; 2]; 3]| all.map(|[low, high]| (low + high) / 2.0);
+        let (start, end) = (middle(from), middle(to));
+
+        // How it sits: width, height and depth, up and ahead (m), and its lean.
+        let sit = |p: Vec3, by: &[f64; 6]| {
+            let off = [0, 1, 2].map(|axis| (p[axis] - start[axis]) * by[axis]);
+            let (sin, cos) = by[5].sin_cos();
+            [
+                end[0] + off[0],
+                end[1] + off[1] * cos - off[2] * sin + by[3],
+                end[2] + off[1] * sin + off[2] * cos + by[4],
+            ]
+        };
+        let some = |list: &[Vec3], count: usize| -> Vec<Vec3> {
+            list.iter()
+                .copied()
+                .step_by((list.len() / count).max(1))
+                .collect()
+        };
+        let (ours, theirs) = (some(&points, 250), some(&goal, 250));
+        let apart = |by: &[f64; 6]| {
+            let ours: Vec<Vec3> = ours.iter().map(|&p| sit(p, by)).collect();
+            let gaps = |a: &[Vec3], b: &[Vec3]| -> f64 {
+                let least = a.iter().map(|&p| {
+                    let ways = b.iter().map(|&q| sub(p, q));
+                    ways.map(|way| dot(way, way)).fold(f64::INFINITY, f64::min)
+                });
+                least.sum::<f64>() / a.len() as f64
+            };
+            gaps(&ours, &theirs) + gaps(&theirs, &ours)
+        };
+        let wide = half(to[0]) / half(from[0]);
+        let mut by = [wide, wide, wide, 0.0, 0.0, 0.0];
+        let mut best = apart(&by);
+        let mut steps = [0.06, 0.06, 0.06, 0.012 * size, 0.012 * size, 0.12];
+        for _ in 0..9 {
+            for k in 0..by.len() {
+                for step in [steps[k], -steps[k]] {
+                    let mut other = by;
+                    other[k] += step;
+                    let gap = apart(&other);
+                    if gap < best {
+                        (by, best) = (other, gap);
+                    }
+                }
+            }
+            steps = steps.map(|step| step * 0.72);
+        }
+        by[0] *= fit.wide;
+        by[2] *= fit.deep;
+        by[3] += fit.lift * size;
+        by[4] += fit.ahead * size;
+        points.iter_mut().for_each(|p| *p = sit(*p, &by));
+
+        // Over the hair, which gave way to the other one.
+        let shell = Shell::new(&goal, &faces);
+        let deep = to[2][0] + 1.2 * half(to[0]);
+        let head = [end[0], to[1][0] + 0.02 * size, deep];
+        let around = Around::new(points.len(), &triangles);
+        let ways: Vec<Vec3> = points.iter().map(|&p| normalize(sub(p, head))).collect();
+        let needs: Vec<f64> = (points.iter().zip(&ways))
+            .map(|(&point, &way)| {
+                let far = length(sub(point, head));
+                let hit = shell.hit(head, way, [0.04 * size, far + 0.03 * size]);
+                hit.map_or(0.0, |hit| (hit + 0.002 * size - far).max(0.0))
+            })
+            .collect();
+        // Both sides of the cloth move together.
+        let needs: Vec<f64> = (ways.iter())
+            .map(|&way| {
+                let beside = ways
+                    .iter()
+                    .zip(&needs)
+                    .filter(|(other, _)| dot(**other, way) > 0.99);
+                beside.fold(0.0, |most: f64, (_, &need)| most.max(need))
+            })
+            .collect();
+        let moved = around.smoothed(needs, 3);
+        for ((point, way), moved) in points.iter_mut().zip(ways).zip(moved) {
+            *point = add(*point, scale(way, moved));
+        }
+        Fitted {
+            garment,
+            places: vec![[-0.05, 1.6]; points.len()],
+            stiff: vec![1.0; points.len()],
+            points,
+            triangles,
+            welded,
+            more: Vec::new(),
+        }
+    }
+
     /// The skin of the trunk and what covers it, without all that has something
     /// else over it: a strap could stay between two layers.
     fn outermost(&self, layers: &[&Layer]) -> Support {
@@ -358,6 +615,29 @@ impl Wearer<'_> {
                 .collect(),
         }
     }
+}
+
+/// Points that hang together.
+fn pieces(count: usize, triangles: &[[u32; 3]]) -> Vec<Vec<usize>> {
+    let around = Around::new(count, triangles);
+    let mut seen = vec![false; count];
+    let mut all = Vec::new();
+    for start in 0..count {
+        if std::mem::replace(&mut seen[start], true) {
+            continue;
+        }
+        let (mut piece, mut next) = (Vec::new(), vec![start]);
+        while let Some(v) = next.pop() {
+            piece.push(v);
+            for &n in &around.0[v] {
+                if !std::mem::replace(&mut seen[n as usize], true) {
+                    next.push(n as usize);
+                }
+            }
+        }
+        all.push(piece);
+    }
+    all
 }
 
 impl Fitted<'_> {

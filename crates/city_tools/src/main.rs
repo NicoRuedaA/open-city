@@ -114,6 +114,8 @@ enum Cmd {
 pub enum Status {
     Ok,
     Error,
+    /// Conviene mirarlo, pero el juego funciona: no cuenta como error.
+    Warning,
     NotApplicable,
 }
 
@@ -134,7 +136,7 @@ impl Report {
     }
     fn print(&self, all: bool) {
         let mut rows = self.rows.clone();
-        rows.retain(|r| all || r.2 == Status::Error);
+        rows.retain(|r| all || matches!(r.2, Status::Error | Status::Warning));
         rows.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
         let mut last = String::new();
         for (scope, check, status, msg) in rows {
@@ -145,6 +147,7 @@ impl Report {
             let tag = match status {
                 Status::Ok => "OK       ",
                 Status::Error => "ERROR    ",
+                Status::Warning => "AVISO    ",
                 Status::NotApplicable => "NO APLICA",
             };
             println!("  {check}. {tag} {msg}");
@@ -227,6 +230,7 @@ fn validate(root: &Path, what: &[PathBuf], all: bool) -> ExitCode {
         let loaded = check_parcels(dir, parcels, &budgets, &mut r);
         if *whole {
             city::check(dir, &loaded, &mut r);
+            rocketbox::check_uniforms(root, dir, &mut r);
         }
     }
     r.city.clear();
@@ -337,9 +341,9 @@ fn credits(root: &Path, out: &Path) -> ExitCode {
              - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. \
              Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; \
              detalle en `docs/FUENTES_Y_LICENCIAS.md`.\n\
-             - Término municipal de Palma (`ciudades/palma/territorio`): edificios y parcelas, Dirección General \
+             - Términos municipales de Palma, Manacor, Algaida, Montuïri, Sant Joan y Vilafranca de Bonany (`ciudades/*/territorio`): edificios y parcelas, Dirección General \
              del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, \
-             MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.\n\
+             MDT200, MDSnV2,5, MDSnE2,5, IGR-RT, SIOSE AR y PNOA, CC-BY 4.0 scne.es.\n\
              - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia \
              `ODbL-1.0`; las demás no llevan nada suyo.\n",
         );

@@ -25,7 +25,8 @@
 //! Variables: `OC_ROCKETBOX=0` apaga solo la gente de paseo;
 //! `OC_ROCKETBOX_POSE=1` congela fase (capturas deterministas);
 //! `OC_ROCKETBOX_BENCH=40|100` rejilla en la plaza a 1080p sin vsync con
-//! LOD0 forzado, mide 10 s tras calentamiento y sale;
+//! LOD0 forzado, mide 10 s tras calentamiento y sale (con `OC_BENCH_JSON`,
+//! también en JSON: `crate::bench`);
 //! `OC_PLAYER_IDENTITY=<Id>` identidad del jugador: cualquier carpeta de
 //! `assets/rocketbox` o de `assets/npcs`, menos la del niño del combate de aura
 //! (`crate::aura`), que solo sale ahí.
@@ -35,10 +36,13 @@ use gameplay::figures::{FiguresMoved, FiguresPlaced, FiguresPlugin, FiguresSet};
 pub use gameplay::persons::{RocketboxPed};
 use bevy::prelude::*;
 use city_proto::city::WalkRoute;
+use crate::bench;
 use crate::player::MainCamera;
 use city_stream::{Districts, OfDistrict};
 
 mod passers;
+mod strollers;
+pub use strollers::{radius as stroll_radius, stroll, Strolling};
 
 /// Paseo cerrado de la ciudad (`crowd/`): puntos (x, z) y pausas opcionales por
 /// punto (índice, segundos, yaw al parar). Los coches ceden el paso a estos
@@ -125,7 +129,8 @@ fn city_routes() -> Vec<Route> {
                 None => w.points.iter().map(|p| (p[0], p[1])).collect(),
             };
             let under = under(&crate::city::current().spans, &pts);
-            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift: 0.0, under }
+            let lift = if pts.first().is_some_and(|p| crate::city::current().in_territory(p.0, p.1)) { city_proto::territory::KERB_M } else { 0.0 };
+            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift, under }
         })
         .collect()
 }
@@ -142,7 +147,7 @@ fn city_walkers() -> Vec<(usize, f32, Option<usize>)> {
             let own = match &one.who {
                 _ if one.police => {
                     officers += 1;
-                    Some(police_identity(officers - 1))
+                    Some(police_identity(officers - 1, crate::city::current().file.police.uniform(0)))
                 }
                 Some(id) => identity_of(id).or_else(|| {
                     warn!("en el paseo «{}» falta «{id}»: no está en assets/npcs", w.name);
@@ -161,6 +166,35 @@ struct CrowdRoutes {
     routes: Vec<Route>,
     /// Cuántos son de la ciudad a mano: esos no cambian.
     by_hand: usize,
+}
+
+impl CrowdRoutes {
+    /// Apunta un paseo nuevo en el sitio de uno que ya no hace nadie (`used`); los de la ciudad a mano se quedan.
+    fn put(&mut self, used: &mut Vec<bool>, route: Route) -> usize {
+        match used.iter().enumerate().skip(self.by_hand).find(|(_, u)| !**u).map(|(i, _)| i) {
+            Some(i) => {
+                (self.routes[i], used[i]) = (route, true);
+                i
+            }
+            None => {
+                self.routes.push(route);
+                used.push(true);
+                self.routes.len() - 1
+            }
+        }
+    }
+}
+
+/// Alguien que anda sin pararse por un paseo: cuál, en qué tramo y por dónde va de él.
+fn walker(name: String, identity: usize, seed: u64, (route, seg, dist): (usize, usize, f32), (pos, yaw): (Vec3, f32)) -> impl Bundle {
+    let (scale, _, pace) = variation(seed);
+    (
+        Name::new(name),
+        Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
+        Visibility::default(),
+        RocketboxPed { flee: Vec3::ZERO, trail: Vec::new(), route, seg, dist, speed: cast().identities[identity].walk_speed * scale.y * pace, bench: false, pause_timer: 0.0, pause_yaw: yaw, pauses: false },
+        RocketboxAvatar::new(identity, seed, 0.0, 0.0),
+    )
 }
 
 const GROUND_Y: f32 = 0.01;
@@ -390,78 +424,28 @@ fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut R
     }
 }
 
-#[derive(Default)]
-enum BenchPhase {
-    #[default]
-    Waiting,
-    Warmup(u32),
-    Measuring { start: f64, samples: Vec<f64> },
-    Done,
-}
-
 /// Bench OC_ROCKETBOX_BENCH=N: cámara fija al sur de la rejilla, espera a que
 /// todos animen, calienta 120 fotogramas, mide 10 s y sale con estadísticas.
-#[allow(clippy::too_many_arguments)]
 fn bench_drive(
-    mut phase: Local<BenchPhase>,
+    mut phase: Local<bench::Phase>,
     time: Res<Time<Real>>,
     peds: Query<&RocketboxAvatar, With<RocketboxPed>>,
     mut cam: Query<(&mut MainCamera, &mut Transform)>,
     mut mode: ResMut<crate::player::CameraMode>,
-    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
-    windows: Query<&Window>,
-    mut exit: MessageWriter<AppExit>,
+    mut out: bench::Reporter,
 ) {
     let Some(count) = bench_count() else { return };
-    if let Ok((mut c, mut tf)) = cam.single_mut() {
-        *mode = crate::player::CameraMode::Fly;
-        *tf = Transform::from_xyz(375.0, 2.4, 178.0).looking_at(Vec3::new(375.0, 1.1, 163.0), Vec3::Y);
-        let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
-        (c.yaw, c.pitch) = (yaw, pitch);
-    }
-    match &mut *phase {
-        BenchPhase::Waiting => {
-            if peds.iter().count() == count && peds.iter().all(|p| p.configured) {
-                *phase = BenchPhase::Warmup(0);
-            }
-        }
-        BenchPhase::Warmup(n) => {
-            *n += 1;
-            if *n >= 120 {
-                *phase = BenchPhase::Measuring { start: time.elapsed_secs_f64(), samples: Vec::with_capacity(4096) };
-            }
-        }
-        BenchPhase::Measuring { start, samples } => {
-            samples.push(time.delta_secs_f64() * 1000.0);
-            if time.elapsed_secs_f64() - *start >= 10.0 {
-                let (w, h) = windows.single().map(|win| (win.physical_width(), win.physical_height())).unwrap_or((0, 0));
-                let gpu = adapter.as_ref().map(|a| format!("{} ({:?})", a.name, a.backend)).unwrap_or_else(|| "desconocida".into());
-                report_bench(count, samples, w, h, &gpu);
-                *phase = BenchPhase::Done;
-                exit.write(AppExit::Success);
-            }
-        }
-        BenchPhase::Done => {}
-    }
-}
-
-fn report_bench(count: usize, samples: &[f64], w: u32, h: u32, gpu: &str) {
-    let Some(s) = crate::bench::FrameStats::from_ms(samples) else { return };
-    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let dir = std::path::PathBuf::from("bench");
-    let _ = std::fs::create_dir_all(&dir);
-    let base = dir.join(format!("rocketbox_{count}_{w}x{h}_{ts}"));
-    let csv: String = std::iter::once("frame,ms\n".to_string()).chain(samples.iter().enumerate().map(|(i, ms)| format!("{i},{ms:.4}\n"))).collect();
-    let fps = 1000.0 / s.mean_ms;
-    let txt = format!(
-        "Bench Rocketbox fase 2: {count} peatones LOD0 caminando en rejilla en la plaza (marcha en sitio, mezcla idle/walk, sombras activas, sin vsync)\n\
-         GPU: {gpu}\nResolución: {w} × {h}\nIdentidades residentes: {} (texturas KTX2/BC7 compartidas por instancia)\n\
-         Fotogramas: {} en 10 s\nMedia: {:.2} ms ({fps:.1} FPS)\np50: {:.2} ms\np99: {:.2} ms\nMáximo: {:.2} ms\nFotogramas > 33.3 ms: {}\n",
-        cast().identities.len(), s.frames, s.mean_ms, s.p50_ms, s.p99_ms, s.max_ms, s.over_max
-    );
-    let _ = std::fs::write(base.with_extension("csv"), csv);
-    let _ = std::fs::write(base.with_extension("txt"), &txt);
-    println!("{txt}Archivos: {}.csv / .txt", base.display());
+    bench::aim(&mut mode, &mut cam, Vec3::new(375.0, 2.4, 178.0), Vec3::new(375.0, 1.1, 163.0));
+    let loaded = (peds.iter().count() == count && peds.iter().all(|p| p.configured)).then(bench::since_launch_ms);
+    let Some(run) = phase.step(loaded, 120, 10.0, &time, out.diagnostics()) else { return };
+    out.finish(&run, &format!("rocketbox_{count}"), &format!("rocketbox_{count}"), |s, gpu, [w, h]| {
+        format!(
+            "Bench Rocketbox fase 2: {count} peatones LOD0 caminando en rejilla en la plaza (marcha en sitio, mezcla idle/walk, sombras activas, sin vsync)\n\
+             GPU: {gpu}\nResolución: {w} × {h}\nIdentidades residentes: {} (texturas KTX2/BC7 compartidas por instancia)\n\
+             Fotogramas: {} en 10 s\nMedia: {:.2} ms ({:.1} FPS)\np50: {:.2} ms\np99: {:.2} ms\nMáximo: {:.2} ms\nFotogramas > 33.3 ms: {}\n",
+            cast().identities.len(), s.frames, s.mean_ms, s.fps_mean, s.p50_ms, s.p99_ms, s.max_ms, s.over_max
+        )
+    });
 }
 
 #[cfg(test)]
@@ -528,7 +512,7 @@ mod tests {
 
     #[test]
     fn both_fighters_know_every_dance() {
-        let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../assets/npcs/manifiesto.json")).unwrap();
+        let manifest: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(crate::city::assets_dir().join("npcs/manifiesto.json")).unwrap()).unwrap();
         for id in [crate::aura::KID, crate::aura::FURRY] {
             let own = manifest["identities"].as_array().unwrap().iter().find(|own| own["id"] == id).unwrap();
             for dance in Dance::ALL {

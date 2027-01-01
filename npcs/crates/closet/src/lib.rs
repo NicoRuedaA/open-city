@@ -62,6 +62,17 @@ impl Closet {
             format!("no garment called {id}; there are: {}", all.join(", "))
         })
     }
+
+    /// The garment with this name, or all those of the uniform with this name.
+    /// Some of them may be for men and others for women: see [`Garment::suits`].
+    pub fn named(&self, name: &str) -> Result<Vec<&Garment>, String> {
+        let part = |own: &&Garment| own.uniform.as_deref() == Some(name);
+        let uniform: Vec<&Garment> = self.garments.iter().filter(part).collect();
+        match uniform.is_empty() {
+            true => self.find(name).map(|own| vec![own]),
+            false => Ok(uniform),
+        }
+    }
 }
 
 fn load(folder: &Path) -> Result<Garment, String> {
@@ -73,8 +84,9 @@ fn load(folder: &Path) -> Result<Garment, String> {
     let id = folder.file_name().unwrap_or_default().to_string_lossy();
     let text = String::from_utf8(read("garment.toml")?).map_err(|error| own(error.to_string()))?;
     let mut garment = sheet::parse(&id, &text).map_err(own)?;
-    let (shape, sheet) = model::parse(&read("garment.glb")?).map_err(own)?;
+    let (shape, sheet, arms) = model::parse(&read("garment.glb")?).map_err(own)?;
     garment.shape = shape;
+    garment.arms = arms;
     garment.sheet = sheet.into();
     Ok(garment)
 }
@@ -94,6 +106,29 @@ mod tests {
             assert!((500..=8000).contains(&count), "{}: {count}", garment.id);
             assert!(garment.sheet.side.is_power_of_two() && garment.sheet.side <= 1024);
             assert!(garment.ages.0 >= face_core::ADULT, "{}", garment.id);
+        }
+    }
+
+    #[test]
+    fn a_uniform_has_a_name_of_its_own() {
+        let closet = Closet::open().unwrap();
+        let uniform = closet.named("guardia-civil").unwrap();
+        assert_eq!(uniform.len(), 7);
+        assert_eq!(closet.named("leather-handbag").unwrap().len(), 1);
+        assert!(closet.named("space-suit").is_err());
+        for garment in closet.garments() {
+            // Whoever reads the name elsewhere counts on it.
+            let plain = |name: &str| name.chars().all(|c| c.is_ascii_lowercase() || c == '-');
+            assert!(
+                garment.uniform.as_deref().is_none_or(plain),
+                "{}",
+                garment.id
+            );
+            assert!(
+                closet
+                    .find(garment.uniform.as_deref().unwrap_or(""))
+                    .is_err()
+            );
         }
     }
 

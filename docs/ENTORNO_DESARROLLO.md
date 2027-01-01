@@ -115,7 +115,8 @@ En Linux, lo que prepara la tarjeta gráfica NVIDIA se guarda en `~/.cache/open-
 | `OC_CIUDADES=<carpeta>` | Dónde están las ciudades (por defecto, `ciudades/`) |
 | `OC_TITULO=0` | Entra a jugar sin pantalla de inicio |
 | `OC_TURISTA=1` | Entra directo en el modo turista, sin pantalla de inicio |
-| `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes` | Arranca con esa pantalla abierta, para capturas |
+| `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes\|mcp` | Arranca con esa pantalla abierta, para capturas |
+| `OC_VISIBLE=1` | Muestra la ventana también en capturas y mediciones (`OC_SCREENSHOT`, `OC_PRUEBA`, `OC_RODAJE`): en macOS Metal una ventana oculta captura en negro |
 | `OC_CALIDAD=baja\|media\|alta` | Fija la calidad gráfica sin guardarla |
 | `OC_LUZ=0`, `OC_DESGASTE=0` | Sin la luz calculada de cada rincón, sin el desgaste de las fachadas ([ASPECTO.md](ASPECTO.md)) |
 | `OC_HORNEAR=1` | Calcula la luz de la ciudad entera y sale. No hace falta: jugando se calcula sola. Con `=jugando`, también en mediciones y capturas |
@@ -124,8 +125,13 @@ En Linux, lo que prepara la tarjeta gráfica NVIDIA se guarda en `~/.cache/open-
 | `OC_PRUEBA=aura` | Juega entera una canción del minijuego de aura con las teclas del juego (unos 80 s). Resultado en `logs/aura.txt` y fotos en `logs/aura-*.png`. `OC_PRUEBA_CASOS=0`, `1` o `2` elige nivel; `golpe` comprueba que un golpe acaba con el baile |
 | `OC_PRUEBA=turista OC_PANTALLA=inicio` | Elige el modo turista y comprueba con las teclas del juego que solo se puede pasear (unos 40 s). Resultado en `logs/turista.txt` y fotos en `logs/turista-*.png` |
 | `OC_PRUEBA=cuestas` | En una ciudad con relieve (`OC_CIUDAD=santander`): sube y baja a pie y en coche la calle más empinada, llama a la policía, mide lo que se separan del suelo coches y gente y, si hay un paso inferior, anda por dentro y por encima (de uno a dos minutos). `OC_PRUEBA_CASOS=x,z,x,z` prueba ese tramo de 20 m, del pie a la cima; si sube más de un 20 % es una escalera, y el coche no se prueba. Resultado en `logs/cuestas.txt` y fotos en `logs/cuestas-*.png` |
+| `OC_PRUEBA=municipio` | En una ciudad con `territorio/`: va a unos cuantos sitios, espera a que estén puestos, da una vuelta con la cámara y sigue la calle a 20 m/s; mide fotogramas y si falta suelo. Sin más, los de Palma. En otra se le dan puntos: `OC_CIUDAD=manacor OC_PRUEBA_CASOS=160:95,10700:3050`. Resultado en `logs/municipio.txt` y fotos en `logs/municipio-*.png` |
 | `OC_PRUEBA=interiores` | En una ciudad con `rooms.toml` (`OC_CIUDAD=santander`): entra andando en seis casas, sube, baja y sale, y llama a la policía desde el último piso (minuto y medio). `OC_PRUEBA_CASOS=0-21` prueba esas; con `,sola` detrás, sin policía. Resultado en `logs/interiores.txt` y fotos en `logs/interiores-*.png` |
 | `OC_PRUEBA=prensa` | Abre el periódico en el primer quiosco y pasa noticias con las teclas del juego (unos 50 s, con conexión). Resultado en `logs/prensa.txt` y fotos en `logs/prensa-*.png` |
 | `OC_PRUEBA=distritos` | En una ciudad que se carga por partes: la cruza a pie, a 100 km/h y con la cámara libre, y mide fotogramas, memoria y entidades (unos cuatro minutos). Resultado en `logs/distritos.txt`. Una ciudad donde probarlo: `tools/ciudades/prueba_grande/genera.py` |
 | `OC_DATA=<carpeta>` | Otra carpeta con los números del motor (por defecto, [`data/`](../data/LEEME.md)), para probar sin tocar los del proyecto |
 | `OC_PRUEBA=menus OC_PANTALLA=inicio` | Recorre los menús con pulsaciones y clics. Resultado en `logs/menus.txt`. Con `OC_PRUEBA_CASOS=ciudad`, Palma abierta y `OC_SAVES` en una carpeta vacía, cambia de ciudad y sigue en la otra |
+| `OC_BENCH=1` | Escenario `interiores` del [benchmark](BENCHMARK.md): mide una parcela piloto. Solo en ciudades con parcelas |
+| `OC_BENCH=tour` con `OC_BENCH_TOUR="x,y,z;lx,ly,lz\|…"` y `OC_BENCH_SECS=12` | Escenario `ciudad` del [benchmark](BENCHMARK.md): recorrido fijo de cámara por la ciudad entera, durante esos segundos. Las paradas salen de `tools/comparar/vistas.json` |
+| `OC_BENCH_JSON=<ruta>`, `OC_BENCH_TAG=<nombre>`, `OC_BENCH_RES=1920x1080` | Cómo escribe el [benchmark](BENCHMARK.md): dónde van sus números, la etiqueta de la corrida y la resolución |
+| `OC_ROCKETBOX_BENCH=30` | Escenario `multitud` del [benchmark](BENCHMARK.md): 30 peatones animados en rejilla |

@@ -288,6 +288,7 @@ Recorded from `face-generator` commit `ef3a0a0`. The scripts look for that proje
 - Patterns of the irises: photographs by Thomas Tolkien, Iskra22, Lizapopova143, Cristian Ibarra Santillan and Matt Ming, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified. Keep this credit too; details in `crates/face-render/data/LICENSE-IRISES.txt`.
 - Finest pores of several fictional people and lines of the lips: estimated from pictures made with an image generator (Google Gemini); see `crates/face-render/data/LICENSE-MICRO.txt`.
 - Garments in `garments/`: made with [Meshy](https://www.meshy.ai) by the author of the project, and made lighter with `tools/import_garment.py`.
+- Uniform in `garments/guardia-civil-*`: taken with `tools/import_garment.py` from the people "Bruno" and "Vera" of [personas-3D](https://github.com/Cdevida/personas-3D) by Cdevida, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
 - Photographs of places: [Poly Haven](https://polyhaven.com), CC0; see `crates/face-render/data/places/LICENSE.txt`.
 - Cloth and leather: photographs from [Poly Haven](https://polyhaven.com), CC0; see `crates/face-render/data/LICENSE-FABRICS.txt`.
 - Folds of the expressions, shoes, street clothes, uniforms, helmet, numbers, crests and tattoos: own work. Thickness of the head: derived from Google GNM Head, Apache-2.0.

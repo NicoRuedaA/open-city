@@ -9,7 +9,7 @@ use crate::shape::{chance, linear, metres, Shape};
 use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
 use city_stream::{LayerTagged, LoadedParcels, ParcelLayer, ParcelLayerRoot, StructMesh};
-use city_types::{DistrictCoord, ModuleCoord, ParcelId};
+use city_types::{ModuleCoord, ParcelId};
 use std::collections::HashMap;
 
 /// Enfoscados de Palma.
@@ -19,6 +19,7 @@ const SHUTTERS: [(f32, f32, f32); 4] = [(0.13, 0.36, 0.27), (0.36, 0.24, 0.16), 
 
 #[derive(Default)]
 pub struct Dressing {
+    ready: bool,
     parcels: HashMap<ParcelId, u32>,
     materials: Vec<Handle<StandardMaterial>>,
     /// Ancho de ventana de cada edificio, visto en su malla detallada.
@@ -34,21 +35,29 @@ pub fn dress_district(
     kids: Query<&Children>,
     nodes: Query<&StructMesh>,
     parcels: Res<LoadedParcels>,
-    mut prims: Query<(&Mesh3d, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut prims: Query<(&Mesh3d, &mut MeshMaterial3d<StandardMaterial>), Without<bevy::gltf::GltfMaterialName>>,
 ) {
     if roots.is_empty() {
         return;
     }
-    if state.parcels.is_empty() {
-        for i in 0..256u32 {
-            let m = ModuleCoord { mx: (i % 16) as u8, mz: (i / 16) as u8 };
-            state.parcels.insert(ParcelId::from_coords(DistrictCoord::new(0, 0), m), i);
+    if !state.ready {
+        state.ready = true;
+        for zone in city_proto::city::current().zones.iter().filter(|z| !z.is_free()) {
+            for i in 0..256u32 {
+                let m = ModuleCoord { mx: (i % 16) as u8, mz: (i / 16) as u8 };
+                state.parcels.insert(ParcelId::from_coords(zone.coord, m), i);
+            }
         }
-        state.materials = WALLS
-            .iter()
-            .map(|(r, g, b)| crate::facade_materials::dressed(&assets, "palma_revoco", Color::srgb(*r, *g, *b)).expect("nombre conocido"))
-            .map(|m| materials.add(StandardMaterial { normal_map_texture: None, ..m }))
-            .collect();
+        if !state.parcels.is_empty() {
+            state.materials = WALLS
+                .iter()
+                .map(|(r, g, b)| crate::facade_materials::dressed(&assets, "palma_revoco", Color::srgb(*r, *g, *b)).expect("nombre conocido"))
+                .map(|m| materials.add(StandardMaterial { normal_map_texture: None, ..m }))
+                .collect();
+        }
+    }
+    if state.parcels.is_empty() {
+        return;
     }
     for (root, layer) in &roots {
         let Some(&seed) = state.parcels.get(&layer.parcel) else { continue };
@@ -304,5 +313,26 @@ mod tests {
         assert!(s.pos.iter().any(|p| p[0].abs() < 0.51 && p[1] > 0.9 && p[1] < 2.2 && p[2] > -7.95 && p[2] < -7.8));
         assert!(s.pos.iter().all(|p| p[2] <= -7.8 + 1e-4 && p[2] >= -8.2));
         assert_eq!(s.pos.len(), s.col.len());
+    }
+
+    /// Los edificios con nombre de material (parcelas importadas o del territorio) no se tocan.
+    #[test]
+    fn named_primitives_are_never_overwritten() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::image::ImagePlugin::default()))
+            .init_asset::<StandardMaterial>()
+            .init_asset::<Mesh>()
+            .init_resource::<LoadedParcels>()
+            .add_systems(Update, dress_district);
+        let mesh = app.world_mut().resource_mut::<Assets<Mesh>>().add(Cuboid::new(2.0, 2.0, 2.0));
+        let mat = app.world_mut().resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial::default());
+        let parcel = ParcelId::from_coords(city_types::DistrictCoord::new(0, 0), ModuleCoord { mx: 0, mz: 0 });
+        let root = app.world_mut().spawn((ParcelLayerRoot { parcel, layer: ParcelLayer::Lod2 }, LayerTagged)).id();
+        let prim = app
+            .world_mut()
+            .spawn((bevy::gltf::GltfMaterialName("palma_sillar".into()), Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), ChildOf(root)))
+            .id();
+        app.update();
+        assert_eq!(app.world().get::<MeshMaterial3d<StandardMaterial>>(prim).unwrap().0, mat);
     }
 }

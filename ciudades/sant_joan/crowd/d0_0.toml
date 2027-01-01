@@ -1,0 +1,23 @@
+# Paseos por la plaza del Centre Catòlic. Se suman a la gente de paso que recorre el resto del municipio.
+
+[[route]]
+name = "Plaça del Centre Catòlic"
+walkers = 7
+points = [
+    [100.5, 160.5],
+    [94.5, 161.5],
+    [92.5, 167.5],
+    [93.8, 173.5],
+    [99.5, 172.5],
+    [101.5, 167.0],
+]
+
+[[route.pause]]
+point = 1
+seconds = 7.0
+facing_deg = -10.0
+
+[[route.pause]]
+point = 4
+seconds = 6.0
+facing_deg = 60.0

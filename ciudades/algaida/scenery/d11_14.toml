@@ -1,0 +1,393 @@
+# Lo escribe tools/ciudades/algaida/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Santuari de Cura"
+
+[[group.pieces]]
+kind = "model"
+file = "cura.glb"
+at = [2891.28, 3649.99]
+yaw_deg = -7.00
+solid = [
+    { center = [-27.55, 4.58, -5.15], size = [45.70, 10.75, 16.50] },
+    { center = [-49.80, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-47.02, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-44.04, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-41.05, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-38.07, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-35.09, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-32.11, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-29.13, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-26.15, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-23.16, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-20.18, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-17.40, 1.10, 5.90], size = [0.56, 5.00, 0.56] },
+    { center = [-8.40, 4.35, 15.65], size = [11.80, 9.90, 25.10] },
+    { center = [-17.00, 1.30, 6.30], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 8.91], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 11.73], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 14.54], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 17.35], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 20.16], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 22.98], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 25.79], size = [0.56, 5.00, 0.56] },
+    { center = [-17.00, 1.30, 28.40], size = [0.56, 5.00, 0.56] },
+    { center = [-6.60, 2.00, 53.25], size = [15.20, 10.40, 38.50] },
+    { center = [-11.95, 0.60, 30.50], size = [3.10, 7.20, 1.00] },
+    { center = [-4.55, 0.60, 30.50], size = [3.10, 7.20, 1.00] },
+    { center = [14.85, 2.20, 1.45], size = [2.70, 4.40, 6.20] },
+    { center = [4.80, 4.80, 1.45], size = [17.40, 9.60, 12.30] },
+    { center = [5.25, 3.60, 10.95], size = [15.50, 8.20, 6.50] },
+    { center = [27.75, 3.00, -14.30], size = [36.30, 8.20, 6.60] },
+    { center = [12.10, 2.70, -8.25], size = [15.80, 6.80, 5.50] },
+    { center = [20.40, 1.05, -5.80], size = [0.56, 4.70, 0.56] },
+    { center = [23.41, 1.05, -5.85], size = [0.56, 4.70, 0.56] },
+    { center = [26.62, 1.05, -5.90], size = [0.56, 4.70, 0.56] },
+    { center = [29.83, 1.05, -5.95], size = [0.56, 4.70, 0.56] },
+    { center = [33.05, 1.05, -6.00], size = [0.56, 4.70, 0.56] },
+    { center = [36.26, 1.05, -6.05], size = [0.56, 4.70, 0.56] },
+    { center = [39.47, 1.05, -6.10], size = [0.56, 4.70, 0.56] },
+    { center = [42.68, 1.05, -6.15], size = [0.56, 4.70, 0.56] },
+    { center = [45.70, 1.05, -6.20], size = [0.56, 4.70, 0.56] },
+    { center = [23.95, -0.38, 60.90], size = [39.30, 5.45, 6.60] },
+    { center = [5.69, -1.20, 55.01], size = [0.56, 4.60, 0.56] },
+    { center = [8.87, -1.20, 55.09], size = [0.56, 4.60, 0.56] },
+    { center = [12.25, -1.20, 55.18], size = [0.56, 4.60, 0.56] },
+    { center = [15.63, -1.20, 55.27], size = [0.56, 4.60, 0.56] },
+    { center = [19.01, -1.20, 55.36], size = [0.56, 4.60, 0.56] },
+    { center = [22.38, -1.20, 55.44], size = [0.56, 4.60, 0.56] },
+    { center = [25.76, -1.20, 55.53], size = [0.56, 4.60, 0.56] },
+    { center = [29.14, -1.20, 55.62], size = [0.56, 4.60, 0.56] },
+    { center = [32.52, -1.20, 55.71], size = [0.56, 4.60, 0.56] },
+    { center = [35.69, -1.20, 55.79], size = [0.56, 4.60, 0.56] },
+    { center = [40.15, 0.00, 46.80], size = [8.30, 4.80, 21.60] },
+    { center = [45.88, 0.35, -4.27], size = [0.60, 4.10, 3.25] },
+    { center = [45.73, 0.35, -1.02], size = [0.60, 4.10, 3.25] },
+    { center = [45.58, 0.35, 2.23], size = [0.60, 4.10, 3.25] },
+    { center = [45.43, 0.35, 5.48], size = [0.60, 4.10, 3.25] },
+    { center = [45.29, 0.35, 8.73], size = [0.60, 4.10, 3.25] },
+    { center = [45.14, 0.35, 11.98], size = [0.60, 4.10, 3.25] },
+    { center = [44.78, -0.15, 19.86], size = [0.60, 4.10, 2.93] },
+    { center = [44.65, -0.15, 22.80], size = [0.60, 4.10, 2.93] },
+    { center = [44.52, -0.15, 25.73], size = [0.60, 4.10, 2.93] },
+    { center = [44.38, -0.15, 28.67], size = [0.60, 4.10, 2.93] },
+    { center = [44.25, -0.15, 31.60], size = [0.60, 4.10, 2.93] },
+    { center = [44.12, -0.15, 34.53], size = [0.60, 4.10, 2.93] },
+    { center = [45.29, 1.35, 14.10], size = [1.00, 6.30, 1.30] },
+    { center = [45.12, 1.35, 17.90], size = [1.00, 6.30, 1.30] },
+    { center = [5.80, -2.05, 42.00], size = [2.20, 2.00, 2.20] },
+    { center = [13.00, -0.35, 21.10], size = [0.50, 1.90, 11.80] },
+    { center = [13.00, 1.70, 15.20], size = [0.50, 6.00, 0.44] },
+    { center = [13.00, 1.70, 18.15], size = [0.50, 6.00, 0.44] },
+    { center = [13.00, 1.70, 21.10], size = [0.50, 6.00, 0.44] },
+    { center = [13.00, 1.70, 24.05], size = [0.50, 6.00, 0.44] },
+    { center = [13.00, 1.70, 27.00], size = [0.50, 6.00, 0.44] },
+    { center = [16.20, 0.50, 13.00], size = [0.50, 3.00, 0.50] },
+    { center = [18.00, 0.50, 10.80], size = [0.50, 3.00, 0.50] },
+    { center = [15.80, 0.50, 24.60], size = [0.50, 3.00, 0.50] },
+    { center = [10.60, 0.50, 18.50], size = [0.50, 3.00, 0.50] },
+    { center = [10.20, 0.50, 23.80], size = [0.50, 3.00, 0.50] },
+    { center = [22.80, 0.50, 4.60], size = [0.50, 3.00, 0.50] },
+]
+
+[[group]]
+name = "Pati de Cura"
+
+[[group.pieces]]
+kind = "terrace"
+at = [2866.36, 3656.00]
+yaw_deg = 0.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2869.49, 3658.40]
+yaw_deg = 25.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2865.48, 3659.92]
+yaw_deg = 50.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2868.61, 3662.32]
+yaw_deg = 75.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2865.34, 3664.34]
+yaw_deg = 100.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2868.72, 3666.36]
+yaw_deg = 125.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2862.59, 3657.15]
+yaw_deg = 150.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2861.66, 3661.47]
+yaw_deg = 175.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2846.51, 3653.56]
+yaw_deg = 20.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2852.39, 3654.89]
+yaw_deg = 45.0
+umbrella = false
+
+[[group.pieces]]
+kind = "terrace"
+at = [2857.45, 3654.70]
+yaw_deg = 70.0
+umbrella = true
+
+[[group.pieces]]
+kind = "bench"
+at = [2888.65, 3696.01]
+yaw_deg = 83.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2889.69, 3687.58]
+yaw_deg = 83.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2902.69, 3704.79]
+yaw_deg = 173.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2911.57, 3706.28]
+yaw_deg = 173.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2919.15, 3698.75]
+yaw_deg = 263.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2912.55, 3654.01]
+yaw_deg = 83.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2915.99, 3650.61]
+yaw_deg = -7.0
+
+[[group.pieces]]
+kind = "ficus"
+at = [2908.24, 3692.37]
+variant = 0
+scale = 1.05
+
+[[group.pieces]]
+kind = "ficus"
+at = [2915.70, 3701.35]
+variant = 1
+scale = 0.9
+
+[[group.pieces]]
+kind = "ficus"
+at = [2916.91, 3687.39]
+variant = 2
+scale = 1.15
+
+[[group.pieces]]
+kind = "ficus"
+at = [2909.88, 3674.94]
+variant = 1
+scale = 0.95
+
+[[group.pieces]]
+kind = "ficus"
+at = [2924.92, 3663.19]
+variant = 0
+scale = 1.0
+
+[[group.pieces]]
+kind = "ficus"
+at = [2915.65, 3677.16]
+variant = 2
+scale = 0.85
+
+[[group.pieces]]
+kind = "ficus"
+at = [2848.65, 3668.94]
+variant = 0
+scale = 1.1
+
+[[group.pieces]]
+kind = "ficus"
+at = [2859.14, 3673.75]
+variant = 1
+scale = 0.95
+
+[[group.pieces]]
+kind = "bush"
+at = [2906.28, 3647.60]
+yaw_deg = 0.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [2905.14, 3658.54]
+yaw_deg = 40.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [2908.12, 3660.52]
+yaw_deg = 80.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [2892.38, 3665.64]
+yaw_deg = 120.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [2895.33, 3666.20]
+yaw_deg = 160.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [2898.34, 3666.37]
+yaw_deg = 200.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [2914.56, 3657.28]
+yaw_deg = 240.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [2916.26, 3659.91]
+yaw_deg = 280.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [2917.93, 3662.73]
+yaw_deg = 320.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [2899.80, 3679.05]
+yaw_deg = 0.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [2905.68, 3668.89]
+yaw_deg = 40.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [2905.99, 3672.95]
+yaw_deg = 80.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [2889.64, 3681.42]
+yaw_deg = 120.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [2889.47, 3684.43]
+yaw_deg = 160.0
+variant = 1
+
+[[group.pieces]]
+kind = "planter"
+at = [2908.47, 3649.48]
+yaw_deg = -7.0
+flower = true
+
+[[group.pieces]]
+kind = "planter"
+at = [2907.54, 3657.02]
+yaw_deg = -7.0
+flower = true
+
+[[group.pieces]]
+kind = "planter"
+at = [2888.54, 3690.36]
+yaw_deg = -7.0
+flower = true
+
+[[group.pieces]]
+kind = "planter"
+at = [2888.22, 3692.94]
+yaw_deg = -7.0
+flower = true
+
+[[group.pieces]]
+kind = "planter"
+at = [2871.69, 3678.21]
+yaw_deg = -7.0
+flower = true
+
+[[group.pieces]]
+kind = "lamp"
+at = [2906.36, 3683.07]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2889.16, 3700.10]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2917.57, 3706.62]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2913.71, 3651.13]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2869.53, 3674.52]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2859.05, 3658.12]
+
+[[group.pieces]]
+kind = "bin"
+at = [2888.58, 3698.22]
+
+[[group.pieces]]
+kind = "bin"
+at = [2912.95, 3655.67]
+
+[[group.pieces]]
+kind = "bin"
+at = [2870.34, 3669.58]

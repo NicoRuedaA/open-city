@@ -412,6 +412,8 @@ pub struct Wearer<'a> {
     pub joints: &'a [Vec3],
     /// What was made elsewhere, one for each place, from the inside out.
     pub garments: &'a [&'a Garment],
+    /// The cap that one of the garments takes the place of.
+    pub cap: Option<&'a face_core::Mesh>,
     pub normals: &'a [[f32; 3]],
     /// Normals of the anatomy, standing.
     pub rest_normals: &'a [Vec3],
@@ -2192,7 +2194,9 @@ impl Wearer<'_> {
         };
         if let Some(garment) = made(GarmentKind::Top) {
             layers.push(self.bare(&wardrobe.trunk, masks));
-            fitted.push(self.fit(garment));
+            let mut shirt = self.fit(garment);
+            shirt.tuck(&self.support(|[along, _]| along < 0.0));
+            fitted.push(shirt);
             return self.over_all(fitted, shoes, layers);
         }
         self.casual_top(wardrobe, casual, (masks, folds), &support, layers);
@@ -2276,13 +2280,19 @@ impl Wearer<'_> {
                     shoes = None;
                     fitted.push(self.shoe(garment));
                 }
-                GarmentKind::Waist | GarmentKind::Back => {
+                GarmentKind::Head => {
+                    fitted.extend(self.cap.map(|cap| self.capped(garment, cap)));
+                }
+                GarmentKind::Waist | GarmentKind::Back | GarmentKind::Belt => {
                     let cloth: Vec<Layer> = fitted.iter().map(Fitted::layer).collect();
                     let own = layers
                         .iter()
                         .filter(|layer| layer.material != Material::Skin);
                     let under: Vec<&Layer> = own.chain(&cloth).collect();
-                    fitted.push(self.hang_on(garment, &under));
+                    fitted.push(match garment.kind {
+                        GarmentKind::Belt => self.belted(garment, &under),
+                        _ => self.hang_on(garment, &under),
+                    });
                 }
                 GarmentKind::Jacket => fitted.push(self.fit(garment)),
                 GarmentKind::Hand => fitted.push(self.carry(garment)),

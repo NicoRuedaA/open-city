@@ -84,7 +84,40 @@ pub struct Radio {
     last_song: usize,
 }
 
+/// Lo que se pide sin las teclas Q y X. Se quita al atenderlo; a pie no hace nada.
+#[derive(Resource, Debug, Clone, PartialEq, Eq)]
+pub enum RadioRequest {
+    Off,
+    /// La de ese identificador. Si ya está puesta, sigue como iba.
+    Station(String),
+    /// La canción siguiente.
+    Skip,
+}
+
+/// Lo que se oye.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Playing<'a> {
+    /// Identificador y nombre de la emisora.
+    pub station: (&'a str, &'a str),
+    pub title: &'a str,
+    pub artist: &'a str,
+}
+
 impl Radio {
+    /// Identificador y nombre de cada emisora, en el orden del dial.
+    pub fn stations(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.stations.iter().map(|s| (s.id.as_str(), s.name.as_str()))
+    }
+    /// Coche en el que está, encendida o apagada. En uno destrozado no hay radio.
+    pub fn car(&self) -> Option<Entity> {
+        self.car
+    }
+    /// Nada si está apagada o se va a pie.
+    pub fn playing(&self) -> Option<Playing<'_>> {
+        let s = &self.stations[self.car.and(self.tuned)?];
+        let song = s.songs.get(self.on_air.song.load(Ordering::Relaxed))?;
+        Some(Playing { station: (&s.id, &s.name), title: &song.title, artist: &song.artist })
+    }
     fn next(&mut self) {
         self.tuned = match self.tuned {
             None if !self.stations.is_empty() => Some(0),
@@ -329,17 +362,28 @@ fn tune(
     speakers: Query<Entity, With<Speaker>>,
     mut waves: ResMut<Assets<Broadcast>>,
     mut radio: ResMut<Radio>,
+    asked: Option<Res<RadioRequest>>,
 ) {
     if crate::hud::is_paused(&paused) || radio.stations.is_empty() {
         return;
+    }
+    if asked.is_some() {
+        commands.remove_resource::<RadioRequest>();
     }
     let car = driving.0.and_then(|e| Some((e, cars.get(e).ok()?))).filter(|(_, (_, dmg))| dmg.is_none_or(|d| d.health > DEAD));
     let now = car.map(|c| c.0);
     let entered = now != radio.car;
     let key = |k| now.is_some() && keys.as_ref().is_some_and(|keys| keys.just_pressed(k));
     let pressed = key(KeyCode::KeyQ);
-    let skipped = key(KeyCode::KeyX) && !entered && !pressed && radio.tuned.is_some();
-    if !entered && !pressed && !skipped {
+    let asked = asked.as_deref().filter(|_| now.is_some());
+    let skipped = (key(KeyCode::KeyX) || asked == Some(&RadioRequest::Skip)) && !entered && !pressed && radio.tuned.is_some();
+    let chosen = match asked {
+        Some(RadioRequest::Off) => Some(None),
+        Some(RadioRequest::Station(id)) => radio.find(id).map(Some),
+        _ => None,
+    };
+    let chosen = chosen.filter(|to| *to != radio.tuned);
+    if !entered && !pressed && !skipped && chosen.is_none() {
         return;
     }
     // Se apunta por dónde iba la música propia antes de callarla.
@@ -356,6 +400,9 @@ fn tune(
     };
     if pressed {
         radio.next();
+    }
+    if let Some(to) = chosen {
+        radio.tuned = to;
     }
     if let Some(i) = radio.tuned.filter(|_| skipped) {
         // La emisora entera se adelanta: al volver a ella sigue desde aquí.
@@ -688,6 +735,61 @@ mod tests {
         let mine = press(Some(suv), x);
         assert_eq!(at(&mine), (0, 0));
         assert_eq!(state(mine), (MINE.into(), 1));
+    }
+
+    /// Lo que pide `crate::mcp`: con las reglas de las teclas Q y X, y sin cortar lo que ya suena.
+    #[test]
+    fn an_agent_tunes_like_the_keys() {
+        use crate::mcp::{commands::{Code, Step}, schema::Args, tools};
+        use serde_json::{json, Value};
+        let st = |id: &str| Station { id: id.into(), name: id.to_uppercase(), songs: [song(Path::new("x"), 60.0), song(Path::new("y"), 60.0)].into(), ahead: 0.0 };
+        let mut app = App::new();
+        app.init_resource::<Assets<Broadcast>>()
+            .init_resource::<Driving>()
+            .insert_resource(SoundBank::silent())
+            .insert_resource(Radio { stations: vec![st("nit"), st("ferro")], ..default() })
+            .add_systems(Update, tune);
+        app.world_mut().spawn((city_physics::character::PlayerCharacter, Transform::default()));
+        let sport = app.world_mut().spawn((VehicleSpec::SPORT, Transform::default())).id();
+        let broken = app.world_mut().spawn((VehicleSpec::SUV, Transform::default(), VehicleDamage::at(0.0))).id();
+        let ask = |app: &mut App, args: Value| -> Result<Value, Code> {
+            let tool = tools::find("set_radio").unwrap();
+            let args = Args::check(tool.params, args).unwrap();
+            let mut poll = match tool.start(app.world_mut(), &args).map_err(|e| e.code)? {
+                Step::Done(s) => return Ok(s.data),
+                Step::Wait(poll) => poll,
+            };
+            loop {
+                app.update();
+                if let Some(end) = poll(app.world_mut()) {
+                    return end.map(|s| s.data).map_err(|e| e.code);
+                }
+            }
+        };
+        let speakers = |app: &mut App| app.world_mut().query_filtered::<Entity, With<Speaker>>().iter(app.world()).collect::<Vec<_>>();
+        assert_eq!(ask(&mut app, json!({ "station": "nit" })), Err(Code::Conflict), "a pie");
+        app.insert_resource(Driving(Some(sport)));
+        // Recién subido y apagada.
+        assert_eq!(ask(&mut app, json!({ "next_song": true })), Err(Code::Conflict));
+        let s = ask(&mut app, json!({ "station": "ferro" })).unwrap();
+        assert_eq!((&s["on"], &s["station"], &s["song"]["artist"], &s["stations"][0]["name"]), (&json!(true), &json!("ferro"), &json!("a"), &json!("NIT")));
+        let first = speakers(&mut app);
+        assert_eq!(first.len(), 1);
+        ask(&mut app, json!({ "station": "ferro" })).unwrap();
+        assert_eq!(speakers(&mut app), first, "la misma no vuelve a empezar");
+        let song = |app: &App| app.world().resource::<Radio>().on_air.song.load(Ordering::Relaxed);
+        let before = song(&app);
+        ask(&mut app, json!({ "next_song": true })).unwrap();
+        assert_ne!(song(&app), before);
+        assert_eq!(ask(&mut app, json!({ "station": "clásica" })), Err(Code::NotFound));
+        for bad in [json!({}), json!({ "station": "nit", "next_song": true })] {
+            assert_eq!(ask(&mut app, bad), Err(Code::InvalidParams));
+        }
+        assert_eq!(ask(&mut app, json!({ "station": "off" })).unwrap()["on"], false);
+        assert!(speakers(&mut app).is_empty());
+        app.insert_resource(Driving(Some(broken)));
+        assert_eq!(ask(&mut app, json!({ "station": "nit" })), Err(Code::Conflict), "destrozado no hay radio");
+        assert!(!app.world().contains_resource::<RadioRequest>());
     }
 
     #[test]

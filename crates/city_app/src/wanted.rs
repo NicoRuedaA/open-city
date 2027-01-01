@@ -38,8 +38,9 @@ pub const REPORT_DELAY_S: f32 = 2.5;
 /// disparos o una cadena de choques no llenan las estrellas de golpe.
 const SAME_CRIME_COOLDOWN_S: f32 = 5.0;
 
+/// Llamadas de testigos en marcha.
 #[derive(Resource, Default)]
-struct PendingReports {
+pub struct PendingReports {
     list: Vec<(f32, CrimeKind, Vec3)>,
     last_by_kind: Vec<(CrimeKind, f32)>,
     next_event: u64,
@@ -75,12 +76,26 @@ pub fn stars_text(level: u8) -> String {
     "★".repeat(level as usize) + &"☆".repeat((MAX_ALERT_LEVEL - level) as usize)
 }
 
+/// Deja la búsqueda en `level` estrellas, con la policía camino de `pos`. Las llamadas en marcha se
+/// olvidan, para que no suba sola al momento.
+pub fn set_level(alert: &mut Alert, pending: &mut PendingReports, level: u8, pos: Vec3) {
+    alert.0.clear();
+    pending.list.clear();
+    for _ in 0..level.min(MAX_ALERT_LEVEL) {
+        add_star(alert, pending, pos);
+    }
+}
+
+fn add_star(alert: &mut Alert, pending: &mut PendingReports, pos: Vec3) {
+    pending.next_event += 1;
+    // Ids altos para no chocar con los eventos de destrucción.
+    alert.0.report(1_000_000 + pending.next_event, pos.to_array());
+}
+
 fn report(alert: &mut Alert, pending: &mut PendingReports, kind: CrimeKind, pos: Vec3, notice: &mut MessageWriter<Notice>) {
     let before = alert.0.level;
     for _ in 0..kind.severity() {
-        pending.next_event += 1;
-        // Ids altos para no chocar con los eventos de destrucción.
-        alert.0.report(1_000_000 + pending.next_event, [pos.x, pos.y, pos.z]);
+        add_star(alert, pending, pos);
     }
     // Solo si cambia algo: a tope de estrellas no se repite con cada tiro.
     if alert.0.level != before {

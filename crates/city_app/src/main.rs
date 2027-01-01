@@ -67,29 +67,36 @@ mod start_tests {
 }
 
 fn main() {
+    // Desde aquí se cuenta lo que tarda la carga en las mediciones.
+    city_app::bench::launched();
     city_app::gpu_cache::own_folder();
     // Antes que nada: casi todo lo demás pregunta a la ciudad.
     let mut notes = city::open();
     notes.extend_from_slice(city_proto::data::notes());
     let rb_bench = city_app::rocketbox::bench_count().is_some();
     let bench = city_app::bench::bench_enabled() && !rb_bench;
+    // El recorrido por la ciudad (`OC_BENCH=tour`) la mide entera: lleva todo lo del juego normal.
+    let tour = city_app::bench::bench_mode() == Some(city_app::bench::BenchMode::Tour) && !rb_bench;
+    let measuring = bench || tour || rb_bench;
     let screenshot = std::env::var("OC_SCREENSHOT").is_ok();
     let perf = city_app::bench::perf_enabled();
     let prueba = city_app::diag::prueba_activa();
     let film = city_app::film::enabled();
-    let window = if bench || rb_bench || screenshot || prueba || film {
+    let window = if measuring || screenshot || prueba || film {
         let (w, h) = city_app::bench::bench_resolution();
         Window {
             title: format!("Open City — medición {w} × {h}"),
             resolution: bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0),
             resizable: false,
             // Capturas de fondo: nunca una ventana encima del escritorio.
-            visible: !(screenshot || prueba || film),
+            // `OC_VISIBLE=1` la muestra igualmente: en macOS Metal una
+            // ventana oculta captura en negro.
+            visible: std::env::var_os("OC_VISIBLE").is_some() || !(screenshot || prueba || film),
             // Sin vsync solo midiendo; la captura conserva el modo normal.
             // `OC_NO_VSYNC=1`: bench de la demo de destrucción (weapon.rs).
             present_mode: if std::env::var_os("OC_NO_VSYNC").is_some() {
                 bevy::window::PresentMode::AutoNoVsync
-            } else if screenshot && !bench && !rb_bench {
+            } else if screenshot && !measuring {
                 bevy::window::PresentMode::AutoVsync
             } else {
                 bevy::window::PresentMode::AutoNoVsync
@@ -157,13 +164,19 @@ fn main() {
         // sesión libre; el juego arranca normal, sin rutas ni demos.
         app.add_plugins(city_app::bench::PerfPlugin);
     }
+    if measuring {
+        city_app::bench::time_gpu(&mut app);
+    }
     if bench {
         app.add_plugins(city_app::bench::BenchPlugin);
     } else if rb_bench {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin, city_app::press::PressPlugin), (city_app::shake::ShakePlugin, city_app::feel::FeelPlugin, city_app::crosshair::CrosshairPlugin, city_app::scope::ScopePlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin, city_app::press::PressPlugin), (city_app::shake::ShakePlugin, city_app::feel::FeelPlugin, city_app::crosshair::CrosshairPlugin, city_app::scope::ScopePlugin, city_app::film::FilmPlugin), (city_app::config::DestructionPlugin, city_app::mcp::McpPlugin)));
+        if tour {
+            app.add_plugins(city_app::bench::BenchPlugin);
+        }
     }
     app.add_systems(Startup, move || {
         info!("ciudad: {} ({})", city::current().file.name, city::current().root.display());
@@ -229,7 +242,12 @@ fn setup(
             bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
                 fov: 1.02,
                 // La sierra del horizonte está a 2,5 km; con mar, los montes de verdad llegan a 12.
-                far: if city.file.sea.is_some() { 16_000.0 } else { 6000.0 },
+                // Un municipio puede traer además todo lo que lo rodea.
+                far: match &city.territory {
+                    Some(t) if t.horizon.is_some() => 60_000.0,
+                    _ if city.file.sea.is_some() => 16_000.0,
+                    _ => 6000.0,
+                },
                 ..default()
             }),
             Transform::default(),

@@ -1,0 +1,22 @@
+# Lo escribe tools/ciudades/vilafranca_de_bonany/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Palmeres de la plaça"
+
+[[group.pieces]]
+kind = "palm"
+at = [195.20, -37.10]
+height = 9.5
+crown = 1.5
+
+[[group.pieces]]
+kind = "palm"
+at = [201.50, -38.40]
+height = 8.2
+crown = 1.5
+
+[[group.pieces]]
+kind = "palm"
+at = [205.00, -28.70]
+height = 9.0
+crown = 1.5

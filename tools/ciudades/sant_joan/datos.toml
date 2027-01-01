@@ -1,0 +1,108 @@
+# Los números de Sant Joan para los programas de tools/ciudades/municipio. Qué es cada cosa: su LEEME.md.
+
+name = "Sant Joan"
+# Código del Catastro y carpeta en la que tiene sus ficheros, y código del término en el IGN.
+cadastre = "07049"
+cadastre_name = "SANT JOAN"
+national_code = "34040707049"
+# Sistema de coordenadas oficial de la zona: ETRS89 / UTM 31N.
+epsg = 25831
+
+# El casco antiguo (E, N): donde al menos la mitad de las casas son de 1950 o antes, según el Catastro.
+old_town = [[503080, 4383216], [503080, 4383056], [503000, 4383056], [503000, 4382976], [502960, 4382976], [502960, 4382856], [503000, 4382856], [503000, 4382816], [503120, 4382816], [503120, 4382856], [503080, 4382856], [503080, 4382896], [503240, 4382896], [503240, 4382816], [503280, 4382816], [503280, 4382776], [503240, 4382776], [503240, 4382736], [503200, 4382736], [503200, 4382696], [503240, 4382696], [503240, 4382656], [503360, 4382656], [503360, 4382616], [503400, 4382616], [503400, 4382576], [503440, 4382576], [503440, 4382616], [503480, 4382616], [503480, 4382656], [503520, 4382656], [503520, 4382696], [503640, 4382696], [503640, 4382776], [503680, 4382776], [503680, 4382856], [503640, 4382856], [503640, 4382816], [503600, 4382816], [503600, 4382856], [503560, 4382856], [503560, 4382896], [503600, 4382896], [503600, 4382936], [503640, 4382936], [503640, 4382896], [503680, 4382896], [503680, 4382936], [503720, 4382936], [503720, 4382976], [503760, 4382976], [503760, 4383096], [503720, 4383096], [503720, 4383176], [503520, 4383176], [503520, 4383136], [503440, 4383136], [503440, 4383256], [503400, 4383256], [503400, 4383296], [503360, 4383296], [503360, 4383256], [503160, 4383256], [503160, 4383216]]
+
+# Las casas llevan portal y ventanas en el bajo. Los muros, vistos en las fotos: marès dorado, piedra sin
+# labrar y revocos crema; los nuevos, crema, blanco y algún rosado.
+village = true
+village_walls.old = ["mamposteria", "mamposteria", "mamposteria", "mamposteria_gris", "sillar", "sillar", "ocre", "crema", "crema"]
+village_walls.new = ["crema", "crema", "crema", "blanco", "blanco", "ocre", "rosa", "sillar", "mamposteria"]
+
+# Tiendas: donde constan y en la mitad de las casas de estos círculos [este, norte, radio]: la plaza del Centre Catòlic y el carrer Major.
+shopping = [[503262, 4383014, 38], [503330, 4383045, 26]]
+
+# Los huertos y corrales son de tierra y hierba seca, no de césped.
+dry_gardens = true
+# Cada finca, del color que tiene en la foto aérea.
+field_colours = true
+
+# Plazas de losas de piedra (E, N): sin asfalto ni coches. Medidas en la foto aérea del IGN.
+squares = [
+    # La plaza del Centre Catòlic
+    [[503242.0, 4383019.6], [503265.4, 4383022.7], [503269.5, 4383001.4], [503253.2, 4382995.8]],
+]
+
+# Suelos que el IGN da de otra manera. Códigos de `COBERTURA`, en municipio/superficies.py: 172 grava.
+land_cover = [
+    # El cementerio
+    { code = 172, outline = [[502912.2, 4382217.8], [502913.8, 4382227.0], [502974.4, 4382262.1], [503007.1, 4382282.0], [503024.1, 4382253.4], [502934.6, 4382202.0], [502922.4, 4382199.5]] },
+    # El polideportivo
+    { code = 172, outline = [[502789.0, 4382621.0], [502808.0, 4382636.4], [502832.0, 4382656.0], [502853.6, 4382670.0], [502872.4, 4382681.0], [502893.2, 4382650.0], [502864.4, 4382621.6], [502838.4, 4382598.0], [502812.4, 4382584.8], [502798.4, 4382604.8], [502791.6, 4382616.0]] },
+    # El recinto del molino blanco
+    { code = 172, outline = [[503393.4, 4383329.0], [503400.4, 4383335.0], [503411.9, 4383340.5], [503425.9, 4383347.5], [503437.9, 4383312.0], [503423.4, 4383304.5], [503403.4, 4383306.0], [503393.4, 4383313.0], [503387.4, 4383323.0]] },
+    # La explanada de Els Calderers
+    { code = 172, outline = [[505459.1, 4381868.3], [505511.2, 4381882.6], [505513.3, 4381875.4], [505465.6, 4381860.3]] },
+]
+
+# Edificios con modelo propio: los programas del municipio les preparan el sitio y no los levantan.
+own_models = [
+    "3433004ED0833S",  # la iglesia de Sant Joan Baptista
+    "3432023ED0833S",  # el Centre Catòlic
+    "07049A00900941",  # los molinos: el d'en Martí Gran
+    "001400200ED08C",  # el blanco
+    "3233235ED0833S",  # el des Mirador
+    "07049A00300004",  # el de sa Torre Tronca
+    "002100100ED08D",  # el santuario de Consolació
+    "07049A00601312",  # Els Calderers
+    "2928001ED1822N",  # el pabellón
+]
+own_programs = ["monumentos.py"]
+
+# Sitios con modelo propio que el Catastro no da por edificio: ni árboles, ni mobiliario, ni paredes.
+own_sites = [
+    # El recinto del molino blanco
+    [[503393.4, 4383329.0], [503400.4, 4383335.0], [503411.9, 4383340.5], [503425.9, 4383347.5], [503437.9, 4383312.0], [503423.4, 4383304.5], [503403.4, 4383306.0], [503393.4, 4383313.0], [503387.4, 4383323.0]],
+    # El rellano del portal de la iglesia
+    [[503297.3, 4383040.2], [503310.4, 4383047.5], [503313.5, 4383041.9], [503300.4, 4383034.6]],
+    # Consolació: el patio, el portal y las gradas
+    [[502955.9, 4382298.6], [502958.4, 4382301.0], [502962.5, 4382292.9], [502967.3, 4382295.1], [502991.1, 4382308.2], [502990.8, 4382318.1], [503005.8, 4382330.4], [503022.5, 4382311.9], [503015.2, 4382304.3], [503002.5, 4382303.9], [502997.1, 4382295.8], [502972.9, 4382283.8], [502968.0, 4382281.4], [502958.6, 4382293.2]],
+    # El cementerio
+    [[502912.2, 4382217.8], [502913.8, 4382227.0], [502974.4, 4382262.1], [503007.1, 4382282.0], [503024.1, 4382253.4], [502934.6, 4382202.0], [502922.4, 4382199.5]],
+    # Els Calderers: la escalera y el estanque
+    [[505472.6, 4381872.8], [505481.8, 4381875.5], [505483.0, 4381871.2], [505473.8, 4381868.5]],
+    # El estanque
+    [[505492.5, 4381863.0], [505514.0, 4381869.4], [505520.5, 4381847.3], [505499.0, 4381841.0]],
+    # El patio
+    [[505462.8, 4381896.5], [505481.5, 4381902.0], [505486.6, 4381884.7], [505467.9, 4381879.2]],
+    # El polideportivo
+    [[502842.4, 4382650.6], [502858.0, 4382660.4], [502878.4, 4382633.0], [502864.4, 4382621.6]],
+    # El polideportivo
+    [[502856.0, 4382672.0], [502872.4, 4382681.0], [502893.2, 4382650.0], [502878.0, 4382638.8]],
+    # El polideportivo
+    [[502798.4, 4382604.8], [502819.6, 4382615.6], [502832.4, 4382598.0], [502812.4, 4382584.8]],
+]
+
+# Explanadas con su altura en cada esquina (E, N, m sobre el mar). Las alturas salen del relieve del IGN, lejos de los
+# escalones, y de contar peldaños en las fotos.
+levels = [
+    # Consolació: el patio
+    [[502967.7, 4382295.2, 165.72], [502991.2, 4382307.0, 165.72], [502996.7, 4382296.0, 165.72], [502973.2, 4382284.2, 165.72]],
+    # Els Calderers: el jardín, encima del muro de los arcos
+    [[505490.5, 4381867.7, 140.92], [505513.0, 4381874.3, 140.92], [505514.4, 4381869.5, 140.92], [505492.0, 4381862.9, 140.92]],
+    # El estanque, debajo
+    [[505492.0, 4381862.9, 137.90], [505514.4, 4381869.5, 137.90], [505521.2, 4381846.4, 137.90], [505498.7, 4381839.8, 137.90]],
+]
+
+# Toda Mallorca, para que se vean la sierra de Tramuntana, Randa y el mar donde están: longitud y latitud.
+horizon = [2.25, 39.08, 3.55, 40.02]
+
+# Zonas que se bajan: longitud y latitud, de suroeste a noreste. Cada lado, múltiplo de 0,06 grados.
+[areas]
+sant_joan = [2.96, 39.53, 3.14, 39.65]
+
+# El punto real (E, N) que cae en el punto (x, z) del juego: el centro de la parroquia, en el centro del distrito 0, 0.
+# Sin girar: el norte del juego es el de verdad.
+[frame]
+real = [503288.0, 4383048.0]
+game = [128.0, 128.0]
+# Teselas que cubre la rejilla de alturas: x0, z0, x1, z1 (sin incluir las últimas).
+tiles = [-20, -13, 21, 22]

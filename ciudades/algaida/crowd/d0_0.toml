@@ -1,0 +1,55 @@
+# Paseos por las plazas del centro. Se suman a la gente de paso que recorre el resto del municipio.
+
+[[route]]
+name = "Plaça de l'Església"
+walkers = 5
+points = [
+    [140.0, 150.0],
+    [145.0, 146.0],
+    [149.0, 142.0],
+    [146.0, 143.5],
+    [141.0, 146.5],
+    [136.0, 151.0],
+    [130.0, 155.5],
+    [124.0, 159.0],
+    [131.0, 156.5],
+]
+
+[[route.pause]]
+point = 2
+seconds = 7.0
+facing_deg = -60.0
+
+[[route.pause]]
+point = 6
+seconds = 6.0
+facing_deg = -30.0
+
+[[route]]
+name = "Sa Plaça"
+walkers = 7
+points = [
+    [212.0, 173.0],
+    [216.0, 167.5],
+    [222.0, 163.8],
+    [228.0, 167.0],
+    [230.0, 172.0],
+    [226.5, 176.5],
+    [220.0, 180.0],
+    [215.5, 177.0],
+]
+
+[[route.pause]]
+point = 1
+seconds = 6.0
+facing_deg = 45.0
+
+[[route.pause]]
+point = 4
+seconds = 8.0
+facing_deg = -90.0
+
+[[route.pause]]
+point = 6
+seconds = 6.0
+facing_deg = 10.0

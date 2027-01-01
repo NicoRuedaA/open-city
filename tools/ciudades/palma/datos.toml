@@ -1,0 +1,63 @@
+# Los números de Palma para los programas de tools/ciudades/municipio. Qué es cada cosa: su LEEME.md.
+
+name = "Palma"
+# Código del Catastro y carpeta en la que tiene sus ficheros, y código del término en el IGN.
+cadastre = "07040"
+cadastre_name = "PALMA"
+national_code = "34040707040"
+# Sistema de coordenadas oficial de la zona: ETRS89 / UTM 31N.
+epsg = 25831
+
+# El casco antiguo, dentro de les Avingudes (E, N): ahí las casas viejas llevan otra fachada.
+old_town = [
+    [469560, 4381010], [470010, 4380960], [470330, 4380690], [470760, 4380250], [470960, 4379900], [470860, 4379560], [470200, 4379540],
+    [469700, 4379700], [469420, 4379900], [469330, 4380400], [469430, 4380800],
+]
+
+# Zonas que se bajan: longitud y latitud, de suroeste a noreste. La primera es la del término.
+[areas]
+palma = [2.50, 39.44, 2.89, 39.70]
+cabrera = [2.89, 39.10, 3.00, 39.23]
+
+# El punto real (E, N) que cae en el punto (x, z) del juego, y lo que gira todo.
+[frame]
+real = [470248.0, 4380712.0]
+game = [388.0, 252.0]
+turn_deg = 41.5
+# Teselas que cubre la rejilla de alturas: x0, z0, x1, z1 (sin incluir las últimas).
+tiles = [-38, -47, 58, 70]
+
+# El distrito dibujado a mano: ahí no se pone nada del municipio.
+[plaza]
+district = [1, 0]
+name = "la Plaça d'Espanya"
+# Dónde se reparte la diferencia con lo real: desde el borde de la plaza hasta aquí (m).
+ring = 220.0
+# Salidas de la plaza: dónde cae la calle real y dónde está en el juego.
+shifts = [
+    [[256.0, 172.6], [256.0, 166.0]],  # les Avingudes, al oeste
+    [[512.0, 209.1], [512.0, 196.0]],  # les Avingudes, al este
+    [[252.0, 23.3], [266.0, 6.0]],     # cruce del noroeste
+    [[486.3, 0.0], [496.0, 0.0]],      # calle que sube por el este del parque
+    [[353.5, 0.0], [353.5, 0.0]],
+    [[265.7, 275.7], [266.0, 275.7]],
+    [[454.0, 256.0], [454.0, 256.0]],
+]
+# Las dos calzadas de les Avingudes acaban justo donde empiezan las de la plaza: dónde acaba la real y dónde
+# está el centro de esa mitad de la avenida dibujada. El eje se corre en los primeros `joint_m` metros.
+joints = [
+    [[512.0, 189.5], [512.0, 191.2]],
+    [[512.0, 212.8], [512.0, 200.8]],
+    [[256.0, 155.5], [256.0, 161.2]],
+    [[256.0, 177.6], [256.0, 170.8]],
+]
+joint_m = 40.0
+
+# Cabrera está 45 km al sur. A esa distancia el juego perdería finura (sus cuentas llevan siete cifras) y en
+# medio solo hay mar, así que el archipiélago entero va corrido en línea recta hasta la boca de la bahía: ni se
+# gira ni se estira. Es de la isla lo que en la realidad queda al sur de `south_of` (N) y en el juego, al sur
+# de `cut` (z).
+[far_island]
+south_of = 4350000.0
+cut = 6900.0
+move = [-44800.0, -4864.0]

@@ -1,6 +1,6 @@
-# Altura del suelo (docs/CIUDADES.md, apartado 3). Escrito por un programa (LEEME.md) con el terreno de
-# Pucela, del Modelo Digital del Terreno del IGN (CC-BY 4.0 scne.es).
-# La altura 0 es la Plaza Mayor: 899 m sobre el mar en las cotas de Pucela.
+# Altura del suelo (docs/CIUDADES.md, apartado 3). Escrito por un programa (LEEME.md) con el terreno del
+# juego web de Javier Abad, del Modelo Digital del Terreno del IGN (CC-BY 4.0 scne.es).
+# La altura 0 es la Plaza Mayor: 899 m sobre el mar en las cotas de ese juego.
 
 at = [-1364.0, -850.0]
 cell = 2.5

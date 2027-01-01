@@ -1,0 +1,13 @@
+# Los sitios con modelo propio: su referencia catastral, el punto del juego en el que se pone el modelo y hacia dónde
+# mira su eje, en grados del este hacia el sur. Sin `turn`, el del lado largo del edificio; sin `ref`, lo que el Catastro no
+# da por edificio.
+# Con esto, tools/ciudades/plantas.py escribe `plantas.json`.
+esglesia = { ref = "7500925ED0870S", at = [132.6, 134.7], turn = -24.6 }
+moli_nou = { ref = "7698430ED0779N", at = [271.5, 333.2], turn = -25.4 }
+sant_marti = { ref = "07065A00500345", at = [262.0, 1260.0], turn = -35.6 }
+cementeri = { ref = "7597402ED0779N", at = [25.1, 376.5], turn = 35.2 }
+palmeres = { ref = "7600410ED0870S", at = [213.8, 9.9], turn = 0 }
+# El centro del campo de fútbol. Las medidas de `esports.py`, sobre la foto girada 65° con el cero en (128, 351).
+esports = { at = [131.0, 354.8], turn = 64.1 }
+# Al borde del camino, y mira a poniente.
+pou = { at = [316.0, 547.0], turn = 90 }

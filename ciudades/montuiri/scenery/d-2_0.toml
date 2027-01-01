@@ -1,0 +1,24 @@
+# Lo escribe tools/ciudades/montuiri/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Molí d'en Gospet"
+
+[[group.pieces]]
+kind = "model"
+file = "gospet.glb"
+at = [-391.50, 23.70]
+yaw_deg = 26.60
+solid = [
+    { center = [-9.13, 1.07, -1.18], size = [1.99, 5.35, 3.00] },
+    { center = [-7.14, 1.07, 0.35], size = [1.99, 5.35, 6.43] },
+    { center = [-5.15, 1.07, 0.82], size = [1.99, 5.35, 10.00] },
+    { center = [-3.16, 1.07, 0.82], size = [1.99, 5.35, 10.00] },
+    { center = [-1.18, 1.07, 1.07], size = [1.99, 5.35, 10.47] },
+    { center = [0.81, 1.07, 1.40], size = [1.99, 5.35, 10.83] },
+    { center = [2.80, 1.07, 0.88], size = [1.99, 5.35, 6.62] },
+    { center = [2.88, 1.00, 8.57], size = [2.00, 5.20, 5.50] },
+    { center = [4.88, 1.00, 8.57], size = [2.00, 5.20, 5.50] },
+    { center = [-0.37, 1.00, 10.07], size = [1.50, 5.20, 2.50] },
+    { center = [1.13, 1.00, 10.07], size = [1.50, 5.20, 2.50] },
+    { center = [0.00, 5.35, 0.00], size = [3.20, 4.70, 3.20] },
+]

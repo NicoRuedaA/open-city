@@ -9,7 +9,7 @@ La ciudad se reparte como **ODbL-1.0**. Lo de otras personas conserva su licenci
 | Relieve | MDT del Instituto Geográfico Nacional (scne.es) | CC BY 4.0 |
 | Suelos, marcas viales, copas y color del campo | Ortofoto PNOA máxima actualidad, IGN (scne.es) | CC BY 4.0 |
 | Revocos, piedra, suelos, cortezas, hojas e interiores de tienda | Poly Haven y ambientCG | CC0 |
-| Casas, monumentos, mobiliario y rótulos | Pucela, hechos por código; los nombres de las tiendas son inventados | con la ciudad |
+| Casas, monumentos, mobiliario y rótulos | El juego web de Javier Abad, hechos por código; los nombres de las tiendas son inventados | con la ciudad |
 
 ## Fachadas con foto
 Fotos de Wikimedia Commons, enderezadas, retocadas y con relieve añadido:
@@ -37,6 +37,6 @@ Las demás portadas de monumentos son dibujo propio, hecho por programa, con med
 - **Inventado:** los nombres de las tiendas y los encargos.
 
 ## Cómo se rehace
-La escriben programas que parten de Pucela, el juego web del que sale. Esos programas dependen de sus datos, que no están en este repositorio, así que aquí la ciudad se cambia a mano: `streets/`, `scenery/` y `crowd/` son texto normal, y los modelos, `.glb`. Los `.glb` de `models/` van comprimidos con zstd: `tools/ciudades/comprime.py <ciudad> --abre` los deja como estaban para abrirlos en Blender.
+La escriben programas que parten del juego web del que sale. Esos programas dependen de sus datos, que no están en este repositorio, así que aquí la ciudad se cambia a mano: `streets/`, `scenery/` y `crowd/` son texto normal, y los modelos, `.glb`. Los `.glb` de `models/` van comprimidos con zstd: `tools/ciudades/comprime.py <ciudad> --abre` los deja como estaban para abrirlos en Blender.
 
 Los programas que pintan sus materiales y las distancias a las que se ve cada pieza son del juego: `assets/materials/pintados` y `data/detalle.toml`. En `materiales/` están las texturas y los números de cada material.

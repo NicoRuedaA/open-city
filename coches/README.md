@@ -108,7 +108,7 @@ El tráfico y la gente no van aquí: son otro módulo.
 
 ## El repositorio car-editor
 
-[car-editor](https://github.com/NicoRuedaA/car-editor) es una copia de esta carpeta para usarla sin el juego. Da igual dónde se haga un cambio: `tools/sincronizar.sh` lo lleva al otro, si no se ha tocado en los dos a la vez. Lo que se cambia aquí se manda allí como PR ([AGENTS.md](../AGENTS.md#módulos-con-repositorio-propio)). Solo son suyos su `Cargo.toml`, su guía, sus licencias y el cielo.
+[car-editor](https://github.com/NicoRuedaA/car-editor) es una copia de esta carpeta para usarla sin el juego. Da igual dónde se haga un cambio: `tools/sincronizar.sh` lo lleva al otro, si no se ha tocado en los dos a la vez. Lo que se cambia aquí se manda allí como PR ([AGENTS.md](../AGENTS.md#módulos-con-repositorio-propio)). No usa ni copia nada del juego: lo que comparten, humo incluido, está en esta carpeta, y es el juego quien lo coge de aquí. Solo son suyos su `Cargo.toml`, su guía, sus licencias y el cielo.
 
 ## Para programar
 
