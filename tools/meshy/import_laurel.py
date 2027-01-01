@@ -12,8 +12,8 @@ vino como GLB hi/lo procesado, así que aquí se hace todo el pipeline:
    LOD1 ~8.000 / LOD2 ~3.000 tris sin cruzar costuras UV. El exportador
    glTF voltea V desde la convención Blender de la fuente Meshy.
 2. GLB limpio para Bevy con nodos `laurel-hi` / `laurel-mid` /
-   `laurel-lo` (city_render::meshy alterna por distancia), normal int8
-   y UV uint16 normalizados como el resto de modelos Meshy.
+   `laurel-lo` (city_render::meshy alterna por distancia), normal float32
+   y UV uint16 normalizado como el resto de modelos Meshy.
 3. Albedo a 2048² KTX2/BC7+zstd externo (`tex/laurel_color.ktx2`),
    como Rocketbox. Normal/metallic-roughness de Meshy se descartan,
    igual que en los otros modelos (material escalar tipo estatua).
@@ -91,8 +91,8 @@ def read_lod(path):
 
 
 def build_glb(lods):
-    """GLB con los 3 LOD cuantizados como la fuente de los otros Meshy
-    (normal int8, UV uint16, ambos normalizados) y textura externa."""
+    """GLB con los 3 LOD, normal float32 (Bevy no admite la de un byte),
+    UV uint16 normalizado y textura externa."""
     chunks, views, accessors = [], [], []
 
     def add(data, acc):
@@ -118,10 +118,8 @@ def build_glb(lods):
              "max": [max(p[i] for p in pos) for i in range(3)]},
         )
         a_nor = add(
-            b"".join(struct.pack("<3b", *(round(clamp(c, -1, 1) * 127)
-                                           for c in n)) for n in nor),
-            {"componentType": 5120, "count": len(nor), "type": "VEC3",
-             "normalized": True},
+            b"".join(struct.pack("<3f", *n) for n in nor),
+            {"componentType": 5126, "count": len(nor), "type": "VEC3"},
         )
         a_uv = add(
             b"".join(struct.pack("<2H", *(round(clamp(c, 0, 1) * 65535)

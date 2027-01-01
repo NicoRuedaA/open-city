@@ -25,7 +25,8 @@ las condiciones de su plan sin confirmarlo con él.
   según la distancia a cámara (`city_render::meshy`, con histéresis
   de 2 m): banco 20 m, farola 30 m, marquesina/laurel 40 m (laurel
   pasa a `lo` a 100 m), taxi 45 m, bus/tren/reloj/estatua 60 m
-  (estatua pasa a `lo` a 150 m).
+  (estatua pasa a `lo` a 150 m). Las normales van en float32: ver
+  «Problema recurrente».
 - `tex/<modelo>_color.ktx2`: textura de color en KTX2/BC7 con
   supercompresión zstd, como Rocketbox. Residente GPU total ≈ 26 MB.
 - `tex/bus_quemado.ktx2`: autobús calcinado, con las ventanas huecas. La
@@ -80,6 +81,28 @@ python3 tools/meshy/import_estatua.py <estatua.fbx> <albedo.png>
 
 Requiere `ffmpeg` y `toktx`/`ktx` de KTX-Software (`OC_KTX_BIN`, PATH o
 la caché del importador Rocketbox en `.cache/rocketbox/`).
+
+## Problema recurrente: normales que Bevy no lee
+
+Las normales dicen hacia dónde mira la superficie en cada punto, para
+calcular la luz. Los GLB que nos llegan de Meshy las traen en un byte por
+eje (`VEC3` `BYTE` normalizado, `componentType` 5120), y `bevy_gltf` 0.20.1
+no las admite. El juego no se para: las descarta, pone normales planas y
+carga muchos más vértices. En farola, banco, taxi y autobús pasaba de
+84.519 a 288.546. **Ha pasado en los 9 modelos de esta carpeta, y volverá a
+pasar con cualquiera que venga de la misma fuente.**
+
+- **Cómo se nota**: al abrir la ciudad sale `Unsupported vertex attribute
+  format` en la consola.
+- **Cómo se arregla**: `python3 tools/meshy/normales.py assets/meshy/*.glb`.
+  Las pasa a float32 (`componentType` 5126) y apunta el tamaño nuevo en
+  `manifiesto.json`. Si ya están bien, no toca nada.
+- **Al importar** no hay que hacer nada: `import.py`, `import_estatua.py` e
+  `import_laurel.py` ya las escriben en float32. Un programa nuevo que
+  escriba GLB tiene que hacer lo mismo.
+
+A cambio, cada modelo ocupa entre un 32 % y un 37 % más en disco: los
+nueve, de 6,1 a 8,2 MB.
 
 ## Manchas del taxi
 

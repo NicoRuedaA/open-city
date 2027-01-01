@@ -113,6 +113,8 @@ La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pe
 | Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo comprobar minijuegos --all` |
 | Un periódico | Decir en un archivo de texto de dónde se descarga: [prensa/LEEME.md](prensa/LEEME.md) | `cargo comprobar prensa --all` |
 
+**Un problema que se repite con los modelos:** si al abrir una ciudad la consola dice `Unsupported vertex attribute format`, algún `.glb` trae las normales en un formato que Bevy no lee. El juego lo abre igual, pero lo carga con muchos más vértices. Se arregla con una orden: [cómo hacerlo](assets/meshy/README.md#problema-recurrente-normales-que-bevy-no-lee).
+
 ## Programar
 
 Las pruebas se pasan con `cargo test --workspace`. En GitHub se lanzan a mano, no con cada cambio.
