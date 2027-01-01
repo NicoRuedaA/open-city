@@ -26,7 +26,7 @@ from shapely.ops import unary_union
 
 import catedral
 import interiores
-from glb import Scene, readable_colors, recut
+from glb import Scene, erase, readable_colors, recut
 from relieve import level
 from texturas import FLOOR, borrow, write_all
 
@@ -675,6 +675,16 @@ def model(file, solid=(), at=(0.0, 0.0), y=0.0, yaw=0.0, more="", sunk=1.0):
 
 
 # ------------------------------------------------------------------ cuestas
+# Rótulos de marcas de verdad que traen los modelos: por material, enteros (`None`) o los de una caja.
+# Las cajas de `gran_hotel_sardinero` y `estacion_ferrocarril` corresponden a sus modelos sin `_hi` (fondo).
+BRANDS = {
+    "banco_santander": {"Iron_Balcones": ((-7.0, 18.7, 11.0), (1.8, 19.6, 11.05))},
+    "pctcan_bisalia": {"EMISSIVE_sign_ntt": None, "NTT_Azul_Canto": None},
+    "estacion_ferrocarril": {"Paint_Adif": None},
+    "gran_hotel_sardinero": {"Wall_Cal": ((10.2, 18.1, -17.2), (10.3, 19.4, 17.8))},
+}
+
+
 def footprints():
     """Planta de cada monumento del centro: en su modelo y en el mapa."""
     out = {}
@@ -992,6 +1002,8 @@ def main():
             recut(src, OUT / "models/monumentos" / src.name, *catedral.open_tower(lambda v, way=False: turn @ (v if way else v - foot)))
         else:
             readable_colors(src, OUT / "models/monumentos" / src.name)
+        if p["id"] in BRANDS:
+            erase(OUT / "models/monumentos" / src.name, BRANDS[p["id"]])
         if not close:
             far += model(f"monumentos/{src.name}", at=(x, z), y=p["base_alt_m"] - ALT0, yaw=yaw, more="hide_beyond = 4500.0\n" + ("" if PLAY.distance(Point(x, z)) < 150 else "backdrop = true\n"))
             continue

@@ -23,11 +23,10 @@ El centro se recorre a tamaño real: 768 × 256 m, del Ayuntamiento a Pancho Cos
 | Fuente | Qué se usa | Condiciones |
 | --- | --- | --- |
 | vuela-santander-mapas (versión `63bdc05`) | 13.509 edificios, 7.727 tramos de calle, 13.500 árboles, costa, relieve y 46 monumentos | Datos ODbL de OpenStreetMap; relieve y modelos, CC BY 4.0 |
-| MDT05 (IGN) | Alturas junto a la Catedral, un punto cada 5 m | CC BY 4.0 |
+| MDT05 (IGN) | Alturas junto a la Catedral, un punto cada 5 m, y el suelo en las bocas del túnel | CC BY 4.0 |
 | MDSnE 2,5 m (IGN) | Alto de las casas, medido con láser | CC BY 4.0 |
 | Foto aérea PNOA (IGN) | Medir la glorieta, el Paseo de Pereda, los muros y las rampas del túnel | CC BY 4.0 |
 | Notas de la Fundación Botín (21/06/2014) y del Puerto (23/06/2014) | Medidas del túnel de Antonio López | Solo consulta |
-| Visor de altitudes del Gobierno de Cantabria | Consultar punto por punto las alturas de la plaza y la escalinata de la Catedral, y de las rampas del túnel. Los números de la ciudad se escribieron a mano a partir de esas lecturas | Sus descargas no permiten uso comercial. La tabla consultada no está en el proyecto. [Pendiente de cambiar](#8-pendiente-y-por-confirmar) |
 
 **La licencia cambió la norma del proyecto.** Hasta entonces no se admitía OpenStreetMap. El 28/12 se decidió admitirlo en ciudades que se publiquen enteras como `ODbL-1.0` y citen a sus colaboradores. No afecta al código del juego ni a las demás ciudades. El texto que hay que citar está en [`ciudades/santander/LEEME.md`](../../ciudades/santander/LEEME.md).
 
@@ -40,7 +39,7 @@ El centro se recorre a tamaño real: 768 × 256 m, del Ayuntamiento a Pancho Cos
 | Edificios | El programa levanta cada uno con su planta y su altura | El mapa trae medidas, no fachadas |
 | Fachadas | Pintadas por un programa propio | El mapa no dice cómo son. No hay fotos ni rótulos copiados |
 | Interiores | Inventados, colocados detrás de escaparates que ya existían | El mapa no los trae |
-| Monumentos | Se copian tal cual, salvo tres | Son modelos terminados. Se adaptaron los colores de dos y se abrió el paso bajo la torre de la Catedral |
+| Monumentos | Se copian tal cual, salvo siete | Son modelos terminados. Se adaptaron los colores de dos, se abrió el paso bajo la torre de la Catedral y se quitaron los rótulos de empresas de cuatro |
 | Calles con tráfico | Seguidas a mano sobre el mapa | Los coches necesitan carriles, cruces y semáforos exactos |
 | Aceras y calzadas | Las añade el programa a partir de esas calles | Así siempre coinciden con el tráfico |
 | Terreno | El real, retocado para poder conducir | El original es demasiado basto para pisarlo |
@@ -99,7 +98,7 @@ Cómo se usan está en [CIUDADES.md](../CIUDADES.md). Murcia aprovechó después
 | Dejar el centro llano | La Catedral quedaba al nivel de la calle, y hacia el norte no se parecería a Santander | Cuestas reales |
 | Poner cuestas solo en el dibujo | Coches y personas atravesarían el suelo o flotarían | Una sola altura del suelo, que consulta todo el juego |
 | Usar el relieve sin retocar | Para conducir hacen falta calles llanas de lado a lado y con un límite de cuesta | Los tres retoques del paso 4 |
-| Descargas de altitud del Gobierno de Cantabria | Licencia de uso no comercial | MDT05 del IGN |
+| Altitudes del Gobierno de Cantabria, también mirarlas punto por punto | Licencia de uso no comercial. La primera versión tomó de su visor las alturas de la plaza, la escalinata y las rampas del túnel; se cambiaron todas | MDT05 del IGN y, en el túnel, cuentas con las medidas publicadas |
 | Vuelo láser del IGN, más fino que el MDT05 | La descarga pide confirmar que no eres un robot, y no se quiso saltar | Para el suelo, el MDT05: el servicio abierto no baja de un punto cada 5 m. Para las casas, el MDSnE, que sale del mismo láser y se baja sin esa pregunta |
 | Hacer las casas abiertas con el generador del juego (`parcels/`) | Pone una fachada genérica y obliga a una cuadrícula de 16 m: se perdía el detalle | Dejar la casa como está y meter la tienda detrás de una puerta ya pintada |
 
@@ -121,6 +120,8 @@ Cómo se usan está en [CIUDADES.md](../CIUDADES.md). Murcia aprovechó después
 | La policía entraba en las casas atravesando la fachada | Iba en línea recta hacia el jugador | Llevarla por la puerta y la escalera |
 | Un agente acababa encima de la barrera central del túnel | El sitio al azar donde buscaba caía justo ahí | Elegir solo sitios libres |
 | 34–38 imágenes por segundo en el Paseo de Pereda | Otros programas ocupaban el ordenador | Repetir con el equipo libre: 102 de mediana |
+| Al quitar el rótulo del banco se estropeaban los balcones | Dos trozos del modelo comparten la lista de índices, y al cambiar uno cambiaba el otro | El trozo que cambia estrena su propia lista (`erase`, en `glb.py`) |
+| Los monumentos seguían sin comprimir | `comprime.py` solo miraba `models/`, no sus carpetas | Que recorra también las de dentro |
 | Las pruebas cerraron la pantalla de otra sesión | Las dos usaban el mismo nombre | Un nombre propio para cada ciudad |
 
 **Fallos de las propias pruebas.** Conviene mirarlos, porque daban por bueno lo que no lo era, o al revés:
@@ -152,12 +153,12 @@ Los fallos al unir esta rama con las demás están en [Murcia](murcia.md#6-error
 
 ## 8. Pendiente y por confirmar
 
-- No se entra en 69 casas del centro. De las 66 en las que sí, en 64 se sube al primer piso, y en ninguna más arriba.
-- Las 66 se recorrieron andando sin fallos antes de unir las ramas. Después solo se repitió una.
+- No se entra en 68 casas del centro. De las 67 en las que sí, en 65 se sube al primer piso, y en ninguna más arriba.
+- Las 66 originales se recorrieron andando sin fallos antes de unir las ramas; con las alturas nuevas se han probado 7 con `OC_PRUEBA=interiores`.
 - Las casas no se rompen, y la gente de la calle no entra en ellas.
 - Por la calle, la policía a pie atraviesa los edificios; dentro de las casas puede atravesar un mueble.
-- La profundidad del túnel entre las dos bocas, −6,0 m, es una estimación.
+- La profundidad del túnel, −6,0 m, está calculada: 5,00 m libres más 0,90 m de techo y tierra, que es una estimación. El trazado mide 75 y 83 m de rampas y 222 m cubiertos; las notas dicen 66, 87 y 219.
 - La mediana del Paseo de Pereda acaba 30 m antes que la real, y su franja de aparcamiento no tiene coches.
 - Ampliar la zona jugable. El juego ya carga por partes las ciudades grandes ([CIUDADES.md](../CIUDADES.md), apartado 9); falta partir los modelos de la ciudad por distritos.
-- **Cambiar las alturas que salen del visor de Cantabria** (plaza y escalinata de la Catedral, y rampas del túnel) por otras estimadas o de una fuente que se pueda usar. Están en `tools/ciudades/santander/catedral.py` y en el `[[underpass]]` de `ciudades/santander/city.toml`. A la vez hay que corregir los textos que dicen que de ese visor no se copió ningún dato: `catedral.py`, el `LEEME.md` de la herramienta y [FUENTES_Y_LICENCIAS.md](../FUENTES_Y_LICENCIAS.md).
-- **Por confirmar:** qué se hace con los rótulos de marcas reales de algunos monumentos, como el del Banco de Santander. La licencia de los modelos no cubre logotipos, y [CIUDADES.md](../CIUDADES.md) pide no usar marcas.
+- **Polígonos:** 45 de los 46 monumentos están dentro del límite de su planta; `palacete_embarcadero_hi.glb` tiene 29.295 triángulos (planta 20,0 × 23,6 m, límite 25.000). Queda pendiente de aligerar o de la revisión de límites.
+- **Rótulos:** se han quitado por programa los 4 de marcas reales detectados (`banco_santander_hi`, `pctcan_bisalia`, `estacion_ferrocarril` y `gran_hotel_sardinero`); queda repasar visualmente el resto de monumentos de fondo por si quedara algún rótulo legible.
