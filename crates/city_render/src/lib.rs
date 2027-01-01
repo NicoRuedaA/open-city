@@ -13,6 +13,7 @@ pub mod facade_materials;
 pub mod fountain;
 pub mod glass;
 pub mod interior;
+pub mod late_mesh;
 pub mod lawn;
 pub mod light_bake;
 pub mod skylight;
@@ -103,6 +104,7 @@ impl Plugin for CityRenderPlugin {
             fountain::plugin(app);
             model_parts::plugin(app);
             aura::plugin(app);
+            app.add_plugins(late_mesh::LateMeshPlugin);
         }
         app.add_systems(
             Update,
