@@ -411,7 +411,7 @@ pieces = [
     { kind = "model", file = "d1_1_11.glb", at = [448, 448], absolute = true },
     { kind = "model", file = "d1_1_dormido.glb", at = [384, 384], absolute = true, stand_in = true },
     { kind = "model", file = "d1_1_arboles.glb", at = [384, 384], absolute = true },
-    { kind = "light", at = [256.06, 266.33], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [500.98, 257.37], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [256.06, 266.33], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [500.98, 257.37], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
 ]
 # fin modelos
