@@ -151,6 +151,7 @@ fn vertex(v: Ent) -> Sal {
   o.wp = m * vec4<f32>(PosM, 1.0);
   o.wn = mesh_functions::mesh_normal_local_to_world(v.a_normal.xyz, v.ii);
   o.pos = position_world_to_clip(o.wp.xyz);
+  if (view.clip_from_view[3][3] == 0.0 && PosP.w != 0.0) { o.pos = PosP; }
   o.vW = vW;
   o.vS = vS;
   o.vNw = vNw;

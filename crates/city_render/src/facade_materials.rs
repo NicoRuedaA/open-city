@@ -75,6 +75,11 @@ pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<S
             ..plain(1.0)
         }
     };
+    // Texturas que ya traen su color, con esta media (lineal): se quita para que el tono sea el que se ve.
+    let colored = |m: StandardMaterial, mean: [f32; 3]| {
+        let c = tint.to_linear();
+        StandardMaterial { base_color: Color::linear_rgb(c.red / mean[0], c.green / mean[1], c.blue / mean[2]), reflectance: 0.3, ..m }
+    };
     if let Some(set) = name.strip_prefix("interior_") {
         let tile = ROOM_SETS.iter().find(|s| s.0 == set)?.1;
         // Bajo techo no hay cielo que reflejar.
@@ -83,8 +88,12 @@ pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<S
     }
     Some(match name {
         "palma_sillar" => textured("sillar", 3.2),
+        "palma_mares" => colored(own("mares", 3.2), [0.563, 0.387, 0.196]),
+        n if n.starts_with("palma_mamposteria") => colored(own("mamposteria", 3.0), [0.548, 0.416, 0.257]),
+        n if n.starts_with("palma_teja") => colored(own("teja", 3.6), [0.299, 0.160, 0.094]),
         "palma_piedra" => textured("revoco", 2.0),
         "palma_madera" => own("veta", 1.2),
+        n if n.starts_with("palma_tablas") => own("tablas", 1.2),
         "palma_cristal" => StandardMaterial { reflectance: 0.5, ..plain(0.08) },
         "palma_hierro" => StandardMaterial {
             base_color_texture: Some(polyhaven_texture(assets, "barandilla_albedo", true)),
@@ -108,7 +117,7 @@ pub(crate) fn dressed(assets: &AssetServer, name: &str, tint: Color) -> Option<S
 /// Piezas metidas en el hueco o pegadas al muro: la sombra que darían ya la
 /// da el muro, y calcularla cuesta otro dibujado por pieza.
 pub(crate) fn casts_shadow(name: &str) -> bool {
-    !(matches!(name, "palma_cristal" | "palma_madera" | "palma_enrollable") || name.starts_with("palma_rotulo_"))
+    !(matches!(name, "palma_cristal" | "palma_madera" | "palma_enrollable") || name.starts_with("palma_rotulo_") || name.starts_with("palma_tablas"))
 }
 
 /// Viste las piezas recién cargadas.

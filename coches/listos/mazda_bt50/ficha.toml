@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo", "camioneta"]
 frecuencia = 4
 colores = ["#416583", "blanco", "gris", "azul", "antracita"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Mazda BT-50 Active 2.5 TD DC, 2007"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Mazda BT-50 Active 2.5 TD DC, 2007"
 
 [conductor]
 cadera = [-0.358, 0.049, -0.357]

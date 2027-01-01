@@ -1,18 +1,18 @@
-# Hecha por tools/coches/colecciones.py. Guía: docs/COCHES.md
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
 nombre = "Citroën C15"
 conduce_como = "todoterreno"
 etiquetas = ["trabajo"]
 frecuencia = 7
-colores = ["#f1f0e9"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Citroën C15 D de Vigo, 1995"
+colores = ["#c42114", "blanco"]
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Citroën C15 D de Vigo, roja, 1995"
 
 [conductor]
-cadera = [-0.33, -0.005, 0.01]
+cadera = [-0.327, -0.005, 0.01]
 espalda = 0.22
-techo = 0.997
-volante = [-0.375, 0.221, -0.499]
+techo = 1.076
+volante = [-0.375, 0.245, -0.499]
 radio_volante = 0.188
 subida_volante = [0.0, 0.172, -0.076]
 pedales = [-0.241, -0.695]

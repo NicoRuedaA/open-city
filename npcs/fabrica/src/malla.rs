@@ -178,7 +178,7 @@ impl Shape {
     }
 
     /// La misma malla con otros triángulos, sin los puntos que sobran.
-    fn only(&self, indices: &[u32]) -> Self {
+    pub fn only(&self, indices: &[u32]) -> Self {
         let mut numbers = vec![u32::MAX; self.vertices.len()];
         let mut shape = Self::default();
         for &index in indices {

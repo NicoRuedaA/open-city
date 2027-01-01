@@ -72,13 +72,20 @@ fn picture(bytes: &[u8]) -> Result<(Vec<u8>, usize), String> {
     Ok((pixels, width))
 }
 
-pub fn parse(bytes: &[u8]) -> Result<(Mesh, Sheet), String> {
+/// Its shape, its picture, and how much every point goes with an arm if it is
+/// known.
+pub fn parse(bytes: &[u8]) -> Result<(Mesh, Sheet, Option<Vec<f32>>), String> {
     let glb = Glb::open(bytes).ok_or("garment.glb is broken")?;
     let shape = shape(&glb).ok_or("garment.glb is not from the importer")?;
     let count = shape.positions.len() as u32;
     if shape.indices.iter().any(|&v| v >= count) {
         return Err("garment.glb has wrong triangles".into());
     }
+    let arm = &glb.json["meshes"][0]["primitives"][0]["attributes"]["_ARM"];
+    let arms = glb
+        .floats::<1>(arm)
+        .map(|own| own.into_iter().flatten().collect::<Vec<f32>>());
+    let arms = arms.filter(|own| own.len() == shape.positions.len());
     let image = |k: usize| {
         let bytes = glb.view(&glb.json["images"][k]["bufferView"]);
         picture(bytes.ok_or("garment.glb lacks a picture")?)
@@ -105,7 +112,7 @@ pub fn parse(bytes: &[u8]) -> Result<(Mesh, Sheet), String> {
         color: dyed,
         relief,
     };
-    Ok((shape, sheet))
+    Ok((shape, sheet, arms))
 }
 
 fn shape(glb: &Glb) -> Option<Mesh> {

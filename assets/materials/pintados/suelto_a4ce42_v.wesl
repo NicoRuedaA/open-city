@@ -92,6 +92,8 @@ fn main_1() {
 struct Sal {
   @builtin(position) pos: vec4<f32>,
   @location(0) wp: vec4<f32>,
+  @if(MOTION_VECTOR_PREPASS)
+  @location(14) wa: vec4<f32>,
   @location(1) wn: vec3<f32>,
   @location(2) u: vec2<f32>,
   @location(3) s: f32,
@@ -122,6 +124,7 @@ fn vertex(v: Ent) -> Sal {
   uv = v.a_uv;
   vert_main();
   o.wp = m * vec4<f32>(PosM, 1.0);
+  @if(MOTION_VECTOR_PREPASS) { uTime = globals.time - globals.delta_time; vert_main(); o.wa = m * vec4<f32>(PosM, 1.0); }
   o.wn = mesh_functions::mesh_normal_local_to_world(v.a_normal.xyz, v.ii);
   o.pos = position_world_to_clip(o.wp.xyz);
   o.pos = PosP;

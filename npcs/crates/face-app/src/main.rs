@@ -56,8 +56,9 @@ Batch options:
                      their clothes, no for a plain shirt, which is faster (bust;
                      no for pictures up to 320 pixels and for SF1 and SF2 codes)
   --clothes <which>  kit or street (kit; street for a town)
-  --wear <names>     garments of the closet, as leather-handbag,tailored-blazer, with
-                     --clothes street, on those they are made for
+  --wear <names>     garments of the closet, as leather-handbag,tailored-blazer, or
+                     a whole uniform, as guardia-civil, with --clothes street, on
+                     those they are made for
   --pose <pose>      standing, ready, waving, celebrating, talking, walking,
                      running, sprinting, jumping or guarding, with --body yes (standing)
   --film <seconds>   30 pictures a second of everybody as they move, blink and
@@ -93,7 +94,7 @@ Export options:
                      bat-swing, bat-chop, bat-block, face-off, point-finger,
                      hands-up, handcuff, be-cuffed
   --clothes <which>  kit or street (kit; street for a town)
-  --wear <names>     garments of the closet, on those they are made for
+  --wear <names>     garments or uniforms of the closet, on those they are made for
   --output <folder>  where to save them (models)";
 
 /// `18-35`, or `18` for a range of one, within what there is.

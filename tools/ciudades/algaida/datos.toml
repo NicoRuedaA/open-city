@@ -1,0 +1,79 @@
+# Los números de Algaida para los programas de tools/ciudades/municipio. Qué es cada cosa: su LEEME.md.
+
+name = "Algaida"
+# Código del Catastro y carpeta en la que tiene sus ficheros, y código del término en el IGN.
+cadastre = "07004"
+cadastre_name = "ALGAIDA"
+national_code = "34040707004"
+# Sistema de coordenadas oficial de la zona: ETRS89 / UTM 31N.
+epsg = 25831
+
+# Los cascos antiguos (E, N) de los tres pueblos: donde al menos la mitad de las casas son de 1950 o antes, según el
+# Catastro. En Manacor se usó 1930; aquí se siguió haciendo la misma casa de piedra hasta mediados de siglo.
+old_town = [
+    # Algaida
+    [[490210, 4378980], [490250, 4378980], [490250, 4379020], [490290, 4379020], [490290, 4378980], [490490, 4378980], [490490, 4379140], [490370, 4379140], [490370, 4379180], [490410, 4379180], [490450, 4379260], [490530, 4379260], [490530, 4379300], [490570, 4379300], [490570, 4379260], [490650, 4379220], [490650, 4379100], [490890, 4379100], [490890, 4379140], [490970, 4379180], [490970, 4379620], [490890, 4379660], [490890, 4379740], [490930, 4379740], [490930, 4379780], [491130, 4379780], [491130, 4379740], [491170, 4379740], [491170, 4379500], [491090, 4379500], [491090, 4379180], [491130, 4379180], [491130, 4379140], [491210, 4379140], [491210, 4379100], [491290, 4379100], [491290, 4379020], [491330, 4379020], [491330, 4378980], [491290, 4378980], [491290, 4378820], [491250, 4378820], [491210, 4378660], [491050, 4378660], [491050, 4378580], [491010, 4378580], [491010, 4378460], [490930, 4378420], [490930, 4378340], [490770, 4378340], [490770, 4378300], [490570, 4378300], [490570, 4378340], [490530, 4378340], [490530, 4378420], [490450, 4378420], [490450, 4378500], [490490, 4378500], [490490, 4378660], [490530, 4378660], [490530, 4378860], [490210, 4378820]],
+    # Pina
+    [[493180, 4383470], [493220, 4383470], [493260, 4383550], [493340, 4383550], [493340, 4383630], [493420, 4383630], [493420, 4383590], [493500, 4383590], [493500, 4383550], [493660, 4383550], [493660, 4383310], [493700, 4383310], [493700, 4383230], [493660, 4383230], [493660, 4383190], [493580, 4383190], [493580, 4383150], [493500, 4383150], [493500, 4383110], [493260, 4383110], [493260, 4383070], [493180, 4383070]],
+    # Randa
+    [[492580, 4375280], [492620, 4375280], [492660, 4375360], [492780, 4375360], [492780, 4375440], [492860, 4375480], [492860, 4375440], [492900, 4375440], [492900, 4375400], [492860, 4375400], [492860, 4375200], [492900, 4375200], [492900, 4375080], [492860, 4375080], [492860, 4375040], [492780, 4375040], [492780, 4375080], [492740, 4375080], [492700, 4375160], [492620, 4375160], [492620, 4375240], [492580, 4375240]],
+]
+
+# Las casas llevan portal y ventanas en el bajo. Tiendas, donde constan y en la mitad de las casas de
+# estos círculos [este, norte, radio]: la parroquia, sa Plaça y la plaza de Pina.
+village = true
+shopping = [[490883, 4378838, 42], [490981, 4378812, 42], [493510, 4383287, 30]]
+
+# Los huertos y corrales son de tierra y hierba seca, no de césped: se ve en la foto aérea.
+dry_gardens = true
+
+# Plazas y calles de piedra (E, N), vistas en la foto aérea: sin asfalto ni coches.
+squares = [
+    # Alrededor de la parroquia
+    [[490853.7, 4378861.5], [490869.7, 4378861.5], [490877.7, 4378833.5], [490893.7, 4378842.5], [490905.7, 4378853.5], [490911.7, 4378843.5], [490903.7, 4378827.5], [490875.7, 4378813.5], [490861.7, 4378821.5]],
+    # La calle ancha del centro, enlosada y con jardineras
+    [[490891.7, 4378954.5], [490901.5, 4378928.0], [490914.2, 4378904.0], [490927.2, 4378890.5], [490940.5, 4378859.0], [490953.7, 4378846.5], [490958.7, 4378855.5], [490947.7, 4378865.0], [490942.3, 4378877.5], [490929.7, 4378906.1], [490914.7, 4378935.8], [490898.2, 4378954.5]],
+    # La plaza de Pina
+    [[493493.7, 4383280.5], [493512.7, 4383305.5], [493526.7, 4383291.5], [493505.7, 4383268.5]],
+]
+
+# Lo que el Catastro da por construido y no lo está: los dos cementerios, el óvalo abandonado y el recinto
+# de Sant Honorat. Códigos de `COBERTURA`, en municipio/superficies.py: 172 grava, 233 cultivo, 320 pasto.
+land_cover = [
+    { code = 172, outline = [[491828.9, 4378409.4], [491955.7, 4378360.3], [491947.8, 4378340.8], [491915.4, 4378292.5], [491885.7, 4378304.5], [491883.9, 4378326.7], [491807.9, 4378357.5]] },
+    { code = 172, outline = [[493608.6, 4383916.8], [493617.9, 4383857.5], [493596.1, 4383854.1], [493586.9, 4383913.4]] },
+    { code = 320, outline = [[490647.5, 4379570.5], [490688.2, 4379457.6], [490625.2, 4379434.9], [490584.4, 4379547.7]] },
+    { code = 172, outline = [[493793.7, 4374473.4], [493859.4, 4374467.2], [493854.4, 4374414.5], [493815.6, 4374418.1], [493802.3, 4374436.5], [493790.3, 4374437.6]] },
+]
+
+# Edificios con modelo propio: los programas del municipio les preparan el sitio y no los levantan.
+own_models = [
+    "0990508DD9709S",  # la parroquia de Sant Pere i Sant Pau
+    "1195931DD9719S",  # el molino de viento
+    "2754407DD9725S",  # la iglesia de Randa
+    "3635902DD9833N",  # la iglesia de Pina
+    "07004A02500141",  # el santuario de Cura
+    "07004A00500390",  # el horno de vidrio con forma de castillo
+    "07004A02500255",  # la ermita de Sant Honorat
+    # El Catastro los da como un solo edificio, y son un recinto con tumbas y un óvalo de hormigón.
+    "07004A02400076",  # el cementerio de Algaida
+    "07004A02400078",  # su ampliación
+    "07004A02100252",  # el cementerio de Pina
+    "07004A02300296",  # el óvalo abandonado
+]
+own_programs = ["monumentos.py"]
+
+# Toda Mallorca, para que desde Cura se vean la sierra de Tramuntana y el mar donde están: longitud y latitud.
+horizon = [2.25, 39.08, 3.55, 40.02]
+
+# Zonas que se bajan: longitud y latitud, de suroeste a noreste.
+[areas]
+algaida = [2.81, 39.50, 2.99, 39.62]
+
+# El punto real (E, N) que cae en el punto (x, z) del juego: 39,55934 N 2,89388 E, el centro de la parroquia, en el
+# centro del distrito 0, 0. Sin girar: el norte del juego es el de verdad.
+[frame]
+real = [490883.67, 4378855.51]
+game = [128.0, 128.0]
+# Teselas que cubre la rejilla de alturas: x0, z0, x1, z1 (sin incluir las últimas).
+tiles = [-24, -25, 29, 22]

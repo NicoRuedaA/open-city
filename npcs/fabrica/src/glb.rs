@@ -30,6 +30,7 @@ impl Glb {
         };
         let width = match accessor["type"].as_str().unwrap() {
             "SCALAR" => 1,
+            "VEC2" => 2,
             "VEC3" => 3,
             "VEC4" => 4,
             "MAT4" => 16,
@@ -50,6 +51,46 @@ impl Glb {
             .chunks(4)
             .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
             .collect()
+    }
+}
+
+impl Glb {
+    fn view(&self, accessor: &Value) -> (&Value, usize, usize) {
+        let accessor = &self.json["accessors"][accessor.as_u64().unwrap() as usize];
+        let view = &self.json["bufferViews"][accessor["bufferView"].as_u64().unwrap() as usize];
+        assert!(view["byteStride"].is_null(), "datos entrelazados");
+        let at = |value: &Value| value["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let width = match accessor["type"].as_str().unwrap() {
+            "SCALAR" => 1,
+            "VEC2" => 2,
+            "VEC3" => 3,
+            "VEC4" => 4,
+            _ => 16,
+        };
+        let count = accessor["count"].as_u64().unwrap() as usize * width;
+        (accessor, at(accessor) + at(view), count)
+    }
+
+    /// Números enteros: puntos de cada triángulo o huesos que sigue cada uno.
+    pub fn whole(&self, accessor: &Value) -> Vec<u32> {
+        let (accessor, start, count) = self.view(accessor);
+        let size = match accessor["componentType"].as_u64() {
+            Some(5121) => 1,
+            Some(5123) => 2,
+            Some(5125) => 4,
+            other => panic!("enteros de tipo {other:?}"),
+        };
+        (self.bin[start..start + count * size].chunks(size))
+            .map(|b| b.iter().rev().fold(0, |all, &b| all << 8 | u32::from(b)))
+            .collect()
+    }
+
+    /// El archivo de una imagen que va dentro del modelo.
+    pub fn image(&self, image: usize) -> &[u8] {
+        let view = &self.json["images"][image]["bufferView"];
+        let view = &self.json["bufferViews"][view.as_u64().unwrap() as usize];
+        let start = view["byteOffset"].as_u64().unwrap_or(0) as usize;
+        &self.bin[start..start + view["byteLength"].as_u64().unwrap() as usize]
     }
 }
 
@@ -122,6 +163,21 @@ impl Writer {
         let view = self.view(&bytes, Some(34963));
         self.accessors
             .push(json!({"bufferView": view, "componentType": 5125, "count": data.len(), "type": "SCALAR"}));
+        self.accessors.len() - 1
+    }
+
+    /// Copia unos datos de otro modelo tal como están.
+    pub fn copy(&mut self, from: &Glb, number: &Value) -> usize {
+        let (accessor, start, count) = from.view(number);
+        let size = match accessor["componentType"].as_u64() {
+            Some(5120 | 5121) => 1,
+            Some(5122 | 5123) => 2,
+            _ => 4,
+        };
+        let mut accessor = accessor.clone();
+        accessor.as_object_mut().unwrap().remove("byteOffset");
+        accessor["bufferView"] = json!(self.view(&from.bin[start..start + count * size], None));
+        self.accessors.push(accessor);
         self.accessors.len() - 1
     }
 

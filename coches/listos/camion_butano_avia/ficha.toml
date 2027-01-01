@@ -5,9 +5,9 @@ etiquetas = ["trabajo", "viejo", "historico", "butano"]
 frecuencia = 1
 colores = ["#eb5a0e"]
 punta_kmh = 80
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Avia 7000 de reparto de butano, 1975"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Avia 7000 de reparto de butano, 1975"
 
 [conductor]
 cadera = [-0.497, 0.684, -1.961]

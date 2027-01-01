@@ -672,7 +672,8 @@ impl<'a> Binder<'a> {
             vertex.weights = match (own, made) {
                 (_, Some(GarmentKind::Hand)) => one(35),
                 (_, Some(GarmentKind::Back)) => rigid(CHEST),
-                (_, Some(GarmentKind::Waist)) => rigid(0),
+                (_, Some(GarmentKind::Waist | GarmentKind::Belt)) => rigid(0),
+                (_, Some(GarmentKind::Head)) => one(HEAD),
                 (_, Some(GarmentKind::Top | GarmentKind::Dress | GarmentKind::Jacket))
                 | (1 | 5 | 12..=17 | 19 | 20, _)
                     if trunk =>
@@ -689,8 +690,12 @@ impl<'a> Binder<'a> {
             .vertices
             .first()
             .map_or(0, |vertex| vertex.source);
-        let whole = worn(figure, first)
-            .is_some_and(|own| matches!(own.kind, GarmentKind::Hand | GarmentKind::Back));
+        let whole = worn(figure, first).is_some_and(|own| {
+            matches!(
+                own.kind,
+                GarmentKind::Hand | GarmentKind::Back | GarmentKind::Head
+            )
+        });
         if material(figure, first) != 0 && !whole {
             let hips = self.skeleton.bones[0].place.y as f32;
             part.shape.blend_weights(7, hips + 0.12);

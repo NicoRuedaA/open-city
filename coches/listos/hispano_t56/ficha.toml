@@ -4,9 +4,9 @@ conduce_como = "berlina"
 etiquetas = ["viejo", "historico", "lujo"]
 frecuencia = 1
 colores = ["#1d314a"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Hispano-Suiza T56 Bis Berline de Voyage Fiol, 1933"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Hispano-Suiza T56 Bis Berline de Voyage Fiol, 1933"
 
 [conductor]
 cadera = [0.254, -0.124, -0.131]

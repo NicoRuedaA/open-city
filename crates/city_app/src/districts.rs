@@ -4,6 +4,7 @@
 
 use crate::city;
 use crate::player::Driving;
+use crate::territory::JUMP_M;
 use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
 use bevy::render::render_asset::RenderAssetBytesPerFrame;
@@ -24,7 +25,7 @@ pub struct DistrictsPlugin;
 
 impl Plugin for DistrictsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<RenderAssetBytesPerFrame>().add_systems(Update, ration_uploads).add_systems(PostStartup, wake).add_systems(Last, (look_around, put_to_sleep, wake).chain().after(crate::parcel::despawn_retired).run_if(resource_exists::<Yard>));
+        app.init_resource::<RenderAssetBytesPerFrame>().add_systems(PostStartup, wake).add_systems(Last, ration_uploads.after(look_around)).add_systems(Last, (look_around, put_to_sleep, wake).chain().after(crate::parcel::despawn_retired).run_if(resource_exists::<Yard>));
     }
 }
 
@@ -160,15 +161,27 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
 /// va por tiempo y no por fotograma: si no, en un ordenador lento la ciudad tardaría además más en llegar.
 /// Al arrancar no hay tope. Así llega antes lo primero que se ve y, sobre todo, Bevy da por subida desde el
 /// primer fotograma su textura de ruido: si se queda en la cola, el juego se cierra.
-fn ration_uploads(mut budget: ResMut<RenderAssetBytesPerFrame>, time: Res<Time<Real>>, mut frame: Local<u32>) {
+///
+/// Tampoco lo hay al aparecer lejos de donde se estaba (el hospital, una partida cargada): el distrito se
+/// monta entero en ese fotograma y, con tope, parte se queda sin dibujar: la plaza de Palma, sin suelo.
+fn ration_uploads(mut budget: ResMut<RenderAssetBytesPerFrame>, districts: Option<Res<Districts>>, time: Res<Time<Real>>, (mut frame, mut free_s, mut last): (Local<u32>, Local<f32>, Local<Option<Vec2>>)) {
     *frame = frame.saturating_add(1);
-    let start = *frame <= FREE_FRAMES || time.elapsed_secs() < FREE_S;
-    budget.max_bytes = (!start).then(|| upload_bytes(time.delta_secs(), city_proto::data::loading().upload.mb_per_s));
+    // Montarlo da un parón: contado entero, se comería el rato libre.
+    *free_s -= time.delta_secs().min(0.1);
+    let me = districts.and_then(|d| d.eyes.first().copied()).map(Vec2::from);
+    let before = std::mem::replace(&mut *last, me);
+    if me.zip(before).is_some_and(|(now, before)| now.distance(before) > JUMP_M) {
+        *free_s = LANDED_S;
+    }
+    let free = *frame <= FREE_FRAMES || time.elapsed_secs() < FREE_S || *free_s > 0.0;
+    budget.max_bytes = (!free).then(|| upload_bytes(time.delta_secs(), city_proto::data::loading().upload.mb_per_s));
 }
 
 /// Fotogramas y segundos del principio en los que se sube todo lo que haya.
 const FREE_FRAMES: u32 = 10;
 const FREE_S: f32 = 15.0;
+/// Segundos sin tope al aparecer lejos.
+const LANDED_S: f32 = 3.0;
 
 /// Lo que se sube a la gráfica en un fotograma que sigue a otro de `dt` segundos, como mucho y sin partir una
 /// malla. Tras un parón no se sube de golpe lo de todo el parón.
@@ -207,6 +220,29 @@ mod tests {
             assert!((per_second(fps) - 720.0).abs() < 1.0, "{fps}: {}", per_second(fps));
         }
         assert_eq!(upload_bytes(3.0, 720.0), upload_bytes(0.1, 720.0));
+    }
+
+    /// Al aparecer lejos se sube todo de una vez, y luego vuelve el tope. Andando o en coche, siempre hay.
+    #[test]
+    fn whoever_lands_far_away_gets_everything_at_once() {
+        use bevy::time::TimeUpdateStrategy;
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<RenderAssetBytesPerFrame>()
+            .insert_resource(TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)))
+            .insert_resource(Districts::new(vec![[0.0, 0.0]]))
+            .add_systems(Last, ration_uploads);
+        let mut free = |x: f32, frames: usize| {
+            (0..frames).map(|_| {
+                app.world_mut().resource_mut::<Districts>().eyes = vec![[x, 0.0]];
+                app.update();
+                app.world().resource::<RenderAssetBytesPerFrame>().max_bytes.is_none()
+            }).collect::<Vec<_>>()
+        };
+        assert!(free(0.0, 170)[..140].iter().all(|f| *f), "al arrancar no hay tope");
+        assert!((1..20).all(|i| free(i as f32 * 5.0, 1) == [false]), "en coche, sí");
+        let landed = free(900.0, 60);
+        assert!(landed[..25].iter().all(|f| *f) && landed[40..].iter().all(|f| !f), "{landed:?}");
     }
 
     /// Juntas en casillas se choca igual que con las cajas sueltas: mismos rayos, mismas distancias.

@@ -329,6 +329,8 @@ fn frag_main() {
                 let _e289 = FragCoP;
                 let _e291 = trama(_e289.xy);
                 a_1 = (floor((((_e283 * 4f) + 0.25f) + (0.5f * _e291))) / 4f);
+                @if(MOTION_VECTOR_PREPASS) { a_1 = step(0.45f, textureSampleBias(tx_tNor, SC, vU, -3.0f).w); }
+                @if(!MOTION_VECTOR_PREPASS) { a_1 = step(0.4f, textureSampleBias(tx_tNor, SC, vU, -1.6f).w); }
             }
         }
         let _e297 = a_1;
@@ -522,6 +524,8 @@ fn main_1() {
 struct Sal {
   @builtin(position) pos: vec4<f32>,
   @location(0) wp: vec4<f32>,
+  @if(MOTION_VECTOR_PREPASS)
+  @location(14) wa: vec4<f32>,
   @location(1) wn: vec3<f32>,
   @location(2) vL: vec2<f32>,
   @location(3) vU: vec2<f32>,
@@ -538,6 +542,7 @@ fn pinta(i: Sal, ff: bool) -> Pintado {
   uOjo = (view.world_position - mudanza);
   uTime = globals.time;
   FragCoP = i.pos;
+  @if(MOTION_VECTOR_PREPASS) { FragCoP = vec4<f32>(i.pos.xy + 5.588238 * f32(globals.frame_count % 64u), i.pos.zw); }
   FrontFaP = ff;
   vViewPosition = -(view.view_from_world * i.wp).xyz;
   vNormal = normalize((view.view_from_world * vec4<f32>(i.wn, 0.0)).xyz);
@@ -547,13 +552,15 @@ fn pinta(i: Sal, ff: bool) -> Pintado {
   vColor = i.vColor;
   frag_main();
   let hoja = gHoja * (1.0 - gFino); let verde = smoothstep(0.95, 1.05, oBase.g / max(oBase.r, 0.002)); oBase = vec4<f32>(oBase.rgb * mix(vec3<f32>(1.0 + 0.15 * gFino), mix(vec3<f32>(1.1, 1.05, 0.85), vec3<f32>(1.4, 1.4, 1.15), verde), hoja), oBase.a * (1.0 - 0.0 * gFino)); let queda = mix(1.0, 0.6, hoja) * mix(1.0, 1.0, gFino); oNor = normalize(oNor * queda + vec3<f32>(0.0, 1.0 - queda, 0.0)); oRM.z *= mix(1.0, 0.04, max(hoja, gFino));
-  if (oBase.a < mix(0.5, fract(52.9829189 * fract(dot(i.pos.xy, vec2<f32>(0.06711056, 0.00583715)))), 0.8)) { discard; }
+  if (oBase.a < mix(0.5, fract(52.9829189 * fract(dot(FragCoP.xy, vec2<f32>(0.06711056, 0.00583715)))), 0.8)) { discard; }
 
   var p = pbr_types::pbr_input_new();
   p.material.base_color = vec4<f32>(clamp(oBase.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
   p.material.emissive = vec4<f32>(max(oEmi, vec3<f32>(0.0)) * global.U_DE[3].w * view.exposure, 0.0);
   p.material.perceptual_roughness = clamp(oRM.x, 0.045, 1.0); p.material.metallic = clamp(oRM.y, 0.0, 1.0);
-  p.material.reflectance = vec3<f32>(clamp(sqrt(max(oRM.z, 0.0) / 0.16), 0.0, 1.0));
+  var deja = clamp(oSpe.x, 0.0, 1.0);
+  let f0 = mix(0.0202 * deja, max(oRM.z, 0.0), smoothstep(0.85, 1.0, deja));
+  p.material.reflectance = vec3<f32>(clamp(sqrt(f0 / 0.16), 0.0, 1.0));
   p.material.flags |= pbr_types::STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
   p.flags = mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT;
   p.frag_coord = i.pos; p.world_position = i.wp;
@@ -581,7 +588,7 @@ fn fragment(i: Sal, @builtin(front_facing) ff: bool) -> SalF {
   @if(NORMAL_PREPASS)
   o.normal = vec4<f32>(q.p.world_normal * 0.5 + vec3<f32>(0.5), 1.0);
   @if(MOTION_VECTOR_PREPASS)
-  o.mov = calculate_motion_vector(i.wp, i.wp);
+  o.mov = calculate_motion_vector(i.wp, i.wa);
   @if(DEFERRED_PREPASS)
   o.deferred = deferred_gbuffer_from_pbr_input(q.p);
   @if(DEFERRED_PREPASS)
@@ -590,7 +597,7 @@ fn fragment(i: Sal, @builtin(front_facing) ff: bool) -> SalF {
 }
 @if(PREPASS_PIPELINE && !PREPASS_FRAGMENT)
 @fragment
-fn fragment(i: Sal, @builtin(front_facing) ff: bool) { let q = pinta(i, ff); }
+fn fragment(i: Sal) { FragCoP = i.pos; let fuera = hueco(i.vU) && i.vD.y < 0.5; if (fuera) { discard; } }
 @if(!PREPASS_PIPELINE)
 @fragment
 fn fragment(i: Sal, @builtin(front_facing) ff: bool) -> @location(0) vec4<f32> {

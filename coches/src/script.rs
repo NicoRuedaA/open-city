@@ -88,7 +88,7 @@ struct Hands<'w, 's> {
     auto: ResMut<'w, Autopilot>,
     style: ResMut<'w, HandlingStyle>,
     heard: Res<'w, Heard>,
-    smoke: Query<'w, 's, (), With<car_effects::smoke::Puff>>,
+    smoke: Query<'w, 's, (), With<car_effects::puff::Puff>>,
     orders: MessageWriter<'w, Order>,
     exit: MessageWriter<'w, AppExit>,
     touch: Touch<'w, 's>,

@@ -5,9 +5,9 @@ etiquetas = ["trabajo", "viejo", "historico"]
 frecuencia = 1
 colores = ["#792127"]
 punta_kmh = 75
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Barreiros Super Azor con grúa Luna, 1966"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Barreiros Super Azor con grúa Luna, 1966"
 
 [conductor]
 cadera = [-0.604, 0.724, -2.015]

@@ -35,7 +35,7 @@ Tarda alrededor de un minuto y siempre sale igual.
 | `catedral.py` | Lo que rodea la Catedral: la calle Somorrostro, la plaza alta, la escalinata, las gradas y los muros. También abre el paso bajo la torre |
 | `interiores.py` | Las casas en las que se entra: la puerta, la tienda, la escalera y el piso |
 | `texturas.py` | Pinta las fachadas |
-| `glb.py` | Escribe los modelos |
+| `../glb.py` | Escribe los modelos; lo usan también otras ciudades |
 
 **No se edita a mano** nada de `streets/`, `scenery/`, `models/`, `relief.toml`, `rooms.toml` ni `mapa.png`: se pierde al regenerar. **A mano van** `city.toml`, `crowd/` y `ciudades/santander/LEEME.md`. Si cambian árboles o paredes, conviene repasar los paseos de `crowd/`.
 

@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo", "viejo"]
 frecuencia = 4
 colores = ["#d7bf99", "blanco"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Citroën C15 D de primera serie, 1986"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Citroën C15 D de primera serie, 1986"
 
 [conductor]
 cadera = [-0.326, -0.005, 0.01]

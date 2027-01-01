@@ -13,8 +13,12 @@ Archivo generado por `cargo run -p city_tools -- credits` a partir de los `manif
 
 ## 2. Ciudades
 
+### Algaida (`algaida`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
+
+
 ### El Burgo de Osma (`burgo_de_osma`)
-javierabad01 (Pucela), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. Calles, caminos y árboles: © colaboradores de OpenStreetMap (ODbL). Plantas y alturas de los edificios: Dirección General del Catastro. Terreno: Modelo Digital del Terreno del IGN; suelos, marcas y copas medidos sobre la ortofoto PNOA máxima actualidad (CC-BY 4.0 scne.es). Todo a través de Pucela, proyecto propio, con sus casas y monumentos hechos por código. Tiendas y encargos, inventados. Las fachadas de la Catedral, Santa Cristina, el Hospital de San Agustín y la Puerta de San Miguel llevan fotos de Wikimedia Commons de Zarateman (CC0), José Luis Filpo Cabana (CC BY 4.0) y M.Peinado (CC BY 2.0), retocadas; las demás portadas de monumentos son dibujo propio, con medidas tomadas mirando fotos CC BY-SA que no están en la ciudad. Lista completa: LEEME.md, en esta carpeta.
+javierabad01, Colaboradores de OpenStreetMap. Licencia ODbL-1.0. Calles, caminos y árboles: © colaboradores de OpenStreetMap (ODbL). Plantas y alturas de los edificios: Dirección General del Catastro. Terreno: Modelo Digital del Terreno del IGN; suelos, marcas y copas medidos sobre la ortofoto PNOA máxima actualidad (CC-BY 4.0 scne.es). Todo a través del juego web de su autor, con sus casas y monumentos hechos por código. Tiendas y encargos, inventados. Las fachadas de la Catedral, Santa Cristina, el Hospital de San Agustín y la Puerta de San Miguel llevan fotos de Wikimedia Commons de Zarateman (CC0), José Luis Filpo Cabana (CC BY 4.0) y M.Peinado (CC BY 2.0), retocadas; las demás portadas de monumentos son dibujo propio, con medidas tomadas mirando fotos CC BY-SA que no están en la ciudad. Lista completa: LEEME.md, en esta carpeta.
 
 
 ### Ciudad de ejemplo (`ejemplo`)
@@ -73,6 +77,14 @@ Proyecto Open City. Licencia CC0-1.0. Inventada para el proyecto.
 | `d1_0_m02_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 | `d1_0_m04_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
 | `d1_0_m10_06` | Proyecto Open City | CC0-1.0 | Planta inventada; geometría generada por city_procgen |
+
+### Manacor (`manacor`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. La iglesia dels Dolors, modelo propio con las medidas del Catastro y del IGN.
+
+
+### Montuïri (`montuiri`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
+
 
 ### Murcia (`murcia`)
 Proyecto Open City, mazarzycki (NubeCode), murcia3d, Fedeparg, murcia-3d, Dirección General del Catastro. Licencia CC-BY-4.0. Edificios de murcia3d (mazarzycki), con permiso, sobre plantas del Catastro; iglesias de San Bartolomé y San Lorenzo de murcia-3d (Fedeparg, Unlicense); casas en las que se entra, con planta y pisos del Catastro; calles y suelos trazados sobre la foto aérea oficial, con los nombres de CartoCiudad y las alturas del MDT05 y del MDSnE2,5 (PNOA, CartoCiudad, MDT05 y MDSnE2,5 CC-BY 4.0 scne.es); fotos de materiales de Poly Haven (CC0).
@@ -157,14 +169,22 @@ Proyecto Open City. Licencia CC-BY-4.0. Planta y mobiliario propios a partir de 
 | `d1_0_m14_06` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 | `d1_0_m14_09` | Proyecto Open City, Dirección General del Catastro (datos de huella y plantas) | CC-BY-4.0 | Huella y plantas del Catastro INSPIRE BU (D. G. del Catastro), atribución CC BY 4.0; geometría generada por city_procgen; sin datos OpenStreetMap |
 
+### Sant Joan (`sant_joan`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
+
+
 ### Santander (`santander`)
 Proyecto Open City, Vuela Santander (diegoctal), Colaboradores de OpenStreetMap. Licencia ODbL-1.0. © colaboradores de OpenStreetMap (ODbL) · MDT05, MDT25, MDSnE2,5 y PNOA CC-BY 4.0 scne.es · Modelos 3D: Vuela Santander (CC BY 4.0); fachadas y trazado propios.
+
+
+### Vilafranca de Bonany (`vilafranca_de_bonany`)
+Proyecto Open City. Licencia CC-BY-4.0. Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN.
 
 
 ## 3. Datos externos
 
 - Datos de edificios (huella y plantas): Dirección General del Catastro, servicio INSPIRE BU. Atribución conforme a CC BY 4.0 (metadatos) y a las condiciones de reutilización del Catastro; detalle en `docs/FUENTES_Y_LICENCIAS.md`.
-- Término municipal de Palma (`ciudades/palma/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDSnV2,5, IGR-RT y SIOSE AR, CC-BY 4.0 scne.es.
+- Términos municipales de Palma, Manacor, Algaida, Montuïri, Sant Joan y Vilafranca de Bonany (`ciudades/*/territorio`): edificios y parcelas, Dirección General del Catastro; relieve, vegetación, calles, costa y ocupación del suelo, obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, IGR-RT, SIOSE AR y PNOA, CC-BY 4.0 scne.es.
 - OpenStreetMap: © colaboradores de OpenStreetMap, ODbL 1.0. Solo en las ciudades con licencia `ODbL-1.0`; las demás no llevan nada suyo.
 
 ## Modelos Meshy de Nico
@@ -177,7 +197,7 @@ El resto del mobiliario urbano de la Plaça d'Espanya (papeleras, bolardos, quio
 
 ## Coches con modelo propio
 
-200 son de @NecesitaTu (https://x.com/NecesitaTu), de su colección «Coches 3D», y se publican con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo. Los otros 417 salen de «Vehículos 3D de España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0, y se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción. El autor y la licencia de cada uno están en `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.
+Los 619 son obra de Cdevida (https://github.com/Cdevida), @NecesitaTu en X (https://x.com/NecesitaTu): «Vehículos 3D de España», por Cdevida (https://github.com/Cdevida/vehiculos-3D-espa-a), CC BY 4.0. Se han modificado: aligerados, con tres niveles de detalle y con su ficha de conducción. Los créditos completos están en `coches/docs/CREDITOS.md`, y el autor y la licencia de cada uno, en `coches/listos/<coche>/ficha.toml`. Las marcas son de sus dueños.
 
 ## Materiales héroe de la Plaça d'Espanya (CC0)
 
@@ -190,6 +210,8 @@ Escombros (yeso, hormigón, ladrillo, piedra, tierra, teja y tabla), tejados, ma
 ## Gente de la calle y policía
 
 Vecinos y policías inventados con npc-generator, el generador de personas de Nico (https://github.com/NicoRuedaA/npc-generator), y convertidos por `npcs/fabrica`. Contienen partes modificadas de: «Infinite, 3D Head Scan», de Lee Perry-Smith (CC BY 3.0); fotografías de iris de Thomas Tolkien, Cristian Ibarra Santillan y Matt Ming (CC BY 2.0), Iskra22 y Lizapopova143 (CC BY 4.0); gafas y sombreros de Elvaerwyn y punkduck (CC BY 3.0) y Mindfront (CC BY 4.0); GNM Head y GNM Body de Google (Apache-2.0); y material CC0 de MakeHuman y Poly Haven. Detalle y enlaces en `assets/npcs/CREDITS.md`. Aqua Paws y la ropa y los complementos de algunos vecinos son modelos de Nico hechos con Meshy (plan Pro, no son CC0).
+
+Otras 30 personas y los 901 movimientos de `assets/movimientos` son de «Personas 3D», por Cdevida (https://github.com/Cdevida/personas-3D), @NecesitaTu en X (https://x.com/NecesitaTu), CC BY 4.0. Las personas se han modificado: menos materiales y texturas, dos modelos de lejos y las animaciones del juego (`docs/PERSONAS_3D.md`). Los movimientos están sin modificar; parte son capturas de Microsoft Rocketbox (MIT) y de Carnegie Mellon University (mocap.cs.cmu.edu). Detalle en `assets/movimientos/CREDITOS.md`.
 
 ## Personajes Rocketbox
 

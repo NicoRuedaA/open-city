@@ -162,6 +162,8 @@ fn main_1() {
 struct Sal {
   @builtin(position) pos: vec4<f32>,
   @location(0) wp: vec4<f32>,
+  @if(MOTION_VECTOR_PREPASS)
+  @location(14) wa: vec4<f32>,
   @location(1) wn: vec3<f32>,
   @location(2) u: vec2<f32>,
   @location(3) s: f32,
@@ -186,7 +188,9 @@ fn pinta(i: Sal, ff: bool) -> Pintado {
   p.material.base_color = vec4<f32>(clamp(oBase.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
   p.material.emissive = vec4<f32>(max(oEmi, vec3<f32>(0.0)) * global.U_DE[3].w * view.exposure, 0.0);
   p.material.perceptual_roughness = clamp(oRM.x, 0.045, 1.0); p.material.metallic = clamp(oRM.y, 0.0, 1.0);
-  p.material.reflectance = vec3<f32>(clamp(sqrt(max(oRM.z, 0.0) / 0.16), 0.0, 1.0));
+  var deja = clamp(oSpe.x, 0.0, 1.0);
+  let f0 = mix(0.0202 * deja, max(oRM.z, 0.0), smoothstep(0.85, 1.0, deja));
+  p.material.reflectance = vec3<f32>(clamp(sqrt(f0 / 0.16), 0.0, 1.0));
   p.material.flags |= pbr_types::STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
   p.flags = mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT;
   p.frag_coord = i.pos; p.world_position = i.wp;
@@ -214,7 +218,7 @@ fn fragment(i: Sal, @builtin(front_facing) ff: bool) -> SalF {
   @if(NORMAL_PREPASS)
   o.normal = vec4<f32>(q.p.world_normal * 0.5 + vec3<f32>(0.5), 1.0);
   @if(MOTION_VECTOR_PREPASS)
-  o.mov = calculate_motion_vector(i.wp, i.wp);
+  o.mov = calculate_motion_vector(i.wp, i.wa);
   @if(DEFERRED_PREPASS)
   o.deferred = deferred_gbuffer_from_pbr_input(q.p);
   @if(DEFERRED_PREPASS)

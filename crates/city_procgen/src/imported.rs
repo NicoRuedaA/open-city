@@ -9,10 +9,11 @@ use crate::mesh::{ccw_xz, Mesh};
 use city_proto::{FacadeStyle, FacadeTone, ImportedBuilding, ManifestNode, ManifestPortal};
 use std::collections::BTreeMap;
 
+mod gable;
 mod palma;
 mod shell;
 
-pub use shell::{height_of, shell, ShellDetail};
+pub use shell::{footing_look, height_of, shell, ShellDetail};
 
 pub use palma::{module as facade_module, pane_code, Module as FacadeModule, PARAPET_H as FACADE_PARAPET_H};
 
@@ -174,6 +175,9 @@ struct Style {
     /// azoteas vecinas ya no son el mismo plano naranja/gris.
     roof: [f32; 3],
     flat_roof: [f32; 3],
+    /// Azar de la casa entera, para la teja, y del volumen, para lo que lleva encima.
+    tiles: u64,
+    pick: u64,
 }
 
 /// Variación determinista de un color base: factor 0,84-1,06 y un leve
@@ -231,6 +235,8 @@ fn style_of(b: &ImportedBuilding, seed_mix: u64) -> Style {
         bay_m: 2.7 + (h % 4) as f32 * 0.22,
         roof: vary_color(ROOF, h, 11),
         flat_roof: vary_color(FLAT_ROOF, h, 29),
+        tiles: h >> 17,
+        pick: b.reference.bytes().fold(h, |h, c| (h ^ c as u64).wrapping_mul(0x100000001b3)) >> 21,
     }
 }
 const TRIM: [f32; 3] = [0.97, 0.93, 0.84];
@@ -303,6 +309,24 @@ impl Parts {
     }
     fn into_node(self, name: String) -> Node {
         Node::colored(name, self.0)
+    }
+    /// La malla de un acabado, con textura o sin ella.
+    fn finish(&mut self, f: palma::Finish) -> &mut Mesh {
+        let c = lin(f.color);
+        let i = self.0.iter().position(|(m, x, e)| m.look == f.look && *x == c && *e == 0.0).unwrap_or_else(|| {
+            self.0.push((Mesh { look: f.look, ..Mesh::default() }, c, 0.0));
+            self.0.len() - 1
+        });
+        &mut self.0[i].0
+    }
+    /// Añade lo de `other`.
+    fn join(&mut self, other: &Parts) {
+        for (mesh, color, emissive) in &other.0 {
+            match self.0.iter_mut().find(|(m, c, e)| m.look == mesh.look && c == color && e == emissive) {
+                Some((m, ..)) => m.append(mesh),
+                None => self.0.push((mesh.clone(), *color, *emissive)),
+            }
+        }
     }
 }
 
@@ -1393,7 +1417,7 @@ impl Ctx<'_> {
                 let mut style = style_of(b, self.seed_mix);
                 // Lo que no lleva detalle sigue el color de la fachada que sí.
                 if let Some(f) = &b.facade {
-                    (style.facade, style.shutter) = palma::plain_colors(f.tone);
+                    (style.facade, style.shutter) = palma::plain_colors(f.style, f.tone);
                     style.shutter_dark = style.shutter.map(|c| c * 0.75);
                 }
                 style
@@ -1747,12 +1771,19 @@ impl Ctx<'_> {
             }
             max_top = max_top.max(roof_top);
             lod2.mesh(facades[bi]).push_polygon_prism(&poly, 0.0, top);
-            lod2.mesh(if styles[bi].tile_roof {
-                styles[bi].roof
+            let look = b.facade.as_ref().map(|f| (f.style, f.tone));
+            if let Some(gable) = gable::over(&poly, &edges, &detailed, look, &styles[bi], floors, top) {
+                for c in gable.pieces(&gable.plan, None) {
+                    gable.tile(&mut lod2, &c, true);
+                }
+                let wall = palma::Finish { color: facades[bi], look: None };
+                for (ei, e) in edges.iter().enumerate() {
+                    gable.close(&mut palma::Pen::new(e, &mut lod2, look), ei, wall, (0.0, e.len), (true, true), (0.0, 0.0), false);
+                }
             } else {
-                styles[bi].flat_roof
-            })
-            .push_polygon_prism(&poly, top, top + 0.7);
+                lod2.mesh(if styles[bi].tile_roof { styles[bi].roof } else { styles[bi].flat_roof })
+                    .push_polygon_prism(&poly, top, top + 0.7);
+            }
             // Huecos en el proxy LOD2: sin ellos, de lejos el edificio es una losa ciega.
             for e in &edges {
                 if e.len < 3.0 {
@@ -3596,6 +3627,37 @@ fn roof_pieces(
             }
         }
     };
+    if let Some(gable) = gable::over(poly, edges, detailed, look, &style, floors, top) {
+        // Cielo raso del último piso; encima, la teja de cada tramo.
+        add_prism_cells(tight, &mut [&mut *lod0], edges, seg_ranges, internal, poly, 3.0, TRIM, 0.0, top - 0.05, top + 0.06);
+        for c in gable.pieces(&gable.plan, Some(3.0)) {
+            let g = nearest_seg(edges, seg_ranges, internal, centroid(&c));
+            gable.tile(&mut lod0[g], &c, false);
+            gable.tile(&mut lod1[g], &c, false);
+        }
+        for (at, parts) in gable.extras() {
+            let g = nearest_seg(edges, seg_ranges, internal, at);
+            lod1[g].join(&parts);
+            lod0[g].join(&parts);
+        }
+        for c in gable.pieces(&gable.plan, Some(6.0)) {
+            col[nearest_seg(edges, seg_ranges, internal, centroid(&c))].push(gable.solid(&c));
+        }
+        let mut g = 0usize;
+        for (ei, e) in edges.iter().enumerate() {
+            let count = seg_ranges[ei].len();
+            for (k, &span) in seg_ranges[ei].iter().enumerate() {
+                let miter = detailed[ei].map_or((0.0, 0.0), |d| end_miters(d.miter, k, count));
+                for parts in [&mut lod0[g], &mut lod1[g]] {
+                    let mut pen = palma::Pen::new(e, parts, look);
+                    let wall = pen.wall();
+                    gable.close(&mut pen, ei, wall, span, (k == 0, k + 1 == count), miter, true);
+                }
+                g += 1;
+            }
+        }
+        return gable.crest();
+    }
     if !style.tile_roof || huge {
         // Azotea plana con peto (también en volúmenes enormes tipo Caputxins, donde
         // una pirámide de teja sobre toda la huella sería una losa inventada).

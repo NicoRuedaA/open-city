@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["viejo", "historico", "trabajo", "camioneta"]
 frecuencia = 2
 colores = ["#616d45", "crema"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Land Rover Santana 109 Serie III diésel, 1980"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Land Rover Santana 109 Serie III diésel, 1980"
 
 [conductor]
 cadera = [-0.269, 0.1, -0.314]

@@ -38,10 +38,14 @@ pub enum GarmentKind {
     Back,
     /// Hangs from a hand.
     Hand,
+    /// Around the waist of the trousers, with all that hangs from it.
+    Belt,
+    /// In place of a cap.
+    Head,
 }
 
 impl GarmentKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Bottom,
         Self::Top,
         Self::Dress,
@@ -50,6 +54,8 @@ impl GarmentKind {
         Self::Waist,
         Self::Back,
         Self::Hand,
+        Self::Belt,
+        Self::Head,
     ];
 
     /// Stable textual key.
@@ -63,6 +69,8 @@ impl GarmentKind {
             Self::Waist => "waist",
             Self::Back => "back",
             Self::Hand => "hand",
+            Self::Belt => "belt",
+            Self::Head => "head",
         }
     }
 
@@ -97,7 +105,9 @@ pub struct Fit {
     pub sleeve: f64,
     /// Between the skin and the garment.
     pub room: f64,
-    /// Heights of waist and hem of trousers.
+    /// Height under which a shirt goes into the trousers; 0 if it falls over them.
+    pub tuck: f64,
+    /// Heights of waist and hem of trousers; that of a belt goes with the first.
     pub waist: f64,
     pub hem: f64,
     /// How high the heel of a shoe stands over its front.
@@ -123,6 +133,7 @@ impl Fit {
                 GarmentKind::Top => 0.004,
                 _ => 0.006,
             },
+            tuck: 0.0,
             waist: 1.02,
             hem: 0.09,
             heel: 0.0,
@@ -142,6 +153,12 @@ pub struct Garment {
     pub presentation: Option<Presentation>,
     /// Youngest and oldest who wear it. Never minors.
     pub ages: (u8, u8),
+    /// Trade that it is the uniform of, as in [`face_core::Extra::Trade`]; 0 for
+    /// what people wear on their own.
+    pub trade: u8,
+    /// Name of the uniform that it is a part of. All its parts have the same one,
+    /// and a trade can have many.
+    pub uniform: Option<String>,
     /// Tops and bottoms of [`face_core::Extra`] that go with it. The first one
     /// takes the place of any other.
     pub tops: Vec<u8>,
@@ -149,6 +166,9 @@ pub struct Garment {
     pub fit: Fit,
     /// In meters: looks ahead (+Z), with the left hand at +X.
     pub shape: Mesh,
+    /// How much (0 to 1) every vertex goes with an arm, if somebody already wore
+    /// it. It is found out from the shape otherwise.
+    pub arms: Option<Vec<f32>>,
     pub sheet: Arc<Sheet>,
 }
 
@@ -164,9 +184,9 @@ impl Garment {
         let own = self.presentation.is_none_or(|own| {
             profile.presentation() == own || profile.presentation() == Presentation::Neutral
         });
-        // Nor over the uniform of a trade.
-        let free = profile.extra(Extra::Trade) == 0;
-        own && free && !profile.is_minor() && (self.ages.0..=self.ages.1).contains(&profile.age())
+        // Nor over the uniform of another trade.
+        let trade = profile.extra(Extra::Trade) == self.trade;
+        own && trade && !profile.is_minor() && (self.ages.0..=self.ages.1).contains(&profile.age())
     }
 }
 
@@ -551,13 +571,22 @@ impl Wearer<'_> {
             self.lay_top(garment, points, &around)
         };
         let armpit = armpit.unwrap_or(model.arms[0].0[1] - 0.17);
-        // Sleeves that are one with the trunk come off it.
         let mut triangles = triangles;
-        triangles.retain(|triangle| {
-            let [least, most] = bounds(triangle.iter().map(|&v| arms[v as usize]));
-            let high = triangle.iter().any(|&v| points[v as usize][1] > armpit);
-            least >= 0.0 && (high || most - least < 0.6)
-        });
+        let arms = if let Some(own) = garment.arms.as_ref().filter(|_| !trousers) {
+            let mut arms = arms;
+            for (&point, &share) in welded.iter().zip(own) {
+                arms[point as usize] = f64::from(share);
+            }
+            arms
+        } else {
+            // Sleeves that are one with the trunk come off it.
+            triangles.retain(|triangle| {
+                let [least, most] = bounds(triangle.iter().map(|&v| arms[v as usize]));
+                let high = triangle.iter().any(|&v| points[v as usize][1] > armpit);
+                least >= 0.0 && (high || most - least < 0.6)
+            });
+            arms
+        };
         let arms = arms.into_iter().map(|share| share.max(0.0)).collect();
         let around = Around::new(points.len(), &triangles);
         let arms = around.smoothed(arms, 8);
@@ -1118,10 +1147,36 @@ impl Fitted<'_> {
         }
     }
 
+    /// Into the trousers with all that is under a height.
+    pub fn tuck(&mut self, skin: &Support) {
+        /// How far (m) down it still goes.
+        const DEEP: f64 = 0.05;
+        let waist = self.garment.fit.tuck;
+        if waist == 0.0 {
+            return;
+        }
+        for (point, &[along, height]) in self.points.iter_mut().zip(&self.places) {
+            let tight = smoothstep(waist + 0.012, waist - 0.006, height);
+            if along < 0.0
+                && tight > 0.0
+                && let Some((place, out)) = skin.below(*point, part::TRUNK)
+            {
+                let loose = dot(sub(*point, place), out) - 0.003;
+                *point = sub(*point, scale(out, loose.max(0.0) * tight));
+            }
+        }
+        let shown = |&v: &u32| {
+            let [along, height] = self.places[v as usize];
+            along > 0.0 || height > waist - DEEP
+        };
+        self.triangles.retain(|triangle| triangle.iter().any(shown));
+    }
+
     /// Whether it lies on some cloth or skin.
     pub fn hides(&self, bare: bool) -> bool {
         match self.garment.kind {
             GarmentKind::Hand | GarmentKind::Back | GarmentKind::Waist => false,
+            GarmentKind::Belt | GarmentKind::Head => false,
             // Shirts fall over trousers.
             GarmentKind::Bottom => bare,
             _ => true,

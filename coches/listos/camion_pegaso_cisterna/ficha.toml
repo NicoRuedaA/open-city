@@ -5,9 +5,9 @@ etiquetas = ["trabajo", "viejo", "historico"]
 frecuencia = 1
 colores = ["#f3f0e2"]
 punta_kmh = 80
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Pegaso 1086/52 de cabina cuadrada, 1974"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Pegaso 1086/52 de cabina cuadrada, 1974"
 
 [conductor]
 cadera = [-0.623, 0.772, -4.129]

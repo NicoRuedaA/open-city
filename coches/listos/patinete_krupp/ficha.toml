@@ -5,9 +5,9 @@ etiquetas = ["historico", "gasolina"]
 frecuencia = 1
 colores = ["#1d2023"]
 punta_kmh = 32
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Krupp Motorroller, 1919"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Krupp Motorroller, 1919"
 
 [montado]
 cadera = [0.0, 0.203, 0.292]

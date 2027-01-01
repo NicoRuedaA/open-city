@@ -22,6 +22,11 @@ npcs/abrir.sh export --town yes --count 3      # modelos con esqueleto y movimie
 
 La primera vez tarda varios minutos en prepararse. El editor sirve para probar caras, cuerpos y ropa: lo que se cambia en él no llega solo al juego, y los modelos de `export` tampoco son los del juego, que los hace la fábrica. Quién sale en el juego se decide en `fabrica/src/main.rs`.
 
+## Lo que open-city exige
+
+Las condiciones están en [AGENTS.md](../../AGENTS.md#la-gente-condiciones-que-no-se-negocian). Mientras se cumplan, a
+open-city le da igual cómo esté hecha la gente, con qué versión del generador y con cuánto detalle.
+
 ## Fabricar la gente del juego
 
 ```sh
@@ -29,7 +34,6 @@ npcs/fabrica.sh                                 # todas (unos 2 minutos)
 npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas, si ya estaban en la lista
 npcs/fabrica.sh --civilians 27 --police 4       # cuántas (sin contar los de Meshy)
 cargo run -p city_tools -- validate                   # comprobación 8
-cargo build --release -p city_app                     # el juego lee la lista al compilar
 ```
 
 Hace falta tarjeta gráfica con Vulkan y KTX-Software (lo baja `city_tools rocketbox`; si no, `OC_KTX_BIN`). La misma
@@ -91,14 +95,16 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
    las piernas (`add_drapes`).
 6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
    `manifiesto.json`, de donde el juego saca quién hay, a qué velocidad anda y
-   corre y cuánta barriga tiene (`belly_m`), para que las armas no se le hundan.
+   corre, cuánta barriga tiene (`belly_m`), para que las armas no se le hundan, y
+   qué uniforme lleva (`uniform`). Ese nombre se pone aquí; el juego no tiene lista.
 
 ## Límites
 
 - Triángulos: 15000 / 5000 / 2500 por nivel. Memoria de texturas: ~6,6 MB por
-  persona y 216 MB entre todas.
-- La cara no gesticula ni parpadea: el generador sabe hacerlo, pero aquí se
-  fabrica con expresión neutra (el chaval, con media sonrisa).
+  persona y 216 MB entre todas, sin contar a quien está en reserva (`"reserve": true`).
+- La cara sabe hacer 16 gestos (`cara.rs`), solo en el modelo de cerca, pero el
+  juego aún no los usa ([cuándo](../../docs/PERSONAS_3D.md#pendiente-cuándo-usarlos)). `--caras si`
+  se los pone a los modelos ya hechos sin rehacerlos. Aqua Paws no los tiene.
 - El chaval lleva la ropa a la mitad de textura (4,3 MB en total) y Aqua Paws el
   color a 1536 puntos (5,4 MB): así caben los dos en los 216 MB.
 - La tela suelta acompaña a las piernas; no la mueve el viento ni la caída.
@@ -126,6 +132,16 @@ postura se da por el sitio de manos, cadera y pies.
 Después hay que ponérselos a los dos: `fabrica.sh --only Chaval_67` y `mixamo.py`
 con `--baile npcs/fabrica/aura.json`, uno detrás de otro, porque los dos escriben en
 `manifiesto.json`.
+
+## Personas 3D, de Cdevida
+
+`personas.rs` trae las 30 personas de [Personas 3D](https://github.com/Cdevida/personas-3D) y las deja en reserva, al
+final de `manifiesto.json`. Qué les cambia y de dónde bajar los originales:
+[PERSONAS_3D.md](../../docs/PERSONAS_3D.md).
+
+```sh
+npcs/fabrica.sh --personas .cache/personas-3D
+```
 
 ## Personajes de Meshy
 

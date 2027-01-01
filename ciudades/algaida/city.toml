@@ -1,0 +1,104 @@
+# Algaida: todo su término municipal, de los datos oficiales (territorio/), con los monumentos en modelo propio.
+# No hay nada dibujado a mano: los distritos van encima del municipio y solo sirven para colocar cosas.
+# Cómo se escribe este fichero: docs/CIUDADES.md. Cómo se rehace la ciudad: tools/ciudades/algaida/LEEME.md.
+
+format = 1
+name = "Algaida"
+description = "Todo el término municipal, en el centro de Mallorca: Algaida y su parroquia, Pina, Randa y la subida al santuario de Cura, a 540 m."
+authors = ["Proyecto Open City"]
+license = "CC-BY-4.0"
+provenance = "Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN"
+
+# En la plaza de la parroquia, delante de su costado de arcos.
+[start]
+at = [144.0, 148.5]
+look_at = [127.0, 134.0]
+
+# Al lado, junto a la boca de la calle que va a sa Plaça.
+[car]
+at = [146.5, 140.0]
+towards = [151.5, 134.0]
+
+# El centro, con la parroquia y sa Plaça.
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 0
+
+# El molino de viento.
+[[district]]
+at = [1, -1]
+kind = "free"
+cars = 0
+
+# El horno de vidrio, en la carretera.
+[[district]]
+at = [-7, -5]
+kind = "free"
+cars = 0
+
+# El óvalo abandonado.
+[[district]]
+at = [-1, -3]
+kind = "free"
+cars = 0
+
+# El cementerio de Algaida.
+[[district]]
+at = [4, 2]
+kind = "free"
+cars = 0
+
+# La iglesia de Randa.
+[[district]]
+at = [7, 14]
+kind = "free"
+cars = 0
+
+# La iglesia y la plaza de Pina.
+[[district]]
+at = [10, -17]
+kind = "free"
+cars = 0
+
+# El cementerio de Pina.
+[[district]]
+at = [11, -20]
+kind = "free"
+cars = 0
+
+# El santuario de Cura.
+[[district]]
+at = [11, 14]
+kind = "free"
+cars = 0
+
+# La ermita de Sant Honorat.
+[[district]]
+at = [11, 17]
+kind = "free"
+cars = 0
+
+[shops]
+garage = [181.0, 165.5]
+guns = [161.5, 66.0]
+
+# El quiosco de sa Plaça: se leen los periódicos de prensa/.
+[[store]]
+name = "Quiosc de sa Plaça"
+at = [232.0, 175.0]
+towards = [226.0, 171.5]
+press = true
+
+[jobs]
+delivery = [217.0, 180.5]
+survive = [234.0, 169.5]
+
+# De sa Plaça a la calle mayor, por el este, y vuelta por el centro.
+[jobs.race]
+at = [228.0, 152.0]
+lap = [[240.0, 146.0], [242.4, 100.0], [243.6, 70.0], [252.6, 30.0], [251.0, 6.0], [180.0, 7.0], [138.0, 21.0], [152.0, 52.0], [165.0, 80.0], [184.0, 118.0], [205.0, 136.5], [222.0, 151.0]]
+
+[[place]]
+icon = "monumento"
+at = [128.0, 128.0]

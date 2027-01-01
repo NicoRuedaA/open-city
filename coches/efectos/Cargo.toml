@@ -8,6 +8,5 @@ publish.workspace = true
 
 [dependencies]
 car_driving.workspace = true
-city_render.workspace = true
 avian3d.workspace = true
 bevy.workspace = true

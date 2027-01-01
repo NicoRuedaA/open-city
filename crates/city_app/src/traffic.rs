@@ -23,7 +23,7 @@ use city_physics::vehicle::VehicleSpec;
 use city_proto::cars::{Drives, PAINTS, STREET};
 use city_proto::city::City;
 use city_proto::data::{detail, loading};
-use city_render::car_models::RealCars;
+use city_render::car_models::{RealCar, RealCars};
 use city_stream::Districts;
 use city_sim::traffic::{Lane, LaneGraph, LaneKind, Light, Obstacle, TrafficSim, VEHICLE_LENGTH_M, VEHICLE_WIDTH_M};
 
@@ -199,7 +199,7 @@ pub struct CarLooks {
     /// Cambia en cada arranque: así van saliendo todos los modelos, también los raros.
     draw: usize,
     /// El que pide `OC_DEMO_CAR`: lo lleva el primer coche de su clase, por raro que sea.
-    asked: Option<city_render::car_models::RealCar>,
+    asked: Option<RealCar>,
 }
 
 impl CarLooks {
@@ -217,6 +217,14 @@ impl CarLooks {
         !self.plain && self.real.pick(STREET, drives(spec), 0).is_some()
     }
 
+    /// Chapa del color número `color` para ese modelo o, sin él, para los coches de siempre.
+    fn coat(&mut self, kind: Option<&RealCar>, color: usize, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
+        let color = color % PAINTS.len();
+        let Some(kind) = kind else { return self.paints[color].clone() };
+        let tint = kind.0.file.tint(color, PAINTS[color].1);
+        self.real_paint.entry((kind.name().to_owned(), color)).or_insert_with(|| self.real.paint(kind, tint, materials)).clone()
+    }
+
     /// Le cuelga la carrocería; devuelve `spec` con las medidas del modelo que le ha tocado. `moving`: es
     /// para el tráfico, donde el origen va en el centro de su caja ([`traffic_box`]).
     #[allow(clippy::too_many_arguments)]
@@ -226,12 +234,12 @@ impl CarLooks {
         let asked = if moving { self.asked.take_if(|c| Some(c.0.file.drives) == drives(spec)) } else { None };
         let kind = known.and_then(|id| self.real.named(id)).or(asked).or_else(|| self.real.pick(STREET, Some(drives(spec)?), look.id.wrapping_add(self.draw)));
         let Some(kind) = kind.filter(|_| !self.plain) else {
-            commands.entity(e).with_children(|p| self.kit.spawn(p, model, &self.paints[color], false));
+            let paint = self.coat(None, color, materials);
+            commands.entity(e).with_children(|p| self.kit.spawn(p, model, &paint, false));
             return spec;
         };
         self.real.ready(&kind, commands, materials);
-        let tint = kind.0.file.tint(color, PAINTS[color].1);
-        let paint = self.real_paint.entry((kind.name().to_owned(), color)).or_insert_with(|| self.real.paint(&kind, tint, materials)).clone();
+        let paint = self.coat(Some(&kind), color, materials);
         // Lo mismo que se conduce en car-editor.
         let spec = self.real.size(&kind).map_or(spec, |s| tuned(tuning::stock(spec, &kind.0.file, s), &kind.0.tuning));
         let up = if moving { (CAR_HEIGHT - traffic_box(&spec).y) / 2.0 } else { 0.0 };
@@ -239,6 +247,34 @@ impl CarLooks {
         commands.entity(e).insert(kind);
         spec
     }
+}
+
+/// Cambia la chapa de `car` por la de su color número `color`, y se guarda con la partida. Nada si no lleva
+/// chapa de la que se pinta, como un taxi.
+#[allow(clippy::type_complexity)]
+pub fn repaint(
+    In((car, color)): In<(Entity, usize)>,
+    mut looks: ResMut<CarLooks>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut cars: Query<(&mut CarLook, Option<&RealCar>)>,
+    children: Query<&Children>,
+    mut pieces: Query<&mut MeshMaterial3d<StandardMaterial>>,
+) -> bool {
+    let Ok((mut look, real)) = cars.get_mut(car) else { return false };
+    let (old, new) = (looks.coat(real, look.color, &mut materials), looks.coat(real, color, &mut materials));
+    let mut done = false;
+    for e in children.iter_descendants(car) {
+        if let Ok(mut m) = pieces.get_mut(e)
+            && m.0 == old
+        {
+            m.0 = new.clone();
+            done = true;
+        }
+    }
+    if done {
+        look.color = color;
+    }
+    done
 }
 
 /// Coche vacío y aparcado, ya físico: los de los encargos y el de la partida guardada, que dice de qué
