@@ -211,7 +211,7 @@ impl Chase {
 
 /// Parada este rato (s) y a esta distancia del sospechoso (m), la dotación baja y sigue a pie.
 const BLOCKED_S: f32 = 5.0;
-const ON_FOOT_M: f32 = 60.0;
+pub(crate) const ON_FOOT_M: f32 = 60.0;
 /// Lo que tarda en salir el relevo de una patrulla sin nadie vivo (s).
 const REINFORCE_S: f32 = 20.0;
 /// Patrullas a la vez, contando las vacías.
@@ -916,7 +916,7 @@ fn drive_cars(
     driving: Option<Res<Driving>>,
     player: Query<&Transform, (With<PlayerCharacter>, Without<Police>, Without<Vehicle>, Without<PoliceCar>)>,
     vehicles: Query<(&Transform, Option<&LinearVelocity>), (With<Vehicle>, Without<Police>, Without<PlayerCharacter>, Without<PoliceCar>)>,
-    mut cars: Query<(Entity, &mut PoliceCar, &Transform, Option<&LinearVelocity>), Without<Police>>,
+    mut cars: Query<(Entity, &mut PoliceCar, &Transform, Option<&LinearVelocity>, Option<&crate::pursuit::Pursuer>), Without<Police>>,
     mut police: Query<(Entity, &mut Pedestrian, &mut Police, &Transform)>,
 ) {
     let (Some(cfg), Some(mut traffic)) = (cfg, traffic) else { return };
@@ -935,7 +935,7 @@ fn drive_cars(
     // Cuentan también las que ya han llegado: así nadie cambia de sitio.
     let mut responding: Vec<Entity> = cars.iter().filter(|(_, c, ..)| staying(c)).map(|(e, ..)| e).collect();
     responding.sort_by_key(|e| e.to_bits());
-    for (ce, mut car, t, vel) in &mut cars {
+    for (ce, mut car, t, vel, pursuer) in &mut cars {
         // Dotación que ya no existe (retirada por otro sistema).
         car.crew_out.retain(|e| police.contains(*e));
         let here = t.translation;
@@ -1016,7 +1016,9 @@ fn drive_cars(
                     // bajar antes se pasaban la persecución subiendo y bajando.
                     let range = if state.fleeing_by_car { DISMOUNT_RANGE_M } else { DEPLOY_RANGE_M };
                     // Con la calle cortada (otra patrulla vacía, un atasco) y él a pie, bajan y siguen andando.
-                    let blocked = suspect.is_some_and(|(_, in_car, _)| !in_car) && traffic.0[car.sim].waiting_s(car.vehicle) > BLOCKED_S;
+                    // La que perseguía de verdad ya no está en el tráfico: lleva su propia cuenta.
+                    let waiting = pursuer.map_or_else(|| traffic.0[car.sim].waiting_s(car.vehicle), |p| p.held_s);
+                    let blocked = suspect.is_some_and(|(_, in_car, _)| !in_car) && waiting > BLOCKED_S;
                     let range = if blocked { range.max(ON_FOOT_M) } else { range };
                     city::apart(f, here) <= range.max(off_road + 12.0)
                 });

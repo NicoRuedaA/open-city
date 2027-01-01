@@ -15,7 +15,7 @@ use city_proto::relief::Relief;
 use city_proto::rooms::Room;
 use city_proto::territory::Territory;
 use city_proto::bridge::Span;
-use city_proto::underpass::{carve, Tunnel};
+use city_proto::underpass::{carve, Part, Solid, Tunnel};
 use city_stream::{door_open, CollapseFxSet, DoorHolds, LoadedParcels, PortalPart, PortalPartKind, StructActive, StructCollider, StructSyncSet};
 
 /// Desactiva en Avian3D el colisionador de los nodos `Collapsed` (documento 03 §5.3).
@@ -263,11 +263,26 @@ pub fn pits(relief: &Relief, hollows: &[(Vec<Vec2>, f32)]) -> Vec<impl Bundle + 
     out
 }
 
-/// Calzada, muros y techo de un paso inferior.
+/// Largo de cada trozo de acera de un paso inferior (m).
+const WALKWAY_PIECE_M: f32 = 1.0;
+
+/// Calzada, muros y techo de un paso inferior. La acera va a trozos: contra una pieza de 100 m de largo un
+/// rayo es aproximado, y daba en ella hasta 12 cm antes del bordillo.
 pub fn underpass(surface: &dyn Fn(f32, f32) -> f32, tunnel: &Tunnel) -> impl Bundle + use<> {
-    let parts = tunnel.solids(surface).into_iter();
-    let hulls = parts.filter_map(|s| Some((Vec3::ZERO, Quat::IDENTITY, Collider::convex_hull(&s.corners.map(Vec3::from))?))).collect();
+    let parts = tunnel.solids(surface).into_iter().flat_map(|s| if s.part == Part::Walkway { sliced(&s, WALKWAY_PIECE_M) } else { vec![s.corners.map(Vec3::from)] });
+    let hulls = parts.filter_map(|c| Some((Vec3::ZERO, Quat::IDENTITY, Collider::convex_hull(&c)?))).collect();
     (Name::new("paso inferior"), RigidBody::Static, Collider::compound(hulls))
+}
+
+/// Una pieza cortada a lo largo en trozos de `max_m` como mucho.
+fn sliced(s: &Solid, max_m: f32) -> Vec<[Vec3; 8]> {
+    let c = s.corners.map(Vec3::from);
+    let n = (c[0].distance(c[3]).max(c[1].distance(c[2])) / max_m).ceil().max(1.0) as usize;
+    let cut = |k: usize| [(0, 3), (1, 2), (4, 7), (5, 6)].map(|(a, b)| c[a].lerp(c[b], k as f32 / n as f32));
+    (0..n).map(|k| {
+        let ([a, b, e, f], [d, c, h, g]) = (cut(k), cut(k + 1));
+        [a, b, c, d, e, f, g, h]
+    }).collect()
 }
 
 /// Tablero, rampas, barandillas y pilas de un puente. `bed`: altura de lo que tiene debajo en cada punto.
@@ -538,15 +553,37 @@ mod tests {
             let y = below(x, 40.0, z);
             match t.dip(x, z) {
                 Some(d) if d.ceiling.is_none() => {
-                    assert!((-0.03..0.18).contains(&(y - d.floor)), "rampa en ({x}, {z}): pisa a {y} y la calzada está a {}", d.floor);
+                    assert!((-0.03..0.10).contains(&(y - d.floor)), "rampa en ({x}, {z}): pisa a {y} y su suelo está a {}", d.floor);
                 }
                 other => {
                     assert!((y - relief.height(x, z)).abs() < 2e-3, "suelo en ({x}, {z}): pisa a {y}");
                     if let Some(d) = other {
                         let y = below(x, d.floor + 2.0, z);
-                        assert!((-0.03..0.18).contains(&(y - d.floor)), "túnel en ({x}, {z}): pisa a {y}");
+                        assert!((-0.03..0.10).contains(&(y - d.floor)), "túnel en ({x}, {z}): pisa a {y}");
                     }
                 }
+            }
+        }
+    }
+
+    /// El bordillo está donde dice la cota, también en un tramo de 117 m y lejos del origen.
+    #[test]
+    fn the_kerb_of_a_long_underpass_is_where_it_should() {
+        let axis = vec![[590.0, 164.0, -5.64], [583.0, 169.54, -6.0], [566.0, 182.98, -6.0], [473.8, 255.9, -6.0], [456.0, 268.5, -6.0]];
+        let t = Tunnel::new(city_proto::underpass::Underpass { name: "Largo".into(), axis, half_width: 8.75, walkway: 1.2, barrier: true, covered: [1, 3], clearance: 5.0 });
+        let mut app = physics();
+        let e = app.world_mut().spawn(underpass(&|_, _| 0.0, &t)).id();
+        let shape = app.world().get::<Collider>(e).unwrap();
+        let (a, b) = (Vec2::new(566.0, 182.98), Vec2::new(473.8, 255.9));
+        let along = (b - a).normalize();
+        for k in 0..8000 {
+            let (i, cm) = (k / 16, k % 8 * 2 + 1);
+            let side = if k % 16 < 8 { 1.0 } else { -1.0 };
+            for off in [7.55 - cm as f32 / 100.0, 7.55 + cm as f32 / 100.0] {
+                let p = a + along * (3.0 + i as f32 * 0.22) + along.perp() * off * side;
+                let floor = t.dip(p.x, p.y).unwrap().floor;
+                let (d, _) = shape.cast_ray(Vec3::ZERO, Quat::IDENTITY, Vec3::new(p.x, floor + 1.5, p.y), Vec3::NEG_Y, 60.0, true).unwrap();
+                assert!((d - 1.5).abs() < 0.01, "a {off:.2} m del eje pisa a {:+.3} m de su suelo", 1.5 - d);
             }
         }
     }

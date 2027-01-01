@@ -480,6 +480,7 @@ fn drive(
             }
         }
         p.ram_in_s = (p.ram_in_s - dt).max(0.0);
+        p.held(t.translation, dt);
         let parked = VehicleIntent { brake: true, ..default() };
         if car.crew == 0 || matches!(car.state, CarState::Deployed | CarState::Recalling { .. }) {
             *intent = parked;

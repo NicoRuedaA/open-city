@@ -696,9 +696,7 @@ fn scare_people(
                     crowd.flee = away * 2.6;
                 }
             } else if let Some(mut ped) = ped {
-                let from = [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z];
-                let to = t.translation + away * 5.0;
-                ped.route = vec![from, [to.x, from[1], to.z]];
+                ped.route = crate::ground::flight(t.translation - Vec3::Y * HALF_HEIGHT, away, 5.0);
                 ped.doors.clear();
                 ped.parcels.clear();
                 ped.next = 1;
@@ -805,9 +803,7 @@ fn knocked_down(
             crowd.flee += (t.translation - kd.start).with_y(0.0) + away * 0.4;
             crowd.leave_trail();
         } else if let Some(mut ped) = ped {
-            let from = [t.translation.x, t.translation.y - HALF_HEIGHT, t.translation.z];
-            let to = t.translation + away * 14.0;
-            ped.route = vec![from, [to.x, from[1], to.z]];
+            ped.route = crate::ground::flight(t.translation - Vec3::Y * HALF_HEIGHT, away, 14.0);
             ped.doors.clear();
             ped.parcels.clear();
             ped.next = 1;

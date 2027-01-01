@@ -169,6 +169,7 @@ Todo esto lo puede usar ya cualquier ciudad:
 ## 9. Pendiente y por confirmar
 
 **Fallos conocidos**
+- `OC_PRUEBA=cuestas` falla en «tráfico» en 2 de 3 pasadas: algún coche se separa del suelo hasta +0,18 m, en (−636, −47); el límite es 0,15. Causa sin averiguar.
 - La Catedral tiene 707.554 triángulos, y otros 92 edificios pasan también del límite del proyecto.
 - Sin comprobar si los huecos al arrancar siguen a cero con el sistema de carga adaptado.
 

@@ -1887,7 +1887,8 @@ impl TrafficSim {
         true
     }
 
-    /// Aparca el vehículo `id` donde está: su destino pasa a ser su posición actual.
+    /// Aparca el vehículo `id` donde está: su destino pasa a ser su posición actual. Si iba en marcha, donde
+    /// consiga pararse.
     pub fn park(&mut self, id: u32) {
         if let Some(i) = self.index_of(id) {
             let v = self.vehicles[i];
@@ -2586,6 +2587,11 @@ impl TrafficSim {
                 };
                 v.next = planned.or_else(|| Self::pick(graph, n, rng));
             }
+            // Aparcado en marcha, su sitio es hasta donde llegue: con el destino en un carril que ya ha
+            // dejado atrás no frenaría.
+            if self.parked.contains(&v.id) && let Some(d) = destinations.get_mut(&v.id) {
+                (d.lane, d.s) = (v.lane, v.s);
+            }
         }
         for v in &self.vehicles {
             let l = self.graph.lane(v.lane);
@@ -3094,6 +3100,36 @@ mod tests {
             }
         }
         assert!(parked_at.is_some() && passed.len() >= 3, "aparca {parked_at:?}, la rodean {passed:?}");
+    }
+
+    /// La dotación baja con la patrulla aún en marcha: se para igual, aunque al frenar cambie de carril.
+    #[test]
+    fn a_patrol_parked_on_the_move_stops() {
+        for k in 0..12 {
+            let mut sim = TrafficSim::new(example(), 0, k);
+            let id = sim.spawn_emergency([340.0, 138.5], 40.0).unwrap();
+            let me = |sim: &TrafficSim| sim.vehicles[sim.index_of(id).unwrap()];
+            // Lanzada, y tan cerca del final del carril que no le da tiempo a pararse en él.
+            let mut ticks = 0;
+            while {
+                let v = me(&sim);
+                v.v < 5.0 || sim.graph.lane(v.lane).length - v.s > 0.6 * v.v * v.v / (2.0 * MAX_BRAKE)
+            } {
+                sim.step(1.0 / 64.0, &[]);
+                ticks += 1;
+                assert!(ticks < 64 * 120, "{k}: no llega lanzada a ningún cruce");
+            }
+            let (from, v) = (me(&sim), me(&sim).v);
+            sim.park(id);
+            let mut ran = 0.0;
+            for _ in 0..64 * 4 {
+                sim.step(1.0 / 64.0, &[]);
+                ran += me(&sim).v / 64.0;
+            }
+            assert_ne!(me(&sim).lane, from.lane, "{k}: el caso es cambiar de carril");
+            assert!(me(&sim).v < 0.05 && ran < v * v / (2.0 * MAX_BRAKE) + 0.5, "{k}: aparcada a {v:.1} m/s, a los 4 s va a {:.1} y lleva {ran:.1} m", me(&sim).v);
+            assert!(sim.to_destination(id).is_some_and(|d| d.abs() < 0.5), "{k}: ya está donde tiene que estar");
+        }
     }
 
     /// El camino de una patrulla es seguido, va por la calzada, llega, y dar la
