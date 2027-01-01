@@ -56,11 +56,14 @@ fn vertex(in: In) -> Out {
         let to_eye = eye - c;
         let dist = length(to_eye);
         let side = normalize(cross(way, to_eye));
-        // Ni más fina que un píxel ni más gruesa que una gota de cerca.
-        let wide = max(0.0042, dist * 0.0011);
+        // Ni más fina que un píxel, a la resolución que haya, ni más gruesa que una gota de cerca.
+        let pixel = 2.0 * dist / (view.clip_from_view[1][1] * view.viewport.w);
+        let drop = max(0.0042, dist * 0.0011);
+        let wide = max(drop, 1.4 * pixel);
         at = c + side * (in.corner.x - 0.5) * wide + way * (in.corner.y - 0.5) * 0.46;
         let near = smoothstep(0.7, 2.0, dist) * (1.0 - smoothstep(10.0, 15.0, dist));
-        out.look = vec2(0.52 * near * select(0.0, 1.0, c.y > rain.state.z), -1.0);
+        // La que se ensancha para no salir a trozos se aclara a cambio.
+        out.look = vec2(0.52 * near * mix(1.0, drop / wide, 0.6) * select(0.0, 1.0, c.y > rain.state.z), -1.0);
     }
     out.uv = in.corner;
     out.clip = select(vec4(0.0, 0.0, -1.0, 1.0), position_world_to_clip(at), kept);
