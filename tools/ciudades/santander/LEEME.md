@@ -70,7 +70,7 @@ Medidos el 28-12-2026 a 1920 × 1080 sin sincronía vertical, con una NVIDIA GeF
 | Dentro de una de esas casas | 101 | 104 | 105 |
 
 ## Lo que falta
-- No se entra en las otras 69 casas: no tienen escaparate a la calle, la acera está en cuesta delante de la puerta o no cabe la tienda. En las que sí, solo se sube al primer piso.
+- No se entra en las otras 68 casas: no tienen escaparate a la calle, la acera está en cuesta delante de la puerta o no cabe la tienda. En las que sí, solo se sube al primer piso.
 - Las casas no se rompen, y la gente de la calle no entra en ellas. La policía sí: pasa por la puerta y la escalera, pero puede atravesar un mueble.
 - Por la calle, los agentes a pie van en línea recta y atraviesan los edificios que haya en medio. Es así en todos los distritos de calles a mano. Los pretiles del túnel sí los rodean.
 - No hay ninguna medida de lo hondo que va el túnel: los −6,0 m están calculados con su altura libre y un techo estimado.
