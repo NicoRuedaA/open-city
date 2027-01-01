@@ -703,6 +703,9 @@ def tableros(obra, calles, suelo):
         pinta = [g for c in suyas for g in getattr(c, "pintura", ())]
         capas = [malla(firme_, alto), malla(borde, alto), malla(shapely.segmentize(shapely.union_all(pinta).intersection(firme), 3.0), alto) if pinta else malla(shapely.MultiPolygon(), alto)]
         pretil, estribo = [], []
+        # Donde una calle sale del tablero por un lado y fuera está el suelo a su altura, tampoco hay pretil.
+        salen = [franja(c, -0.3) for c in calles if c.coches and c.asfalto and not c.tunel and c.linea.distance(placa) < 12]
+        salen = shapely.union_all(salen) if salen else shapely.Polygon()
         for g in shapely.get_parts(placa_):
             for r in (g.exterior, *g.interiors):
                 v = np.asarray(r.coords)
@@ -711,6 +714,10 @@ def tableros(obra, calles, suelo):
                 h = alto(v)
                 medio = shapely.points((v[:-1] + v[1:]) / 2)
                 en_boca = shapely.distance(medio, boca) < 0.3 if not boca.is_empty else np.zeros(len(medio), bool)
+                if not salen.is_empty:
+                    d = np.diff(v, axis=0)
+                    afuera = (v[:-1] + v[1:]) / 2 + np.c_[d[:, 1], -d[:, 0]] / np.maximum(np.hypot(*d.T), 1e-6)[:, None] * 0.8
+                    en_boca |= shapely.contains(salen, medio) & (np.abs(altura(suelo, afuera) - (h[:-1] + h[1:]) / 2) < 0.6)
                 for i in range(len(v) - 1):
                     (estribo if en_boca[i] else pretil).append((v[i, 0], h[i], v[i, 1], v[i + 1, 0], h[i + 1], v[i + 1, 1]))
         pilas = []

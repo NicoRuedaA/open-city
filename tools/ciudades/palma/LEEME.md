@@ -9,7 +9,7 @@ cargo comprobar palma
 
 Cómo se hace, las fuentes y sus condiciones: [`tools/ciudades/municipio`](../municipio/LEEME.md). Sus números están en `datos.toml`. Aquí va solo lo que Palma tiene de particular.
 
-Los datos son del 28 y el 29-12-2026 y ocupan 2,7 GB. Escribir la ciudad tarda unos 10 minutos en un M1 Pro y unos 13 en un PC de 12 hilos con `--hilos 6`.
+Los datos son del 1-1-2027 y ocupan 3,1 GB. Escribir la ciudad tarda unos 20 minutos en un PC de 12 hilos con `--hilos 6`.
 
 ## Cómo se colocan los datos
 - Los datos están en ETRS89 / UTM 31N (EPSG:25831), que en España es el sistema oficial (Real Decreto 1071/2007).
@@ -21,9 +21,9 @@ Los datos son del 28 y el 29-12-2026 y ocupan 2,7 GB. Escribir la ciudad tarda u
 ## Lo que sale
 | Qué | Cuánto |
 | :--- | :--- |
-| Edificios | 56.444, con sus cuerpos, plantas, uso y año. En 44.877 se entra |
-| Edificios que toman la altura medida por el IGN | 336 |
-| Cruces con semáforo, puestos por regla | 282 |
-| Tramos de calle elevados | 144, en 104 tableros. Dos cruces con el metro se dejan como están: va bajo tierra |
+| Edificios | 56.444, con sus cuerpos, plantas, uso y año. En 44.768 se entra |
+| Edificios que toman la altura medida por el IGN | 332 |
+| Cruces con semáforo, puestos por regla | 293 |
+| Tramos de calle elevados | 145, en 104 tableros. Dos cruces con el metro se dejan como están: va bajo tierra |
 | Túneles | Dos, los de la Ma-1 en Son Vida, de 189 y 206 m |
 | Lugares con dibujo propio | Catedral, Llotja, Bellver, Almudaina, terminal del aeropuerto, Son Moix y naves del puerto |

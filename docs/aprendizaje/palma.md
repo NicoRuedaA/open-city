@@ -48,13 +48,14 @@ Palma es una carpeta de datos, `ciudades/palma`, con dos partes: lo dibujado a m
 | Elemento | Cantidad |
 | --- | --- |
 | Teselas de 256 × 256 m | 3.560, de ellas 320 de Cabrera |
-| Edificios del Catastro | 56.444. En 44.877 se puede entrar; en las naves, las ruinas y los de más de 60 m de lado, no |
-| Tramos de calle con tráfico, nudos y semáforos | 10.361, 7.690 y 282 |
-| Puentes y túneles | 104 tableros con 261 pilas, y 2 túneles |
+| Edificios del Catastro | 56.444. En 44.768 se puede entrar; en las naves, las ruinas, los de más de 60 m de lado y los que tienen la ladera dentro, no |
+| Tramos de calle con tráfico, nudos y semáforos | 10.335, 7.672 y 293 |
+| Puentes y túneles | 104 tableros con 264 pilas, y 2 túneles |
 | Edificios con dibujo propio | Catedral, Llotja, Bellver, Almudaina, terminal del aeropuerto, Son Moix y naves del puerto |
-| Árboles, donde los mide el IGN | 862.274 |
-| Piezas de mobiliario y coches aparcados | 78.546 |
-| Relieve | Un punto cada 2 m, del nivel del mar a la sierra |
+| Árboles, donde los mide el IGN | 854.498 |
+| Piezas de mobiliario y coches aparcados | 105.900; 2.809 son faroles de pared |
+| Recorridos de peatones | 2.761, con 882 km; 79 en el casco, a menos de 300 m de (640, 760) |
+| Relieve | Un punto cada 2 m, del nivel del mar a la sierra. Las calles con tráfico se separan del relieve del IGN 1,4 cm de media y 3,8 m como mucho, sin contar puentes ni túneles; antes del 1/1, 15,6 cm y 8,7 m |
 
 **Qué no es fiel**
 
@@ -106,6 +107,7 @@ La plaza tuvo tres versiones en un solo día antes de reconocerse; el realismo l
 | 27–28/12 | Murcia, Santander y 86 vehículos más, cada uno en su copia de trabajo | Se admiten datos de OpenStreetMap en Santander |
 | 28–29/12 | Término municipal completo, con su relieve, en la rama `palma-municipio` | Se pasa de dibujar cuadrados a generar teselas con datos oficiales |
 | 29/12 | Se juega y se mide el municipio; puentes, túneles, lugares reconocibles y Cabrera | Lo que falla al jugar se arregla en el generador, no a mano |
+| 1/1 | El municipio, vuelto a dibujar con los programas mejorados en Manacor, Algaida y Montuïri | En el casco, la gente solo tenía 6 recorridos y no había faroles de pared |
 
 **Las cinco fases de la plaza (22/12)**
 
@@ -198,7 +200,7 @@ Lo escriben los programas de [`tools/ciudades/municipio`](../../tools/ciudades/m
 
 1. **Bajar los datos** del Catastro y del IGN: 2,7 GB.
 2. **Pasarlos a las medidas del juego.** Se giran 41,5° y se mueven para que la Plaça d'Espanya caiga donde ya estaba. La diferencia con la plaza dibujada, de hasta 22 m, se reparte en los 220 m de alrededor.
-3. **Hacer el relieve** con el método de Santander: calles llanas de acera a acera, 16 % de cuesta como máximo en las que llevan tráfico y cada casa a una sola cota. La altura 0 del juego es la del IGN, el nivel medio del mar en Alicante.
+3. **Hacer el relieve** con el método de Santander: calles llanas de acera a acera, a la altura que les da el IGN, y cada casa a una sola cota. La altura 0 del juego es la del IGN, el nivel medio del mar en Alicante.
 4. **Deducir el ancho de cada calle** del hueco que dejan las parcelas del Catastro, y repartirlo en aceras, aparcamiento y carriles.
 5. **Separar los cruces a distinto nivel** con la altura de cada calle que da el IGN: tableros, pilas y túneles.
 6. **Dar volumen a los edificios** con las plantas del Catastro. En 336 edificios grandes que miden bastante más, como la Catedral, se usa la altura medida por el IGN.
@@ -329,6 +331,16 @@ Todos estos fallos ocurrieron en Palma y tienen causa conocida. Están ordenados
 | El bosque de Bellver salía como patio | Está dentro de una parcela urbana | En parcelas grandes con poca edificación manda el tipo de suelo del IGN |
 | Las dársenas del puerto salían como tierra | El tipo de suelo del IGN las incluye en el puerto | Donde la altura es la del mar, agua |
 | 9.633 casas compartían identificador con otra y no se habrían podido abrir | El juego distingue las casas por su cuadro de 16 m, y en el casco caben hasta cinco en uno | Numerar las que se repiten; `validate` lo comprueba |
+| Volver a dibujarlo se pasaba 7 minutos colocando el mobiliario | Cada pieza se comparaba con todas las casas del término | Preparar antes las superficies (`shapely.prepare`): 3 segundos |
+| Al volver a dibujarlo, 37 km de fachada perdían las puertas y las tiendas | Una regla hecha para pueblos en cuesta da por «pared de atrás» la que mira a una calle 0,8 m más baja, y una manzana de ciudad da a cuatro calles | En una ciudad (sin `village`), solo si el piso queda a más de 3 m de esa acera (`UNA_PLANTA`) |
+| Bultos en la acera al pie de las casas; en La Rambla, de 0,75 m | El suelo de la casa va a la altura de la calle de su puerta, y por las demás calles asomaba fuera | Detrás de cada pared, el suelo sigue a la calle de esa pared (`frentes`, en `casas.puertas`). Los de más de 0,3 m bajan de 3 km, en el mapa de diciembre, a 0,8 |
+| Un edificio de once plantas subido a un talud de 20 m en el Passeig Marítim | La puerta iba siempre en la calle de arriba, y el Catastro no dice desde cuál cuenta las plantas | Con más de 3 m entre las dos, va en la que case con la cubierta medida por el IGN (`desde_abajo`): 112 casas pasan a la de abajo |
+| 25 casas en el aire en las cuestas más fuertes | El muro de debajo del piso medía 8 m fijos | Llega hasta el suelo (`footing`, en `shells.rs`). Vale para todas las ciudades |
+| Coches por una calle que sube un 45 % (Carrer Carme Guardia) | El relieve sigue ahora al del IGN, que la da así; en diciembre estaba rebajada al 20 %, y el suelo de al lado, unos 7 m más bajo que el del IGN | Las calles de barrio que suben más de un 30 % en 20 m no llevan tráfico (`SIN_COCHES`, en `genera.py`): son 4, con 256 m |
+| Gente que atraviesa tapias al dar la vuelta a la manzana | El recorrido solo evitaba las casas, y un patio con tapia puede llegar hasta el bordillo | Rodea también las parcelas (`paseos`, en `superficies.py`). Quedan 170 choques; eran 2.779 en el mapa de diciembre, y 4.096 al poner más recorridos |
+| Tapias en mitad de la calzada: 7,3 km | La calle se dibuja con el ancho que da el IGN, y a veces se mete en la parcela del Catastro | La tapia se echa atrás, a 0,45 m del bordillo (`muros`, en `tesela.py`) |
+| Coches que atraviesan el pretil de un puente, en 20 sitios | Todo el borde del tablero llevaba pretil, menos su entrada, también donde sale otra calle | Sin pretil donde sale una calle y fuera está el suelo a la misma altura (`tableros`, en `puentes.py`). Quedan 5, donde fuera falta el suelo |
+| Suelo de la calle dentro de 1.380 casas en las que se entra | La casa tiene un solo piso, y la acera de una calle en cuesta sube más que él | El piso sube hasta 35 cm (`ESCALON`). Quedan 567 con más de 5 cm |
 | El equipo se quedaba casi sin memoria | Con ocho procesos, el programa llega a ocupar 15 GB | Usar `--hilos 4` |
 | El suelo no casaba con el puente en 147 de 233 entradas, hasta 4 m | Se comprobaba antes del último alisado del terreno | Fijar el suelo en cada entrada y medir sobre el relieve final |
 | La calzada de un viaducto desaparecía bajo tierra | Triángulos de punta a punta del puente, que cortaban la curva | Triángulos cortos, y bajar la tierra que asoma |
@@ -400,7 +412,7 @@ Murcia y Santander parten de proyectos ajenos; Palma, del Catastro y de dibujo a
 | --- | --- | --- | --- |
 | Origen | Catastro e IGN; la plaza, a mano | `murcia3d` y `murcia-3d`, con calles trazadas sobre la foto del PNOA | `vuela-santander-mapas`, con datos de OpenStreetMap |
 | Zona jugable | El término municipal: 3.560 cuadrados | 4 cuadrados a tamaño real | 3 cuadrados a tamaño real y el muelle |
-| Casas en las que se entra | 62 a mano y 44.877 generadas (probadas unas pocas) | 9 | 66 |
+| Casas en las que se entra | 62 a mano y 44.768 generadas (probadas unas pocas) | 9 | 66 |
 | Relieve | Cuestas reales, del mar a la sierra, con puentes y 2 túneles | Cuestas reales, casi llano, con el río más bajo | Cuestas reales y un túnel |
 | Cómo se rehace | Un programa; la plaza, a mano | Programas y retoques a mano | Un programa genera casi todo |
 | Licencia | CC-BY-4.0 | CC-BY-4.0 | ODbL-1.0 |
@@ -433,8 +445,10 @@ La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automá
 
 **Pendiente en el municipio**
 
-- **`OC_PRUEBA=cuestas` falla en «tráfico».** Algún coche se separa del suelo hasta +0,42 m, en (5712, 17236); el límite es 0,15. Falla en 3 de 3 pasadas. Causa sin averiguar.
-- **Rehacerlo con las fincas bien repartidas.** Los programas tomaban por finca del campo toda parcela cuya referencia empieza por «07», y hay urbanas que también empiezan así: 763 de 45.348 (y 29 al revés). Ya está corregido en `marco.rustica`, pero las teselas de Palma son todavía las de antes. Al rehacerlas cambiarán el suelo y las tapias de esas parcelas.
+- **`OC_PRUEBA=cuestas` falla en «tráfico».** En la calle que elige sola, (−1782, 4185), algún coche se separa del suelo hasta 0,31 m; el límite es 0,15. Con el mapa de diciembre, en esa misma calle se separa 0,15. Lo que ha cambiado ahí es la cuesta: el mapa sigue ahora el relieve del IGN y sube un 30 %, y antes un 16.
+- **32 calles con tráfico suben más de un 20 %**, el máximo que admite el juego (`MAX_STREET_SLOPE`); en diciembre eran 2. Otras 4 pasan del 30 % y no llevan tráfico. Dar más peso a `CUESTA_MAX`, en `relieve.py`, debería bajarlas; no se ha probado, y las alejaría del IGN.
+- **Para comparar dos mapas con `cuestas`** hay que darle la misma calle, con `OC_PRUEBA_CASOS=x,z,x,z`: sola elige la más empinada con tráfico, y no es la misma en los dos. En Carme Guardia (`-66,3926,-85,3932`) el tráfico falla igual con ambos, en (44, 3781): de −0,45 a +0,40 antes y de −0,43 a +0,31 ahora.
+- **En Carme Guardia la policía puede no llegar.** Desde que no lleva tráfico, la patrulla se queda a 20 m o a 51, y en 2 de 3 pasadas ningún agente se bajó en 45 s; en la otra tardó 44. Con tráfico llegaba en 15. Las otras tres calles sin tráfico no se han probado.
 - **Fluidez con calidad alta, en marcha.** A 1920 × 1080, en una RTX 4060 y a 20 m/s, tres de los siete sitios no llegan a 60 fps en el segundo más lento. Ningún fotograma pasa de 33 ms. Se midió en una pantalla invisible, que obliga al procesador y a la gráfica a esperarse; en un monitor no se ha medido.
 
   | Sitio | Quieto, alta | En marcha, alta | En marcha, media |
@@ -447,12 +461,18 @@ La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automá
   | Son Moix | 79 fps | 88 fps | sin medir |
   | Puerto | 83 fps | 76 fps | sin medir |
 
+  El 1/1, sin esperar a la pantalla (`OC_NO_VSYNC=1`) y con calidad alta, el mapa nuevo va como el de diciembre: 87 fps en la Plaça d'Espanya (antes, 86), 87 en la Catedral (86) y 111 en el Carrer dels Hostals (109). En el Carrer Ample de la Mercè no llega a 60 con ninguno de los dos: 56 y 53 en dos pasadas, y antes 48 y 43.
+
 - El juego ocupa entre 5 y 6 GB de memoria de la gráfica. Si otro programa ocupa el resto, se cierra.
 - En la pista más empinada de Cabrera, cerca de (5712, 17236), un coche del tráfico llegó a quedar a 17 cm del suelo; el límite de la prueba es 15.
 - Jugarlo a mano, con teclado y pantalla. Hasta ahora lo han recorrido pruebas automáticas, sin ventana.
-- Entrar y romper más casas. De las 44.877 se han probado unas pocas.
+- Entrar y romper más casas. De las 44.768 se han probado unas pocas.
+- Dentro de 567 casas en las que se entra asoma más de 5 cm de suelo de la calle; en 37, más de un metro. Son calles muy empinadas: haría falta que una casa pudiera tener el piso a dos alturas.
 - Dos cruces de calle con el metro, en (−40, −1189) y (−260, −1421), siguen a nivel: el metro va bajo tierra y no se dibuja.
-- Junto a tres entradas de puente queda un escalón de 0,3 a 0,7 m: (7115, −1074), (−1558, 4522) y (603, −1430).
+- En cinco sitios un coche atraviesa el pretil de un puente, porque fuera no hay suelo a su altura: (−2184, −1962), (1924, −1017), (1933, −1020), (583, −1377) y (580, −1375).
+- La gente todavía atraviesa tapias en 170 sitios, sobre todo paredes de piedra seca al borde del campo.
+- Junto a las entradas de puente quedan escalones en el borde de fuera, entre la barandilla y la ladera: 40 pasan de 0,3 m, y el mayor, en (−307, −1490), llega a 1,5. Por donde van los coches, ninguno pasa de 0,11 m.
+- Las calles estrechas de fuera del casco salen de losas y sin coches, como las del casco, aunque el IGN las da por asfaltadas: 2.271 tramos y 247,7 km, casi todos con menos de 7 m entre parcelas. Desde el 1/1 también las de dos barrios que antes contaban como campo (Rosas, Azucenas y Geranios, y Cas Castellà): 22 tramos y 3,3 km menos de tráfico. La regla está en `reparte`, de `calles.py`.
 - Los paseantes van siempre a la altura de la acera: donde su camino pisa la calzada, quedan 15 cm en alto.
 
 **Pendiente en Palma**
@@ -471,6 +491,8 @@ La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automá
 2. ¿Vale que el municipio vaya girado 41,5° para conservar la plaza dibujada a mano?
 3. ¿Se quita del repositorio el barrio inventado en cuadrícula, o se queda para pruebas y mediciones?
 4. ¿Se guarda por escrito el permiso del autor de `murcia3d`? Consta que lo hay, pero su proyecto no tenía licencia publicada.
+5. ¿Se rebajan al 20 % las 32 calles con tráfico que lo pasan? Dejarían de seguir el relieve del IGN, y hay que volver a dibujar Palma.
+6. ¿Pasan a asfalto las calles estrechas de fuera del casco, que ahora son de losas? El IGN las da por asfaltadas: son 2.271 tramos y 247,7 km. Hay que cambiar `reparte`, en `calles.py`, y volver a dibujar Palma.
 
 ## 11. Referencias
 

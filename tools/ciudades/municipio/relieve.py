@@ -18,9 +18,9 @@ CUESTA_MAX = 0.16
 CALLE_FIEL = 30.0
 # Y lo que pesa que una casa quede a la altura de la calle de su puerta.
 CASA_A_SU_CALLE = 40.0
-# Hasta dónde sigue una calle por debajo de las casas que dan a ella (m): si la casa tiene la puerta en otra calle más
-# alta o más baja, el desnivel queda dentro, tapado por sus paredes, y no en la acera.
-BAJO_LA_CASA = 3.0
+# Hasta dónde entra una calle por debajo de las casas que dan a ella (m): lo justo para que la acera llegue llana a la pared con
+# puntos cada 2 m. Lo demás de la casa va a la altura de la calle de su puerta, y el desnivel queda dentro.
+TRAS_LA_PARED = 3.0
 
 
 def recorte(suelo, tx, tz, margen=M):
@@ -33,8 +33,8 @@ def recorte(suelo, tx, tz, margen=M):
 
 def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
     """calles: [(línea, media anchura, con coches)]; bases: [(superficie que va a una sola cota, punto de la
-    calle del que la toma o None, plano (a, b, c) que sigue en vez de ir a una cota, o None)]; si dos se pisan, manda
-    la primera;
+    calle del que la toma o None, plano (a, b, c) que sigue en vez de ir a una cota, o None, y las paredes que dan a la
+    calle, si las tiene: [(pared, eje de esa calle)])]; si dos se pisan, manda la primera;
     puentes: sitios cerca de los que el terreno puede dar un escalón, porque ahí lo tapa un tablero;
     bocas: por dónde se entra a los tableros (`puentes.bocas`): el suelo llega a su altura."""
     n = want.shape[0]
@@ -122,12 +122,18 @@ def allana(want, tx, tz, calles, bases, puentes=None, bocas=()):
         frente = np.array([b[1] if b[1] is not None else (np.nan, np.nan) for b in bases], float)
         suyo = np.nonzero(dueno >= 0)[0]
         q = (frente[dueno[suyo]] - [x0, z0]) / CELDA
-        if calles and len(suyo):
-            # Los puntos de una casa pegados a una calle que no es la de su puerta.
-            (i, cual), lejos = arbol_calles.query_nearest(shapely.points(gx.ravel()[suyo], gz.ravel()[suyo]), max_distance=float(medias.max()) + BAJO_LA_CASA, return_distance=True, all_matches=False)
-            junto = lejos <= medias[cual] + BAJO_LA_CASA
-            i, cual = i[junto], cual[junto]
-            pie = shapely.line_interpolate_point(lineas[cual], shapely.line_locate_point(lineas[cual], shapely.points(gx.ravel()[suyo[i]], gz.ravel()[suyo[i]])))
+        muros = [(n, m, e) for n, b in enumerate(bases) for f in b[3:] for m, e in f]
+        if muros and len(suyo):
+            # Por detrás de cada pared a la calle, el suelo sigue a esa calle y no a la de la puerta.
+            de, muro, eje = (np.array(v) for v in zip(*muros))
+            pts = shapely.points(gx.ravel()[suyo], gz.ravel()[suyo])
+            i, k = shapely.STRtree(muro).query(pts, predicate="dwithin", distance=TRAS_LA_PARED)
+            suya = de[k] == dueno[suyo[i]]
+            i, k = i[suya], k[suya]
+            # Si tiene dos cerca, la que más.
+            orden = np.argsort(-shapely.distance(pts[i], muro[k]), kind="stable")
+            i, k = i[orden], k[orden]
+            pie = shapely.line_interpolate_point(eje[k], shapely.line_locate_point(eje[k], pts[i]))
             q[i] = (shapely.get_coordinates(pie) - [x0, z0]) / CELDA
         en = np.isfinite(q).all(1) & (q >= 0).all(1) & (q < n - 1).all(1)
         if en.any():

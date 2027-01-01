@@ -103,8 +103,10 @@ Texto que hay que citar, y con `field_colours`, también PNOA: «Datos de edific
 - En la orilla, todo lo que no es arena acaba en pared recta (muelles y rocas); la arena baja en rampa hasta el fondo.
 - Las calles que siguen fuera del término se cortan en el borde de la última tesela. En el juego, ahí hay una pared que no se ve.
 - El servicio del IGN da las alturas redondeadas al metro. `mosaico.py` busca la superficie más suave que, redondeada, da lo mismo. En llano se queda a menos de medio metro de lo publicado; en los cortados casi verticales redondea el borde.
-- `relieve.py` aplica el método de Santander, por mínimos cuadrados: cada calle es llana de acera a acera, las calles con coches suben como mucho un 16 % y cada casa tiene su suelo a una sola cota.
-- Cada casa lleva una sola base. Si da a dos calles con distinta altura, la puerta va en la de arriba.
+- `relieve.py` aplica el método de Santander, por mínimos cuadrados: cada calle es llana de acera a acera y va a la altura que le da el IGN, y cada casa tiene su suelo a una sola cota. Se intenta que las calles con coches no pasen del 16 %, pero manda el IGN. Las de barrio que suben más de un 30 % en 20 m se quedan sin tráfico, porque un coche no puede con ellas.
+- Cada casa lleva una sola base. Si da a dos calles con distinta altura, la puerta va en la de arriba. Con más de 3 m entre las dos, va en la que case con la cubierta medida por el IGN: el Catastro no dice desde cuál cuenta las plantas. Si es la de abajo, en esa casa no se entra, porque la ladera le queda dentro.
+- En un pueblo (`village`), la pared que da a la calle de abajo es la parte de atrás, sin puerta ni tiendas. En una ciudad sigue siendo fachada mientras el piso no le quede más de 3 m por encima.
+- Detrás de cada pared a la calle, el suelo sigue a esa calle; el resto de la casa, a la de su puerta. Así el desnivel queda dentro de la casa y no en la acera. Si aun así asoma suelo por dentro, el piso sube hasta 35 cm.
 - El relieve del IGN redondea los escalones y se rellena debajo de los edificios. Donde importa, se escribe la altura en `levels`.
 - Un distrito dibujado a mano lleva también su relieve, en `territorio/relief.toml`.
 
@@ -121,7 +123,7 @@ El IGN publica los ejes, no el ancho ni el sentido.
 El IGN da la altura de cada punto del eje, también sobre los puentes. `puentes.py` busca los cruces en los que una calle o una vía pasa a más de 3 m de otra.
 
 - La de abajo se deja con 4,4 m libres. Si no caben, se rebaja su suelo.
-- La de arriba lleva tablero, con pretiles y pilas. Donde llega a tierra, el suelo se ajusta a su altura.
+- La de arriba lleva tablero, con pretiles y pilas. Donde llega a tierra, el suelo se ajusta a su altura. Donde otra calle sale de él por un lado, con el suelo a la misma altura, no hay pretil.
 - Un cruce a más de 12 m de hondo es un túnel.
 - El dato falla de tres maneras, y se corrige con el relieve: alturas en línea recta de punta a punta, calles de abajo con la altura del puente (solo se busca en autovías) y viaductos largos dados a ras de tierra.
 
@@ -141,6 +143,8 @@ El IGN da la altura de cada punto del eje, también sobre los puentes. `puentes.
 - Los muelles son de hormigón y no llevan árboles: lo que ahí tiene altura son barcos, grúas y contenedores.
 - En las calles sin sitio para una farola van faroles de pared, uno cada 22 m, en fachadas de dos plantas o más (`faroles`, en `tesela.py`).
 - Farolas, bancos, papeleras, contenedores, coches aparcados y tapias se colocan con reglas, no con datos.
+- Una tapia va por el borde de su parcela. Donde la calzada se mete en la parcela, se echa atrás hasta quedar a 0,45 m del bordillo.
+- La gente da la vuelta a cada manzana por la acera, a 1,6 m del bordillo. Donde una casa o una parcela se acerca más, la rodea por fuera. En un callejón con menos de 1,8 m entre tapias no hay recorrido.
 
 ## 8. Ficheros que se escriben
 | Fichero | Contenido |

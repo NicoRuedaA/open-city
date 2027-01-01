@@ -41,6 +41,7 @@ Catastro e IGN, sin nada de OpenStreetMap.
 - **Jugarlo a mano.** Lo han recorrido pruebas automáticas.
 - Fotos de cerca de Sant Martí, para cambiar sus fachadas por las suyas.
 - En los monumentos no se entra. En las casas, sí.
+- **Sin rehacer con los arreglos del 1-1-2027** para casas en cuesta ([cuaderno de Palma](palma.md), apartado 8). En 201 de las 2.414 casas en las que se entra asoma más de 5 cm de suelo de la calle.
 
 **Fluidez.** Sin ventana, en una RTX 4060, el segundo más lento de cada sitio, de día:
 

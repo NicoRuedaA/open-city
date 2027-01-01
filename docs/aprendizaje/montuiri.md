@@ -96,13 +96,14 @@ Fuentes que engañan:
 ## 7. Pendiente
 - **Jugarlo a mano.** Lo han recorrido pruebas automáticas.
 - En los monumentos no se entra. En las casas, sí.
+- **Sin rehacer con los arreglos del 1-1-2027** para casas en cuesta ([cuaderno de Palma](palma.md), apartado 8). En 357 de las 3.096 casas en las que se entra asoma más de 5 cm de suelo de la calle.
 - Las fachadas de las casas son del estilo del pueblo, no las suyas. Solo son reales las de la plaça Major.
 - No se encontró dónde está el Pou del Rei, y no se ha puesto.
 - Las posesiones del campo (Son Collell, Meià, Sabó…) llevan casas del generador, no su forma.
 - El bosque de cerca sigue siendo más limpio que el de verdad: no hay matas bajas entre los árboles.
 - Tras un salto de unos 10 km, el suelo sale a veces con otra textura. Es un fallo del juego, no de este mapa: está en la [hoja de ruta](../06_HOJA_DE_RUTA.md), apartado 12.
 - Los umbrales de color del campo (124 y 146) salen de las fincas de Montuïri. En otra ciudad hay que volver a mirarlos.
-- **Palma, Manacor y Algaida no usan** `field_colours`: basta con ponerlo en su `datos.toml` y rehacerlas. Palma, además, sigue sin los faroles de pared ni el arreglo de los pasos de cebra cruzados: saldrán al rehacerla.
+- **Palma, Manacor y Algaida no usan** `field_colours`: basta con ponerlo en su `datos.toml` y rehacerlas.
 - **Antes de medir la fluidez, mirar qué más corre** (`uptime`): con las pruebas de otra sesión en marcha, el pueblo bajaba de 67 a 16 imágenes por segundo.
 
 **Fluidez.** Sin ventana, en una RTX 4060, el segundo más lento a 20 m/s:

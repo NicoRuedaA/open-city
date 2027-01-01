@@ -56,6 +56,10 @@ REGION = 8
 # Paso del relieve lejano (m).
 LEJOS = 32
 HILOS = int(sys.argv[sys.argv.index("--hilos") + 1]) if "--hilos" in sys.argv else max(1, (os.cpu_count() or 4) - 2)
+# Lo que puede subir el piso de una casa (m) para que la acera en cuesta no asome dentro: un escalón en la puerta.
+ESCALON = 0.35
+# Lo que tiene que subir una calle de barrio en 20 m para quedarse sin tráfico: un coche del juego no puede con ella.
+SIN_COCHES = 0.30
 
 E = {}  # lo que comparten los procesos
 
@@ -115,7 +119,9 @@ def prepara(datos, ign_dir, trabajo):
     t = dice(f"calles: {len(c)}; tramos por el aire: {len(obra.altas)}, túneles: {len(obra.tuneles)}", t)
     k = edif.todas(datos, zona, casco)
     modulos = edif.parcelas(k)
-    altos = edif.a_su_alto(k, lambda q: alturas.alto(E["raster"], "edi", q))
+    medido = lambda q: alturas.alto(E["raster"], "edi", q)
+    de_mas = edif.fallo_del_laser(k, medido)
+    altos = edif.a_su_alto(k, medido, de_mas)
     t = dice(f"edificios: {len(k)}, parcelas: {len(modulos)}, con la altura medida: {altos}", t)
     g = sup.globales(c, dentro, k, puentes.quita(c + obra.trenes, obra.altas))
     # Lo que un modelo propio ocupa de una plaza es plaza, aunque el Catastro lo dé por patio de su parcela.
@@ -137,11 +143,15 @@ def prepara(datos, ign_dir, trabajo):
             x0, z0, x1, z1 = q["g"].bounds
             q["modulo"] = (int((x0 + x1) / 2 // 16), int((z0 + z1) / 2 // 16))
     # Y a la altura de su calle: cada una con su suelo a una cota, la de delante de su puerta.
-    edif.puertas(k, c, g["urbano"], lambda p: alturas_en(p, suelo))
+    def tejado(q, p):
+        h = medido(p)
+        return np.where(h > 0, alturas_en(p, suelo) + np.maximum(h - de_mas(q["g"].centroid.x, q["g"].centroid.y), 0), np.nan)
+
+    edif.puertas(k, c, g["urbano"], lambda p: alturas_en(p, suelo), tejado)
     del suelo
     explanadas = shapely.union_all([q[0] for q in LLANOS])
-    bases = LLANOS + [(q["g"], q["puerta"] and q["puerta"][2], None) for q in k if not explanadas.contains(q["g"].centroid)]
-    dice(f"casas con puerta a la calle: {sum(b[1] is not None for b in bases)}", t)
+    bases = LLANOS + [(q["g"], q["puerta"] and q["puerta"][2], None, q["frentes"]) for q in k if not explanadas.contains(q["g"].centroid)]
+    dice(f"casas con puerta a la calle: {sum(b[1] is not None for b in bases)}; a la de abajo, por su cubierta: {sum(q['abajo'] for q in k)}", t)
     por_ref = {}
     for q in k:
         por_ref.setdefault(q["ref"].split(".")[0], []).append(q)
@@ -250,10 +260,13 @@ def limpia_mobiliario(cosas, calzada, casas, marcas):
         return []
     acera = {tesela.FAROLA, tesela.BANCO, tesela.PAPELERA, tesela.BOLARDO, tesela.SENAL_PASO}
     pts = shapely.points([(c[1], c[2]) for c in cosas])
-    en_calzada = shapely.dwithin(pts, calzada, 0.20) if not calzada.is_empty else np.zeros(len(cosas), bool)
-    en_casa = shapely.dwithin(pts, casas, 0.40) if not casas.is_empty else np.zeros(len(cosas), bool)
+    # Preparadas de antemano: en Palma son 3 segundos en vez de 7 minutos.
+    shapely.prepare([calzada, casas])
+    en_calzada = shapely.dwithin(calzada, pts, 0.20)
+    en_casa = shapely.dwithin(casas, pts, 0.40)
     pasos = shapely.union_all([m for m in marcas if m.area > 1.2]) if marcas else shapely.Polygon()
-    en_paso = shapely.dwithin(pts, pasos, 0.5) if not pasos.is_empty else np.zeros(len(cosas), bool)
+    shapely.prepare(pasos)
+    en_paso = shapely.dwithin(pasos, pts, 0.5)
     salida, puestos = [], {}
     for k, c in enumerate(cosas):
         tipo, x, z = c[0], c[1], c[2]
@@ -284,20 +297,27 @@ def limpia_mobiliario(cosas, calzada, casas, marcas):
 
 
 def cotas(lista):
-    """Cota del piso bajo de cada casa: la de la acera de delante de su puerta, y nunca por debajo de su suelo."""
+    """Cota del piso bajo de cada casa: la de la acera de delante de su puerta, y nunca por debajo de su suelo, salvo si da a
+    la ladera por detrás. Donde la acera en cuesta asomaría dentro, sube hasta un escalón."""
     for c in lista:
         g = c["g"]
         x0, z0, x1, z1 = g.bounds
         gx, gz = np.meshgrid(np.arange(np.floor(x0 / 2) * 2, x1 + 2, 2.0), np.arange(np.floor(z0 / 2) * 2, z1 + 2, 2.0))
         m = shapely.contains_xy(g, gx, gz)
         p = np.c_[gx[m], gz[m]] if m.any() else np.array([[(x0 + x1) / 2, (z0 + z1) / 2]])
-        suelo = float(np.percentile(alturas_en(p), 75))
+        h = alturas_en(p)
+        suelo, puerta = float(np.percentile(h, 75)), None
         if c["puerta"] is not None:
-            medio, fuera, _ = c["puerta"]
-            suelo = max(float(alturas_en((medio + fuera)[None])[0]), suelo - 0.12)
-        c["base"] = suelo + sup.ALTO_ACERA
+            puerta = float(alturas_en((c["puerta"][0] + c["puerta"][1])[None])[0])
+            suelo = puerta if c["abajo"] else max(puerta, suelo - 0.12)
+        c["suelo"] = suelo
         # Si su puerta queda a ras de calle, las otras calles a las que dé, más bajas, son la parte de atrás.
-        c["entra_arriba"] = c["puerta"] is not None and suelo - float(alturas_en((c["puerta"][0] + c["puerta"][1])[None])[0]) < edif.MAS_BAJA
+        c["entra_arriba"] = puerta is not None and suelo - puerta < edif.MAS_BAJA
+        if c["entra"]:
+            dentro = shapely.contains_xy(g.buffer(-1.0), *p.T)
+            if dentro.any():
+                suelo = max(suelo, min(float(h[dentro].max()) - sup.ALTO_ACERA, suelo + ESCALON))
+        c["base"] = suelo + sup.ALTO_ACERA
 
 
 def aristas(lista, cerca, urbano):
@@ -319,8 +339,9 @@ def aristas(lista, cerca, urbano):
             tapa[i[plantas[j] >= n]] = True
             calle = ~shapely.contains_xy(urbano, *(medio + fuera * 3.0).T) if not urbano.is_empty else np.ones(len(a), bool)
             da = np.where(tapa, 0, np.where(calle, 2, 1)).astype(np.uint8)
-            # Por una pared que da a una calle bastante más baja que el piso no se entra: es la de detrás.
-            hondo = c["base"] - sup.ALTO_ACERA - alturas_en(medio + fuera * 2.5) > edif.MAS_BAJA
+            # Por una pared que da a una calle bastante más baja que el piso no se entra: es la de detrás. En una ciudad, una
+            # manzana da a todas sus calles, y solo deja de ser fachada si el piso le queda una planta por encima.
+            hondo = c["suelo"] - alturas_en(medio + fuera * 2.5) > (edif.MAS_BAJA if marco.PUEBLO else edif.UNA_PLANTA)
             c["da"].append(np.where((da == 2) & hondo & c["entra_arriba"], 1, da).tolist())
 
 
@@ -417,9 +438,18 @@ def costa(h, hechas):
     return sale
 
 
+def cuesta(c):
+    """Lo más que sube una calle en 20 m, o en toda ella si es más corta."""
+    largo = c.linea.length
+    s = np.linspace(0, largo, max(2, int(largo // 2) + 1))
+    h = alturas_en(shapely.get_coordinates(shapely.line_interpolate_point(c.linea, s)))
+    k = min(len(s) - 1, max(1, round(20 / s[1])))
+    return np.abs(h[k:] - h[:-k]).max() / s[k] if largo > 6 else 0.0
+
+
 def viario(calles, sitios):
-    """Los tramos por los que circulan coches, para el tráfico."""
-    con = [c for c in calles if c.asfalto and c.coches]
+    """Los tramos por los que circulan coches, para el tráfico. Por las calles de barrio más empinadas no van."""
+    con = [c for c in calles if c.asfalto and c.coches and (c.clase or c.alto or c.tunel or c.forma != "singleCarriageway" or cuesta(c) < SIN_COCHES)]
     usados = sorted({n for c in con for n in c.nudos})
     nuevo = {n: i for i, n in enumerate(usados)}
     llegan = {}

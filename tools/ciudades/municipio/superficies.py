@@ -108,15 +108,19 @@ def globales(calles, dentro, casas, tableros=None):
     return {"calzada": calzada, "estrechas": solo(shapely.union(estrechas, vias.plazas())), "caminos": solo(caminos), "urbano": solo(urbano), "ciudad": solo(ciudad), "casa": solo(casa)}
 
 
+# A qué distancia de una tapia pasa un peatón (m).
+JUNTO_A_TAPIA = 0.35
+
+
 def paseos(g):
     """Vueltas a la manzana para los peatones: el borde de cada manzana, por aceras y calles peatonales."""
     ciudad = shapely.get_parts(g["ciudad"])
-    # Corta también por calles peatonales estrechas dejando margen respecto a las fachadas, para que los
+    # Corta también por calles peatonales estrechas dejando margen respecto a las fachadas y las tapias, para que los
     # cascos antiguos sin tráfico rodado tengan paseos alrededor de sus manzanas.
     vias_corte = g["calzada"]
     estr = g.get("estrechas")
     if estr is not None and not estr.is_empty:
-        cortes_estr = menos(estr, g["casa"].buffer(0.9, join_style="mitre", mitre_limit=2))
+        cortes_estr = menos(menos(estr, g["casa"].buffer(0.9, join_style="mitre", mitre_limit=2)), g["urbano"].buffer(0.9, join_style="mitre", mitre_limit=2))
         if not cortes_estr.is_empty:
             vias_corte = solo(shapely.union(vias_corte, cortes_estr))
     piezas = np.array(shapely.get_parts(vias_corte))
@@ -130,15 +134,19 @@ def paseos(g):
             if not 200 < m.area < 60000:
                 continue
             salida.append(m)
-    # La vuelta va lo más separada del bordillo que dejen las casas.
-    lista = np.array(shapely.get_parts(g["casa"]))
-    casa = shapely.STRtree(lista)
+    # La vuelta va lo más separada del bordillo que dejen las casas. Donde una parcela con tapia se acerca más, la rodea
+    # por fuera, sin salirse de la acera.
+    lista, fincas = (np.array(shapely.get_parts(g[c])) for c in ("casa", "urbano"))
+    casa, finca = shapely.STRtree(lista), shapely.STRtree(fincas)
     libres = []
     for m in salida:
         k = casa.query(m, predicate="intersects")
         dentro = shapely.union_all(lista[k]) if len(k) else shapely.Polygon()
+        cerrado = shapely.union_all([dentro, *fincas[finca.query(m, predicate="intersects")]]).intersection(m).buffer(JUNTO_A_TAPIA, quad_segs=2)
+        acera = m.buffer(-0.25, quad_segs=2)
         for hacia in (1.6, 1.1, 0.7, 0.45, 0.25):
-            anillos = [shapely.simplify(r.exterior, 0.15) for r in shapely.get_parts(m.buffer(-hacia, quad_segs=2)) if r.geom_type == "Polygon" and r.area > 140]
+            libre = m.buffer(-hacia, quad_segs=2).union(cerrado).intersection(acera)
+            anillos = [shapely.simplify(r.exterior, 0.15) for r in shapely.get_parts(libre) if r.geom_type == "Polygon" and r.area > 140]
             bien = [a for a in anillos if 45 < a.length < 900 and shapely.length(shapely.intersection(a, dentro)) < 0.008 * a.length]
             if bien:
                 libres += bien

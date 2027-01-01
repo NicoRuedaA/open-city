@@ -81,12 +81,12 @@ Fuentes que engañan:
 - **Jugarlo a mano.** Lo han recorrido pruebas automáticas. No se ha probado a entrar andando en cada recinto (los cementerios, el patio de Cura, la ermita).
 - La portada de la parroquia, la de Randa y la fachada de Pina se hicieron con descripciones, no con fotos de frente.
 - En los monumentos no se entra. En las casas, sí.
+- **Sin rehacer con los arreglos del 1-1-2027** para casas en cuesta ([cuaderno de Palma](palma.md), apartado 8). En 149 de las 6.877 casas en las que se entra asoma más de 5 cm de suelo de la calle.
 - Las casas llevan el estilo del pueblo, no su fachada real. No hay ninguna casa con muro de mampostería vista, que es común en Algaida: ya se puede, con `village_walls` en su `datos.toml`, como en Montuïri.
 - Las tiendas y los encargos están todos en el centro de Algaida.
 - De lejos, el campo de alrededor del municipio lleva un color por altura y cuesta, no por lo que hay. No tiene casas.
 - `OC_PRUEBA=cuestas` no funciona en una ciudad hecha solo de municipio: dice que no tiene cuestas.
 - **Palma y Manacor siguen sin horizonte**: basta con poner `horizon` en su `datos.toml` y lanzar `horizonte.py`. No se ha hecho aquí.
-- **Palma y Manacor no se han rehecho** con los programas de ahora. Saldrían distintas en las paredes de piedra seca y en los árboles junto a sus modelos.
 - **Al juntar la rama de Manacor**: hay 15 archivos cuyos arreglos están copiados de allí, y pasar `dolors.py` a `obra.py`.
 
 **Fluidez.** Sin ventana, en una RTX 4060, el segundo más lento a 20 m/s:

@@ -57,6 +57,7 @@ Las fuentes son las de Montuïri: Catastro e IGN, sin nada de OpenStreetMap. Las
 ## 6. Pendiente
 - **Jugarlo a mano.** Lo han recorrido pruebas automáticas.
 - En los monumentos no se entra. En las casas, sí.
+- **Sin rehacer con los arreglos del 1-1-2027** para casas en cuesta ([cuaderno de Palma](palma.md), apartado 8). En 229 de las 2.775 casas en las que se entra asoma más de 5 cm de suelo de la calle.
 - Las fachadas de las casas son del estilo del pueblo, no las suyas.
 - Els Calderers: en la foto aérea hay árboles entre las dos láminas de agua. Aquí es un solo estanque.
 - Montuïri y Algaida no se han rehecho con el cambio de `land_cover`. Si se rehacen, sus suelos corregidos dentro del pueblo pueden cambiar.

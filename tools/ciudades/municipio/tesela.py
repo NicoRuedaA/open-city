@@ -338,6 +338,10 @@ def mobiliario(calles):
     return salida
 
 
+# Lo menos que se separa una tapia del bordillo (m).
+TRAS_EL_BORDILLO = 0.45
+
+
 def muros(t, capas, caja):
     """Tapias de las parcelas urbanas donde no hay casa, y paredes de piedra seca junto a los caminos."""
     salida = []
@@ -359,7 +363,11 @@ def muros(t, capas, caja):
                     salida.append((tipo_, alto, *a, *b))
 
     if not t["urbano"].is_empty:
-        l = junto(t["urbano"], caja).boundary.difference(borde)
+        finca = junto(t["urbano"], caja)
+        if not t["calzada"].is_empty:
+            # Donde la calzada se mete en una parcela, la tapia se echa atrás y deja pasar.
+            finca = finca.difference(t["calzada"].buffer(TRAS_EL_BORDILLO, quad_segs=2))
+        l = finca.boundary.difference(borde)
         quita = [shapely.union_all(t["casas"]).buffer(0.5)] if t["casas"] else []
         if t["portales"]:
             quita.append(shapely.union_all(shapely.buffer(shapely.points(np.array(t["portales"])), 1.9)))

@@ -163,15 +163,22 @@ def parcelas(casas):
 
 # Lo que una calle puede quedar por debajo de otra (m) para que una casa que da a las dos tenga la puerta en ella.
 MAS_BAJA = 0.8
+# Con más que esto entre sus dos calles (m), la puerta va en la que diga su cubierta. Y en una ciudad, una pared deja de ser
+# fachada si el piso le queda más arriba que esto.
+UNA_PLANTA = 3.0
+# Hasta qué hueco entre el eje y las parcelas se toma por acera de esa calle (m); si es más, es una plaza o un descampado.
+ACERA_MAX = 16.0
 
 
-def puertas(casas, calles, urbano, alto):
-    """Por dónde se entra a cada casa: el centro de su pared más larga a la calle, si la tiene delante; si da a dos
-    calles a distinta altura, a la de arriba, que es lo que se hace en los pueblos en cuesta. Le pone `puerta`: (ese
-    punto, hacia fuera, el punto del eje de la calle que le queda enfrente) o None. `alto(puntos)`, el relieve."""
+def puertas(casas, calles, urbano, alto, cubierta):
+    """Por dónde se entra a cada casa y qué paredes dan a la calle. Le pone `frentes`: [(pared, eje de su calle)], y
+    `puerta`: (centro de su pared más larga a la calle, hacia fuera, el punto del eje que le queda enfrente) o None. Si da
+    a dos calles a distinta altura, la puerta va en la de arriba, que es lo que se hace en los pueblos en cuesta. Con más
+    de una planta entre las dos, en la que case con la cubierta medida (`desde_abajo`); si es la de abajo, no se entra en
+    ella, porque la ladera le queda dentro. `alto(puntos)`, el relieve; `cubierta(casa, puntos)`, la cota de cubierta."""
     a, b, dueno = [], [], []
     for i, c in enumerate(casas):
-        c["puerta"] = None
+        c["puerta"], c["frentes"], c["abajo"] = None, [], False
         for _, v in c["vol"]:
             a.append(v)
             b.append(np.roll(v, -1, 0))
@@ -186,29 +193,68 @@ def puertas(casas, calles, urbano, alto):
     d = (b - a) / largo[:, None]
     # Antihorario en (x, z): fuera queda a la derecha.
     medio, fuera = (a + b) / 2, np.c_[d[:, 1], -d[:, 0]]
-    lineas = np.array([c.linea for c in calles])
-    ancho = np.array([max(c.izq, c.der) for c in calles])
-    pts = shapely.points(medio)
-    (k, cual), lejos = shapely.STRtree(lineas).query_nearest(pts, max_distance=20.0, return_distance=True, all_matches=False)
-    # Con más de 5 m de antepatio, la casa va con su terreno y no con la calle.
-    cerca = lejos <= ancho[cual] + 5.0
-    k, cual = k[cerca], cual[cerca]
-    eje = shapely.get_coordinates(shapely.line_interpolate_point(lineas[cual], shapely.line_locate_point(lineas[cual], pts[k])))
-    mira = ((eje - medio[k]) * fuera[k]).sum(1) > 0.7 * np.hypot(*(eje - medio[k]).T)
-    k, eje = k[mira], eje[mira]
     if not urbano.is_empty:
         shapely.prepare(urbano)
-        libre = ~shapely.contains_xy(urbano, *(medio[k] + fuera[k] * 3.0).T)
-        k, eje = k[libre], eje[libre]
+        libre = ~shapely.contains_xy(urbano, *(medio + fuera * 3.0).T)
+        a, b, dueno, largo, medio, fuera = (v[libre] for v in (a, b, dueno, largo, medio, fuera))
+    if not len(a):
+        return
+    lineas = np.array([c.linea for c in calles])
+    # Con más de 5 m de antepatio, la casa va con su terreno y no con la calle.
+    hueco = np.array([c.libre for c in calles], float)
+    llega = np.maximum(np.where(hueco < ACERA_MAX, hueco, 0.0), [[max(c.izq, c.der)] for c in calles]) + 5.0
+    pts = shapely.points(medio)
+    k, cual = shapely.STRtree(lineas).query(pts, predicate="dwithin", distance=float(llega.max()))
+    lejos = shapely.distance(pts[k], lineas[cual])
+    bien = lejos <= llega[cual].max(1)
+    k, cual, lejos = k[bien], cual[bien], lejos[bien]
+    s = shapely.line_locate_point(lineas[cual], pts[k])
+    eje, antes, luego = (shapely.get_coordinates(shapely.line_interpolate_point(lineas[cual], np.clip(s + v, 0, shapely.length(lineas[cual])))) for v in (0, -1, 1))
+    t, v = luego - antes, medio[k] - eje
+    lado = (v[:, 1] * t[:, 0] - v[:, 0] * t[:, 1] > 0).astype(int)
+    mira = -(v * fuera[k]).sum(1) > 0.7 * np.hypot(*v.T)
+    # De las calles que tiene delante, la más cercana.
+    bien = np.nonzero((lejos <= llega[cual, lado]) & mira)[0]
+    bien = bien[np.lexsort((lejos[bien], k[bien]))]
+    bien = bien[np.unique(k[bien], return_index=True)[1]]
+    k, cual, eje = k[bien], cual[bien], eje[bien]
     if not len(k):
         return
-    suelo = alto(eje)
-    arriba = np.full(len(casas), -np.inf)
-    np.maximum.at(arriba, dueno[k][largo[k] > 3.0], suelo[largo[k] > 3.0])
-    vale = suelo > arriba[dueno[k]] - MAS_BAJA
+    for m, e, i in zip(shapely.linestrings(np.stack([a[k], b[k]], 1)), lineas[cual], dueno[k]):
+        casas[i]["frentes"].append((m, e))
+    suelo, de, larga = alto(eje), dueno[k], largo[k] > 3.0
+    arriba, abajo = np.full(len(casas), -np.inf), np.full(len(casas), np.inf)
+    np.maximum.at(arriba, de[larga], suelo[larga])
+    np.minimum.at(abajo, de[larga], suelo[larga])
+    for i in np.nonzero(arriba - abajo > UNA_PLANTA)[0]:
+        if desde_abajo(casas[i], abajo[i], arriba[i], cubierta):
+            casas[i]["abajo"], casas[i]["entra"] = True, False
+    por_abajo = np.array([c["abajo"] for c in casas])[de]
+    vale = np.where(por_abajo, suelo < abajo[de] + MAS_BAJA, suelo > arriba[de] - MAS_BAJA)
     k, eje = k[vale], eje[vale]
     for j in np.argsort(largo[k], kind="stable"):
         casas[dueno[k[j]]]["puerta"] = (medio[k[j]], fuera[k[j]], eje[j])
+
+
+def desde_abajo(c, abajo, arriba, cubierta):
+    """¿Están contadas las plantas de una casa desde su calle de abajo? El Catastro no lo dice; la cubierta que midió el
+    IGN, sí: la que sale desde una de las dos calles le queda más cerca."""
+    baja, otra = metros_de_planta(c)
+    pies, peso = [], []
+    for n, a in c["vol"]:
+        p = Polygon(a)
+        x0, z0, x1, z1 = p.bounds
+        gx, gz = np.meshgrid(np.arange(x0 + 1, x1, 2.0), np.arange(z0 + 1, z1, 2.0))
+        m = shapely.contains_xy(p, gx, gz)
+        y = cubierta(c, np.c_[gx[m], gz[m]])
+        if p.area > 60 and len(y) and np.isfinite(y).mean() > 0.5:
+            pies.append(float(np.nanmedian(y)) - baja - otra * (n - 1))
+            peso.append(p.area)
+    if not pies:
+        return False
+    orden = np.argsort(pies)
+    pie = np.array(pies)[orden][np.searchsorted(np.cumsum(np.array(peso)[orden]), sum(peso) / 2)]
+    return abs(pie - abajo) < abs(pie - arriba)
 
 
 def metros_de_planta(c):
@@ -244,11 +290,11 @@ def fallo_del_laser(casas, alto, cerca=60.0, minimo=5.0):
     return de_mas
 
 
-def a_su_alto(casas, alto):
+def a_su_alto(casas, alto, de_mas):
     """Los edificios en los que no se entra y que miden bastante más de lo que dicen sus plantas (la Catedral
     consta con una y tiene 31 m) toman la altura que midió el IGN, por cuerpos: nave, torre, pabellón…
-    `alto(puntos)` da los metros sobre el suelo, o 0 donde no hay dato. Devuelve cuántos cambian."""
-    paso, cambian, de_mas = 2.0, 0, fallo_del_laser(casas, alto)
+    `alto(puntos)` da los metros sobre el suelo, o 0 donde no hay dato; `de_mas`, `fallo_del_laser`. Devuelve cuántos cambian."""
+    paso, cambian = 2.0, 0
     for c in casas:
         if c["entra"]:
             continue
