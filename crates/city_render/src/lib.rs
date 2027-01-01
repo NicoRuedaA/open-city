@@ -30,6 +30,7 @@ pub mod roads;
 mod rooms;
 pub mod scenic;
 pub mod rubble;
+pub mod rain_pass;
 pub mod reflections;
 pub mod reticle;
 pub mod speed_blur;
@@ -100,6 +101,7 @@ impl Plugin for CityRenderPlugin {
             }
             skylight::plugin(app);
             weather::plugin(app);
+            rain_pass::plugin(app);
             fountain::plugin(app);
             model_parts::plugin(app);
             aura::plugin(app);
