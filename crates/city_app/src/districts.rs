@@ -159,8 +159,8 @@ pub fn lay_out(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &m
 
 /// Los modelos de un distrito llegan en plena partida: decenas de megas que no caben en un fotograma. El tope
 /// va por tiempo y no por fotograma: si no, en un ordenador lento la ciudad tardaría además más en llegar.
-/// Al arrancar no hay tope. Así llega antes lo primero que se ve y, sobre todo, Bevy da por subida desde el
-/// primer fotograma su textura de ruido: si se queda en la cola, el juego se cierra.
+/// El primer fotograma va sin tope: Bevy necesita entonces su textura de ruido y, si se queda en la cola, el
+/// juego se cierra. Lo que sigue depende del sistema (`upload_limit`).
 ///
 /// Tampoco lo hay al aparecer lejos de donde se estaba (el hospital, una partida cargada): el distrito se
 /// monta entero en ese fotograma y, con tope, parte se queda sin dibujar: la plaza de Palma, sin suelo.
@@ -173,8 +173,23 @@ fn ration_uploads(mut budget: ResMut<RenderAssetBytesPerFrame>, districts: Optio
     if me.zip(before).is_some_and(|(now, before)| now.distance(before) > JUMP_M) {
         *free_s = LANDED_S;
     }
-    let free = *frame <= FREE_FRAMES || time.elapsed_secs() < FREE_S || *free_s > 0.0;
-    budget.max_bytes = (!free).then(|| upload_bytes(time.delta_secs(), city_proto::data::loading().upload.mb_per_s));
+    let limit = upload_limit(*frame, time.elapsed_secs(), time.delta_secs(), city_proto::data::loading().upload.mb_per_s);
+    budget.max_bytes = limit.filter(|_| *free_s <= 0.0);
+}
+
+/// El tope al arrancar. En Linux y Windows no lo hay hasta pasado un rato: así llega antes lo primero que se ve.
+fn upload_limit(frame: u32, elapsed: f32, dt: f32, mb_per_s: f32) -> Option<usize> {
+    if cfg!(target_os = "macos") {
+        // Metal compila los shaders de forma síncrona. Evita que un fotograma largo
+        // autorice una subida grande justo en el siguiente. Con 720 MiB/s se empieza
+        // con 12 MiB y el techo sube hasta los 72 MiB habituales en doce fotogramas.
+        if frame <= 1 {
+            return None;
+        }
+        let ceiling = frame as f32 / 120.0;
+        return Some(upload_bytes(dt.min(ceiling), mb_per_s));
+    }
+    (frame > FREE_FRAMES && elapsed >= FREE_S).then(|| upload_bytes(dt, mb_per_s))
 }
 
 /// Fotogramas y segundos del principio en los que se sube todo lo que haya.
@@ -212,6 +227,21 @@ pub fn spawn_raised(commands: &mut Commands, raised: Vec<(Vec3, Vec3, Quat)>) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn upload_start_keeps_the_noise_texture_and_limits_stalls() {
+        let limit = |frame, seconds| upload_limit(frame, seconds, 0.5, 720.0);
+        assert_eq!(limit(1, 0.0), None);
+        if cfg!(target_os = "macos") {
+            assert_eq!(limit(2, 0.5), Some(upload_bytes(1.0 / 60.0, 720.0)));
+            assert_eq!(limit(6, 1.0), Some(upload_bytes(1.0 / 20.0, 720.0)));
+            assert_eq!(limit(12, 2.0), Some(upload_bytes(0.5, 720.0)));
+        } else {
+            assert_eq!(limit(10, 16.0), None);
+            assert_eq!(limit(11, 14.0), None);
+        }
+        assert_eq!(limit(100, 16.0), Some(upload_bytes(0.5, 720.0)));
+    }
+
     /// Lo que tarda en llegar un distrito no depende de lo rápido que vaya el ordenador.
     #[test]
     fn a_slow_computer_gets_the_city_as_fast() {
@@ -239,7 +269,8 @@ mod tests {
                 app.world().resource::<RenderAssetBytesPerFrame>().max_bytes.is_none()
             }).collect::<Vec<_>>()
         };
-        assert!(free(0.0, 170)[..140].iter().all(|f| *f), "al arrancar no hay tope");
+        // En macOS lo hay desde el segundo fotograma (`upload_limit`).
+        assert_eq!(free(0.0, 170)[..140].iter().all(|f| *f), !cfg!(target_os = "macos"), "al arrancar no hay tope");
         assert!((1..20).all(|i| free(i as f32 * 5.0, 1) == [false]), "en coche, sí");
         let landed = free(900.0, 60);
         assert!(landed[..25].iter().all(|f| *f) && landed[40..].iter().all(|f| !f), "{landed:?}");
