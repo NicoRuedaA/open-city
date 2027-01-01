@@ -39,6 +39,7 @@ Para añadir otra: `skills/<nombre>/SKILL.md`, con `name` y `description` en la 
 | Vilafranca de Bonany | [vilafranca_de_bonany.md](docs/aprendizaje/vilafranca_de_bonany.md) | Hacer un edificio sin fotos y un polideportivo desde la foto aérea |
 | Murcia | [murcia.md](docs/aprendizaje/murcia.md) | Traer una ciudad de otro juego |
 | Santander | [santander.md](docs/aprendizaje/santander.md) | Traer una ciudad hecha de datos |
+| El Burgo de Osma | [burgo_de_osma.md](docs/aprendizaje/burgo_de_osma.md) | Copiar un pueblo real casa a casa |
 
 **Al terminar un cambio en un mapa, apunta en su cuaderno lo que hayas aprendido**, en el mismo commit:
 

@@ -296,9 +296,9 @@ solid = [
 # fin choques
 
 # modelos
-# Mallas y farolas de Pucela. Los escribe un programa.
+# Casas, suelo y farolas de El Burgo de Osma. Los escribe un programa.
 [[group]]
-name = "Pucela"
+name = "El Burgo de Osma"
 pieces = [
     { kind = "model", file = "d-4_-1_00.glb", at = [-960, -192], absolute = true },
     { kind = "model", file = "d-4_-1_01.glb", at = [-960, -64], absolute = true },
