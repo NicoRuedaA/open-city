@@ -54,8 +54,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let q = p * vec2(0.35, 0.55) - vec2(0.30, 0.06) * t;
         slope = wave(q, t * 0.6) * 0.8 + wave(p * 0.13 - vec2(0.05, 0.0) * t, 0.0) * 0.4;
     } else if (look.x > 0.5) {
-        // Los chorros la tienen revuelta.
-        slope = slope * 1.5 + wave(p * 2.3, t * 5.0) * 0.9;
+        // Los chorros la tienen revuelta; una piscina (1,25), casi quieta.
+        slope = select(slope * 1.5 + wave(p * 2.3, t * 5.0) * 0.9, slope * 0.6, look.x > 1.1);
     }
     var foam = 0.0;
     for (var i = 0; i < 16; i = i + 1) {

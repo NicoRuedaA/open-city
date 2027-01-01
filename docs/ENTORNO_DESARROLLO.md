@@ -115,7 +115,7 @@ En Linux, lo que prepara la tarjeta gráfica NVIDIA se guarda en `~/.cache/open-
 | `OC_CIUDADES=<carpeta>` | Dónde están las ciudades (por defecto, `ciudades/`) |
 | `OC_TITULO=0` | Entra a jugar sin pantalla de inicio |
 | `OC_TURISTA=1` | Entra directo en el modo turista, sin pantalla de inicio |
-| `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes` | Arranca con esa pantalla abierta, para capturas |
+| `OC_PANTALLA=inicio\|ciudades\|pausa\|controles\|ajustes\|mcp` | Arranca con esa pantalla abierta, para capturas |
 | `OC_CALIDAD=baja\|media\|alta` | Fija la calidad gráfica sin guardarla |
 | `OC_LUZ=0`, `OC_DESGASTE=0` | Sin la luz calculada de cada rincón, sin el desgaste de las fachadas ([ASPECTO.md](ASPECTO.md)) |
 | `OC_HORNEAR=1` | Calcula la luz de la ciudad entera y sale. No hace falta: jugando se calcula sola. Con `=jugando`, también en mediciones y capturas |
@@ -124,6 +124,7 @@ En Linux, lo que prepara la tarjeta gráfica NVIDIA se guarda en `~/.cache/open-
 | `OC_PRUEBA=aura` | Juega entera una canción del minijuego de aura con las teclas del juego (unos 80 s). Resultado en `logs/aura.txt` y fotos en `logs/aura-*.png`. `OC_PRUEBA_CASOS=0`, `1` o `2` elige nivel; `golpe` comprueba que un golpe acaba con el baile |
 | `OC_PRUEBA=turista OC_PANTALLA=inicio` | Elige el modo turista y comprueba con las teclas del juego que solo se puede pasear (unos 40 s). Resultado en `logs/turista.txt` y fotos en `logs/turista-*.png` |
 | `OC_PRUEBA=cuestas` | En una ciudad con relieve (`OC_CIUDAD=santander`): sube y baja a pie y en coche la calle más empinada, llama a la policía, mide lo que se separan del suelo coches y gente y, si hay un paso inferior, anda por dentro y por encima (de uno a dos minutos). `OC_PRUEBA_CASOS=x,z,x,z` prueba ese tramo de 20 m, del pie a la cima; si sube más de un 20 % es una escalera, y el coche no se prueba. Resultado en `logs/cuestas.txt` y fotos en `logs/cuestas-*.png` |
+| `OC_PRUEBA=municipio` | En una ciudad con `territorio/`: va a unos cuantos sitios, espera a que estén puestos, da una vuelta con la cámara y sigue la calle a 20 m/s; mide fotogramas y si falta suelo. Sin más, los de Palma. En otra se le dan puntos: `OC_CIUDAD=manacor OC_PRUEBA_CASOS=160:95,10700:3050`. Resultado en `logs/municipio.txt` y fotos en `logs/municipio-*.png` |
 | `OC_PRUEBA=interiores` | En una ciudad con `rooms.toml` (`OC_CIUDAD=santander`): entra andando en seis casas, sube, baja y sale, y llama a la policía desde el último piso (minuto y medio). `OC_PRUEBA_CASOS=0-21` prueba esas; con `,sola` detrás, sin policía. Resultado en `logs/interiores.txt` y fotos en `logs/interiores-*.png` |
 | `OC_PRUEBA=prensa` | Abre el periódico en el primer quiosco y pasa noticias con las teclas del juego (unos 50 s, con conexión). Resultado en `logs/prensa.txt` y fotos en `logs/prensa-*.png` |
 | `OC_PRUEBA=distritos` | En una ciudad que se carga por partes: la cruza a pie, a 100 km/h y con la cámara libre, y mide fotogramas, memoria y entidades (unos cuatro minutos). Resultado en `logs/distritos.txt`. Una ciudad donde probarlo: `tools/ciudades/prueba_grande/genera.py` |

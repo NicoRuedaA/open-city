@@ -11,7 +11,7 @@
 //! la gente en su sitio, y entonces se para. Solo sale jugando, no en los modos automáticos
 //! (`crate::modes`).
 //!
-//! Depuración: `OC_TITULO=0` entra directo al juego; `OC_PANTALLA=inicio|pausa|controles|ajustes|ciudades`
+//! Depuración: `OC_TITULO=0` entra directo al juego; `OC_PANTALLA=inicio|pausa|controles|ajustes|mcp|ciudades`
 //! abre esa pantalla también en los modos automáticos, para capturas.
 
 use crate::city::Card;
@@ -23,8 +23,10 @@ use crate::shake::CameraShake;
 use crate::sound::SoundBank;
 use avian3d::prelude::{Physics, PhysicsTime};
 use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::clipboard::Clipboard;
 use bevy::prelude::*;
 use gameplay::game::MenuOpen;
+use gameplay::settings::{McpLevel, McpToken, MCP_PORTS};
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use city_crosshair::ReticleColors;
 use city_stream::{ActiveChunks, LayerTagged, LoadedParcels, ParcelCatalog, ParcelLayerRoot};
@@ -36,6 +38,8 @@ pub enum Screen {
     Pause,
     Controls,
     Settings,
+    /// Ajustes del servidor MCP (`crate::mcp`).
+    Mcp,
     /// Elegir ciudad.
     Cities,
 }
@@ -70,6 +74,14 @@ pub enum Item {
     CrosshairColor,
     CrosshairOutline,
     CrosshairStyle,
+    /// Abre sus ajustes.
+    Mcp,
+    McpActive,
+    McpPort,
+    McpLevel,
+    /// Enseña que hay una clave, tapada, y la copia.
+    McpToken,
+    McpRenew,
 }
 
 impl Item {
@@ -88,6 +100,9 @@ impl Item {
                 | Item::CrosshairColor
                 | Item::CrosshairOutline
                 | Item::CrosshairStyle
+                | Item::McpActive
+                | Item::McpPort
+                | Item::McpLevel
         )
     }
 }
@@ -145,8 +160,10 @@ impl Menu {
                 CrosshairColor,
                 CrosshairOutline,
                 CrosshairStyle,
+                Mcp,
                 Back,
             ],
+            Some(Screen::Mcp) => vec![McpActive, McpPort, McpLevel, McpToken, McpRenew, Back],
             Some(Screen::Cities) => (0..self.cities.len()).map(City).chain([Back]).collect(),
         }
     }
@@ -216,9 +233,10 @@ fn open_first(mut menu: ResMut<Menu>) {
         Some("pausa") => &[Screen::Pause],
         Some("controles") => &[Screen::Title, Screen::Controls],
         Some("ajustes") => &[Screen::Title, Screen::Settings],
+        Some("mcp") => &[Screen::Title, Screen::Settings, Screen::Mcp],
         Some("ciudades") => &[Screen::Title, Screen::Cities],
         Some(other) => {
-            warn!("OC_PANTALLA={other}: no existe; vale inicio, pausa, controles, ajustes o ciudades");
+            warn!("OC_PANTALLA={other}: no existe; vale inicio, pausa, controles, ajustes, mcp o ciudades");
             &[]
         }
         None if skip || crate::tourist::asked() || crate::modes::automatic() => &[],
@@ -283,6 +301,7 @@ fn input(
     (mut save, mut load, mut exit): (MessageWriter<SaveGameRequest>, MessageWriter<LoadGameRequest>, MessageWriter<AppExit>),
     mut clock: Option<ResMut<Clock>>,
     mut commands: Commands,
+    mut clipboard: Option<ResMut<Clipboard>>,
 ) {
     let pressed = |list: &[KeyCode]| list.iter().any(|k| keys.just_pressed(*k));
     let leave = pressed(&[KeyCode::Escape, KeyCode::KeyP]);
@@ -297,10 +316,14 @@ fn input(
     let vertical = isize::from(pressed(&[KeyCode::ArrowDown, KeyCode::KeyS, KeyCode::Tab])) - isize::from(pressed(&[KeyCode::ArrowUp, KeyCode::KeyW]));
     let sideways = i32::from(pressed(&[KeyCode::ArrowRight, KeyCode::KeyD])) - i32::from(pressed(&[KeyCode::ArrowLeft, KeyCode::KeyA]));
     let enter = pressed(&[KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space]);
+    const SHIFTS: [KeyCode; 2] = [KeyCode::ShiftLeft, KeyCode::ShiftRight];
+    let far = keys.any_pressed(SHIFTS);
 
     // Lo que toque el menú no llega al juego: ni al cerrar la pausa con Esc se suelta el ratón,
     // ni un clic en «Continuar» dispara, ni F5 en la pantalla de inicio pisa la partida.
-    let allowed = |k: &KeyCode| GLOBAL_KEYS.contains(k) || (!menu.in_title() && matches!(k, KeyCode::F5 | KeyCode::F9));
+    // Mayús se mantiene pulsada en el puerto: si se soltara aquí, solo valdría el primer paso.
+    let port = menu.selected() == Some(Item::McpPort);
+    let allowed = |k: &KeyCode| GLOBAL_KEYS.contains(k) || (!menu.in_title() && matches!(k, KeyCode::F5 | KeyCode::F9)) || (port && SHIFTS.contains(k));
     let taken: Vec<KeyCode> = keys.get_pressed().chain(keys.get_just_pressed()).filter(|k| !allowed(k)).copied().collect();
     for k in taken {
         keys.reset(k);
@@ -351,6 +374,10 @@ fn input(
                     settings.crosshair_style.next()
                 };
             }
+            Item::McpActive => settings.mcp_active = !settings.mcp_active,
+            Item::McpPort => settings.mcp_port = (i32::from(settings.mcp_port) + by * if far { 100 } else { 1 }).clamp(i32::from(*MCP_PORTS.start()), i32::from(*MCP_PORTS.end())) as u16,
+            // Sin dar la vuelta: del primero no se pasa a administrador por una flecha de más.
+            Item::McpLevel => settings.mcp_level = McpLevel::ALL[(settings.mcp_level as i32 + by).clamp(0, McpLevel::ALL.len() as i32 - 1) as usize],
             _ => {}
         }
     };
@@ -424,15 +451,33 @@ fn input(
         },
         Some(Item::Controls) => menu.open(Screen::Controls),
         Some(Item::Settings) => menu.open(Screen::Settings),
+        Some(Item::Mcp) => menu.open(Screen::Mcp),
+        Some(Item::McpToken) => {
+            let copied = settings.mcp_token.map(|t| clipboard.as_mut().is_some_and(|c| c.set_text(t.to_hex()).is_ok()));
+            menu.status = Some(match copied {
+                None => ("Aún no hay token: se crea al encender el servidor".into(), false),
+                Some(true) => ("Token copiado al portapapeles".into(), true),
+                Some(false) => ("No se ha podido usar el portapapeles".into(), false),
+            });
+        }
+        Some(Item::McpRenew) => {
+            menu.status = Some(match McpToken::random() {
+                Some(t) => {
+                    settings.mcp_token = Some(t);
+                    ("Token nuevo: el de antes ya no vale".into(), true)
+                }
+                None => ("No se ha podido crear: sigue valiendo el de antes".into(), false),
+            });
+        }
         Some(Item::Back) => menu.back(),
         Some(Item::Quit) => {
             exit.write(AppExit::Success);
         }
-        // Intro en el volumen o el ratón no hace nada: van con las flechas o la barra.
-        Some(item @ (Item::Quality | Item::Fullscreen | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity | Item::CrosshairColor | Item::CrosshairOutline | Item::CrosshairStyle)) => {
+        // Intro en el volumen, el ratón, el puerto o el nivel no hace nada: van con las flechas o la barra.
+        Some(item @ (Item::Quality | Item::Fullscreen | Item::InvertY | Item::Shake | Item::ActionCamera | Item::ActionCameraIntensity | Item::CrosshairColor | Item::CrosshairOutline | Item::CrosshairStyle | Item::McpActive)) => {
             change(&mut menu, item, Change::Step(1))
         }
-        Some(Item::Volume | Item::Mouse) | None => {}
+        Some(Item::Volume | Item::Mouse | Item::McpPort | Item::McpLevel) | None => {}
     }
 }
 
@@ -534,7 +579,7 @@ mod tests {
 
     #[test]
     fn there_is_always_something_selected_and_it_wraps() {
-        for s in [Screen::Title, Screen::Pause, Screen::Controls, Screen::Settings, Screen::Cities] {
+        for s in [Screen::Title, Screen::Pause, Screen::Controls, Screen::Settings, Screen::Mcp, Screen::Cities] {
             let mut m = open(s);
             let n = m.items().len();
             let first = m.selected().expect("algo marcado");
@@ -682,6 +727,67 @@ mod tests {
         assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Soft);
         tap(&mut app, KeyCode::Enter);
         assert_eq!(app.world().resource::<Settings>().action_camera_intensity, city_feel::DriveCamIntensity::Normal);
+    }
+
+    #[test]
+    fn keyboard_changes_the_mcp_settings() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<Menu>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<Settings>()
+            .add_message::<crate::menu_view::Clicked>()
+            .add_message::<SaveGameRequest>()
+            .add_message::<LoadGameRequest>()
+            .add_systems(Update, input);
+        fn tap(app: &mut App, k: KeyCode) {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(k);
+            app.update();
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset(k);
+        }
+        let now = |app: &App| *app.world().resource::<Settings>();
+        let said = |app: &App| app.world().resource::<Menu>().status.clone();
+        app.world_mut().resource_mut::<Menu>().open(Screen::Settings);
+        app.world_mut().resource_mut::<Menu>().select(Item::Mcp);
+        tap(&mut app, KeyCode::Enter);
+        assert_eq!((app.world().resource::<Menu>().screen(), app.world().resource::<Menu>().selected()), (Some(Screen::Mcp), Some(Item::McpActive)));
+        tap(&mut app, KeyCode::Enter);
+        assert!(now(&app).mcp_active);
+        // El puerto: de uno en uno o, con Mayús mantenida, de cien en cien, sin salirse.
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::ArrowRight);
+        assert_eq!(now(&app).mcp_port, 38474);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::ShiftLeft);
+        tap(&mut app, KeyCode::ArrowLeft);
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(now(&app).mcp_port, 38274);
+        app.world_mut().resource_mut::<Settings>().mcp_port = 1030;
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(now(&app).mcp_port, 1024);
+        app.world_mut().resource_mut::<Settings>().mcp_port = 65500;
+        tap(&mut app, KeyCode::ArrowRight);
+        assert_eq!(now(&app).mcp_port, 65535);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset(KeyCode::ShiftLeft);
+        // El nivel no da la vuelta.
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(now(&app).mcp_level, McpLevel::Read);
+        (0..5).for_each(|_| tap(&mut app, KeyCode::ArrowRight));
+        assert_eq!(now(&app).mcp_level, McpLevel::Admin);
+        // Copiar sin token lo explica; crear otro lo cambia y nunca lo enseña.
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::Enter);
+        assert!(said(&app).is_some_and(|s| !s.1));
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::Enter);
+        let token = now(&app).mcp_token.expect("token nuevo");
+        assert!(said(&app).is_some_and(|s| s.1 && !s.0.contains(&token.to_hex())));
+        tap(&mut app, KeyCode::Enter);
+        assert_ne!(now(&app).mcp_token, Some(token));
+        tap(&mut app, KeyCode::Escape);
+        assert_eq!(app.world().resource::<Menu>().selected(), Some(Item::Mcp));
     }
 
     #[test]

@@ -1,0 +1,35 @@
+# Lo que cambia en Algaida al jugar con todo su término municipal. Las teselas (`*.pal`, `*.zst`) las escribe
+# tools/ciudades/municipio/genera.py; este fichero, a mano.
+
+# Coches que circulan y gente que pasea alrededor de quien juega: es un pueblo.
+cars = 32
+people = 20
+
+# No tiene costa: ningún punto del término baja de 70 m.
+[sea]
+level = -0.2
+
+# El molino, el horno de vidrio, Randa, Pina, Cura y Sant Honorat.
+[[place]]
+icon = "monumento"
+at = [402.4, -182.4]
+
+[[place]]
+icon = "monumento"
+at = [-1548.9, -1092.7]
+
+[[place]]
+icon = "monumento"
+at = [1873.6, 3746.8]
+
+[[place]]
+icon = "monumento"
+at = [2782.8, -4335.3]
+
+[[place]]
+icon = "monumento"
+at = [2891.3, 3650.0]
+
+[[place]]
+icon = "monumento"
+at = [3068.0, 4533.0]

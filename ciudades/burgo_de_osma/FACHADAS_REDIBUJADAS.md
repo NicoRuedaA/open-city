@@ -2,7 +2,7 @@
 
 Los nombres de la primera columna son los que usan nuestros programas.
 
-**Qué son.** En Pucela, el juego web del que sale esta ciudad, estas fachadas llevan fotos de Wikimedia Commons con licencia CC BY-SA. Esas fotos **no están** en las ciudades para open-city, ni enteras ni a trozos. Aquí cada una es un dibujo propio, hecho por programa: la piedra, las puertas, las tallas y la suciedad salen de números al azar.
+**Qué son.** En el juego web del que sale esta ciudad, estas fachadas llevan fotos de Wikimedia Commons con licencia CC BY-SA. Esas fotos **no están** en las ciudades para open-city, ni enteras ni a trozos. Aquí cada una es un dibujo propio, hecho por programa: la piedra, las puertas, las tallas y la suciedad salen de números al azar.
 
 **Qué queda de las fotos.** Las medidas: alturas, anchos y vuelos se tomaron mirándolas. Las tratamos como datos del edificio, no como parte de la foto, pero **no lo ha visto nadie que sepa de leyes y no lo damos por resuelto**.
 

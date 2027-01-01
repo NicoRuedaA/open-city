@@ -194,7 +194,7 @@ Con `--facing`, `--front-offset`, `--size` y `--ref` se fijan la orientación, l
 
 ### 5.1 El municipio
 
-Lo escribe el programa de [`tools/ciudades/palma`](../../tools/ciudades/palma/LEEME.md), donde está cada paso con sus órdenes. Con los mismos datos sale siempre lo mismo.
+Lo escriben los programas de [`tools/ciudades/municipio`](../../tools/ciudades/municipio/LEEME.md), con los números de [`palma/datos.toml`](../../tools/ciudades/palma/datos.toml), donde está cada paso con sus órdenes. Con los mismos datos sale siempre lo mismo.
 
 1. **Bajar los datos** del Catastro y del IGN: 2,7 GB.
 2. **Pasarlos a las medidas del juego.** Se giran 41,5° y se mueven para que la Plaça d'Espanya caiga donde ya estaba. La diferencia con la plaza dibujada, de hasta 22 m, se reparte en los 220 m de alrededor.
@@ -433,6 +433,7 @@ La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automá
 
 **Pendiente en el municipio**
 
+- **Rehacerlo con las fincas bien repartidas.** Los programas tomaban por finca del campo toda parcela cuya referencia empieza por «07», y hay urbanas que también empiezan así: 763 de 45.348 (y 29 al revés). Ya está corregido en `marco.rustica`, pero las teselas de Palma son todavía las de antes. Al rehacerlas cambiarán el suelo y las tapias de esas parcelas.
 - **Fluidez con calidad alta, en marcha.** A 1920 × 1080, en una RTX 4060 y a 20 m/s, tres de los siete sitios no llegan a 60 fps en el segundo más lento. Ningún fotograma pasa de 33 ms. Se midió en una pantalla invisible, que obliga al procesador y a la gráfica a esperarse; en un monitor no se ha medido.
 
   | Sitio | Quieto, alta | En marcha, alta | En marcha, media |

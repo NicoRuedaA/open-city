@@ -595,6 +595,7 @@ dependencies = [
  "png",
  "serde_json",
  "xatlas-rs-v2",
+ "zune-jpeg",
 ]
 
 [[package]]

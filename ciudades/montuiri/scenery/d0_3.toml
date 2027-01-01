@@ -1,0 +1,13 @@
+# Lo escribe tools/ciudades/montuiri/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Molí del terrat"
+
+[[group.pieces]]
+kind = "model"
+file = "molinar_774.glb"
+at = [133.00, 774.00]
+yaw_deg = 0.00
+solid = [
+    { center = [0.00, 3.20, 0.00], size = [4.10, 10.40, 4.10] },
+]

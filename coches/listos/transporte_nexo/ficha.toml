@@ -5,9 +5,9 @@ etiquetas = ["monorrueda"]
 frecuencia = 4
 colores = ["#d3d9d4", "negro"]
 punta_kmh = 20
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Nexo · Transporte con manillar, Contemporáneo"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Nexo · Transporte con manillar, Contemporáneo"
 
 [montado]
 cadera = [0.0, 0.377, 0.031]

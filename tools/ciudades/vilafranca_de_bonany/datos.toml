@@ -1,0 +1,111 @@
+# Los números de Vilafranca de Bonany para los programas de tools/ciudades/municipio. Qué es cada cosa: su LEEME.md.
+
+name = "Vilafranca de Bonany"
+# Código del Catastro y carpeta en la que tiene sus ficheros, y código del término en el IGN.
+cadastre = "07065"
+cadastre_name = "VILAFRANCA DE BONANY"
+national_code = "34040707065"
+# Sistema de coordenadas oficial de la zona: ETRS89 / UTM 31N.
+epsg = 25831
+
+# El casco antiguo (E, N): donde al menos la mitad de las casas son de 1950 o antes, según el Catastro.
+old_town = [[507302, 4380336], [507342, 4380336], [507342, 4380256], [507302, 4380256], [507302, 4380216], [507342, 4380216], [507342, 4380136], [507302, 4380136], [507302, 4380096], [507342, 4380096], [507342, 4380056], [507302, 4380056], [507302, 4380016], [507182, 4380016], [507182, 4379936], [507222, 4379936], [507222, 4379896], [507302, 4379896], [507302, 4379856], [507342, 4379856], [507342, 4379816], [507382, 4379816], [507382, 4379696], [507422, 4379696], [507422, 4379656], [507462, 4379656], [507462, 4379696], [507502, 4379696], [507502, 4379656], [507582, 4379656], [507582, 4379616], [507662, 4379616], [507662, 4379536], [507702, 4379536], [507702, 4379576], [507782, 4379576], [507782, 4379656], [507742, 4379656], [507742, 4379736], [507782, 4379736], [507782, 4379816], [507862, 4379816], [507862, 4379856], [507902, 4379856], [507902, 4379936], [507942, 4379936], [507942, 4380016], [507982, 4380016], [507982, 4380056], [507862, 4380056], [507862, 4380096], [507822, 4380096], [507822, 4380136], [507662, 4380136], [507662, 4380176], [507702, 4380176], [507702, 4380256], [507662, 4380256], [507662, 4380296], [507582, 4380296], [507582, 4380256], [507542, 4380256], [507542, 4380216], [507622, 4380216], [507622, 4380136], [507582, 4380136], [507582, 4380096], [507542, 4380096], [507542, 4380056], [507422, 4380056], [507422, 4380096], [507462, 4380096], [507462, 4380216], [507422, 4380216], [507422, 4380256], [507382, 4380256], [507382, 4380456], [507302, 4380456]]
+
+# Las casas llevan portal y ventanas en el bajo. Los muros, vistos en las fotos de la calle: revocos crema,
+# ocre y blanco entre casas de marès y de piedra sin labrar.
+village = true
+village_walls.old = ["crema", "crema", "ocre", "ocre", "sillar", "sillar", "mamposteria", "mamposteria", "blanco", "rosa"]
+village_walls.new = ["crema", "crema", "crema", "blanco", "blanco", "blanco", "ocre", "ocre", "sillar"]
+
+# Tiendas: donde constan y en la mitad de las casas de estos círculos [este, norte, radio]: la plaza de las palmeras, la carretera y la plaça Major.
+shopping = [[507540, 4379955, 45], [507470, 4379945, 30], [507625, 4379950, 30], [507620, 4379855, 34]]
+
+# Los huertos y corrales son de tierra y hierba seca, no de césped.
+dry_gardens = true
+# Cada finca, del color que tiene en la foto aérea.
+field_colours = true
+
+# Plazas de losas de piedra (E, N): sin asfalto ni coches. Medidas en la foto aérea del IGN.
+squares = [
+    # La plaza de las palmeras
+    [[507530.3, 4379972.1], [507534.3, 4379975.7], [507551.6, 4379976.1], [507552.8, 4379971.1], [507552.4, 4379965.7], [507549.0, 4379962.7], [507548.4, 4379955.7], [507548.4, 4379949.5], [507540.9, 4379949.3], [507541.2, 4379955.3], [507535.8, 4379962.1], [507533.6, 4379966.7]],
+]
+
+# Suelos que el IGN da de otra manera. Códigos de `COBERTURA`, en municipio/superficies.py: 172 grava.
+land_cover = [
+    # El cementerio
+    { code = 172, outline = [[507359.5, 4379593.5], [507389.9, 4379593.6], [507396.7, 4379586.9], [507402.0, 4379566.7], [507412.0, 4379535.0], [507395.9, 4379513.0], [507373.8, 4379526.4], [507332.5, 4379555.5]] },
+    # El polideportivo
+    { code = 172, outline = [[507482.1, 4379644.3], [507530.3, 4379549.4], [507457.7, 4379513.9], [507444.7, 4379540.8], [507441.5, 4379539.7], [507430.8, 4379561.2], [507406.8, 4379550.2], [507400.6, 4379564.3], [507395.8, 4379592.8], [507408.4, 4379605.9], [507417.0, 4379601.1], [507419.0, 4379612.9]] },
+    # Las pistas
+    { code = 172, outline = [[507468.8, 4379658.1], [507476.0, 4379642.7], [507433.7, 4379623.0], [507426.5, 4379638.4]] },
+    # Las pistas de pádel
+    { code = 172, outline = [[507430.7, 4379560.9], [507440.8, 4379539.2], [507416.9, 4379528.0], [507406.8, 4379549.8]] },
+    # El pabellón
+    { code = 172, outline = [[507444.7, 4379541.2], [507464.6, 4379498.6], [507436.5, 4379485.5], [507416.6, 4379528.1]] },
+    # El parque
+    { code = 172, outline = [[507366.0, 4379704.9], [507375.8, 4379683.9], [507345.3, 4379669.7], [507335.3, 4379691.2]] },
+    # El parque
+    { code = 172, outline = [[507407.2, 4379685.4], [507422.2, 4379652.1], [507411.3, 4379647.0], [507398.7, 4379673.1], [507399.5, 4379681.8]] },
+    # El parque
+    { code = 172, outline = [[507373.5, 4379643.3], [507382.4, 4379624.3], [507372.1, 4379619.4], [507363.2, 4379638.5]] },
+    # La plaza de Sant Martí
+    { code = 172, outline = [[507584.3, 4378670.4], [507607.0, 4378686.6], [507625.7, 4378660.2], [507618.7, 4378652.1], [507604.3, 4378649.1]] },
+]
+
+# Edificios con modelo propio: los programas del municipio les preparan el sitio y no los levantan.
+own_models = [
+    "7500925ED0870S",  # la iglesia de Santa Bàrbara
+    "7600410ED0870S",  # el edificio de la plaza de las palmeras
+    "7698430ED0779N",  # el Molí Nou
+    "07065A00500345",  # las casas de Sant Martí
+    "7597402ED0779N",  # el cementerio y sus nichos
+    "7597401ED0779N",  # los nichos nuevos y el pabellón
+    "7498501ED0779N",  # la pista cubierta del parque
+]
+own_programs = ["monumentos.py"]
+
+# Sitios con modelo propio que el Catastro no da por edificio: ni árboles, ni mobiliario, ni paredes.
+own_sites = [
+    # El jardín y la escalinata de la iglesia
+    [[507475.2, 4379811.0], [507509.8, 4379826.9], [507520.5, 4379803.4], [507485.9, 4379787.6]],
+    # La plaza de las palmeras
+    [[507530.3, 4379972.1], [507534.3, 4379975.7], [507551.6, 4379976.1], [507552.8, 4379971.1], [507552.4, 4379965.7], [507549.0, 4379962.7], [507548.4, 4379955.7], [507548.4, 4379949.5], [507540.9, 4379949.3], [507541.2, 4379955.3], [507535.8, 4379962.1], [507533.6, 4379966.7]],
+    # El cementerio
+    [[507359.5, 4379593.5], [507389.9, 4379593.6], [507396.7, 4379586.9], [507402.0, 4379566.7], [507412.0, 4379535.0], [507395.9, 4379513.0], [507373.8, 4379526.4], [507332.5, 4379555.5]],
+    # El polideportivo
+    [[507482.1, 4379644.3], [507530.3, 4379549.4], [507457.7, 4379513.9], [507444.7, 4379540.8], [507441.5, 4379539.7], [507430.8, 4379561.2], [507406.8, 4379550.2], [507400.6, 4379564.3], [507395.8, 4379592.8], [507408.4, 4379605.9], [507417.0, 4379601.1], [507419.0, 4379612.9]],
+    # Las pistas
+    [[507468.8, 4379658.1], [507476.0, 4379642.7], [507433.7, 4379623.0], [507426.5, 4379638.4]],
+    # Las de pádel
+    [[507430.7, 4379560.9], [507440.8, 4379539.2], [507416.9, 4379528.0], [507406.8, 4379549.8]],
+    # El parque
+    [[507366.0, 4379704.9], [507375.8, 4379683.9], [507345.3, 4379669.7], [507335.3, 4379691.2]],
+    # El parque
+    [[507407.2, 4379685.4], [507422.2, 4379652.1], [507411.3, 4379647.0], [507398.7, 4379673.1], [507399.5, 4379681.8]],
+    # El parque
+    [[507373.5, 4379643.3], [507382.4, 4379624.3], [507372.1, 4379619.4], [507363.2, 4379638.5]],
+    # El pabellón
+    [[507444.7, 4379541.2], [507464.6, 4379498.6], [507436.5, 4379485.5], [507416.6, 4379528.1]],
+    # El arriate de Sant Martí
+    [[507596.5, 4378668.6], [507600.5, 4378671.6], [507610.4, 4378657.7], [507606.4, 4378654.8]],
+    # El aljibe del corral
+    [[507578.3, 4378639.4], [507582.7, 4378642.5], [507585.8, 4378638.2], [507581.4, 4378635.0]],
+    # El Pou de Viguet
+    [[507659.6, 4379391.4], [507659.6, 4379386.6], [507656.5, 4379386.6], [507656.5, 4379391.4]],
+]
+
+# Toda Mallorca, para que se vean la sierra de Tramuntana, Randa y el mar donde están: longitud y latitud.
+horizon = [2.25, 39.08, 3.55, 40.02]
+
+# Zonas que se bajan: longitud y latitud, de suroeste a noreste. Cada lado, múltiplo de 0,06 grados.
+[areas]
+vilafranca = [3.06, 39.50, 3.18, 39.62]
+
+# El punto real (E, N) que cae en el punto (x, z) del juego: el centro de la parroquia, en el centro del distrito 0, 0.
+# Sin girar: el norte del juego es el de verdad.
+[frame]
+real = [507470.0, 4379808.0]
+game = [128.0, 128.0]
+# Teselas que cubre la rejilla de alturas: x0, z0, x1, z1 (sin incluir las últimas).
+tiles = [-4, -7, 26, 19]

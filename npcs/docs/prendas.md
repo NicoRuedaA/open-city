@@ -61,6 +61,8 @@ guarda: ahí va todo lo que lleve marcas o logotipos de verdad.
 | `hand` | Bolso o bolsa en la mano izquierda | De una pieza, colgado de la mano |
 | `back` | Mochila | De una pieza, con correas a medida |
 | `waist` | Riñonera | De una pieza, con cinturón a medida |
+| `belt` | Cinturón con lo que cuelgue de él | Se ciñe a la cintura; lo que cuelga no se deforma |
+| `head` | Gorra | Va donde el generador pondría la suya, que ya aplasta el pelo |
 
 Dos prendas del mismo sitio no van juntas. Lo que queda debajo se ajusta, y lo
 que nadie puede ver se quita.
@@ -68,8 +70,12 @@ que nadie puede ver se quita.
 - `brand`: la marca, si la tiene. Es solo una nota: lo que la tenga va en
   `garments-local/`.
 - `[wearer]`: `sex` (`feminine`, `masculine` o `any`) y `ages = [25, 60]`. Los
-  menores no llevan ninguna, diga lo que diga la ficha, y tampoco quien va con
-  el uniforme de un oficio.
+  menores no llevan ninguna, diga lo que diga la ficha. Con `trade = "police"`
+  es de un uniforme: solo la lleva quien tiene ese oficio, que no lleva otras.
+- `uniform = "guardia-civil"`, también en `[wearer]`: el nombre del uniforme, el
+  mismo en todas sus prendas. Con él se piden juntas (`--wear guardia-civil`), y
+  quien use a la persona sabe cómo va vestida. Minúsculas y guiones. Se inventa
+  aquí: para uno nuevo no hay que avisar a nadie.
 - `[with]`: con qué va. `tops` y `bottoms` son listas de la ropa del generador
   (`t-shirt`, `shirt`, `sweatshirt`…; `jeans`, `chinos`, `skirt`…). Si la persona
   lleva otra cosa, se le pone la primera de la lista.
@@ -86,6 +92,7 @@ Casi nunca hacen falta. Las distancias van en metros.
 | `sleeve` | Hasta dónde llega la manga por el brazo (la muñeca está en 0.49) |
 | `cuff` | Centro del puño izquierdo en el modelo, `[hacia el lado, altura]`, si las mangas cuelgan rectas |
 | `waist`, `hem` | Altura de la cintura y del bajo de un pantalón |
+| `tuck` | Altura a la que una camiseta se mete por dentro del pantalón |
 | `heel` | Altura del tacón: el pie se inclina de verdad |
 | `strap` | Un sitio del modelo, `[lado, altura, delante]`, con el color de las correas |
 
@@ -108,7 +115,30 @@ Casi nunca hacen falta. Las distancias van en metros.
 deportiva usa `split` y `colors`, y el vestido flamenco sale de quitarle la
 mujer a un modelo entero.
 
+## Sacar la ropa de una persona ya hecha
+
+Si el original es un `.glb` con alguien vestido, la ficha dice de qué materiales
+es la prenda, y el guion se queda solo con eso:
+
+```toml
+[model]
+file = "Policia_Bruno_LOD0"
+take = [{ material = ["pique", "canale"] }, { material = "pino", to = ["-", 1.72, "-"] }]
+painted = [{ material = "bordado", from = ["-", 1.3, "-"], to = ["-", 1.72, "-"] }]
+```
+
+- `take`: lo que se coge, por material (`material`) o por objeto (`node`), y si
+  hace falta por caja (`from`, `to`), con las medidas de la persona.
+- `painted`: letreros, bordados y costuras. Pasan al dibujo y no gastan triángulos.
+- La ropa recuerda cuánto sigue cada punto al brazo: no hacen falta `split` ni
+  adivinar dónde empieza la manga.
+
+`guardia-civil-*` es el ejemplo: un uniforme entero, de siete prendas.
+
 ## Lo que aún no va bien
+
+- Al correr o poner los brazos en jarras, a algunos cuerpos les asoma la piel
+  por detrás de la manga del polo de la Guardia Civil.
 
 - El abrigo de lana (`wool-coat`) se abre por la espalda, junto a las mangas:
   en su modelo son una sola pieza muy arrugada.

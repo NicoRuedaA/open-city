@@ -279,6 +279,13 @@ impl Donor {
 }
 
 impl Skeleton {
+    /// Los huesos en su orden, sin «Bip01», con los dos de la tela que cuelga ([`Self::add_drapes`]) al final.
+    pub fn names() -> Vec<String> {
+        let own = specs().into_iter().map(|spec| spec.name);
+        own.chain(["Drape Front", "Drape Back"].map(String::from))
+            .collect()
+    }
+
     /// `to_game` lleva un punto del generador a metros sobre el suelo del juego.
     pub fn fit(donor: &Donor, rig: &Rig, to_game: &dyn Fn(DVec3) -> DVec3) -> Self {
         let specs = specs();
@@ -317,6 +324,67 @@ impl Skeleton {
                 }
             })
             .collect();
+        Self::moving(donor, bones)
+    }
+
+    /// El mismo esqueleto dentro de un modelo hecho por otra persona, del que solo se sabe dónde tiene cada
+    /// hueso. Los huesos apuntan entre sí como en el modelo de origen, y así valen sus animaciones.
+    pub fn stand(donor: &Donor, place: &dyn Fn(&str) -> DVec3) -> Self {
+        let specs = specs();
+        let places: Vec<DVec3> = specs.iter().map(|spec| place(&spec.name)).collect();
+        let find = |name: &str| specs.iter().position(|spec| spec.name == name).unwrap();
+        // Hacia dónde van los dedos y hacia dónde mira la palma.
+        let hand = |places: &[DVec3], side: &str| {
+            let at = |part: &str| places[find(&format!("{side} {part}"))];
+            let along = (at("Finger2") - at("Hand")).normalize();
+            let across = at("Finger1") - at("Finger4");
+            let across = (across - along * along.dot(across)).normalize();
+            DQuat::from_mat3(&glam::DMat3::from_cols(along, across, along.cross(across)))
+        };
+        let mut swings: Vec<DQuat> = Vec::new();
+        for (k, spec) in specs.iter().enumerate() {
+            let next = |to: usize| specs.iter().position(|spec| spec.joint == to);
+            let finger = spec.name.contains("Finger");
+            let swing = match spec.fit {
+                Fit::Own => DQuat::IDENTITY,
+                Fit::Towards(_) if spec.name.ends_with("Hand") => {
+                    let side = &spec.name[..1];
+                    hand(&places, side) * hand(&donor.places, side).inverse()
+                }
+                Fit::Towards(to) | Fit::Level(to) => {
+                    let before = match finger {
+                        true => swings[spec.parent.unwrap()],
+                        false => DQuat::IDENTITY,
+                    };
+                    match next(to) {
+                        Some(next) => {
+                            let flat = |v: DVec3| match spec.fit {
+                                Fit::Level(_) => DVec3::new(v.x, 0.0, v.z).normalize(),
+                                _ => v.normalize(),
+                            };
+                            let from = before * flat(donor.places[next] - donor.places[k]);
+                            DQuat::from_rotation_arc(from, flat(places[next] - places[k])) * before
+                        }
+                        None => before,
+                    }
+                }
+            };
+            swings.push(swing);
+        }
+        let bones = (specs.iter().enumerate())
+            .map(|(k, spec)| Bone {
+                name: format!("Bip01 {}", spec.name),
+                parent: spec.parent,
+                turn: (swings[k] * donor.turns[k]).normalize(),
+                place: places[k],
+            })
+            .collect();
+        Self::moving(donor, bones)
+    }
+
+    /// Con las animaciones del modelo de origen, a su talla.
+    fn moving(donor: &Donor, bones: Vec<Bone>) -> Self {
+        let specs = specs();
         let leg = |place: &dyn Fn(&str) -> DVec3| {
             let [hip, knee, ankle] = ["R Thigh", "R Calf", "R Foot"].map(place);
             hip.distance(knee) + knee.distance(ankle) + ankle.y

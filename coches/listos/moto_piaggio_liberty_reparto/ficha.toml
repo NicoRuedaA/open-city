@@ -1,0 +1,16 @@
+# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
+nombre = "Piaggio Liberty de reparto"
+conduce_como = "patinete"
+etiquetas = ["moto", "scooter", "trabajo", "reparto"]
+frecuencia = 3
+colores = ["#f0f0eb", "rojo", "verde"]
+punta_kmh = 90
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Piaggio Liberty Delivery 125 i-get CBS"
+
+[montado]
+cadera = [0.0, 0.114, 0.137]
+pies = [[-0.135, -0.401, -0.228], [0.135, -0.401, -0.228]]
+sentado = true
+manos = [[-0.29, 0.28, -0.374], [0.29, 0.28, -0.375]]

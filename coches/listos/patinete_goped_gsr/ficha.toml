@@ -5,9 +5,9 @@ etiquetas = ["gasolina"]
 frecuencia = 2
 colores = ["#155398"]
 punta_kmh = 40
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Go-Ped GSR Cruiser, Años 2010"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Go-Ped GSR Cruiser, Años 2010"
 
 [montado]
 cadera = [0.0, 0.329, 0.047]

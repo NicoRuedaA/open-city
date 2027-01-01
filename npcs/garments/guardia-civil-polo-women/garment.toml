@@ -1,0 +1,23 @@
+name = "Guardia Civil polo, women"
+kind = "top"
+
+[wearer]
+sex = "feminine"
+trade = "police"
+uniform = "guardia-civil"
+
+[fit]
+tuck = 1.0
+cuff = [0.215, 0.212]
+sleeve = 0.18
+
+[model]
+file = "Policia_Vera_LOD0"
+triangles = 5000
+texture = 1024
+reach = 0.012
+take = [
+    { material = ["pique", "canale", "vivo"], from = ["-", 1.04, "-"] },
+    { material = ["pino", "boton"], from = ["-", 1.18, "-"], to = ["-", 1.55, "-"] },
+]
+painted = [{ material = ["bordado", "hilo"], from = ["-", 1.18, "-"], to = ["-", 1.55, "-"] }]

@@ -275,7 +275,7 @@ impl Work {
             }
             return false;
         }
-        if let Some(p) = zone.pieces().nth(next) {
+        if let Some((p, floor)) = zone.placed().nth(next) {
             let skip = stands_in(p) || always(p);
             // Lo que cae en la calzada no se pone; `city_tools validate` dice dónde está.
             if let Some((name, at, margin)) = p.rooted()
@@ -283,9 +283,10 @@ impl Work {
             {
                 warn!("«{name}» en ({:.1}, {:.1}) cae en {road}: no se pone", at[0], at[1]);
             } else if !skip {
-                kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| match p.stands_on() {
-                    Some(at) => b.rigidly(at, |b| place(b, p)),
-                    None => place(b, p),
+                kit.with(commands, meshes, materials, assets, city, Some(self), raised, |b| match (floor, p.stands_on()) {
+                    (Some(y), _) => b.at_height(y, |b| place(b, p)),
+                    (None, Some(at)) => b.rigidly(at, |b| place(b, p)),
+                    (None, None) => place(b, p),
                 });
             }
             return false;

@@ -13,7 +13,7 @@
 format = 1
 name = "Prueba de puentes"
 description = "Un río, un puente de orilla a orilla y un paso elevado sobre una calle."
-authors = ["javierabad01 (Pucela)"]
+authors = ["javierabad01"]
 license = "CC0-1.0"
 provenance = "Inventada para probar el motor"
 

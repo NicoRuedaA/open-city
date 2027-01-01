@@ -26,7 +26,7 @@ pub fn parse(id: &str, text: &str) -> Result<Garment, String> {
         })?;
 
     let wearer = part(&table, "wearer")?;
-    only(&wearer, &["sex", "ages"])?;
+    only(&wearer, &["sex", "ages", "trade", "uniform"])?;
     let presentation = match text_of(&wearer, "sex")? {
         None | Some("any") => None,
         Some("feminine") => Some(Presentation::Feminine),
@@ -44,6 +44,20 @@ pub fn parse(id: &str, text: &str) -> Result<Garment, String> {
         return Err("no adult has these ages".into());
     }
 
+    let trade = match text_of(&wearer, "trade")? {
+        None => 0,
+        Some(trade) => {
+            let all = Extra::Trade.names();
+            let found = all.iter().position(|own| *own == trade);
+            found.ok_or_else(|| format!("unknown trade {trade}: use {}", all.join(", ")))? as u8
+        }
+    };
+
+    let uniform = text_of(&wearer, "uniform")?.map(str::to_owned);
+    if uniform.is_some() && trade == 0 {
+        return Err("a uniform needs a trade".into());
+    }
+
     let with = part(&table, "with")?;
     only(&with, &["tops", "bottoms"])?;
     Ok(Garment {
@@ -52,6 +66,8 @@ pub fn parse(id: &str, text: &str) -> Result<Garment, String> {
         kind,
         presentation,
         ages,
+        trade,
+        uniform,
         tops: options(&with, "tops", Extra::StreetTop)?,
         bottoms: options(&with, "bottoms", Extra::StreetBottom)?,
         fit: Fit {
@@ -59,6 +75,7 @@ pub fn parse(id: &str, text: &str) -> Result<Garment, String> {
             ..fit(kind, &part(&table, "fit")?)?
         },
         shape: Mesh::default(),
+        arms: None,
         sheet: Arc::new(Sheet::plain([128; 3])),
     })
 }
@@ -93,6 +110,7 @@ fn fit(kind: GarmentKind, table: &Table) -> Result<Fit, String> {
             "deep" => &mut fit.deep,
             "sleeve" => &mut fit.sleeve,
             "room" => &mut fit.room,
+            "tuck" => &mut fit.tuck,
             "waist" => &mut fit.waist,
             "hem" => &mut fit.hem,
             "heel" => &mut fit.heel,

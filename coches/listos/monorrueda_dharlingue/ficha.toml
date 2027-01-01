@@ -5,9 +5,9 @@ etiquetas = ["monorrueda", "historico", "gasolina"]
 frecuencia = 1
 colores = ["#8c4c1d"]
 punta_kmh = 45
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Monorrueda D’Harlingue 1917, 1917"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Monorrueda D’Harlingue 1917, 1917"
 
 [montado]
 cadera = [0.0, 0.439, 0.592]

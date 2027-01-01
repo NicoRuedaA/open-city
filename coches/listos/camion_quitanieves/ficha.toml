@@ -5,9 +5,9 @@ etiquetas = ["trabajo"]
 frecuencia = 0
 colores = ["#ee6815"]
 punta_kmh = 90
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Iveco Eurocargo 4×4 quitanieves, 2021"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Iveco Eurocargo 4×4 quitanieves, 2021"
 
 [conductor]
 cadera = [-0.623, 0.902, -1.979]

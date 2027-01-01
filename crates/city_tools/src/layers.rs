@@ -6,21 +6,21 @@ use std::path::Path;
 /// Crates internos permitidos por crate (documento 02 §3). `None` = todos.
 pub fn allowed(krate: &str) -> Option<Option<&'static [&'static str]>> {
     Some(Some(match krate {
-        "city_types" | "car_files" | "city_feel" | "city_crosshair" => &[],
+        "city_types" | "car_files" | "city_feel" | "city_crosshair" | "city_moves" => &[],
         "car_driving" => &["car_files"],
-        // Del dibujo del juego solo usa las bocanadas de humo.
-        "car_effects" => &["car_driving", "city_render"],
+        // Lo de `coches/` no usa nada del juego: car-editor funciona sin él.
+        "car_effects" => &["car_driving"],
         "car-editor" => &["car_files", "car_driving", "car_effects"],
         "city_proto" => &["city_types", "car_files"],
         "city_procgen" => &["city_types", "city_proto"],
         "city_sim" => &["city_types", "city_proto"],
         "city_stream" => &["city_types", "city_proto", "city_procgen", "city_sim"],
         "city_physics" => &["city_types", "city_proto", "city_sim", "city_stream", "car_driving"],
-        "city_render" => &["city_types", "city_proto", "city_sim", "city_stream", "car_files"],
+        "city_render" => &["city_types", "city_proto", "city_sim", "city_stream", "car_files", "car_effects"],
         "city_net" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics"],
         "city_tools" => &["city_types", "city_proto", "city_procgen", "city_sim"],
         // Lo del protagonista, sin ciudad: ni misiones, ni policía, ni tráfico por su cuenta.
-        "gameplay" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics", "city_render", "car_effects", "city_feel", "city_crosshair"],
+        "gameplay" => &["city_types", "city_proto", "city_sim", "city_stream", "city_physics", "city_render", "car_effects", "city_feel", "city_crosshair", "city_moves"],
         "gameplay_lab" => &["gameplay", "city_types", "city_proto", "city_stream", "city_physics", "city_render", "car_files"],
         "city_app" => return Some(None),
         _ => return None,

@@ -4,9 +4,9 @@ conduce_como = "deportivo"
 etiquetas = ["viejo", "historico", "lujo", "rapido"]
 frecuencia = 1
 colores = ["#125844"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Ferrari 275 GTB Scaglietti de morro corto, 1965"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Ferrari 275 GTB Scaglietti de morro corto, 1965"
 
 [conductor]
 cadera = [-0.28, -0.293, 0.486]

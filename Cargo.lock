@@ -2410,7 +2410,6 @@ dependencies = [
  "avian3d",
  "bevy",
  "car_driving",
- "city_render",
 ]
 
 [[package]]
@@ -2499,6 +2498,7 @@ name = "city_app"
 version = "0.1.0"
 dependencies = [
  "avian3d",
+ "base64",
  "bevy",
  "car_effects",
  "car_files",
@@ -2512,12 +2512,14 @@ dependencies = [
  "city_stream",
  "city_types",
  "gameplay",
+ "httparse",
  "image",
  "rand_chacha",
  "rodio",
  "ruzstd",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "ureq",
  "webbrowser",
 ]
@@ -2531,6 +2533,15 @@ name = "city_feel"
 version = "0.1.0"
 dependencies = [
  "glam 0.33.12",
+]
+
+[[package]]
+name = "city_moves"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "glam 0.33.12",
+ "serde_json",
 ]
 
 [[package]]
@@ -2577,6 +2588,7 @@ name = "city_render"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "car_effects",
  "car_files",
  "city_proto",
  "city_sim",
@@ -3533,15 +3545,18 @@ dependencies = [
  "car_effects",
  "city_crosshair",
  "city_feel",
+ "city_moves",
  "city_physics",
  "city_proto",
  "city_render",
  "city_sim",
  "city_stream",
  "city_types",
+ "getrandom 0.4.4",
  "rodio",
  "serde",
  "serde_json",
+ "subtle",
 ]
 
 [[package]]
