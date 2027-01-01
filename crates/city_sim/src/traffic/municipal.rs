@@ -402,10 +402,9 @@ mod tests {
     }
 
     fn graph(roads: &Roads) -> LaneGraph {
-        let mut g = LaneGraph { lanes: Vec::new(), intersections: Vec::new(), conflicts: Vec::new(), bus_stops: Vec::new() };
+        let mut g = LaneGraph { lanes: Vec::new(), intersections: Vec::new(), conflicts: Vec::new(), bus_stops: Vec::new(), laps: Vec::new() };
         join(&mut g, roads, Vec::new());
-        link_back(&mut g.lanes);
-        g.conflicts = compute_conflicts(&mut g.lanes);
+        g.settle();
         g
     }
 
