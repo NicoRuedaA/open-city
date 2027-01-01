@@ -131,3 +131,7 @@ En Linux, lo que prepara la tarjeta gráfica NVIDIA se guarda en `~/.cache/open-
 | `OC_PRUEBA=distritos` | En una ciudad que se carga por partes: la cruza a pie, a 100 km/h y con la cámara libre, y mide fotogramas, memoria y entidades (unos cuatro minutos). Resultado en `logs/distritos.txt`. Una ciudad donde probarlo: `tools/ciudades/prueba_grande/genera.py` |
 | `OC_DATA=<carpeta>` | Otra carpeta con los números del motor (por defecto, [`data/`](../data/LEEME.md)), para probar sin tocar los del proyecto |
 | `OC_PRUEBA=menus OC_PANTALLA=inicio` | Recorre los menús con pulsaciones y clics. Resultado en `logs/menus.txt`. Con `OC_PRUEBA_CASOS=ciudad`, Palma abierta y `OC_SAVES` en una carpeta vacía, cambia de ciudad y sigue en la otra |
+| `OC_BENCH=1` | Escenario `interiores` del [benchmark](BENCHMARK.md): mide una parcela piloto. Solo en ciudades con parcelas |
+| `OC_BENCH=tour` con `OC_BENCH_TOUR="x,y,z;lx,ly,lz\|…"` y `OC_BENCH_SECS=12` | Escenario `ciudad` del [benchmark](BENCHMARK.md): recorrido fijo de cámara por la ciudad entera, durante esos segundos. Las paradas salen de `tools/comparar/vistas.json` |
+| `OC_BENCH_JSON=<ruta>`, `OC_BENCH_TAG=<nombre>`, `OC_BENCH_RES=1920x1080` | Cómo escribe el [benchmark](BENCHMARK.md): dónde van sus números, la etiqueta de la corrida y la resolución |
+| `OC_ROCKETBOX_BENCH=30` | Escenario `multitud` del [benchmark](BENCHMARK.md): 30 peatones animados en rejilla |

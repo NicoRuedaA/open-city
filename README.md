@@ -60,6 +60,7 @@ Para jugar basta con el primero. Todos se escriben en una consola abierta en la 
 | Pasar las pruebas | `cargo test --workspace` |
 | Pasar las pruebas de aceptación, más lentas | `tools/tests-manuales.sh` |
 | Jugar viendo la velocidad, con un resumen al salir | `tools/rendimiento.sh` |
+| Medir el rendimiento en cualquier ordenador y comparar commits | `python3 tools/benchmark.py` ([guía](docs/BENCHMARK.md)) |
 | Rehacer `CREDITS.md` | `cargo run -p city_tools -- credits` |
 | Rehacer la gente del juego | `npcs/fabrica.sh` |
 | Comparar dos versiones del juego en las mismas vistas | `python3 tools/comparar/comparar.py` (los pasos, al principio del fichero) |

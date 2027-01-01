@@ -25,7 +25,8 @@
 //! Variables: `OC_ROCKETBOX=0` apaga solo la gente de paseo;
 //! `OC_ROCKETBOX_POSE=1` congela fase (capturas deterministas);
 //! `OC_ROCKETBOX_BENCH=40|100` rejilla en la plaza a 1080p sin vsync con
-//! LOD0 forzado, mide 10 s tras calentamiento y sale;
+//! LOD0 forzado, mide 10 s tras calentamiento y sale (con `OC_BENCH_JSON`,
+//! también en JSON: `crate::bench`);
 //! `OC_PLAYER_IDENTITY=<Id>` identidad del jugador: cualquier carpeta de
 //! `assets/rocketbox` o de `assets/npcs`, menos la del niño del combate de aura
 //! (`crate::aura`), que solo sale ahí.
@@ -35,6 +36,7 @@ use gameplay::figures::{Figures, FiguresMoved, FiguresPlaced, FiguresPlugin, Fig
 pub use gameplay::persons::{RocketboxPed};
 use bevy::prelude::*;
 use city_proto::city::WalkRoute;
+use crate::bench;
 use crate::player::MainCamera;
 use city_stream::{Districts, OfDistrict};
 
@@ -422,78 +424,28 @@ fn walk_crowd(time: Res<Time>, routes: Res<CrowdRoutes>, mut peds: Query<(&mut R
     }
 }
 
-#[derive(Default)]
-enum BenchPhase {
-    #[default]
-    Waiting,
-    Warmup(u32),
-    Measuring { start: f64, samples: Vec<f64> },
-    Done,
-}
-
 /// Bench OC_ROCKETBOX_BENCH=N: cámara fija al sur de la rejilla, espera a que
 /// todos animen, calienta 120 fotogramas, mide 10 s y sale con estadísticas.
-#[allow(clippy::too_many_arguments)]
 fn bench_drive(
-    mut phase: Local<BenchPhase>,
+    mut phase: Local<bench::Phase>,
     time: Res<Time<Real>>,
     peds: Query<&RocketboxAvatar, With<RocketboxPed>>,
     mut cam: Query<(&mut MainCamera, &mut Transform)>,
     mut mode: ResMut<crate::player::CameraMode>,
-    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
-    windows: Query<&Window>,
-    mut exit: MessageWriter<AppExit>,
+    mut out: bench::Reporter,
 ) {
     let Some(count) = bench_count() else { return };
-    if let Ok((mut c, mut tf)) = cam.single_mut() {
-        *mode = crate::player::CameraMode::Fly;
-        *tf = Transform::from_xyz(375.0, 2.4, 178.0).looking_at(Vec3::new(375.0, 1.1, 163.0), Vec3::Y);
-        let (yaw, pitch, _) = tf.rotation.to_euler(EulerRot::YXZ);
-        (c.yaw, c.pitch) = (yaw, pitch);
-    }
-    match &mut *phase {
-        BenchPhase::Waiting => {
-            if peds.iter().count() == count && peds.iter().all(|p| p.configured) {
-                *phase = BenchPhase::Warmup(0);
-            }
-        }
-        BenchPhase::Warmup(n) => {
-            *n += 1;
-            if *n >= 120 {
-                *phase = BenchPhase::Measuring { start: time.elapsed_secs_f64(), samples: Vec::with_capacity(4096) };
-            }
-        }
-        BenchPhase::Measuring { start, samples } => {
-            samples.push(time.delta_secs_f64() * 1000.0);
-            if time.elapsed_secs_f64() - *start >= 10.0 {
-                let (w, h) = windows.single().map(|win| (win.physical_width(), win.physical_height())).unwrap_or((0, 0));
-                let gpu = adapter.as_ref().map(|a| format!("{} ({:?})", a.name, a.backend)).unwrap_or_else(|| "desconocida".into());
-                report_bench(count, samples, w, h, &gpu);
-                *phase = BenchPhase::Done;
-                exit.write(AppExit::Success);
-            }
-        }
-        BenchPhase::Done => {}
-    }
-}
-
-fn report_bench(count: usize, samples: &[f64], w: u32, h: u32, gpu: &str) {
-    let Some(s) = crate::bench::FrameStats::from_ms(samples) else { return };
-    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let dir = std::path::PathBuf::from("bench");
-    let _ = std::fs::create_dir_all(&dir);
-    let base = dir.join(format!("rocketbox_{count}_{w}x{h}_{ts}"));
-    let csv: String = std::iter::once("frame,ms\n".to_string()).chain(samples.iter().enumerate().map(|(i, ms)| format!("{i},{ms:.4}\n"))).collect();
-    let fps = 1000.0 / s.mean_ms;
-    let txt = format!(
-        "Bench Rocketbox fase 2: {count} peatones LOD0 caminando en rejilla en la plaza (marcha en sitio, mezcla idle/walk, sombras activas, sin vsync)\n\
-         GPU: {gpu}\nResolución: {w} × {h}\nIdentidades residentes: {} (texturas KTX2/BC7 compartidas por instancia)\n\
-         Fotogramas: {} en 10 s\nMedia: {:.2} ms ({fps:.1} FPS)\np50: {:.2} ms\np99: {:.2} ms\nMáximo: {:.2} ms\nFotogramas > 33.3 ms: {}\n",
-        cast().identities.len(), s.frames, s.mean_ms, s.p50_ms, s.p99_ms, s.max_ms, s.over_max
-    );
-    let _ = std::fs::write(base.with_extension("csv"), csv);
-    let _ = std::fs::write(base.with_extension("txt"), &txt);
-    println!("{txt}Archivos: {}.csv / .txt", base.display());
+    bench::aim(&mut mode, &mut cam, Vec3::new(375.0, 2.4, 178.0), Vec3::new(375.0, 1.1, 163.0));
+    let loaded = (peds.iter().count() == count && peds.iter().all(|p| p.configured)).then(bench::since_launch_ms);
+    let Some(run) = phase.step(loaded, 120, 10.0, &time, out.diagnostics()) else { return };
+    out.finish(&run, &format!("rocketbox_{count}"), &format!("rocketbox_{count}"), |s, gpu, [w, h]| {
+        format!(
+            "Bench Rocketbox fase 2: {count} peatones LOD0 caminando en rejilla en la plaza (marcha en sitio, mezcla idle/walk, sombras activas, sin vsync)\n\
+             GPU: {gpu}\nResolución: {w} × {h}\nIdentidades residentes: {} (texturas KTX2/BC7 compartidas por instancia)\n\
+             Fotogramas: {} en 10 s\nMedia: {:.2} ms ({:.1} FPS)\np50: {:.2} ms\np99: {:.2} ms\nMáximo: {:.2} ms\nFotogramas > 33.3 ms: {}\n",
+            cast().identities.len(), s.frames, s.mean_ms, s.fps_mean, s.p50_ms, s.p99_ms, s.max_ms, s.over_max
+        )
+    });
 }
 
 #[cfg(test)]
