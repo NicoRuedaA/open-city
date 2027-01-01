@@ -159,6 +159,23 @@ pub struct Pursuer {
     /// Lo que queda para que perderla cuente como tuyo (s).
     pub your_hit_s: f32,
     pub out: bool,
+    /// Segundos que lleva sin salir de un sitio, aunque maniobre, y cuál es ([`Self::held`]).
+    pub held_s: f32,
+    pub held_at: Vec3,
+}
+
+/// Una patrulla que no sale de este radio (m) está atascada: adelante y atrás no es avanzar.
+const HELD_M: f32 = 4.0;
+
+impl Pursuer {
+    /// Cuenta el tiempo que lleva sin avanzar, estando ahora en `at`.
+    pub fn held(&mut self, at: Vec3, dt: f32) {
+        if at.distance(self.held_at) > HELD_M {
+            (self.held_at, self.held_s) = (at, 0.0);
+        } else {
+            self.held_s += dt;
+        }
+    }
 }
 
 /// Agentes por coche (decisión 2.37; nivel N: N coches, 2N agentes, como en la decisión 2.35).

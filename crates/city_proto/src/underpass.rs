@@ -472,10 +472,13 @@ impl Tunnel {
         let (i, [from, to], off) = self.place([x, z], 0.0)?;
         let ([x0, z0, y0], [x1, z1, y1]) = (self.plan.axis[i], self.plan.axis[i + 1]);
         let (d, len) = (unit([x1 - x0, z1 - z0]), (x1 - x0).hypot(z1 - z0));
-        let floor = y0 + (y1 - y0) * from / (from + to).max(1e-6);
+        let road = y0 + (y1 - y0) * from / (from + to).max(1e-6);
+        // La acera de servicio va más alta que la calzada; la de un puente, no ([`crate::bridge`]).
+        let aside = !self.over && off.abs() > self.plan.half_width - self.plan.walkway;
+        let floor = if aside { road + WALKWAY_M } else { road };
         let rise = (y1 - y0) / len.max(1e-6);
         let room = (self.plan.half_width - self.plan.walkway - off.abs()).min(if self.plan.barrier { off.abs() - BARRIER_M[0] } else { f32::MAX });
-        Some(Dip { floor, slope: [d[0] * rise, d[1] * rise], ceiling: self.is_covered(i).then_some(floor + self.plan.clearance), room })
+        Some(Dip { floor, slope: [d[0] * rise, d[1] * rise], ceiling: self.is_covered(i).then_some(road + self.plan.clearance), room })
     }
 
     /// Fallos del propio paso y de cómo encaja en el suelo (`surface`: altura en cada punto).
@@ -635,8 +638,12 @@ pub(crate) mod tests {
         let t = Tunnel::new(bent());
         assert!(t.problems(|_, _| 0.0).is_empty(), "{:?}", t.problems(|_, _| 0.0));
         let dip = |x, z| t.dip(x, z);
-        let ramp = dip(15.0, 5.5).unwrap();
+        let ramp = dip(15.0, 4.5).unwrap();
         assert!((ramp.floor + 1.5).abs() < 1e-4 && ramp.ceiling.is_none() && (ramp.slope[0] + 0.1).abs() < 1e-5, "{ramp:?}");
+        // Por la acera se va más alto, y el techo está donde estaba.
+        assert!((dip(15.0, 5.5).unwrap().floor + 1.5 - WALKWAY_M).abs() < 1e-4);
+        let aside = dip(74.5, 25.0).unwrap();
+        assert!((aside.floor + 6.0 - WALKWAY_M).abs() < 1e-4 && aside.ceiling == Some(-1.0), "{aside:?}");
         assert!(dip(15.0, 6.5).is_none() && dip(-0.5, 0.0).is_none(), "fuera de los muros no hay nada");
         let deep = dip(80.0, 25.0).unwrap();
         assert_eq!((deep.floor, deep.ceiling), (-6.0, Some(-1.0)));
@@ -679,7 +686,8 @@ pub(crate) mod tests {
                         assert!(s < 6.0 || s > len - 6.0, "hueco en {p:?}");
                         continue;
                     };
-                    assert!(before.is_none_or(|b| (b - dip.floor).abs() < 0.08), "salto en {p:?}");
+                    // Solo el bordillo de la acera.
+                    assert!(before.is_none_or(|b| (b - dip.floor).abs() < 0.08 || ((b - dip.floor).abs() - WALKWAY_M).abs() < 0.08), "salto en {p:?}");
                     before = Some(dip.floor);
                 }
             }
@@ -738,7 +746,7 @@ pub(crate) mod tests {
                         p[1] = ground(p);
                         if was != t.holds(p) {
                             let mouth = far([p[0], p[2]], [0.0, 0.0]).min(far([p[0], p[2]], [80.0, 100.0]));
-                            assert!(mouth < 6.0 && p[1].abs() < 0.05, "de {from:?} a {to:?} salta en {p:?}");
+                            assert!(mouth < 6.0 && p[1].abs() < WALKWAY_M + 0.05, "de {from:?} a {to:?} salta en {p:?}");
                         }
                         // Se sale del muro en el que se estuviera, y no se vuelve a entrar en ninguno.
                         let touches = if t.holds(p) {

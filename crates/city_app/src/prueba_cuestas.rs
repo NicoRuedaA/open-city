@@ -11,7 +11,7 @@ use crate::city;
 use crate::driving::KnockedDown;
 use crate::pedestrian::{Pedestrian, HALF_HEIGHT};
 use crate::player::{CameraMode, Driving, MainCamera};
-use crate::police::{Police, PoliceCar};
+use crate::police::{Police, PoliceCar, ON_FOOT_M};
 use crate::rocketbox::RocketboxPed;
 use crate::traffic::{park_car, AiCar, CarLook, CarLooks, Traffic};
 use crate::witness::Alert;
@@ -195,14 +195,16 @@ pub fn probar(
         c.mide_en = ahora + 0.1;
         // En un municipio el suelo va por teselas, que se ponen y se quitan.
         let pasos: Vec<Entity> = c.pasos.iter().copied().chain(fijos.iter().filter(|(_, n)| n.as_str() == "ground").map(|(e, _)| e)).collect();
-        let hasta = |p: Vec3| {
-            // Un rayo a plomo sobre la raya entre dos cuadros del relieve no toca ninguno: va un pelo al lado.
-            let from = p + Vec3::new(0.007, 1.5, 0.011);
-            spatial.cast_ray_predicate(from, Dir3::NEG_Y, 60.0, true, &SpatialQueryFilter::default(), &|e| e == suelo || pasos.contains(&e)).map(|h| h.distance)
+        // Un rayo a plomo sobre la raya entre dos cuadros del relieve no toca ninguno, y encima de un túnel da
+        // en su techo. Van dos, a un pelo de cada lado, y vale el que menos se separa: solo uno cae en la raya.
+        let hasta = |p: Vec3, y: f32| {
+            let lado = Vec3::new(0.007, 0.0, 0.011);
+            let baja = |from: Vec3| spatial.cast_ray_predicate(from + Vec3::Y * 1.5, Dir3::NEG_Y, 60.0, true, &SpatialQueryFilter::default(), &|e| e == suelo || pasos.contains(&e)).map(|h| h.distance);
+            [baja(p + lado), baja(p - lado)].into_iter().flatten().min_by(|a, b| (a - 1.5 - y).abs().total_cmp(&(b - 1.5 - y).abs()))
         };
         let mut suma = |k: usize, p: Vec3, y: f32| {
             // Lo que va por el aire o dentro de una casa no cuenta.
-            let Some(d) = hasta(p) else { return };
+            let Some(d) = hasta(p, y) else { return };
             if d == 0.0 {
                 (c.medidas[k].metido, c.medidas[k].metido_en) = (c.medidas[k].metido + 1, (p.x, p.z));
             } else if let Some(d) = Some(d - 1.5 - y).filter(|d| d.abs() < 2.0) {
@@ -337,10 +339,10 @@ pub fn probar(
             // Hasta que un agente llega a su lado, o tres cuartos de minuto.
             if pasa > 45.0 || (pasa > 15.0 && c.agente_m < 6.0) {
                 let (m, n, a, en) = (c.policia_m, c.medidas[3].veces, c.agente_m, c.medidas[3].en_cuesta);
-                // Se bajan a 25 m, o donde acaba la calzada si está más lejos.
+                // Se bajan a 25 m, o donde acaba la calzada si está más lejos. En un atasco, antes, y siguen a pie.
                 let calzada = traffic.0[city::net(yo.translation)].nearest_road_point([yo.translation.x, yo.translation.z]).map_or(0.0, |r| r.2);
                 let hasta = 30.0f32.max(calzada + 12.0);
-                c.anota(m < hasta, &format!("policía: la patrulla se acerca a {m:.0} m, y vale {hasta:.0}; {n} medidas de agentes a pie"));
+                c.anota(m < hasta || (m < ON_FOOT_M && a < 6.0), &format!("policía: la patrulla se acerca a {m:.0} m, y vale {hasta:.0}; {n} medidas de agentes a pie"));
                 c.anota(a < 6.0, &format!("policía: el agente más cercano llega a {a:.1} m en {pasa:.0} s; {en} medidas suyas en cuesta"));
                 c.sigue(ahora);
             }

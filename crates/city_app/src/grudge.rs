@@ -24,6 +24,8 @@ const GIVES_UP_M: f32 = 20.0;
 const RUN_MS: f32 = 3.5;
 /// Donde se planta para pegar (m).
 const STANCE_M: f32 = 1.05;
+/// Hasta esta altura (m) un escalón se sube de una vez, como quien pasea; lo más alto, poco a poco.
+const KERB_M: f32 = 0.2;
 /// Entre golpe y golpe (s), y la vida que quita cada uno.
 const EVERY_S: f32 = 1.15;
 const DAMAGE: f32 = 7.0;
@@ -259,6 +261,7 @@ fn pursue(
         turn_to(&mut t, crowd.is_some(), to, dt * 10.0);
         // Hasta la chapa si vas en coche; si no, hasta tenerte a mano.
         let gap = ride.map_or(to.length() - STANCE_M, |(_, c, col, ..)| col.distance_to_point(c.translation, c.rotation, t.translation, true) - 0.55);
+        let mut by = Vec3::ZERO;
         if gap > 0.05
             && let Ok(way) = Dir3::new(to)
         {
@@ -268,14 +271,16 @@ fn pursue(
             let turns = [0.0f32, 45.0, -45.0, 80.0, -80.0].map(|a| Dir3::new(Quat::from_rotation_y(a.to_radians()) * *way).unwrap_or(way));
             if let Some(way) = turns.into_iter().find(|d| free(*d)) {
                 let next = t.translation + *way * gap.min(RUN_MS * dt);
-                let mut by = capsule_push(next, &capsules) - t.translation;
-                let feet = if crowd.is_some() { 0.0 } else { HALF_HEIGHT };
-                if let Some(h) = spatial.cast_ray_predicate(next + Vec3::Y * (0.6 - feet), Dir3::NEG_Y, 1.6, true, &SpatialQueryFilter::default(), &solid) {
-                    by.y = (0.6 - h.distance).clamp(-3.0 * dt, 3.0 * dt);
-                }
-                shift(&mut t, crowd.as_deref_mut(), by);
+                by = capsule_push(next, &capsules) - t.translation;
             }
         }
+        // También parado: si no, quien se planta en un escalón se queda a medio subir.
+        let feet = if crowd.is_some() { 0.0 } else { HALF_HEIGHT };
+        if let Some(h) = spatial.cast_ray_predicate(t.translation + by + Vec3::Y * (0.6 - feet), Dir3::NEG_Y, 1.6, true, &SpatialQueryFilter::default(), &solid) {
+            let step = 0.6 - h.distance;
+            by.y = if step.abs() < KERB_M { step } else { step.clamp(-3.0 * dt, 3.0 * dt) };
+        }
+        shift(&mut t, crowd.as_deref_mut(), by);
         if let Some(left) = mad.lands_in {
             mad.lands_in = Some(left - dt).filter(|l| *l > 0.0);
             if mad.lands_in.is_none() {
@@ -359,6 +364,22 @@ mod tests {
         app.insert_resource(Aiming(true));
         wait(&mut app, 0.1);
         assert!(app.world().get::<Angry>(e).is_none() && app.world().get::<Panic>(e).is_some());
+    }
+
+    /// Quien se para recién pisado un bordillo, o al pie de un escalón más alto, no se queda a medio subir.
+    #[test]
+    fn whoever_stops_on_a_kerb_has_climbed_it() {
+        for (high, near) in [(0.15, 1.08), (0.15, 1.25), (0.4, 1.12)] {
+            let mut app = app();
+            for (x, top) in [(near - 5.0, high), (near + 5.0, 0.0)] {
+                app.world_mut().spawn((RigidBody::Static, Collider::cuboid(10.0, 1.0, 10.0), Transform::from_xyz(x, top - 0.5, 0.0)));
+            }
+            let e = person(&mut app, Temper::Fights);
+            wait(&mut app, 3.0);
+            let at = app.world().get::<Transform>(e).unwrap().translation;
+            assert!(at.x < near, "pisa el escalón: {at}");
+            assert!((at.y - high - HALF_HEIGHT).abs() < 0.02, "a {:.3} m del suelo en un escalón de {high}", at.y - high - HALF_HEIGHT);
+        }
     }
 
     #[test]

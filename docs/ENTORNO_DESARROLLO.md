@@ -48,6 +48,7 @@ irm https://claude.ai/install.ps1 | iex
 ```
 - El enlazador de Rust en Windows (destino `x86_64-pc-windows-msvc`) requiere las herramientas de compilación de C++ de Visual Studio (primera línea).
 - Bevy no necesita dependencias de sistema adicionales en Windows.
+- **Pendiente:** en GitHub, `cargo test` se para en `save_files::tests::each_system_has_its_own_folder`: la prueba usa `/datos`, que en Windows no es una ruta absoluta. Lo que va detrás no se ha llegado a ejecutar.
 
 ## 4. Omarchy / Arch Linux
 ```bash
@@ -68,6 +69,7 @@ xcode-select --install
 brew install git git-lfs uv
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
+- **Pendiente:** en GitHub, `cargo test` se para en `mcp::server::tests::going_too_fast_is_slowed_down`: las 40 peticiones seguidas se aceptan y la prueba espera que alguna se rechace. Lo que va detrás no se ha llegado a ejecutar.
 
 ## 6. Blender y MCP de Blender
 Servidor oficial de Blender Lab: https://projects.blender.org/lab/blender_mcp (v1.0.3, GPL-3.0-or-later). **No** usar el paquete `blender-mcp` de PyPI, que es otro proyecto.

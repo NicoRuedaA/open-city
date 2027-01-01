@@ -1540,6 +1540,11 @@ impl City {
         self.split(x, z).is_some_and(|c| y < c)
     }
 
+    /// ¿Van `a` y `b` por la misma calzada de un paso inferior, aunque uno esté bajo techo y el otro en la rampa?
+    pub fn share_tunnel(&self, a: [f32; 3], b: [f32; 3]) -> bool {
+        self.tunnels.iter().any(|t| t.holds(a) && t.holds(b))
+    }
+
     /// Altura del suelo que tiene debajo algo que está a la altura `y`.
     pub fn ground_near(&self, x: f32, y: f32, z: f32) -> f32 {
         if let Some(r) = self.room_at(x, z) {
@@ -2184,6 +2189,16 @@ mod tests {
         assert_eq!(city.pushed([60.0, 6.0, 5.0], [60.0, 6.0, 6.5]), [60.0, 6.0, 5.0], "la barandilla para");
         city.spans.push(Span::new(Bridge { axis: vec![[60.0, -60.0, 0.0], [60.0, 60.0, 0.0]], ..crate::bridge::tests::plain() }));
         assert!(city.joints().iter().any(|p| p.contains("se cruza con")));
+    }
+
+    /// La rampa y lo cubierto son la misma calzada; la calle de encima, otra.
+    #[test]
+    fn the_ramp_and_the_covered_part_are_one_road() {
+        let mut city = City::load(&cities_dir().join(FALLBACK)).unwrap();
+        city.tunnels = vec![Tunnel::new(crate::underpass::tests::bent())];
+        let (roofed, ramp, street) = ([80.0, -5.2, 25.0], [40.0, -3.2, 2.0], [80.0, 0.9, 25.0]);
+        assert!(city.is_below(80.0, -5.2, 25.0) && !city.is_below(40.0, -3.2, 2.0));
+        assert!(city.share_tunnel(roofed, ramp) && !city.share_tunnel(roofed, street) && !city.share_tunnel(ramp, street));
     }
 
     /// Los enlaces juntan distritos en una red; sin ellos, cada uno va por su cuenta.

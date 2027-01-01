@@ -1,7 +1,7 @@
 //! La ciudad en marcha, para el resto del juego: en qué distrito cae cada punto, dónde están sus
 //! ficheros y cómo se cambia por otra (docs/CIUDADES.md). El formato es de `city_proto::city`.
 
-pub use gameplay::ground::{is_below, pushed, spot, ground, on_ground, up, tilt, parked, AXLE_M};
+pub use gameplay::ground::{is_below, pushed, flight, spot, ground, on_ground, up, tilt, parked, AXLE_M};
 pub use gameplay::ground::{zone, net};
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::prelude::*;
@@ -12,10 +12,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub use city_proto::city::{current, City, Point, Zone};
 
 /// Metros en el plano de `a` a `b`. De un paso inferior a la calle de encima, o de debajo de un puente a su
-/// tablero, no se llega andando en línea recta: cuenta como lejos.
+/// tablero, no se llega andando en línea recta: cuenta como lejos. De lo cubierto a su rampa, sí.
 pub fn apart(a: Vec3, b: Vec3) -> f32 {
     const LEVEL_M: f32 = 60.0;
-    a.xz().distance(b.xz()) + if is_below(a) == is_below(b) { 0.0 } else { LEVEL_M }
+    a.xz().distance(b.xz()) + if is_below(a) == is_below(b) || current().share_tunnel(a.to_array(), b.to_array()) { 0.0 } else { LEVEL_M }
 }
 
 /// Punto de un carril, a la altura de su calzada.

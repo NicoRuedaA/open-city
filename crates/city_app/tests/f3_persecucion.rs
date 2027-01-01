@@ -103,6 +103,32 @@ impl Run {
     }
 }
 
+/// Encerrada en un atasco, una patrulla maniobra sin salir de él: eso también es estar parada, y su dotación
+/// tiene que poder bajarse. Con la calle libre, no lo es.
+#[test]
+fn a_patrol_shuffling_in_a_jam_counts_as_held() {
+    for jam in [true, false] {
+        let mut run = chase(1, 1);
+        for _ in 0..(1.0 / DT) as usize {
+            run.step(60.0);
+        }
+        let w = run.app.world_mut();
+        let t = *w.query_filtered::<&Transform, With<Pursuer>>().single(w).unwrap();
+        if jam {
+            for (side, size) in [(Vec3::X * 2.0, Vec3::new(0.5, 3.0, 9.0)), (Vec3::NEG_X * 2.0, Vec3::new(0.5, 3.0, 9.0)), (Vec3::Z * 3.8, Vec3::new(5.0, 3.0, 0.5)), (Vec3::NEG_Z * 3.8, Vec3::new(5.0, 3.0, 0.5))] {
+                w.spawn((RigidBody::Static, Collider::cuboid(size.x, size.y, size.z), Transform::from_translation(t.transform_point(side)).with_rotation(t.rotation)));
+            }
+        }
+        let mut held = 0.0f32;
+        for _ in 0..(8.0 / DT) as usize {
+            run.step(60.0);
+            let w = run.app.world_mut();
+            held = held.max(w.query::<&Pursuer>().single(w).unwrap().held_s);
+        }
+        assert_eq!(held > 5.0, jam, "con atasco {jam}: parada {held:.1} s");
+    }
+}
+
 /// A 90 km/h por la plaza: hoy bastaba para dejarlas atrás; ahora le alcanzan y le dan.
 #[test]
 fn patrols_catch_and_ram_a_fleeing_car() {

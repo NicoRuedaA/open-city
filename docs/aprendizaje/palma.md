@@ -433,6 +433,7 @@ La plaza y el municipio se juegan. El municipio lo han recorrido pruebas automá
 
 **Pendiente en el municipio**
 
+- **`OC_PRUEBA=cuestas` falla en «tráfico».** Algún coche se separa del suelo hasta +0,42 m, en (5712, 17236); el límite es 0,15. Falla en 3 de 3 pasadas. Causa sin averiguar.
 - **Rehacerlo con las fincas bien repartidas.** Los programas tomaban por finca del campo toda parcela cuya referencia empieza por «07», y hay urbanas que también empiezan así: 763 de 45.348 (y 29 al revés). Ya está corregido en `marco.rustica`, pero las teselas de Palma son todavía las de antes. Al rehacerlas cambiarán el suelo y las tapias de esas parcelas.
 - **Fluidez con calidad alta, en marcha.** A 1920 × 1080, en una RTX 4060 y a 20 m/s, tres de los siete sitios no llegan a 60 fps en el segundo más lento. Ningún fotograma pasa de 33 ms. Se midió en una pantalla invisible, que obliga al procesador y a la gráfica a esperarse; en un monitor no se ha medido.
 

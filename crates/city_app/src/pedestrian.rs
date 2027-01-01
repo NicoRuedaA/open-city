@@ -847,9 +847,7 @@ fn panic_tick(
             p.rest_s = 0.0;
             if crate::city::is_free(t.translation) {
                 // Distrito libre (sin red de aceras): recta alejándose.
-                let from = foot(&t);
-                let to = t.translation + away * 20.0;
-                p.route = vec![from, [to.x, from[1], to.z]];
+                p.route = crate::city::flight(foot(&t).into(), away, 20.0);
                 p.doors.clear();
                 p.parcels.clear();
                 p.next = 1;
