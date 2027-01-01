@@ -768,12 +768,14 @@ fn join<'a>(shapes: impl Iterator<Item = &'a Shape>) -> Shape {
     all
 }
 
-/// El oficio con el que las cuenta el juego si dejan la reserva, y su cuerpo.
-fn trade(id: &str) -> Option<&'static str> {
+/// El oficio con el que las cuenta el juego si dejan la reserva, y el nombre de su uniforme.
+fn trade(id: &str) -> Option<(&'static str, &'static str)> {
     match id.split('_').next().unwrap() {
-        "Policia" | "UIP" | "GEO" => Some("police"),
-        "Militar" => Some("military"),
-        "Sanitario" | "Sanitaria" => Some("paramedic"),
+        "Policia" => Some(("police", "guardia-civil")),
+        "UIP" => Some(("police", "uip")),
+        "GEO" => Some(("police", "geo")),
+        "Militar" => Some(("military", "militar")),
+        "Sanitario" | "Sanitaria" => Some(("paramedic", "sanitario")),
         _ => None,
     }
 }
@@ -1164,7 +1166,8 @@ impl Workshop {
             "original": path.file_name().unwrap().to_string_lossy(),
             // En `assets`, pero sin usar todavía (`docs/PERSONAS_3D.md`).
             "reserve": true,
-            "trade": trade(id),
+            "trade": trade(id).map(|own| own.0),
+            "uniform": trade(id).map(|own| own.1),
             "age": extras["edad"],
             "sex": if female { "female" } else { "male" },
             "walk_speed": millis(walk * skeleton.stride),

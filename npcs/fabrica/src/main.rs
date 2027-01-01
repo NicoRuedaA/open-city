@@ -1271,6 +1271,8 @@ impl Workshop {
             "id": id,
             "seed": person.seed,
             "trade": person.trade,
+            // El que dibuja el generador a sus policías.
+            "uniform": person.trade.filter(|own| *own == "police").map(|_| "policia-local"),
             "wears": person.wears,
             "age": profile.age(),
             "sex": if female { "female" } else { "male" },

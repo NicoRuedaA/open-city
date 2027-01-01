@@ -22,6 +22,11 @@ npcs/abrir.sh export --town yes --count 3      # modelos con esqueleto y movimie
 
 La primera vez tarda varios minutos en prepararse. El editor sirve para probar caras, cuerpos y ropa: lo que se cambia en él no llega solo al juego, y los modelos de `export` tampoco son los del juego, que los hace la fábrica. Quién sale en el juego se decide en `fabrica/src/main.rs`.
 
+## Lo que open-city exige
+
+Las condiciones están en [AGENTS.md](../../AGENTS.md#la-gente-condiciones-que-no-se-negocian). Mientras se cumplan, a
+open-city le da igual cómo esté hecha la gente, con qué versión del generador y con cuánto detalle.
+
 ## Fabricar la gente del juego
 
 ```sh
@@ -29,7 +34,6 @@ npcs/fabrica.sh                                 # todas (unos 2 minutos)
 npcs/fabrica.sh --only Vecino_03,Policia_01     # solo esas, si ya estaban en la lista
 npcs/fabrica.sh --civilians 27 --police 4       # cuántas (sin contar los de Meshy)
 cargo run -p city_tools -- validate                   # comprobación 8
-cargo build --release -p city_app                     # el juego lee la lista al compilar
 ```
 
 Hace falta tarjeta gráfica con Vulkan y KTX-Software (lo baja `city_tools rocketbox`; si no, `OC_KTX_BIN`). La misma
@@ -91,7 +95,8 @@ en `city_app::rocketbox`), y hay una prueba que lo mira.
    las piernas (`add_drapes`).
 6. Salen `lod{0,1,2}.glb` y texturas KTX2/BC7, como las de Rocketbox, y
    `manifiesto.json`, de donde el juego saca quién hay, a qué velocidad anda y
-   corre y cuánta barriga tiene (`belly_m`), para que las armas no se le hundan.
+   corre, cuánta barriga tiene (`belly_m`), para que las armas no se le hundan, y
+   qué uniforme lleva (`uniform`). Ese nombre se pone aquí; el juego no tiene lista.
 
 ## Límites
 

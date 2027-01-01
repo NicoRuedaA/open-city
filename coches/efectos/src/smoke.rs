@@ -3,9 +3,7 @@
 use avian3d::prelude::LinearVelocity;
 use bevy::prelude::*;
 use car_driving::vehicle::{Vehicle, VehicleSpec};
-pub use city_render::destruction::Puff;
-/// Dibuja las bocanadas. El juego ya lo lleva dentro de `CityRenderPlugin`.
-pub use city_render::PuffPlugin;
+use crate::puff::Puff;
 
 /// Humo de las ruedas traseras al derrapar o quemar goma.
 pub fn tyre_smoke(time: Res<Time>, mut commands: Commands, mut wait: Local<f32>, cars: Query<(&Transform, &LinearVelocity, &Vehicle, &VehicleSpec)>) {
@@ -31,6 +29,7 @@ pub fn tyre_smoke(time: Res<Time>, mut commands: Commands, mut wait: Local<f32>,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::puff::{PuffMaterial, PuffPlugin};
 
     /// El humo se queda sobre el suelo que le dicen, sin preguntar a ninguna ciudad.
     #[test]
@@ -40,7 +39,7 @@ mod tests {
             .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(16)))
             .init_resource::<Assets<Mesh>>()
             .init_resource::<Assets<Image>>()
-            .init_resource::<Assets<city_render::destruction::PuffMaterial>>();
+            .init_resource::<Assets<PuffMaterial>>();
         let puff = app.world_mut().spawn((Puff::new(Vec3::ZERO, 0.3, 1.0, 2.0, [1.0; 3], 0.3), Transform::default(), Visibility::default())).id();
         (0..3).for_each(|_| app.update());
         assert!(app.world().get::<Transform>(puff).unwrap().translation.y > 5.2);

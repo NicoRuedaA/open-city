@@ -19,6 +19,9 @@ city_render.workspace = true
 city_sim.workspace = true
 city_stream.workspace = true
 city_types.workspace = true
+# La clave del servidor MCP: azar del sistema y comparación que no da pistas.
+getrandom = "=0.4.4"
+subtle = "=2.6.1"
 # La misma versión que usa bevy_audio: aquí se apagan los sonidos tras un estallido.
 rodio = { version = "=0.22.2", default-features = false }
 serde.workspace = true

@@ -1,0 +1,26 @@
+# Lo que cambia en Vilafranca de Bonany al jugar con todo su término municipal. Las teselas (`*.pal`, `*.zst`) las escribe
+# tools/ciudades/municipio/genera.py; este fichero, a mano.
+
+# Coches que circulan y gente que pasea alrededor de quien juega: es un pueblo.
+cars = 28
+people = 18
+
+# Las plazas y calles de piedra son de losas claras, en hiladas.
+pale_slabs = true
+
+# No tiene costa: el mar queda por debajo de todo el término.
+[sea]
+level = -0.2
+
+# La plaza de las palmeras, el Molí Nou y las casas de Sant Martí.
+[[place]]
+icon = "monumento"
+at = [200.0, -31.0]
+
+[[place]]
+icon = "monumento"
+at = [271.5, 333.0]
+
+[[place]]
+icon = "monumento"
+at = [262.0, 1260.0]

@@ -1,0 +1,104 @@
+# Lo escribe tools/ciudades/algaida/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Església de Sant Cosme i Sant Damià"
+
+[[group.pieces]]
+kind = "model"
+file = "pina.glb"
+at = [2782.79, -4335.25]
+yaw_deg = 49.30
+solid = [
+    { center = [-24.15, 0.23, -0.35], size = [1.40, 0.45, 5.00] },
+    { center = [-11.80, 7.50, -0.38], size = [23.30, 15.00, 15.05] },
+    { center = [-21.40, 9.50, -5.90], size = [4.00, 19.00, 4.00] },
+    { center = [-21.45, 10.50, 5.10], size = [4.00, 21.00, 4.00] },
+    { center = [4.80, 6.70, -0.90], size = [9.90, 13.40, 8.80] },
+    { center = [4.83, 3.30, -6.60], size = [9.95, 6.60, 2.60] },
+    { center = [0.81, 3.50, 5.30], size = [1.92, 7.00, 3.60] },
+    { center = [2.73, 3.50, 5.39], size = [1.92, 7.00, 3.79] },
+    { center = [4.66, 3.50, 5.49], size = [1.92, 7.00, 3.98] },
+    { center = [6.58, 3.50, 5.58], size = [1.92, 7.00, 4.17] },
+    { center = [8.50, 3.50, 5.68], size = [1.92, 7.00, 4.36] },
+    { center = [10.42, 3.50, 3.69], size = [1.92, 7.00, 8.47] },
+    { center = [12.35, 3.50, 3.67], size = [1.92, 7.00, 9.14] },
+    { center = [14.27, 3.50, 3.77], size = [1.92, 7.00, 9.33] },
+    { center = [16.19, 3.50, 3.86], size = [1.92, 7.00, 9.52] },
+    { center = [18.12, 3.50, 3.96], size = [1.92, 7.00, 9.71] },
+    { center = [20.04, 3.50, 4.07], size = [1.92, 7.00, 9.77] },
+]
+
+[[group]]
+name = "Plaça de Pina"
+
+[[group.pieces]]
+kind = "terrace"
+at = [2760.40, -4313.60]
+yaw_deg = 20.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2762.80, -4311.20]
+yaw_deg = 60.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [2758.60, -4310.60]
+yaw_deg = 0.0
+umbrella = false
+
+[[group.pieces]]
+kind = "terrace"
+at = [2761.00, -4308.40]
+yaw_deg = 35.0
+umbrella = false
+
+[[group.pieces]]
+kind = "bench"
+at = [2752.50, -4308.50]
+yaw_deg = 40.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2748.00, -4303.50]
+yaw_deg = 40.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2756.60, -4299.40]
+yaw_deg = 220.0
+
+[[group.pieces]]
+kind = "bench"
+at = [2751.80, -4294.60]
+yaw_deg = 220.0
+
+[[group.pieces]]
+kind = "lamp"
+at = [2755.00, -4312.60]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2745.20, -4300.20]
+
+[[group.pieces]]
+kind = "lamp"
+at = [2757.80, -4296.80]
+
+[[group.pieces]]
+kind = "bin"
+at = [2754.00, -4306.60]
+
+[[group.pieces]]
+kind = "planter"
+at = [2757.40, -4315.60]
+yaw_deg = 40.0
+flower = true
+
+[[group.pieces]]
+kind = "planter"
+at = [2765.60, -4307.40]
+yaw_deg = 40.0
+flower = true

@@ -45,6 +45,13 @@ pub struct Tuned {
     pub parts: Parts,
 }
 
+impl Tuned {
+    /// Lo que lleva montado un coche; si no ha pasado por el taller, nada. `flat`: va pinchado.
+    pub fn of(spec: &VehicleSpec, flat: Option<&Punctured>, tuned: Option<&Self>) -> Self {
+        tuned.copied().unwrap_or_else(|| Self { stock: flat.map_or(*spec, |f| f.whole()), parts: Parts::default() })
+    }
+}
+
 impl Parts {
     pub fn fit(self, stock: VehicleSpec) -> VehicleSpec {
         let up = |level: u8, each: f32| 1.0 + each * level as f32;
@@ -198,8 +205,8 @@ fn serve(
         (None, _) => (Vec::new(), None),
         (Some(_), _) if watched => (Vec::new(), Some("Cerrado: tienes a la policía encima")),
         (Some(Shop::Garage), Some((_, (_, v, spec, dmg, flat, tuned)))) if v.speed_ms.abs() < STOPPED_MS => {
-            let (stock, parts) = tuned.map_or((flat.map_or(**spec, |f| f.whole()), Parts::default()), |t| (t.stock, t.parts));
-            (garage_list(dmg.health, flat.is_some(), parts, &stock), None)
+            let t = Tuned::of(spec, *flat, *tuned);
+            (garage_list(dmg.health, flat.is_some(), t.parts, &t.stock), None)
         }
         (Some(Shop::Garage), Some(_)) => (Vec::new(), Some("Taller: para el coche dentro del aro")),
         (Some(Shop::Garage), None) => (Vec::new(), Some("Taller: ven con un coche")),
@@ -278,13 +285,12 @@ fn serve(
 
 /// Trabajo del taller en el coche `e`.
 fn work_on(commands: &mut Commands, e: Entity, item: Item, spec: &mut VehicleSpec, dmg: &mut VehicleDamage, flat: Option<Punctured>, tuned: Option<Tuned>) {
-    let whole = flat.map_or(*spec, |f| f.whole());
-    let mut t = tuned.unwrap_or(Tuned { stock: whole, parts: Parts::default() });
+    let mut t = Tuned::of(spec, flat.as_ref(), tuned.as_ref());
     match item {
         Item::Repair => return dmg.repair(),
         Item::Tyres => {
             commands.entity(e).remove::<Punctured>();
-            *spec = whole;
+            *spec = flat.map_or(*spec, |f| f.whole());
             return;
         }
         Item::Engine => t.parts.engine += 1,

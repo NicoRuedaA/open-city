@@ -1,0 +1,24 @@
+# Paseos por la plaza de las palmeras. Se suman a la gente de paso que recorre el resto del municipio.
+
+[[route]]
+name = "Plaça de ses Palmeres"
+walkers = 6
+points = [
+    [190.5, -31.0],
+    [193.5, -26.8],
+    [203.5, -25.5],
+    [206.0, -21.0],
+    [207.5, -33.0],
+    [209.0, -37.5],
+    [197.0, -39.0],
+]
+
+[[route.pause]]
+point = 2
+seconds = 7.0
+facing_deg = 150.0
+
+[[route.pause]]
+point = 5
+seconds = 6.0
+facing_deg = 200.0

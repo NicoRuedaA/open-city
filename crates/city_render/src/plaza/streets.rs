@@ -751,8 +751,9 @@ mod tests {
     use city_proto::city::{cities_dir, installed, City};
     use city_sim::layout::depth;
 
+    /// Los distritos con aceras dibujadas a mano: en un municipio las ponen las teselas.
     fn layouts() -> Vec<Layout> {
-        installed().iter().flat_map(|id| City::load(&cities_dir().join(id)).unwrap().zones).filter(|z| z.is_free()).map(|z| Layout::new(&z)).collect()
+        installed().iter().flat_map(|id| City::load(&cities_dir().join(id)).unwrap().zones).filter(|z| z.streets.as_ref().is_some_and(|s| !s.blocks.is_empty())).map(|z| Layout::new(&z)).collect()
     }
 
     /// Un suelo con entrantes se rellena entero y sin salirse.

@@ -552,6 +552,10 @@ impl BodyGenerator {
         }
         own.sort_by_key(|garment| garment.kind);
         for garment in &own {
+            if garment.kind == GarmentKind::Head {
+                // It goes where a cap would.
+                profile = profile.with(face_core::Feature::Headwear, 1);
+            }
             for (item, with) in [
                 (Extra::StreetTop, &garment.tops),
                 (Extra::StreetBottom, &garment.bottoms),
@@ -590,7 +594,7 @@ impl BodyGenerator {
         let Bare {
             anatomy,
             pose,
-            face,
+            mut face,
             points,
             joints,
             ..
@@ -612,6 +616,10 @@ impl BodyGenerator {
             }
         }
 
+        let cap = (garments.iter())
+            .any(|garment| garment.kind == GarmentKind::Head)
+            .then(|| face.hat.take())
+            .flatten();
         let stance = (look.pose == Pose::Standing && !neutral).then(|| Stance::of(profile));
         let wearer = Wearer {
             bust: look.bust,
@@ -623,6 +631,7 @@ impl BodyGenerator {
             points: &points,
             joints: &joints,
             garments: &garments,
+            cap: cap.as_ref().map(|hat| &hat.mesh),
             normals: &normals,
             rest_normals: &rest_normals,
             above_collar: &|point| face.bust.above_collar(point),
@@ -632,7 +641,6 @@ impl BodyGenerator {
             raised: matches!(look.pose, Pose::Sprinting | Pose::Jumping | Pose::Guarding),
         };
         let (mut body, worn) = wearer.dress(&self.wardrobe, profile, look.clothes);
-        let mut face = face;
         if look.turn != 0 {
             self.turn_trunk(
                 faces,

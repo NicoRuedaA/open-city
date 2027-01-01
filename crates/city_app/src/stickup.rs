@@ -134,7 +134,8 @@ fn open_stores(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
     let navy = paint(0.08, 0.13, 0.24);
     let goods = [paint(0.86, 0.55, 0.10), paint(0.16, 0.42, 0.66), paint(0.30, 0.56, 0.20), paint(0.80, 0.74, 0.20)];
     for (i, store) in stores.iter().enumerate() {
-        let (at, to) = (crate::city::spot(store.at, 0.0), crate::city::spot(store.towards, 0.0));
+        let kerb = if crate::city::current().in_territory(store.at[0], store.at[1]) { city_proto::territory::KERB_M } else { 0.0 };
+        let (at, to) = (crate::city::spot(store.at, kerb), crate::city::spot(store.towards, kerb));
         let out = (to - at).with_y(0.0).normalize_or(Vec3::NEG_Z);
         let place = Transform::from_translation(at).looking_to(out, Vec3::Y);
         let boxes = [

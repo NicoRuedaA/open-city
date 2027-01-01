@@ -47,7 +47,9 @@ avatar.action = Some(Action::looping("gestos/suplicar")); // `once` si no se rep
 avatar.face.set(Gesture::Smile, 0.8);
 ```
 
-Para que una persona salga en el juego, se le quita `"reserve": true` en `assets/npcs/manifiesto.json`. Entra sola en su grupo: `"trade": "police"` con la policía; los demás, con los vecinos. Un militar o un sanitario pasearía como un vecino más mientras no tenga su propio sitio. Cada persona que se active suma 6,6 MB de memoria de la tarjeta gráfica, y el límite es de 216 MB entre todas: hoy casi no queda hueco, así que habrá que subirlo o quitar a alguien.
+Cada una lleva el nombre de su uniforme en `uniform`: `guardia-civil`, `uip`, `geo`, `militar` o `sanitario`. Una ciudad puede pedir los de policía en su ficha ([`[police]`](CIUDADES.md#la-policía-de-la-ciudad-police)), y entonces salen aunque estén en reserva.
+
+Para que una persona salga siempre en el juego, se le quita `"reserve": true` en `assets/npcs/manifiesto.json`. Entra sola en su grupo: `"trade": "police"` con la policía; los demás, con los vecinos. Un militar o un sanitario pasearía como un vecino más mientras no tenga su propio sitio. Cada persona que se active suma 6,6 MB de memoria de la tarjeta gráfica, y el límite es de 216 MB entre todas: hoy casi no queda hueco, así que habrá que subirlo o quitar a alguien.
 
 ## Qué se ha modificado en las 30 personas
 

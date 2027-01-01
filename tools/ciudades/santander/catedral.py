@@ -6,9 +6,9 @@ El relieve general tiene un punto cada 21 m y aquí se queda corto: de un lado a
 de las escaleras se han medido sobre la ortofoto PNOA. Donde el terreno salta de golpe hay un muro; como
 el suelo del juego no puede hacer un escalón, baja por detrás del muro y una losa lo tapa.
 
-El MDT05 no distingue los tramos de la escalinata, ni la plaza del patio. Sus alturas están puestas a mano
-y comprobadas en el visor de altitudes del Gobierno de Cantabria (vuelo de 2018-19). De ese visor no se ha
-copiado ningún dato al proyecto: su licencia no permite el uso comercial.
+Las alturas de la calle, la plaza, el patio, el rellano, la boca del arco y la terraza salen del MDT05. Es más
+suave que la realidad: no distingue cada peldaño ni el pie de los muros. Lo que no da, que es la cuesta de los
+dos tramos de la escalinata y lo que mide cada peldaño, está estimado para que encaje entre esas alturas.
 """
 import json, math
 from pathlib import Path
@@ -27,27 +27,29 @@ AREA = box(186.0, 131.0, 303.0, 262.0)
 
 # Eje de Somorrostro y de la calle que rodea la plaza por el oeste: x, z y altura (MDT05).
 STREET = np.array([
-    (292, 177.5, 0.0), (287, 177.5, 0.2), (282, 177.5, 0.7), (272, 177.5, 0.9), (262, 178, 1.2), (252, 178, 1.9), (242, 178, 2.8), (232, 178, 3.5), (222, 178.5, 4.0),
-    (212, 180, 4.7), (202, 184, 5.4), (195, 189, 6.3), (190.8, 196, 7.1), (189.8, 203, 7.9), (191, 211, 8.3), (195, 217.5, 8.9), (199.5, 220, 9.35),
+    (292, 177.5, 0.0), (287, 177.5, 0.28), (282, 177.5, 0.72), (272, 177.5, 0.9), (262, 178, 1.31), (252, 178, 2.03), (242, 178, 2.87), (232, 178, 3.53), (222, 178.5, 4.16),
+    (212, 180, 4.86), (202, 184, 5.82), (195, 189, 6.46), (190.8, 196, 7.15), (189.8, 203, 7.86), (191, 211, 8.25), (195, 217.5, 8.96), (199.5, 220, 9.6),
 ])
 AXIS = LineString(STREET[:, :2])
 RUN = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(STREET[:, :2], axis=0).T))])
 
-# La plaza: un círculo con el muro alrededor, abierta al suroeste y hacia la torre.
-CENTER, RADIUS, PLAZA_Y = np.array([206.9, 205.0]), 12.5, 9.35
+# La plaza: un círculo con el muro alrededor, abierta al suroeste y hacia la torre. Su altura es la mediana de
+# los 25 puntos del MDT05 que caen dentro (9,58). La calle acaba a esa misma altura; el MDT05 da ahí 9,20.
+CENTER, RADIUS, PLAZA_Y = np.array([206.9, 205.0]), 12.5, 9.6
 ARC = LineString([CENTER + RADIUS * np.array([math.cos(math.radians(t)), math.sin(math.radians(t))]) for t in range(134, 360, 4)])
 PLAZA = unary_union([Point(CENTER).buffer(RADIUS, quad_segs=24), box(206.9, 204.5, 222.1, 222), Polygon([(206.9, 205), (198.2, 214.0), (198.5, 223), (206.9, 223)])])
 
 # La escalinata: un primer tramo desde Somorrostro, un rellano y un segundo tramo que pasa por un arco
-# bajo la torre y acaba en un patio, delante de la puerta del claustro.
-STAIR_X, STAIR_Z, STAIR_Y = (223.2, 229.2), (184.0, 188.0), (4.05, 5.85)
-PATIO_Y, PATIO_X = 10.15, (221.9, 223.9)  # el patio y los peldaños que bajan de él a la plaza
+# bajo la torre y acaba en un patio, delante de la puerta del claustro. Arranca a la altura de la calle (3,90 en
+# x = 226); el rellano (5,81 y 5,88) y el patio (mediana, 9,88) son del MDT05.
+STAIR_X, STAIR_Z, STAIR_Y = (223.2, 229.2), (184.0, 188.0), (3.9, 5.85)
+PATIO_Y, PATIO_X = 9.9, (221.9, 223.9)  # el patio y los peldaños que bajan de él a la plaza
 # La torre: esquina noreste, hacia dónde va su cara norte y hacia dónde se entra. Medidas del modelo.
 CORNER, ACROSS, INTO = np.array([228.4, 201.92]), np.array([-0.9813, 0.1925]), np.array([0.1925, 0.9813])
 TOWER_W, TOWER_D = 9.4, 9.16
 SOUTH = TOWER_D + 0.16  # la boca del patio, por delante de la cara sur
-# El arco: del centro a la esquina, media anchura, arranque de la vuelta y altura del suelo en la boca.
-ARCH_AT, ARCH_HALF, ARCH_SPRING, ARCH_FLOOR = 2.6, 1.7, 11.6, 8.15
+# El arco: del centro a la esquina, media anchura, arranque de la vuelta y altura del suelo en la boca (MDT05, 7,98).
+ARCH_AT, ARCH_HALF, ARCH_SPRING, ARCH_FLOOR = 2.6, 1.7, 11.6, 8.0
 MOUTH = CORNER + ACROSS * ARCH_AT
 CLIMB = 0.35  # lo que sube el segundo tramo por metro
 
@@ -56,8 +58,9 @@ TIERS_X, TIERS_Z, TIERS_Y, TIERS_CLIMB = (221.0, 268.0), 170.0, 0.45, 0.62
 RISE = 0.17
 SLAB = 5.7  # lo que ocupa hacia dentro la losa de un muro: dos cuadros del suelo en diagonal
 
-# La terraza de la cripta, con su muro curvo, y los escalones que bajan de ella a la calle.
-TERRACE_Y = 1.0
+# La terraza de la cripta, con su muro curvo, y los escalones que bajan de ella a la calle. Su altura es la
+# mediana del MDT05 dentro (1,19).
+TERRACE_Y = 1.2
 TERRACE = Polygon([(261.2, 184.2), (264, 182.6), (268, 181.0), (274, 180.6), (281, 181.4), (286, 183.6), (290, 187.2), (292.3, 191.5), (292.3, 193.6), (288.6, 195.2), (261.2, 195.2)])
 CURVE = LineString([(268, 181.0), (274, 180.6), (281, 181.4), (286, 183.6), (290, 187.2), (292.3, 191.5), (292.3, 193.6)])
 DOWN_X, DOWN_Z = (288.8, 292.6), (193.6, 197.2)
@@ -202,7 +205,7 @@ class Site:
             z = STAIR_Z[0] + (k + 1.5) / n * (STAIR_Z[1] - STAIR_Z[0])
             y = STAIR_Y[0] + min(k + 3, n) / n * (STAIR_Y[1] - STAIR_Y[0])
             self.block(flat, (STAIR_X[0] - 0.15, y - 0.35, z), (0.4, 1.7, 3 / n * (STAIR_Z[1] - STAIR_Z[0])), STONE)
-        self.flight(flat, DOWN_X, (DOWN_Z[1], DOWN_Z[0]), (0.0, TERRACE_Y), 6)
+        self.flight(flat, DOWN_X, (DOWN_Z[1], DOWN_Z[0]), (0.0, TERRACE_Y), round(TERRACE_Y / RISE))
         self.climb(flat, cap, parts)
         self.arch_walls()
         self.fan(flat, cap)

@@ -1030,18 +1030,19 @@ fn drive_cars(
                         // Uno por cada puerta: no salen en fila india.
                         let from = door_point(t, if k % 2 == 0 { 1.0 } else { -1.0 });
                         *spawned += 1;
+                        let identity = crate::rocketbox::police_identity(*spawned, city::current().file.police.uniform(alert.0.level));
                         let mut p = Pedestrian::new(0x9_0000 ^ *spawned, Task::Search { center, radius_m: search_radius_m(alert.0.level), first: true }, POLICE_SPEED);
                         let mut e = commands.spawn((
                             Name::new(format!("policía {}", *spawned)),
                             Police { arrived: true, sees_player: false, car: Some(ce), ..default() },
-                            crate::weapon::Sidearm::new(-HALF_HEIGHT, crate::rocketbox::cast().identities[crate::rocketbox::police_identity(*spawned)].paunch),
+                            crate::weapon::Sidearm::new(-HALF_HEIGHT, crate::rocketbox::cast().identities[identity].paunch),
                             Transform::from_xyz(from[0], from[1] + HALF_HEIGHT, from[2]),
                             Visibility::Hidden,
                         ));
                         if visual.is_some() {
                             // Los policías de `assets/npcs`, por turno.
                             e.insert(crate::rocketbox::RocketboxAvatar::new(
-                                crate::rocketbox::police_identity(*spawned),
+                                identity,
                                 0x9_0000 ^ *spawned,
                                 -HALF_HEIGHT,
                                 std::f32::consts::PI,
@@ -1221,6 +1222,22 @@ fn retire(mut commands: Commands, police: Query<(Entity, &Pedestrian, &Police)>,
             commands.entity(e).despawn();
         }
     }
+}
+
+/// Quita de la calle a todos los agentes vivos y sus patrullas. Devuelve cuántos.
+#[allow(clippy::type_complexity)]
+pub fn clear_out(mut commands: Commands, mut traffic: Option<ResMut<Traffic>>, mut holds: ResMut<DoorHolds>, mut police: Query<(Entity, &mut Pedestrian), With<Police>>, cars: Query<(Entity, &PoliceCar)>) -> (usize, usize) {
+    for (e, mut p) in &mut police {
+        release_door(&mut p, &mut holds);
+        commands.entity(e).despawn();
+    }
+    for (e, car) in &cars {
+        if let Some(sim) = traffic.as_mut().and_then(|t| t.0.get_mut(car.sim)) {
+            sim.remove(car.vehicle);
+        }
+        commands.entity(e).despawn();
+    }
+    (police.iter().count(), cars.iter().count())
 }
 
 /// Destello alterno mientras la sirena está activa. Solo azul: es el color de la señal V-1

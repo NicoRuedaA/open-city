@@ -1,5 +1,5 @@
 # Altura del suelo de la Plaça d'Espanya (docs/CIUDADES.md, apartado 3). Escrito por
-# tools/ciudades/palma/genera.py a partir del MDT de 2 m del IGN (CC BY 4.0 scne.es): no se edita a mano.
+# tools/ciudades/municipio/genera.py a partir del MDT de 2 m del IGN (CC BY 4.0 scne.es): no se edita a mano.
 # El resto del municipio lleva el suyo en territorio/.
 
 at = [256.0, 0.0]

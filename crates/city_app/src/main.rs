@@ -165,7 +165,7 @@ fn main() {
         // Solo Rocketbox: la medición no mezcla peatones del distrito ni tráfico.
         app.add_plugins(city_app::rocketbox::RocketboxPlugin);
     } else {
-        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin, city_app::press::PressPlugin), (city_app::shake::ShakePlugin, city_app::feel::FeelPlugin, city_app::crosshair::CrosshairPlugin, city_app::scope::ScopePlugin, city_app::film::FilmPlugin), city_app::config::DestructionPlugin));
+        app.add_plugins((city_app::pedestrian::PedestrianPlugin, city_app::witness::WitnessPlugin, city_app::police::PolicePlugin, (city_app::traffic::TrafficPlugin, city_app::train::TrainPlugin, city_app::dents::DentsPlugin), city_app::rocketbox::RocketboxPlugin, (city_app::driving::DrivingPlugin, city_app::boost::BoostPlugin, city_app::crash::CrashPlugin, city_app::ragdoll::RagdollPlugin, city_app::seat::SeatPlugin, city_app::drivers::DriversPlugin), (city_app::blast::BlastPlugin, city_app::charred::CharredPlugin), (city_app::people::PeoplePlugin, city_app::fists::FistsPlugin, city_app::grudge::GrudgePlugin, city_app::stickup::StickupPlugin, city_app::voices::VoicesPlugin), city_app::furniture::FurniturePlugin, city_app::wanted::WantedPlugin, (city_app::savegame::SavePlugin, city_app::hud::HudPlugin, city_app::menu::MenuPlugin, city_app::tourist::TouristPlugin), city_app::diag::DiagPlugin, (city_app::pursuit::PursuitPlugin, city_app::roadblock::RoadblockPlugin, (city_app::shop::ShopPlugin, city_app::doors::DoorsPlugin), city_app::missions::MissionsPlugin, city_app::weather::WeatherPlugin, city_app::aura::AuraPlugin, city_app::minigames::MinigamesPlugin, city_app::press::PressPlugin), (city_app::shake::ShakePlugin, city_app::feel::FeelPlugin, city_app::crosshair::CrosshairPlugin, city_app::scope::ScopePlugin, city_app::film::FilmPlugin), (city_app::config::DestructionPlugin, city_app::mcp::McpPlugin)));
     }
     app.add_systems(Startup, move || {
         info!("ciudad: {} ({})", city::current().file.name, city::current().root.display());
@@ -231,7 +231,12 @@ fn setup(
             bevy::camera::Projection::Perspective(bevy::camera::PerspectiveProjection {
                 fov: 1.02,
                 // La sierra del horizonte está a 2,5 km; con mar, los montes de verdad llegan a 12.
-                far: if city.file.sea.is_some() { 16_000.0 } else { 6000.0 },
+                // Un municipio puede traer además todo lo que lo rodea.
+                far: match &city.territory {
+                    Some(t) if t.horizon.is_some() => 60_000.0,
+                    _ if city.file.sea.is_some() => 16_000.0,
+                    _ => 6000.0,
+                },
                 ..default()
             }),
             Transform::default(),

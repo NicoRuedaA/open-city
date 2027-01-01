@@ -7369,7 +7369,15 @@ fn pinta(i: Sal, ff: bool) -> Pintado {
   p.material.base_color = vec4<f32>(clamp(oBase.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
   p.material.emissive = vec4<f32>(max(oEmi, vec3<f32>(0.0)) * global.U_DE[3].w * view.exposure, 0.0);
   p.material.perceptual_roughness = clamp(oRM.x, 0.045, 1.0); p.material.metallic = clamp(oRM.y, 0.0, 1.0);
-  p.material.reflectance = vec3<f32>(clamp(sqrt(max(oRM.z, 0.0) / 0.16), 0.0, 1.0));
+  var deja = clamp(oSpe.x, 0.0, 1.0);
+  if (fGlass > 0.0) {
+    let rebota = reflect(normalize(i.wp.xyz - view.world_position), normalize(oNor));
+    let rumbo = atan2(rebota.z, rebota.x) * 7.0 + dot(i.vW.xz, vec2<f32>(0.021, 0.027));
+    let cornisa = 0.32 + 0.30 * fract(sin(floor(rumbo) * 12.9898) * 43758.547) + 0.05 * step(0.5, fract(rumbo * 3.0));
+    deja *= 1.0 - 0.9 * fGlass * (1.0 - smoothstep(cornisa - 0.02, cornisa + 0.02, rebota.y / max(length(rebota.xz), 0.05)));
+  }
+  let f0 = mix(0.0202 * deja, max(oRM.z, 0.0), smoothstep(0.85, 1.0, deja));
+  p.material.reflectance = vec3<f32>(clamp(sqrt(f0 / 0.16), 0.0, 1.0));
   p.material.flags |= pbr_types::STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
   p.flags = mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT;
   p.frag_coord = i.pos; p.world_position = i.wp;

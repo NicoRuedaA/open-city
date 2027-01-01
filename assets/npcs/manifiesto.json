@@ -150,6 +150,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.102,
       "wears": [
         "tailored-blazer",
@@ -306,6 +307,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.103
     },
     {
@@ -458,6 +460,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.105,
       "wears": [
         "tailored-vest"
@@ -605,6 +608,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.054
     },
     {
@@ -749,6 +753,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.045
     },
     {
@@ -893,6 +898,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.006
     },
     {
@@ -1045,6 +1051,7 @@
         }
       ],
       "trade": "builder",
+      "uniform": null,
       "walk_speed": 1.218
     },
     {
@@ -1197,6 +1204,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.077
     },
     {
@@ -1349,6 +1357,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.131,
       "wears": [
         "leather-jacket"
@@ -1504,6 +1513,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.195,
       "wears": [
         "high-heels",
@@ -1660,6 +1670,7 @@
         }
       ],
       "trade": "courier",
+      "uniform": null,
       "walk_speed": 1.208
     },
     {
@@ -1812,6 +1823,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.036
     },
     {
@@ -1964,6 +1976,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.115,
       "wears": [
         "shopping-tote"
@@ -2119,6 +2132,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.038
     },
     {
@@ -2271,6 +2285,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.149
     },
     {
@@ -2415,6 +2430,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.006
     },
     {
@@ -2567,6 +2583,7 @@
         }
       ],
       "trade": "street-cleaner",
+      "uniform": null,
       "walk_speed": 1.009
     },
     {
@@ -2719,6 +2736,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 0.95,
       "wears": [
         "sport-jacket",
@@ -2875,6 +2893,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.116,
       "wears": [
         "flamenco-dress",
@@ -3031,6 +3050,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.14
     },
     {
@@ -3183,6 +3203,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 0.942
     },
     {
@@ -3335,6 +3356,7 @@
         }
       ],
       "trade": "waiter",
+      "uniform": null,
       "walk_speed": 1.093
     },
     {
@@ -3487,6 +3509,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.041
     },
     {
@@ -3639,6 +3662,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.045,
       "wears": [
         "backpack"
@@ -3794,6 +3818,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.073,
       "wears": [
         "tank-top",
@@ -3951,6 +3976,7 @@
         }
       ],
       "trade": "nurse",
+      "uniform": null,
       "walk_speed": 0.97
     },
     {
@@ -4103,6 +4129,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.089
     },
     {
@@ -4204,6 +4231,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 0.912
     },
     {
@@ -4356,6 +4384,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "policia-local",
       "walk_speed": 0.989
     },
     {
@@ -4508,6 +4537,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "policia-local",
       "walk_speed": 1.17
     },
     {
@@ -4660,6 +4690,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "policia-local",
       "walk_speed": 1.042
     },
     {
@@ -4812,6 +4843,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "policia-local",
       "walk_speed": 1.064
     },
     {
@@ -4971,6 +5003,7 @@
         }
       ],
       "trade": "show",
+      "uniform": null,
       "walk_speed": 0.81
     },
     {
@@ -5115,6 +5148,7 @@
         }
       ],
       "trade": "player",
+      "uniform": null,
       "walk_speed": 1.032
     },
     {
@@ -5269,6 +5303,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.06
     },
     {
@@ -5423,6 +5458,7 @@
         }
       ],
       "trade": "military",
+      "uniform": "militar",
       "walk_speed": 1.23
     },
     {
@@ -5577,6 +5613,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "guardia-civil",
       "walk_speed": 1.174
     },
     {
@@ -5731,6 +5768,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.141
     },
     {
@@ -5885,6 +5923,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.186
     },
     {
@@ -6039,6 +6078,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.159
     },
     {
@@ -6193,6 +6233,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.13
     },
     {
@@ -6347,6 +6388,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "geo",
       "walk_speed": 1.145
     },
     {
@@ -6501,6 +6543,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "geo",
       "walk_speed": 1.11
     },
     {
@@ -6655,6 +6698,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "geo",
       "walk_speed": 1.234
     },
     {
@@ -6809,6 +6853,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "geo",
       "walk_speed": 1.161
     },
     {
@@ -6963,6 +7008,7 @@
         }
       ],
       "trade": "military",
+      "uniform": "militar",
       "walk_speed": 1.119
     },
     {
@@ -7117,6 +7163,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "guardia-civil",
       "walk_speed": 1.213
     },
     {
@@ -7271,6 +7318,7 @@
         }
       ],
       "trade": "paramedic",
+      "uniform": "sanitario",
       "walk_speed": 1.198
     },
     {
@@ -7425,6 +7473,7 @@
         }
       ],
       "trade": "paramedic",
+      "uniform": "sanitario",
       "walk_speed": 1.111
     },
     {
@@ -7579,6 +7628,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.236
     },
     {
@@ -7733,6 +7783,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.139
     },
     {
@@ -7887,6 +7938,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.239
     },
     {
@@ -8041,6 +8093,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.199
     },
     {
@@ -8195,6 +8248,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.198
     },
     {
@@ -8349,6 +8403,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.14
     },
     {
@@ -8503,6 +8558,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.179
     },
     {
@@ -8657,6 +8713,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.194
     },
     {
@@ -8811,6 +8868,7 @@
         }
       ],
       "trade": "police",
+      "uniform": "uip",
       "walk_speed": 1.177
     },
     {
@@ -8965,6 +9023,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.238
     },
     {
@@ -9119,6 +9178,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.23
     },
     {
@@ -9273,6 +9333,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.201
     },
     {
@@ -9427,6 +9488,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 0.963
     },
     {
@@ -9581,6 +9643,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.118
     },
     {
@@ -9735,6 +9798,7 @@
         }
       ],
       "trade": null,
+      "uniform": null,
       "walk_speed": 1.13
     }
   ],

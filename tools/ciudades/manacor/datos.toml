@@ -1,0 +1,33 @@
+# Los números de Manacor para los programas de tools/ciudades/municipio. Qué es cada cosa: su LEEME.md.
+
+name = "Manacor"
+# Código del Catastro y carpeta en la que tiene sus ficheros, y código del término en el IGN.
+cadastre = "07033"
+cadastre_name = "MANACOR"
+national_code = "34040707033"
+# Sistema de coordenadas oficial de la zona: ETRS89 / UTM 31N.
+epsg = 25831
+
+# El casco antiguo (E, N): donde al menos la mitad de las casas son de 1930 o antes, según el Catastro.
+old_town = [
+    [517372, 4380024], [517471, 4380174], [517739, 4380231], [517771, 4380374], [518021, 4380474], [518223, 4380474], [518373, 4380374],
+    [518473, 4380124], [518423, 4379922], [518323, 4379822], [518146, 4379823], [518110, 4379688], [518223, 4379624], [518323, 4379172],
+    [518221, 4379172], [518041, 4379364], [517921, 4379372], [517832, 4379569], [517571, 4379472], [517561, 4379595], [517471, 4379622],
+    [517532, 4379781],
+]
+
+# Edificios con modelo propio (`dolors.py`): los programas del municipio les preparan el sitio y no los levantan.
+own_models = ["8201001ED1880S"]
+own_programs = ["dolors.py"]
+
+# Zonas que se bajan: longitud y latitud, de suroeste a noreste.
+[areas]
+manacor = [3.10, 39.42, 3.40, 39.70]
+
+# El punto real (E, N) que cae en el punto (x, z) del juego: 39,56859 N 3,21069 E, el centro de la iglesia dels
+# Dolors, en el centro del distrito 0, 0. Sin girar: el norte del juego es el de verdad.
+[frame]
+real = [518097.11, 4379897.91]
+game = [128.0, 128.0]
+# Teselas que cubre la rejilla de alturas: x0, z0, x1, z1 (sin incluir las últimas).
+tiles = [-32, -50, 58, 59]

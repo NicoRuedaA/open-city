@@ -8,6 +8,9 @@ hoyos, cantos gastados, chorretones). Escribe en assets/materials/propios/:
   tierra, teja y tabla. El orden es el de `rubble::Surface`.
 - `teja_*`: teja árabe. La pendiente sube hacia la derecha de la imagen.
 - `mares_*`, `piedra_*`: sillería de marès y mampostería de Sóller.
+- `mamposteria_*`: muro de pueblo, de piedra sin labrar y mortero; `mamposteria_vieja_*`, de piedra menuda y mortero
+  comido.
+- `enlosado_*`, `empedrado_*`: calles y plazas de pueblo, de losas o de cantos.
 - `parque_*`, `tablas_*`, `veta_*` (chapa de mueble), `azulejo_*`, `hidraulica_*`, `pared_*`, `fachada_*`: interiores
   y enfoscado viejo de calle. Son de tono neutro: el color lo pone el juego
   (media lineal 0,8; ver `NEUTRAL`).
@@ -19,7 +22,8 @@ hoyos, cantos gastados, chorretones). Escribe en assets/materials/propios/:
   por rótulo (ver tiendas.py y `glass.wesl`).
 - `suciedad_*`: hoja de 4×4 manchas de suelo con transparencia.
 
-Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra suciedad interiores fachada parque lona tiendas]
+Uso: python3 tools/materials/generate_realista.py [escombro teja mares piedra mamposteria mamposteria_vieja suelos_de_pueblo
+    suciedad interiores fachada parque lona tiendas]
 Requiere numpy, ffmpeg y KTX-Software (ver import_polyhaven.py).
 """
 import hashlib, json, subprocess, sys, tempfile
@@ -441,6 +445,116 @@ def piedra(tmp, n=2048, tile_m=3.0):
     save("piedra", [maps], tmp)
 
 
+def mamposteria(tmp, n=2048, tile_m=3.0):
+    """Mampostería de pueblo: piedras sin labrar, grandes y pequeñas, tomadas con mucho mortero del mismo color."""
+    fine, mid, big = noise(n, 200, 950, 161, 0.4), noise(n, 20, 200, 162), noise(n, 2, 14, 163, 1.3)
+    x, y = grid(n)
+    wx, wy = x + 0.0050 * noise(n, 8, 60, 164, 1.2), y + 0.0050 * noise(n, 8, 60, 165, 1.2)
+    # Las piedras grandes, algo más anchas que altas; donde no hay, piedras pequeñas.
+    a1, a2, ax, ay, aw = cells(wx % 1, wy % 1, 13, 17, 166)
+    b1, b2, bx, by, bw = cells((wx + 0.31) % 1, (wy + 0.17) % 1, 27, 33, 167)
+    mayor = aw < 0.62
+    da, db = (a2 - a1) * 0.5 * tile_m / 15, (b2 - b1) * 0.5 * tile_m / 30
+    d = np.where(mayor, da, np.minimum(db, da))
+    who, other = np.where(mayor, aw / 0.62, bw), np.where(mayor, (aw * 37.0) % 1, (bw * 53.0) % 1)
+    vx, vy, size = np.where(mayor, ax, bx), np.where(mayor, ay, by), np.where(mayor, 0.034, 0.017)
+    # El mortero llega más o menos arriba: unas piedras asoman enteras y de otras solo se ve la cara.
+    joint = 0.0062 + 0.0045 * step(-0.6, 1.4, big + 0.5 * noise(n, 6, 30, 168))
+    d = d - joint + 0.0022 * mid
+    face = step(0.0, 0.008, d)
+    pillow = np.sqrt(np.clip(d / size, 0, 1))
+    angle = other * 44
+    facet = (np.cos(angle) * vx + np.sin(angle) * vy) * np.where(mayor, 1.0, 0.5)
+    h = -0.004 + 0.0011 * mid + 0.0005 * fine + face * (0.003 + 0.012 * pillow * (0.6 + 0.8 * other) + 0.007 * facet)
+    stone = pick([(0.74, 0.62, 0.45), (0.82, 0.72, 0.56), (0.66, 0.55, 0.41), (0.88, 0.80, 0.66), (0.71, 0.60, 0.46), (0.78, 0.66, 0.47), (0.62, 0.56, 0.47), (0.85, 0.76, 0.61)], who)
+    c = stone * (1 + 0.05 * mid + 0.05 * fine + 0.04 * big + 0.10 * (other - 0.5))[..., None]
+    c = mix(c, rgb(0.92, 0.87, 0.77), 0.45 * face * step(1.0, 2.2, noise(n, 14, 120, 169, 0.8)))
+    mortar = rgb(0.755, 0.66, 0.51) * (1 + 0.05 * mid + 0.07 * fine + 0.05 * big)[..., None]
+    c = mix(mortar, c, face)
+    c = mix(c, rgb(0.56, 0.54, 0.47), 0.5 * face * step(2.0, 2.5, noise(n, 40, 200, 170, 0.5) + 0.35 * big))
+    run = step(0.9, 2.4, noise(n, 6, 90, 171, 0.8, (1.0, 7.0)) + 0.3 * big)
+    c = mix(c, rgb(0.42, 0.36, 0.28), 0.26 * run)
+    c = mix(c, rgb(0.40, 0.31, 0.21), 0.50 * step(0.15, 0.8, hollow(h, tile_m)))
+    c = mix(c, rgb(0.95, 0.90, 0.82), np.full_like(h, 0.15))
+    save("mamposteria", [finish(on_wall(c), on_wall(h.astype(np.float32)), on_wall(0.93 + 0.02 * mid), tile_m, 0.85)], tmp)
+
+
+def mamposteria_vieja(tmp, n=2048, tile_m=3.0):
+    """Muro viejo de iglesia o de molino: piedras claras y menudas que asoman de un mortero más oscuro, comido por la
+    lluvia."""
+    fine, mid, big = noise(n, 200, 950, 201, 0.4), noise(n, 20, 200, 202), noise(n, 2, 14, 203, 1.3)
+    x, y = grid(n)
+    wx, wy = x + 0.0034 * noise(n, 9, 60, 204, 1.6), y + 0.0026 * noise(n, 9, 60, 205, 1.6)
+    # Tres tamaños, todos más anchos que altos: donde no hay una piedra grande, las hay medianas, y si no, ripio.
+    d, who, other = np.full_like(x, -1.0), np.zeros_like(x), np.zeros_like(x)
+    vx, vy, size = np.zeros_like(x), np.zeros_like(x), np.full_like(x, 0.012)
+    libre = np.ones(x.shape, bool)
+    for gx, gy, seed, hay, junta, bulto in ((10, 19, 206, 0.46, 0.011, 0.034), (19, 32, 207, 0.62, 0.008, 0.022), (42, 66, 208, 0.72, 0.004, 0.011)):
+        f1, f2, ax, ay, aw = cells((wx + seed * 0.137) % 1, (wy + seed * 0.071) % 1, gx, gy, seed)
+        borde = (f2 - f1) * 0.5 * tile_m / (0.5 * (gx + gy)) - junta * (0.7 + 0.8 * ((aw * 29.0) % 1))
+        es = libre & (aw < hay)
+        d, who, other = np.where(es, borde, d), np.where(es, aw / hay, who), np.where(es, (aw * 41.0) % 1, other)
+        vx, vy, size = np.where(es, ax, vx), np.where(es, ay, vy), np.where(es, bulto, size)
+        libre &= ~(es & (borde > -junta * 0.5))
+    d = d + 0.0010 * mid
+    face = step(-0.001, 0.007, d)
+    pillow = np.sqrt(np.clip(d / size, 0, 1))
+    angle = other * 44
+    facet = np.cos(angle) * vx + np.sin(angle) * vy
+    # El mortero: grano grueso y hoyos.
+    grano, hoyo = noise(n, 90, 420, 209, 0.3), step(1.25, 2.3, noise(n, 40, 190, 210, 0.6) + 0.35 * big)
+    h = -0.0045 + 0.0022 * mid + 0.0010 * grano - 0.010 * hoyo
+    h = h * (1 - face) + face * (0.002 + size * 0.55 * pillow * (0.7 + 0.6 * other) + 0.008 * facet * np.minimum(size / 0.022, 1) + 0.0008 * mid + 0.0005 * fine)
+    stone = pick([(0.80, 0.72, 0.56), (0.70, 0.61, 0.45), (0.87, 0.81, 0.67), (0.75, 0.64, 0.45), (0.68, 0.605, 0.47), (0.83, 0.76, 0.61), (0.64, 0.585, 0.485), (0.90, 0.85, 0.73), (0.74, 0.655, 0.50)], who)
+    c = stone * (1 + 0.05 * mid + 0.05 * fine + 0.03 * big + 0.10 * (other - 0.5))[..., None]
+    c = mix(c, rgb(0.93, 0.89, 0.80), 0.40 * step(0.8, 2.0, noise(n, 14, 120, 211, 0.8)))
+    mortar = rgb(0.690, 0.585, 0.440) * (1 + 0.07 * mid + 0.13 * grano + 0.07 * big)[..., None]
+    mortar = mix(mortar, rgb(0.80, 0.72, 0.58), 0.55 * step(1.1, 2.0, noise(n, 60, 260, 212, 0.4)))
+    mortar = mix(mortar, rgb(0.34, 0.27, 0.19), 0.75 * hoyo)
+    c = mix(mortar, c, face)
+    c = mix(c, rgb(0.44, 0.42, 0.36), 0.45 * step(1.7, 2.5, noise(n, 30, 160, 213, 0.6) + 0.45 * big))
+    run = step(0.9, 2.4, noise(n, 6, 90, 214, 0.8, (1.0, 7.0)) + 0.3 * big)
+    c = mix(c, rgb(0.36, 0.31, 0.24), 0.22 * run)
+    c = mix(c, rgb(0.33, 0.26, 0.185), 0.55 * step(0.16, 0.85, hollow(h, tile_m)))
+    save("mamposteria_vieja", [finish(on_wall(c), on_wall(h.astype(np.float32)), on_wall(0.93 + 0.02 * mid), tile_m, 0.9)], tmp)
+
+
+def suelos_de_pueblo(tmp, n=2048):
+    """Los dos suelos de piedra de un pueblo: `enlosado`, losas claras en hiladas rectas, y `empedrado`, cantos
+    menudos tomados con mortero."""
+    tile_m = 4.0
+    fine, mid, big = noise(n, 200, 950, 181, 0.4), noise(n, 20, 200, 182), noise(n, 2, 16, 183, 1.3)
+    ex, ey, who, fu, fv = courses(n, tile_m, (0.38, 0.52), (0.50, 1.05), 0.0016, 184)
+    d = rounded(ex, ey, 0.012) - 0.0035 + 0.0010 * mid
+    face = step(0.0, 0.006, d)
+    tilt = (who[2] - 0.5) * (fu - 0.5) + (who[3] - 0.5) * (fv - 0.5)
+    chips = step(1.6, 2.4, noise(n, 60, 300, 185, 0.4) + 0.4 * mid)
+    h = -0.004 + face * (0.004 + 0.0030 * tilt + 0.0012 * (who[1] - 0.5)) + 0.00055 * mid + 0.0002 * fine - 0.0012 * chips * face
+    stone = pick([(0.72, 0.66, 0.56), (0.66, 0.60, 0.51), (0.77, 0.71, 0.61), (0.62, 0.575, 0.50), (0.74, 0.665, 0.545), (0.69, 0.645, 0.575)], who[0])
+    c = stone * (1 + 0.035 * mid + 0.035 * fine + 0.045 * big)[..., None]
+    # El paso las aclara por el centro; en los bordes se queda lo sucio.
+    c = mix(c, rgb(0.83, 0.785, 0.70), 0.30 * step(0.03, 0.18, np.minimum(ex, ey)) * step(-0.6, 1.2, big))
+    c = mix(c, rgb(0.43, 0.395, 0.34), 0.34 * step(0.7, 2.0, noise(n, 5, 70, 186, 0.9)))
+    c = mix(rgb(0.50, 0.455, 0.385) * (1 + 0.05 * mid + 0.07 * fine)[..., None], c, face)
+    c = mix(c, rgb(0.34, 0.30, 0.25), 0.45 * step(0.15, 0.7, hollow(h, tile_m)))
+    save("enlosado", [finish(c, h.astype(np.float32), 0.86 + 0.03 * mid - 0.05 * step(0.0, 1.5, big), tile_m, 0.8)], tmp)
+
+    tile_m = 2.4
+    x, y = grid(n)
+    fine, mid, big = noise(n, 200, 950, 191, 0.4), noise(n, 20, 200, 192), noise(n, 2, 16, 193, 1.3)
+    f1, f2, vx, vy, who = cells(x, y, 27, 27, 194)
+    d = (f2 - f1) * 0.5 * tile_m / 27 - 0.0045 + 0.0008 * mid
+    face = step(0.0, 0.007, d)
+    dome = np.sqrt(np.clip(d / 0.030, 0, 1))
+    h = -0.004 + 0.0008 * mid + 0.0003 * fine + face * (0.002 + 0.0085 * dome + 0.004 * ((who * 31) % 1 - 0.5))
+    stone = pick([(0.80, 0.745, 0.655), (0.73, 0.68, 0.595), (0.86, 0.81, 0.72), (0.69, 0.65, 0.585), (0.82, 0.745, 0.63), (0.765, 0.725, 0.665)], who)
+    c = stone * (1 + 0.05 * mid + 0.045 * fine + 0.05 * big)[..., None]
+    c = mix(rgb(0.66, 0.60, 0.51) * (1 + 0.05 * mid + 0.09 * fine)[..., None], c, face)
+    c = mix(c, rgb(0.42, 0.41, 0.31), 0.30 * (1 - face) * step(0.4, 1.6, noise(n, 6, 60, 195)))
+    c = mix(c, rgb(0.40, 0.35, 0.28), 0.45 * step(0.12, 0.7, hollow(h, tile_m)))
+    save("empedrado", [finish(c, h.astype(np.float32), 0.90 + 0.03 * mid - 0.06 * face, tile_m, 0.85)], tmp)
+
+
 # ------------------------------------------------------------ interiores
 NEUTRAL = 0.80
 
@@ -821,7 +935,7 @@ def suciedad(tmp, n=512):
 
 
 def main():
-    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "suciedad": suciedad, "interiores": interiores, "fachada": fachada, "parque": parque_suelo, "lona": lona, "tiendas": tiendas}
+    jobs = {"escombro": escombro, "teja": teja, "mares": mares, "piedra": piedra, "mamposteria": mamposteria, "mamposteria_vieja": mamposteria_vieja, "suelos_de_pueblo": suelos_de_pueblo, "suciedad": suciedad, "interiores": interiores, "fachada": fachada, "parque": parque_suelo, "lona": lona, "tiendas": tiendas}
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or list(jobs):
         print(name)

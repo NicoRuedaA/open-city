@@ -87,7 +87,7 @@ fn people(mut commands: Commands) {
     for (i, (dummy, who)) in PEOPLE.into_iter().enumerate() {
         let identity = match who {
             Who::Neighbour(n) => civilian_identity(n),
-            Who::Officer => police_identity(0),
+            Who::Officer => police_identity(0, None),
         };
         commands.spawn((
             // Con el nombre de su modelo se reconoce a un agente.

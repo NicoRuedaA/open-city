@@ -1,0 +1,7 @@
+# El centro: la parroquia de Sant Bartomeu con es Graons, el Ayuntamiento y la plaça Major. Las calles las pone el
+# municipio (territorio/): este distrito va encima de una tesela y solo sirve para colocar cosas.
+
+hidden = true
+node = []
+street = []
+block = []

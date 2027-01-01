@@ -6,7 +6,8 @@
 //! El sitio `vuelta` es otra cosa: llega a la plaza desde lejos, en línea recta y a [`BACK_SPEED`] m/s, para
 //! ver si montar un distrito hecho a mano da tirones. La foto de `plaza` lo enseña recién montado.
 //!
-//! `OC_PRUEBA_CASOS=catedral,puerto` visita solo esos sitios. Con `OC_NO_VSYNC=1` mide lo que da de sí.
+//! `OC_PRUEBA_CASOS=catedral,puerto` visita solo esos sitios, que son de Palma. En otra ciudad se le dan
+//! puntos: `OC_PRUEBA_CASOS=160:95,10700:3050`. Con `OC_NO_VSYNC=1` mide lo que da de sí.
 
 use crate::city;
 use crate::player::{CameraMode, MainCamera};
@@ -33,6 +34,13 @@ const PLACES: [(&str, [f32; 2]); 8] = [
     ("son-moix", [-2188.0, 387.0]),
     ("puerto", [201.0, 2719.0]),
 ];
+
+/// Un punto cualquiera, `x:z` en metros: así se prueba una ciudad que no está en la lista.
+fn point(text: &str) -> Option<(&'static str, [f32; 2])> {
+    let (x, z) = text.trim().split_once(':')?;
+    let at = [x.parse().ok()?, z.parse().ok()?];
+    Some((format!("{x}_{z}").leak(), at))
+}
 
 /// La vuelta a la plaza: hasta dónde llega (x) y a qué velocidad.
 const BACK: &str = "vuelta";
@@ -214,7 +222,8 @@ pub fn probar(
     };
     let places = c.places.get_or_insert_with(|| {
         let only = std::env::var("OC_PRUEBA_CASOS").unwrap_or_default();
-        PLACES.into_iter().filter(|p| only.is_empty() || only.split(',').any(|o| o.trim() == p.0)).collect()
+        let known = PLACES.into_iter().filter(|p| only.is_empty() || only.split(',').any(|o| o.trim() == p.0));
+        known.chain(only.split(',').filter_map(point)).collect()
     });
     let Some((name, [x, z])) = places.get(c.place).copied() else {
         let bad = c.bad;
@@ -344,5 +353,11 @@ mod tests {
         // Medio segundo de 50 ms y medio de 10 ms: 10 + 50 fotogramas.
         assert_eq!(f.worst(), (60, 50.0, 10));
         assert_eq!(Frames(vec![10.0; 5]).worst().0, 0);
+    }
+
+    #[test]
+    fn points_are_read_from_the_list() {
+        assert_eq!(point(" 160:-95.5"), Some(("160_-95.5", [160.0, -95.5])));
+        assert_eq!((point("catedral"), point("1:x")), (None, None));
     }
 }

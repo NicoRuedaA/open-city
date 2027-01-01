@@ -265,7 +265,7 @@ pub fn ccw_xz(poly: &[[f32; 2]]) -> Vec<[f32; 2]> {
 }
 
 /// Recorte de orejas sobre polígono simple CCW en (x, z). Devuelve índices.
-fn triangulate(poly: &[[f32; 2]]) -> Vec<[usize; 3]> {
+pub(crate) fn triangulate(poly: &[[f32; 2]]) -> Vec<[usize; 3]> {
     let n = poly.len();
     let mut idx: Vec<usize> = (0..n).collect();
     let mut out = Vec::new();

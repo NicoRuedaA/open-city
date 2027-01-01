@@ -116,6 +116,7 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[car]` | Coche aparcado para empezar | `at`, `towards` (hacia dónde apunta el morro) |
 | `[shops]` | Taller (se entra en coche) y armería (a pie) | `garage`, `guns` |
 | `[[store]]` | Puesto con dependiente, que se puede atracar | `name`, `at` (el mostrador), `towards` (hacia dónde mira el dependiente). Deja 2 m libres delante y uno detrás. Con `press = true` es un quiosco, donde se leen los periódicos de `prensa/` ([guía](../prensa/LEEME.md)) |
+| `[police]` | De qué cuerpo es la policía. Sin ello, la de siempre | `patrol` (quien pasea y quien acude primero) y `backup` (quien llega con cuatro estrellas o más; sin él, los mismos). Son nombres de uniforme (más abajo) |
 | `[jobs]` | Encargos de reparto y de aguantar a la policía | `delivery`, `survive` |
 | `[jobs.race]` | Contrarreloj | `at`, `lap` (aros en orden, en el mismo distrito que la salida) |
 | `[show]` | Combate de baile con público | `at`, `open` (dirección por la que se llega) |
@@ -132,6 +133,16 @@ Lo demás es opcional. Si no lo pones, esa parte no existe en tu ciudad:
 | `[[furnished]]` | Muebles en el bajo de una casa | `parcel`, `room` (`kitchen_and_bath` o `living_room`), `center`, `yaw_deg`, `rect` |
 
 Sin `[sea]`, el juego pone alrededor una llanura hasta el horizonte. Si todos los distritos llevan `hidden = true` (apartado 5), no: el suelo de lejos también lo traen tus modelos.
+
+### La policía de la ciudad: `[police]`
+```toml
+[police]
+patrol = "guardia-civil"
+backup = "uip"
+```
+- Vale cualquier nombre que tenga un policía en `uniform`, en `assets/npcs/manifiesto.json`. Hoy hay `policia-local`, `guardia-civil`, `uip` y `geo`.
+- Si nadie lleva el que pides, salen los de siempre, y `cargo run -p city_tools -- validate <ciudad>` te avisa.
+- Quien esté en reserva se carga al salir, y suma 6,6 MB de memoria de la tarjeta gráfica por persona.
 
 ### Calles que siguen en otro distrito: `[[link]]`
 Sin esto, los coches dan la vuelta al llegar al final de su distrito.
@@ -284,7 +295,7 @@ corners = [[269.0, 141.0, 4.0, 4.0], [395.0, 141.0, 4.0, 4.0], [395.0, 256.0, 0.
 Los campos de `[avenue]` y `[wear]` están explicados uno a uno en `crates/city_proto/src/city.rs`.
 
 ## 6. `scenery/`: todo lo que se coloca
-Las piezas van en grupos. El nombre del grupo solo sirve para entenderse.
+Las piezas van en grupos. El nombre del grupo solo sirve para entenderse. Se apoyan en el terreno; si el suelo lo pone un modelo (una terraza, una placeta con escalones), el grupo lleva `floor`, la altura de ese suelo sobre el cero de la ciudad.
 ```toml
 [[group]]
 name = "Plaza"
@@ -299,7 +310,7 @@ pieces = [
 | `kind` | Qué es | Campos (entre paréntesis, los opcionales) |
 | :--- | :--- | :--- |
 | `ficus` | Árbol grande | `at` (`variant`, `scale`) |
-| `palm`, `plane_tree` | Palmera, plátano de sombra | `at`, `height` |
+| `palm`, `plane_tree` | Palmera, plátano de sombra | `at`, `height` (la palmera, `crown`: cuánto más ancha es la copa) |
 | `bush` | Mata suelta | `at` (`variant`, `yaw_deg`) |
 | `hedge` | Seto recto | `from`, `to`, `width`, `height`, `species` (`green`, `dark`, `silver`, `lime`) |
 | `planter` | Macetero | `at` (`yaw_deg`, `flower`) |
@@ -327,7 +338,7 @@ pieces = [
 
 | `kind` | Qué es | Campos |
 | :--- | :--- | :--- |
-| `water` | Lámina de agua | `corners`, `y`, `look` (`river` o `fountain`; la de las fuentes se ilumina de noche) y, si es un río y se quiere otro tono, `color` (tres números de 0 a 1, lineales) |
+| `water` | Lámina de agua | `corners`, `y`, `look` (`river`, `fountain` o `pool`; la de las fuentes se ilumina de noche y la de una piscina no) y, si es un río y se quiere otro tono, `color` (tres números de 0 a 1, lineales) |
 | `jets` | Chorros de una fuente | `streams`: cada uno, `[x, altura, z, vx, vy, vz, altura final, ancho, lo que se abre]` |
 | `flag` | Bandera que ondea | `at` e `y` (donde se ata arriba), `size`, `stripes = [[[r, g, b], parte], …]` de arriba abajo; las partes suman 1 (`yaw_deg`) |
 | `light` | Luz que se enciende de noche | `at`, `y`, `lumens`, `range` (`towards` la hace foco, con `angle_deg`; `color`; `always` si no se apaga nunca) |
@@ -345,11 +356,11 @@ pieces = [
 | `monument` | Monumento con estanque | `at` (`garden`, `lettering`) |
 
 En `building`:
-- `style`: `palma` (miradores), `balcones` o `moderna`. `tone`: `sillar`, `crema`, `ocre`, `rosa` o `blanco`.
+- `style`: `palma` (miradores), `balcones`, `moderna` o `pueblo` (portal, cochera y ventanas; sin tiendas). `tone`: `sillar`, `crema`, `ocre`, `rosa`, `blanco`, `mamposteria` o `mamposteria_gris` (piedra sin labrar, con las esquinas de sillar).
 - `detailed`: lados que se ven de cerca (`north`, `south`, `east`, `west`). Pon solo los que dan a la calle: cada uno le cuesta trabajo al ordenador.
 - `party_walls`: lados pegados a otra casa, sin ventanas.
 
-**Un río o un foso** se escribe fuera de los grupos: `[[hollow]]` abre un hueco en el suelo, con `corners`, `floor` (la altura del fondo, en negativo) y `wall` (el material de las paredes). El agua se pone aparte, con `water`. Deja siempre una salida, o cierra las orillas: quien caiga tiene que poder volver. En una ciudad con cuestas, `floor` y el `y` de un agua `look = "river"` cuentan desde la altura 0 de la ciudad, como el mar: el río no sube y baja con las orillas. Las paredes sí llegan hasta la calle. El agua de una fuente cuenta desde su suelo.
+**Un río o un foso** se escribe fuera de los grupos: `[[hollow]]` abre un hueco en el suelo, con `corners`, `floor` (la altura del fondo, en negativo) y `wall` (el material de las paredes). El agua se pone aparte, con `water`. Deja siempre una salida, o cierra las orillas: quien caiga tiene que poder volver. En una ciudad con cuestas, `floor` y el `y` de un agua `look = "river"` cuentan desde la altura 0 de la ciudad, como el mar: el río no sube y baja con las orillas. Las paredes sí llegan hasta la calle. El agua de una fuente o de una piscina cuenta desde su suelo.
 
 Fuera de los grupos, `puddles` son los charcos de cuando llueve y `[grime]`, cuántas manchas hay en las aceras.
 
@@ -529,16 +540,17 @@ Con eso, abre un *pull request* (la propuesta de cambio de GitHub) con una o dos
 - Encargos inventados: se elige dónde están los tres que hay.
 - Cambiar la gente o la ropa por ciudad: son del juego. Los coches sí se pueden elegir ([COCHES.md](COCHES.md)).
 
-**El proyecto trae cinco ciudades:** `burgo_de_osma`, `ejemplo`, `murcia`, `palma` y `santander`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
+**El proyecto trae diez ciudades:** `algaida`, `burgo_de_osma`, `ejemplo`, `manacor`, `montuiri`, `murcia`, `palma`, `sant_joan`, `santander` y `vilafranca_de_bonany`. Para empezar otra, copia `ejemplo`: es la más pequeña y está comentada.
 
 ## 14. `territorio/`: un municipio entero
-Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Palma es el ejemplo, y su programa está explicado en [`tools/ciudades/palma/LEEME.md`](../tools/ciudades/palma/LEEME.md).
+Los distritos se dibujan uno a uno. Para un término municipal completo hay otro camino: un programa lee datos oficiales y escribe **teselas**, cuadrados de 256 × 256 m que el juego pone y quita según te mueves. Así están hechas Palma, Manacor, Algaida, Montuïri, Sant Joan y Vilafranca de Bonany. Los programas son los mismos para todas: [`tools/ciudades/municipio/LEEME.md`](../tools/ciudades/municipio/LEEME.md) explica cómo rehacer una o hacer otra.
 
 | Fichero | Quién lo escribe | Qué lleva |
 | :--- | :--- | :--- |
 | `r_*.pal` | El programa | Suelo, casas, árboles, mobiliario, tapias y paseos |
 | `a_*.zst`, `relief.toml` | El programa | Alturas del suelo; las de los distritos a mano, en `relief.toml` |
 | `lejos.zst` | El programa | El relieve visto de lejos |
+| `horizonte.zst` | El programa | La costa y las montañas que rodean el municipio. Puede faltar: entonces, alrededor solo hay mar |
 | `viario.zst` | El programa | Calles y cruces para el tráfico |
 | `puentes.zst`, `tuneles.toml` | El programa | Puentes y túneles; pueden faltar |
 | `municipio.toml` | Tú | Lo que cambia al jugar con todo el municipio |
@@ -547,6 +559,7 @@ Los distritos se dibujan uno a uno. Para un término municipal completo hay otro
 without = [[0, 0]]      # distritos que se quitan: su sitio lo ocupa lo de verdad
 cars = 45               # coches alrededor de quien juega
 people = 26             # y gente que pasea
+pale_slabs = false      # las calles de piedra, de losas claras en hiladas rectas
 
 [sea]                   # altura del agua, en metros
 level = -0.2
@@ -576,7 +589,8 @@ inside = { at = [4824.0, 0.0, 14839.0], towards = [4809.0, 14822.0] }
 ```
 
 - **Los distritos a mano mandan.** En su cuadrado no hay tesela, y sus calles se unen a las de fuera por los nudos de `[[exit]]`.
+- **Sin nada dibujado a mano** también vale: un solo distrito `free`, con las listas de `streets/` vacías y `hidden = true`, encima de una tesela. Sirve para colocar ahí modelos, tiendas y encargos. Manacor es el ejemplo.
 - **Se entra en las casas** que quedan cerca: el juego las construye al acercarse con el mismo generador que las de `parcels/`. Las que se rompen siguen rotas al volver y en la partida guardada. En las naves, las ruinas y las de más de 60 m de lado no se entra.
-- **Sin municipio:** `OC_SIN_MUNICIPIO=1` abre solo los distritos a mano. Las mediciones (`OC_BENCH=1`) van siempre así.
+- **Sin municipio:** `OC_SIN_MUNICIPIO=1` abre solo los distritos a mano. Las mediciones (`OC_BENCH=1`) van siempre así, y en una ciudad sin ellos no miden nada útil.
 - `validate` lee todas las teselas y dice cuáles están mal, si dos casas comparten sitio y si alguna calle de `[[exit]]` no sigue.
 - Las teselas van en Git LFS.
