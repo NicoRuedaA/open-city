@@ -148,7 +148,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
             out.layers = ground::ground(&tile, origin, &slope, false);
             out.layers.extend(ground::edges(&slope, &ends));
             out.layers.extend(shells::houses(&tile.houses, ShellDetail::Mid).finish());
-            out.layers.extend(shells::footings(&tile.houses).finish());
+            out.layers.extend(shells::footings(&tile.houses, height).finish());
             let walls: Vec<_> = tile.walls.iter().filter(|w| w.kind != WallKind::Fence).copied().collect();
             out.layers.extend(shells::walls(&walls, height).finish());
             out.layers.extend(trees::groves(tile.trees.iter().map(|t| (*t, height(t.at[0], t.at[1])))));
@@ -157,7 +157,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
             out.layers = ground::ground(&tile, origin, &slope, true);
             out.layers.extend(ground::edges(&slope, &ends));
             out.layers.extend(shells::walls(&tile.walls, height).finish());
-            out.layers.extend(shells::footings(&tile.houses).finish());
+            out.layers.extend(shells::footings(&tile.houses, height).finish());
             let mut chunks: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
             for (i, h) in tile.houses.iter().enumerate() {
                 chunks.entry(chunk_of(h)).or_default().push(i);
@@ -189,7 +189,7 @@ fn make(territory: &Territory, id: TileId, level: Level, crowns: bool) -> Result
                 ground::raised(&tile, &slope, Some(&vec![true; relief.heights.len().pow(2)]))
             };
             out.bodies.extend(city_physics::sheet(points, faces).map(|c| (c, Vec3::ZERO)));
-            let (points, faces) = shells::solid_footings(&tile.houses);
+            let (points, faces) = shells::solid_footings(&tile.houses, height);
             out.bodies.extend(city_physics::sheet(points, faces).map(|c| (c, Vec3::ZERO)));
             // Fuera del mapa no hay suelo que pisar: ahí se para todo.
             out.bodies.extend(ends.iter().map(|[x, z]| {

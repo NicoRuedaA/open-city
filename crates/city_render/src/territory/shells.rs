@@ -51,17 +51,21 @@ pub fn houses<'a>(list: impl IntoIterator<Item = &'a House>, detail: ShellDetail
 }
 
 /// Zócalos: en una cuesta, lo que queda entre el piso bajo y la calle. Van aparte de las casas porque siguen
-/// ahí cuando la parcela sustituye a la cáscara: sin ellos la casa flota.
-pub fn footings<'a>(list: impl IntoIterator<Item = &'a House>) -> Layers {
+/// ahí cuando la parcela sustituye a la cáscara: sin ellos la casa flota. `ground` es la altura del suelo.
+pub fn footings<'a>(list: impl IntoIterator<Item = &'a House>, ground: impl Fn(f32, f32) -> f32) -> Layers {
     let mut out = Layers::default();
     for h in list {
-        footing(&mut out, h);
+        footing(&mut out, h, &ground);
     }
     out
 }
 
-fn footing(out: &mut Layers, h: &House) {
+fn footing(out: &mut Layers, h: &House, ground: impl Fn(f32, f32) -> f32) {
+    /// Lo que baja como poco. Donde el suelo queda más hondo, llega hasta él.
     const DEEP_M: f32 = 8.0;
+    /// Cada cuánto se mira el suelo a lo largo de una pared, y lo que se mete en él.
+    const STEP_M: f32 = 2.0;
+    const SUNK_M: f32 = 0.5;
     /// Lo que sale el muro de la línea de la huella.
     const FACE_M: f32 = 0.15;
     let (name, color) = footing_look(h.style.map(|s| (s, h.tone)));
@@ -79,9 +83,12 @@ fn footing(out: &mut Layers, h: &House) {
             let miter = |p: Vec2, q: Vec2| (p.perp_dot(q).atan2(p.dot(q)) / 2.0).tan().clamp(-1.0, 1.0) * FACE_M;
             let out = Vec2::new(d.y, -d.x) * FACE_M;
             let (a, c) = (Vec2::from(*a) + out - d * miter(dir(i + n - 1), d), Vec2::from(v.outline[(i + 1) % n]) + out + d * miter(d, dir(i + 1)));
+            let steps = (a.distance(c) / STEP_M).ceil().max(1.0) as u32;
+            let low = (0..=steps).map(|k| a.lerp(c, k as f32 / steps as f32)).map(|q| ground(q.x, q.y)).fold(f32::MAX, f32::min);
+            let deep = DEEP_M.max(h.base - low + SUNK_M);
             let p = |q: Vec2, y: f32| Vec3::new(q.x, y, q.y);
             // Mismo sentido que las paredes del generador: vista desde fuera.
-            b.face(&[p(a, 0.0), p(c, 0.0), p(c, -DEEP_M), p(a, -DEEP_M)], color);
+            b.face(&[p(a, 0.0), p(c, 0.0), p(c, -deep), p(a, -deep)], color);
         }
     }
     // La textura se cuenta desde el piso bajo, como en el muro, para que no se note la junta.
@@ -144,9 +151,9 @@ pub fn solid(h: &House) -> (Vec<Vec3>, Vec<[u32; 3]>) {
 }
 
 /// Los zócalos de una tesela, para chocar: en cuesta quedan al aire.
-pub fn solid_footings(list: &[House]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+pub fn solid_footings(list: &[House], ground: impl Fn(f32, f32) -> f32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let (mut points, mut faces) = (Vec::new(), Vec::new());
-    for (_, b) in footings(list).0 {
+    for (_, b) in footings(list, ground).0 {
         let first = points.len() as u32;
         points.extend(b.pos.iter().map(|p| Vec3::from(*p)));
         faces.extend(b.idx.chunks_exact(3).map(|t| [first + t[0], first + t[1], first + t[2]]));
@@ -297,7 +304,7 @@ mod tests {
     fn houses_stand_on_their_base() {
         for detail in [ShellDetail::Near, ShellDetail::Mid, ShellDetail::Far] {
             let mut layers = houses([&house()], detail);
-            footing(&mut layers, &house());
+            footing(&mut layers, &house(), |_, _| 21.35);
             let (lo, hi) = layers.0.values().flat_map(|b| &b.pos).fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[1]), hi.max(p[1])));
             assert!(lo <= 21.6 && (32.0..38.0).contains(&hi), "{detail:?}: de {lo} a {hi}");
             for (skin, b) in &layers.0 {
@@ -311,13 +318,25 @@ mod tests {
     fn footings_look_outwards() {
         for (style, skin) in [(FacadeStyle::Balcones, "palma_sillar"), (FacadeStyle::Pueblo, "palma_mamposteria")] {
             let h = House { style: Some(style), ..house() };
-            let out = footings([&h]);
+            let out = footings([&h], |_, _| h.base - 0.15);
             let b = &out.0[&Skin::Facade(skin)];
             for (p, n) in b.pos.iter().zip(&b.nor) {
                 assert!((p[0] - 56.0) * n[0] + (p[2] - 66.0) * n[2] > 0.0, "{p:?} {n:?}");
                 assert!(p[1] <= h.base + 1e-3);
             }
         }
+    }
+
+    /// Con la calle a 20 m por debajo del piso, el zócalo llega hasta ella; por el lado llano se queda como estaba.
+    #[test]
+    fn footings_reach_the_ground() {
+        let h = house();
+        let out = footings([&h], |x, _| if x > 61.0 { h.base - 20.0 } else { h.base - 0.15 });
+        let low = |near: f32| out.0.values().flat_map(|b| &b.pos).filter(|p| (p[0] - near).abs() < 0.3).fold(f32::MAX, |m, p| m.min(p[1]));
+        assert!(low(62.0) < h.base - 20.0, "{}", low(62.0));
+        let flat = footings([&h], |_, _| h.base - 0.15);
+        let lowest = flat.0.values().flat_map(|b| &b.pos).fold(f32::MAX, |m, p| m.min(p[1]));
+        assert!((lowest - (h.base - 8.0)).abs() < 1e-3, "{lowest}");
     }
 
     #[test]
