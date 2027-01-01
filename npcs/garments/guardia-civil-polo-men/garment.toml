@@ -1,0 +1,23 @@
+name = "Guardia Civil polo, men"
+kind = "top"
+
+[wearer]
+sex = "masculine"
+trade = "police"
+uniform = "guardia-civil"
+
+[fit]
+tuck = 1.0
+cuff = [0.27, 0.26]
+sleeve = 0.19
+
+[model]
+file = "Policia_Bruno_LOD0"
+triangles = 5000
+texture = 1024
+reach = 0.012
+take = [
+    { material = ["pique", "canale", "vivo"], from = ["-", 1.095, "-"] },
+    { material = ["pino", "boton"], from = ["-", 1.3, "-"], to = ["-", 1.72, "-"] },
+]
+painted = [{ material = ["bordado", "hilo"], from = ["-", 1.3, "-"], to = ["-", 1.72, "-"] }]

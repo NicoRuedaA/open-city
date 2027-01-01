@@ -31,9 +31,8 @@ pub fn run(options: &Options) -> Result<(), Box<dyn Error>> {
         true => Closet::default(),
         false => Closet::open()?,
     };
-    let garments: Vec<&Garment> = (options.wear.iter())
-        .map(|id| closet.find(id))
-        .collect::<Result<_, _>>()?;
+    let named = (options.wear.iter()).map(|name| closet.named(name));
+    let garments: Vec<&Garment> = named.collect::<Result<Vec<_>, _>>()?.concat();
     std::fs::create_dir_all(&options.output)?;
     let start = Instant::now();
     let (device, queue) = headless()?;

@@ -81,6 +81,9 @@ pub struct CityFile {
     pub stores: Vec<Store>,
     #[serde(default)]
     pub jobs: Jobs,
+    /// De qué cuerpo es la policía. Sin ello, sale la de siempre.
+    #[serde(default)]
+    pub police: Police,
     /// Dibujo propio para el minimapa. Sin él, el juego lo pinta con las calles y los edificios.
     #[serde(default)]
     pub map: Option<MapImage>,
@@ -225,6 +228,29 @@ pub struct Store {
     pub press: bool,
 }
 
+/// Nivel de búsqueda desde el que llegan refuerzos: el mismo que el de los controles con furgones.
+pub const BACKUP_LEVEL: u8 = 4;
+
+/// Uniformes por su nombre, el que lleve la gente de `assets/npcs` en `uniform`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Police {
+    /// Quien pasea y quien acude primero.
+    #[serde(default)]
+    pub patrol: Option<String>,
+    /// Quien llega con [`BACKUP_LEVEL`] estrellas o más. Sin él, los mismos.
+    #[serde(default)]
+    pub backup: Option<String>,
+}
+
+impl Police {
+    /// El uniforme de quien acude con ese nivel de búsqueda.
+    pub fn uniform(&self, level: u8) -> Option<&str> {
+        let backup = self.backup.as_deref().filter(|_| level >= BACKUP_LEVEL);
+        backup.or(self.patrol.as_deref())
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Jobs {
@@ -312,6 +338,9 @@ pub struct Extent {
     pub cars: usize,
     /// Gente que pasea a su alrededor.
     pub people: usize,
+    /// Las calles y plazas de piedra, de losas claras en hiladas rectas en vez de las grises.
+    #[serde(default)]
+    pub pale_slabs: bool,
     /// Calles de los distritos a mano que siguen en el territorio.
     #[serde(default, rename = "exit")]
     pub exits: Vec<Exit>,
@@ -633,6 +662,10 @@ pub struct Grime {
 #[serde(deny_unknown_fields)]
 pub struct Group {
     pub name: String,
+    /// Altura del suelo en el que se apoyan, desde la cota 0 de la ciudad, si no es el terreno: la terraza o la
+    /// placeta que trae un modelo.
+    #[serde(default)]
+    pub floor: Option<f32>,
     pub pieces: Vec<Piece>,
 }
 
@@ -683,6 +716,8 @@ pub enum WaterLook {
     River,
     /// Clara y revuelta por los chorros; de noche la alumbran por debajo.
     Fountain,
+    /// Clara, sin chorros ni luces: una piscina.
+    Pool,
 }
 
 /// Una franja más alta que esto (m) para a la gente y a los coches; las demás solo se ven.
@@ -751,7 +786,13 @@ pub enum Piece {
         #[serde(default = "one")]
         scale: f32,
     },
-    Palm { at: Point, height: f32 },
+    Palm {
+        at: Point,
+        height: f32,
+        /// Anchura de la copa: 1 es la de una datilera; una canaria pasa de 1,3.
+        #[serde(default = "one")]
+        crown: f32,
+    },
     PlaneTree { at: Point, height: f32 },
     /// Mata baja suelta.
     Bush {
@@ -1128,14 +1169,20 @@ impl Zone {
         self.kind == DistrictKind::Free
     }
 
-    /// Un distrito sin tráfico: `free` y con la lista de calles vacía.
+    /// Un distrito sin tráfico: `free` y con la lista de calles vacía. En un municipio puede ir encima de una
+    /// tesela, para ponerle lo que el programa no hace: monumentos, tiendas, encargos.
     pub fn is_quiet(&self) -> bool {
         self.streets.as_ref().is_some_and(|m| m.streets.is_empty())
     }
 
     /// Todas las piezas en orden.
     pub fn pieces(&self) -> impl Iterator<Item = &Piece> {
-        self.scenery.groups.iter().flat_map(|g| &g.pieces)
+        self.placed().map(|(p, _)| p)
+    }
+
+    /// Todas las piezas en orden, con la altura en la que se apoyan si no es el terreno.
+    pub fn placed(&self) -> impl Iterator<Item = (&Piece, Option<f32>)> {
+        self.scenery.groups.iter().flat_map(|g| g.pieces.iter().map(|p| (p, g.floor)))
     }
 }
 
@@ -1176,14 +1223,15 @@ fn edges(outline: &[Point]) -> impl Iterator<Item = [Point; 2]> + '_ {
 }
 
 /// Junta los distritos que se tocan por algún enlace. Uno sin calles va con la red del más cercano que las
-/// tenga: es la que atiende a quien esté en él.
+/// tenga: es la que atiende a quien esté en él. Si no las tiene ninguno, van todos juntos: las calles son las
+/// del municipio, que es una sola red.
 fn networks(zones: &[Zone], links: &[Link]) -> Vec<Vec<usize>> {
     let mut group: Vec<usize> = (0..zones.len()).collect();
     let index = |e: &LinkEnd| zones.iter().position(|z| [z.coord.x, z.coord.z] == e.district);
     let linked = links.iter().filter_map(|l| Some((index(&l.from)?, index(&l.to)?)));
-    let lent = (0..zones.len()).filter(|i| zones[*i].is_quiet()).filter_map(|i| {
+    let lent = (0..zones.len()).filter(|i| zones[*i].is_quiet()).map(|i| {
         let far = |o: usize| (zones[i].coord.x - zones[o].coord.x).pow(2) + (zones[i].coord.z - zones[o].coord.z).pow(2);
-        Some((i, (0..zones.len()).filter(|o| !zones[*o].is_quiet()).min_by_key(|o| far(*o))?))
+        (i, (0..zones.len()).filter(|o| !zones[*o].is_quiet()).min_by_key(|o| far(*o)).unwrap_or(0))
     });
     for (a, b) in linked.chain(lent) {
         let (keep, drop) = (group[a].min(group[b]), group[a].max(group[b]));
@@ -1380,6 +1428,11 @@ impl City {
         }
     }
 
+    /// Sin cuestas por ningún lado: el suelo está a 0.
+    pub fn is_flat(&self) -> bool {
+        self.relief.is_none() && self.territory.is_none()
+    }
+
     /// ¿Cae el punto en el territorio, fuera de los distritos dibujados a mano?
     pub fn in_territory(&self, x: f32, z: f32) -> bool {
         self.territory.is_some() && !self.relief.as_ref().is_some_and(|r| r.contains(x, z))
@@ -1418,10 +1471,10 @@ impl City {
     }
 
     /// Altura de una lámina de agua: la de un río se cuenta desde la cota 0 de la ciudad, como la del mar,
-    /// porque no sigue las cuestas; la de una fuente, desde el suelo.
+    /// porque no sigue las cuestas; la de una fuente o una piscina, desde el suelo.
     pub fn water_level(&self, corners: &[Point], y: f32, look: WaterLook) -> f32 {
         match (look, corners.first()) {
-            (WaterLook::Fountain, Some([x, z])) => y + self.soil(*x, *z),
+            (WaterLook::Fountain | WaterLook::Pool, Some([x, z])) => y + self.soil(*x, *z),
             _ => y,
         }
     }
@@ -1586,7 +1639,7 @@ impl City {
         }
         for t in &self.tunnels {
             let who = &t.plan.name;
-            if self.relief.is_none() {
+            if self.relief.is_none() && self.territory.is_none() {
                 out.push(format!("city.toml: el paso inferior «{who}» necesita `relief.toml`, aunque sea llano"));
                 continue;
             }
@@ -2008,6 +2061,18 @@ pub fn ground(x: f32, z: f32) -> f32 {
 mod tests {
     use super::*;
 
+    /// Sin decir nada no se pide ninguno, y los refuerzos solo llegan con la cosa seria.
+    #[test]
+    fn backup_wears_its_uniform_only_when_it_gets_serious() {
+        let ask = |text: &str| toml::from_str::<Police>(text).unwrap();
+        assert_eq!(ask("").uniform(5), None);
+        let same = ask("patrol = 'verde'");
+        assert_eq!((same.uniform(0), same.uniform(5)), (Some("verde"), Some("verde")));
+        let both = ask("patrol = 'verde'\nbackup = 'negro'");
+        assert_eq!((both.uniform(BACKUP_LEVEL - 1), both.uniform(BACKUP_LEVEL)), (Some("verde"), Some("negro")));
+        assert_eq!(ask("backup = 'negro'").uniform(1), None);
+    }
+
     /// Un pretil para y una raya pintada no; en una cuesta, los trozos empalman y van con ella.
     #[test]
     fn tall_strips_are_solid_and_follow_the_slope() {
@@ -2134,6 +2199,11 @@ mod tests {
         let mut quiet = zones.clone();
         quiet[0].streets = Some(toml::from_str("node = []\nstreet = []\nblock = []").unwrap());
         assert_eq!(networks(&quiet, &[link(2, 3)]), vec![vec![0, 1], vec![2, 3]]);
+        // Ninguno las tiene: solo hay las del municipio.
+        for z in &mut quiet {
+            z.streets = Some(StreetMap::default());
+        }
+        assert_eq!(networks(&quiet, &[]), vec![vec![0, 1, 2, 3]]);
         let mut empty = city.clone();
         empty.zones[1].streets.clone_from(&quiet[0].streets);
         assert!(empty.problems()[0].contains("lleva coches"));

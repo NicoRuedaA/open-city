@@ -1,0 +1,14 @@
+# Los sitios con modelo propio: su referencia catastral, el punto del juego en el que se pone el modelo y hacia dónde
+# mira su eje, en grados del este hacia el sur. Sin `turn`, el del lado largo del edificio.
+# Con esto, tools/ciudades/plantas.py escribe `plantas.json`.
+parroquia = { ref = "0990508DD9709S", at = [128.0, 128.0], turn = -35.5 }
+randa = { ref = "2754407DD9725S", at = [1873.60, 3746.75], turn = -63.5 }
+pina = { ref = "3635902DD9833N", at = [2782.79, -4335.25], turn = -49.3 }
+moli = { ref = "1195931DD9719S", at = [402.39, -182.43] }
+castell = { ref = "07004A00500390", at = [-1548.90, -1092.74], turn = 5 }
+cura = { ref = "07004A02500141", at = [2891.28, 3649.99], turn = 7 }
+honorat = { ref = "07004A02500255", at = [3068, 4533] }
+cementeri = { ref = "07004A02400076", at = [1092, 613] }
+cementeri_nou = { ref = "07004A02400078", at = [1150, 646] }
+cementeri_pina = { ref = "07004A02100252", at = [2847, -4900] }
+canodrom = { ref = "07004A02300296", at = [-117, -520] }

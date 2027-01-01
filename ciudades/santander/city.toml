@@ -48,9 +48,10 @@ to = { district = [1, 0], node = "muelle" }
 
 # Túnel de Antonio López, por debajo de los Jardines de Pereda. Medidas de las notas de la Fundación
 # Botín (21-06-2014) y del Puerto (23-06-2014): 219 m cubiertos, rampas de 87 y 66 m, 17,50 m entre
-# muros, aceras de 1,20 y 5,00 m de altura libre. La altura de las rampas y de las dos bocas (-5,7) está
-# comprobada en el visor de altitudes del Gobierno de Cantabria (vuelo de 2018-19). Entre las bocas no
-# hay dato: los -6,0 siguen la curva de las rampas.
+# muros, aceras de 1,20 y 5,00 m de altura libre. Las alturas están calculadas, no medidas: el suelo en
+# los dos extremos (-0,1, MDT05 del IGN), menos los 5,00 m libres y 0,90 m de techo y tierra (estimado),
+# da -6,0 bajo todo lo cubierto. Cada rampa baja con cuesta constante, 9,1 % al este y 8,1 % al oeste, y
+# una curva de 10 m en cada punta.
 [[underpass]]
 name = "Túnel de Antonio López"
 half_width = 8.75
@@ -60,22 +61,22 @@ clearance = 5.0
 covered = [6, 12]
 axis = [
     [642.5, 124.6, -0.1],
-    [632.9, 131.8, -1.05],
-    [623.3, 139.0, -1.9],
-    [613.7, 146.2, -3.0],
-    [599.3, 157.0, -4.45],
-    [590, 164, -5.3],
-    [583, 169.54, -5.7],
+    [632.9, 131.8, -0.74],
+    [623.3, 139.0, -1.84],
+    [613.7, 146.2, -2.93],
+    [599.3, 157.0, -4.58],
+    [590, 164, -5.64],
+    [583, 169.54, -6.0],
     [566, 182.98, -6.0],
     [473.8, 255.9, -6.0],
     [456, 268.5, -6.0],
     [430.5, 278.3, -6.0],
-    [401, 285.8, -5.8],
-    [398, 286.33, -5.7],
-    [389, 287.91, -5.35],
-    [380, 289.5, -4.75],
-    [360, 295, -3.15],
-    [340, 304, -1.65],
+    [401, 285.8, -6.0],
+    [398, 286.33, -6.0],
+    [389, 287.91, -5.66],
+    [380, 289.5, -4.93],
+    [360, 295, -3.25],
+    [340, 304, -1.48],
     [320, 313.5, -0.1],
 ]
 

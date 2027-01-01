@@ -618,9 +618,9 @@ solid = [
 # fin choques
 
 # modelos
-# Mallas y farolas de Pucela. Los escribe un programa.
+# Casas, suelo y farolas de El Burgo de Osma. Los escribe un programa.
 [[group]]
-name = "Pucela"
+name = "El Burgo de Osma"
 pieces = [
     { kind = "model", file = "d1_-2_00.glb", at = [320, -448], absolute = true },
     { kind = "model", file = "d1_-2_01.glb", at = [320, -320], absolute = true },
@@ -628,18 +628,18 @@ pieces = [
     { kind = "model", file = "d1_-2_11.glb", at = [448, -320], absolute = true },
     { kind = "model", file = "d1_-2_dormido.glb", at = [384, -384], absolute = true, stand_in = true },
     { kind = "model", file = "d1_-2_arboles.glb", at = [384, -384], absolute = true },
-    { kind = "light", at = [442.44, -269.48], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [332.25, -259.51], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [455.80, -331.35], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [438.47, -293.09], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [417.31, -257.12], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [448.45, -279.52], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [490.48, -404.99], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [508.98, -261.54], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [500.83, -394.42], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [496.70, -316.78], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [479.01, -328.85], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [473.78, -369.50], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [465.81, -342.62], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [442.44, -269.48], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [332.25, -259.51], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [455.80, -331.35], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [438.47, -293.09], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [417.31, -257.12], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [448.45, -279.52], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [490.48, -404.99], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [508.98, -261.54], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [500.83, -394.42], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [496.70, -316.78], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [479.01, -328.85], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [473.78, -369.50], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [465.81, -342.62], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
 ]
 # fin modelos

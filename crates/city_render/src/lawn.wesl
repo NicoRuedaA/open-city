@@ -1,6 +1,7 @@
 // Césped y tierra: el color del vértice dice cuánta tierra asoma (rojo), lo
-// seca que está la hierba (verde) y un azar suave (azul). En la frontera gana
-// lo que más sobresale, así que la hierba clarea a matas y no en línea recta.
+// seca que está la hierba (verde), un azar suave (azul) y, si baja de 1, cuánto
+// tiran la tierra a caliza y la hierba a paja (alfa). En la frontera gana lo
+// que más sobresale, así que la hierba clarea a matas y no en línea recta.
 // Se pinta en el paso diferido, para que salga en los reflejos y los reciba.
 @if(PREPASS_PIPELINE)
 import bevy_pbr::{
@@ -29,8 +30,10 @@ const TILE_M: f32 = 2.4;
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr = pbr_input_from_standard_material(in, is_front);
     var ground = vec3(0.10, 0.20, 0.5);
+    var pale = 0.0;
     @if(VERTEX_COLORS) {
         ground = in.color.rgb;
+        pale = 1.0 - in.color.a;
     }
     let uv = in.world_position.xz / TILE_M;
     // La misma hierba girada y a otro tamaño: no se nota que se repite.
@@ -44,7 +47,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var grass = mix(grass_a, grass_b, other);
     // Tonos ajustados al sol del juego: sin esto la hierba sale lima.
     grass = grass * mix(vec3(0.56, 0.56, 0.72), vec3(1.05, 0.78, 0.95), ground.g);
-    let earth = textureSample(albedo_map, map_sampler, uv, EARTH).rgb * vec3(0.60, 0.64, 0.70);
+    var earth = textureSample(albedo_map, map_sampler, uv, EARTH).rgb * vec3(0.60, 0.64, 0.70);
+    // El mismo dibujo con otro color: 0,075 y 0,13 son lo que brillan de media la hierba y la tierra.
+    let shine = vec3(0.2126, 0.7152, 0.0722);
+    grass = mix(grass, vec3(0.50, 0.355, 0.15) * (0.35 + 0.65 * dot(grass, shine) / 0.075), pale);
+    earth = mix(earth, vec3(0.47, 0.40, 0.295) * (0.40 + 0.60 * dot(earth, shine) / 0.13), pale);
     let earth_arm = textureSample(arm_map, map_sampler, uv, EARTH).rgb;
 
     let edge = 4.0 * ground.r * (1.0 - ground.r);

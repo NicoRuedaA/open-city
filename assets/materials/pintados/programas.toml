@@ -746,7 +746,7 @@ modo = "mezcla"
 dos_caras = false
 sombra = false
 pega = 0.0
-cambia = {}
+cambia = { uNight = 63 }
 
 [[programa]]
 nombre = "suelto_4189d2"
@@ -782,7 +782,7 @@ modo = "macizo"
 dos_caras = false
 sombra = true
 pega = 0.0
-cambia = {}
+cambia = { uNight = 63 }
 
 [[programa]]
 nombre = "suelto_56358c"

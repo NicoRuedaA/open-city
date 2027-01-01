@@ -10,7 +10,7 @@
     {
       "name": "bus",
       "file": "bus.glb",
-      "bytes": 940960,
+      "bytes": 1250552,
       "source_sha256": "1acca75e8750080dcaff0c838ddda1b0afa7ff820e66e596c96a32adb0a4f337",
       "dims_m": [
         12.198,
@@ -31,7 +31,7 @@
     {
       "name": "tren",
       "file": "tren.glb",
-      "bytes": 1270488,
+      "bytes": 1740636,
       "source_sha256": "a4ac087d5ca08dc325db849bb7b2476f9d0e73e8c124d8f7d3e68e93b8c06d81",
       "dims_m": [
         7.592,
@@ -52,7 +52,7 @@
     {
       "name": "taxi",
       "file": "taxi.glb",
-      "bytes": 640184,
+      "bytes": 878388,
       "source_sha256": "37548de48e2b2a9c1ac1ac6e896dcf82d0ee1e415b071e8675a2a2777331d3db",
       "dims_m": [
         4.348,
@@ -73,7 +73,7 @@
     {
       "name": "marquesina",
       "file": "marquesina.glb",
-      "bytes": 456304,
+      "bytes": 604524,
       "source_sha256": "4585e3eedbefac7e274cc64d31835368f9538d34af0d2661fe732c1f3275885e",
       "dims_m": [
         9.598,
@@ -94,7 +94,7 @@
     {
       "name": "banco",
       "file": "banco.glb",
-      "bytes": 412380,
+      "bytes": 562136,
       "source_sha256": "87dc637ef9364d18ec71d30482ca40b502e0e8deebf499742fd257715d157728",
       "dims_m": [
         1.899,
@@ -115,7 +115,7 @@
     {
       "name": "farola",
       "file": "farola.glb",
-      "bytes": 198296,
+      "bytes": 261272,
       "source_sha256": "5dd74d4bf5648d77046684fc78e549e7fdfa46e55c32f029bb36f3bfdabc0519",
       "dims_m": [
         1.13,
@@ -136,7 +136,7 @@
     {
       "name": "reloj",
       "file": "reloj.glb",
-      "bytes": 772396,
+      "bytes": 1060504,
       "source_sha256": "b592c323a1a0ca1a1721ed90c4b9105ebc72deb2381800f5308e01b5d25edce1",
       "dims_m": [
         3.069,
@@ -157,7 +157,7 @@
     {
       "name": "laurel",
       "file": "laurel.glb",
-      "bytes": 676124,
+      "bytes": 902580,
       "source_sha256": "975fbaae09f2debbdbf00c46d2eda1185dc84a3f3394d760342222f845dc1723",
       "source_albedo_sha256": "cd16ad33574c3b09ac30ce702c6b5b0c911a9d6ce19ed341aa6d6b349b333bfa",
       "dims_m": [
@@ -180,7 +180,7 @@
     {
       "name": "estatua",
       "file": "estatua.glb",
-      "bytes": 695688,
+      "bytes": 930424,
       "source_sha256": "18ef136efa5ec9122813ac6839770f66c0ec6868639ccff81fff46827fca0bc7",
       "source_albedo_sha256": "06c9e8dc7713a929f196866d711a85e06db93abb6fb7cf7ff44fa8d26e8ff8e6",
       "dims_m": [

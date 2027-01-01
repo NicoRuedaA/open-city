@@ -1,0 +1,50 @@
+# Manacor: todo su término municipal, de los datos oficiales (territorio/), con la iglesia dels Dolors en el centro.
+# No hay nada dibujado a mano: el distrito 0, 0 va encima del municipio y solo sirve para colocar cosas.
+# Cómo se escribe este fichero: docs/CIUDADES.md. Cómo se rehace la ciudad: tools/ciudades/manacor/LEEME.md.
+
+format = 1
+name = "Manacor"
+description = "Todo el término municipal, con sus cuestas: el centro y su iglesia dels Dolors, el campo, Porto Cristo y las calas del este de Mallorca."
+authors = ["Proyecto Open City"]
+license = "CC-BY-4.0"
+provenance = "Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDSnV2,5, MDSnE2,5, SIOSE AR e IGR-RT, CC-BY 4.0 scne.es. La iglesia dels Dolors, modelo propio con las medidas del Catastro y del IGN"
+
+# En la plaza del Rector Rubí, delante de la fachada sin acabar de la iglesia.
+[start]
+at = [160.0, 95.0]
+look_at = [149.0, 106.0]
+
+# Al lado, en la misma plaza.
+[car]
+at = [154.0, 90.5]
+towards = [164.0, 86.5]
+
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 0
+
+[shops]
+# En la calle sin salida de detrás de la iglesia.
+garage = [119.0, 163.0]
+guns = [165.0, 66.0]
+
+# Quiosco de prensa de la Plaça de Weyler (detrás de la cabecera de los Dolors): se leen los periódicos de prensa/.
+[[store]]
+name = "Quiosc de sa Plaça"
+at = [95.0, 134.0]
+towards = [90.0, 138.0]
+press = true
+
+[jobs]
+delivery = [99.0, 104.0]
+survive = [150.0, 215.0]
+
+# De la calle del sur a la del oeste, por delante de la iglesia, y vuelta: hay que ir en coche.
+[jobs.race]
+at = [180.0, 190.0]
+lap = [[164.0, 135.0], [168.0, 100.0], [146.0, 78.0], [118.0, 96.0], [84.0, 74.0], [118.0, 96.0], [146.0, 78.0], [168.0, 100.0], [164.0, 135.0], [180.0, 190.0]]
+
+[[place]]
+icon = "monumento"
+at = [122.0, 130.0]

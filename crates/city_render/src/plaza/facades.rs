@@ -438,6 +438,8 @@ impl Builder<'_, '_, '_> {
             FacadeTone::Rosa => [0.80, 0.58, 0.48],
             FacadeTone::Ocre => [0.82, 0.62, 0.36],
             FacadeTone::Blanco => [0.86, 0.85, 0.82],
+            FacadeTone::Mamposteria => [0.78, 0.69, 0.55],
+            FacadeTone::MamposteriaGris => [0.71, 0.65, 0.55],
         };
         let full = city_proto::data::detail().facades.full;
         for floor in 0..look.floors {
@@ -594,7 +596,7 @@ mod tests {
 
     #[test]
     fn every_panel_is_dressed_and_has_a_light_version() {
-        for style in [FacadeStyle::Palma, FacadeStyle::Balcones, FacadeStyle::Moderna] {
+        for style in [FacadeStyle::Palma, FacadeStyle::Balcones, FacadeStyle::Moderna, FacadeStyle::Pueblo] {
             for floor in 0..4 {
                 let look = Look::of_height(style, FacadeTone::Ocre, 14.0);
                 let f = box_front(Vec2::ZERO, Vec2::new(20.0, 10.0), Side::South);

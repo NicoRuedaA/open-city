@@ -1,0 +1,14 @@
+name = "Guardia Civil trousers, women"
+kind = "bottom"
+
+[wearer]
+sex = "feminine"
+trade = "police"
+uniform = "guardia-civil"
+
+[model]
+file = "Policia_Vera_LOD0"
+triangles = 5000
+texture = 1024
+take = [{ material = ["sarga", "boton"], to = ["-", 1.055, "-"] }]
+painted = [{ material = "hilo2", to = ["-", 1.055, "-"] }]

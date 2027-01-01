@@ -121,6 +121,14 @@ pub fn spawn_ground_within(commands: &mut Commands, plain: [f32; 4], relief: Opt
         }
         return;
     }
+    if let Some(o) = outskirts {
+        // Todo es municipio: su suelo lo ponen las teselas.
+        commands.spawn(deep_bedrock());
+        for tunnel in tunnels {
+            commands.spawn(underpass(&|x, z| o.height(x, z), tunnel));
+        }
+        return;
+    }
     if hollows.is_empty() {
         commands.spawn(slab("ground", plain, 0.0));
         return;
@@ -322,12 +330,15 @@ fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, outskirts: Option<Res<Outski
     if !tick.is_multiple_of(16) {
         return;
     }
-    let Ok((Hills(relief, tunnels, rooms), pits)) = hills.single() else { return };
+    let hills = hills.single().ok();
+    if hills.is_none() && outskirts.is_none() {
+        return;
+    }
     for (body, mut at, mut v) in &mut bodies {
         if *body != RigidBody::Dynamic {
             continue;
         }
-        if !relief.contains(at.x, at.z) {
+        let Some((Hills(relief, tunnels, rooms), pits)) = hills.filter(|(h, _)| h.0.contains(at.x, at.z)) else {
             let Some(o) = outskirts.as_ref().map(|o| &o.0) else { continue };
             let dip = o.tunnels.iter().find_map(|t| t.dip(at.x, at.z)).filter(|d| d.ceiling.is_none_or(|c| at.y < c));
             let ground = dip.map_or_else(|| o.height(at.x, at.z), |d| d.floor);
@@ -336,7 +347,7 @@ fn lift_sunk(hills: Query<(&Hills, Option<&Pits>)>, outskirts: Option<Res<Outski
                 v.0 = Vec3::ZERO;
             }
             continue;
-        }
+        };
         let dip = tunnels.iter().find_map(|t| t.dip(at.x, at.z)).filter(|d| d.ceiling.is_none_or(|c| at.y < c));
         let room = || rooms.iter().find(|r| r.contains(at.x, at.z)).map(|r| r.floors[0]);
         let pit = || pits?.0.iter().find(|h| city_sim::layout::inside(&h.0, at.0.xz())).map(|h| h.1);

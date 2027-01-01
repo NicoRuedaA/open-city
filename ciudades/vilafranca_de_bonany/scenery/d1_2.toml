@@ -1,0 +1,14 @@
+# Lo escribe tools/ciudades/vilafranca_de_bonany/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Pou de Viguet"
+
+[[group.pieces]]
+kind = "model"
+file = "pou.glb"
+at = [316.00, 547.00]
+yaw_deg = -90.00
+solid = [
+    { center = [0.00, 0.60, -0.15], size = [3.20, 2.80, 1.60] },
+    { center = [0.00, 0.01, 0.82], size = [1.60, 1.22, 0.45] },
+]

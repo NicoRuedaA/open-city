@@ -1,0 +1,17 @@
+name = "Guardia Civil belt, with its gear"
+kind = "belt"
+
+[wearer]
+trade = "police"
+uniform = "guardia-civil"
+
+[model]
+file = "Policia_Bruno_LOD0"
+triangles = 3500
+texture = 512
+take = [
+    { material = ["nailon", "hebilla_servicio", "cuero2"] },
+    { material = "plastico", to = ["-", 1.2, "-"] },
+    { node = ["radio", "funda", "pistola_en_funda", "porra", "tahalí"] },
+]
+painted = [{ material = "hilo", to = ["-", 1.2, "-"] }]

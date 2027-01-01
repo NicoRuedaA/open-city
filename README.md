@@ -65,7 +65,8 @@ Para jugar basta con el primero. Todos se escriben en una consola abierta en la 
 | Rehacer la gente del juego | `npcs/fabrica.sh` |
 | Comparar dos versiones del juego en las mismas vistas | `python3 tools/comparar/comparar.py` (los pasos, al principio del fichero) |
 | Medir un edificio de verdad y compararlo con fotos | [reconstructor/LEEME.md](reconstructor/LEEME.md) |
-| Rehacer una ciudad desde sus datos | `tools/ciudades/<ciudad>/LEEME.md` |
+| Rehacer Palma, Manacor, Algaida, Montuïri, Sant Joan o Vilafranca de Bonany desde los datos oficiales, o hacer otro municipio | `python3 tools/ciudades/municipio/rehaz.py manacor` ([cómo](tools/ciudades/municipio/LEEME.md)) |
+| Rehacer las demás ciudades | `tools/ciudades/<ciudad>/LEEME.md` |
 | Igualar `coches/`, `npcs/` y `reconstructor/` con sus repositorios | `tools/sincronizar.sh` |
 | Grabar el tráiler | [tools/trailer/README.md](tools/trailer/README.md) |
 
@@ -99,6 +100,7 @@ Las demás, para pruebas y capturas, están en [ENTORNO_DESARROLLO.md](docs/ENTO
 | **Modo turista** | Recorrer la ciudad a pie o con cámara libre (V), sin policía, armas ni daño, y sin tocar la partida |
 | **Prensa** | Quioscos con periódicos de verdad, que se descargan al abrirlos |
 | **Partidas** | Se guardan por separado para cada ciudad |
+| **Agentes de IA** | Un servidor MCP local, apagado de serie, para que un agente mire la partida y actúe en ella: [MCP.md](docs/MCP.md) |
 | **Multijugador** | Previsto, sin empezar |
 
 La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pendiente está en la [hoja de ruta](docs/06_HOJA_DE_RUTA.md).
@@ -111,6 +113,8 @@ La meta es que se pueda entrar en todos los edificios y derribarlos todos. Lo pe
 | Un coche | Soltar su carpeta en `coches/listos`: [COCHES.md](docs/COCHES.md). Para verlo, conducirlo y ajustarlo, `cargo coches` | `cargo comprobar coches --all` |
 | Una canción | Escribirla en un archivo de texto: [minijuegos/LEEME.md](minijuegos/LEEME.md) | `cargo comprobar minijuegos --all` |
 | Un periódico | Decir en un archivo de texto de dónde se descarga: [prensa/LEEME.md](prensa/LEEME.md) | `cargo comprobar prensa --all` |
+
+**Un problema que se repite con los modelos:** si al abrir una ciudad la consola dice `Unsupported vertex attribute format`, algún `.glb` trae las normales en un formato que Bevy no lee. El juego lo abre igual, pero lo carga con muchos más vértices. Se arregla con una orden: [cómo hacerlo](assets/meshy/README.md#problema-recurrente-normales-que-bevy-no-lee).
 
 ## Programar
 
@@ -152,7 +156,7 @@ Quien trabaje con una IA tiene sus instrucciones en [AGENTS.md](AGENTS.md), y la
 
 ### Aprendizaje
 
-[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. [Palma](docs/aprendizaje/palma.md) se hizo desde cero y trae los pasos para hacer otra; [Murcia](docs/aprendizaje/murcia.md) y [Santander](docs/aprendizaje/santander.md) explican cómo traer mapas de otras personas a nuestro motor.
+[`docs/aprendizaje/`](docs/aprendizaje) reúne lo aprendido al hacer cada ciudad: qué se probó, qué falló y cómo se resolvió, para no repetir los mismos errores en la siguiente. [Palma](docs/aprendizaje/palma.md) se hizo desde cero y trae los pasos para hacer otra; [Manacor](docs/aprendizaje/manacor.md), con los programas de Palma, sin dibujar nada a mano; [Algaida](docs/aprendizaje/algaida.md) es un pueblo, con sus monumentos modelados; [Montuïri](docs/aprendizaje/montuiri.md), otro, con el campo del color que tiene y los edificios medidos en fotos; [Sant Joan](docs/aprendizaje/sant_joan.md) y [Vilafranca de Bonany](docs/aprendizaje/vilafranca_de_bonany.md), dos más hechos a la vez con todo lo anterior; [Murcia](docs/aprendizaje/murcia.md) y [Santander](docs/aprendizaje/santander.md) explican cómo traer mapas de otras personas a nuestro motor. [El Burgo de Osma](docs/aprendizaje/burgo_de_osma.md) cuenta cómo se hizo un pueblo real casa a casa.
 
 ## Proyectos que lleva dentro
 

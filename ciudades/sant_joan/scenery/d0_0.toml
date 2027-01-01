@@ -1,0 +1,75 @@
+# Lo escribe tools/ciudades/sant_joan/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Església de Sant Joan Baptista"
+
+[[group.pieces]]
+kind = "model"
+file = "esglesia.glb"
+at = [133.00, 127.00]
+yaw_deg = 29.00
+solid = [
+    { center = [16.50, 9.30, 11.25], size = [6.20, 25.40, 5.70] },
+    { center = [8.65, -1.49, 13.25], size = [9.50, 3.82, 4.70] },
+    { center = [3.54, -1.61, 13.35], size = [0.72, 3.57, 4.50] },
+    { center = [2.82, -1.78, 13.35], size = [0.72, 3.24, 4.50] },
+    { center = [2.10, -1.94, 13.35], size = [0.72, 2.91, 4.50] },
+    { center = [1.38, -2.11, 13.35], size = [0.72, 2.58, 4.50] },
+    { center = [0.66, -2.27, 13.35], size = [0.72, 2.25, 4.50] },
+    { center = [8.65, -1.09, 15.62], size = [9.50, 4.62, 0.35] },
+    { center = [3.30, 4.00, -0.60], size = [33.00, 14.80, 23.00] },
+    { center = [3.30, 14.50, 0.50], size = [33.00, 7.00, 15.70] },
+    { center = [-17.20, 3.30, -1.95], size = [8.00, 13.40, 20.30] },
+    { center = [-17.20, 12.25, -1.75], size = [8.00, 6.50, 11.10] },
+]
+
+[[group]]
+name = "Centre Catòlic"
+
+[[group.pieces]]
+kind = "model"
+file = "centre.glb"
+at = [107.30, 163.90]
+yaw_deg = -79.00
+solid = [
+    { center = [-4.80, 1.15, 3.00], size = [0.12, 2.30, 0.12] },
+    { center = [2.10, 1.15, 3.00], size = [0.12, 2.30, 0.12] },
+    { center = [0.30, 4.00, -7.05], size = [21.00, 12.00, 14.10] },
+]
+
+[[group]]
+name = "Cafè del Centre Catòlic"
+
+[[group.pieces]]
+kind = "terrace"
+at = [103.28, 160.00]
+yaw_deg = -74.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [103.62, 162.78]
+yaw_deg = -39.0
+umbrella = true
+
+[[group.pieces]]
+kind = "terrace"
+at = [100.57, 160.73]
+yaw_deg = -9.0
+umbrella = false
+
+[[group.pieces]]
+kind = "terrace"
+at = [105.04, 168.01]
+yaw_deg = -64.0
+umbrella = false
+
+[[group.pieces]]
+kind = "terrace"
+at = [105.22, 171.03]
+yaw_deg = -19.0
+umbrella = true
+
+[[group.pieces]]
+kind = "bin"
+at = [105.13, 173.69]

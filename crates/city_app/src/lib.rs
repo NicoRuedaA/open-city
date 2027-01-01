@@ -19,6 +19,7 @@ pub mod layers;
 pub mod look;
 pub mod map_art;
 pub mod marker;
+pub mod mcp;
 pub mod menu;
 pub mod menu_view;
 pub mod minigames;

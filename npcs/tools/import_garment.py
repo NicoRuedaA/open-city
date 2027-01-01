@@ -4,7 +4,9 @@
         -P tools/import_garment.py -- garments/tailored-blazer ~/Downloads/models
 
 The first argument is the folder of the garment, with its `garment.toml`; the
-second one a .zip, an .fbx or a folder where the file that the sheet names is.
+second one a .zip, an .fbx, a .glb or a folder where the file that the sheet names
+is. A .glb is somebody who already wears it: the sheet says of which materials it
+is made.
 Writes `garment.glb` beside the sheet: a light mesh of real size, seen from the
 front, with its textures inside. See `docs/prendas.md`.
 """
@@ -36,7 +38,7 @@ def find(source, wanted, work):
         found = sorted(
             path
             for path in source.rglob("*")
-            if path.name.startswith(wanted) and path.suffix.lower() in (".zip", ".fbx")
+            if path.name.startswith(wanted) and path.suffix.lower() in (".zip", ".fbx", ".glb")
         )
         if not found:
             sys.exit(f"nothing in {source} starts with {wanted}")
@@ -104,6 +106,228 @@ def load(path, sheet):
     put(thing, points - middle)
     say(f"{len(thing.data.polygons)} faces, {np.round(size * wanted / size[axis], 3)} m")
     return thing
+
+
+def within(rule, middles):
+    """Which places (m) are in the box of a rule."""
+    low = np.array([-np.inf if v == "-" else v for v in rule.get("from", ["-"] * 3)], float)
+    high = np.array([np.inf if v == "-" else v for v in rule.get("to", ["-"] * 3)], float)
+    # Across, up and ahead, as in the program.
+    place = np.stack([middles[:, 0], middles[:, 2], -middles[:, 1]], 1)
+    if rule.get("both_sides"):
+        place[:, 0] = np.abs(place[:, 0])
+    return ((place >= low) & (place <= high)).all(1)
+
+
+def undress(path, sheet):
+    """What somebody wears, out of a whole person. Also how to show its materials,
+    and which faces are only on the picture: prints, seams and embroidery."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    graph = bpy.context.evaluated_depsgraph_get()
+    own = []
+    things = [thing for thing in bpy.context.scene.objects if thing.type == "MESH"]
+    # Without a material: what Blender draws bones with.
+    for thing in [thing for thing in things if thing.data.materials and thing.data.materials[0]]:
+        mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(graph), depsgraph=graph)
+        mesh.transform(thing.matrix_world)
+        own.append(bpy.data.objects.new(thing.name, mesh))
+        for other in mesh.uv_layers[1:]:
+            mesh.uv_layers.remove(other)
+        if mesh.uv_layers:
+            mesh.uv_layers[0].name = "source"
+        else:
+            mesh.uv_layers.new(name="source")
+        # How much every point goes with an arm.
+        layer = mesh.attributes.new("arm", "FLOAT", "POINT")
+        limb = {
+            group.index
+            for group in thing.vertex_groups
+            if any(bone in group.name for bone in ("UpperArm", "Forearm", "Hand", "Finger"))
+        }
+        for v, vertex in enumerate(mesh.vertices):
+            layer.data[v].value = sum(own.weight for own in vertex.groups if own.group in limb)
+        # The names of things tell apart what is made of the same.
+        layer = mesh.attributes.new("node", "INT", "FACE")
+        layer.data.foreach_set("value", np.full(len(mesh.polygons), len(own) - 1, dtype=np.int32))
+    nodes = [thing.name.split(".")[0] for thing in own]
+    for other in list(bpy.context.scene.objects):
+        bpy.data.objects.remove(other)
+    for thing in own:
+        bpy.context.scene.collection.objects.link(thing)
+    active(own[0])
+    for thing in own:
+        thing.select_set(True)
+    bpy.ops.object.join()
+    thing = bpy.context.view_layer.objects.active
+    mesh = thing.data
+    middles, _ = faces_of(thing)
+    which, node = (np.empty(len(middles), dtype=np.int32) for _ in range(2))
+    mesh.polygons.foreach_get("material_index", which)
+    mesh.attributes["node"].data.foreach_get("value", node)
+    names = np.array([slot.name.split(".")[0] for slot in mesh.materials])[which]
+    nodes = np.array(nodes)[node]
+
+    def chosen(rules):
+        some = np.zeros(len(middles), dtype=bool)
+        for rule in rules:
+            of = within(rule, middles)
+            for key, list_ in (("material", names), ("node", nodes)):
+                if key in rule:
+                    of &= np.isin(list_, np.atleast_1d(rule[key]))
+            some |= of
+        return some
+
+    painted = chosen(sheet.get("painted", []))
+    kept = chosen(sheet["take"]) | painted
+    say(f"{kept.sum()} faces of {len(kept)}, {painted.sum()} of them painted")
+    layer = mesh.attributes.new("painted", "INT", "FACE")
+    layer.data.foreach_set("value", painted.astype(np.int32))
+    show = shown(thing, painted, kept & ~painted)
+    drop(thing, ~kept)
+    points = points_of(thing)
+    size = points.max(0) - points.min(0)
+    wanted = sheet.get("height", size[2]) / size[2]
+    points *= wanted
+    # The person stands in the middle.
+    put(thing, points - [0, (points[:, 1].max() + points[:, 1].min()) / 2, points[:, 2].min()])
+    outwards(thing)
+    say(f"{np.round(size * wanted, 3)} m")
+    return thing, show
+
+
+def outwards(thing):
+    """Turn around the pieces whose good side looks at the body."""
+    import bmesh
+
+    mesh = thing.data
+    # Those of the file are of the sides as they were.
+    if "custom_normal" in mesh.attributes:
+        mesh.attributes.remove(mesh.attributes["custom_normal"])
+    label = np.arange(len(mesh.polygons))
+    pairs = beside(thing)
+    while len(pairs):
+        low = np.minimum(label[pairs[:, 0]], label[pairs[:, 1]])
+        new = label.copy()
+        np.minimum.at(new, pairs[:, 0], low)
+        np.minimum.at(new, pairs[:, 1], low)
+        new = new[new]
+        if (new == label).all():
+            break
+        label = new
+    areas = np.empty(len(label))
+    mesh.polygons.foreach_get("area", areas)
+    count = len(label)
+    front, back = (
+        np.bincount(label, weights=seen(thing, side=side) * areas, minlength=count) for side in (1, -1)
+    )
+    wrong = (back > front)[label]
+    own = bmesh.new()
+    own.from_mesh(mesh)
+    own.faces.ensure_lookup_table()
+    bmesh.ops.reverse_faces(own, faces=[own.faces[k] for k in np.flatnonzero(wrong)])
+    own.to_mesh(mesh)
+    own.free()
+    mesh.shade_smooth()
+    mesh.set_sharp_from_angle(angle=np.radians(50))
+    say(f"{wrong.sum()} faces turned around")
+
+
+def mean_color(own):
+    """Linear color of a material, on the whole."""
+    socket = principled(own).inputs["Base Color"]
+    if not socket.is_linked:
+        return np.array(socket.default_value[:3])
+    total = np.ones(3)
+    todo = [socket.links[0].from_node]
+    while todo:
+        node = todo.pop()
+        if node.type == "TEX_IMAGE":
+            pixels = np.empty(len(node.image.pixels), dtype=np.float32)
+            node.image.pixels.foreach_get(pixels)
+            color = pixels.reshape(-1, 4)[:, :3]
+            total *= np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4).mean(0)
+            continue
+        for socket in node.inputs:
+            if socket.is_linked:
+                todo.append(socket.links[0].from_node)
+            elif node.type == "MIX" and socket.type == "RGBA" and socket.name in ("A", "B"):
+                total *= np.array(socket.default_value[:3])
+    return total
+
+
+def principled(own):
+    return next(node for node in own.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+
+
+def shown(thing, painted, cloth):
+    """Shows one of the measures of all materials at a time, for baking. What is
+    embroidered lets the cloth under it be seen."""
+    mesh = thing.data
+    middles, _ = faces_of(thing)
+    which = np.empty(len(middles), dtype=np.int32)
+    mesh.polygons.foreach_get("material_index", which)
+    beds = np.flatnonzero(cloth)
+    tree = BVHTree.FromPolygons(
+        [vertex.co for vertex in mesh.vertices], [mesh.polygons[k].vertices for k in beds]
+    )
+    under = {}
+    for face in np.flatnonzero(painted):
+        own = mesh.materials[which[face]]
+        if not principled(own).inputs["Alpha"].is_linked:
+            continue
+        bed = which[beds[tree.find_nearest(Vector(middles[face]))[2]]]
+        if (which[face], bed) not in under:
+            copy = own.copy()
+            copy["under"] = mean_color(mesh.materials[bed]).tolist()
+            rough = principled(mesh.materials[bed]).inputs["Roughness"]
+            if not rough.is_linked:
+                copy["rough"] = rough.default_value
+            say(f"{own.name} on {mesh.materials[bed].name}: {np.round(copy['under'], 4)}")
+            mesh.materials.append(copy)
+            under[which[face], bed] = len(mesh.materials) - 1
+        mesh.polygons[face].material_index = under[which[face], bed]
+    ready = []
+    for own in mesh.materials:
+        tree = own.node_tree
+        surface = principled(own)
+        output = next(node for node in tree.nodes if node.type == "OUTPUT_MATERIAL")
+        glow = tree.nodes.new("ShaderNodeEmission")
+        plain = tree.nodes.new("ShaderNodeBsdfDiffuse")
+        sources = {}
+        for name, key in (("color", "Base Color"), ("roughness", "Roughness"), ("metallic", "Metallic")):
+            socket = surface.inputs[key]
+            if socket.is_linked:
+                sources[name] = socket.links[0].from_socket
+                continue
+            node = tree.nodes.new("ShaderNodeRGB")
+            value = socket.default_value
+            node.outputs[0].default_value = value if name == "color" else (value, value, value, 1)
+            sources[name] = node.outputs[0]
+        if "under" in own:
+            rough = own.get("rough")
+            for name, under in (("color", own["under"]), ("roughness", [rough] * 3)):
+                if under[0] is None:
+                    continue
+                node = tree.nodes.new("ShaderNodeMix")
+                node.data_type = "RGBA"
+                tree.links.new(surface.inputs["Alpha"].links[0].from_socket, node.inputs[0])
+                node.inputs[6].default_value = (*under, 1)
+                tree.links.new(sources[name], node.inputs[7])
+                sources[name] = node.outputs[2]
+        if surface.inputs["Normal"].is_linked:
+            tree.links.new(surface.inputs["Normal"].links[0].from_socket, plain.inputs["Normal"])
+        ready.append((tree, output, glow, plain, sources))
+
+    def show(name):
+        for tree, output, glow, plain, sources in ready:
+            if name == "normal":
+                tree.links.new(plain.outputs[0], output.inputs[0])
+            else:
+                tree.links.new(sources[name], glow.inputs[0])
+                tree.links.new(glow.outputs[0], output.inputs[0])
+
+    return show
 
 
 def picture(path, color):
@@ -206,9 +430,10 @@ def touching(thing):
     return np.array(pairs).reshape(-1, 2)
 
 
-def seen(thing, rays=40):
-    """How much (0 to 1) of what a face looks at is open sky."""
+def seen(thing, rays=40, side=1):
+    """How much (0 to 1) of what a face looks at is open sky, or its back."""
     middles, normals = faces_of(thing)
+    normals = normals * side
     tree = BVHTree.FromPolygons(
         [vertex.co for vertex in thing.data.vertices],
         [polygon.vertices for polygon in thing.data.polygons],
@@ -280,13 +505,7 @@ def removed(thing, rules, image):
     gone = np.zeros(len(middles), dtype=bool)
     colors = None
     for rule in rules:
-        low = np.array([-np.inf if v == "-" else v for v in rule.get("from", ["-"] * 3)], float)
-        high = np.array([np.inf if v == "-" else v for v in rule.get("to", ["-"] * 3)], float)
-        # Across, up and ahead, as in the program.
-        place = np.stack([middles[:, 0], middles[:, 2], -middles[:, 1]], 1)
-        if rule.get("both_sides"):
-            place[:, 0] = np.abs(place[:, 0])
-        own = ((place >= low) & (place <= high)).all(1)
+        own = within(rule, middles)
         if "color" in rule or "not_color" in rule:
             if colors is None:
                 colors = colors_at(thing, image, thing.data.uv_layers.active)
@@ -332,7 +551,9 @@ def bake(low, high, show, size, reach):
         result[name] = pixels.reshape(size, size, 4)[:, :, :3]
         say(f"baked {name}")
     # No place without a picture: from afar triangles go across the cuts.
-    good = result["normal"].sum(2) > 0.1
+    # Nothing is black and a mirror at once.
+    good = (result["color"].sum(2) > 0) | (result["roughness"].sum(2) > 0)
+    say(f"{good.mean():.0%} of the picture is used")
     return {name: filled(pixels, good) for name, pixels in result.items()}
 
 
@@ -546,12 +767,22 @@ def write(path, thing, sheets):
     for block, target in blocks:
         views.append({"buffer": 0, "byteOffset": len(data), "byteLength": block.nbytes, "target": target})
         data += block.tobytes()
+    arm = None
+    if "arm" in mesh.attributes:
+        arm = np.empty(len(mesh.vertices), dtype=np.float32)
+        mesh.attributes["arm"].data.foreach_get("value", arm)
+        arm = np.clip(arm[owner[own]], 0, 1).astype("<f4")
     for sheet in sheets:
         data += b"\0" * (-len(data) % 4)
         views.append({"buffer": 0, "byteOffset": len(data), "byteLength": len(sheet)})
         data += sheet
     data += b"\0" * (-len(data) % 4)
     count = len(own)
+    if arm is not None and arm.max() > 0:
+        views.append({"buffer": 0, "byteOffset": len(data), "byteLength": arm.nbytes})
+        data += arm.tobytes()
+    else:
+        arm = None
     vector = lambda view, kind: {"bufferView": view, "componentType": 5126, "count": count, "type": kind}
     document = {
         "asset": {"version": "2.0", "generator": "import_garment.py"},
@@ -593,6 +824,9 @@ def write(path, thing, sheets):
         "bufferViews": views,
         "buffers": [{"byteLength": len(data)}],
     }
+    if arm is not None:
+        document["meshes"][0]["primitives"][0]["attributes"]["_ARM"] = len(document["accessors"])
+        document["accessors"].append(vector(len(views) - 1, "SCALAR"))
     text = json.dumps(document, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     total = 12 + 8 + len(text) + 8 + len(data)
@@ -608,8 +842,11 @@ def main():
     sheet = tomllib.loads((folder / "garment.toml").read_text())["model"]
     with tempfile.TemporaryDirectory(prefix="garment-") as work:
         path = find(source, sheet["file"], work)
-        high = load(path, sheet)
-        show, image = material(high, path)
+        if path.suffix.lower() == ".glb":
+            (high, show), image = undress(path, sheet), None
+        else:
+            high = load(path, sheet)
+            show, image = material(high, path)
         gone = removed(high, sheet.get("remove", []), image)
         if "colors" in sheet:
             only_colors(image, sheet["colors"])
@@ -630,6 +867,13 @@ def main():
         low = high.copy()
         low.data = high.data.copy()
         bpy.context.scene.collection.objects.link(low)
+        if "painted" in low.data.attributes:
+            painted = np.empty(len(low.data.polygons), dtype=np.int32)
+            low.data.attributes["painted"].data.foreach_get("value", painted)
+            drop(low, painted == 1)
+            low.data.polygons.foreach_set("material_index", np.zeros(len(low.data.polygons), dtype=np.int32))
+            low.data.materials.clear()
+            low.data.materials.append(None)
         active(low)
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")

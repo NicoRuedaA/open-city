@@ -493,9 +493,9 @@ solid = [
 # fin choques
 
 # modelos
-# Mallas y farolas de Pucela. Los escribe un programa.
+# Casas, suelo y farolas de El Burgo de Osma. Los escribe un programa.
 [[group]]
-name = "Pucela"
+name = "El Burgo de Osma"
 pieces = [
     { kind = "model", file = "d-1_2_00.glb", at = [-192, 576], absolute = true },
     { kind = "model", file = "d-1_2_01.glb", at = [-192, 704], absolute = true },
@@ -503,8 +503,8 @@ pieces = [
     { kind = "model", file = "d-1_2_11.glb", at = [-64, 704], absolute = true },
     { kind = "model", file = "d-1_2_dormido.glb", at = [-128, 640], absolute = true, stand_in = true },
     { kind = "model", file = "d-1_2_arboles.glb", at = [-128, 640], absolute = true },
-    { kind = "light", at = [-246.70, 536.00], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [-226.11, 533.94], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
-    { kind = "light", at = [-210.46, 514.73], y = 6.00, lumens = 2400000, range = 26, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [-246.70, 536.00], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [-226.11, 533.94], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
+    { kind = "light", at = [-210.46, 514.73], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
 ]
 # fin modelos

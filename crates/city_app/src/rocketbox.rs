@@ -41,6 +41,8 @@ use crate::player::MainCamera;
 use city_stream::{Districts, OfDistrict};
 
 mod passers;
+mod strollers;
+pub use strollers::{radius as stroll_radius, stroll, Strolling};
 
 /// Paseo cerrado de la ciudad (`crowd/`): puntos (x, z) y pausas opcionales por
 /// punto (índice, segundos, yaw al parar). Los coches ceden el paso a estos
@@ -127,7 +129,8 @@ fn city_routes() -> Vec<Route> {
                 None => w.points.iter().map(|p| (p[0], p[1])).collect(),
             };
             let under = under(&crate::city::current().spans, &pts);
-            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift: 0.0, under }
+            let lift = if pts.first().is_some_and(|p| crate::city::current().in_territory(p.0, p.1)) { city_proto::territory::KERB_M } else { 0.0 };
+            Route { pts, pauses: w.pauses.iter().map(|p| (p.point, p.seconds, p.facing_deg.to_radians())).collect(), lift, under }
         })
         .collect()
 }
@@ -144,7 +147,7 @@ fn city_walkers() -> Vec<(usize, f32, Option<usize>)> {
             let own = match &one.who {
                 _ if one.police => {
                     officers += 1;
-                    Some(police_identity(officers - 1))
+                    Some(police_identity(officers - 1, crate::city::current().file.police.uniform(0)))
                 }
                 Some(id) => identity_of(id).or_else(|| {
                     warn!("en el paseo «{}» falta «{id}»: no está en assets/npcs", w.name);
@@ -163,6 +166,35 @@ struct CrowdRoutes {
     routes: Vec<Route>,
     /// Cuántos son de la ciudad a mano: esos no cambian.
     by_hand: usize,
+}
+
+impl CrowdRoutes {
+    /// Apunta un paseo nuevo en el sitio de uno que ya no hace nadie (`used`); los de la ciudad a mano se quedan.
+    fn put(&mut self, used: &mut Vec<bool>, route: Route) -> usize {
+        match used.iter().enumerate().skip(self.by_hand).find(|(_, u)| !**u).map(|(i, _)| i) {
+            Some(i) => {
+                (self.routes[i], used[i]) = (route, true);
+                i
+            }
+            None => {
+                self.routes.push(route);
+                used.push(true);
+                self.routes.len() - 1
+            }
+        }
+    }
+}
+
+/// Alguien que anda sin pararse por un paseo: cuál, en qué tramo y por dónde va de él.
+fn walker(name: String, identity: usize, seed: u64, (route, seg, dist): (usize, usize, f32), (pos, yaw): (Vec3, f32)) -> impl Bundle {
+    let (scale, _, pace) = variation(seed);
+    (
+        Name::new(name),
+        Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
+        Visibility::default(),
+        RocketboxPed { flee: Vec3::ZERO, trail: Vec::new(), route, seg, dist, speed: cast().identities[identity].walk_speed * scale.y * pace, bench: false, pause_timer: 0.0, pause_yaw: yaw, pauses: false },
+        RocketboxAvatar::new(identity, seed, 0.0, 0.0),
+    )
 }
 
 const GROUND_Y: f32 = 0.01;
@@ -480,7 +512,7 @@ mod tests {
 
     #[test]
     fn both_fighters_know_every_dance() {
-        let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../assets/npcs/manifiesto.json")).unwrap();
+        let manifest: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(crate::city::assets_dir().join("npcs/manifiesto.json")).unwrap()).unwrap();
         for id in [crate::aura::KID, crate::aura::FURRY] {
             let own = manifest["identities"].as_array().unwrap().iter().find(|own| own["id"] == id).unwrap();
             for dance in Dance::ALL {

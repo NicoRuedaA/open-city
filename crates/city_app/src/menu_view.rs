@@ -56,6 +56,8 @@ struct Fill(Item);
 enum Label {
     /// Valor de un ajuste.
     Value(Item),
+    /// Cómo está el servidor MCP.
+    Server,
     /// Resultado de guardar o cargar, o aviso de carga.
     Status,
     /// Para qué sirve lo marcado.
@@ -148,6 +150,12 @@ fn item_label(menu: &Menu, screen: Screen, item: Item) -> String {
         Item::CrosshairColor => "Color de la mira  (O)",
         Item::CrosshairOutline => "Borde oscuro de la mira",
         Item::CrosshairStyle => "Comportamiento de la mira  (N)",
+        Item::Mcp => "Servidor MCP, para agentes de IA",
+        Item::McpActive => "Servidor encendido",
+        Item::McpPort => "Puerto",
+        Item::McpLevel => "Qué puede hacer el agente",
+        Item::McpToken => "Copiar token",
+        Item::McpRenew => "Regenerar token",
     };
     text.into()
 }
@@ -239,6 +247,14 @@ fn build_screen(mut commands: Commands, menu: Res<Menu>, mut shown: Local<Option
                     list(p, &menu, screen, &items);
                 });
             }
+            Screen::Mcp => {
+                root.spawn(panel(820.0)).with_children(|p| {
+                    p.spawn(text_node("SERVIDOR MCP", 34.0, TITLE));
+                    p.spawn((Label::Server, text_node("", 20.0, TEXT)));
+                    p.spawn(text_node("Solo accesible desde este PC. Requiere token.", 16.0, SOFT));
+                    list(p, &menu, screen, &items);
+                });
+            }
             Screen::Cities => {
                 root.spawn(panel(620.0)).with_children(|p| {
                     p.spawn(text_node("ELEGIR LOCALIDAD", 34.0, TITLE));
@@ -296,11 +312,15 @@ fn list(p: &mut ChildSpawnerCommands, menu: &Menu, screen: Screen, items: &[Item
                         .with_child((Label::Value(item), text_node("", 20.0, TEXT), TextLayout::linebreak(LineBreak::NoWrap)));
                     arrow(v, item, 1);
                 });
+            } else if matches!(item, Item::Mcp | Item::McpToken) {
+                // En la columna de los demás valores, sin flechas.
+                row.spawn(Node { width: Val::Px(332.0), justify_content: JustifyContent::Center, ..default() })
+                    .with_child((Label::Value(item), text_node("", 20.0, TEXT), TextLayout::linebreak(LineBreak::NoWrap)));
             }
         });
     }
     // Siempre ocupan su línea: el panel no salta al aparecer un mensaje.
-    if screen == Screen::Settings {
+    if matches!(screen, Screen::Settings | Screen::Mcp) {
         p.spawn((Label::Help, text_node("", 16.0, SOFT), Node { min_height: Val::Px(22.0), ..default() }));
     } else if screen == Screen::Cities {
         // Dos líneas: las descripciones las escribe quien hace la ciudad.
@@ -308,7 +328,11 @@ fn list(p: &mut ChildSpawnerCommands, menu: &Menu, screen: Screen, items: &[Item
     } else if screen != Screen::Controls {
         p.spawn((Label::Status, text_node("", 16.0, TEXT), Node { min_height: Val::Px(20.0), ..default() }));
     }
-    let keys = if screen == Screen::Settings { "Flechas: elegir y cambiar · Esc: volver · también con el ratón" } else { "Flechas e Intro, o el ratón" };
+    let keys = match screen {
+        Screen::Settings => "Flechas: elegir y cambiar · Esc: volver · también con el ratón",
+        Screen::Mcp => "Flechas: elegir y cambiar · Con Mayús, puerto de 100 en 100 · Esc: volver",
+        _ => "Flechas e Intro, o el ratón",
+    };
     p.spawn(text_node(keys, 14.0, Color::srgba(1.0, 1.0, 1.0, 0.55)));
 }
 
@@ -369,7 +393,7 @@ fn paint(
     menu: Res<Menu>,
     settings: Res<Settings>,
     time: Res<Time<Real>>,
-    (bank, shake, preparing): (Option<Res<SoundBank>>, Option<Res<CameraShake>>, Option<Res<crate::quality::Preparing>>),
+    (bank, shake, preparing, server): (Option<Res<SoundBank>>, Option<Res<CameraShake>>, Option<Res<crate::quality::Preparing>>, Option<Res<crate::mcp::Status>>),
     mut veils: Query<&mut BackgroundColor, With<Veil>>,
     mut rows: Query<(&Row, &mut BackgroundColor, &mut BorderColor), (Without<Veil>, Without<Arrow>)>,
     mut arrows: Query<(&Hovered, &mut BackgroundColor), (With<Arrow>, Without<Veil>)>,
@@ -410,6 +434,8 @@ fn paint(
         }
     }
     let yes = |b: bool| if b { "Sí" } else { "No" }.to_string();
+    let server = server.map_or(crate::mcp::Status::Off, |s| *s);
+    let (good, bad) = (Color::srgb(0.65, 0.9, 0.65), Color::srgb(1.0, 0.62, 0.5));
     for (label, mut text, mut color) in &mut labels {
         let (want, tint) = match label {
             Label::Value(item) => (
@@ -426,16 +452,28 @@ fn paint(
                     Item::CrosshairColor => city_crosshair::ReticleColors::label(settings.crosshair_color).into(),
                     Item::CrosshairOutline => yes(settings.crosshair_outline),
                     Item::CrosshairStyle => settings.crosshair_style.label().into(),
+                    Item::Mcp => server.word().into(),
+                    Item::McpActive => yes(settings.mcp_active),
+                    Item::McpPort => settings.mcp_port.to_string(),
+                    Item::McpLevel => settings.mcp_level.label().into(),
+                    // Nunca el token: solo si lo hay.
+                    Item::McpToken => if settings.mcp_token.is_some() { "••••••••" } else { "sin crear" }.into(),
                     _ => String::new(),
                 },
                 TEXT,
             ),
+            Label::Server => (format!("Servidor MCP: {}", server.text()), match server {
+                crate::mcp::Status::Off => SOFT,
+                crate::mcp::Status::On(_) => good,
+                crate::mcp::Status::Failed(_) => bad,
+            }),
             Label::Status if menu.warming => ("Cargando la ciudad…".into(), SOFT),
             Label::Status if menu.status.is_none() && selected == Some(Item::Tourist) => ("Solo pasear: sin policía ni armas".into(), SOFT),
-            Label::Status => menu.status.as_ref().map_or((String::new(), TEXT), |(s, ok)| (s.clone(), if *ok { Color::srgb(0.65, 0.9, 0.65) } else { Color::srgb(1.0, 0.62, 0.5) })),
+            Label::Status => menu.status.as_ref().map_or((String::new(), TEXT), |(s, ok)| (s.clone(), if *ok { good } else { bad })),
             Label::Help if preparing && !menu.warming => ("Preparando la imagen…".into(), SOFT),
             Label::Help => match (&menu.status, selected) {
-                (Some((s, false)), _) => (s.clone(), Color::srgb(1.0, 0.62, 0.5)),
+                (Some((s, false)), _) => (s.clone(), bad),
+                (Some((s, true)), _) if menu.screen() == Some(Screen::Mcp) => (s.clone(), good),
                 (_, Some(Item::City(i))) => (menu.cities.get(i).map_or(String::new(), |c| c.about.clone()), SOFT),
                 (_, Some(Item::Back)) if menu.screen() == Some(Screen::Cities) => ("Al elegir otra, el juego se cierra y se vuelve a abrir en ella. Cada ciudad tiene su partida.".into(), SOFT),
                 _ => (selected.map_or("", |i| help(i, &settings)).into(), SOFT),
@@ -461,6 +499,12 @@ fn help(item: Item, settings: &Settings) -> &'static str {
         Item::CrosshairColor => "Color de la cruz al apuntar. O lo cambia.",
         Item::CrosshairOutline => "Borde oscuro alrededor de la cruz para fondos claros.",
         Item::CrosshairStyle => "Dinámica abre al disparar y moverse; fija no se mueve.",
+        Item::Mcp => "Deja que un agente de IA de este PC mire la partida y actúe en ella.",
+        Item::McpActive => "Al apagarlo se cierra el puerto y nadie puede conectarse.",
+        Item::McpPort => "De 1024 a 65535. Cámbialo si está ocupado.",
+        Item::McpLevel => settings.mcp_level.describe(),
+        Item::McpToken => "La clave que hay que dar al agente. Intro la copia; no se enseña nunca.",
+        Item::McpRenew => "Crea otra clave. Los agentes que usen la de antes dejan de entrar.",
         _ => "",
     }
 }

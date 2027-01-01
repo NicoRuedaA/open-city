@@ -1,6 +1,7 @@
 //! Los distritos se montan y se quitan, con el juego de verdad y sin ventana: ir y volver no deja nada
 //! detrás, una partida guardada lejos aparece en su sitio con todo puesto, y el tráfico, la policía y los
-//! encargos funcionan en el borde de lo montado.
+//! encargos funcionan en el borde de lo montado. Con la misma partida se prueban las herramientas del
+//! servidor MCP, de principio a fin.
 //!
 //! La ciudad es una tira de distritos inventada que se escribe aquí mismo. `OC_CIUDAD=<otra>` hace las dos
 //! primeras pruebas con una instalada (tarda más).
@@ -22,9 +23,10 @@ use city_app::traffic::{AiCar, Traffic};
 use city_app::weapon::{Ammo, GripState};
 use city_app::witness::Alert;
 use city_physics::character::{spawn_player, CharacterSchemeConfig, PlayerCharacter};
-use city_physics::vehicle::{spawn_vehicle, Vehicle};
+use city_physics::vehicle::{spawn_vehicle, Vehicle, VehicleSpec};
 use city_stream::{Districts, OfDistrict};
 use city_types::DISTRICT_SIZE_M;
+use serde_json::{json, Value};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -130,8 +132,16 @@ fn my_turn() -> MutexGuard<'static, ()> {
 
 /// El juego, con quien juega de pie en `at` y la cámara detrás.
 fn game(at: Vec3) -> App {
+    game_with(at, false)
+}
+
+/// `real_cars`: con los modelos de `coches/listos`, y no solo con los coches básicos.
+fn game_with(at: Vec3, real_cars: bool) -> App {
     open();
     let mut app = App::new();
+    if real_cars {
+        app.insert_resource(city_app::parcel::AssetsRoot(assets_dir()));
+    }
     app.add_plugins(CityFilesPlugin::default())
         .add_plugins((
             MinimalPlugins,
@@ -599,4 +609,344 @@ fn how_long_a_frame_takes() {
     println!("cruzándola, {steps} fotogramas: mediana {:.2}, peor de cien {:.2}, máximo {:.2}, {} de más de 8 ms; {:.1} s en total", ms[steps / 2], ms[steps * 99 / 100], ms[steps - 1], ms.iter().filter(|m| **m > 8.0).count(), whole / 1e3);
     let w = app.world_mut();
     println!("choques: {}, entidades: {}", w.query::<&Collider>().iter(w).count(), w.query::<()>().iter(w).count());
+}
+
+// ------------------------------------------------------------------ el servidor MCP
+
+/// Lo que pone el resto del juego y usan las herramientas.
+fn game_for_an_agent(at: Vec3, real_cars: bool) -> App {
+    let mut app = game_with(at, real_cars);
+    app.init_resource::<city_app::settings::Settings>()
+        .init_resource::<city_app::menu::Menu>()
+        .init_resource::<city_app::wanted::PendingReports>()
+        .insert_resource(city_app::weather::Front::new(false, false))
+        .init_resource::<city_render::weather::Ambience>()
+        .add_message::<city_app::wanted::Crime>()
+        .add_message::<gameplay::people::PlayerHurt>()
+        .add_message::<gameplay::health::PlayerDied>()
+        .add_message::<gameplay::cars::Carjacked>()
+        .init_resource::<gameplay::player::Crouching>()
+        // Quien lee las teclas pone también el freno a los coches vacíos.
+        .add_systems(Update, (gameplay::player::player_input, gameplay::health::health_system, city_app::boarding::enter_exit_vehicle));
+    settle(&mut app);
+    app
+}
+
+/// Pide algo como un agente y espera lo que tarde. El error, con su código.
+fn ask(app: &mut App, name: &str, args: Value) -> Result<Value, &'static str> {
+    use city_app::mcp::{commands::Step, schema::Args, tools};
+    let tool = tools::find(name).unwrap_or_else(|| panic!("no existe {name}"));
+    let args = Args::check(tool.params, args).unwrap_or_else(|why| panic!("{name}: {why}"));
+    let done = |app: &mut App| -> Result<Value, city_app::mcp::commands::ToolError> {
+        let mut poll = match tool.start(app.world_mut(), &args)? {
+            Step::Done(s) => return Ok(s.data),
+            Step::Wait(poll) => poll,
+        };
+        let start = std::time::Instant::now();
+        loop {
+            app.update();
+            if let Some(outcome) = poll(app.world_mut()) {
+                return outcome.map(|s| s.data);
+            }
+            assert!(start.elapsed() < tool.patience, "{name} no contesta");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    };
+    done(app).map_err(|e| {
+        println!("{name}: {e}");
+        e.code.key()
+    })
+}
+
+fn hp(app: &App) -> f32 {
+    app.world().resource::<PlayerHealth>().hp
+}
+
+fn run(app: &mut App, frames: usize) {
+    (0..frames).for_each(|_| app.update());
+}
+
+/// Va, viene y se cambia de vida, dinero, armas, hora y tiempo. Lo que no puede ser no cambia nada.
+#[test]
+fn an_agent_moves_and_changes_the_player() {
+    let _turn = my_turn();
+    if std::env::var_os("OC_CIUDAD").is_some() {
+        return;
+    }
+    let [here, there] = ends();
+    let mut app = game_for_an_agent(here, false);
+    let s = ask(&mut app, "get_state", json!({})).unwrap();
+    assert_eq!((&s["city"]["name"], &s["mode"], &s["player"]["on_foot"]), (&json!("Tira"), &json!("jugando"), &json!(true)));
+    assert!((s["player"]["position"]["x"].as_f64().unwrap() - here.x as f64).abs() < 1.0);
+
+    // Lejos, a un distrito que estaba dormido, mirando al este.
+    let far = json!({ "x": there.x, "z": there.z, "yaw": 90, "pitch": 10 });
+    assert!(ask(&mut app, "teleport_player", far.clone()).is_ok());
+    settle(&mut app);
+    run(&mut app, 60);
+    let p = me(&mut app);
+    assert!(p.xz().distance(there.xz()) < 1.0 && (0.3..2.0).contains(&(p.y - city::ground(p))), "{p}");
+    let w = app.world_mut();
+    let cam = w.query::<&MainCamera>().single(w).unwrap();
+    assert!((cam.yaw + std::f32::consts::FRAC_PI_2).abs() < 1e-3 && (cam.pitch - 10f32.to_radians()).abs() < 1e-3);
+    assert_eq!(ask(&mut app, "teleport_player", json!({ "x": 50_000, "z": 0 })), Err("E_OUT_OF_BOUNDS"));
+    assert_eq!(ask(&mut app, "teleport_player", json!({ "x": there.x, "z": there.z, "y": -80 })), Err("E_OUT_OF_BOUNDS"));
+    assert!(me(&mut app).distance(p) < 0.5);
+    // Dentro de una caja maciza no se queda: al hueco más cercano.
+    let boxed = (LONG - 1) as f32 * DISTRICT_SIZE_M + 60.0;
+    let s = ask(&mut app, "teleport_player", json!({ "x": boxed, "z": 180 })).unwrap();
+    assert!((3.0..10.0).contains(&s["off_by"].as_f64().unwrap()), "{s}");
+    // Subir y volver al suelo antes de caer no hace daño.
+    *app.world_mut().resource_mut::<PlayerHealth>() = PlayerHealth::default();
+    ask(&mut app, "teleport_player", json!({ "x": there.x, "z": there.z, "y": city::ground(there) + 60.0 })).unwrap();
+    run(&mut app, 60);
+    ask(&mut app, "teleport_player", far).unwrap();
+    run(&mut app, 60);
+    assert_eq!(hp(&app), 100.0);
+
+    assert_eq!(ask(&mut app, "set_money", json!({ "mode": "set", "amount": 1000 })).unwrap()["money"], 1000);
+    assert_eq!(ask(&mut app, "set_money", json!({ "mode": "add", "amount": -200 })).unwrap(), json!({ "money": 800, "before": 1000 }));
+    for amount in [-801, u32::MAX as i64] {
+        assert_eq!(ask(&mut app, "set_money", json!({ "mode": "add", "amount": amount })), Err("E_INVALID_PARAMS"));
+    }
+    assert_eq!(app.world().resource::<Wallet>().0, 800);
+
+    assert_eq!(ask(&mut app, "set_player_health", json!({ "hp": 40, "armor": 5 })).unwrap(), json!({ "hp": 40.0, "armor": 5.0 }));
+    assert_eq!(ask(&mut app, "set_player_health", json!({})), Err("E_INVALID_PARAMS"));
+    assert_eq!(ask(&mut app, "damage_player", json!({ "amount": 15 })).unwrap(), json!({ "hp": 30.0, "armor": 0.0, "died": false }));
+    let s = ask(&mut app, "respawn_player", json!({})).unwrap();
+    assert_eq!(s["health"]["hp"], 100.0);
+    settle(&mut app);
+    assert!(me(&mut app).xz().distance(here.xz()) < 12.0, "vuelve al principio");
+
+    let s = ask(&mut app, "give_weapon", json!({ "weapon": "rifle", "ammo": 10, "reserve": 50 })).unwrap();
+    assert_eq!((&s["in_hand"]["weapon"], &s["in_hand"]["ammo"], &s["in_hand"]["reserve"]), (&json!("rifle"), &json!(10), &json!(50)));
+    assert_eq!(ask(&mut app, "give_weapon", json!({ "weapon": "pistol", "ammo": 13 })), Err("E_INVALID_PARAMS"));
+
+    ask(&mut app, "set_clock", json!({ "hour": 22, "minute": 30 })).unwrap();
+    assert_eq!(app.world().resource::<Clock>().0, 22.5 * 3600.0);
+    assert_eq!(ask(&mut app, "set_weather", json!({ "rain": true })).unwrap()["raining"], true);
+    assert_eq!(ask(&mut app, "set_weather", json!({ "rain": false })).unwrap()["raining"], false);
+
+    // En pausa se puede mirar y tocar lo sencillo; lo que hace la simulación, no.
+    app.world_mut().resource_mut::<Paused>().active = true;
+    assert_eq!(ask(&mut app, "get_state", json!({})).unwrap()["mode"], "pausa");
+    assert!(ask(&mut app, "set_money", json!({ "mode": "set", "amount": 7 })).is_ok());
+    assert_eq!(ask(&mut app, "start_job", json!({ "job": "survive" })), Err("E_PAUSED"));
+    assert_eq!(ask(&mut app, "teleport_player", json!({ "x": there.x, "z": there.z })).unwrap()["loaded"], false);
+    app.world_mut().resource_mut::<Paused>().active = false;
+    assert_eq!(ask(&mut app, "take_screenshot", json!({})), Err("E_UNSUPPORTED"), "aquí no hay ventana");
+    app.world_mut().resource_mut::<city_app::menu::Menu>().open(city_app::menu::Screen::Title);
+    for (name, args) in [("get_state", json!({})), ("set_money", json!({ "mode": "set", "amount": 1 }))] {
+        assert_eq!(ask(&mut app, name, args), Err("E_NO_GAME"));
+    }
+    assert_eq!(ask(&mut app, "get_capabilities", json!({})).unwrap()["mode"], "titulo");
+}
+
+#[test]
+fn an_agent_uses_vehicles() {
+    let _turn = my_turn();
+    if std::env::var_os("OC_CIUDAD").is_some() {
+        return;
+    }
+    let [here, there] = ends();
+    let mut app = game_for_an_agent(here, false);
+    // Al otro lado de la acera, donde no hay nada.
+    let (x, z) = (here.x + 6.0, 145.0);
+    let new = json!({ "x": x, "z": z, "yaw": 90, "model": "deportivo", "color": "rojo" });
+    let car = ask(&mut app, "spawn_vehicle", new.clone()).unwrap();
+    let id = car["id"].as_str().unwrap().to_owned();
+    assert_eq!((&car["driven_by"], &car["spawned_by_mcp"]), (&json!("nobody"), &json!(true)));
+    assert!((car["heading"].as_f64().unwrap() - 90.0).abs() < 1.0, "{car}");
+    assert_eq!(car["paint"], "rojo");
+    run(&mut app, 60);
+    assert_eq!(ask(&mut app, "spawn_vehicle", new), Err("E_CONFLICT"), "ahí ya hay uno");
+    assert_eq!(ask(&mut app, "spawn_vehicle", json!({ "x": there.x, "z": 145 })), Err("E_NOT_LOADED"));
+    assert_eq!(ask(&mut app, "spawn_vehicle", json!({ "x": x, "z": 150, "model": "platillo" })), Err("E_NOT_FOUND"));
+    let near = ask(&mut app, "find_entities", json!({ "category": "vehicle", "radius": 40 })).unwrap();
+    let found = near["items"].as_array().unwrap().iter().find(|v| v["id"] == *id).expect("lo encuentra");
+    let at = &found["position"];
+    assert!((at["x"].as_f64().unwrap() - x as f64).abs() < 1.0 && (at["z"].as_f64().unwrap() - z as f64).abs() < 1.0, "se queda donde se pone: {found}");
+
+    let s = ask(&mut app, "enter_vehicle", json!({ "id": id })).unwrap();
+    assert_eq!(s["vehicle"]["driven_by"], "player");
+    let driven = app.world().resource::<Driving>().0.unwrap();
+    assert_eq!(ask(&mut app, "enter_vehicle", json!({})), Err("E_CONFLICT"));
+    assert_eq!(ask(&mut app, "despawn_vehicle", json!({ "id": id })), Err("E_CONFLICT"), "se está conduciendo");
+    // Conduciendo, el coche va con quien juega.
+    let s = ask(&mut app, "teleport_player", json!({ "x": x + 25.0, "z": z, "yaw": 0 })).unwrap();
+    assert_eq!(s["in_vehicle"], json!(id));
+    let t = *app.world().get::<Transform>(driven).unwrap();
+    assert!((t.translation.x - x - 25.0).abs() < 1.5 && (t.rotation * Vec3::NEG_Z).z < -0.98, "{t:?}");
+    ask(&mut app, "exit_vehicle", json!({})).unwrap();
+    assert!(app.world().resource::<Driving>().0.is_none() && me(&mut app).distance(t.translation) < 4.0);
+
+    for (args, health) in [(json!({ "id": id, "health": 0.5 }), 0.5), (json!({ "id": id, "health": 0.8 }), 0.8), (json!({ "id": id, "repair": true }), 1.0)] {
+        let s = ask(&mut app, "set_vehicle_damage", args).unwrap();
+        assert!((s["health"].as_f64().unwrap() - health).abs() < 0.02, "{s}");
+    }
+    assert_eq!(ask(&mut app, "set_vehicle_damage", json!({ "id": id })), Err("E_INVALID_PARAMS"));
+    let s = ask(&mut app, "teleport_vehicle", json!({ "id": id, "x": x, "z": z })).unwrap();
+    assert!((s["position"]["x"].as_f64().unwrap() - x as f64).abs() < 0.5);
+    // Los del tráfico no se tocan.
+    let w = app.world_mut();
+    let taken = w.query_filtered::<Entity, With<AiCar>>().iter(w).next().unwrap().to_bits().to_string();
+    assert_eq!(ask(&mut app, "despawn_vehicle", json!({ "id": taken })), Err("E_UNSUPPORTED"));
+    assert!(ask(&mut app, "despawn_vehicle", json!({ "id": id })).is_ok());
+    assert_eq!(ask(&mut app, "get_vehicle", json!({ "id": id })), Err("E_NOT_FOUND"));
+    run(&mut app, 5);
+}
+
+/// Los materiales de todo lo que cuelga de `e`.
+fn coats(app: &mut App, e: Entity) -> std::collections::HashSet<AssetId<StandardMaterial>> {
+    let w = app.world_mut();
+    let mut kids = w.query::<&Children>();
+    let (mut todo, mut found) = (vec![e], std::collections::HashSet::new());
+    while let Some(e) = todo.pop() {
+        found.extend(w.get::<MeshMaterial3d<StandardMaterial>>(e).map(|m| m.0.id()));
+        todo.extend(kids.get(w, e).into_iter().flatten());
+    }
+    found
+}
+
+/// Color, mejoras del taller y velocidad, en un coche aparcado y en el que se conduce.
+#[test]
+fn an_agent_paints_tunes_and_pushes_a_vehicle() {
+    let _turn = my_turn();
+    if std::env::var_os("OC_CIUDAD").is_some() {
+        return;
+    }
+    let [here, _] = ends();
+    let mut app = game_for_an_agent(here, true);    let (x, z) = (here.x + 6.0, 145.0);
+    let cars: Vec<Value> = ["utilitario", "berlina", "todoterreno", "deportivo"].into_iter().flat_map(|class| ask(&mut app, "list_vehicle_models", json!({ "class": class, "limit": 200 })).unwrap()["models"].as_array().unwrap().clone()).collect();
+    let count = |m: &&Value| m["colors"].as_array().unwrap().len();
+    let (many, single) = (cars.iter().find(|m| count(m) > 2).unwrap(), cars.iter().find(|m| count(m) == 1).unwrap());
+
+    let car = ask(&mut app, "spawn_vehicle", json!({ "x": x, "z": z, "yaw": 90, "model": many["id"] })).unwrap();
+    assert_eq!(car["colors"], many["colors"]);
+    let id = car["id"].clone();
+    let e = Entity::from_bits(id.as_str().unwrap().parse().unwrap());
+    let names: Vec<&str> = many["colors"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    let mut seen = Vec::new();
+    for name in &names {
+        assert_eq!(ask(&mut app, "set_vehicle_color", json!({ "id": id, "color": name })).unwrap()["paint"], **name);
+        seen.push(coats(&mut app, e));
+    }
+    // Solo cambia la chapa: un material se va y viene otro.
+    assert_eq!(seen[0].symmetric_difference(&seen[1]).count(), 2);
+    assert_eq!(ask(&mut app, "set_vehicle_color", json!({ "id": id, "color": "fucsia" })), Err("E_UNSUPPORTED"));
+    assert_eq!(coats(&mut app, e), seen[names.len() - 1], "si no lo hay, se queda como estaba");
+
+    // Las mejoras son las del taller, sin pagar, y no se suman al pedirlas dos veces.
+    let spec = |app: &App| *app.world().get::<VehicleSpec>(e).unwrap();
+    let (stock, money) = (spec(&app), app.world().resource::<Wallet>().0);
+    for _ in 0..2 {
+        let s = ask(&mut app, "tune_vehicle", json!({ "id": id, "engine": 3, "armour": 2 })).unwrap();
+        assert_eq!(s["upgrades"], json!({ "engine": 3, "tyres": 0, "armour": 2, "nitro": 0 }));
+        let whole = city_app::shop::Parts { engine: 3, armour: 2, ..default() }.fit(stock);
+        assert!(whole.max_speed_ms > stock.max_speed_ms && spec(&app) == whole);
+    }
+    // Lo que no se dice se queda; con 0 se quita.
+    assert_eq!(ask(&mut app, "tune_vehicle", json!({ "id": id, "engine": 0, "nitro": 1 })).unwrap()["upgrades"], json!({ "engine": 0, "tyres": 0, "armour": 2, "nitro": 1 }));
+    ask(&mut app, "tune_vehicle", json!({ "id": id, "nitro": 0, "armour": 0 })).unwrap();
+    assert_eq!((spec(&app), app.world().resource::<Wallet>().0), (stock, money));
+    assert_eq!(ask(&mut app, "tune_vehicle", json!({ "id": id })), Err("E_INVALID_PARAMS"));
+
+    // Un empujón: 36 km/h hacia donde mira. Aparcado lleva el freno puesto y se para solo.
+    run(&mut app, 60);
+    let at = |app: &App| app.world().get::<Transform>(e).unwrap().translation;
+    let from = at(&app);
+    let s = ask(&mut app, "set_vehicle_velocity", json!({ "id": id, "speed_kmh": 36 })).unwrap();
+    assert!((20.0..40.0).contains(&s["speed_kmh"].as_f64().unwrap()), "{s}");
+    run(&mut app, 180);
+    let went = at(&app) - from;
+    assert!(went.x > 1.5 && went.z.abs() < 1.0, "{went}");
+    assert!(app.world().get::<LinearVelocity>(e).unwrap().length() < 0.5);
+
+    // El que se conduce, sin decir cuál. Pararlo en seco no es un golpe.
+    assert_eq!(ask(&mut app, "set_vehicle_velocity", json!({ "speed_kmh": 10 })), Err("E_NOT_FOUND"), "a pie");
+    ask(&mut app, "enter_vehicle", json!({ "id": id })).unwrap();
+    ask(&mut app, "set_vehicle_velocity", json!({ "speed_kmh": 60 })).unwrap();
+    run(&mut app, 10);
+    let s = ask(&mut app, "set_vehicle_velocity", json!({ "speed_kmh": 0 })).unwrap();
+    assert!(s["speed_kmh"].as_f64().unwrap().abs() < 5.0 && s["health"] == 1.0, "{s}");
+    run(&mut app, 30);
+    assert_eq!(hp(&app), 100.0);
+    ask(&mut app, "exit_vehicle", json!({})).unwrap();
+
+    // Lo que no se puede: un solo color, sin nitro, calcinado, del tráfico o en pausa.
+    let car = ask(&mut app, "spawn_vehicle", json!({ "x": x - 20.0, "z": z, "yaw": 90, "model": single["id"] })).unwrap();
+    assert_eq!(ask(&mut app, "set_vehicle_color", json!({ "id": car["id"], "color": "fucsia" })), Err("E_UNSUPPORTED"));
+    let slow = ask(&mut app, "spawn_vehicle", json!({ "x": x - 30.0, "z": z, "yaw": 90, "model": "patinete" })).unwrap();
+    assert_eq!(ask(&mut app, "tune_vehicle", json!({ "id": slow["id"], "nitro": 1 })), Err("E_UNSUPPORTED"));
+    app.world_mut().resource_mut::<Paused>().active = true;
+    assert_eq!(ask(&mut app, "set_vehicle_velocity", json!({ "id": id, "speed_kmh": 10 })), Err("E_PAUSED"));
+    app.world_mut().resource_mut::<Paused>().active = false;
+    app.world_mut().entity_mut(e).insert(gameplay::blast::Wreck(0.0));
+    let w = app.world_mut();
+    let taken = w.query_filtered::<Entity, With<AiCar>>().iter(w).next().unwrap().to_bits().to_string();
+    for (name, args) in [("set_vehicle_color", json!({ "color": names[0] })), ("tune_vehicle", json!({ "engine": 1 })), ("set_vehicle_velocity", json!({ "speed_kmh": 10 }))] {
+        for (id, code) in [(id.clone(), "E_CONFLICT"), (json!(taken), "E_UNSUPPORTED")] {
+            let mut args = args.clone();
+            args["id"] = id;
+            assert_eq!(ask(&mut app, name, args), Err(code), "{name}");
+        }
+    }
+}
+
+#[test]
+fn an_agent_calls_the_police_takes_jobs_and_saves() {
+    let _turn = my_turn();
+    if std::env::var_os("OC_CIUDAD").is_some() {
+        return;
+    }
+    let [here, there] = ends();
+    let mut app = game_for_an_agent(here, false);
+    assert_eq!(ask(&mut app, "set_wanted_level", json!({ "level": 3 })).unwrap()["level"], 3);
+    assert_eq!(ask(&mut app, "start_job", json!({ "job": "delivery" })), Err("E_CONFLICT"), "con la policía detrás");
+    ask(&mut app, "set_wanted_level", json!({ "level": 0 })).unwrap();
+    run(&mut app, 30);
+    assert_eq!(app.world().resource::<Alert>().0.level, 0);
+
+    assert_eq!(ask(&mut app, "dispatch_police", json!({ "x": here.x + 60.0, "z": here.z, "level": 2 })).unwrap()["level"], 2);
+    for _ in 0..(20.0 * HZ) as usize {
+        if !patrols(&mut app).is_empty() {
+            break;
+        }
+        app.update();
+    }
+    assert!(!patrols(&mut app).is_empty(), "no sale nadie");
+    run(&mut app, 120);
+    assert!(ask(&mut app, "clear_police", json!({})).unwrap()["patrol_cars_removed"].as_u64().unwrap() > 0);
+    assert!(patrols(&mut app).is_empty());
+    run(&mut app, 120);
+    assert!(patrols(&mut app).is_empty() && app.world().resource::<Alert>().0.level == 0);
+
+    let money = app.world().resource::<Wallet>().0;
+    assert_eq!(ask(&mut app, "start_job", json!({ "job": "race" })), Err("E_UNSUPPORTED"), "en esta ciudad no hay");
+    assert_eq!(ask(&mut app, "start_job", json!({ "job": "survive" })).unwrap()["job"], "survive");
+    assert_eq!(app.world().resource::<Alert>().0.level, 5);
+    assert_eq!(ask(&mut app, "set_wanted_level", json!({ "level": 0 })), Err("E_CONFLICT"), "las fija el encargo");
+    assert_eq!(ask(&mut app, "start_job", json!({ "job": "delivery" })), Err("E_CONFLICT"));
+    assert_eq!(ask(&mut app, "cancel_job", json!({})).unwrap(), json!({ "active": false }));
+    assert_eq!((app.world().resource::<Wallet>().0, app.world().resource::<Alert>().0.level), (money, 0), "dejarlo no se cobra");
+    assert_eq!(ask(&mut app, "cancel_job", json!({})), Err("E_NOT_FOUND"));
+
+    ask(&mut app, "set_money", json!({ "mode": "set", "amount": 4321 })).unwrap();
+    ask(&mut app, "save_game", json!({})).unwrap();
+    assert_eq!(ask(&mut app, "get_save_info", json!({})).unwrap()["money"], 4321);
+    ask(&mut app, "set_money", json!({ "mode": "set", "amount": 1 })).unwrap();
+    ask(&mut app, "teleport_player", json!({ "x": there.x, "z": there.z })).unwrap();
+    ask(&mut app, "load_game", json!({})).unwrap();
+    assert_eq!(app.world().resource::<Wallet>().0, 4321);
+    assert!(me(&mut app).xz().distance(here.xz()) < 12.0);
+    settle(&mut app);
+
+    let me = me(&mut app);
+    assert_eq!(ask(&mut app, "explode_at", json!({ "x": me.x + 2.0, "z": me.z })), Err("E_CONFLICT"), "alcanzaría a quien juega");
+    ask(&mut app, "explode_at", json!({ "x": me.x + 40.0, "z": me.z })).unwrap();
+    run(&mut app, 30);
+    assert_eq!(hp(&app), 100.0);
+    app.insert_resource(city_app::tourist::Tourist::default());
+    assert_eq!(ask(&mut app, "set_money", json!({ "mode": "set", "amount": 1 })), Err("E_CONFLICT"), "de turista no hay dinero");
 }

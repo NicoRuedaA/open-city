@@ -117,7 +117,7 @@ struct Ent {
   @location(2) a_normal: vec3<f32>,
 }
 fn suelta(v: f32) -> vec3<f32> {
-  let w = u32(v + 0.5); let e = vec2<f32>(f32(w & 4095u), f32(w >> 12u)) / 2047.5 - 1.0; var n = vec3<f32>(e, 1.0 - abs(e.x) - abs(e.y));
+  let w = u32(round(v)); let e = vec2<f32>(f32(w & 4095u), f32(w >> 12u)) / 2047.5 - 1.0; var n = vec3<f32>(e, 1.0 - abs(e.x) - abs(e.y));
   if (n.z < 0.0) { n = vec3<f32>((1.0 - abs(e.yx)) * select(vec2<f32>(-1.0), vec2<f32>(1.0), e >= vec2<f32>(0.0)), n.z); }
   return normalize(n);
 }

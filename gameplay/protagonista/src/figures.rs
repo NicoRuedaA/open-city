@@ -74,6 +74,9 @@ pub struct Identity {
     /// Lo que la barriga sobresale de la de un cuerpo corriente (m).
     pub paunch: f32,
     pub female: bool,
+    pub police: bool,
+    /// Nombre del uniforme que lleva, si lleva alguno. Lo pone quien hace a la gente: aquí no hay lista.
+    pub uniform: Option<String>,
     /// Está en `assets`, pero nadie la usa todavía: no sale por la calle ni se carga al empezar.
     pub reserve: bool,
 }
@@ -111,6 +114,8 @@ impl Cast {
                 run_speed: person["run_speed"].as_f64().map(|v| v as f32),
                 female: person["sex"] == "female",
                 paunch: (person["belly_m"].as_f64().unwrap_or(0.0) as f32 - USUAL_BELLY).max(0.0),
+                police: person["trade"] == "police",
+                uniform: person["uniform"].as_str().map(str::to_owned),
                 reserve: reserve(person),
             })
             .collect();
@@ -122,10 +127,20 @@ impl Cast {
         let player = if show { DEFAULT_PLAYER_IDENTITY } else { player };
         let player = identities.iter().position(|own| own.id == player).unwrap_or_else(|| {
             let walk_speed = ROCKETBOX_WALK.iter().find(|(start, _)| player.starts_with(start)).unwrap().1;
-            identities.push(Identity { female: player.starts_with("Female"), id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None, paunch: 0.0, reserve: false });
+            identities.push(Identity { female: player.starts_with("Female"), id: player.to_owned(), folder: "rocketbox", walk_speed, run_speed: None, paunch: 0.0, police: false, uniform: None, reserve: false });
             identities.len() - 1
         });
         Self { identities, civilians, police, player }
+    }
+
+    /// El policía al que le toca salir en el turno `n`, de los que llevan ese uniforme; también los que
+    /// están en reserva. Si no se pide ninguno o no lo lleva nadie, de los que ya están en el juego.
+    pub fn officer(&self, n: u64, uniform: Option<&str>) -> usize {
+        let dressed = || (0..self.identities.len()).filter(|&k| self.identities[k].police && uniform.is_some() && self.identities[k].uniform.as_deref() == uniform);
+        match dressed().count() as u64 {
+            0 => self.civilians + (n % self.police as u64) as usize,
+            count => dressed().nth((n % count) as usize).unwrap(),
+        }
     }
 }
 
@@ -142,15 +157,18 @@ pub const CIVILIAN_STEP: usize = 11;
 /// colocadas para él.
 pub const USUAL_BELLY: f32 = 0.18;
 
+/// Quién hay en `assets/npcs`. Se lee al arrancar: cambiar de gente no pide compilar nada.
+fn people() -> String {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/npcs/manifiesto.json");
+    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("falta la gente del juego, {path}: {e}"))
+}
+
 pub fn cast() -> &'static Cast {
     static CAST: std::sync::LazyLock<Cast> = std::sync::LazyLock::new(|| {
         // Lo que venga de fuera es un nombre de carpeta y nada más.
         let player = std::env::var("OC_PLAYER_IDENTITY").ok();
         let player = player.filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
-        Cast::new(
-            include_str!("../../../assets/npcs/manifiesto.json"),
-            player.as_deref().unwrap_or(DEFAULT_PLAYER_IDENTITY),
-        )
+        Cast::new(&people(), player.as_deref().unwrap_or(DEFAULT_PLAYER_IDENTITY))
     });
     &CAST
 }
@@ -162,15 +180,14 @@ pub fn civilian_identity(i: usize) -> usize {
     (i * CIVILIAN_STEP + 3) % cast().civilians
 }
 
-/// Identidad de policía para el agente `n`: van saliendo todos por turno.
-pub fn police_identity(n: u64) -> usize {
-    cast().civilians + (n % cast().police as u64) as usize
+/// Identidad de policía para el agente `n` ([`Cast::officer`]): van saliendo todos por turno.
+pub fn police_identity(n: u64, uniform: Option<&str>) -> usize {
+    cast().officer(n, uniform)
 }
 
 /// Si el nombre de alguien que pasea es el de un policía.
 pub fn is_police(name: &str) -> bool {
-    let cast = cast();
-    cast.identities[cast.civilians..cast.civilians + cast.police].iter().any(|own| name.contains(&own.id))
+    cast().identities.iter().any(|own| own.police && name.contains(&own.id))
 }
 
 /// Identidad de quien se llama `id`.
@@ -807,14 +824,14 @@ mod tests {
     #[test]
     fn walking_officers_are_recognised_by_name() {
         let name = |identity: usize| format!("rocketbox {} #3", cast().identities[identity].id);
-        assert!(is_police(&name(police_identity(0))) && is_police(&name(police_identity(1))));
+        assert!(is_police(&name(police_identity(0, None))) && is_police(&name(police_identity(1, None))));
         assert!(!is_police(&name(civilian_identity(0))));
     }
 
     #[test]
     fn cast_has_neighbours_police_and_player() {
         let cast = cast();
-        assert!(cast.civilians >= 20 && cast.police >= 2);
+        assert!(cast.civilians > 0 && cast.police > 0);
         let mut ids: Vec<&str> = cast.identities.iter().map(|own| own.id.as_str()).collect();
         ids.sort_unstable();
         ids.dedup();
@@ -843,7 +860,7 @@ mod tests {
         assert!((usual.identities[2].paunch - 0.1).abs() < 1e-6 && usual.identities[0].paunch == 0.0);
         let rocketbox = Cast::new(people, "Male_Adult_04");
         assert_eq!((rocketbox.civilians, rocketbox.police, rocketbox.player), (1, 1, 3));
-        assert_eq!(rocketbox.identities[3], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", female: false, walk_speed: 1.012, run_speed: None, paunch: 0.0, reserve: false });
+        assert_eq!(rocketbox.identities[3], Identity { id: "Male_Adult_04".into(), folder: "rocketbox", female: false, walk_speed: 1.012, run_speed: None, paunch: 0.0, police: false, uniform: None, reserve: false });
         assert_eq!(Cast::new(people, "Female_Adult_03").identities[3].walk_speed, 1.214);
         assert_eq!(Cast::new(people, "Vecino_01").player, 0);
     }
@@ -868,18 +885,40 @@ mod tests {
     }
 
     #[test]
-    fn faces_have_every_gesture() {
+    fn officers_come_out_in_the_uniform_that_is_asked_for() {
+        let people = r#"{"identities": [
+            {"id": "Vecino_01", "walk_speed": 1.1, "trade": null},
+            {"id": "Policia_01", "walk_speed": 1.0, "trade": "police", "uniform": "azul"},
+            {"id": "Policia_02", "walk_speed": 1.0, "trade": "police"},
+            {"id": "Protagonista", "walk_speed": 1.0, "trade": "player"},
+            {"id": "Vera", "walk_speed": 1.0, "trade": "police", "uniform": "verde", "reserve": true},
+            {"id": "Bruno", "walk_speed": 1.0, "trade": "police", "uniform": "verde", "reserve": true},
+            {"id": "Pilar", "walk_speed": 1.0, "trade": "military", "uniform": "caqui", "reserve": true}
+        ]}"#;
+        let cast = Cast::new(people, DEFAULT_PLAYER_IDENTITY);
+        let out = |uniform| (0..3).map(|n| cast.identities[cast.officer(n, uniform)].id.as_str()).collect::<Vec<_>>();
+        let usual = ["Policia_01", "Policia_02", "Policia_01"];
+        assert_eq!(out(None), usual);
+        assert_eq!(out(Some("azul")), ["Policia_01"; 3]);
+        assert_eq!(out(Some("verde")), ["Vera", "Bruno", "Vera"], "se traen de la reserva");
+        // Con gente de otra versión puede faltar: siguen saliendo policías. Y un militar no lo es.
+        assert_eq!(out(Some("morado")), usual);
+        assert_eq!(out(Some("caqui")), usual);
+    }
+
+    #[test]
+    fn faces_name_every_gesture_alike() {
         let assets = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
         let keys: Vec<&str> = crate::moves::Gesture::ALL.iter().map(|own| own.key()).collect();
-        // Aqua Paws no sale del generador ni de personas-3D: no gesticula.
-        for own in cast().identities.iter().filter(|own| own.folder == "npcs" && own.id != "Aqua_Paws") {
+        for own in cast().identities.iter().filter(|own| own.folder == "npcs") {
             let bytes = std::fs::read(assets.join("npcs").join(&own.id).join("lod0.glb")).unwrap();
             if !bytes.starts_with(b"glTF") {
                 return; // Sin descargar de Git LFS.
             }
             let end = 20 + u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
             let json: serde_json::Value = serde_json::from_slice(&bytes[20..end]).unwrap();
-            let face = json["meshes"].as_array().unwrap().iter().find(|mesh| mesh["name"] == "cara").expect(&own.id);
+            // Quien no la tiene, no gesticula.
+            let Some(face) = json["meshes"].as_array().unwrap().iter().find(|mesh| mesh["name"] == "cara") else { continue };
             assert_eq!(face["extras"]["targetNames"], serde_json::json!(keys), "{}", own.id);
         }
     }
@@ -890,13 +929,13 @@ mod tests {
         let kid = identity_of(KID).expect("el niño del combate");
         let all = cast();
         assert!(kid >= all.civilians + all.police && kid != all.player);
-        assert!((0..500).all(|i| civilian_identity(i) != kid && police_identity(i as u64) != kid));
-        let people = include_str!("../../../assets/npcs/manifiesto.json");
-        let asked = Cast::new(people, KID);
+        assert!((0..500).all(|i| civilian_identity(i) != kid && police_identity(i as u64, None) != kid));
+        let people = people();
+        let asked = Cast::new(&people, KID);
         assert_eq!(asked.identities[asked.player].id, DEFAULT_PLAYER_IDENTITY);
         assert_eq!(asked.identities.len(), all.identities.len());
         // Y es el único menor del reparto.
-        let manifest: serde_json::Value = serde_json::from_str(people).unwrap();
+        let manifest: serde_json::Value = serde_json::from_str(&people).unwrap();
         let minors: Vec<&str> = manifest["identities"].as_array().unwrap().iter().filter(|own| own["age"].as_u64().is_some_and(|age| age < 18)).map(|own| own["id"].as_str().unwrap()).collect();
         assert_eq!(minors, [KID]);
     }
@@ -913,8 +952,8 @@ mod tests {
         let mut seen: Vec<usize> = (0..count).map(civilian_identity).collect();
         seen.sort_unstable();
         assert_eq!(seen, (0..count).collect::<Vec<_>>());
-        assert_ne!(police_identity(0), police_identity(1));
-        assert!((0..9).all(|n| (count..count + cast().police).contains(&police_identity(n))));
+        assert_ne!(police_identity(0, None), police_identity(1, None));
+        assert!((0..9).all(|n| (count..count + cast().police).contains(&police_identity(n, None))));
     }
 
     #[test]

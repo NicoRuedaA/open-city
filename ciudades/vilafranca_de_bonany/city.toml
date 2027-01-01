@@ -1,0 +1,92 @@
+# Vilafranca de Bonany: todo su término municipal, de los datos oficiales (territorio/), con los monumentos en modelo propio.
+# No hay nada dibujado a mano: los distritos van encima del municipio y solo sirven para colocar cosas.
+# Cómo se escribe este fichero: docs/CIUDADES.md. Cómo se rehace la ciudad: tools/ciudades/vilafranca_de_bonany/LEEME.md.
+
+format = 1
+name = "Vilafranca de Bonany"
+description = "Todo el término municipal, en el llano de Mallorca: el pueblo de calles rectas con la iglesia de Santa Bàrbara, su cúpula y su escalinata, la plaza de las palmeras, el Molí Nou y las grandes casas de Sant Martí."
+authors = ["Proyecto Open City"]
+license = "CC-BY-4.0"
+provenance = "Datos de edificios: Dirección General del Catastro. Relieve, calles, vegetación y suelo: obra derivada de MDT02, MDT200, MDSnV2,5, MDSnE2,5, SIOSE AR, PNOA e IGR-RT, CC-BY 4.0 scne.es. Los monumentos, modelos propios con las medidas del Catastro y del IGN"
+
+# Al pie de la escalinata de Santa Bàrbara.
+[start]
+at = [177.5, 117.0]
+look_at = [160.0, 124.5]
+
+# Al lado, en la calle que baja de la carretera.
+[car]
+at = [166.0, 101.0]
+towards = [172.0, 112.0]
+
+# El centro: la iglesia de Santa Bàrbara y el edificio de la plaza de las palmeras.
+[[district]]
+at = [0, 0]
+kind = "free"
+cars = 0
+
+# La plaza de las palmeras.
+[[district]]
+at = [0, -1]
+kind = "free"
+cars = 0
+
+# La plaça Major.
+[[district]]
+at = [1, 0]
+kind = "free"
+cars = 0
+
+# El Molí Nou.
+[[district]]
+at = [1, 1]
+kind = "free"
+cars = 0
+
+# El polideportivo, el parque y el cementerio.
+[[district]]
+at = [0, 1]
+kind = "free"
+cars = 0
+
+# El Pou de Viguet.
+[[district]]
+at = [1, 2]
+kind = "free"
+cars = 0
+
+# Las casas de Sant Martí.
+[[district]]
+at = [1, 4]
+kind = "free"
+cars = 0
+
+# La carretera hacia levante: la armería.
+[[district]]
+at = [1, -1]
+kind = "free"
+cars = 0
+
+[shops]
+garage = [10.0, -27.5]
+guns = [262.0, -14.5]
+
+# El quiosco de la plaça Major: se leen los periódicos de prensa/.
+[[store]]
+name = "Quiosc de sa Plaça"
+at = [281.0, 76.0]
+towards = [277.5, 68.0]
+press = true
+
+[jobs]
+delivery = [238.0, 35.0]
+survive = [330.0, -38.0]
+
+# Una vuelta a la manzana del norte de la carretera, de calles anchas.
+[jobs.race]
+at = [66.0, -16.5]
+lap = [[102.0, -12.0], [94.0, -45.0], [87.0, -76.0], [54.0, -68.5], [22.0, -61.0], [26.5, -41.0], [31.0, -21.0], [66.0, -16.5]]
+
+[[place]]
+icon = "monumento"
+at = [132.6, 134.7]

@@ -93,25 +93,8 @@ pub(super) fn pass_by(
         state.born += 1;
         let seed = 0xA000 + state.born;
         let identity = Some(civilian_identity(state.rng.next_u32() as usize % 4096)).filter(|i| cast().identities[*i].id != crate::aura::FURRY).unwrap_or_else(|| civilian_identity(1));
-        let (scale, _, pace) = variation(seed);
-        // Se aprovecha el sitio de un paseo que ya no hace nadie; los de la ciudad a mano se quedan.
-        let slot = match used.iter().enumerate().skip(routes.by_hand).find(|(_, u)| !**u) {
-            Some((i, _)) => i,
-            None => {
-                routes.routes.push(Route { pts: Vec::new(), pauses: Vec::new(), lift: 0.0, under: Vec::new() });
-                used.push(false);
-                routes.routes.len() - 1
-            }
-        };
-        used[slot] = true;
-        routes.routes[slot] = route;
-        commands.spawn((
-            Name::new(format!("rocketbox {} de paso {}", cast().identities[identity].id, state.born)),
-            Passer,
-            Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw)),
-            Visibility::default(),
-            RocketboxPed { flee: Vec3::ZERO, trail: Vec::new(), route: slot, seg, dist, speed: cast().identities[identity].walk_speed * scale.y * pace, bench: false, pause_timer: 0.0, pause_yaw: yaw, pauses: false },
-            RocketboxAvatar::new(identity, seed, 0.0, 0.0),
-        ));
+        let slot = routes.put(&mut used, route);
+        let name = format!("rocketbox {} de paso {}", cast().identities[identity].id, state.born);
+        commands.spawn((Passer, walker(name, identity, seed, (slot, seg, dist), (pos, yaw))));
     }
 }

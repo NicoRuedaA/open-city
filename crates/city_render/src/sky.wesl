@@ -57,21 +57,29 @@ fn fbm(p0: vec2<f32>, octaves: i32) -> f32 {
     return sum;
 }
 
-// Estrellas: una por celda como mucho, en una rejilla sobre la bóveda.
+// Estrellas: puntos redondos del tamaño de un píxel, repartidos por igual en toda la bóveda. Cada una sale de un cubo de
+// una rejilla que la corta: con meridianos y paralelos se estiraban hacia el cenit.
+const STAR_CELLS: f32 = 60.0;
+// Lo que se aparta una estrella del centro de su cubo, y lo lejos de la bóveda que puede estar ese punto. Lo que queda
+// hasta el borde del cubo es sitio para el punto entero.
+const STAR_SHIFT: f32 = 0.12;
+const STAR_SHELL: f32 = 0.22;
+
 fn stars(d: vec3<f32>) -> vec3<f32> {
-    let p = vec2(atan2(d.z, d.x) * 70.0, asin(clamp(d.y, -1.0, 1.0)) * 90.0);
-    let cell = floor(p);
-    let h = hash2(cell + 17.0);
-    if (h < 0.88) {
+    let pixel = 0.5 * (length(dpdx(d)) + length(dpdy(d)));
+    let cell = floor(d * STAR_CELLS);
+    let seed = cell.xy + cell.z * vec2(37.0, 17.0);
+    let h = hash2(seed + 17.0);
+    let at = cell + 0.5 + STAR_SHIFT * (2.0 * vec3(hash2(seed + 3.0), hash2(seed + 9.0), hash2(seed + 21.0)) - 1.0);
+    if (h < 0.75 || abs(length(at) - STAR_CELLS) > STAR_SHELL) {
         return vec3(0.0);
     }
-    let c = cell + 0.25 + 0.5 * vec2(hash2(cell + 3.0), hash2(cell + 9.0));
-    let off = (p - c) * vec2(cos(asin(clamp(d.y, -1.0, 1.0))), 1.0);
-    let size = fwidth(p.y) * 0.62 + 0.012;
+    let off = length(d - normalize(at));
+    let size = clamp(0.75 * pixel, 0.0004, 0.5 * (0.5 - STAR_SHIFT - STAR_SHELL) / STAR_CELLS);
     let twinkle = 0.8 + 0.2 * sin(globals.time * (2.0 + 5.0 * h) + h * 400.0);
-    let bright = pow((h - 0.88) / 0.12, 6.0) * 1.3 + 0.07;
-    let tint = mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), hash2(cell + 31.0));
-    return tint * bright * twinkle * exp(-dot(off, off) / (size * size));
+    let bright = pow((h - 0.75) / 0.25, 8.0) * 1.5 + 0.05;
+    let tint = mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), hash2(seed + 31.0));
+    return tint * bright * twinkle * exp(-off * off / (size * size));
 }
 
 @fragment
