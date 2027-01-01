@@ -19,6 +19,9 @@ LOD lo de tren, taxi, banco y reloj venía diezmado cruzando costuras
 UV (área UV total 16-67x el atlas): si el área UV del lo supera 1,5,
 se regenera diezmando el hi con Blender (decimate_lo.py).
 
+La fuente trae las normales en un byte por eje, que Bevy no admite:
+salen siempre en float32 (normales.py).
+
 Requiere ffmpeg (JPEG -> PNG), toktx/ktx de KTX-Software (OC_KTX_BIN,
 PATH o la caché del importador Rocketbox en .cache/rocketbox/) y
 blender solo si hay que regenerar algún lo.
@@ -35,6 +38,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from normales import a_float
 
 MODELS = ["bus", "tren", "taxi", "marquesina", "banco", "farola", "reloj"]
 
@@ -139,8 +144,8 @@ def regenerate_lo(name, src, ratio, work):
 
 def rebuild_glb(gltf, bin_chunk, lo):
     """GLB nuevo: hi copiado tal cual de la fuente, lo regenerado
-    cuantizado como la fuente (normal int8, UV uint16, ambos
-    normalizados). Devuelve (gltf, bin) sin la imagen embebida."""
+    con normal float32 y UV uint16 normalizado. Devuelve (gltf, bin)
+    sin la imagen embebida."""
     pos, nor, uv, idx = lo
     chunks = []
     views = []
@@ -180,10 +185,8 @@ def rebuild_glb(gltf, bin_chunk, lo):
          "max": [max(p[i] for p in pos) for i in range(3)]},
     )
     lo_nor = add(
-        b"".join(struct.pack("<3b", *(round(clamp(c, -1, 1) * 127) for c in n))
-                 for n in nor),
-        {"componentType": 5120, "count": len(nor), "type": "VEC3",
-         "normalized": True},
+        b"".join(struct.pack("<3f", *n) for n in nor),
+        {"componentType": 5126, "count": len(nor), "type": "VEC3"},
     )
     lo_uv = add(
         b"".join(struct.pack("<2H", *(round(clamp(c, 0, 1) * 65535) for c in t))
@@ -310,6 +313,7 @@ def import_model(name, src_dir, out_dir, ktx_bin):
         del gltf["bufferViews"][img_view_idx]
         bin_chunk = bin_chunk[:img_off]
     gltf["buffers"] = [{"byteLength": len(bin_chunk)}]
+    gltf, bin_chunk = a_float(gltf, bin_chunk)
     gltf["images"] = [
         {
             "name": f"{name}_color",
