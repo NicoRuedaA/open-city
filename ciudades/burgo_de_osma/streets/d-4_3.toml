@@ -1,0 +1,57 @@
+# Calles de El Burgo de Osma (distrito -4, 3). Las escribe un programa (LEEME.md) con las del juego web de Javier Abad
+# (© colaboradores de OpenStreetMap, ODbL).
+
+hidden = true    # el suelo lo traen los modelos
+
+center_lines = [[0, 0, 0, 0]]
+
+[[node]]
+id = "sur-borde-376"
+at = [-799.16, 768]
+
+[[node]]
+id = "sur-borde-376-1-0"
+at = [-808.09, 778.64]
+
+[[node]]
+id = "sur-borde-376-2-0"
+at = [-844.25, 826.17]
+
+[[node]]
+id = "sur-borde-376-3-0"
+at = [-882.62, 874.49]
+
+[[node]]
+id = "sur-borde-376-4-0"
+at = [-896.93, 896.05]
+
+[[node]]
+id = "sur-borde-376-5-0"
+at = [-908.72, 923.47]
+
+[[node]]
+id = "sur-borde-376-6-0"
+at = [-919.33, 951.38]
+
+[[node]]
+id = "sur-borde-376-7-0"
+at = [-924.74, 982.76]
+
+[[node]]
+id = "sur-borde-376b"
+at = [-927.13, 1018.5]
+
+[[street]]
+name = "Carretera del Burgo de Osma a Retortillo"
+through = ["sur-borde-376", "sur-borde-376-1-0", "sur-borde-376-2-0", "sur-borde-376-3-0", "sur-borde-376-4-0", "sur-borde-376-5-0", "sur-borde-376-6-0", "sur-borde-376-7-0", "sur-borde-376b"]
+stop_before = [3.0, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.0]
+lanes = [1.65]
+speed = 10.0
+
+[[block]]
+name = "Manzana 1"
+corners = [[-804.45, 768, 0, 0], [-805.14, 768.66, 0, 0], [-849.32, 826.72, 0, 0], [-884.99, 871.39, 0, 0], [-900.18, 894.25, 0, 0], [-911.9, 921.44, 0, 0], [-922.87, 950.23, 0, 0], [-928.39, 981.92, 0, 0], [-930.89, 1015.93, 0, 0], [-930.63, 1024, 0, 0], [-1024, 1024, 0, 0], [-1024, 768, 0, 0]]
+
+[[block]]
+name = "Manzana 2"
+corners = [[-923.25, 1024, 0, 0], [-923.49, 1016.26, 0, 0], [-921.02, 982.67, 0, 0], [-915.72, 952.21, 0, 0], [-905.07, 924.29, 0, 0], [-893.84, 898.09, 0, 0], [-879.11, 875.89, 0, 0], [-843.46, 831.24, 0, 0], [-799.45, 773.39, 0, 0], [-793.79, 768, 0, 0], [-768, 768, 0, 0], [-768, 1024, 0, 0]]

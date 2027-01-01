@@ -1,0 +1,6 @@
+# Por dónde pasea la gente (distrito -6, 4). Lo escribe un programa (LEEME.md).
+
+[[route]]
+name = "Las ruinas de Uxama"
+walkers = 3
+points = [[-1333.88, 1034.12], [-1373.88, 1034.12], [-1383.88, 1034.12], [-1423.88, 1049.62], [-1443.88, 1050.12], [-1403.88, 1034.62], [-1383.88, 1034.12], [-1343.88, 1034.12]]

@@ -191,7 +191,7 @@ fn rel(l_1: i32, p: vec2<f32>) -> vec3<f32> {
     let _e40 = p_1;
     let _e41 = l_2;
     let _e45 = vec3<f32>(_e40.x, _e40.y, f32(_e41));
-    let _e49 = textureSample(tx_tCol, SR, _e45.xy, i32(_e45.z));
+    let _e49 = textureSample(tx_tCol, SR, _e45.xy, i32(floor(_e45.z + 0.5)));
     let _e51 = l_2;
     let _e55 = local_1[_e51];
     return (_e49.xyz / _e55);
@@ -207,7 +207,7 @@ fn nrm(l_3: i32, p_2: vec2<f32>) -> vec3<f32> {
     let _e40 = p_3;
     let _e41 = l_4;
     let _e45 = vec3<f32>(_e40.x, _e40.y, f32(_e41));
-    let _e49 = textureSample(tx_tNrm, SR, _e45.xy, i32(_e45.z));
+    let _e49 = textureSample(tx_tNrm, SR, _e45.xy, i32(floor(_e45.z + 0.5)));
     v_6 = _e49.xyz;
     let _e52 = v_6;
     let _e58 = ((_e52.xy * 2f) - vec2(1f));
@@ -325,7 +325,7 @@ fn br(l_6: i32, p_12: vec2<f32>) -> vec3<f32> {
     let _e43 = p_13;
     let _e44 = l_7;
     let _e48 = vec3<f32>(_e43.x, _e43.y, f32(_e44));
-    let _e52 = textureSample(tx_bCol, SR, _e48.xy, i32(_e48.z));
+    let _e52 = textureSample(tx_bCol, SR, _e48.xy, i32(floor(_e48.z + 0.5)));
     let _e54 = l_7;
     let _e58 = local_2[_e54];
     return (_e52.xyz / _e58);
@@ -343,7 +343,7 @@ fn bn(l_8: i32, p_14: vec2<f32>, k_2: f32) {
     let _e45 = p_15;
     let _e46 = l_9;
     let _e50 = vec3<f32>(_e45.x, _e45.y, f32(_e46));
-    let _e54 = textureSample(tx_bNrm, SR, _e50.xy, i32(_e50.z));
+    let _e54 = textureSample(tx_bNrm, SR, _e50.xy, i32(floor(_e50.z + 0.5)));
     n_4 = _e54.xyz;
     let _e57 = gN;
     let _e59 = gN;

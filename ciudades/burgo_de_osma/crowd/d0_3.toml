@@ -1,0 +1,6 @@
+# Por dónde pasea la gente (distrito 0, 3). Lo escribe un programa (LEEME.md).
+
+[[route]]
+name = "Paseo de la Hoz, bajo la Cruz del Siglo"
+walkers = 3
+points = [[44.12, 837.12], [84.12, 825.62], [124.12, 825.62], [134.12, 825.12], [174.12, 841.62], [210.12, 842.12], [248.12, 850.12], [210.12, 842.12], [170.12, 825.62], [134.12, 825.12], [94.12, 836.62], [54.12, 836.62]]

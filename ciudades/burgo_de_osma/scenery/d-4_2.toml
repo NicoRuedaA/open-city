@@ -503,6 +503,7 @@ pieces = [
     { kind = "model", file = "d-4_2_11.glb", at = [-832, 704], absolute = true },
     { kind = "model", file = "d-4_2_dormido.glb", at = [-896, 640], absolute = true, stand_in = true },
     { kind = "model", file = "d-4_2_arboles.glb", at = [-896, 640], absolute = true },
+    { kind = "light", at = [-785.47, 751.98], y = 9.31, lumens = 6192854, range = 62, color = [0.98, 0.96, 0.95] },
     { kind = "light", at = [-792.76, 513.34], y = 4.82, lumens = 1970454, range = 42, color = [1.00, 0.88, 0.74] },
     { kind = "light", at = [-856.91, 594.84], y = 3.90, lumens = 2814934, range = 42, color = [1.00, 0.88, 0.74] },
     { kind = "light", at = [-841.94, 583.22], y = 3.90, lumens = 2814934, range = 42, color = [1.00, 0.88, 0.74] },
@@ -515,6 +516,5 @@ pieces = [
     { kind = "light", at = [-833.38, 540.80], y = 6.50, lumens = 2814934, range = 42, color = [0.98, 0.96, 0.95] },
     { kind = "light", at = [-779.58, 545.76], y = 3.90, lumens = 2814934, range = 42, color = [1.00, 0.88, 0.74] },
     { kind = "light", at = [-798.52, 545.25], y = 3.90, lumens = 2814934, range = 42, color = [1.00, 0.88, 0.74] },
-    { kind = "light", at = [-785.47, 751.98], y = 9.31, lumens = 6192854, range = 62, color = [0.98, 0.96, 0.95] },
 ]
 # fin modelos

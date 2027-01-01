@@ -349,7 +349,7 @@ fn frag_main() {
     let _e312 = textureSample(tx_tHoja, SC, _e311);
     hj = _e312;
     let _e314 = cu;
-    let _e318 = textureSample(tx_tCor, SR, _e314.xy, i32(_e314.z));
+    let _e318 = textureSample(tx_tCor, SR, _e314.xy, i32(floor(_e314.z + 0.5)));
     co = _e318;
     let _e320 = vD;
     gAo = _e320.x;
@@ -443,13 +443,13 @@ fn frag_main() {
                 let _e489 = cu;
                 let _e490 = e;
                 let _e492 = (_e489 + _e490.xyz);
-                let _e496 = textureSample(tx_tCor, SR, _e492.xy, i32(_e492.z));
+                let _e496 = textureSample(tx_tCor, SR, _e492.xy, i32(floor(_e492.z + 0.5)));
                 let _e501 = h;
                 hx = (dot(_e496.xyz, vec3(0.33f)) - _e501);
                 let _e504 = cu;
                 let _e505 = e;
                 let _e507 = (_e504 + _e505.yxz);
-                let _e511 = textureSample(tx_tCor, SR, _e507.xy, i32(_e507.z));
+                let _e511 = textureSample(tx_tCor, SR, _e507.xy, i32(floor(_e507.z + 0.5)));
                 let _e516 = h;
                 hy = (dot(_e511.xyz, vec3(0.33f)) - _e516);
                 let _e519 = normal;
