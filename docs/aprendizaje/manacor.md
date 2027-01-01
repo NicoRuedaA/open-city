@@ -27,12 +27,12 @@ Los 260 km² del término, a tamaño real y con sus cuestas: Manacor, Porto Cris
 | Qué | Cuánto |
 | :--- | :--- |
 | Edificios que se levantan | 25.013, y la iglesia aparte. El Catastro da 18.390: una urbanización de casas sueltas cuenta como uno |
-| Edificios que toman la altura medida por el IGN | 37 |
+| Edificios que toman la altura medida por el IGN | 31 |
 | Calles | 12.897 tramos; 181 cruces con semáforo, puestos por regla |
 | Tramos de calle elevados | 16, en 10 tableros. Ningún túnel |
-| Árboles | 1.187.415, donde los ve el láser del IGN (fuera de calles estrechas) |
-| Mobiliario y vehículos aparcados | 25.709 piezas (193 en la tesela central), 1.359 de ellas faroles de pared |
-| Paseos peatonales | 983 tramos (20 en la tesela central) |
+| Árboles | 1.187.376, donde los ve el láser del IGN (fuera de calles estrechas) |
+| Mobiliario y vehículos aparcados | 25.679 piezas (193 en la tesela central), 1.359 de ellas faroles de pared |
+| Paseos peatonales | 986 tramos (20 en la tesela central) |
 
 Las fuentes son las de Palma: Catastro e IGN, bajados el 30-12-2026. No hay nada de OpenStreetMap. La iglesia, las plazas, las calles del centro y las torres se midieron con Catastro, el láser del IGN ([`reconstructor`](../../reconstructor/LEEME.md)) y la ortofoto PNOA, y se compararon con fotos de Wikimedia Commons que no están en el proyecto.
 
@@ -175,6 +175,20 @@ Fluidez en una RTX 4060, de día, el segundo más lento a 20 m/s: 61 imágenes p
 
 No hizo falta rehacerlo todo: bastó `genera.py` y después `dolors.py`, sin bajar nada ni recalcular alturas.
 
+### Estilo de pueblo, 1-1-2027
+Se puso `village = true` en `datos.toml` y se volvió a dibujar, sin bajar nada. Edificios, cruces, coches y faroles son los mismos. Cambia esto:
+
+- **21.537 de los 25.013 edificios llevan fachada de pueblo**: portal, ventanas con persiana y tejado de teja. A 300 m de la iglesia son 851 de 1.332. Los de cuatro plantas o más siguen igual.
+- **Las calles estrechas son de asfalto**, con un hilo de acera. Eran de losas: 27 hectáreas en todo el término.
+- **Hay menos escaparates.** A 300 m de la iglesia los enseñan 341 edificios; antes, 828. Los 69 de comercio u oficina que lo tenían lo conservan.
+- **Se puede entrar en 2.295 edificios más**, 24.172 en total: almacenes pequeños que eran naves y ahora son casas de piedra.
+- **El piso de 131 casas en cuesta cambia más de 0,5 m**, por los arreglos hechos ese día en Palma (apartado 8 de [su cuaderno](palma.md)). Las casas con más de 5 cm de suelo de la calle dentro bajan de 1.233 a 138, y los bultos de acera de más de 0,3 m, de 400 a 150 m.
+- **La gente ya casi no atraviesa tapias**: 138 sitios, y antes 1.471. Había también 4 km de tapia dentro de la calzada, y ya no queda ninguno (mismo apartado del cuaderno de Palma).
+
+La fluidez es parecida a la del mapa anterior. El segundo más lento a 20 m/s, sin esperar a la pantalla (`OC_NO_VSYNC=1`): 105 imágenes por segundo en la plaça del Rector Rubí (antes, 105), 112 en el Carrer Nou (117), 97 en el Carrer d'en Bosch (103) y 133 en Porto Cristo (135).
+
+`OC_PRUEBA=cuestas` no sirve aquí: contesta «esta ciudad no tiene cuestas» con los dos mapas, porque busca el suelo de un distrito hecho a mano y Manacor no tiene ninguno.
+
 ## 8. Lo descartado
 - **Dibujar a mano la plaza del Rector Rubí.** El municipio ya da las casas, las calles y las cuestas de verdad, y un distrito a mano obliga a unir los bordes. Solo compensa si se quiere más detalle que el de los datos.
 - **Girar el municipio.** Palma va girada porque su plaza ya lo estaba. Aquí no hace falta.
@@ -209,13 +223,13 @@ No hizo falta rehacerlo todo: bastó `genera.py` y después `dolors.py`, sin baj
 ## 10. Pendiente
 - Los edificios singulares sin modelo propio (iglesia del Convent, claustro, parroquia de Porto Cristo y las tres torres —Palau, ses Puntes y Enagistes—) tienen la planta y la altura medidas por Catastro y láser del IGN, pero usan los estilos arquitectónicos genéricos del motor (`gothic`, `castle` y `palace`), sin fachada a medida.
 - **Medir el campanario.** Los 75 m salen de sus proporciones en una foto lejana y coinciden con las guías de viaje.
-- **Rehacer Palma.** La segunda iteración y la puesta al día cambiaron los programas comunes (`genera.py`, `relieve.py`, `superficies.py` y `tesela.py`), y sus ficheros siguen siendo los de antes. Al rehacerla cambiarán las casas en cuesta, la altura de las calles, los muebles y los faroles, los árboles y los paseos: hay que volver a mirarla.
 - Quitar dos triángulos de suelo de patio que asoman unos 0,4 m por delante de la escalinata, uno a cada lado.
 - Comprobar andando que se choca bien con la iglesia, la escalinata y el quiosco.
 - La iglesia no se puede visitar por dentro.
 - Los encargos y las tiendas tienen que estar en el distrito del centro, así que no hay ninguno en Porto Cristo.
 - Sin dibujo propio: el hipódromo, las Coves del Drach y el puerto de Porto Cristo.
 - Revisar visualmente dentro del juego las torres de ses Puntes y dels Enagistes y la fachada marítima de Porto Cristo tras la regeneración.
+- **Decidir si vuelven tiendas al centro.** Con el estilo de pueblo, a 300 m de la iglesia pueden llevarla 461 edificios; antes, 1.170. `shopping`, en `datos.toml`, marca calles comerciales. Hay una lista oficial que serviría: las calles donde el Ayuntamiento no deja convertir en vivienda los locales de planta baja (Pleno de 8-4-2024, [BOIB núm. 50, de 16-4-2024](https://intranet.caib.es/eboibfront/pdf/es/2024/50/1159689)). Con ellas serían 534. Sin aplicar.
 - Jugarlo a mano. Hasta ahora lo han recorrido pruebas automáticas y vistas de cámara.
 
 ## 11. Para el siguiente municipio

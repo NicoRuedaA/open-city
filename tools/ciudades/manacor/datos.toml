@@ -16,6 +16,10 @@ old_town = [
     [517532, 4379781],
 ]
 
+# Las casas de hasta tres plantas llevan portal y ventanas en vez de tiendas, menos las que constan en el Catastro y
+# alguna suelta del casco. Las calles estrechas son de asfalto con un hilo de acera.
+village = true
+
 # Edificios con modelo propio (`dolors.py`): los programas del municipio les preparan el sitio y no los levantan.
 own_models = ["8201001ED1880S"]
 own_programs = ["dolors.py"]
