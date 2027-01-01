@@ -147,6 +147,7 @@ Todo esto lo puede usar ya cualquier ciudad:
 | Faltaba la portada de la Catedral | Al sacar la escena se perdía la fachada que daba la espalda a la cámara | Sacar todas, miren a donde miren. Se vio al comparar los dos juegos |
 | Coches que chocaban en cruces torcidos | Dos calles casi alineadas daban una curva de decenas de metros | Acortar la curva y contar como cruce los giros que se rozan |
 | Pruebas que se quedaban colgadas al lanzarlas juntas | Compartían la ciudad y los hilos de trabajo | Que se esperen unas a otras |
+| Faroles apagados de noche, árboles sin ramas finas, escaparates velados y pasos de cebra hundidos en el asfalto | Fallos del programa de exportación | Corregirlo allí y volver a sacar los sombreadores y las luces. Ningún modelo ni textura cambia |
 | Más de diez pruebas fallaban en una copia nueva | Faltaban los modelos de Git LFS | `git lfs pull` antes de probar |
 
 **Medido** el 29/12 en la versión enviada, antes de unirla, con una RX 7900 XTX, a 1280 × 720 y calidad alta: entre 113 y 242 imágenes por segundo en las 42 vistas, con 3,9 GB de memoria de vídeo como mucho. En una gráfica modesta no se ha medido.
@@ -168,7 +169,6 @@ Todo esto lo puede usar ya cualquier ciudad:
 ## 9. Pendiente y por confirmar
 
 **Fallos conocidos**
-- Faroles, pasos de cebra, escaparates y ramas de los árboles tienen defectos de dibujo que venían en lo enviado. Hay una corrección preparada, sin proponer todavía.
 - La Catedral tiene 707.554 triángulos, y otros 92 edificios pasan también del límite del proyecto.
 - Sin comprobar si los huecos al arrancar siguen a cero con el sistema de carga adaptado.
 
