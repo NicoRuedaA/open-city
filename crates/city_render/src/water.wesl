@@ -71,7 +71,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         slope += v / r * ring * 0.55;
         foam += d.w * exp(-age * 1.6) * smoothstep(0.35 + 1.1 * age, 0.0, r);
     }
-    if (is_front && in.world_normal.y > 0.5) {
+    // Un río baja a escalones, lámina a lámina: su canto se pinta como la superficie, o sale una raya blanca.
+    if (is_front && in.world_normal.y > select(0.5, -0.5, look.x > 1.5)) {
         let n = normalize(vec3(-slope.x, 1.0, -slope.y));
         pbr.N = n;
         pbr.clearcoat_N = n;
