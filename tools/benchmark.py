@@ -5,7 +5,7 @@
     benchmark.py tabla <eval.json> [más…] [--calidad alta]
 
 Sin subcomando, corre `correr`: compila el juego si hace falta, arranca un escenario
-por calidad y junta los números en `bench/eval-<ordenador>-<commit>-<fecha>.json`
+por calidad y junta los números en `bench/eval-<procesador>-<commit>-<fecha>.json`
 (más un `.md` para leer y una tarjeta lista para pegar en Discord).
 
 `comparar` enfrenta dos informes y sale con `2` si algo empeoró más de lo tolerado;
@@ -87,9 +87,9 @@ def os_version():
 
 
 def collect_machine_info():
-    """Huella del ordenador que corre la medida. Nunca falla; lo que no se sepa, queda vacío."""
+    """El ordenador que corre la medida, por lo que lleva dentro: su nombre puede ser el de una
+    persona y no se guarda. Nunca falla; lo que no se sepa, queda vacío."""
     return {
-        "host": platform.node() or "host",
         "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}.get(platform.system(), platform.system().lower()),
         "os_version": os_version(),
         "arch": platform.machine() or platform.processor(),
@@ -109,7 +109,7 @@ def collect_git_info(root=ROOT):
 
 def sanitize(text):
     """Para nombres de archivo: sin espacios ni caracteres raros."""
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-") or "host"
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-") or "equipo"
 
 
 # -- escenarios -------------------------------------------------------------------------
@@ -247,7 +247,7 @@ def discord_card(report):
     cambia = " · con cambios" if git.get("dirty") else ""
     lines = [
         f"**Open City · benchmark** · `{git['commit']}`{cambia}",
-        f"{machine['host']} · {grafica} · {config['city']} · {config['resolution']} · {machine['os']} {machine.get('os_version', '')}",
+        f"{grafica} · {machine.get('cpu') or 'CPU desconocida'} · {machine.get('ram_gb')} GB RAM · {config['city']} · {config['resolution']}",
         "",
         "| escenario | calidad | FPS | 1 % low | p99 ms | carga s | veredicto |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -268,7 +268,7 @@ def markdown_report(report):
     """El informe `.md`: para leerlo con calma."""
     machine, git, config = report["machine"], report["git"], report["config"]
     lines = [
-        f"# Benchmark · {machine['host']}",
+        f"# Benchmark · {machine.get('cpu') or 'CPU desconocida'}",
         "",
         f"- Commit: `{git['commit']}`" + (" (árbol con cambios sin commitear)" if git.get("dirty") else ""),
         f"- Máquina: {machine.get('cpu') or 'CPU desconocida'} · {machine.get('cores')} núcleos ·"
@@ -406,7 +406,6 @@ def multi_table(paths, calidad=None):
             res = r.get("resolution") or config.get("resolution")
             res = res if isinstance(res, str) else "x".join(str(v) for v in res or [])
             rows.append({
-                "host": machine.get("host", "?"),
                 "gpu": (r.get("gpu") or {}).get("name", "?"),
                 "cpu": machine.get("cpu", "?"),
                 "so": f"{machine.get('os', '?')} {machine.get('os_version', '')}".strip(),
@@ -422,10 +421,10 @@ def multi_table(paths, calidad=None):
     if calidad:
         rows.sort(key=lambda r: r["fps"], reverse=True)
     lines = [
-        "| ordenador | GPU | CPU | SO | resolución | ciudad | escenario | calidad | FPS | 1 % low | p99 ms | carga s |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| GPU | CPU | SO | resolución | ciudad | escenario | calidad | FPS | 1 % low | p99 ms | carga s |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    lines += [f"| {r['host']} | {r['gpu']} | {r['cpu']} | {r['so']} | {r['res']} | {r['ciudad']} | {r['escenario']}"
+    lines += [f"| {r['gpu']} | {r['cpu']} | {r['so']} | {r['res']} | {r['ciudad']} | {r['escenario']}"
               f" | {r['calidad']} | {r['fps']:.1f} | {r['low']:.1f} | {r['p99']:.1f} | {r['carga']:.1f} |"
               for r in rows]
     return "\n".join(lines)
@@ -478,14 +477,14 @@ def cmd_run(args):
         "schema_version": 1,
         "machine": collect_machine_info(),
         "git": collect_git_info(),
-        "config": {"bin": str(juego), "city": args.ciudad, "qualities": calidades,
+        "config": {"bin": juego.name, "city": args.ciudad, "qualities": calidades,
                    "scenarios": [EN_MOTOR.get(e, e) for e in escenarios], "resolution": args.res,
                    "seconds": segundos, "gpu_passes": args.gpu_passes, "timeout": args.timeout},
         "runs": runs,
         "summary": summarize(runs),
     }
     sello = datetime.now().strftime("%Y%m%d-%H%M%S")
-    stem = f"eval-{sanitize(report['machine']['host'])}-{report['git']['commit']}-{sello}"
+    stem = f"eval-{sanitize(report['machine']['cpu'])}-{report['git']['commit']}-{sello}"
     (salida / f"{stem}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (salida / f"{stem}.md").write_text(markdown_report(report) + "\n", encoding="utf-8")
     print()

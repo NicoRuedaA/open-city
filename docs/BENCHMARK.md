@@ -11,7 +11,7 @@ python3 tools/benchmark.py --rapido   # lo mismo, pero solo calidad alta y 8 s p
 
 Compila el juego si no existe (`cargo build --release -p city_app`) y arranca una vez cada escenario a cada calidad. Al acabar escribe:
 
-- `bench/eval-<ordenador>-<commit>-<fecha>.json`: el informe completo. Es el que se usa para comparar.
+- `bench/eval-<procesador>-<commit>-<fecha>.json`: el informe completo. Es el que se usa para comparar.
 - El mismo nombre en `.md`: para leerlo con calma.
 - `bench/runs/`: el JSON crudo de cada corrida.
 - En pantalla, una tarjeta Markdown lista para copiar y pegar en Discord.
@@ -47,7 +47,7 @@ Si la ciudad no puede con un escenario (sin parcelas, o sin vistas), se salta co
 | Número | Qué es | Para qué sirve |
 | :--- | :--- | :--- |
 | **FPS medio** | La media de fotogramas por segundo | La sensación general |
-| **1 % low** | Los FPS del 1 % de fotogramas más lentos | Las tirones: un buen medio con un 1 % low bajo se siente mal |
+| **1 % low** | Los FPS del 1 % de fotogramas más lentos | Los tirones: un buen medio con un 1 % low bajo se siente mal |
 | **p99 ms** | El 99 % de los fotogramas tarda menos que eso | El fotograma lento de cada cien: para 60 fps tiene que quedar bajo 16,7 ms |
 | **Carga** | Segundos hasta poder jugar | Cuánto se espera al abrir |
 | **Veredicto** | `bien` o `mal` | El motor lo dicta: si la corrida pasa los 60 fps |
@@ -56,10 +56,12 @@ El objetivo es 60 FPS: p99 por debajo de 16,7 ms y ningún fotograma por encima 
 
 ## Pegar los resultados en Discord
 
-Al acabar, la herramienta imprime una tarjeta como esta. Se copia tal cual:
+Al acabar, la herramienta imprime una tarjeta como esta. Se copia tal cual. Del ordenador solo dice el hardware; su nombre no sale ni en la tarjeta ni en los informes, porque puede ser el de una persona.
 
 ```
-**Open City · benchmark** · `c4329231` · MacBook-Pro · Apple M1 Pro (Metal) · 1920x1080 · macos 15.2
+**Open City · benchmark** · `c4329231`
+Apple M1 Pro (Metal) · Apple M1 Pro · 16 GB RAM · palma · 1920x1080
+
 | escenario | calidad | FPS | 1 % low | p99 ms | carga s | veredicto |
 | --- | --- | --- | --- | --- | --- | --- |
 | tour | alta | 94.0 | 59.1 | 16.9 | 1.4 | bien |

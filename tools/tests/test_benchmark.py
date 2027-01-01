@@ -18,11 +18,11 @@ def corrida(scenario="tour", city="palma", quality="alta", gpu="GPU T", load=140
     return r
 
 
-def informe(runs, host="prueba"):
+def informe(runs, cpu="CPU T"):
     return {
         "schema_version": 1,
-        "machine": {"host": host, "os": "macos", "os_version": "1.0", "arch": "arm64",
-                    "cpu": "CPU T", "cores": 8, "ram_gb": 16},
+        "machine": {"os": "macos", "os_version": "1.0", "arch": "arm64",
+                    "cpu": cpu, "cores": 8, "ram_gb": 16},
         "git": {"commit": "abc1234", "dirty": False},
         "config": {"city": "palma", "resolution": "1920x1080", "seconds": 12, "gpu_passes": False},
         "runs": runs,
@@ -120,7 +120,7 @@ class TestResumen(unittest.TestCase):
 class TestTarjetaDiscord(unittest.TestCase):
     def test_contenido(self):
         card = benchmark.discord_card(informe([corrida(), corrida(scenario="interiores", quality="baja", fps=120.0)]))
-        for trozo in ("prueba", "GPU T (Metal)", "1920x1080", "`abc1234`", "tour", "alta", "94.0",
+        for trozo in ("GPU T (Metal)", "CPU T", "16 GB RAM", "palma", "1920x1080", "`abc1234`", "tour", "alta", "94.0",
                       "59.0", "16.9", "1.4", "bien", "interiores", "120.0"):
             self.assertIn(trozo, card)
         self.assertTrue(any(line.startswith("| escenario |") for line in card.splitlines()))
@@ -205,13 +205,13 @@ class TestTabla(unittest.TestCase):
     def test_varios_ordenadores_ordenados(self):
         with tempfile.TemporaryDirectory() as d:
             rutas = [
-                escribe(d, informe([corrida(fps=90.0)], host="portatil"), "a.json"),
-                escribe(d, informe([corrida(fps=140.0), corrida(quality="baja", fps=200.0)], host="sobremesa"), "b.json"),
+                escribe(d, informe([corrida(fps=90.0)], cpu="CPU portatil"), "a.json"),
+                escribe(d, informe([corrida(fps=140.0), corrida(quality="baja", fps=200.0)], cpu="CPU sobremesa"), "b.json"),
             ]
             tabla = benchmark.multi_table(rutas, calidad="alta")
             self.assertLess(tabla.index("sobremesa"), tabla.index("portatil"))  # por FPS
             self.assertNotIn("200.0", tabla)  # la calidad baja quedó fuera
-            for trozo in ("portatil", "sobremesa", "GPU T", "CPU T", "macos 1.0", "1920x1080", "90.0", "140.0"):
+            for trozo in ("portatil", "sobremesa", "GPU T", "macos 1.0", "1920x1080", "90.0", "140.0"):
                 self.assertIn(trozo, tabla)
 
     def test_sin_filtro(self):
@@ -232,8 +232,9 @@ class TestTabla(unittest.TestCase):
 class TestMaquina(unittest.TestCase):
     def test_info(self):
         info = benchmark.collect_machine_info()
-        for campo in ("host", "os", "os_version", "arch", "cpu", "cores", "ram_gb"):
+        for campo in ("os", "os_version", "arch", "cpu", "cores", "ram_gb"):
             self.assertIn(campo, info)
+        self.assertNotIn("host", info)  # puede ser el nombre de una persona
         self.assertIn(info["os"], ("macos", "linux", "windows"))
         self.assertGreaterEqual(info["cores"], 1)
         self.assertIsInstance(info["ram_gb"], int)
