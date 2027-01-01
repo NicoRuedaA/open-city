@@ -59,12 +59,14 @@ El objetivo es 60 FPS: p99 por debajo de 16,7 ms y ningún fotograma por encima 
 Al acabar, la herramienta imprime una tarjeta como esta. Se copia tal cual. Del ordenador solo dice el hardware; su nombre no sale ni en la tarjeta ni en los informes, porque puede ser el de una persona.
 
 ```
-**Open City · benchmark** · `c4329231`
-Apple M1 Pro (Metal) · Apple M1 Pro · 16 GB RAM · palma · 1920x1080
+**Open City · benchmark** · `4111ddd8`
+NVIDIA GeForce RTX 4060 (Vulkan) · AMD Ryzen 5 7600X 6-Core Processor · 30 GB RAM · palma · 1920x1080
 
 | escenario | calidad | FPS | 1 % low | p99 ms | carga s | veredicto |
 | --- | --- | --- | --- | --- | --- | --- |
-| tour | alta | 94.0 | 59.1 | 16.9 | 1.4 | bien |
+| interiores | alta | 158.5 | 119.8 | 7.6 | 4.2 | bien |
+| ciudad | alta | 105.0 | 57.5 | 15.0 | 13.1 | bien |
+| multitud | alta | 114.6 | 63.9 | 14.6 | 2.1 | bien |
 ```
 
 ## Comparar dos commits (A/B)
