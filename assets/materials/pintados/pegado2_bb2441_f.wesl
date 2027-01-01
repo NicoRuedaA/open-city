@@ -135,7 +135,7 @@ fn rel(l: i32, p: vec2<f32>) -> vec3<f32> {
     let _e40 = p_1;
     let _e41 = l_1;
     let _e45 = vec3<f32>(_e40.x, _e40.y, f32(_e41));
-    let _e49 = textureSample(tx_tCol, SR, _e45.xy, i32(_e45.z));
+    let _e49 = textureSample(tx_tCol, SR, _e45.xy, i32(floor(_e45.z + 0.5)));
     let _e51 = l_1;
     let _e55 = local[_e51];
     return (_e49.xyz / _e55);
@@ -151,7 +151,7 @@ fn nrm(l_2: i32, p_2: vec2<f32>) -> vec3<f32> {
     let _e40 = p_3;
     let _e41 = l_3;
     let _e45 = vec3<f32>(_e40.x, _e40.y, f32(_e41));
-    let _e49 = textureSample(tx_tNrm, SR, _e45.xy, i32(_e45.z));
+    let _e49 = textureSample(tx_tNrm, SR, _e45.xy, i32(floor(_e45.z + 0.5)));
     v_6 = _e49.xyz;
     let _e52 = v_6;
     let _e58 = ((_e52.xy * 2f) - vec2(1f));

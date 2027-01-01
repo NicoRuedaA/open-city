@@ -1,0 +1,6 @@
+# Por dónde pasea la gente (distrito -1, 3). Lo escribe un programa (LEEME.md).
+
+[[route]]
+name = "Paseo de la Hoz, aguas arriba"
+walkers = 3
+points = [[-154.88, 782.12], [-114.88, 792.88], [-109.88, 793.12], [-69.88, 798.62], [-32.88, 799.12], [-7.88, 806.12], [-32.88, 799.12], [-72.88, 793.62], [-109.88, 793.12], [-149.88, 782.38]]

@@ -1,0 +1,18 @@
+# Calles de El Burgo de Osma (distrito -6, 2). Las escribe un programa (LEEME.md) con las del juego web de Javier Abad
+# (© colaboradores de OpenStreetMap, ODbL).
+
+# Sin tráfico.
+node = []
+street = []
+
+hidden = true    # el suelo lo traen los modelos
+
+center_lines = [[0, 0, 0, 0]]
+
+[[block]]
+name = "Manzana 1"
+corners = [[-1536, 667.87, 0, 0], [-1476.96, 576.8, 0, 0], [-1439.45, 521.03, 0, 0], [-1432.61, 512, 0, 0], [-1280, 512, 0, 0], [-1280, 768, 0, 0], [-1536, 768, 0, 0]]
+
+[[block]]
+name = "Manzana 2"
+corners = [[-1442.64, 512, 0, 0], [-1446.02, 516.47, 0, 0], [-1483.66, 572.42, 0, 0], [-1536, 653.17, 0, 0], [-1536, 512, 0, 0]]

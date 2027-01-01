@@ -125,6 +125,16 @@ fn to_santa_lucia() {
 }
 
 #[test]
+fn to_the_abion_walk() {
+    walk("De la Güera al paseo de la Hoz");
+}
+
+#[test]
+fn to_the_ruins_of_uxama() {
+    walk("Del puente de Osma a la atalaya");
+}
+
+#[test]
 fn to_the_ring_road_bridge() {
     walk("Del casco al barrio del Carmen");
 }

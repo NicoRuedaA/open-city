@@ -173,7 +173,7 @@ fn rel(l: i32, p: vec2<f32>) -> vec3<f32> {
     let _e44 = p_1;
     let _e45 = l_1;
     let _e49 = vec3<f32>(_e44.x, _e44.y, f32(_e45));
-    let _e53 = textureSample(tx_tCol, SR, _e49.xy, i32(_e49.z));
+    let _e53 = textureSample(tx_tCol, SR, _e49.xy, i32(floor(_e49.z + 0.5)));
     let _e55 = l_1;
     let _e59 = local[_e55];
     return (_e53.xyz / _e59);
@@ -189,7 +189,7 @@ fn nrm(l_2: i32, p_2: vec2<f32>) -> vec3<f32> {
     let _e44 = p_3;
     let _e45 = l_3;
     let _e49 = vec3<f32>(_e44.x, _e44.y, f32(_e45));
-    let _e53 = textureSample(tx_tNrm, SR, _e49.xy, i32(_e49.z));
+    let _e53 = textureSample(tx_tNrm, SR, _e49.xy, i32(floor(_e49.z + 0.5)));
     v_6 = _e53.xyz;
     let _e56 = v_6;
     let _e62 = ((_e56.xy * 2f) - vec2(1f));
@@ -1879,7 +1879,7 @@ fn sala(p_20: vec2<f32>, lo: vec2<f32>, hi: vec2<f32>, dep: f32, ojo: f32, capa:
     let _e186 = vec3<f32>((_e162 + (atan2(-(_e163.x), _e166.z) / 6.28318f)), (0.5f - (asin(clamp((_e173.y / _e175), -1f, 1f)) / 2.0944f)), _e185);
     let _e188 = gPx;
     let _e191 = l_8;
-    let _e200 = textureSampleLevel(tx_tInt, SR, _e186.xy, i32(_e186.z), max(0f, log2(((_e188 * 244f) / max(_e191, 1f)))));
+    let _e200 = textureSampleLevel(tx_tInt, SR, _e186.xy, i32(floor(_e186.z + 0.5)), max(0f, log2(((_e188 * 244f) / max(_e191, 1f)))));
     return _e200.xyz;
 }
 
@@ -5045,7 +5045,7 @@ fn fachada() -> vec3<f32> {
             let _e3457 = local_129;
             zm = _e3457;
             let _e3459 = zh;
-            if (_e3459 > 0f) {
+            if ((_e3459 > 0f) || fz) {
                 {
                     let _e3462 = fN;
                     n0_2 = _e3462;
@@ -7363,7 +7363,7 @@ fn pinta(i: Sal, ff: bool) -> Pintado {
   vE = i.vE;
   vDim = i.vDim;
   frag_main();
-  oBase = vec4<f32>(oBase.rgb * mix(0.5, 1.0, max(oSun.x, global.U_DE[2].z)), oBase.a);
+  oBase = vec4<f32>(oBase.rgb * mix(0.5, 1.0, max(max(oSun.x, step(gSl.z, 0.02)), global.U_DE[2].z)), oBase.a);
 
   var p = pbr_types::pbr_input_new();
   p.material.base_color = vec4<f32>(clamp(oBase.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);

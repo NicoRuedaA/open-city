@@ -141,7 +141,7 @@ fn rel(l: i32, p: vec2<f32>) -> vec3<f32> {
     let _e42 = p_1;
     let _e43 = l_1;
     let _e47 = vec3<f32>(_e42.x, _e42.y, f32(_e43));
-    let _e51 = textureSample(tx_tCol, SR, _e47.xy, i32(_e47.z));
+    let _e51 = textureSample(tx_tCol, SR, _e47.xy, i32(floor(_e47.z + 0.5)));
     let _e53 = l_1;
     let _e57 = local[_e53];
     return (_e51.xyz / _e57);
@@ -157,7 +157,7 @@ fn nrm(l_2: i32, p_2: vec2<f32>) -> vec3<f32> {
     let _e42 = p_3;
     let _e43 = l_3;
     let _e47 = vec3<f32>(_e42.x, _e42.y, f32(_e43));
-    let _e51 = textureSample(tx_tNrm, SR, _e47.xy, i32(_e47.z));
+    let _e51 = textureSample(tx_tNrm, SR, _e47.xy, i32(floor(_e47.z + 0.5)));
     v_6 = _e51.xyz;
     let _e54 = v_6;
     let _e60 = ((_e54.xy * 2f) - vec2(1f));
@@ -275,7 +275,7 @@ fn br(l_5: i32, p_12: vec2<f32>) -> vec3<f32> {
     let _e45 = p_13;
     let _e46 = l_6;
     let _e50 = vec3<f32>(_e45.x, _e45.y, f32(_e46));
-    let _e54 = textureSample(tx_bCol, SR, _e50.xy, i32(_e50.z));
+    let _e54 = textureSample(tx_bCol, SR, _e50.xy, i32(floor(_e50.z + 0.5)));
     let _e56 = l_6;
     let _e60 = local_1[_e56];
     return (_e54.xyz / _e60);
@@ -293,7 +293,7 @@ fn bn(l_7: i32, p_14: vec2<f32>, k_1: f32) {
     let _e47 = p_15;
     let _e48 = l_8;
     let _e52 = vec3<f32>(_e47.x, _e47.y, f32(_e48));
-    let _e56 = textureSample(tx_bNrm, SR, _e52.xy, i32(_e52.z));
+    let _e56 = textureSample(tx_bNrm, SR, _e52.xy, i32(floor(_e52.z + 0.5)));
     n_2 = _e56.xyz;
     let _e59 = gN;
     let _e61 = gN;
@@ -2248,7 +2248,7 @@ fn frag_main() {
                                                                                                                             let _e3459 = vec3<f32>((0.5f + (atan2(_e3437.x, _e3439.z) / 6.28318f)), (0.5f - (asin(clamp((_e3446.y / _e3448), -1f, 1f)) / 2.0944f)), _e3458);
                                                                                                                             let _e3461 = w_14;
                                                                                                                             let _e3464 = l_18;
-                                                                                                                            let _e3473 = textureSampleLevel(tx_tInt, SR, _e3459.xy, i32(_e3459.z), max(0f, log2(((_e3461 * 122f) / max(_e3464, 1f)))));
+                                                                                                                            let _e3473 = textureSampleLevel(tx_tInt, SR, _e3459.xy, i32(floor(_e3459.z + 0.5)), max(0f, log2(((_e3461 * 122f) / max(_e3464, 1f)))));
                                                                                                                             s_3 = (_e3473.xyz * 0.62f);
                                                                                                                             loop {
                                                                                                                                 let _e3480 = j_2;

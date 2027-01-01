@@ -21,7 +21,7 @@ Los créditos y lo que es supuesto están en [`ciudades/burgo_de_osma/LEEME.md`]
 
 ## 1. Resultado y fuentes
 
-El pueblo entero a tamaño real, en 49 cuadrados de 256 × 256 m: el casco con su Catedral, Osma y su castillo al otro lado del Ucero, La Serna, Santa Lucía, los ensanches y el polígono. No se entra en las casas ni se rompen.
+El pueblo entero a tamaño real, en 71 cuadrados de 256 × 256 m: el casco con su Catedral, Osma y su castillo al otro lado del Ucero, La Serna, Santa Lucía, los ensanches y el polígono; y, al sur, Uxama, la ermita de las Magdalenas, la Cruz del Siglo y el paseo de la Hoz del Abión. No se entra en las casas ni se rompen.
 
 | Fuente | Qué se usa | Condiciones |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ flowchart TB
 4. **Sacar lo que se ve.** Se guarda la escena ya construida, cuadrado a cuadrado.
 5. **Traducir los programas de pintado.** Los convierte `naga`, el traductor que usa el propio motor. Los números de cada material van aparte, en una tabla.
 6. **Quitar lo que no se puede publicar.** Las 25 fachadas con foto CC BY-SA se cambian por dibujo propio. El programa se niega a seguir si queda alguna.
-7. **Comprimir.** Los modelos grandes ocupan la quinta parte con zstd. La ciudad pesa 326 MB.
+7. **Comprimir.** Los modelos grandes ocupan la quinta parte con zstd. Los primeros 49 cuadrados pesaban 326 MB.
 8. **Comparar los dos juegos.** 21 sitios, de día y de noche, con la misma cámara en el juego web y en Open City.
 
 Se empezó por el casco, en cuatro cuadrados. El resto se añadió cuando ese ya se veía y se recorría bien.
@@ -134,6 +134,7 @@ Todo esto lo puede usar ya cualquier ciudad:
 | Los soportales de la Calle Mayor estaban en el lado contrario | OpenStreetMap lo dice al revés | Corregirlo. No fiarse del mapa para una fachada sin una foto delante |
 | Faltaban entradas a la Calle Mayor | Los pasadizos no salen en los datos | Lo dijo quien conoce el pueblo: San Agustín y el Arco del Cubo |
 | El suelo de la Plaza Mayor era el de antes | La foto era de 2017 y la plaza se reformó en 2022 | Mirar la fecha de cada foto antes de medir en ella |
+| Un camino junto al río iba 80 m por debajo del agua | El eje del río, sacado del relieve, se salía de su cauce en un recodo y pisaba el camino | Un programa que compara, cada 2 m, la altura de cada camino con la del agua |
 | Casas correctas sobre el plano y raras desde la acera | Solo se habían mirado de frente | Recorrer la calle a la altura de los ojos |
 
 **Al traerlo**

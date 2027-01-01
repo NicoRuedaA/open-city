@@ -1,0 +1,64 @@
+# Lo que hay colocado en el distrito -7, 4. Lo de entre marcas lo escriben programas (LEEME.md).
+
+# suelos
+# fin suelos
+
+# puentes
+# fin puentes
+
+# agua
+# fin agua
+
+# choques
+[[group]]
+name = "Choques"
+[[group.pieces]]
+kind = "model"
+file = "choques.glb"
+at = [-1664, 1152]
+absolute = true
+solid = [
+        { center = [-124.50, 65.90, -125.00], size = [0.61, 6.30, 0.61], yaw_deg = 0.00 },
+        { center = [-79.00, 72.26, -123.50], size = [0.72, 6.30, 0.72], yaw_deg = 0.00 },
+        { center = [-65.00, 72.83, -122.50], size = [0.63, 6.30, 0.63], yaw_deg = 0.00 },
+        { center = [-61.00, 72.96, -122.00], size = [0.59, 6.30, 0.59], yaw_deg = 0.00 },
+        { center = [-30.00, 77.57, -109.00], size = [0.36, 6.30, 0.36], yaw_deg = 0.00 },
+        { center = [-23.00, 77.59, -108.50], size = [0.36, 6.30, 0.36], yaw_deg = 0.00 },
+        { center = [-15.00, 77.43, -107.50], size = [0.54, 6.30, 0.54], yaw_deg = 0.00 },
+        { center = [-13.50, 83.90, -2.00], size = [0.40, 6.30, 0.40], yaw_deg = 0.00 },
+        { center = [-10.00, 77.88, -105.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [-10.00, 80.65, -96.50], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [-7.00, 76.01, -111.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [0.00, 75.72, -112.50], size = [0.34, 6.30, 0.34], yaw_deg = 0.00 },
+        { center = [0.50, 79.93, -98.00], size = [0.52, 6.30, 0.52], yaw_deg = 0.00 },
+        { center = [6.00, 77.66, -106.00], size = [0.29, 6.30, 0.29], yaw_deg = 0.00 },
+        { center = [10.00, 75.21, -116.50], size = [0.27, 6.30, 0.27], yaw_deg = 0.00 },
+        { center = [44.50, 77.64, -109.50], size = [0.27, 6.30, 0.27], yaw_deg = 0.00 },
+        { center = [56.00, 77.85, -107.00], size = [0.31, 6.30, 0.31], yaw_deg = 0.00 },
+        { center = [94.50, 81.77, -75.00], size = [0.27, 6.30, 0.27], yaw_deg = 0.00 },
+        { center = [94.50, 88.47, -47.50], size = [0.32, 6.30, 0.32], yaw_deg = 0.00 },
+        { center = [99.00, 89.32, -46.50], size = [0.29, 6.30, 0.29], yaw_deg = 0.00 },
+        { center = [108.50, 87.72, -53.50], size = [0.56, 6.30, 0.56], yaw_deg = 0.00 },
+        { center = [109.50, 84.31, -63.50], size = [0.32, 6.30, 0.32], yaw_deg = 0.00 },
+        { center = [113.50, 88.38, -52.50], size = [0.61, 6.30, 0.61], yaw_deg = 0.00 },
+        { center = [115.00, 84.56, -63.50], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [119.50, 84.48, -65.00], size = [0.29, 6.30, 0.29], yaw_deg = 0.00 },
+        { center = [120.50, 86.54, -58.50], size = [0.29, 6.30, 0.29], yaw_deg = 0.00 },
+        { center = [123.50, 88.55, -53.00], size = [0.54, 6.30, 0.54], yaw_deg = 0.00 },
+        { center = [127.00, 87.18, -58.00], size = [0.27, 6.30, 0.27], yaw_deg = 0.00 },
+]
+# fin choques
+
+# modelos
+# Casas, suelo y farolas de El Burgo de Osma. Los escribe un programa.
+[[group]]
+name = "El Burgo de Osma"
+pieces = [
+    { kind = "model", file = "d-7_4_00.glb", at = [-1728, 1088], absolute = true },
+    { kind = "model", file = "d-7_4_01.glb", at = [-1728, 1216], absolute = true },
+    { kind = "model", file = "d-7_4_10.glb", at = [-1600, 1088], absolute = true },
+    { kind = "model", file = "d-7_4_11.glb", at = [-1600, 1216], absolute = true },
+    { kind = "model", file = "d-7_4_dormido.glb", at = [-1664, 1152], absolute = true, stand_in = true },
+    { kind = "model", file = "d-7_4_arboles.glb", at = [-1664, 1152], absolute = true },
+]
+# fin modelos

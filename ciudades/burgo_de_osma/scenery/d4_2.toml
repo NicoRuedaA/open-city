@@ -1,0 +1,105 @@
+# Lo que hay colocado en el distrito 4, 2. Lo de entre marcas lo escriben programas (LEEME.md).
+
+# suelos
+# fin suelos
+
+# puentes
+# fin puentes
+
+# agua
+# fin agua
+
+# choques
+[[group]]
+name = "Choques"
+[[group.pieces]]
+kind = "model"
+file = "choques.glb"
+at = [1152, 640]
+absolute = true
+solid = [
+        { center = [-125.50, 40.09, 17.50], size = [0.63, 6.30, 0.63], yaw_deg = 0.00 },
+        { center = [-125.00, 59.12, -28.00], size = [0.40, 6.30, 0.40], yaw_deg = 0.00 },
+        { center = [-125.00, 27.29, 70.00], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [-90.50, 5.18, 110.50], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [-89.50, 54.93, -39.50], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [-87.00, 82.99, -111.50], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [-87.00, 13.18, 67.50], size = [0.59, 6.30, 0.59], yaw_deg = 0.00 },
+        { center = [-84.00, 4.83, 113.00], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [-82.50, 22.33, 40.00], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [-64.50, 53.33, -47.00], size = [0.43, 6.30, 0.43], yaw_deg = 0.00 },
+        { center = [-60.50, 61.37, -73.50], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [-47.00, 5.09, 85.00], size = [0.41, 6.30, 0.41], yaw_deg = 0.00 },
+        { center = [-43.50, 32.56, 1.00], size = [0.65, 6.30, 0.65], yaw_deg = 0.00 },
+        { center = [-38.50, 5.04, 83.00], size = [0.45, 6.30, 0.45], yaw_deg = 0.00 },
+        { center = [-37.50, 21.31, 30.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [-28.00, 5.35, 79.00], size = [0.43, 6.30, 0.43], yaw_deg = 0.00 },
+        { center = [-20.50, 11.24, 55.00], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [-16.50, 7.39, 67.00], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [-15.00, 5.58, 77.00], size = [0.41, 6.30, 0.41], yaw_deg = 0.00 },
+        { center = [-14.00, 5.18, 82.00], size = [0.41, 6.30, 0.41], yaw_deg = 0.00 },
+        { center = [-9.50, 66.05, -96.00], size = [0.52, 6.30, 0.52], yaw_deg = 0.00 },
+        { center = [-6.50, 5.11, 81.50], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [-4.00, 4.89, 85.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [0.00, 5.74, 75.50], size = [0.45, 6.30, 0.45], yaw_deg = 0.00 },
+        { center = [7.00, 6.60, 72.50], size = [0.58, 6.30, 0.58], yaw_deg = 0.00 },
+        { center = [8.50, 3.94, 120.00], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [11.50, 5.41, 80.50], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [12.00, 6.57, 73.50], size = [0.52, 6.30, 0.52], yaw_deg = 0.00 },
+        { center = [14.00, 4.99, 86.50], size = [0.40, 6.30, 0.40], yaw_deg = 0.00 },
+        { center = [18.50, 9.62, 57.50], size = [0.54, 6.30, 0.54], yaw_deg = 0.00 },
+        { center = [19.00, 4.85, 98.50], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [20.50, 27.84, -10.50], size = [0.52, 6.30, 0.52], yaw_deg = 0.00 },
+        { center = [21.00, 5.23, 85.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [21.00, 3.98, 120.50], size = [0.41, 6.30, 0.41], yaw_deg = 0.00 },
+        { center = [23.00, 42.84, -53.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [23.00, 29.63, -17.00], size = [0.65, 6.30, 0.65], yaw_deg = 0.00 },
+        { center = [24.00, 31.70, -25.00], size = [0.63, 6.30, 0.63], yaw_deg = 0.00 },
+        { center = [25.50, 5.23, 86.50], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+        { center = [26.50, 6.57, 73.00], size = [0.56, 6.30, 0.56], yaw_deg = 0.00 },
+        { center = [29.50, 10.94, 54.00], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [30.00, 5.58, 82.00], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [30.50, 35.46, -34.50], size = [0.54, 6.30, 0.54], yaw_deg = 0.00 },
+        { center = [33.00, 6.45, 71.00], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [34.50, 4.73, 109.00], size = [0.45, 6.30, 0.45], yaw_deg = 0.00 },
+        { center = [36.00, 40.25, -46.00], size = [0.67, 6.30, 0.67], yaw_deg = 0.00 },
+        { center = [36.00, 5.36, 82.00], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [38.50, 67.13, -123.00], size = [0.52, 6.30, 0.52], yaw_deg = 0.00 },
+        { center = [40.50, 6.18, 72.00], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [41.50, 5.73, 75.50], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [47.50, 38.37, -12.00], size = [0.45, 6.30, 0.45], yaw_deg = 0.00 },
+        { center = [49.50, 5.61, 77.50], size = [0.41, 6.30, 0.41], yaw_deg = 0.00 },
+        { center = [50.50, 6.30, 71.50], size = [0.40, 6.30, 0.40], yaw_deg = 0.00 },
+        { center = [53.50, 5.38, 82.00], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [56.50, 6.25, 72.50], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [63.00, 6.07, 74.00], size = [0.43, 6.30, 0.43], yaw_deg = 0.00 },
+        { center = [64.50, 5.61, 78.50], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [68.50, 5.69, 76.00], size = [0.49, 6.30, 0.49], yaw_deg = 0.00 },
+        { center = [74.00, 56.34, -84.50], size = [0.61, 6.30, 0.61], yaw_deg = 0.00 },
+        { center = [75.50, 5.17, 83.50], size = [0.43, 6.30, 0.43], yaw_deg = 0.00 },
+        { center = [78.00, 5.87, 75.50], size = [0.45, 6.30, 0.45], yaw_deg = 0.00 },
+        { center = [79.50, 3.94, 126.50], size = [0.40, 6.30, 0.40], yaw_deg = 0.00 },
+        { center = [82.00, 5.38, 81.00], size = [0.45, 6.30, 0.45], yaw_deg = 0.00 },
+        { center = [84.50, 5.96, 76.50], size = [0.43, 6.30, 0.43], yaw_deg = 0.00 },
+        { center = [88.50, 5.41, 80.50], size = [0.41, 6.30, 0.41], yaw_deg = 0.00 },
+        { center = [95.50, 4.85, 101.00], size = [0.43, 6.30, 0.43], yaw_deg = 0.00 },
+        { center = [104.50, 6.58, 77.00], size = [0.54, 6.30, 0.54], yaw_deg = 0.00 },
+        { center = [112.00, 6.53, 79.50], size = [0.47, 6.30, 0.47], yaw_deg = 0.00 },
+        { center = [113.50, 66.70, -116.00], size = [0.50, 6.30, 0.50], yaw_deg = 0.00 },
+        { center = [120.00, 73.68, -50.50], size = [0.38, 6.30, 0.38], yaw_deg = 0.00 },
+]
+# fin choques
+
+# modelos
+# Casas, suelo y farolas de El Burgo de Osma. Los escribe un programa.
+[[group]]
+name = "El Burgo de Osma"
+pieces = [
+    { kind = "model", file = "d4_2_00.glb", at = [1088, 576], absolute = true },
+    { kind = "model", file = "d4_2_01.glb", at = [1088, 704], absolute = true },
+    { kind = "model", file = "d4_2_10.glb", at = [1216, 576], absolute = true },
+    { kind = "model", file = "d4_2_11.glb", at = [1216, 704], absolute = true },
+    { kind = "model", file = "d4_2_dormido.glb", at = [1152, 640], absolute = true, stand_in = true },
+    { kind = "model", file = "d4_2_arboles.glb", at = [1152, 640], absolute = true },
+]
+# fin modelos

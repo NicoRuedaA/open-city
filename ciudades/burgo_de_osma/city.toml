@@ -3,7 +3,7 @@
 
 format = 1
 name = "El Burgo de Osma"
-description = "La villa episcopal entera, a tamaño real: el casco con su Catedral, Osma y su castillo al otro lado del Ucero, los ensanches y el polígono."
+description = "La villa episcopal entera, a tamaño real: el casco con su Catedral, Osma y su castillo al otro lado del Ucero, los ensanches, el polígono y, al sur, la atalaya de Uxama y el paseo de la Hoz del Abión."
 authors = ["javierabad01", "Colaboradores de OpenStreetMap"]
 license = "ODbL-1.0"
 provenance = "Calles, caminos y árboles: © colaboradores de OpenStreetMap (ODbL). Plantas y alturas de los edificios: Dirección General del Catastro. Terreno: Modelo Digital del Terreno del IGN; suelos, marcas y copas medidos sobre la ortofoto PNOA máxima actualidad (CC-BY 4.0 scne.es). Todo a través del juego web de su autor, con sus casas y monumentos hechos por código. Tiendas y encargos, inventados. Las fachadas de la Catedral, Santa Cristina, el Hospital de San Agustín y la Puerta de San Miguel llevan fotos de Wikimedia Commons de Zarateman (CC0), José Luis Filpo Cabana (CC BY 4.0) y M.Peinado (CC BY 2.0), retocadas; las demás portadas de monumentos son dibujo propio, con medidas tomadas mirando fotos CC BY-SA que no están en la ciudad. Lista completa: LEEME.md, en esta carpeta."
@@ -261,6 +261,116 @@ cars = 3
 
 [[district]]
 at = [-1, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-6, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-5, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [0, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [1, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [2, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [3, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [4, 2]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-7, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-6, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-5, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-4, 3]
+kind = "free"
+cars = 2
+
+[[district]]
+at = [-3, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-2, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-1, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [0, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [1, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [2, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [3, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [4, 3]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-7, 4]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-6, 4]
+kind = "free"
+cars = 0
+
+[[district]]
+at = [-5, 4]
 kind = "free"
 cars = 0
 # <<< distritos
@@ -725,6 +835,10 @@ to = { district = [-1, 1], node = "borde-433" }
 [[link]]
 from = { district = [1, -2], node = "borde-436b" }
 to = { district = [1, -1], node = "borde-437" }
+
+[[link]]
+from = { district = [-4, 2], node = "borde-376b" }
+to = { district = [-4, 3], node = "sur-borde-376" }
 # <<< enlaces
 
 [shops]
@@ -752,7 +866,7 @@ open = [0.55, -0.83]
 
 [map]
 image = "mapa.png"
-area = [-1280.0, -768.0, 1280.0, 768.0]
+area = [-1792.0, -768.0, 1280.0, 1280.0]
 
 [[place]]
 icon = "monumento"
