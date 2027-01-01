@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["policia", "guardia_civil", "potente"]
 frecuencia = 4
 colores = ["propio"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Alfa Romeo Stelvio Q4, 2022"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Alfa Romeo Stelvio Q4, 2022"
 
 [conductor]
 cadera = [-0.431, -0.067, -0.034]

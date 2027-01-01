@@ -25,7 +25,7 @@ pub fn shell(seed: u64, buildings: &[ImportedBuilding], detail: ShellDetail, cov
     for (bi, b) in buildings.iter().enumerate() {
         let mut style = style_of(b, seed);
         if let Some(f) = &b.facade {
-            (style.facade, style.shutter) = palma::plain_colors(f.tone);
+            (style.facade, style.shutter) = palma::plain_colors(f.style, f.tone);
         }
         let (poly, edges) = (&polys[bi], edges_of(&polys[bi]));
         let detailed = detailed_edges(b, &edges);
@@ -97,7 +97,7 @@ pub fn shell(seed: u64, buildings: &[ImportedBuilding], detail: ShellDetail, cov
 /// Un trozo de muro liso, con la textura de la fachada si la tiene.
 fn wall(out: &mut Parts, e: &Edge, b: &ImportedBuilding, color: [f32; 3], t: (f32, f32), y: (f32, f32)) {
     match &b.facade {
-        Some(f) => palma::sheet(e, out, f.tone, t, y),
+        Some(f) => palma::sheet(e, out, (f.style, f.tone), t, y),
         None => e.quad(out, color, t.0, t.1, y.0, y.1, WALL_T / 2.0),
     }
 }
@@ -107,6 +107,22 @@ fn roof(out: &mut Parts, b: &ImportedBuilding, poly: &[[f32; 2]], edges: &[Edge]
     let (lo, hi) = bbox(poly);
     let huge = (hi[0] - lo[0]) * (hi[1] - lo[1]) > 400.0;
     let look = b.facade.as_ref().map(|f| (f.style, f.tone));
+    if let Some(gable) = gable::over(poly, edges, detailed, look, &style, b.floors, top) {
+        for c in gable.pieces(&gable.plan, None) {
+            gable.tile(out, &c, false);
+        }
+        for (ei, e) in edges.iter().enumerate() {
+            let mut pen = palma::Pen::new(e, out, look);
+            let (wall, miter) = (pen.wall(), detailed[ei].map_or((0.0, 0.0), |d| d.miter));
+            gable.close(&mut pen, ei, wall, (0.0, e.len), (true, true), miter, detail != ShellDetail::Far && !covered(ei));
+        }
+        if detail == ShellDetail::Near {
+            for (_, parts) in gable.extras() {
+                out.join(&parts);
+            }
+        }
+        return;
+    }
     let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
     let (w, d) = ((hi[0] - lo[0]).max(0.1), (hi[1] - lo[1]).max(0.1));
     if style.tile_roof && !huge && b.floors >= 2 {
@@ -153,6 +169,11 @@ fn roof(out: &mut Parts, b: &ImportedBuilding, poly: &[[f32; 2]], edges: &[Edge]
     }
 }
 
+/// Material y color de lo que baja del piso bajo a la calle en una cuesta.
+pub fn footing_look(facade: Option<(FacadeStyle, FacadeTone)>) -> (&'static str, [f32; 4]) {
+    palma::stone(facade)
+}
+
 /// Alto del último techo, sin contar la cubierta.
 pub fn height_of(b: &ImportedBuilding) -> f32 {
     floor_heights(b).iter().sum()
@@ -180,13 +201,14 @@ mod tests {
 
     #[test]
     fn each_step_away_is_lighter_and_as_tall() {
-        for style in [Some(FacadeStyle::Palma), Some(FacadeStyle::Balcones), Some(FacadeStyle::Moderna), None] {
-            let b = [house(style, 5)];
+        let tall = [Some(FacadeStyle::Palma), Some(FacadeStyle::Balcones), Some(FacadeStyle::Moderna), Some(FacadeStyle::Pueblo), None];
+        for (style, floors) in tall.map(|s| (s, 5)).into_iter().chain([(Some(FacadeStyle::Pueblo), 2), (Some(FacadeStyle::Pueblo), 1)]) {
+            let b = [house(style, floors)];
             let [near, mid, far] = [ShellDetail::Near, ShellDetail::Mid, ShellDetail::Far].map(|d| shell(1, &b, d, |_, _| false));
             assert!(triangles(&near) >= triangles(&mid) && triangles(&mid) > triangles(&far) && triangles(&far) > 0, "{style:?}");
             for parts in [&near, &mid, &far] {
                 let high = parts.iter().flat_map(|(m, _)| &m.positions).map(|p| p[1]).fold(f32::MIN, f32::max);
-                assert!((height_of(&b[0])..height_of(&b[0]) + 3.0).contains(&high), "{style:?}: {high}");
+                assert!((height_of(&b[0])..height_of(&b[0]) + 3.2).contains(&high), "{style:?}: {high}");
                 assert!(parts.iter().flat_map(|(m, _)| &m.positions).flatten().all(|v| v.is_finite()));
             }
         }

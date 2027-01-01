@@ -40,6 +40,89 @@ impl Quality {
     }
 }
 
+/// Hasta dónde puede llegar un agente conectado al servidor MCP. Cada nivel incluye los de antes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum McpLevel {
+    #[default]
+    Read,
+    Player,
+    World,
+    Admin,
+}
+
+impl McpLevel {
+    pub const ALL: [McpLevel; 4] = [McpLevel::Read, McpLevel::Player, McpLevel::World, McpLevel::Admin];
+
+    /// Como se escribe en el archivo de ajustes.
+    pub fn key(self) -> &'static str {
+        ["lectura", "jugador", "mundo", "admin"][self as usize]
+    }
+
+    pub fn from_key(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.key() == s)
+    }
+
+    pub fn label(self) -> &'static str {
+        ["Lectura", "Jugador", "Mundo", "Administrador"][self as usize]
+    }
+
+    pub fn describe(self) -> &'static str {
+        match self {
+            McpLevel::Read => "El agente solo mira: no puede cambiar nada.",
+            McpLevel::Player => "Además cambia a quien juega: sitio, vida, dinero, armas y estrellas.",
+            McpLevel::World => "Además cambia la ciudad: vehículos, hora, lluvia, policía, encargos y partida guardada.",
+            McpLevel::Admin => "Además explosiones, daño y ritmo del juego. Solo para agentes de confianza.",
+        }
+    }
+}
+
+/// Clave del servidor MCP: 256 bits al azar, en hexadecimal cuando se escribe. Nunca sale en los
+/// registros: `Debug` no la enseña.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct McpToken([u8; 32]);
+
+impl std::fmt::Debug for McpToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("McpToken(…)")
+    }
+}
+
+impl McpToken {
+    /// Una nueva, del generador seguro del sistema. Sin él no hay clave: no se inventa una peor.
+    pub fn random() -> Option<Self> {
+        let mut bytes = [0; 32];
+        getrandom::fill(&mut bytes).ok()?;
+        Some(Self(bytes))
+    }
+
+    pub fn from_hex(s: &str) -> Option<Self> {
+        let s = s.as_bytes();
+        if s.len() != 64 {
+            return None;
+        }
+        let digit = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+        let mut bytes = [0; 32];
+        for (b, pair) in bytes.iter_mut().zip(s.chunks_exact(2)) {
+            *b = digit(pair[0])? << 4 | digit(pair[1])?;
+        }
+        Some(Self(bytes))
+    }
+
+    pub fn to_hex(self) -> String {
+        self.0.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// ¿Es esta? Tarda lo mismo acierte lo que acierte.
+    pub fn matches(&self, text: &str) -> bool {
+        use subtle::ConstantTimeEq;
+        Self::from_hex(text).is_some_and(|t| self.0.ct_eq(&t.0).into())
+    }
+}
+
+/// Puertos que puede usar el servidor MCP: por debajo de 1024 son del sistema.
+pub const MCP_PORTS: RangeInclusive<u16> = 1024..=65535;
+pub const MCP_PORT: u16 = 38473;
+
 /// Multiplica la velocidad normal del ratón.
 pub const MOUSE_RANGE: RangeInclusive<f32> = 0.2..=3.0;
 
@@ -62,6 +145,12 @@ pub struct Settings {
     pub crosshair_outline: bool,
     /// Modo de apertura de la mira (tecla `N`).
     pub crosshair_style: ReticleBehaviour,
+    /// Servidor MCP: encendido, puerto, clave y hasta dónde puede llegar el agente. La clave se crea al
+    /// encenderlo por primera vez.
+    pub mcp_active: bool,
+    pub mcp_port: u16,
+    pub mcp_token: Option<McpToken>,
+    pub mcp_level: McpLevel,
 }
 
 impl Default for Settings {
@@ -79,6 +168,10 @@ impl Default for Settings {
             crosshair_color: ReticleColors::DEFAULT_INDEX,
             crosshair_outline: true,
             crosshair_style: ReticleBehaviour::Dynamic,
+            mcp_active: false,
+            mcp_port: MCP_PORT,
+            mcp_token: None,
+            mcp_level: McpLevel::Read,
         }
     }
 }
@@ -101,6 +194,10 @@ impl Settings {
             "crosshair_color": ReticleColors::key(self.crosshair_color),
             "crosshair_outline": self.crosshair_outline,
             "crosshair_style": self.crosshair_style.key(),
+            "mcp_activo": self.mcp_active,
+            "mcp_puerto": self.mcp_port,
+            "mcp_token": self.mcp_token.map(McpToken::to_hex).unwrap_or_default(),
+            "mcp_nivel": self.mcp_level.key(),
         })
     }
 
@@ -131,6 +228,10 @@ impl Settings {
             crosshair_color,
             crosshair_outline: flag("crosshair_outline", d.crosshair_outline),
             crosshair_style: v.get("crosshair_style").and_then(Value::as_str).and_then(ReticleBehaviour::from_key).unwrap_or(d.crosshair_style),
+            mcp_active: flag("mcp_activo", d.mcp_active),
+            mcp_port: v.get("mcp_puerto").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).filter(|p| MCP_PORTS.contains(p)).unwrap_or(d.mcp_port),
+            mcp_token: v.get("mcp_token").and_then(Value::as_str).and_then(McpToken::from_hex),
+            mcp_level: v.get("mcp_nivel").and_then(Value::as_str).and_then(McpLevel::from_key).unwrap_or(d.mcp_level),
         }
     }
 
@@ -152,6 +253,10 @@ impl Settings {
             crosshair_color: pick(self.crosshair_color, start.crosshair_color, stored.crosshair_color),
             crosshair_outline: pick(self.crosshair_outline, start.crosshair_outline, stored.crosshair_outline),
             crosshair_style: pick(self.crosshair_style, start.crosshair_style, stored.crosshair_style),
+            mcp_active: pick(self.mcp_active, start.mcp_active, stored.mcp_active),
+            mcp_port: pick(self.mcp_port, start.mcp_port, stored.mcp_port),
+            mcp_token: pick(self.mcp_token, start.mcp_token, stored.mcp_token),
+            mcp_level: pick(self.mcp_level, start.mcp_level, stored.mcp_level),
         }
     }
 
@@ -185,6 +290,10 @@ mod tests {
         crosshair_color: 3,
         crosshair_outline: false,
         crosshair_style: ReticleBehaviour::Hybrid,
+        mcp_active: true,
+        mcp_port: 40000,
+        mcp_token: Some(McpToken([0xA7; 32])),
+        mcp_level: McpLevel::World,
     };
 
     #[test]
@@ -268,6 +377,55 @@ mod tests {
 
         let clamped = Settings::from_json(r#"{"crosshair_color":99}"#);
         assert_eq!(clamped.crosshair_color, ReticleColors::COUNT - 1);
+    }
+
+    #[test]
+    fn mcp_is_off_in_old_files_and_bad_values_go_back_to_the_default() {
+        let old = Settings::from_json(r#"{"calidad":"alta","volumen":0.7,"raton":1.0}"#);
+        assert_eq!((old.mcp_active, old.mcp_port, old.mcp_token, old.mcp_level), (false, 38473, None, McpLevel::Read));
+        for bad in ["0", "80", "1023", "65536", "-1", "38473.5", "\"38474\"", "null", "NaN", "1e99"] {
+            assert_eq!(Settings::from_json(&format!(r#"{{"mcp_puerto":{bad}}}"#)).mcp_port, MCP_PORT, "{bad}");
+        }
+        for good in [1024, 50000, 65535] {
+            assert_eq!(Settings::from_json(&format!(r#"{{"mcp_puerto":{good}}}"#)).mcp_port, good);
+        }
+        for bad in ["\"dios\"", "\"Admin\"", "3", "null"] {
+            assert_eq!(Settings::from_json(&format!(r#"{{"mcp_nivel":{bad}}}"#)).mcp_level, McpLevel::Read, "{bad}");
+        }
+        for level in McpLevel::ALL {
+            assert_eq!(McpLevel::from_key(level.key()), Some(level));
+        }
+        let (short, wrong) = ("ab".repeat(31), "zz".repeat(32));
+        for bad in ["", "hola", &short, &wrong, "ñandú"] {
+            assert_eq!(Settings::from_json(&json!({ "mcp_token": bad }).to_string()).mcp_token, None, "{bad}");
+        }
+    }
+
+    /// El token guardado solo cambia si se crea otro.
+    #[test]
+    fn the_mcp_token_is_kept_until_it_is_made_again() {
+        let stored = Settings { mcp_token: McpToken::random(), mcp_active: true, ..default() };
+        assert!(stored.mcp_token.is_some());
+        let played = Settings { volume: 0.2, mcp_level: McpLevel::Admin, ..stored };
+        assert_eq!(played.to_store(stored, stored).mcp_token, stored.mcp_token);
+        assert_eq!(played.to_store(stored, stored).mcp_level, McpLevel::Admin);
+        let again = Settings { mcp_token: McpToken::random(), ..stored };
+        assert_ne!(again.mcp_token, stored.mcp_token);
+        assert_eq!(again.to_store(stored, stored).mcp_token, again.mcp_token);
+    }
+
+    #[test]
+    fn the_mcp_token_only_matches_itself_and_is_never_printed() {
+        let token = McpToken::random().unwrap();
+        let hex = token.to_hex();
+        assert_eq!((hex.len(), McpToken::from_hex(&hex)), (64, Some(token)));
+        assert!(token.matches(&hex) && token.matches(&hex.to_uppercase()));
+        let other = McpToken::random().unwrap().to_hex();
+        for bad in ["", " ", &hex[1..], &other, &format!("{hex}0")] {
+            assert!(!token.matches(bad), "{bad}");
+        }
+        let said = format!("{:?}", Settings { mcp_token: Some(token), ..default() });
+        assert!(!said.contains(&hex) && !said.contains(&hex[..8]), "{said}");
     }
 
     #[test]

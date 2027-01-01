@@ -243,7 +243,7 @@ pub fn chart(tile: &city_proto::territory::Tile) -> Chart {
             S::Sand => SAND,
             S::Rail => RAIL,
             S::Pool | S::Sea => WATER,
-            S::Field | S::Scrub | S::Rock => WILD,
+            S::Field | S::Stubble | S::Pale | S::Scrub | S::Rock => WILD,
             // Las marcas de la calzada no se ven a esta escala.
             S::Paint | S::YellowPaint => continue,
         };
@@ -359,6 +359,10 @@ mod tests {
     fn every_city_gets_a_map_with_streets_and_roofs() {
         for id in installed() {
             let city = City::load(&cities_dir().join(&id)).unwrap();
+            // Sin nada dibujado a mano, el mapa lo pintan las teselas (`chart`).
+            if city.zones.iter().all(|z| z.is_quiet()) {
+                continue;
+            }
             // Sin parcelas no hay tejados que pintar: esa trae su propio dibujo.
             if city.file.map.is_some() && !city.root.join("parcels").exists() {
                 continue;

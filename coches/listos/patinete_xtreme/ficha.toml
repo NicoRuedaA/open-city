@@ -5,9 +5,9 @@ etiquetas = ["gasolina"]
 frecuencia = 2
 colores = ["#a4acb5"]
 punta_kmh = 45
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», X-Treme XG-499, 2009–2010"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, X-Treme XG-499, 2009–2010"
 
 [montado]
 cadera = [0.0, 0.139, 0.347]

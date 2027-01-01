@@ -32,8 +32,8 @@ SECTIONS = [
     ("Todoterrenos, camionetas y furgonetas", set(), {"todoterreno"}),
     ("Turismos", set(), {"berlina", "utilitario"}),
 ]
-AUTHORS = {"@NecesitaTu": "[@NecesitaTu](https://x.com/NecesitaTu)", "Cdevida": "[Cdevida](https://github.com/Cdevida/vehiculos-3D-espa-a)"}
-SOURCES = ("Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, ", "Colección «Coches 3D», ")
+AUTHORS = {"Cdevida": "[Cdevida](https://github.com/Cdevida)"}
+SOURCES = ("Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, ",)
 
 # Colecciones que no vienen aquí: nombre, dirección, autor, licencia y (vehículo, carpeta).
 COMMUNITY = [
@@ -76,8 +76,7 @@ def main():
     total = sum(count.values())
     out = ["# Lista de vehículos", "",
            f"Los {total} que trae car-editor. Pulsa en un nombre para ver su foto. La carpeta es la de `listos/`.", "",
-           f"- **{count['@NecesitaTu']} son de {AUTHORS['@NecesitaTu']}**, publicados aquí con su permiso. No llevan licencia libre: para usarlos en otro sitio hay que pedírselo.",
-           f"- **{count['Cdevida']} son de {AUTHORS['Cdevida']}**, con licencia CC BY 4.0.", "",
+           f"Todos son de {AUTHORS['Cdevida']}, [@NecesitaTu](https://x.com/NecesitaTu) en X: [Vehículos 3D de España](https://github.com/Cdevida/vehiculos-3D-espa-a), con licencia CC BY 4.0 ([créditos](CREDITOS.md)).", "",
            "Esta lista la escribe `python3 tools/lista.py` con las fichas: no se cambia a mano.", "",
            "| Apartado | Cuántos |", "| :--- | ---: |"]
     for name, cars in groups.items():

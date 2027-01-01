@@ -174,10 +174,16 @@ fn puddle_mesh(seed: u32) -> Mesh {
         .with_inserted_indices(bevy::mesh::Indices::U32(index))
 }
 
-/// Charcos en `spots`: centro, hacia dónde se alarga y tamaño (m).
-pub fn spawn_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, spots: &[(Vec3, Vec3, f32)]) {
+/// Mallas y material de los charcos, compartidos entre distritos a mano y teselas del territorio.
+pub fn puddle_assets(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> (Vec<Handle<Mesh>>, Handle<StandardMaterial>) {
     let shapes: Vec<_> = (0..6).map(|i| meshes.add(puddle_mesh(i * 31 + 5))).collect();
     let water = materials.add(StandardMaterial { base_color: Color::srgb(0.13, 0.13, 0.135), perceptual_roughness: 0.03, reflectance: 0.5, ..default() });
+    (shapes, water)
+}
+
+/// Charcos en `spots`: centro, hacia dónde se alarga y tamaño (m).
+pub fn spawn_puddles(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, spots: &[(Vec3, Vec3, f32)]) {
+    let (shapes, water) = puddle_assets(meshes, materials);
     for (i, (at, along, size)) in spots.iter().enumerate() {
         commands.spawn((
             Name::new("charco"),

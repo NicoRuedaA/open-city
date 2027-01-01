@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo", "camioneta", "viejo"]
 frecuencia = 3
 colores = ["#b32625", "blanco"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Volkswagen Caddy I 1.6 D, 1985"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Volkswagen Caddy I 1.6 D, 1985"
 
 [conductor]
 cadera = [-0.348, -0.051, -0.21]

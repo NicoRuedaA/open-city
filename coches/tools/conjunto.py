@@ -32,22 +32,31 @@ def partes(row):
     return out
 
 
-def prepara(glb, codes, out):
-    """El mismo `.glb` sin el código delante de los nombres y sin nombres repetidos: Blender los cambia a su manera."""
+def retoca(glb, out, change):
+    """El mismo `.glb` con su descripción cambiada por `change`; las mallas y las imágenes no se tocan."""
     raw = glb.read_bytes()
     size = int.from_bytes(raw[12:16], "little")
     doc = json.loads(raw[20:20 + size])
-    for things in (doc["nodes"], doc["materials"]):
-        seen = {}
-        for t in things:
-            n = re.sub(rf"^({'|'.join(codes)})_", "", t.get("name", "pieza"))
-            seen[n] = seen.get(n, 0) + 1
-            t["name"] = n if seen[n] == 1 else f"{n}_b{seen[n]}"
+    change(doc)
     js = json.dumps(doc, ensure_ascii=False).encode()
     js += b" " * (-len(js) % 4)
     rest = raw[20 + size:]
     out.write_bytes(raw[:8] + (20 + len(js) + len(rest)).to_bytes(4, "little") + len(js).to_bytes(4, "little") + raw[16:20] + js + rest)
     return out
+
+
+def prepara(glb, codes, out):
+    """El mismo `.glb` sin el código delante de los nombres y sin nombres repetidos: Blender los cambia a su manera."""
+
+    def plain(doc):
+        for things in (doc["nodes"], doc["materials"]):
+            seen = {}
+            for t in things:
+                n = re.sub(rf"^({'|'.join(codes)})_", "", t.get("name", "pieza"))
+                seen[n] = seen.get(n, 0) + 1
+                t["name"] = n if seen[n] == 1 else f"{n}_b{seen[n]}"
+
+    return retoca(glb, out, plain)
 
 
 class Reparto:

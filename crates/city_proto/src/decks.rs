@@ -2,7 +2,7 @@
 //! calle por encima de otra. El suelo del territorio es el de abajo; el tablero va encima, y quien
 //! pregunta por una altura elige piso como en los pasos inferiores ([`crate::underpass`]).
 //!
-//! Los calcula `tools/ciudades/palma/puentes.py`. Lo usan igual la física, el dibujo y el tráfico.
+//! Los calcula `tools/ciudades/municipio/puentes.py`. Lo usan igual la física, el dibujo y el tráfico.
 
 use crate::territory::KERB_M;
 use std::collections::HashMap;

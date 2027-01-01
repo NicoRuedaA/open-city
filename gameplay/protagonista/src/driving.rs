@@ -98,6 +98,11 @@ impl VehicleDamage {
         (self.health, self.stage, self.hit_s) = (1.0, 0, 0.0);
     }
 
+    /// Le han puesto la velocidad `to` sin que choque con nada: no es un golpe.
+    pub fn pushed(&mut self, to: Vec3) {
+        (self.prev_vel, self.hit_s) = (to, 0.0);
+    }
+
     /// Salud guardada de una partida.
     pub fn at(health: f32) -> Self {
         let health = health.clamp(0.0, 1.0);

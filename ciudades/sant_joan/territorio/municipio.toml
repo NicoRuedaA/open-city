@@ -1,0 +1,30 @@
+# Lo que cambia en Sant Joan al jugar con todo su término municipal. Las teselas (`*.pal`, `*.zst`) las escribe
+# tools/ciudades/municipio/genera.py; este fichero, a mano.
+
+# Coches que circulan y gente que pasea alrededor de quien juega: es un pueblo.
+cars = 28
+people = 18
+
+# Las plazas y calles de piedra son de losas claras, en hiladas.
+pale_slabs = true
+
+# No tiene costa: el mar queda por debajo de todo el término.
+[sea]
+level = -0.2
+
+# El molino blanco, el de sa Torre Tronca, Consolació y Els Calderers.
+[[place]]
+icon = "monumento"
+at = [253.0, -155.0]
+
+[[place]]
+icon = "monumento"
+at = [-308.0, 368.0]
+
+[[place]]
+icon = "monumento"
+at = [-178.0, 873.0]
+
+[[place]]
+icon = "monumento"
+at = [2321.0, 1283.0]

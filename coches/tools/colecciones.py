@@ -17,12 +17,14 @@ usa el que dice COCHES. En patinetes y monorruedas, los puntos dicen dónde van 
 
 Los que no dan la talla (`city_tools validate coches`) no se convierten: se dice por qué. A los que se pasan por
 menos de un ENCOGE se les quita ese poco. Una carpeta que ya
-existe no se toca, salvo con `--rehacer`. Son modelos de marcas reales de procedencia sin documentar: su
-licencia es `privado` y no van en git.
+existe no se toca, salvo con `--rehacer`.
 
-Los de «Vehículos 3D de España» (https://github.com/Cdevida/vehiculos-3D-espa-a) están en ESPANA y en `espana.csv`, y su
-licencia es CC BY 4.0. Cada serie nombra los puntos del conductor a su manera: PUNTOS dice dónde buscarlos. Las motos,
+Todas son de Cdevida (@NecesitaTu en X), que las publica en «Vehículos 3D de España»
+(https://github.com/Cdevida/vehiculos-3D-espa-a) con licencia CC BY 4.0. Las que no eran de «Coches 3D» están en ESPANA y
+en `espana.csv`. Cada serie nombra los puntos del conductor a su manera: PUNTOS dice dónde buscarlos. Las motos,
 las bicicletas y los quads van como los patinetes, con su propio empuje y su peso (`conduccion.toml`).
+
+Los de reparto traen la decoración de ocho pizzerías de verdad y una sin rotular: `decoracion` dice cuál se usa.
 
 Los de `espana_grandes.csv` no caben en las medidas del juego o llevan remolque, orugas o articulación: `conjunto.py`.
 """
@@ -139,7 +141,7 @@ COCHES = {
     "F01": ("citroen_berlingo", moderno("Citroën Berlingo", "todoterreno", 8, "familiar")),
     "F03": ("peugeot_partner", dict(moderno("Peugeot Partner", "todoterreno", 8, "trabajo"), colores=["gris"])),
     "F04A": ("citroen_c15_1986", dict(moderno("Citroën C15 de 1986", "todoterreno", 4, "trabajo", "viejo"), colores=["blanco"])),
-    "F04": ("citroen_c15", dict(moderno("Citroën C15", "todoterreno", 7, "trabajo"), colores=[])),
+    "F04": ("citroen_c15", dict(moderno("Citroën C15", "todoterreno", 7, "trabajo"), colores=["blanco"])),
     "01": ("seat_600", historico("SEAT 600 D", "utilitario", 2)),
     "02": ("renault_4l", historico("Renault 4L", "utilitario", 2)),
     "03": ("citroen_2cv", historico("Citroën 2 CV", "utilitario", 2)),
@@ -338,6 +340,8 @@ ESPANA = {
     "DP15": ("lamborghini_aventador", dict(moderno("Lamborghini Aventador", "deportivo", 1, "rapido", "lujo"), colores=["blanco", "negro"])),
     "EC01": ("bmw_m3_gtr", dict(moderno("BMW M3 GTR", "deportivo", 1, "rapido"), colores=[])),
     "EC03": ("nissan_skyline_r34", dict(moderno("Nissan Skyline GT-R R34", "deportivo", 1, "rapido"), colores=["blanco", "gris"])),
+    "PZ01": ("toyota_aygo_reparto", dict(moderno("Toyota Aygo de reparto", "utilitario", 3, "trabajo", "reparto"), colores=["rojo", "verde"], decoracion="SinRotular")),
+    "PZ02": ("moto_piaggio_liberty_reparto", dict(patinete("Piaggio Liberty de reparto", 3, 90, "moto", "scooter", "trabajo", "reparto", colores=["rojo", "verde"]), decoracion="SinRotular")),
     "PL02": ("mossos_tarraco", servicio("SEAT Tarraco de los Mossos", "todoterreno", 1, "policia", "mossos", "normal")),
     "PL04": ("mossos_ranger", servicio("Ford Ranger de los Mossos", "todoterreno", 1, "policia", "mossos", "alto")),
     "PL05": ("mossos_crafter", servicio("Furgón de los Mossos", "todoterreno", 1, "policia", "mossos", "pesado")),
@@ -392,10 +396,10 @@ PUNTOS = dict(
     ojos=("Ojos_D01", "CAM_Ojos_D01", "Ojos_Conductor", "Ojos_Cabina", "CAM_Ojos_Cabina", "Vista_Cabina", "Ojos_RutaI", "Vista_D01", "Ojos_DC", "CAM_Conductor"),
     volante=("Volante", "Volante_D01", "Volante_Cabina", "Volante_RutaI"),
     pie=("Pie_I", "Pie_D01_I", "Pie_D01I", "Pie_DII"),
-    mano=("Puno_I", "Mano_D01_I", "Mano_D01_180"),
+    mano=("Puno_I", "Mano_D01_I", "Mano_D01_180", "Mano_I"),
 )
 # El suyo derecho.
-DERECHO = {"Pie_I": "Pie_D", "Pie_D01_I": "Pie_D01_D", "Puno_I": "Puno_D", "Mano_D01_I": "Mano_D01_D", "Mano_D01_180": "Mano_D01_0"}
+DERECHO = {"Pie_I": "Pie_D", "Pie_D01_I": "Pie_D01_D", "Puno_I": "Puno_D", "Mano_D01_I": "Mano_D01_D", "Mano_D01_180": "Mano_D01_0", "Mano_I": "Mano_D"}
 # De la cadera a los ojos, sentado (m). Donde hay menos es que el punto es la cadera; donde hay más, el asiento.
 TORSO = 0.62
 # Quien va en la cesta va de pie: no se pone a nadie.
@@ -438,11 +442,9 @@ def ficha(cfg, src, seat):
     f = {**f, "pintura": src["esmalte"] if src["sin_esmalte"] else f.get("pintura") or src["esmalte"]}
     punta = f"punta_kmh = {cfg['punta']}\n" if "punta" in cfg else ""
     colores = ["propio"] if cfg["colores"] is None else ["#" + f["pintura"], *cfg["colores"]]
-    origin, year = "Colección «Coches 3D»", f", {f['anio']}" if f.get("anio") else ""
-    author, licence = f"Sin documentar ({origin[0].lower()}{origin[1:]})", '"privado"   # marca real y procedencia sin documentar: no se puede repartir'
-    if src["espana"]:
-        origin, author = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a", "Cdevida (Vehículos 3D de España)"
-        licence = '"CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción'
+    year = f", {f['anio']}" if f.get("anio") else ""
+    origin, author = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a", "Cdevida (Vehículos 3D de España)"
+    licence = '"CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción'
     return f"""# Hecha por tools/colecciones.py. Guía: https://github.com/NicoRuedaA/open-city/blob/main/docs/COCHES.md
 nombre = {json.dumps(cfg["nombre"], ensure_ascii=False)}
 conduce_como = "{cfg["clase"]}"
@@ -515,6 +517,8 @@ def one(folder, name, out, work, part=0, store=None):
     budget = PRESUPUESTO_PARTE if part else budget | dict(rueda=RUEDA_GRANDE.get(name, budget["rueda"]))
     if big:
         glb = conjunto.prepara(glb, [big["codigo"], *PREFIJOS.get(big["codigo"], [])], work / f"{name}-{part}.glb")
+    if "decoracion" in cfg:
+        glb = conjunto.retoca(glb, work / f"{name}-decorado.glb", lambda doc: decorate(doc, folder, cfg["decoracion"]))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(glb))
     bpy.context.view_layer.update()
@@ -774,7 +778,9 @@ def one(folder, name, out, work, part=0, store=None):
     if big:
         double = split.second & set(spot)
     elif rides and len({round(p[0], 2) for p in spot.values()}) > 1:
-        double = {k for k, p in spot.items() if p[0] > 0}
+        # El origen no siempre está entre las ruedas: en la de reparto, es el eje de delante.
+        along = [p[0] for p in spot.values()]
+        double = {k for k, p in spot.items() if p[0] > (min(along) + max(along)) / 2}
     right = lambda names: min(names, key=lambda k: (spot[k][1] < -0.05, round(spot[k][0], 2), -spot[k][1]))
     chosen = {right(set(spot) - double)} | ({right(double & set(spot))} if double & set(spot) else set())
     # Mirando a −X, la derecha es +Y. La que va sola en el centro vale por las dos.
@@ -950,8 +956,10 @@ def one(folder, name, out, work, part=0, store=None):
         # La tapabaches y la Bobcat van con palancas: las manos, a su altura.
         points["Volante"] = nodes.get(spot_of("volante")) or [sit[0] - 0.42, sit[1], sit[2] + 0.2]
         axes.setdefault("Volante", [0.891, 0.454, 0.0])
-        if "Pie_Freno" in nodes or "Pie_D01I" in nodes:
-            points["Pie_Freno"] = nodes.get("Pie_Freno") or nodes["Pie_D01I"]
+        # En los de reparto `Freno` es la luz, y el pie va en `Pie_freno`.
+        foot = next((k for k in ("Pie_Freno", "Pie_D01I", "Pie_freno") if k in nodes), None)
+        if foot:
+            points["Pie_Freno"] = nodes[foot]
         elif "Freno" in nodes:
             points["Pie_Freno"] = [nodes["Freno"][0] + 0.08, nodes["Freno"][1], nodes["Freno"][2] - 0.12]
     axes.update({p["nombre"]: p.get("eje") for p in src.get("pivotes", [])})
@@ -1000,6 +1008,39 @@ def wrap_of(doc, code):
     mats = {m["name"].split("__")[0]: m["pbrMetallicRoughness"] for m in doc["materials"] if m["name"].endswith("__" + code) or (first and "__" not in m["name"])}
     image = doc["textures"][mats["Vinilo"]["baseColorTexture"]["index"]]["source"]
     return dict(imagen=image, colores={m: mats[m]["baseColorFactor"][:3] for m in ("Esmalte", "Techo") if m in mats})
+
+
+def decorate(doc, folder, skin):
+    """Deja solo una de las decoraciones de un vehículo de reparto, sin lo que esa esconde ni sus dibujos vacíos."""
+    hidden = json.loads((folder / "Skins" / skin / "Skin.json").read_text())["ocultar"]
+    number = [v["name"] for v in doc["extensions"]["KHR_materials_variants"]["variants"]].index(skin)
+    names = [m["name"] for m in doc["materials"]]
+    used = {}
+    for node in doc["nodes"]:
+        if node["name"] in hidden:
+            node.pop("mesh", None)
+    for mesh in doc["meshes"]:
+        kept = []
+        for prim in mesh["primitives"]:
+            maps = prim.pop("extensions", {}).get("KHR_materials_variants", {}).get("mappings", [])
+            m = next((x["material"] for x in maps if number in x["variants"]), prim["material"])
+            # Sin rotular, las láminas de la decoración son transparentes enteras.
+            if skin == "SinRotular" and names[m].startswith(f"{skin}__Grafica_"):
+                continue
+            prim["material"] = used.setdefault(m, len(used))
+            kept.append(prim)
+        mesh["primitives"] = kept
+    # Una malla sin nada no es válida: se quita de su pieza.
+    for node in doc["nodes"]:
+        if "mesh" in node and not doc["meshes"][node["mesh"]]["primitives"]:
+            del node["mesh"]
+    doc["materials"] = [doc["materials"][m] for m in used]
+    del doc["extensions"]["KHR_materials_variants"]
+    for m in doc["materials"]:
+        m["name"] = m["name"].removeprefix(f"{skin}__")
+        # La franja de los costados es chapa: se tiñe con ella.
+        if m["name"] == "Franja":
+            m["name"] = "Esmalte_franja"
 
 
 def measures(folder):

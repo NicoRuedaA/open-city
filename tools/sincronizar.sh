@@ -6,6 +6,8 @@
 #                   lo nuevo de su autor no entra hasta que se junta allí (reconstructor/LEEME.md).
 #   coches/         es car-editor: se copia de donde haya cambiado, aquí o allí. Si ha cambiado en los dos, para.
 #
+# Los módulos van dentro del juego y no al revés: ninguno se lleva nada de open-city.
+#
 # Uso:  tools/sincronizar.sh
 # Copia lo que está en `main` y crea un commit donde haga falta. No sube nada.
 set -euo pipefail
@@ -16,12 +18,6 @@ rebuild=$(dirname "$PWD")/city-reconstruction
 
 # Lo que coches/ y car-editor tienen en común. Lo demás (Cargo.toml, guía, licencias) es de cada uno.
 own=(abrir.sh ficha conduccion efectos src tests tools docs listos miniaturas fotos)
-# Lo del juego que car-editor necesita para compilarse suelto: el humo está en city_render. Los dos últimos no
-# son código, pero esos crates los llevan dentro (`include_str!`) y sin ellos no compilan.
-shared=(crates/city_types crates/city_proto crates/city_procgen crates/city_sim crates/city_stream crates/city_render
-    data assets/materials/pintados/programas.toml)
-# Lo mismo, visto desde car-editor: allí no hay otros crates.
-in_cars=(crates data assets/materials/pintados)
 
 die() { echo "$*" >&2; exit 1; }
 ready() { # repositorio, rutas que se van a sustituir
@@ -69,10 +65,10 @@ list() { git -C "$1" -c core.quotePath=off ls-tree -r "$2" -- "${@:3}" | cut -d'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git config --get filter.lfs.clean >/dev/null || die "Falta Git LFS: git lfs install --local"
-ready "$game" npcs reconstructor coches "${shared[@]}"
+ready "$game" npcs reconstructor coches
 ready "$npcs"
 ready "$rebuild"
-ready "$cars" "${own[@]}" "${in_cars[@]}" Cargo.toml Cargo.lock
+ready "$cars" "${own[@]}" Cargo.lock
 start_game=$(head_of "$game") start_cars=$(head_of "$cars") broken=
 
 # --- npc-generator -> npcs/
@@ -87,24 +83,23 @@ bring reconstructor "$rebuild"
 mark=$(git -C "$cars" log -1 --format=%H --grep='^Open-City: ' main)
 was=$(git -C "$cars" log -1 --format='%(trailers:key=Open-City,valueonly)' "$mark" | head -1)
 git cat-file -e "$was^{commit}" 2>/dev/null || die "No está en open-city la versión con la que se igualó car-editor: $was"
-here=$(git diff --name-only "$was" main -- "${own[@]/#/coches/}" "${shared[@]}" | head -5)
-there=$(git -C "$cars" diff --name-only "$mark" main -- "${own[@]}" "${in_cars[@]}" | head -5)
+here=$(git diff --name-only "$was" main -- "${own[@]/#/coches/}" | sed -n 1,5p)
+there=$(git -C "$cars" diff --name-only "$mark" main -- "${own[@]}" | sed -n 1,5p)
 [ -z "$here" ] || [ -z "$there" ] || die "Los coches han cambiado en los dos sitios desde la última vez.
 En open-city: $here
 En car-editor: $there"
 
-{ list "$game" main:coches "${own[@]}"; list "$game" main "${shared[@]}"; } | sort >"$tmp/game"
-list "$cars" main "${own[@]}" "${in_cars[@]}" | sort >"$tmp/cars"
+list "$game" main:coches "${own[@]}" | sort >"$tmp/game"
+list "$cars" main "${own[@]}" | sort >"$tmp/cars"
 # Solo los archivos que cambian: los coches son más de 5 GB.
 if [ -n "$here" ]; then
     comm -13 "$tmp/game" "$tmp/cars" | cut -f2 | drop "$cars"
     comm -23 "$tmp/game" "$tmp/cars" | cut -f2 >"$tmp/new"
-    sed -E 's,^,coches/,; s,^coches/(crates|data|assets)/,\1/,' "$tmp/new" | tar -c -T - | tar -x -C "$cars" --no-same-owner --transform='s|^coches/||'
+    tar -c -C coches -T "$tmp/new" | tar -x -C "$cars" --no-same-owner
     save "$cars" "chore: lo último de coches/, en open-city
 
-Open-City: $(head_of "$game")" "${own[@]}" "${in_cars[@]}" <"$tmp/new"
+Open-City: $(head_of "$game")" "${own[@]}" <"$tmp/new"
 elif [ -n "$there" ]; then
-    ! grep -qE '^(crates|data|assets)/' <<<"$there" || die "Eso es del juego: cámbialo en open-city, y no en car-editor: $there"
     comm -23 "$tmp/game" "$tmp/cars" | cut -f2 | sed 's|^|coches/|' | drop .
     comm -13 "$tmp/game" "$tmp/cars" | cut -f2 >"$tmp/new"
     tar -c -C "$cars" -T "$tmp/new" | tar -x --no-same-owner --transform='s|^|coches/|'
@@ -116,14 +111,11 @@ car-editor: $(head_of "$cars")" "${own[@]/#/coches/}"
 Open-City: $(head_of "$game")"
 fi
 
-# --- car-editor lleva las mismas versiones de todo que el juego.
-sed -n '/^\[workspace.dependencies\]$/,/^\[/{/^\[/!p}' Cargo.toml | sed 's|"coches/|"|' >"$tmp/deps"
-sed -i -e '/^\[workspace.dependencies\]$/,/^\[/{/^\[/!d}' -e "/^\[workspace.dependencies\]$/r $tmp/deps" "$cars/Cargo.toml"
-if [ "$(head_of "$cars")" != "$start_cars" ] || ! git -C "$cars" diff --quiet -- Cargo.toml; then
-    # Pone al día Cargo.lock y dice si falta por copiar algo de lo que esos crates necesitan.
+if [ "$(head_of "$cars")" != "$start_cars" ]; then
+    # Pone al día Cargo.lock y dice si lo copiado funciona solo, sin el juego.
     (cd "$cars" && PATH=$HOME/.cargo/bin:$PATH cargo check -q --workspace) ||
-        broken="CUIDADO: car-editor no compila con lo que se ha copiado. No lo subas. Si falta un fichero del juego, añádelo a «shared» en tools/sincronizar.sh."
-    printf 'Cargo.toml\nCargo.lock\n' | save "$cars" "build: las mismas versiones que el juego" Cargo.toml Cargo.lock
+        broken="CUIDADO: car-editor no compila con lo que se ha copiado. No lo subas. Si pide algo del juego, ese algo va en coches/. Si es otra versión de una biblioteca, cámbiala en su Cargo.toml."
+    echo Cargo.lock | save "$cars" "build: Cargo.lock al día" Cargo.lock
 fi
 
 report() { # repositorio, versión de antes

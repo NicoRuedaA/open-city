@@ -2,6 +2,7 @@
 //! humo igual en los dos.
 
 pub mod nitro;
+pub mod puff;
 pub mod smoke;
 pub mod sound;
 

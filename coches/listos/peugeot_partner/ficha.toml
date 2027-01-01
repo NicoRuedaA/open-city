@@ -4,9 +4,9 @@ conduce_como = "todoterreno"
 etiquetas = ["trabajo"]
 frecuencia = 8
 colores = ["#edeae2", "gris"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Peugeot Partner I 1.9 D, 1999"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Peugeot Partner I 1.9 D, 1999"
 
 [conductor]
 cadera = [-0.394, -0.08, -0.092]

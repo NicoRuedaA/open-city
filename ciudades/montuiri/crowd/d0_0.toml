@@ -1,0 +1,25 @@
+# Paseos por la plaça Major. Se suman a la gente de paso que recorre el resto del municipio.
+
+[[route]]
+name = "Plaça Major"
+walkers = 7
+points = [
+    [135.2, 160.7],
+    [141.8, 155.6],
+    [147.9, 147.6],
+    [152.4, 139.8],
+    [153.1, 135.4],
+    [154.3, 140.0],
+    [149.2, 148.6],
+    [142.7, 157.4],
+]
+
+[[route.pause]]
+point = 2
+seconds = 7.0
+facing_deg = -50.0
+
+[[route.pause]]
+point = 6
+seconds = 6.0
+facing_deg = 140.0

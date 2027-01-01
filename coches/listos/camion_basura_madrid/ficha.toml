@@ -5,9 +5,9 @@ etiquetas = ["trabajo", "basura", "madrid"]
 frecuencia = 1
 colores = ["#f1f3f2"]
 punta_kmh = 90
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», Iveco Stralis GNC AMS CL1-N22, 2018"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, Iveco Stralis GNC AMS CL1-N22, 2018"
 
 [conductor]
 cadera = [-0.627, 0.842, -3.464]

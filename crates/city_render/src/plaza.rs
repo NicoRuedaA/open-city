@@ -338,12 +338,25 @@ impl Builder<'_, '_, '_> {
 
     /// Lo que hay que subir algo que está en `at` para que se apoye en el suelo.
     fn lift(&self, at: Vec3) -> f32 {
-        self.rigid.unwrap_or_else(|| self.city.soil(at.x, at.z))
+        self.rigid.unwrap_or_else(|| {
+            self.city.soil(at.x, at.z) + if self.city.in_territory(at.x, at.z) { city_proto::territory::KERB_M } else { 0.0 }
+        })
+    }
+
+    /// Altura desde la que se cuenta la `y` de una luz o de una bandera.
+    fn level(&self, x: f32, z: f32) -> f32 {
+        self.rigid.unwrap_or_else(|| self.city.ground(x, z))
     }
 
     /// Monta `f` de una pieza, a la altura del suelo en `at`.
     fn rigidly(&mut self, at: Point, f: impl FnOnce(&mut Self)) {
-        let before = self.rigid.replace(self.city.ground(at[0], at[1]));
+        let kerb = if self.city.in_territory(at[0], at[1]) { city_proto::territory::KERB_M } else { 0.0 };
+        self.at_height(self.city.ground(at[0], at[1]) + kerb, f);
+    }
+
+    /// Monta `f` con el suelo a la altura `y`, haya lo que haya debajo.
+    fn at_height(&mut self, y: f32, f: impl FnOnce(&mut Self)) {
+        let before = self.rigid.replace(y);
         f(self);
         self.rigid = before;
     }
@@ -906,7 +919,7 @@ fn finish(b: &Builder, f: Finish) -> Handle<StandardMaterial> {
 fn place(b: &mut Builder, piece: &Piece) {
     match piece {
         Piece::Ficus { at: [x, z], variant, scale } => ficus(b, *x, *z, *variant, *scale),
-        Piece::Palm { at: [x, z], height } => palm(b, *x, *z, *height),
+        Piece::Palm { at: [x, z], height, crown } => palm(b, *x, *z, *height, *crown),
         Piece::PlaneTree { at: [x, z], height } => plane_tree(b, *x, *z, *height),
         // Casi uniforme: estirar el modelo estira las tarjetas de hojas y se lee como papel.
         Piece::Bush { at: [x, z], variant, yaw_deg } => b.vegetation(
@@ -990,11 +1003,11 @@ fn place(b: &mut Builder, piece: &Piece) {
             crate::fountain::spawn_jets(b.commands, b.meshes, &streams);
         }
         Piece::Flag { at: [x, z], y, size, yaw_deg, stripes } => {
-            let tf = Transform::from_xyz(*x, *y + b.city.ground(*x, *z), *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians()));
+            let tf = Transform::from_xyz(*x, *y + b.level(*x, *z), *z).with_rotation(Quat::from_rotation_y(yaw_deg.to_radians()));
             crate::fountain::spawn_flag(b.commands, b.meshes, b.materials, tf, (*size).into(), stripes);
         }
         Piece::Light { at: [x, z], y, lumens, range, towards, angle_deg, color, always } => {
-            let up = Vec3::Y * b.city.ground(*x, *z);
+            let up = Vec3::Y * b.level(*x, *z);
             let at = Vec3::new(*x, *y, *z) + up;
             let color = Color::srgb(color[0], color[1], color[2]);
             let shines = if *always { *lumens } else { 0.0 };
@@ -1506,22 +1519,21 @@ fn ficus(b: &mut Builder, x: f32, z: f32, variant: usize, scale: f32) {
 
 /// Palmera datilera CC0 (Mint): hi 19.602 tris, lo 8.060 a partir de 75 m.
 /// El modelo va normalizado a 1 m de alto; se escala a `height` con la
-/// copa en proporción (Ø ~0,46·alto) y una inclinación leve determinista,
+/// copa en proporción (Ø ~0,46·alto·`crown`) y una inclinación leve determinista,
 /// girando sobre la base para que siga asentada.
-fn palm(b: &mut Builder, x: f32, z: f32, height: f32) {
+fn palm(b: &mut Builder, x: f32, z: f32, height: f32, crown: f32) {
     tree_pit(b, x, z, 1.05);
     b.prop(PropKind::Tree, Vec3::new(x, 0.0, z), height, |b| {
         b.collider(Vec3::new(x, 1.1, z), Vec3::new(0.8, 2.2, 0.8));
         let yaw = veg_yaw(x, z);
         let lean = 0.03 + ((x + z) * 0.37).sin().abs() * 0.085;
         let rot = Quat::from_rotation_y(yaw) * Quat::from_axis_angle(Vec3::X, lean);
-        b.vegetation(
-            "palmera",
-            Transform::from_xyz(x, -0.03, z)
-                .with_rotation(rot)
-                .with_scale(Vec3::new(height * 0.26, height, height * 0.26)),
-            75.0,
-        );
+        // Las de copa ancha, como la canaria, llevan el doble de hojas.
+        for layer in 0..if crown > 1.2 { 2 } else { 1 } {
+            let (turn, tall) = (Quat::from_rotation_y(0.5 * layer as f32), height * (1.0 - 0.03 * layer as f32));
+            let wide = height * 0.26 * crown;
+            b.vegetation("palmera", Transform::from_xyz(x, -0.03, z).with_rotation(rot * turn).with_scale(Vec3::new(wide, tall, wide)), 75.0);
+        }
     });
 }
 

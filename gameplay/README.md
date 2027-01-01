@@ -46,6 +46,7 @@ Se llevan todas las armas desde el principio.
 | `protagonista/` | Moverse, cámara, armas, golpes, explosiones, coche, vida, sonido y cuerpos |
 | `sensaciones/` | Los cálculos de sacudidas, parones, cámara lenta y vibración ([cómo funcionan](docs/FEEL.md)) |
 | `mira/` | La forma de la mira y cuánto se abre ([cómo funciona](docs/MIRA.md)) |
+| `movimientos/` | Lee los 901 movimientos de `assets/movimientos` y los ajusta al cuerpo de cada persona ([cuáles y cómo se usan](../docs/PERSONAS_3D.md)) |
 | `src/` | El programa del campo de pruebas |
 | `escenario/` | Su suelo, en el formato de las ciudades |
 | `docs/` | Sensaciones y mira en detalle, y [las dos juntas](docs/FEEL_Y_MIRA.md) |
@@ -59,4 +60,5 @@ Se llevan todas las armas desde el principio.
   ```bash
   GP_GUION="ir tiro; tecla Digit2 0.1; aprieta der; espera 1; apunta blanco 25; tecla izq 0.05; espera 0.3; estado; foto /tmp/tiro.png; salir" cargo gameplay
   ```
+- Los 901 movimientos y los gestos de la cara se piden desde `RocketboxAvatar` (`moves.rs`); `movimientos/` lee sus archivos. Cómo se usan y qué falta: [PERSONAS_3D.md](../docs/PERSONAS_3D.md).
 - Las variables del protagonista (`OC_FEEL=0`, `OC_SACUDIDA=0`, `OC_MUTE=1`…) valen también aquí: [ENTORNO_DESARROLLO.md](../docs/ENTORNO_DESARROLLO.md#8-partidas-ajustes-y-variables).

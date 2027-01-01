@@ -250,8 +250,7 @@ impl Me<'_, '_> {
         // Conduciendo se guarda el punto del coche; al cargar, a pie.
         let pos = self.driving.0.and_then(|e| self.cars.get(e).ok()).map_or(pt.translation, |c| c.0.translation - c.0.rotation * Vec3::X * 2.0);
         let car = self.mine.0.and_then(|e| self.cars.get(e).ok()).and_then(|(t, spec, dmg, look, real, tuned, flat)| {
-            let whole = flat.map_or(*spec, |f| f.whole());
-            let (stock, parts) = tuned.map_or((whole, Parts::default()), |t| (t.stock, t.parts));
+            let Tuned { stock, parts } = Tuned::of(spec, flat, tuned);
             let dir = (t.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
             Some(SavedCar { stock, look: *look?, real: real.map(|r| r.name().to_owned()), parts, health: dmg.map_or(1.0, |d| d.health), flat: flat.is_some(), pos: (t.translation - Vec3::Y * spec.rest_y_m).to_array(), dir: [dir.x, dir.z] })
         });
@@ -306,7 +305,7 @@ impl Me<'_, '_> {
         self.aura.0 = d.best_aura.clone();
         // Un encargo a medias no se guarda: se pierde sin cobrar.
         if let Some(m) = &mut self.mission.0 {
-            m.left_s = 0.0;
+            m.give_up();
         }
         if let (Some(c), Some(looks), Some(materials)) = (&d.car, &mut self.looks, &mut self.materials) {
             if let Some(old) = self.mine.0.filter(|e| self.cars.contains(*e)) {

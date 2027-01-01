@@ -16,12 +16,12 @@ type P3 = [f32; 3];
 
 /// Color (sRGB) y, si lo tiene, material con textura.
 #[derive(Clone, Copy)]
-struct Finish {
-    color: P3,
-    look: Option<Look>,
+pub(super) struct Finish {
+    pub(super) color: P3,
+    pub(super) look: Option<Look>,
 }
 
-const fn named(name: &'static str, color: P3, roughness: f32) -> Finish {
+pub(super) const fn named(name: &'static str, color: P3, roughness: f32) -> Finish {
     Finish { color, look: Some(Look { name, roughness, masked: false }) }
 }
 
@@ -29,6 +29,9 @@ const fn named(name: &'static str, color: P3, roughness: f32) -> Finish {
 // cascotes cuando la pieza cae.
 const STONE: Finish = named("palma_piedra", [0.93, 0.85, 0.70], 0.85);
 const TIMBER: Finish = named("palma_madera", [0.36, 0.22, 0.13], 0.6);
+/// Puertas de tablas de las casas de pueblo: barnizadas, resecas o pintadas de verde.
+const PLANKS: [Finish; 3] =
+    [named("palma_tablas", [0.45, 0.30, 0.19], 0.75), named("palma_tablas_seca", [0.52, 0.44, 0.35], 0.85), named("palma_tablas_verde", [0.20, 0.36, 0.28], 0.7)];
 const IRON: Finish = Finish {
     color: [0.12, 0.12, 0.13],
     look: Some(Look { name: "palma_hierro", roughness: 0.55, masked: true }),
@@ -38,6 +41,8 @@ const GLASS: Finish = named("palma_cristal", [0.16, 0.20, 0.22], 0.08);
 const ROLLER: Finish = named("palma_enrollable", [0.80, 0.77, 0.70], 0.7);
 /// Carpintería oscura del bajo: color liso, sin textura.
 const SHOP_FRAME: Finish = Finish { color: [0.13, 0.12, 0.11], look: None };
+/// Hierro macizo (tiradores), sin el dibujo calado de las barandas.
+const IRON_SMOOTH: Finish = Finish { color: [0.12, 0.12, 0.13], look: None };
 const ALUMINIUM: Finish = Finish { color: [0.36, 0.35, 0.34], look: None };
 /// Rótulos de los locales; la textura trae el fondo y las letras.
 const SIGNS: [Finish; 8] = [
@@ -61,13 +66,16 @@ struct Skin {
     solid_rail: bool,
 }
 
-const fn skin(tone: FacadeTone) -> Skin {
+/// Marès de las casas de pueblo: el de Palma es liso, y este está comido por el tiempo.
+const MARES: Finish = named("palma_mares", [0.84, 0.75, 0.60], 0.95);
+
+const fn skin(style: FacadeStyle, tone: FacadeTone) -> Skin {
     const GREEN: Finish = named("palma_persiana", [0.20, 0.42, 0.33], 0.65);
     const BROWN: Finish = named("palma_persiana_marron", [0.36, 0.24, 0.16], 0.65);
     const GREY: Finish = named("palma_persiana_gris", [0.47, 0.53, 0.55], 0.65);
     match tone {
         FacadeTone::Sillar => Skin {
-            wall: named("palma_sillar", [0.90, 0.81, 0.66], 0.9),
+            wall: if matches!(style, FacadeStyle::Pueblo) { MARES } else { named("palma_sillar", [0.90, 0.81, 0.66], 0.9) },
             shutter: GREEN,
             awning: named("palma_toldo", [0.10, 0.10, 0.11], 0.95),
             solid_rail: false,
@@ -96,12 +104,34 @@ const fn skin(tone: FacadeTone) -> Skin {
             awning: named("palma_toldo_azul", [0.13, 0.19, 0.30], 0.95),
             solid_rail: false,
         },
+        FacadeTone::Mamposteria => Skin {
+            wall: named("palma_mamposteria", [0.78, 0.69, 0.55], 0.95),
+            shutter: GREEN,
+            awning: named("palma_toldo_crudo", [0.85, 0.78, 0.64], 0.95),
+            solid_rail: false,
+        },
+        FacadeTone::MamposteriaGris => Skin {
+            wall: named("palma_mamposteria_gris", [0.71, 0.65, 0.55], 0.95),
+            shutter: BROWN,
+            awning: named("palma_toldo_crudo", [0.85, 0.78, 0.64], 0.95),
+            solid_rail: false,
+        },
     }
 }
 
+/// Material y color lineal del zócalo de una casa: en un pueblo, la misma piedra del muro si la tiene a la vista.
+pub(super) fn stone(look: Option<(FacadeStyle, FacadeTone)>) -> (&'static str, [f32; 4]) {
+    let base = match look {
+        Some((s @ FacadeStyle::Pueblo, t @ (FacadeTone::Sillar | FacadeTone::Mamposteria))) => skin(s, t).wall,
+        Some((s @ FacadeStyle::Pueblo, _)) => skin(s, FacadeTone::MamposteriaGris).wall,
+        _ => named("palma_sillar", [0.76, 0.72, 0.65], 0.9),
+    };
+    (base.look.map_or("palma_sillar", |l| l.name), lin(base.color))
+}
+
 /// Colores (sRGB) de muro y persiana, para lo que no lleva detalle.
-pub(super) fn plain_colors(tone: FacadeTone) -> (P3, P3) {
-    let s = skin(tone);
+pub(super) fn plain_colors(style: FacadeStyle, tone: FacadeTone) -> (P3, P3) {
+    let s = skin(style, tone);
     (s.wall.color, s.shutter.color)
 }
 
@@ -130,7 +160,7 @@ const RAISED: u8 = F | L | R | T | B;
 
 /// De dónde salen las coordenadas de textura de una cara.
 #[derive(Clone, Copy)]
-enum Uv {
+pub(super) enum Uv {
     /// Metros sobre la parcela: sigue sin saltos de una pieza a la vecina.
     Metres,
     /// Un punto liso de la textura (largueros, pasamanos).
@@ -199,8 +229,8 @@ fn around(c: f32, w: f32, y0: f32, y1: f32) -> Rect {
     rect(c - w / 2.0, c + w / 2.0, y0, y1)
 }
 
-struct Pen<'a> {
-    e: &'a Edge,
+pub(super) struct Pen<'a> {
+    pub(super) e: &'a Edge,
     parts: &'a mut Parts,
     skin: Skin,
     /// Qué se ve tras los cristales: 0 una casa, 1.. la tienda del rótulo.
@@ -220,19 +250,25 @@ fn unit(a: P3) -> Option<P3> {
     (l > 1e-7).then(|| [a[0] / l, a[1] / l, a[2] / l])
 }
 
+impl<'a> Pen<'a> {
+    /// Para lo que se dibuja pegado al muro desde fuera de este módulo.
+    pub(super) fn new(e: &'a Edge, parts: &'a mut Parts, look: Option<(FacadeStyle, FacadeTone)>) -> Self {
+        let (style, tone) = look.unwrap_or((FacadeStyle::Palma, FacadeTone::Sillar));
+        Self { e, parts, skin: skin(style, tone), behind: 0 }
+    }
+    pub(super) fn wall(&self) -> Finish {
+        self.skin.wall
+    }
+}
+
 impl Pen<'_> {
     fn mesh(&mut self, f: Finish) -> &mut Mesh {
-        let c = lin(f.color);
-        let i = self.parts.0.iter().position(|(m, x, e)| m.look == f.look && *x == c && *e == 0.0).unwrap_or_else(|| {
-            self.parts.0.push((Mesh { look: f.look, ..Mesh::default() }, c, 0.0));
-            self.parts.0.len() - 1
-        });
-        &mut self.parts.0[i].0
+        self.parts.finish(f)
     }
 
     /// Cara plana que mira hacia `facing`; el orden de los vértices da igual,
     /// salvo que el primero es el vértice común de los triángulos.
-    fn face(&mut self, f: Finish, verts: &[P3], facing: P3, uv: Uv) {
+    pub(super) fn face(&mut self, f: Finish, verts: &[P3], facing: P3, uv: Uv) {
         let e = *self.e;
         let mut w: Vec<P3> = verts
             .iter()
@@ -523,6 +559,17 @@ enum Kind {
     Strip,
     /// Puerta principal: solo el hueco; cerco y hoja van aparte.
     Door,
+    /// Portal de medio punto de una casa de pueblo, cerrado.
+    Portal,
+    /// Cochera de una casa de pueblo, con las dos hojas cerradas.
+    Gate,
+}
+
+impl Kind {
+    /// Hojas de madera cerradas: no hay cristal ni nada que ver detrás.
+    fn wooden(self) -> bool {
+        matches!(self, Kind::Portal | Kind::Gate)
+    }
 }
 
 impl Panel {
@@ -534,6 +581,26 @@ impl Panel {
     }
     fn top_floor(&self) -> bool {
         self.floors > 1 && self.floor + 1 == self.floors
+    }
+    /// Con las persianas cerradas, como casi siempre en un pueblo.
+    fn closed(&self) -> bool {
+        self.style == FacadeStyle::Pueblo && (self.pick / 7 % 5 < 3 || (self.floor == 0 && self.pick % 4 == 2))
+    }
+    /// Con las esquinas de sillar, porque el muro es de piedra sin labrar.
+    fn quoined(&self) -> bool {
+        self.style == FacadeStyle::Pueblo && !self.hidden && matches!(self.tone, FacadeTone::Mamposteria | FacadeTone::MamposteriaGris)
+    }
+    /// De qué son sus puertas de tablas.
+    fn planks(&self) -> Finish {
+        PLANKS[match self.pick / 11 % 7 {
+            0..4 => 0,
+            4 | 5 => 1,
+            _ => 2,
+        }]
+    }
+    /// Con persianas: en el bajo, solo las casas de pueblo.
+    fn shuttered(&self) -> bool {
+        self.floor > 0 || self.style == FacadeStyle::Pueblo
     }
     /// Bajo de poca altura: no cabe el toldo.
     fn low(&self) -> bool {
@@ -553,6 +620,15 @@ impl Panel {
             Kind::Door
         } else if self.hidden || self.width() < 2.2 {
             Kind::Blank
+        } else if self.style == FacadeStyle::Pueblo {
+            // Portal y balcón, uno encima del otro; lo demás, ventanas.
+            let middle = self.count > 1 && self.index == self.count / 2;
+            match self.floor {
+                0 if middle => Kind::Portal,
+                0 if self.index == 0 && self.count > 2 && self.width() > 2.9 && self.pick.is_multiple_of(3) => Kind::Gate,
+                1 if middle && self.width() > 2.6 && self.pick.is_multiple_of(2) => Kind::Balcony,
+                _ => Kind::Window,
+            }
         } else if self.floor == 0 {
             if self.count > 1 {
                 Kind::Shop
@@ -572,6 +648,7 @@ impl Panel {
                 FacadeStyle::Balcones => Kind::Balcony,
                 FacadeStyle::Moderna if Self::loggia_at(self.index) => Kind::Loggia,
                 FacadeStyle::Moderna => Kind::Strip,
+                FacadeStyle::Pueblo => Kind::Window,
             }
         }
     }
@@ -590,6 +667,8 @@ impl Panel {
             Kind::Balcony => Some(around(c, 1.1, y0 + 0.08, head)),
             Kind::Terrace => Some(around(c, 1.1, y0 + 0.16, head)),
             Kind::Window => Some(around(c, 1.0, y0 + 0.95, head)),
+            Kind::Portal => Some(around(c, 1.5, y0, y0 + 2.6)),
+            Kind::Gate => Some(around(c, 2.3, y0, y0 + 2.55)),
         }
     }
     /// Parte del hueco que tapa la persiana enrollable, de 0 a 1.
@@ -605,7 +684,7 @@ impl Panel {
         // El paño ligero lleva el cristal por fuera del muro; el otro, metido.
         let depth = if self.near { PANE } else { FACE };
         match self.kind() {
-            Kind::Door => None,
+            Kind::Door | Kind::Portal | Kind::Gate => None,
             Kind::Bay => Some(Opening { a: (c - 1.0, c + 1.0), y: (self.y0 + 0.92, self.y0 + 2.8), depth: FACE, blind: 0.0 }),
             kind => self.hole().map(|h| {
                 // Escaparate sobre zócalo: el cristal empieza más arriba.
@@ -643,7 +722,7 @@ impl Panel {
 
 /// Dibuja el paño en LOD0 (`p0`) y LOD1 (`p1`).
 pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
-    let skin = skin(s.tone);
+    let skin = skin(s.style, s.tone);
     let behind = if s.kind() == Kind::Shop { shop_name(s) as u32 + 1 } else { 0 };
     let mut near = Pen { e, parts: p0, skin, behind };
     if s.near {
@@ -657,6 +736,8 @@ pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
             Kind::Window => window(&mut near, s),
             Kind::Loggia => loggia(&mut near, s),
             Kind::Strip => strip_window(&mut near, s),
+            Kind::Portal => portal(&mut near, s),
+            Kind::Gate => gate(&mut near, s),
         }
         far(&mut Pen { e, parts: p1, skin, behind }, s, false);
     } else {
@@ -668,13 +749,13 @@ pub(super) fn wall(e: &Edge, s: &Panel, p0: &mut Parts, p1: &mut Parts) {
 /// Un paño sin nada detrás: como el LOD1 (`close`) o con lo mínimo.
 pub(super) fn outside(e: &Edge, s: &Panel, parts: &mut Parts, close: bool) {
     let behind = if s.kind() == Kind::Shop { shop_name(s) as u32 + 1 } else { 0 };
-    let p = &mut Pen { e, parts, skin: skin(s.tone), behind };
+    let p = &mut Pen { e, parts, skin: skin(s.style, s.tone), behind };
     if s.near && close { far(p, s, false) } else { plain(p, s) }
 }
 
 /// Un trozo de muro liso.
-pub(super) fn sheet(e: &Edge, parts: &mut Parts, tone: FacadeTone, t: (f32, f32), y: (f32, f32)) {
-    let p = &mut Pen { e, parts, skin: skin(tone), behind: 0 };
+pub(super) fn sheet(e: &Edge, parts: &mut Parts, look: (FacadeStyle, FacadeTone), t: (f32, f32), y: (f32, f32)) {
+    let p = &mut Pen::new(e, parts, Some(look));
     p.quad(p.skin.wall, Plane::Front(FACE), rect(t.0, t.1, y.0, y.1), 0.0);
 }
 
@@ -691,8 +772,10 @@ fn plain(p: &mut Pen, s: &Panel) {
         return;
     }
     p.quad(p.skin.wall, wall, all, 0.0);
-    p.quad(GLASS, wall, h, 0.04);
-    if s.floor > 0 && matches!(s.kind(), Kind::Window | Kind::Balcony | Kind::Terrace) {
+    p.quad(if s.kind().wooden() { s.planks() } else { GLASS }, wall, h, 0.04);
+    if s.closed() && !s.kind().wooden() {
+        p.quad(p.skin.shutter, wall, h, 0.05);
+    } else if s.shuttered() && matches!(s.kind(), Kind::Window | Kind::Balcony | Kind::Terrace) {
         let w = (h.a.1 - h.a.0) / 2.0;
         for a in [(h.a.0 - w, h.a.0), (h.a.1, h.a.1 + w)] {
             p.quad(p.skin.shutter, wall, Rect { a, y: h.y }, 0.06);
@@ -717,7 +800,7 @@ fn masonry(p: &mut Pen, s: &Panel) {
             p.block_uv(STONE, base, Rect { y, ..r }, (FACE, FACE + out), faces, m, Uv::Metres);
         }
     };
-    if s.floor == 0 && !s.hidden && !matches!(s.kind(), Kind::Shop | Kind::Door) {
+    if s.floor == 0 && !s.hidden && !matches!(s.kind(), Kind::Shop | Kind::Door | Kind::Portal | Kind::Gate) && s.style != FacadeStyle::Pueblo {
         strip(p, (s.y0, s.y0 + 0.6), 0.06, F | L | R | T);
     }
     if s.style == FacadeStyle::Moderna {
@@ -726,6 +809,14 @@ fn masonry(p: &mut Pen, s: &Panel) {
             strip(p, (s.y1 - 0.20, s.y1), 0.22, RAISED);
         } else {
             strip(p, (s.y1 - 0.22, s.y1 - 0.10), 0.03, RAISED);
+        }
+        return;
+    }
+    if s.style == FacadeStyle::Pueblo {
+        // Sin molduras: solo el canto de piedra bajo el alero.
+        quoins(p, s);
+        if s.floor + 1 == s.floors {
+            strip(p, (s.y1 - 0.16, s.y1), 0.12, RAISED);
         }
         return;
     }
@@ -747,6 +838,40 @@ fn masonry(p: &mut Pen, s: &Panel) {
     strip(p, (y - 0.14, y), 0.50, RAISED);
 }
 
+/// Esquinas de sillar: en cada hilada, uno largo o uno corto. Miden lo que las hiladas de la textura, que
+/// empiezan a contar en el suelo de la casa, y al doblar la esquina el largo da con el corto.
+fn quoins(p: &mut Pen, s: &Panel) {
+    const COURSE: f32 = 0.40;
+    if !s.quoined() {
+        return;
+    }
+    let (l, r) = (s.t0 - s.miter.0 * FACE, s.t1 + s.miter.1 * FACE);
+    let y1 = s.y1 - if s.floor + 1 == s.floors { 0.16 } else { 0.0 };
+    // Lo que queda libre hasta el hueco, con sus jambas.
+    let room = match s.hole() {
+        Some(h) if s.kind() == Kind::Portal => h.a.0 - VOUSSOIR - l,
+        Some(h) => h.a.0 - 0.22 - l,
+        None => (r - l) / 2.0,
+    };
+    for (corner, at, dir, odd) in [(s.index == 0, l, 1.0f32, 0), (s.index + 1 == s.count, r, -1.0, 1)] {
+        if !corner || room < 0.25 {
+            continue;
+        }
+        let run = |from: f32, to: f32| if dir > 0.0 { (at + from, at + to) } else { (at - to, at - from) };
+        let (short, long) = (room.min(0.40), room.min(0.80));
+        p.quad(MARES, Plane::Front(FACE), Rect { a: run(0.0, short), y: (s.y0, y1) }, 0.012);
+        if long - short < 0.1 {
+            continue;
+        }
+        for k in (s.y0 / COURSE).floor() as i32..(y1 / COURSE).ceil() as i32 {
+            let y = ((k as f32 * COURSE).max(s.y0), ((k + 1) as f32 * COURSE).min(y1));
+            if k.rem_euclid(2) == odd && y.1 - y.0 > 0.05 {
+                p.quad(MARES, Plane::Front(FACE), Rect { a: run(short, long), y }, 0.012);
+            }
+        }
+    }
+}
+
 /// Balconera: cristal metido en el muro, carpintería y guarnición.
 fn french_window(p: &mut Pen, h: Rect, transom: bool) {
     let wall = Plane::Front(FACE);
@@ -755,11 +880,82 @@ fn french_window(p: &mut Pen, h: Rect, transom: bool) {
     p.surround(h);
 }
 
+/// Jambas y dintel lisos, de piedra apenas saliente.
+fn jambs(p: &mut Pen, h: Rect, w: f32) {
+    let wall = Plane::Front(FACE);
+    let ((a0, a1), (y0, y1)) = (h.a, h.y);
+    p.block(STONE, wall, rect(a0 - w, a0, y0, y1), (0.0, 0.03), F | L | R);
+    p.block(STONE, wall, rect(a1, a1 + w, y0, y1), (0.0, 0.03), F | L | R);
+    p.block(STONE, wall, rect(a0 - w, a1 + w, y1, y1 + w * 1.2), (0.0, 0.03), F | L | R | T | B);
+}
+
+/// Dos hojas de tablas cerradas, con sus travesaños.
+fn leaves_of_wood(p: &mut Pen, planks: Finish, h: Rect, depth: f32) {
+    let wall = Plane::Front(FACE);
+    let c = (h.a.0 + h.a.1) / 2.0;
+    p.quad(planks, wall, h, -depth);
+    for (a, b) in [(h.a.0 + 0.03, c - 0.012), (c + 0.012, h.a.1 - 0.03)] {
+        for y in [h.y.0 + 0.10, h.y.0 + 1.05, h.y.0 + 2.0] {
+            p.block(planks, wall, rect(a, b, y, y + 0.13), (-depth, -depth + 0.03), F | T | B);
+        }
+        for t in [a, b - 0.10] {
+            p.block(planks, wall, rect(t, t + 0.10, h.y.0 + 0.02, h.y.1), (-depth, -depth + 0.03), F | L | R);
+        }
+    }
+    p.block(IRON_SMOOTH, wall, around(c + 0.10, 0.05, h.y.0 + 1.16, h.y.0 + 1.30), (-depth + 0.03, -depth + 0.07), RAISED);
+}
+
+/// Punto `i` de `n` de un arco de medio punto, a `d` del muro.
+fn arch(c: f32, spring: f32, r: f32, i: usize, n: usize, d: f32) -> P3 {
+    let a = core::f32::consts::PI * i as f32 / n as f32;
+    [c + r * libm::cosf(a), spring + r * libm::sinf(a), d]
+}
+
+/// Ancho de las dovelas y las jambas del portal.
+const VOUSSOIR: f32 = 0.30;
+
+/// Portal de medio punto: dovelas de piedra y dos hojas de madera.
+fn portal(p: &mut Pen, s: &Panel) {
+    let Some(h) = s.hole() else { return };
+    // Impares, que un arco lleva una dovela en la clave.
+    const SLICES: usize = 11;
+    let (c, r) = (s.centre(), (h.a.1 - h.a.0) / 2.0);
+    let spring = h.y.1 - r;
+    let depth = FACE - PANE;
+    let at = |i: usize, r: f32, d: f32| arch(c, spring, r, i, SLICES, d);
+    p.reveal(STONE, Plane::Front(FACE), h, depth);
+    leaves_of_wood(p, s.planks(), h, depth);
+    for i in 0..SLICES {
+        let (a, b) = (at(i, r, FACE), at(i + 1, r, FACE));
+        // El muro entre el arco y el hueco cuadrado.
+        p.face(p.skin.wall, &[a, b, [b[0], h.y.1, FACE], [a[0], h.y.1, FACE]], [0.0, 0.0, 1.0], Uv::Metres);
+        let out = FACE + 0.03;
+        p.face(STONE, &[at(i, r, out), at(i + 1, r, out), at(i + 1, r + VOUSSOIR, out), at(i, r + VOUSSOIR, out)], [0.0, 0.0, 1.0], Uv::Metres);
+        let mid = [c - (a[0] + b[0]) / 2.0, spring - (a[1] + b[1]) / 2.0, 0.0];
+        p.face(STONE, &[at(i, r, PANE), at(i + 1, r, PANE), at(i + 1, r, out), at(i, r, out)], mid, Uv::Metres);
+        p.face(STONE, &[at(i, r + VOUSSOIR, FACE), at(i + 1, r + VOUSSOIR, FACE), at(i + 1, r + VOUSSOIR, out), at(i, r + VOUSSOIR, out)], [-mid[0], -mid[1], 0.0], Uv::Metres);
+    }
+    for a in [(h.a.0 - VOUSSOIR, h.a.0), (h.a.1, h.a.1 + VOUSSOIR)] {
+        p.block(STONE, Plane::Front(FACE), Rect { a, y: (h.y.0, spring) }, (0.0, 0.03), F | L | R);
+    }
+}
+
+/// Cochera: hueco adintelado con dos hojas grandes.
+fn gate(p: &mut Pen, s: &Panel) {
+    let Some(h) = s.hole() else { return };
+    p.reveal(STONE, Plane::Front(FACE), h, FACE - PANE);
+    leaves_of_wood(p, s.planks(), h, FACE - PANE);
+    jambs(p, h, 0.22);
+}
+
 /// Hojas según el paño: abiertas, una entornada o una cerrada.
 fn shutters(p: &mut Pen, s: &Panel, h: Rect) {
     let w = (h.a.1 - h.a.0) / 2.0 - 0.005;
     let y = (h.y.0 + 0.03, h.y.1 - 0.02);
     let (a, b) = match s.pick % 4 {
+        _ if s.closed() => (0.0, 0.0),
+        // En el bajo, a la altura de la cara, nunca a medias.
+        _ if s.floor == 0 => (1.0, 1.0),
         0 => (1.0, 1.0),
         1 => (1.0, 0.36),
         2 => (0.0, 1.0),
@@ -873,9 +1069,15 @@ fn terrace(p: &mut Pen, s: &Panel) {
 
 fn window(p: &mut Pen, s: &Panel) {
     let Some(h) = s.hole() else { return };
-    french_window(p, h, false);
+    if s.style == FacadeStyle::Pueblo {
+        p.reveal(STONE, Plane::Front(FACE), h, FACE - PANE);
+        p.glazing(TIMBER, Plane::Front(FACE), h, FACE - PANE, 2, None, 0.06);
+        jambs(p, h, 0.14);
+    } else {
+        french_window(p, h, false);
+    }
     p.block(STONE, Plane::Front(FACE), rect(h.a.0 - 0.18, h.a.1 + 0.18, h.y.0 - 0.10, h.y.0), (0.0, 0.14), RAISED);
-    if s.floor > 0 {
+    if s.shuttered() {
         shutters(p, s, h);
     }
 }
@@ -1056,6 +1258,11 @@ fn far(p: &mut Pen, s: &Panel, open: bool) {
         if s.top_floor() {
             p.block_uv(STONE, base, Rect { y: (y1 - 0.20, y1), ..all }, (FACE, FACE + 0.22), RAISED, m, Uv::Metres);
         }
+    } else if s.style == FacadeStyle::Pueblo {
+        quoins(p, s);
+        if s.floor + 1 == s.floors {
+            p.block_uv(STONE, base, Rect { y: (y1 - 0.16, y1), ..all }, (FACE, FACE + 0.12), RAISED, m, Uv::Metres);
+        }
     } else if s.top_floor() {
         p.block_uv(STONE, base, Rect { y: (y1 - 0.26, y1), ..all }, (FACE, FACE + 0.44), RAISED, m, Uv::Metres);
     } else {
@@ -1066,6 +1273,16 @@ fn far(p: &mut Pen, s: &Panel, open: bool) {
         let w = (h.a.1 - h.a.0) / 2.0;
         for a in [(h.a.0 - w, h.a.0), (h.a.1, h.a.1 + w)] {
             p.quad(p.skin.shutter, wall, Rect { a, y: h.y }, 0.06);
+        }
+    };
+    let panes = |p: &mut Pen| {
+        if s.closed() {
+            p.quad(p.skin.shutter, wall, h, 0.05);
+            return;
+        }
+        p.quad(GLASS, wall, h, 0.03);
+        if s.shuttered() {
+            leaves(p);
         }
     };
     match s.kind() {
@@ -1109,8 +1326,7 @@ fn far(p: &mut Pen, s: &Panel, open: bool) {
             p.block(STONE, wall, around(c, BAY_W + 0.18, y0, y0 + 0.18), (0.0, BAY_OUT + 0.09), F | L | R | T);
         }
         Kind::Balcony => {
-            p.quad(GLASS, wall, h, 0.03);
-            leaves(p);
+            panes(p);
             p.block(STONE, wall, around(c, 2.3, y0 - 0.1, y0 + 0.08), (0.0, SLAB_OUT), RAISED);
             let (y, d) = (y0 + 0.08, FACE + SLAB_OUT - 0.06);
             let uv = Uv::Rail { top: y + RAIL_H, height: RAIL_H };
@@ -1122,10 +1338,35 @@ fn far(p: &mut Pen, s: &Panel, open: bool) {
             p.block(STONE, wall, around(c, BAY_W + 0.1, y0, y0 + 1.02), (BAY_OUT - 0.15, BAY_OUT + 0.02), F | K | L | R | T);
         }
         Kind::Window => {
-            p.quad(GLASS, wall, h, 0.03);
-            if s.floor > 0 {
-                leaves(p);
+            panes(p);
+            if s.quoined() {
+                p.quad(STONE, wall, rect(h.a.0 - 0.14, h.a.1 + 0.14, h.y.1, h.y.1 + 0.17), 0.03);
             }
+            if s.style == FacadeStyle::Pueblo {
+                p.block(STONE, wall, rect(h.a.0 - 0.18, h.a.1 + 0.18, h.y.0 - 0.10, h.y.0), (0.0, 0.14), F | T);
+            }
+        }
+        Kind::Portal => {
+            const SLICES: usize = 7;
+            let r = (h.a.1 - h.a.0) / 2.0;
+            let spring = h.y.1 - r;
+            let at = |i: usize, r: f32, out: f32| arch(c, spring, r, i, SLICES, FACE + out);
+            let mut leaf = vec![[h.a.0, y0, FACE + 0.02], [h.a.1, y0, FACE + 0.02]];
+            leaf.extend((0..=SLICES).map(|i| at(i, r, 0.02)));
+            p.face(s.planks(), &leaf, [0.0, 0.0, 1.0], Uv::Metres);
+            for i in 0..SLICES {
+                let q = [at(i, r, 0.03), at(i + 1, r, 0.03), at(i + 1, r + VOUSSOIR, 0.03), at(i, r + VOUSSOIR, 0.03)];
+                p.face(STONE, &q, [0.0, 0.0, 1.0], Uv::Metres);
+            }
+            for a in [(h.a.0 - VOUSSOIR, h.a.0), (h.a.1, h.a.1 + VOUSSOIR)] {
+                p.quad(STONE, wall, Rect { a, y: (y0, spring) }, 0.03);
+            }
+            p.quad(SHOP_FRAME, wall, around(c, 0.03, y0, h.y.1), 0.025);
+        }
+        Kind::Gate => {
+            p.quad(s.planks(), wall, h, 0.02);
+            p.ring(STONE, wall, rect(h.a.0 - 0.22, h.a.1 + 0.22, y0, h.y.1 + 0.26), h, 0.03);
+            p.quad(SHOP_FRAME, wall, around(c, 0.03, y0, h.y.1), 0.025);
         }
     }
 }
@@ -1134,7 +1375,7 @@ fn far(p: &mut Pen, s: &Panel, open: bool) {
 /// Ocupa lo mismo que el peto normal, que es lo que marca su colisión.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn parapet(e: &Edge, parts: &mut Parts, look: (FacadeStyle, FacadeTone), t: (f32, f32), y: f32, h: f32, cap: bool, miter: (f32, f32), near: bool, thin: bool) {
-    let p = &mut Pen { e, parts, skin: skin(look.1), behind: 0 };
+    let p = &mut Pen::new(e, parts, Some(look));
     if thin {
         let all = rect(t.0, t.1, y, y + h + if cap { 0.13 } else { 0.0 });
         p.block_uv(p.skin.wall, Plane::Front(0.0), all, (-0.14, 0.14), F | K | T, miter, Uv::Metres);
@@ -1220,6 +1461,59 @@ mod tests {
     use city_proto::{ImportedBuilding, ManifestSize, ManifestSource, ParcelManifest};
 
     const DIGESTS: [u64; 5] = [0x8ea6a0c5de492a96, 0x0531868a101a9ffa, 0xcba6ef63a5d52912, 0x15f1d6cd85469b10, 0x340d0bfea936cc16];
+
+    /// Una casa de pueblo tiene portal, ninguna tienda y nada que estorbe al pasar.
+    #[test]
+    fn village_houses_have_a_doorway_and_no_shops() {
+        let (mut doors, mut gates) = (0, 0);
+        for pick in 0..12 {
+            for (floor, index) in (0..2).flat_map(|f| (0..4).map(move |i| (f, i))) {
+                let m = Module { style: FacadeStyle::Pueblo, tone: FacadeTone::Sillar, width: 3.4, height: 3.3, floor, floors: 2, index, count: 4, pick, miter: (0.0, 0.0) };
+                let [near, far] = module(&m);
+                for (mesh, _) in near.iter().chain(&far) {
+                    assert!(!mesh.look.is_some_and(|l| l.name.starts_with("palma_rotulo_") || l.name.starts_with("palma_toldo")), "una tienda");
+                    let out = mesh.positions.iter().map(|p| p[2]).fold(0.0, f32::max);
+                    assert!(floor > 0 || out < FACE + 0.20, "algo sobresale {out:.2} m");
+                }
+                let glass = near.iter().any(|(m, _)| m.look == GLASS.look);
+                if floor == 0 && !glass {
+                    if index == 2 { doors += 1 } else { gates += 1 }
+                }
+                // De lejos se ve lo mismo: el cristal o, con las persianas cerradas, las persianas.
+                let far_glass = far.iter().any(|(m, _)| m.look == GLASS.look);
+                let shut = |parts: &[(Mesh, [f32; 4])]| {
+                    let leaves = parts.iter().filter(|(m, _)| m.look.is_some_and(|l| l.name.starts_with("palma_persiana")));
+                    leaves.flat_map(|(m, _)| &m.positions).all(|p| p[0].abs() < 0.56)
+                };
+                assert!(!glass || (far_glass != shut(&far) && shut(&near) == shut(&far)), "de lejos no se ve lo mismo");
+                // El dintel de un arco mira hacia abajo y hacia el centro: lo de dentro del hueco no da la espalda.
+                for (mesh, _) in &near {
+                    for (p, n) in mesh.positions.iter().zip(&mesh.normals) {
+                        let inside = floor == 0 && index == 2 && p[1] > 1.9 && p[1] < 2.55 && p[2] < FACE - 0.1 && p[0].abs() < 0.74;
+                        assert!(!inside || n[2] > 0.5 || n[0] * p[0] <= 1e-3, "cara del revés en {p:?}: {n:?}");
+                    }
+                }
+            }
+        }
+        assert_eq!(doors, 12);
+        assert_eq!(gates, 4);
+    }
+
+    /// Las esquinas de sillar no tapan ningún hueco y casan con las hiladas.
+    #[test]
+    fn rubble_houses_have_ashlar_corners() {
+        for (tone, count) in [(FacadeTone::Mamposteria, 1), (FacadeTone::MamposteriaGris, 3), (FacadeTone::Ocre, 3)] {
+            for (floor, index, pick) in (0..2).flat_map(|f| (0..count).flat_map(move |i| (0..12).map(move |p| (f, i, p)))) {
+                let m = Module { style: FacadeStyle::Pueblo, tone, width: 3.4, height: 3.3, floor, floors: 2, index, count, pick, miter: (0.0, 0.0) };
+                for parts in module(&m) {
+                    let blocks: Vec<P3> = parts.iter().filter(|(m, _)| m.look == MARES.look).flat_map(|(m, _)| m.positions.clone()).collect();
+                    let corner = tone != FacadeTone::Ocre && (index == 0 || index + 1 == count);
+                    assert_eq!(!blocks.is_empty(), corner, "{tone:?} {floor} {index}");
+                    assert!(blocks.iter().all(|p| p[0].abs() > 0.5 && p[1] <= 3.3 + 1e-3 && p[1] >= 0.0), "tapa el hueco");
+                }
+            }
+        }
+    }
 
     /// Una manzana inventada con un poco de todo.
     fn parcel() -> (u64, Vec<ImportedBuilding>) {

@@ -1,0 +1,323 @@
+# Lo escribe tools/ciudades/algaida/monumentos.py: no se edita a mano.
+
+[[group]]
+name = "Pista abandonada"
+
+[[group.pieces]]
+kind = "model"
+file = "canodrom.glb"
+at = [-117.00, -520.00]
+yaw_deg = -70.15
+solid = [
+    { center = [35.25, 0.78, 19.62], size = [2.73, 2.03, 0.70], yaw_deg = 3.2 },
+    { center = [37.95, 0.93, 19.32], size = [2.73, 2.34, 0.70], yaw_deg = 9.6 },
+    { center = [40.59, 1.00, 18.72], size = [2.73, 2.51, 0.70], yaw_deg = 16.1 },
+    { center = [43.15, 0.97, 17.82], size = [2.73, 2.52, 0.70], yaw_deg = 22.5 },
+    { center = [45.59, 0.97, 16.65], size = [2.73, 2.52, 0.70], yaw_deg = 28.9 },
+    { center = [47.88, 0.97, 15.21], size = [2.73, 2.52, 0.70], yaw_deg = 35.4 },
+    { center = [50.00, 0.95, 13.52], size = [2.73, 2.52, 0.70], yaw_deg = 41.8 },
+    { center = [51.92, 0.94, 11.60], size = [2.73, 2.52, 0.70], yaw_deg = 48.2 },
+    { center = [53.61, 0.93, 9.48], size = [2.73, 2.53, 0.70], yaw_deg = 54.6 },
+    { center = [55.05, 0.92, 7.19], size = [2.73, 2.53, 0.70], yaw_deg = 61.1 },
+    { center = [56.22, 0.91, 4.75], size = [2.73, 2.53, 0.70], yaw_deg = 67.5 },
+    { center = [57.12, 0.90, 2.19], size = [2.73, 2.53, 0.70], yaw_deg = 73.9 },
+    { center = [57.72, 0.90, -0.45], size = [2.73, 2.53, 0.70], yaw_deg = 80.4 },
+    { center = [58.02, 0.90, -3.15], size = [2.73, 2.53, 0.70], yaw_deg = 86.8 },
+    { center = [58.02, 0.90, -5.85], size = [2.73, 2.53, 0.70], yaw_deg = 93.2 },
+    { center = [57.72, 0.90, -8.55], size = [2.73, 2.53, 0.70], yaw_deg = 99.6 },
+    { center = [57.12, 0.90, -11.19], size = [2.73, 2.53, 0.70], yaw_deg = 106.1 },
+    { center = [56.22, 0.90, -13.75], size = [2.73, 2.52, 0.70], yaw_deg = 112.5 },
+    { center = [55.05, 0.90, -16.19], size = [2.73, 2.52, 0.70], yaw_deg = 118.9 },
+    { center = [53.61, 0.90, -18.48], size = [2.73, 2.52, 0.70], yaw_deg = 125.4 },
+    { center = [51.92, 0.90, -20.60], size = [2.73, 2.52, 0.70], yaw_deg = 131.8 },
+    { center = [50.00, 0.89, -22.52], size = [2.73, 2.52, 0.70], yaw_deg = 138.2 },
+    { center = [47.88, 0.88, -24.21], size = [2.73, 2.53, 0.70], yaw_deg = 144.6 },
+    { center = [45.59, 0.86, -25.65], size = [2.73, 2.52, 0.70], yaw_deg = 151.1 },
+    { center = [43.15, 0.86, -26.82], size = [2.73, 2.53, 0.70], yaw_deg = 157.5 },
+    { center = [40.59, 0.85, -27.72], size = [2.73, 2.53, 0.70], yaw_deg = 163.9 },
+    { center = [37.95, 0.84, -28.32], size = [2.73, 2.52, 0.70], yaw_deg = 170.4 },
+    { center = [35.25, 0.74, -28.62], size = [2.73, 2.34, 0.70], yaw_deg = 176.8 },
+    { center = [32.43, 0.57, -28.70], size = [2.94, 2.03, 0.70], yaw_deg = -180.0 },
+    { center = [29.49, 0.36, -28.70], size = [2.94, 1.62, 0.70], yaw_deg = -180.0 },
+    { center = [26.55, 0.17, -28.70], size = [2.94, 1.25, 0.70], yaw_deg = -180.0 },
+    { center = [23.61, 0.06, -28.70], size = [2.94, 1.04, 0.70], yaw_deg = -180.0 },
+    { center = [20.67, 0.05, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [17.73, 0.05, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [14.80, 0.05, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [11.86, 0.05, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [8.92, 0.04, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [5.98, 0.03, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [3.04, 0.01, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [0.10, -0.00, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-2.84, -0.02, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-5.78, -0.05, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-8.72, -0.08, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-11.66, -0.12, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-14.60, -0.17, -28.70], size = [2.94, 1.02, 0.70], yaw_deg = -180.0 },
+    { center = [-17.53, -0.27, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-20.47, -0.34, -28.70], size = [2.94, 1.03, 0.70], yaw_deg = -180.0 },
+    { center = [-23.41, -0.42, -28.70], size = [2.94, 1.04, 0.70], yaw_deg = -180.0 },
+    { center = [-26.35, -0.46, -28.70], size = [2.94, 1.05, 0.70], yaw_deg = -180.0 },
+    { center = [-29.29, -0.42, -28.70], size = [2.94, 1.26, 0.70], yaw_deg = -180.0 },
+    { center = [-32.23, -0.27, -28.70], size = [2.94, 1.62, 0.70], yaw_deg = -180.0 },
+    { center = [-35.05, -0.12, -28.62], size = [2.73, 2.04, 0.70], yaw_deg = -176.8 },
+    { center = [-37.75, 0.01, -28.32], size = [2.73, 2.36, 0.70], yaw_deg = -170.4 },
+    { center = [-40.39, 0.06, -27.72], size = [2.73, 2.54, 0.70], yaw_deg = -163.9 },
+    { center = [-42.95, 0.05, -26.82], size = [2.73, 2.55, 0.70], yaw_deg = -157.5 },
+    { center = [-45.39, 0.03, -25.65], size = [2.73, 2.55, 0.70], yaw_deg = -151.1 },
+    { center = [-47.68, 0.01, -24.21], size = [2.73, 2.55, 0.70], yaw_deg = -144.6 },
+    { center = [-49.80, 0.00, -22.52], size = [2.73, 2.56, 0.70], yaw_deg = -138.2 },
+    { center = [-51.72, -0.03, -20.60], size = [2.73, 2.55, 0.70], yaw_deg = -131.8 },
+    { center = [-53.41, -0.01, -18.48], size = [2.73, 2.56, 0.70], yaw_deg = -125.4 },
+    { center = [-54.85, -0.05, -16.19], size = [2.73, 2.55, 0.70], yaw_deg = -118.9 },
+    { center = [-56.02, -0.03, -13.75], size = [2.73, 2.55, 0.70], yaw_deg = -112.5 },
+    { center = [-56.92, -0.00, -11.19], size = [2.73, 2.54, 0.70], yaw_deg = -106.1 },
+    { center = [-57.52, -0.02, -8.55], size = [2.73, 2.55, 0.70], yaw_deg = -99.6 },
+    { center = [-57.82, -0.00, -5.85], size = [2.73, 2.55, 0.70], yaw_deg = -93.2 },
+    { center = [-57.82, 0.04, -3.15], size = [2.73, 2.56, 0.70], yaw_deg = -86.8 },
+    { center = [-57.52, 0.05, -0.45], size = [2.73, 2.55, 0.70], yaw_deg = -80.4 },
+    { center = [-56.92, 0.08, 2.19], size = [2.73, 2.55, 0.70], yaw_deg = -73.9 },
+    { center = [-56.02, 0.11, 4.75], size = [2.73, 2.56, 0.70], yaw_deg = -67.5 },
+    { center = [-54.85, 0.16, 7.19], size = [2.73, 2.55, 0.70], yaw_deg = -61.1 },
+    { center = [-53.41, 0.22, 9.48], size = [2.73, 2.55, 0.70], yaw_deg = -54.6 },
+    { center = [-51.72, 0.30, 11.60], size = [2.73, 2.54, 0.70], yaw_deg = -48.2 },
+    { center = [-49.80, 0.36, 13.52], size = [2.73, 2.54, 0.70], yaw_deg = -41.8 },
+    { center = [-47.68, 0.40, 15.21], size = [2.73, 2.54, 0.70], yaw_deg = -35.4 },
+    { center = [-45.39, 0.48, 16.65], size = [2.73, 2.54, 0.70], yaw_deg = -28.9 },
+    { center = [-42.95, 0.55, 17.82], size = [2.73, 2.54, 0.70], yaw_deg = -22.5 },
+    { center = [-40.39, 0.63, 18.72], size = [2.73, 2.53, 0.70], yaw_deg = -16.1 },
+    { center = [-37.75, 0.73, 19.32], size = [2.73, 2.51, 0.70], yaw_deg = -9.6 },
+    { center = [-35.05, 0.75, 19.62], size = [2.73, 2.34, 0.70], yaw_deg = -3.2 },
+    { center = [-32.23, 0.66, 19.70], size = [2.94, 2.02, 0.70] },
+    { center = [-29.29, 0.51, 19.70], size = [2.94, 1.61, 0.70] },
+    { center = [-26.35, 0.38, 19.70], size = [2.94, 1.25, 0.70] },
+    { center = [-23.41, 0.31, 19.70], size = [2.94, 1.04, 0.70] },
+    { center = [-20.47, 0.32, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [-17.53, 0.34, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [-14.60, 0.34, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [-11.66, 0.34, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [-8.72, 0.34, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [-5.78, 0.33, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [-2.84, 0.32, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [0.10, 0.32, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [3.04, 0.31, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [5.98, 0.29, 19.70], size = [2.94, 1.02, 0.70] },
+    { center = [8.92, 0.29, 19.70], size = [2.94, 1.03, 0.70] },
+    { center = [11.86, 0.29, 19.70], size = [2.94, 1.03, 0.70] },
+    { center = [14.80, 0.29, 19.70], size = [2.94, 1.03, 0.70] },
+    { center = [17.73, 0.29, 19.70], size = [2.94, 1.03, 0.70] },
+    { center = [20.67, 0.29, 19.70], size = [2.94, 1.03, 0.70] },
+    { center = [23.61, 0.30, 19.70], size = [2.94, 1.03, 0.70] },
+    { center = [26.55, 0.30, 19.70], size = [2.94, 1.04, 0.70] },
+    { center = [29.49, 0.41, 19.70], size = [2.94, 1.25, 0.70] },
+    { center = [32.43, 0.58, 19.70], size = [2.94, 1.62, 0.70] },
+    { center = [4.00, 2.70, 28.50], size = [68.00, 7.40, 11.80] },
+    { center = [-3.00, 0.45, -34.50], size = [34.00, 2.90, 7.80] },
+]
+
+[[group]]
+name = "Maleza"
+
+[[group.pieces]]
+kind = "bush"
+at = [-112.61, -553.48]
+yaw_deg = 0.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-100.98, -518.34]
+yaw_deg = 47.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-110.07, -540.57]
+yaw_deg = 94.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-98.45, -505.43]
+yaw_deg = 141.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-107.54, -527.67]
+yaw_deg = 188.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-116.63, -549.90]
+yaw_deg = 235.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-105.01, -514.76]
+yaw_deg = 282.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-114.10, -537.00]
+yaw_deg = 329.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-102.48, -501.85]
+yaw_deg = 16.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-111.57, -524.09]
+yaw_deg = 63.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-120.66, -546.32]
+yaw_deg = 110.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-109.03, -511.18]
+yaw_deg = 157.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-118.12, -533.42]
+yaw_deg = 204.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-106.50, -498.27]
+yaw_deg = 251.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-115.59, -520.51]
+yaw_deg = 298.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-124.68, -542.74]
+yaw_deg = 345.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-113.06, -507.60]
+yaw_deg = 32.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-122.15, -529.84]
+yaw_deg = 79.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-110.52, -494.70]
+yaw_deg = 126.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-119.61, -516.93]
+yaw_deg = 173.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-128.70, -539.16]
+yaw_deg = 220.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-117.08, -504.02]
+yaw_deg = 267.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-105.48, -533.73]
+yaw_deg = 314.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-93.85, -498.59]
+yaw_deg = 1.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-102.94, -520.82]
+yaw_deg = 48.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-112.03, -543.06]
+yaw_deg = 95.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-100.41, -507.91]
+yaw_deg = 142.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-109.50, -530.15]
+yaw_deg = 189.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-97.88, -495.01]
+yaw_deg = 236.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-106.97, -517.24]
+yaw_deg = 283.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-116.06, -539.48]
+yaw_deg = 330.0
+variant = 0
+
+[[group.pieces]]
+kind = "bush"
+at = [-104.43, -504.34]
+yaw_deg = 17.0
+variant = 1
+
+[[group.pieces]]
+kind = "bush"
+at = [-113.52, -526.57]
+yaw_deg = 64.0
+variant = 2
+
+[[group.pieces]]
+kind = "bush"
+at = [-122.61, -548.80]
+yaw_deg = 111.0
+variant = 0

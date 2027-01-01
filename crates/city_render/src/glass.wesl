@@ -57,12 +57,16 @@ fn decode(uv: vec2<f32>) -> Pane {
 
 // `eye`: del ojo al cristal, a la derecha, arriba y adentro. `along` es la
 // posición a lo largo de la calle: dos lunas seguidas enseñan la misma tienda.
-fn shop_behind(pane: Pane, eye: vec3<f32>, y: f32, along: f32, dist: f32, spread: f32) -> vec3<f32> {
+fn shop_behind(pane: Pane, eye: vec3<f32>, along: f32, dist: f32, spread: f32) -> vec3<f32> {
     let layer = pane.shop - 1;
+    // Altura local dentro de la tienda: funciona a cualquier cota sobre el mar.
+    let sill = select(0.50, 0.02, pane.size.y > 2.65);
+    let y = sill + max(pane.size.y - pane.at.y, 0.0);
+    let top = max(SHOP_TOP, sill + pane.size.y + 0.20);
     var t = SHOP_DEPTH / eye.z;
     var color = vec3(0.0);
     let t_floor = select(1.0e6, (y - 0.03) / max(-eye.y, 1.0e-4), eye.y < 0.0);
-    let t_top = select(1.0e6, (SHOP_TOP - y) / max(eye.y, 1.0e-4), eye.y > 0.0);
+    let t_top = select(1.0e6, (top - y) / max(eye.y, 1.0e-4), eye.y > 0.0);
     if (t_floor < t) {
         t = t_floor;
         let p = vec2(along + eye.x * t, eye.z * t);
@@ -85,7 +89,6 @@ fn shop_behind(pane: Pane, eye: vec3<f32>, y: f32, along: f32, dist: f32, spread
         color = textureSampleLevel(walls, map_sampler, vec2(uv.x, clamp(uv.y, 0.004, 0.996)), layer, lod).rgb * 0.85;
     }
     // Género junto al cristal, solo si hay antepecho donde apoyarlo.
-    let sill = y + pane.at.y - pane.size.y;
     let t_show = SHOW_DEPTH / eye.z;
     if (sill > 0.25 && t_show < t) {
         let p = vec2(along + eye.x * t_show, y + eye.y * t_show - sill);
@@ -163,7 +166,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let dark = smoothstep(0.35, 0.85, night.x);
     if (pane.shop > 0) {
         // De noche, solo la luz de dentro: el escaparate destaca igual.
-        inside = shop_behind(pane, eye, p.y, dot(p, right), dist, spread) * mix(vec3(1.0), vec3(0.62, 0.52, 0.38), dark);
+        inside = shop_behind(pane, eye, dot(p, right), dist, spread) * mix(vec3(1.0), vec3(0.62, 0.52, 0.38), dark);
     } else {
         inside = home_behind(pane, eye, p.y, who, spread * dist);
         // Sin luz de la calle: unas casas encendidas, cada una a su hora y con

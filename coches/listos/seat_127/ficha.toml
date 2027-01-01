@@ -4,9 +4,9 @@ conduce_como = "utilitario"
 etiquetas = ["viejo", "historico"]
 frecuencia = 3
 colores = ["#e7dac0", "crema", "gris"]
-autor = "@NecesitaTu (colección «Coches 3D»)"
-licencia = "privado"   # publicado aquí con permiso de su autor; no se puede reutilizar sin pedírselo
-procedencia = "Colección «Coches 3D», SEAT 127 · tres puertas, 1974"
+autor = "Cdevida (Vehículos 3D de España)"
+licencia = "CC-BY-4.0"   # hay que citar al autor. Modelo adaptado: aligerado y con ficha de conducción
+procedencia = "Vehículos 3D de España, https://github.com/Cdevida/vehiculos-3D-espa-a, SEAT 127 · tres puertas, 1974"
 
 [conductor]
 cadera = [-0.306, -0.26, -0.101]

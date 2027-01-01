@@ -2072,6 +2072,11 @@
   "rotulado": false,
   "ruedas": 2
  },
+ "moto_piaggio_liberty_reparto": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 2
+ },
  "moto_piaggio_nrg_mc2_dd_50": {
   "escala": 1.0,
   "rotulado": false,
@@ -3084,6 +3089,11 @@
   "ruedas": 4
  },
  "tesla_model_3": {
+  "escala": 1.0,
+  "rotulado": false,
+  "ruedas": 4
+ },
+ "toyota_aygo_reparto": {
   "escala": 1.0,
   "rotulado": false,
   "ruedas": 4
