@@ -14,7 +14,7 @@ use bevy::material::OpaqueRendererMethod;
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey};
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
-use bevy::shader::Shader;
+use bevy::shader::{Shader, ShaderRef};
 use crate::plaza::CITY_SOURCE;
 use crate::weather::Ambience;
 use city_proto::data::detail;
@@ -231,6 +231,12 @@ impl Material for PaintedMaterial {
 
     fn opaque_render_method(&self) -> OpaqueRendererMethod {
         OpaqueRendererMethod::Deferred
+    }
+
+    /// Sin decirlo aquí, Bevy no llama a ningún sombreador de color al hacer la sombra de lo calado, y un árbol pelado o una
+    /// valla de malla la echan entera, como un cartón. Cuál se usa lo pone [`Self::specialize`]; este solo avisa de que lo hay.
+    fn prepass_fragment_shader() -> ShaderRef {
+        "materials/pintados/arbolmalla24_7bd4de_f.wesl".into()
     }
 
     fn specialize(_: &MaterialPipeline, d: &mut RenderPipelineDescriptor, layout: &MeshVertexBufferLayoutRef, key: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
